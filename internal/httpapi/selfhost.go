@@ -58,8 +58,7 @@ func (s *Server) selfCheckImage(w http.ResponseWriter, r *http.Request) {
 // wachtwoord zonder): bijwerken en verhuizen raken alles.
 func (s *Server) confirmSelf(w http.ResponseWriter, r *http.Request, password, code, what string) bool {
 	p, _ := principalFrom(r.Context())
-	if code == "" && password == "" {
-		writeError(w, http.StatusConflict, "needs_confirmation", "bevestig met de code van je tweestapsverificatie (of je wachtwoord)")
+	if s.confirmMissing(w, r, p, password, code, "bevestig met de code van je tweestapsverificatie (of je wachtwoord)") {
 		return false
 	}
 	return !s.authError(w, r, s.auth.Confirm(r.Context(), p, password, code, what))

@@ -35,8 +35,10 @@ func (s *Server) prod2FA(ctx context.Context) (bool, *time.Time) {
 
 // needs2FA is true als p voor een actie op prod eerst tweestapsverificatie
 // moet aanzetten.
+//
+// Via Authentik telt de MFA van Authentik in plaats van de eigen TOTP.
 func (s *Server) needs2FA(ctx context.Context, p auth.Principal) bool {
-	if p.User.TotpEnabledAt != nil {
+	if p.Has2FA() {
 		return false
 	}
 	on, _ := s.prod2FA(ctx)
@@ -69,8 +71,7 @@ func (s *Server) SetProd2FA(w http.ResponseWriter, r *http.Request) {
 	cur, _ := s.prod2FA(ctx)
 	if !in.Required && cur {
 		// Een bescherming uitzetten vraagt wie je bent.
-		if deref(in.Password) == "" && deref(in.TotpCode) == "" {
-			writeError(w, http.StatusConflict, "needs_confirmation", "bevestig met je wachtwoord (of de code van je tweestapsverificatie)")
+		if s.confirmMissing(w, r, p, deref(in.Password), deref(in.TotpCode), "bevestig met je wachtwoord (of de code van je tweestapsverificatie)") {
 			return
 		}
 		if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "prod_2fa_off")) {
@@ -92,4 +93,25 @@ func (s *Server) SetProd2FA(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, prod2FAOut(in.Required, &at))
+}
+
+// confirmMissing handelt een gevoelige actie af waarbij geen wachtwoord of
+// code meekwam, en geeft true als het al geantwoord heeft. Een sessie via
+// Authentik die net aangemeld of opnieuw bevestigd is, mag door (Confirm
+// keurt ze goed); een oudere krijgt oidc_reauth_required, waarna de
+// webinterface opnieuw laat aanmelden bij Authentik. Een lokale sessie
+// krijgt needs_confirmation met msg.
+func (s *Server) confirmMissing(w http.ResponseWriter, r *http.Request, p auth.Principal, password, code, msg string) bool {
+	if password != "" || code != "" {
+		return false
+	}
+	if p.AuthMethod == auth.MethodOIDC {
+		if p.FreshOIDC(time.Now()) {
+			return false
+		}
+		writeError(w, http.StatusForbidden, "oidc_reauth_required", auth.ErrReauthRequired.Error())
+		return true
+	}
+	writeError(w, http.StatusConflict, "needs_confirmation", msg)
+	return true
 }

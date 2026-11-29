@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError, getCsrfToken, unwrap } from "./api/client";
+import { api, ApiError, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { components } from "./api/schema";
 
 export type AssistantSettings = components["schemas"]["AssistantSettings"];
@@ -168,7 +168,7 @@ async function streamPost(url: string, body: unknown, onEvent: (ev: StreamEvent)
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
   const csrf = getCsrfToken();
   if (csrf) headers["X-CSRF-Token"] = csrf;
-  const res = await fetch(url, {
+  const res = await apiFetch(url, {
     method: "POST",
     credentials: "same-origin",
     headers,

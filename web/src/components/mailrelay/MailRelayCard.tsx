@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card, Input } from "@/components/ui";
-import { ApiError, getCsrfToken } from "@/lib/api/client";
+import { ApiError, getCsrfToken, apiFetch } from "@/lib/api/client";
 
 // Testlijst 3, N30: wachtrij, open-relaytest en een testmail per relay.
 
@@ -29,7 +29,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const csrf = getCsrfToken();
   if (csrf && method !== "GET") headers["X-CSRF-Token"] = csrf;
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await apiFetch(`/api/v1${path}`, {
     method,
     headers,
     credentials: "same-origin",

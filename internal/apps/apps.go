@@ -204,19 +204,46 @@ type storageCandidate struct {
 	facts *protocol.SeaweedFacts
 }
 
+// seaweedLeader zoekt de leider van de masters: de node die zegt dat hij
+// het is (bij voorkeur met de volumes erbij), en anders de node op het
+// adres dat de masters als leider noemen. Niet elke versie van SeaweedFS zet
+// IsLeader betrouwbaar, en een oudere agent kijkt alleen daarnaar; dan
+// stond er ten onrechte dat er geen leider was.
+func seaweedLeader(cands []storageCandidate) (*protocol.SeaweedMaster, string) {
+	var found *protocol.SeaweedMaster
+	var host string
+	for _, c := range cands {
+		if m := c.facts.Master; m != nil && m.IsLeader && c.node.Online && (found == nil || found.VolumeCount == 0 && m.VolumeCount > 0) {
+			found, host = m, c.node.Hostname
+		}
+	}
+	if found != nil {
+		return found, host
+	}
+	for _, c := range cands {
+		m := c.facts.Master
+		if m == nil || m.Leader == "" {
+			continue
+		}
+		for _, l := range cands {
+			if l.node.Online && l.node.Address != "" && protocol.SeaweedLeaderIs(m.Leader, l.node.Address) {
+				if lm := l.facts.Master; lm != nil {
+					return lm, l.node.Hostname
+				}
+				return &protocol.SeaweedMaster{Leader: m.Leader}, l.node.Hostname
+			}
+		}
+	}
+	return nil, ""
+}
+
 func buildStorage(cands []storageCandidate) *Storage {
 	if len(cands) == 0 {
 		return nil
 	}
 	st := &Storage{Nodes: []StorageNode{}, Issues: []Issue{}}
 	var leader *protocol.SeaweedMaster
-	for _, c := range cands {
-		if m := c.facts.Master; m != nil && m.IsLeader && m.VolumeCount > 0 && c.node.Online {
-			leader = m
-			st.Leader = c.node.Hostname
-			break
-		}
-	}
+	leader, st.Leader = seaweedLeader(cands)
 	for _, c := range cands {
 		sn := StorageNode{Hostname: c.node.Hostname}
 		if v := c.facts.Volume; v != nil {

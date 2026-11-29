@@ -229,6 +229,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina */
+        get: operations["getOidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth) */
+        get: operations["startOidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Authentik stuurt de browser hierheen terug (redirect URI) */
+        get: operations["oidcCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/oidc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instellingen van inloggen via Authentik (admin) */
+        get: operations["getOidcSettings"];
+        /** Inloggen via Authentik instellen (admin; vraagt je wachtwoord of code) */
+        put: operations["setOidcSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/oidc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discovery bij de issuer proberen (admin) */
+        post: operations["testOidcSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/disk/settings": {
         parameters: {
             query?: never;
@@ -11470,6 +11556,13 @@ export interface components {
             csrf_token: string;
             /** Format: date-time */
             session_expires_at: string;
+            /**
+             * @description password = lokale login, oidc = via Authentik
+             * @enum {string}
+             */
+            auth_method: "password" | "oidc";
+            /** @description Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik) */
+            mfa: boolean;
         };
         Attention: {
             items: components["schemas"]["AttentionItem"][];
@@ -11531,6 +11624,63 @@ export interface components {
             opnsense: boolean;
             zabbix: boolean;
             aiverslag: boolean;
+        };
+        OidcLogin: {
+            enabled: boolean;
+            button_label: string;
+        };
+        OidcSettings: {
+            enabled: boolean;
+            /** @description Bv. https://auth.voorbeeld.be/application/o/clusterforge/ */
+            issuer: string;
+            client_id: string;
+            /** @description Er staat een clientgeheim (versleuteld); het wordt nooit teruggegeven */
+            has_client_secret: boolean;
+            /** @description Leeg = afgeleid van het adres waarmee je ClusterForge opent */
+            redirect_url: string;
+            /** @description De redirect URI die in Authentik moet staan */
+            effective_redirect_url: string;
+            button_label: string;
+            /** @description Authentik-groep die beheerder wordt; leeg = rol niet uit Authentik */
+            admin_group: string;
+            /** @description Authentik-groep die kijker wordt */
+            viewer_group: string;
+            /** @description Onbekende Authentik-gebruikers krijgen meteen een account */
+            auto_create: boolean;
+            /** @description Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld */
+            link_by_username: boolean;
+            /** @description Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token */
+            trust_mfa: boolean;
+            /** @description CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) */
+            can_store_secret: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        OidcSettingsInput: {
+            enabled: boolean;
+            issuer: string;
+            client_id: string;
+            /** @description Leeg = ongewijzigd laten */
+            client_secret?: string;
+            /** @description Het bewaarde geheim wissen (publieke client) */
+            clear_client_secret?: boolean;
+            redirect_url: string;
+            button_label: string;
+            admin_group: string;
+            viewer_group: string;
+            auto_create: boolean;
+            link_by_username: boolean;
+            trust_mfa: boolean;
+            /** @description Ter bevestiging (zonder tweestapsverificatie) */
+            password?: string;
+            /** @description Ter bevestiging (met tweestapsverificatie) */
+            totp_code?: string;
+        };
+        OidcTestResult: {
+            ok: boolean;
+            message: string;
+            issuer?: string;
+            authorization_endpoint?: string;
         };
         Prod2FA: {
             /** @description Acties op prodclusters vragen een account met tweestapsverificatie. Het intikken van de clusternaam blijft altijd. */
@@ -14936,6 +15086,8 @@ export interface components {
             cluster_id?: string;
             /** @description Ook op de volgende nodes draaien als het op een node mislukt */
             continue_on_error?: boolean;
+            /** @description Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando */
+            timeout_seconds?: number;
             /** @description De slug van het prodcluster */
             confirm?: string;
         };
@@ -17651,6 +17803,149 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getOidcLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcLogin"];
+                };
+            };
+        };
+    };
+    startOidcLogin: {
+        parameters: {
+            query?: {
+                mode?: "login" | "reauth";
+                /** @description Pad binnen ClusterForge om na het inloggen naar terug te gaan */
+                terug?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Door naar Authentik */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    oidcCallback: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+                error_description?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Door naar ClusterForge (ingelogd) of naar /login met een fout */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OidcSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    testOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    issuer: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OidcTestResult"];
+                };
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
         };

@@ -25,7 +25,16 @@ export function useMe() {
 // setupPending: na een reset via de CLI moet de gebruiker eerst een nieuw
 // wachtwoord en een nieuwe TOTP instellen; dat gebeurt op /login.
 export function setupPending(me: Me): boolean {
+  // Via Authentik zijn het lokale wachtwoord en de lokale TOTP niet nodig.
+  if (me.auth_method === "oidc") return false;
   return me.user.must_change_password || me.user.must_setup_totp;
+}
+
+// useOidcSession: ingelogd via Authentik. Gevoelige wijzigingen vragen dan
+// geen wachtwoord of code: ClusterForge laat opnieuw aanmelden bij
+// Authentik als de laatste aanmelding meer dan 5 minuten oud is.
+export function useOidcSession() {
+  return useMe().data?.auth_method === "oidc";
 }
 
 // useRequireMe stuurt naar /login als er geen sessie is, of als het account
@@ -84,6 +93,7 @@ export function useProd2FA() {
 export function useProdAllowed() {
   const me = useMe();
   const req = useProd2FA();
-  if (me.data?.user.totp_enabled) return true;
+  // mfa: lokale TOTP, of MFA bij Authentik voor een sessie via Authentik.
+  if (me.data?.mfa) return true;
   return req.data ? !req.data.required : false;
 }

@@ -12,17 +12,19 @@ import { DocsTargetCard } from "@/components/docs/DocsTargetCard";
 import { SelfLocationCard } from "@/components/risk/SelfLocationCard";
 import { Alert, Button, Card, Input, Label, PageHeader } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
-import { meQueryKey, prod2FAKey, useMe, useProd2FA } from "@/lib/auth";
+import { meQueryKey, prod2FAKey, useMe, useOidcSession, useProd2FA } from "@/lib/auth";
 import { useIsAdmin } from "@/lib/inventory";
 import { useTheme, type Theme } from "@/lib/theme";
 import { AgentEndpointsCard } from "@/components/settings/AgentEndpointsCard";
 import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
+import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
   { id: "prod-2fa", label: "Prodacties" },
+  { id: "authentik", label: "Inloggen via Authentik" },
   { id: "wachtwoord", label: "Wachtwoord" },
   { id: "sessies", label: "Sessies" },
   { id: "weergave", label: "Weergave" },
@@ -61,6 +63,13 @@ export default function SettingsPage() {
           <Tile>
             <div id="prod-2fa" className="scroll-mt-20">
               <Prod2FACard />
+            </div>
+          </Tile>
+        )}
+        {isAdmin && (
+          <Tile wide>
+            <div id="authentik" className="scroll-mt-20">
+              <OidcSettingsCard />
             </div>
           </Tile>
         )}
@@ -331,13 +340,14 @@ function Prod2FACard() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const totp = me.data?.user.totp_enabled ?? false;
+  const viaOidc = useOidcSession();
   const on = q.data?.required ?? true;
 
   async function save(required: boolean) {
     setError(null);
     setBusy(true);
     try {
-      const body = required ? { required } : totp ? { required, totp_code: secret } : { required, password: secret };
+      const body = required || viaOidc ? { required } : totp ? { required, totp_code: secret } : { required, password: secret };
       unwrap(await api.PUT("/security/prod-2fa", { body }));
       setSecret("");
       await qc.invalidateQueries({ queryKey: prod2FAKey });
@@ -358,6 +368,10 @@ function Prod2FACard() {
             ? "Aan: op een prodcluster kan alleen een beheerder met tweestapsverificatie iets doen. Daarnaast tik je altijd de clusternaam in."
             : "Uit: op een prodcluster volstaat het intikken van de clusternaam; tweestapsverificatie is niet nodig."}
         </p>
+        <p className="text-slate-600 dark:text-slate-400">
+          Wie via Authentik inlogt, gebruikt de tweestapsverificatie van Authentik in plaats van deze. Lokaal inloggen blijft wachtwoord plus
+          code.
+        </p>
         {on ? (
           <form
             onSubmit={(e) => {
@@ -366,6 +380,7 @@ function Prod2FACard() {
             }}
             className="flex flex-wrap items-end gap-3"
           >
+            {!viaOidc && (
             <div className="w-56">
               <Label htmlFor="prod2fa-secret">{totp ? "Code uit de app" : "Je wachtwoord"}</Label>
               <Input
@@ -378,7 +393,8 @@ function Prod2FACard() {
                 onChange={(e) => setSecret(e.target.value)}
               />
             </div>
-            <Button type="submit" variant="secondary" disabled={busy || !secret}>
+            )}
+            <Button type="submit" variant="secondary" disabled={busy || (!viaOidc && !secret)}>
               Uitzetten
             </Button>
           </form>

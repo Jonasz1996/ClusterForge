@@ -1,5 +1,6 @@
 "use client";
 
+import { useOidcSession } from "@/lib/auth";
 import { copyText } from "@/lib/clipboard";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -17,6 +18,7 @@ export function ConnectionCard({ clusterId, isAdmin }: { clusterId: string; isAd
   });
   const [asking, setAsking] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const viaOidc = useOidcSession();
   const [shown, setShown] = useState<Record<string, string>>({});
   const reveal = useMutation({
     mutationFn: async (secret: string) =>
@@ -82,16 +84,18 @@ export function ConnectionCard({ clusterId, isAdmin }: { clusterId: string; isAd
                           reveal.mutate(u.secret);
                         }}
                       >
-                        <Input
-                          type="password"
-                          autoComplete="off"
-                          className="w-48"
-                          placeholder="Code of wachtwoord"
-                          value={code}
-                          onChange={(e) => setCode(e.target.value)}
-                          autoFocus
-                        />
-                        <Button type="submit" disabled={reveal.isPending || code === ""}>
+                        {!viaOidc && (
+                          <Input
+                            type="password"
+                            autoComplete="off"
+                            className="w-48"
+                            placeholder="Code of wachtwoord"
+                            value={code}
+                            onChange={(e) => setCode(e.target.value)}
+                            autoFocus
+                          />
+                        )}
+                        <Button type="submit" disabled={reveal.isPending || (!viaOidc && code === "")}>
                           Tonen
                         </Button>
                         <Button variant="ghost" type="button" onClick={() => setAsking(null)}>

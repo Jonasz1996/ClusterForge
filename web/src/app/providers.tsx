@@ -4,6 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/client";
 import { meQueryKey } from "@/lib/auth";
+import { ReauthDialog } from "@/components/auth/ReauthDialog";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
@@ -27,5 +28,10 @@ export function Providers({ children }: { children: ReactNode }) {
       });
     return c;
   });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      {children}
+      <ReauthDialog />
+    </QueryClientProvider>
+  );
 }

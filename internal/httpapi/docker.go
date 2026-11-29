@@ -154,12 +154,11 @@ func (s *Server) OpenDockerConsole(w http.ResponseWriter, r *http.Request, nodeI
 		return
 	}
 	if plan.Prod() {
-		if deref(in.TotpCode) == "" && deref(in.Password) == "" {
-			what := "het wachtwoord"
-			if p.User.TotpEnabledAt != nil {
-				what = "de code van je tweestapsverificatie"
-			}
-			writeError(w, http.StatusConflict, "needs_confirmation", plan.Host.Hostname+" is productie: geef "+what+" om een shell te openen")
+		what := "het wachtwoord"
+		if p.User.TotpEnabledAt != nil {
+			what = "de code van je tweestapsverificatie"
+		}
+		if s.confirmMissing(w, r, p, deref(in.Password), deref(in.TotpCode), plan.Host.Hostname+" is productie: geef "+what+" om een shell te openen") {
 			return
 		}
 		if s.authError(w, r, s.auth.Confirm(r.Context(), p, deref(in.Password), deref(in.TotpCode), "docker_console")) {
