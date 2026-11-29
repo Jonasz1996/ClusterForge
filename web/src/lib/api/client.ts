@@ -29,8 +29,59 @@ const csrfMiddleware: Middleware = {
   },
 };
 
+// Opnieuw bevestigen via Authentik (OIDC). Een sessie via Authentik bevestigt
+// een gevoelige wijziging door opnieuw aan te melden bij Authentik. Krijgt
+// een wijziging oidc_reauth_required, dan vraagt reauthHandler (het venster
+// uit ReauthDialog) dat te doen, en gaat dezelfde request daarna opnieuw.
+type ReauthHandler = () => Promise<boolean>;
+let reauthHandler: ReauthHandler | null = null;
+
+export function setReauthHandler(h: ReauthHandler | null) {
+  reauthHandler = h;
+}
+
+const pendingCopies = new WeakMap<Request, Request>();
+
+const reauthMiddleware: Middleware = {
+  onRequest({ request }) {
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) pendingCopies.set(request, request.clone());
+    return request;
+  },
+  async onResponse({ request, response }) {
+    const copy = pendingCopies.get(request);
+    pendingCopies.delete(request);
+    if (response.status !== 403 || !copy || !reauthHandler) return response;
+    let code: string | undefined;
+    try {
+      code = ((await response.clone().json()) as { code?: string })?.code;
+    } catch {
+      return response;
+    }
+    if (code !== "oidc_reauth_required") return response;
+    if (!(await reauthHandler())) return response;
+    return fetch(copy);
+  },
+};
+
+// apiFetch is fetch voor helpers buiten de client om (eigen fetch met
+// CSRF-header): met dezelfde herkansing na opnieuw bevestigen via Authentik.
+// De body moet opnieuw te versturen zijn (een string).
+export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init);
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (res.status !== 403 || !reauthHandler || ["GET", "HEAD", "OPTIONS"].includes(method)) return res;
+  let code: string | undefined;
+  try {
+    code = ((await res.clone().json()) as { code?: string })?.code;
+  } catch {
+    return res;
+  }
+  if (code !== "oidc_reauth_required" || !(await reauthHandler())) return res;
+  return fetch(input, init);
+}
+
 export const api = createClient<paths>({ baseUrl: "/api/v1", credentials: "same-origin" });
-api.use(csrfMiddleware);
+api.use(csrfMiddleware, reauthMiddleware);
 
 export class ApiError extends Error {
   constructor(

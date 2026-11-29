@@ -216,3 +216,30 @@ services:
   - { name: clusterforge-nats, kind: app, unit: cf-clusterforge, port: 4222, depends_on: [keepalived], strength: hard }
   - { name: victoriametrics, kind: app, unit: cf-clusterforge-vm, port: 8428 }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    De server (cf-clusterforge, met NATS en de scanner) draait alleen op de
+    node met het VIP. VictoriaMetrics (cf-clusterforge-vm) en PostgreSQL
+    draaien op elke node. Een nieuwe versie zet je bij Instellingen →
+    ClusterForge; dat maakt eerst een back-up en zet het oude image terug
+    als de nieuwe niet gezond start.
+  failover: >-
+    Krijgt een node het VIP, dan start hij de server met de hoofdsleutel en
+    instellingen die de sync bracht. De agents verbinden opnieuw met het
+    VIP; de webinterface is even weg.
+  backup: >-
+    De hoofdsleutel en de instellingen staan in /etc/cf-clusterforge; de
+    sync ClusterForge-sleutel en instellingen brengt ze naar de andere
+    nodes. Zonder hoofdsleutel zijn de geheimen in de database niet te
+    lezen: bewaar ook zelf een kopie buiten het cluster.
+  commands:
+    - { title: "Stand en rol van deze node", run: "/usr/local/lib/clusterforge/clusterforge-ctl.sh status", on: all }
+    - { title: "Logboek van de server", run: "journalctl -u cf-clusterforge -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Webinterface onbereikbaar"
+      do: >-
+        Kijk welke node het VIP heeft en of cf-clusterforge daar draait. Lees
+        het logboek; start de server niet met de hand op een node zonder VIP.
+      run: "journalctl -u cf-clusterforge -n 200 --no-pager"

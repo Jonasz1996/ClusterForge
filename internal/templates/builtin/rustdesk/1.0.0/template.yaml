@@ -230,3 +230,24 @@ services:
   - { name: rustdesk, kind: app, unit: cf-rustdesk, port: 21116, depends_on: [keepalived], strength: hard }
   - { name: rustdesk-api, kind: web, unit: cf-rustdesk, port: 21114, depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    RustDesk (cf-rustdesk) draait alleen op de node met het VIP; op de andere nodes
+    staat het bewust stil. Herstart het alleen daar.
+  failover: >-
+    Krijgt een node het VIP, dan zet hij eerst de nieuwste geldige kopie op
+    zijn plaats en start dan RustDesk. De sleutel blijft na een failover dezelfde, dus de clients merken niets.
+  backup: >-
+    De node met het VIP maakt elke paar minuten een consistente kopie in
+    /var/lib/cf-rustdesk/outgoing; de sync RustDesk-sleutels en data zet die op de andere nodes.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/rustdesk-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-rustdesk -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Sync RustDesk-sleutels en data mislukt"
+      do: >-
+        De andere nodes krijgen geen verse kopie meer, dus een failover zou
+        oude gegevens geven. Open de run bij Cronjobs: de log zegt of de kopie
+        faalde of rsync.

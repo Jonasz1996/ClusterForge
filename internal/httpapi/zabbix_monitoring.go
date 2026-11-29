@@ -285,12 +285,11 @@ func (s *Server) AcknowledgeZabbixProblem(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if prod {
-		if deref(in.TotpCode) == "" && deref(in.Password) == "" {
-			what := "het wachtwoord"
-			if p.User.TotpEnabledAt != nil {
-				what = "de code van je tweestapsverificatie"
-			}
-			writeError(w, http.StatusConflict, "needs_confirmation", "dit probleem raakt een prod-node: geef "+what)
+		what := "het wachtwoord"
+		if p.User.TotpEnabledAt != nil {
+			what = "de code van je tweestapsverificatie"
+		}
+		if s.confirmMissing(w, r, p, deref(in.Password), deref(in.TotpCode), "dit probleem raakt een prod-node: geef "+what) {
 			return
 		}
 		if s.authError(w, r, s.auth.Confirm(r.Context(), p, deref(in.Password), deref(in.TotpCode), "zabbix_ack")) {

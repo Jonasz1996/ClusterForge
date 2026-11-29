@@ -208,6 +208,9 @@ type RunRequest struct {
 	NodeIDs         []uuid.UUID
 	ClusterID       *uuid.UUID
 	ContinueOnError bool
+	// TimeoutSeconds is de tijdslimiet per node voor deze keer; 0 is die
+	// van het commando.
+	TimeoutSeconds int
 }
 
 // Target zijn de nodes van een run, met het cluster als dat er één is.
@@ -298,6 +301,12 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, id uuid.UUID, r
 	p := params{
 		CommandID: c.ID, Name: c.Name, Revision: int(c.Revision), Script: c.Script, RunAs: c.RunAs,
 		TimeoutSeconds: int(c.TimeoutSeconds), ContinueOnError: req.ContinueOnError,
+	}
+	if req.TimeoutSeconds != 0 {
+		if req.TimeoutSeconds < 60 || req.TimeoutSeconds > 86400 {
+			return store.Job{}, &FieldError{Field: "timeout_seconds", Msg: "de limiet per node ligt tussen 1 minuut en 24 uur"}
+		}
+		p.TimeoutSeconds = req.TimeoutSeconds
 	}
 	return s.enqueue(ctx, actor, p, t)
 }
@@ -484,11 +493,16 @@ var shellShebang = regexp.MustCompile(`^#!\s*(/usr)?/bin/(env\s+)?(ba|da)?sh(\s|
 // script met een andere interpreter (python, ...) blijft zoals het is.
 func Strict(script string) string {
 	if !strings.HasPrefix(script, "#!") {
-		return "set -e\n" + script
+		return strictPrelude + script
 	}
 	first, rest, _ := strings.Cut(script, "\n")
 	if !shellShebang.MatchString(first) {
 		return script
 	}
-	return first + "\nset -e\n" + rest
+	return first + "\n" + strictPrelude + rest
 }
+
+// strictPrelude is set -e, en pipefail waar de shell het kent (bash, dash
+// vanaf 0.5.11): zonder pipefail telt bij "apt-get upgrade | tail" alleen
+// tail, en stond er Gelukt terwijl apt faalde.
+const strictPrelude = "set -e\n(set -o pipefail) 2>/dev/null && set -o pipefail\n"

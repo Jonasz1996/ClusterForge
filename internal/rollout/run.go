@@ -399,6 +399,7 @@ func (s *Service) change(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan
 		for _, ps := range n.Steps {
 			ids = append(ids, ps.Step)
 		}
+		ids = s.withNodeDrift(ctx, st, p, n, rendered, ids)
 	}
 	steps := Select(rendered, ids)
 	if len(steps) == 0 {
@@ -426,6 +427,41 @@ func (s *Service) change(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan
 		return kn.stays(err)
 	}
 	return s.kubeFinish(ctx, st, p, kn)
+}
+
+// withNodeDrift bekijkt vlak voor het toepassen elke stap van de template op
+// de node en neemt de bestanden die er anders staan dan de template mee, ook
+// als de revisie ze niet verandert: een wijziging die alleen in de template
+// zit (een nieuwere ClusterForge met een ander script) komt zo mee, zonder
+// apart Drift herstellen. Een genegeerde stap blijft ongemoeid. Lukt het
+// kijken niet, dan blijft het bij de stappen uit het plan.
+func (s *Service) withNodeDrift(ctx context.Context, st *jobs.Step, p Plan, n *PlanNode, rendered []templates.Step, ids []string) []string {
+	findings, err := s.drift.InspectSteps(ctx, n.NodeID, rendered)
+	if err != nil {
+		st.Logf("%s niet kunnen nakijken op drift (%v); alleen de stappen uit het plan", n.Hostname, err)
+		return ids
+	}
+	var extra []string
+	for _, f := range findings {
+		// Alleen bestanden uit de template (scripts, units, configuratie);
+		// pakketten, diensten en commando's blijven voor Drift herstellen.
+		if strings.HasPrefix(f.Step, "file:") && !slices.Contains(ids, f.Step) && !slices.Contains(extra, f.Step) {
+			extra = append(extra, f.Step)
+		}
+	}
+	if len(extra) == 0 {
+		return ids
+	}
+	ignored, err := s.drift.IgnoredSteps(ctx, p.ClusterID, n.NodeID, extra)
+	if err != nil {
+		st.Logf("de negeerregels van %s niet kunnen lezen (%v); alleen de stappen uit het plan", n.Hostname, err)
+		return ids
+	}
+	extra = slices.DeleteFunc(extra, func(id string) bool { return slices.Contains(ignored, id) })
+	if len(extra) > 0 {
+		st.Logf("ook meegenomen, want het staat op %s anders dan de template: %s", n.Hostname, strings.Join(extra, ", "))
+	}
+	return append(ids, extra...)
 }
 
 // join past alle stappen van de template toe op een nieuwe node, wacht tot

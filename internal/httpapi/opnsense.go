@@ -142,8 +142,7 @@ func (s *Server) StartOpnsenseChange(w http.ResponseWriter, r *http.Request, nod
 		return
 	}
 	if prod {
-		if in.Password == "" && in.TotpCode == "" {
-			writeError(w, http.StatusConflict, "needs_confirmation", "deze firewall zit in een prodcluster; geef de code van je tweestapsverificatie (of je wachtwoord)")
+		if s.confirmMissing(w, r, p, in.Password, in.TotpCode, "deze firewall zit in een prodcluster; geef de code van je tweestapsverificatie (of je wachtwoord)") {
 			return
 		}
 		if s.authError(w, r, s.auth.Confirm(r.Context(), p, in.Password, in.TotpCode, "opnsense_change")) {
@@ -202,12 +201,11 @@ func (s *Server) opnConfirm(w http.ResponseWriter, r *http.Request, p auth.Princ
 			return true
 		}
 	}
-	if password == "" && code == "" {
-		msg := "deze firewall zit in een prodcluster; geef de code van je tweestapsverificatie (of je wachtwoord)"
-		if always {
-			msg = "een back-up bevat alle wachtwoorden en sleutels; geef de code van je tweestapsverificatie (of je wachtwoord)"
-		}
-		writeError(w, http.StatusConflict, "needs_confirmation", msg)
+	msg := "deze firewall zit in een prodcluster; geef de code van je tweestapsverificatie (of je wachtwoord)"
+	if always {
+		msg = "een back-up bevat alle wachtwoorden en sleutels; geef de code van je tweestapsverificatie (of je wachtwoord)"
+	}
+	if s.confirmMissing(w, r, p, password, code, msg) {
 		return false
 	}
 	return !s.authError(w, r, s.auth.Confirm(r.Context(), p, password, code, purpose))

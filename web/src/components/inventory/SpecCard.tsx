@@ -1,5 +1,6 @@
 "use client";
 
+import { useOidcSession } from "@/lib/auth";
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -172,6 +173,7 @@ function Changes({ r, first }: { r: SpecRevision; first: boolean }) {
 function RevealParam({ clusterId, name }: { clusterId: string; name: string }) {
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState("");
+  const viaOidc = useOidcSession();
   const [value, setValue] = useState<string | null>(null);
   const reveal = useMutation({
     mutationFn: () =>
@@ -218,16 +220,18 @@ function RevealParam({ clusterId, name }: { clusterId: string; name: string }) {
           reveal.mutate();
         }}
       >
-        <Input
-          type="password"
-          autoComplete="off"
-          className="w-48"
-          placeholder="Code of wachtwoord"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          autoFocus
-        />
-        <Button type="submit" disabled={reveal.isPending || code === ""}>
+        {!viaOidc && (
+          <Input
+            type="password"
+            autoComplete="off"
+            className="w-48"
+            placeholder="Code of wachtwoord"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoFocus
+          />
+        )}
+        <Button type="submit" disabled={reveal.isPending || (!viaOidc && code === "")}>
           Tonen
         </Button>
         <Button variant="ghost" type="button" onClick={() => setAsking(false)}>
