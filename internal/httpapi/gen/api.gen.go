@@ -426,6 +426,54 @@ func (e BaselineItemKind) Valid() bool {
 	}
 }
 
+// Defines values for CertificateItemSource.
+const (
+	CertificateItemSourceNode    CertificateItemSource = "node"
+	CertificateItemSourceNpm     CertificateItemSource = "npm"
+	CertificateItemSourceProxmox CertificateItemSource = "proxmox"
+)
+
+// Valid indicates whether the value is a known member of the CertificateItemSource enum.
+func (e CertificateItemSource) Valid() bool {
+	switch e {
+	case CertificateItemSourceNode:
+		return true
+	case CertificateItemSourceNpm:
+		return true
+	case CertificateItemSourceProxmox:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateItemStatus.
+const (
+	CertificateItemStatusExpired CertificateItemStatus = "expired"
+	CertificateItemStatusOk      CertificateItemStatus = "ok"
+	CertificateItemStatusSoon    CertificateItemStatus = "soon"
+	CertificateItemStatusUnknown CertificateItemStatus = "unknown"
+	CertificateItemStatusUrgent  CertificateItemStatus = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the CertificateItemStatus enum.
+func (e CertificateItemStatus) Valid() bool {
+	switch e {
+	case CertificateItemStatusExpired:
+		return true
+	case CertificateItemStatusOk:
+		return true
+	case CertificateItemStatusSoon:
+		return true
+	case CertificateItemStatusUnknown:
+		return true
+	case CertificateItemStatusUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClusterComponentHealth.
 const (
 	ClusterComponentHealthDegraded ClusterComponentHealth = "degraded"
@@ -5587,6 +5635,65 @@ type Blueprint struct {
 	Template    string      `json:"template"`
 	Title       string      `json:"title"`
 	Version     string      `json:"version"`
+}
+
+// CertificateItem defines model for CertificateItem.
+type CertificateItem struct {
+	Cluster *struct {
+		Environment string             `json:"environment"`
+		Id          openapi_types.UUID `json:"id"`
+		Name        string             `json:"name"`
+		Slug        string             `json:"slug"`
+	} `json:"cluster,omitempty"`
+
+	// Days Hele dagen nog geldig; negatief als verlopen
+	Days     int      `json:"days"`
+	DnsNames []string `json:"dns_names"`
+	Issuer   string   `json:"issuer"`
+
+	// LetsEncrypt Van Let's Encrypt
+	LetsEncrypt bool `json:"lets_encrypt"`
+
+	// Link De pagina in ClusterForge waar je het beheert
+	Link     string              `json:"link"`
+	Name     string              `json:"name"`
+	NodeId   *openapi_types.UUID `json:"node_id,omitempty"`
+	NotAfter *time.Time          `json:"not_after,omitempty"`
+
+	// Path Het bestand op de node; leeg bij NPM en Proxmox
+	Path string `json:"path"`
+
+	// SeenAt Wanneer ClusterForge het laatst las
+	SeenAt     *time.Time            `json:"seen_at,omitempty"`
+	SelfSigned bool                  `json:"self_signed"`
+	Source     CertificateItemSource `json:"source"`
+
+	// Status verlopen, binnen 7 dagen, binnen 30 dagen, in orde, of geen vervaldatum bekend
+	Status CertificateItemStatus `json:"status"`
+
+	// UsedBy De proxy hosts die dit NPM-certificaat gebruiken
+	UsedBy []string `json:"used_by"`
+
+	// Where De node
+	Where string `json:"where"`
+}
+
+// CertificateItemSource defines model for CertificateItem.Source.
+type CertificateItemSource string
+
+// CertificateItemStatus verlopen, binnen 7 dagen, binnen 30 dagen, in orde, of geen vervaldatum bekend
+type CertificateItemStatus string
+
+// CertificateOverview defines model for CertificateOverview.
+type CertificateOverview struct {
+	Counts struct {
+		Expired int `json:"expired"`
+		Ok      int `json:"ok"`
+		Soon    int `json:"soon"`
+		Unknown int `json:"unknown"`
+		Urgent  int `json:"urgent"`
+	} `json:"counts"`
+	Items []CertificateItem `json:"items"`
 }
 
 // ChangePasswordRequest defines model for ChangePasswordRequest.
@@ -16981,6 +17088,9 @@ type ServerInterface interface {
 	// ComposeBlueprint Een cluster samenstellen uit recepten
 	// (POST /blueprints)
 	ComposeBlueprint(w http.ResponseWriter, r *http.Request)
+	// GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
+	// (GET /certificates)
+	GetCertificates(w http.ResponseWriter, r *http.Request)
 	// ListClusters Alle clusters met aantallen nodes en VIP's
 	// (GET /clusters)
 	ListClusters(w http.ResponseWriter, r *http.Request)
@@ -18586,6 +18696,12 @@ func (_ Unimplemented) ListBlueprints(w http.ResponseWriter, r *http.Request) {
 // ComposeBlueprint Een cluster samenstellen uit recepten
 // (POST /blueprints)
 func (_ Unimplemented) ComposeBlueprint(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
+// (GET /certificates)
+func (_ Unimplemented) GetCertificates(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22264,6 +22380,20 @@ func (siw *ServerInterfaceWrapper) ComposeBlueprint(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ComposeBlueprint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCertificates operation middleware
+func (siw *ServerInterfaceWrapper) GetCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCertificates(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35191,6 +35321,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/heal/run", wrapper.RunHeal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/certificates", wrapper.GetCertificates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/updates", wrapper.ListUpdates)

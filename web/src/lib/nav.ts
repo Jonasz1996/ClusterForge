@@ -226,6 +226,14 @@ export const navGroups: NavGroup[] = [
         href: "/updates",
         label: "Updates",
         keywords: "apt upgrade versies pakketten",
+        tabs: [
+          { href: "/updates", label: "Updates" },
+          {
+            href: "/certificaten",
+            label: "Certificaten",
+            keywords: "certificaat ssl tls https vervaldatum verlopen letsencrypt acme npm",
+          },
+        ],
       },
       {
         href: "/onderhoud",
