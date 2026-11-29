@@ -264,12 +264,16 @@ func (s *Service) planEdit(ctx context.Context, cl *Cluster, e Edit) (*planned, 
 	if err != nil {
 		return nil, err
 	}
-	if ch.Same(cl) {
-		return nil, &ConflictError{Code: "no_change", Msg: "er verandert niets: de specificatie is al zo"}
-	}
+	same := ch.Same(cl)
 	pd, errs, err := s.planChange(ctx, cl, ch, "")
 	if err != nil {
 		return nil, err
+	}
+	// Zelfde specificatie: alleen zinvol als er op een node iets anders
+	// staat dan de template, zoals na een update van ClusterForge met een
+	// ander script. Dan zet Toepassen dat goed.
+	if same && (len(errs) > 0 || pd == nil || pd.plan.NoSteps) {
+		return nil, &ConflictError{Code: "no_change", Msg: "er verandert niets: de specificatie is al zo en elke node staat zoals de template"}
 	}
 	if len(errs) > 0 {
 		field := errs[0].Field

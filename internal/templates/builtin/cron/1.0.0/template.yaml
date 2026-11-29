@@ -85,3 +85,14 @@ checks:
 services:
   - { name: cron, kind: cron, unit: cron, depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  failover: >-
+    Een cronjob met Waar = VIP draait alleen op de node met het VIP; valt die
+    weg, dan draait de volgende run op de node die het VIP overnam.
+  alarms:
+    - alarm: "Cronjob mislukt"
+      do: >-
+        Open de run bij Cronjobs: daar staan de uitvoer en de exitcode. Een
+        job met herhalingen probeerde het al opnieuw.

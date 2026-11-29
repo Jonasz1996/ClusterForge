@@ -238,3 +238,25 @@ checks:
 services:
   - { name: homepage, kind: app, unit: cf-homepage-api, port: 80 }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    De api van de homepage (cf-homepage-api) draait op elke node tegen één PostgreSQL.
+    Herstart op één node tegelijk; begin bij de nodes zonder VIP. De worker (cf-homepage-worker), die de checks doet, draait alleen op de node met het VIP en het slot in de database.
+  failover: >-
+    Keepalived zet het VIP op een node waar de homepage gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. de homepage start
+    alleen met dezelfde sleutel als de markering in de database.
+  backup: >-
+    Naast de dumps van de database: /var/backups/homepage; de sync homepage-backups zet ze op de andere nodes.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-homepage-api -n 200 --no-pager", on: all }
+  alarms:
+    - alarm: "Start niet: markering of sleutel klopt niet"
+      do: >-
+        De sleutel op deze node verschilt van die in de markering van de
+        database. Kijk of de sync van de instellingen loopt en wat status
+        zegt; start nooit een node met een nieuwe sleutel naast de rest.
+      run: "/usr/local/lib/clusterforge/homepage-ctl.sh status"

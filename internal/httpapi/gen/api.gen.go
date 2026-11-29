@@ -3135,6 +3135,24 @@ func (e MapLayerLayer) Valid() bool {
 	}
 }
 
+// Defines values for MeAuthMethod.
+const (
+	Oidc     MeAuthMethod = "oidc"
+	Password MeAuthMethod = "password"
+)
+
+// Valid indicates whether the value is a known member of the MeAuthMethod enum.
+func (e MeAuthMethod) Valid() bool {
+	switch e {
+	case Oidc:
+		return true
+	case Password:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MetricPanelUnit.
 const (
 	Bytes          MetricPanelUnit = "bytes"
@@ -4554,6 +4572,24 @@ func (e ExportAuditParamsActorType) Valid() bool {
 	case ExportAuditParamsActorTypeSystem:
 		return true
 	case ExportAuditParamsActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartOidcLoginParamsMode.
+const (
+	Login  StartOidcLoginParamsMode = "login"
+	Reauth StartOidcLoginParamsMode = "reauth"
+)
+
+// Valid indicates whether the value is a known member of the StartOidcLoginParamsMode enum.
+func (e StartOidcLoginParamsMode) Valid() bool {
+	switch e {
+	case Login:
+		return true
+	case Reauth:
 		return true
 	default:
 		return false
@@ -6163,6 +6199,9 @@ type CommandRunInput struct {
 	// ContinueOnError Ook op de volgende nodes draaien als het op een node mislukt
 	ContinueOnError *bool                 `json:"continue_on_error,omitempty"`
 	NodeIds         *[]openapi_types.UUID `json:"node_ids,omitempty"`
+
+	// TimeoutSeconds Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando
+	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
 // ComponentApplyInput defines model for ComponentApplyInput.
@@ -12448,10 +12487,18 @@ type MapLayerLayer string
 
 // Me defines model for Me.
 type Me struct {
-	CsrfToken        string    `json:"csrf_token"`
+	// AuthMethod password = lokale login, oidc = via Authentik
+	AuthMethod MeAuthMethod `json:"auth_method"`
+	CsrfToken  string       `json:"csrf_token"`
+
+	// Mfa Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)
+	Mfa              bool      `json:"mfa"`
 	SessionExpiresAt time.Time `json:"session_expires_at"`
 	User             User      `json:"user"`
 }
+
+// MeAuthMethod password = lokale login, oidc = via Authentik
+type MeAuthMethod string
 
 // MetricPanel defines model for MetricPanel.
 type MetricPanel struct {
@@ -12861,6 +12908,83 @@ type NotifySettings struct {
 	FailureActions []string    `json:"failure_actions"`
 	Rules          NotifyRules `json:"rules"`
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
+}
+
+// OidcLogin defines model for OidcLogin.
+type OidcLogin struct {
+	ButtonLabel string `json:"button_label"`
+	Enabled     bool   `json:"enabled"`
+}
+
+// OidcSettings defines model for OidcSettings.
+type OidcSettings struct {
+	// AdminGroup Authentik-groep die beheerder wordt; leeg = rol niet uit Authentik
+	AdminGroup string `json:"admin_group"`
+
+	// AutoCreate Onbekende Authentik-gebruikers krijgen meteen een account
+	AutoCreate  bool   `json:"auto_create"`
+	ButtonLabel string `json:"button_label"`
+
+	// CanStoreSecret CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client)
+	CanStoreSecret bool   `json:"can_store_secret"`
+	ClientId       string `json:"client_id"`
+
+	// EffectiveRedirectUrl De redirect URI die in Authentik moet staan
+	EffectiveRedirectUrl string `json:"effective_redirect_url"`
+	Enabled              bool   `json:"enabled"`
+
+	// HasClientSecret Er staat een clientgeheim (versleuteld); het wordt nooit teruggegeven
+	HasClientSecret bool `json:"has_client_secret"`
+
+	// Issuer Bv. https://auth.voorbeeld.be/application/o/clusterforge/
+	Issuer string `json:"issuer"`
+
+	// LinkByUsername Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld
+	LinkByUsername bool `json:"link_by_username"`
+
+	// RedirectUrl Leeg = afgeleid van het adres waarmee je ClusterForge opent
+	RedirectUrl string `json:"redirect_url"`
+
+	// TrustMfa Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token
+	TrustMfa  bool                         `json:"trust_mfa"`
+	UpdatedAt nullable.Nullable[time.Time] `json:"updated_at"`
+
+	// ViewerGroup Authentik-groep die kijker wordt
+	ViewerGroup string `json:"viewer_group"`
+}
+
+// OidcSettingsInput defines model for OidcSettingsInput.
+type OidcSettingsInput struct {
+	AdminGroup  string `json:"admin_group"`
+	AutoCreate  bool   `json:"auto_create"`
+	ButtonLabel string `json:"button_label"`
+
+	// ClearClientSecret Het bewaarde geheim wissen (publieke client)
+	ClearClientSecret *bool  `json:"clear_client_secret,omitempty"`
+	ClientId          string `json:"client_id"`
+
+	// ClientSecret Leeg = ongewijzigd laten
+	ClientSecret   *string `json:"client_secret,omitempty"`
+	Enabled        bool    `json:"enabled"`
+	Issuer         string  `json:"issuer"`
+	LinkByUsername bool    `json:"link_by_username"`
+
+	// Password Ter bevestiging (zonder tweestapsverificatie)
+	Password    *string `json:"password,omitempty"`
+	RedirectUrl string  `json:"redirect_url"`
+
+	// TotpCode Ter bevestiging (met tweestapsverificatie)
+	TotpCode    *string `json:"totp_code,omitempty"`
+	TrustMfa    bool    `json:"trust_mfa"`
+	ViewerGroup string  `json:"viewer_group"`
+}
+
+// OidcTestResult defines model for OidcTestResult.
+type OidcTestResult struct {
+	AuthorizationEndpoint *string `json:"authorization_endpoint,omitempty"`
+	Issuer                *string `json:"issuer,omitempty"`
+	Message               string  `json:"message"`
+	Ok                    bool    `json:"ok"`
 }
 
 // Preferences defines model for Preferences.
@@ -15826,6 +15950,25 @@ type ExportAuditParams struct {
 // ExportAuditParamsActorType defines parameters for ExportAudit.
 type ExportAuditParamsActorType string
 
+// OidcCallbackParams defines parameters for OidcCallback.
+type OidcCallbackParams struct {
+	Code             *string `form:"code,omitempty" json:"code,omitempty"`
+	State            *string `form:"state,omitempty" json:"state,omitempty"`
+	Error            *string `form:"error,omitempty" json:"error,omitempty"`
+	ErrorDescription *string `form:"error_description,omitempty" json:"error_description,omitempty"`
+}
+
+// StartOidcLoginParams defines parameters for StartOidcLogin.
+type StartOidcLoginParams struct {
+	Mode *StartOidcLoginParamsMode `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// Terug Pad binnen ClusterForge om na het inloggen naar terug te gaan
+	Terug *string `form:"terug,omitempty" json:"terug,omitempty"`
+}
+
+// StartOidcLoginParamsMode defines parameters for StartOidcLogin.
+type StartOidcLoginParamsMode string
+
 // SetClusterAgentUpgradeAutoJSONBody defines parameters for SetClusterAgentUpgradeAuto.
 type SetClusterAgentUpgradeAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
@@ -16429,6 +16572,11 @@ type ListSecurityFindingsParams struct {
 // ListSecurityFindingsParamsStatus defines parameters for ListSecurityFindings.
 type ListSecurityFindingsParamsStatus string
 
+// TestOidcSettingsJSONBody defines parameters for TestOidcSettings.
+type TestOidcSettingsJSONBody struct {
+	Issuer string `json:"issuer"`
+}
+
 // GetSecurityReportParams defines parameters for GetSecurityReport.
 type GetSecurityReportParams struct {
 	ScopeId openapi_types.UUID `form:"scope_id" json:"scope_id"`
@@ -16994,6 +17142,12 @@ type ApplySecurityFixesJSONRequestBody = SecurityFixInput
 // CreateSecurityImportTokenJSONRequestBody defines body for CreateSecurityImportToken for application/json ContentType.
 type CreateSecurityImportTokenJSONRequestBody = SecurityObject
 
+// SetOidcSettingsJSONRequestBody defines body for SetOidcSettings for application/json ContentType.
+type SetOidcSettingsJSONRequestBody = OidcSettingsInput
+
+// TestOidcSettingsJSONRequestBody defines body for TestOidcSettings for application/json ContentType.
+type TestOidcSettingsJSONRequestBody TestOidcSettingsJSONBody
+
 // SetProd2FAJSONRequestBody defines body for SetProd2FA for application/json ContentType.
 type SetProd2FAJSONRequestBody = Prod2FAInput
 
@@ -17179,6 +17333,15 @@ type ServerInterface interface {
 	// GetMe De ingelogde gebruiker en de CSRF-token van de sessie
 	// (GET /auth/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
+	// (GET /auth/oidc)
+	GetOidcLogin(w http.ResponseWriter, r *http.Request)
+	// OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
+	// (GET /auth/oidc/callback)
+	OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams)
+	// StartOidcLogin Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+	// (GET /auth/oidc/start)
+	StartOidcLogin(w http.ResponseWriter, r *http.Request, params StartOidcLoginParams)
 	// ChangePassword Wachtwoord wijzigen; andere sessies worden beëindigd
 	// (POST /auth/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -18346,6 +18509,15 @@ type ServerInterface interface {
 	// RevokeSecurityImportToken Importsleutel intrekken (admin)
 	// (DELETE /security/import-tokens/{tokenId})
 	RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// GetOidcSettings Instellingen van inloggen via Authentik (admin)
+	// (GET /security/oidc)
+	GetOidcSettings(w http.ResponseWriter, r *http.Request)
+	// SetOidcSettings Inloggen via Authentik instellen (admin; vraagt je wachtwoord of code)
+	// (PUT /security/oidc)
+	SetOidcSettings(w http.ResponseWriter, r *http.Request)
+	// TestOidcSettings Discovery bij de issuer proberen (admin)
+	// (POST /security/oidc/test)
+	TestOidcSettings(w http.ResponseWriter, r *http.Request)
 	// GetProd2FA Of acties op prodclusters tweestapsverificatie vragen
 	// (GET /security/prod-2fa)
 	GetProd2FA(w http.ResponseWriter, r *http.Request)
@@ -18754,6 +18926,24 @@ func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
 // GetMe De ingelogde gebruiker en de CSRF-token van de sessie
 // (GET /auth/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
+// (GET /auth/oidc)
+func (_ Unimplemented) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
+// (GET /auth/oidc/callback)
+func (_ Unimplemented) OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartOidcLogin Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+// (GET /auth/oidc/start)
+func (_ Unimplemented) StartOidcLogin(w http.ResponseWriter, r *http.Request, params StartOidcLoginParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21091,6 +21281,24 @@ func (_ Unimplemented) RevokeSecurityImportToken(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOidcSettings Instellingen van inloggen via Authentik (admin)
+// (GET /security/oidc)
+func (_ Unimplemented) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetOidcSettings Inloggen via Authentik instellen (admin; vraagt je wachtwoord of code)
+// (PUT /security/oidc)
+func (_ Unimplemented) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestOidcSettings Discovery bij de issuer proberen (admin)
+// (POST /security/oidc/test)
+func (_ Unimplemented) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetProd2FA Of acties op prodclusters tweestapsverificatie vragen
 // (GET /security/prod-2fa)
 func (_ Unimplemented) GetProd2FA(w http.ResponseWriter, r *http.Request) {
@@ -22318,6 +22526,138 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOidcLogin operation middleware
+func (siw *ServerInterfaceWrapper) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOidcLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OidcCallback operation middleware
+func (siw *ServerInterfaceWrapper) OidcCallback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params OidcCallbackParams
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error_description" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error_description", r.URL.Query(), &params.ErrorDescription, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error_description"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error_description", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OidcCallback(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartOidcLogin operation middleware
+func (siw *ServerInterfaceWrapper) StartOidcLogin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartOidcLoginParams
+
+	// ------------- Optional query parameter "mode" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mode", r.URL.Query(), &params.Mode, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mode"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mode", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "terug" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "terug", r.URL.Query(), &params.Terug, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "terug"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "terug", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartOidcLogin(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33215,6 +33555,48 @@ func (siw *ServerInterfaceWrapper) RevokeSecurityImportToken(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// GetOidcSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOidcSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetOidcSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetOidcSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestOidcSettings operation middleware
+func (siw *ServerInterfaceWrapper) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestOidcSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProd2FA operation middleware
 func (siw *ServerInterfaceWrapper) GetProd2FA(w http.ResponseWriter, r *http.Request) {
 
@@ -34892,6 +35274,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/security/prod-2fa", wrapper.SetProd2FA)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oidc", wrapper.GetOidcLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oidc/start", wrapper.StartOidcLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/security/oidc", wrapper.GetOidcSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/security/oidc", wrapper.SetOidcSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/oidc/test", wrapper.TestOidcSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/disk/settings", wrapper.GetDiskWatchSettings)

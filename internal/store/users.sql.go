@@ -59,6 +59,17 @@ func (q *Queries) CompleteForcedPassword(ctx context.Context, arg CompleteForced
 	return err
 }
 
+const countActiveAdmins = `-- name: CountActiveAdmins :one
+SELECT count(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL
+`
+
+func (q *Queries) CountActiveAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT count(*) FROM users
 `
@@ -68,6 +79,51 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const createOIDCUser = `-- name: CreateOIDCUser :one
+INSERT INTO users (username, password_hash, role, oidc_issuer, oidc_subject)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject
+`
+
+type CreateOIDCUserParams struct {
+	Username     string
+	PasswordHash string
+	Role         UserRole
+	OidcIssuer   *string
+	OidcSubject  *string
+}
+
+func (q *Queries) CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, createOIDCUser,
+		arg.Username,
+		arg.PasswordHash,
+		arg.Role,
+		arg.OidcIssuer,
+		arg.OidcSubject,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.PasswordHash,
+		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
+		&i.DisabledAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.KubeLearning,
+		&i.TempPasswordExpiresAt,
+		&i.TempPasswordUsedAt,
+		&i.MustChangePassword,
+		&i.MustSetupTotp,
+		&i.OidcIssuer,
+		&i.OidcSubject,
+	)
+	return i, err
 }
 
 const createResetRequest = `-- name: CreateResetRequest :exec
@@ -95,7 +151,7 @@ func (q *Queries) CreateResetRequest(ctx context.Context, arg CreateResetRequest
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, password_hash, role)
 VALUES ($1, $2, $3)
-RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject
 `
 
 type CreateUserParams struct {
@@ -123,6 +179,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.TempPasswordUsedAt,
 		&i.MustChangePassword,
 		&i.MustSetupTotp,
+		&i.OidcIssuer,
+		&i.OidcSubject,
 	)
 	return i, err
 }
@@ -170,7 +228,7 @@ func (q *Queries) EnableTOTP(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp FROM users WHERE id = $1
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -192,12 +250,48 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.TempPasswordUsedAt,
 		&i.MustChangePassword,
 		&i.MustSetupTotp,
+		&i.OidcIssuer,
+		&i.OidcSubject,
+	)
+	return i, err
+}
+
+const getUserByOIDC = `-- name: GetUserByOIDC :one
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
+`
+
+type GetUserByOIDCParams struct {
+	OidcIssuer  *string
+	OidcSubject *string
+}
+
+func (q *Queries) GetUserByOIDC(ctx context.Context, arg GetUserByOIDCParams) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByOIDC, arg.OidcIssuer, arg.OidcSubject)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.PasswordHash,
+		&i.Role,
+		&i.TotpSecret,
+		&i.TotpEnabledAt,
+		&i.TotpLastStep,
+		&i.DisabledAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.KubeLearning,
+		&i.TempPasswordExpiresAt,
+		&i.TempPasswordUsedAt,
+		&i.MustChangePassword,
+		&i.MustSetupTotp,
+		&i.OidcIssuer,
+		&i.OidcSubject,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp FROM users WHERE lower(username) = lower($1)
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject FROM users WHERE lower(username) = lower($1)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, error) {
@@ -219,8 +313,25 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, er
 		&i.TempPasswordUsedAt,
 		&i.MustChangePassword,
 		&i.MustSetupTotp,
+		&i.OidcIssuer,
+		&i.OidcSubject,
 	)
 	return i, err
+}
+
+const linkUserOIDC = `-- name: LinkUserOIDC :exec
+UPDATE users SET oidc_issuer = $2, oidc_subject = $3, updated_at = now() WHERE id = $1
+`
+
+type LinkUserOIDCParams struct {
+	ID          uuid.UUID
+	OidcIssuer  *string
+	OidcSubject *string
+}
+
+func (q *Queries) LinkUserOIDC(ctx context.Context, arg LinkUserOIDCParams) error {
+	_, err := q.db.Exec(ctx, linkUserOIDC, arg.ID, arg.OidcIssuer, arg.OidcSubject)
+	return err
 }
 
 const listUsers = `-- name: ListUsers :many
@@ -303,6 +414,20 @@ type SetUserPasswordParams struct {
 
 func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error {
 	_, err := q.db.Exec(ctx, setUserPassword, arg.ID, arg.PasswordHash)
+	return err
+}
+
+const setUserRole = `-- name: SetUserRole :exec
+UPDATE users SET role = $2, updated_at = now() WHERE id = $1
+`
+
+type SetUserRoleParams struct {
+	ID   uuid.UUID
+	Role UserRole
+}
+
+func (q *Queries) SetUserRole(ctx context.Context, arg SetUserRoleParams) error {
+	_, err := q.db.Exec(ctx, setUserRole, arg.ID, arg.Role)
 	return err
 }
 

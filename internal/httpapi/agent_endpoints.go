@@ -8,6 +8,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
+	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -91,7 +92,12 @@ func (s *Server) ApplyAgentEndpoints(w http.ResponseWriter, r *http.Request) {
 		}
 		// Met tweestapsverificatie de code; zonder (prodacties zonder
 		// tweestapsverificatie toegestaan) is er geen code om te vragen.
-		if p.User.TotpEnabledAt != nil {
+		if p.AuthMethod == auth.MethodOIDC && deref(in.TotpCode) == "" {
+			// Via Authentik: een verse aanmelding bij Authentik bevestigt.
+			if s.authError(w, r, s.auth.Confirm(ctx, p, "", "", "agent_reconfigure_prod")) {
+				return
+			}
+		} else if p.User.TotpEnabledAt != nil {
 			if in.TotpCode == nil || *in.TotpCode == "" {
 				writeError(w, http.StatusConflict, "needs_confirmation", "dit raakt prod; geef de code van je tweestapsverificatie")
 				return
