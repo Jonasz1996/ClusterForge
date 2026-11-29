@@ -319,7 +319,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	go func() { defer wg.Done(); ana.Run(runCtx) }()
 	cfg := config.Config{
 		SecureCookies: false, SessionTTL: time.Hour, AgentDir: agentDir, VictoriaMetricsURL: vm.srv.URL,
-		GrafanaNodeURL: "https://grafana.example/d/node?var-node={hostname}",
+		GrafanaNodeURL: "https://grafana.example/d/node?var-node={hostname}", MasterKey: bytes.Repeat([]byte{1}, 32),
 	}
 	api := New(Deps{
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,

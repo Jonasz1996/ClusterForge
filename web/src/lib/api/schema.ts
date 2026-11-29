@@ -4083,6 +4083,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle geheimen die ClusterForge bewaart, zonder hun waarde (admin)
+         * @description Per geheim het onderdeel, sinds wanneer het gezet is en of het met
+         *     de masterkey van nu te openen is. Er wordt geen enkele waarde
+         *     gelezen of ontsleuteld.
+         */
+        get: operations["getSecretInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates": {
         parameters: {
             query?: never;
@@ -11294,6 +11316,33 @@ export interface components {
             queued_until?: string;
             /** @description De samenvatting 'In het kort' van de assistent; null zonder */
             summary: components["schemas"]["DocSummaryMeta"] | null;
+        };
+        SecretInventory: {
+            /** @description De server heeft een masterkey */
+            master_key: boolean;
+            /** @description Hoeveel geheimen met een andere masterkey versleuteld zijn */
+            other_key: number;
+            /** @description Hoeveel tokens van koppelingen ouder zijn dan een jaar */
+            old: number;
+            items: components["schemas"]["SecretInventoryItem"][];
+        };
+        SecretInventoryItem: {
+            area: string;
+            name: string;
+            what: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            cluster?: string;
+            count: number;
+            /** @description Hoeveel met een andere masterkey versleuteld zijn */
+            other: number;
+            /** @enum {string} */
+            status: "ok" | "other_key" | "no_key";
+            /** Format: date-time */
+            since?: string;
+            /** @description Token van een koppeling ouder dan een jaar */
+            old: boolean;
+            link: string;
         };
         DocSummaryMeta: {
             /** Format: date-time */
@@ -23818,6 +23867,28 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getSecretInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretInventory"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listUpdates: {

@@ -311,6 +311,12 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/instellingen", label: "Instellingen" },
           {
+            href: "/geheimen",
+            label: "Geheimen",
+            adminOnly: true,
+            keywords: "secrets tokens wachtwoorden masterkey sleutel vault sops versleuteld",
+          },
+          {
             href: "/proxmox",
             label: "Proxmox-koppeling",
             keywords: "pve proxmox token api koppeling",
