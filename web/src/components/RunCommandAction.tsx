@@ -70,6 +70,9 @@ export function RunCommandAction({
                   name: title,
                   script,
                   node_ids: nodeIds,
+                  // Een voorgestelde oplossing per node: een fout op één
+                  // node houdt de andere niet tegen.
+                  continue_on_error: true,
                   ...(prod.length === 1 ? { confirm } : {}),
                 })
               }

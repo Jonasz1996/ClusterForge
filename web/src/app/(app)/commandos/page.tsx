@@ -313,7 +313,10 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
   const [mode, setMode] = useState<"nodes" | "cluster">("nodes");
   const [clusterId, setClusterId] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
-  const [cont, setCont] = useState(false);
+  // Standaard verder op de andere nodes: één node met een fout houdt de
+  // rest niet meer tegen (bevindingen 23/11).
+  const [cont, setCont] = useState(true);
+  const [limit, setLimit] = useState("");
   const [confirm, setConfirm] = useState("");
   const nodes = updates.data?.nodes ?? [];
   const clusters = [...new Map(nodes.filter((n) => n.cluster_id).map((n) => [n.cluster_id!, n])).values()];
@@ -328,13 +331,21 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
   const prodSlug = prodSlugs.length === 1 ? prodSlugs[0] : undefined;
   const blocked =
     chosen.length === 0 || chosen.some((n) => !n.online || !n.supported) || prodSlugs.length > 1 || (!!prodSlug && !prodConfirmed(prodSlug, confirm, totp));
+  // Limiet per node voor deze keer, in minuten; leeg is die van het commando.
+  const limitMin = Number(limit);
+  const override = limit.trim() !== "" && Number.isFinite(limitMin) && limitMin > 0 ? Math.round(limitMin * 60) : 0;
+  const badLimit = limit.trim() !== "" && (override < 60 || override > 86400);
   const body = {
     ...(mode === "cluster" ? { cluster_id: clusterId } : { node_ids: picked }),
     continue_on_error: cont,
+    ...(override > 0 && !once ? { timeout_seconds: override } : {}),
     ...(prodSlug ? { confirm } : {}),
   };
-  const submit = () => (once ? oneOff.mutate({ ...once, ...body }) : detail && saved.mutate({ id: detail.id, body }));
-  const timeout = once ? once.timeout_seconds || 1800 : (detail?.timeout_seconds ?? 1800);
+  const submit = () =>
+    once
+      ? oneOff.mutate({ ...once, ...body, ...(override > 0 ? { timeout_seconds: override } : {}) })
+      : detail && saved.mutate({ id: detail.id, body });
+  const timeout = override || (once ? once.timeout_seconds || 1800 : (detail?.timeout_seconds ?? 1800));
 
   return (
     <Modal title={`${once ? once.name : detail?.name} ${once ? "eenmalig " : ""}uitvoeren`} onClose={onClose} wide>
@@ -398,6 +409,20 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={cont} onChange={(e) => setCont(e.target.checked)} /> Verder op de volgende nodes als het op een node mislukt
           </label>
+          <label className="flex flex-wrap items-center gap-2">
+            Limiet per node voor deze keer (min)
+            <Input
+              type="number"
+              min={1}
+              max={1440}
+              className="w-24"
+              placeholder={String(Math.round((once ? once.timeout_seconds || 1800 : (detail?.timeout_seconds ?? 1800)) / 60))}
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+            />
+            <span className="text-xs text-slate-500">Loopt een node over de limiet, dan stopt het daar en gaat het verder op de volgende.</span>
+          </label>
+          {badLimit && <Alert>De limiet per node ligt tussen 1 minuut en 24 uur.</Alert>}
           <p className="text-xs text-slate-500">
             Een leescommando (zoals pvesm status, df of systemctl status) loopt altijd op alle nodes door, met hoogstens 2 minuten per node.
           </p>
@@ -408,7 +433,7 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
             <Button variant="secondary" onClick={onClose}>
               Annuleren
             </Button>
-            <Button disabled={blocked || run.isPending} onClick={submit}>
+            <Button disabled={blocked || badLimit || run.isPending} onClick={submit}>
               Uitvoeren op {chosen.length} {chosen.length === 1 ? "node" : "nodes"}
             </Button>
           </div>

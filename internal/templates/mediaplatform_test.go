@@ -267,7 +267,10 @@ while case "$1" in --*) true;; *) false;; esac; do shift; done; exec "$@"`,
 */health*) [ -f "$CF_TEST_DIR/healthy" ] && [ -f "$CF_TEST_DIR/app-up" ] || exit 1
   [ -f "$CF_TEST_DIR/health-drops-vip" ] && rm -f "$CF_TEST_DIR/vip"; exit 0;;
 */vol/status*) cat "$CF_TEST_DIR/vol-status";;
-*/cluster/status*) [ -f "$CF_TEST_DIR/leader" ] && echo '{"IsLeader":true}';;
+*/cluster/status*) if [ -s "$CF_TEST_DIR/leader" ]; then cat "$CF_TEST_DIR/leader"
+  elif [ -f "$CF_TEST_DIR/leader" ]; then echo '{"IsLeader":true}'
+  elif [ -f "$CF_TEST_DIR/follower" ]; then echo '{"Leader":"192.168.10.148:9333","Peers":["192.168.10.146:9333"]}'
+  else echo '{}'; fi;;
 *) exit 1;;
 esac`,
 		"weed": weedStub,
@@ -1182,10 +1185,26 @@ func TestMediaPlatformReplicatie(t *testing.T) {
 			t.Errorf("replicatie: %v %s", err, out)
 		}
 	}
-	// Niet de leider: niets te doen.
-	n.set(map[string]*string{"leader": nil, "vol-status": on(volStatus(t, false, nodes(1)))})
-	if out, err := n.run("replicatie", "--check"); err != nil {
+	// Leider volgens het adres, zonder IsLeader (en met de gRPC-poort):
+	// deze node (192.168.10.147) controleert wel.
+	n.set(map[string]*string{"leader": on(`{"Leader": "192.168.10.147:9333.19333", "Peers": []}`), "vol-status": on(volStatus(t, false, nodes(1)))})
+	if out, err := n.run("replicatie", "--check"); err == nil {
+		t.Errorf("--check als leider volgens het adres: volumes 2 en 5 staan op 001\n%s", out)
+	}
+	// Een andere node is de leider: niets te doen, maar wel gezegd.
+	n.set(map[string]*string{"leader": nil, "follower": on("")})
+	if out, err := n.run("replicatie", "--check"); err != nil || !strings.Contains(out, "192.168.10.148:9333 is het") {
+		t.Errorf("--check als volger: %v %s", err, out)
+	}
+	// Geen leider bij de masters: geen stille 0 meer.
+	n.set(map[string]*string{"follower": nil})
+	if out, err := n.run("replicatie", "--check"); err == nil || !strings.Contains(out, "geen leider") {
 		t.Errorf("--check zonder leider: %v %s", err, out)
+	}
+	// Zelf faalt het niet (een eerste uitrol heeft nog geen leider), maar
+	// het zegt het wel.
+	if out, err := n.run("replicatie"); err != nil || !strings.Contains(out, "geen leider") {
+		t.Errorf("replicatie zonder leider: %v %s", err, out)
 	}
 	// Op de achtergrond, in een eigen unit.
 	n.set(map[string]*string{"leader": on("")})

@@ -5975,6 +5975,9 @@ type CommandRunInput struct {
 	// ContinueOnError Ook op de volgende nodes draaien als het op een node mislukt
 	ContinueOnError *bool                 `json:"continue_on_error,omitempty"`
 	NodeIds         *[]openapi_types.UUID `json:"node_ids,omitempty"`
+
+	// TimeoutSeconds Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando
+	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
 // ComponentApplyInput defines model for ComponentApplyInput.
