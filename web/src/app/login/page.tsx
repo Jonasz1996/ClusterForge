@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Alert, Button, Input, Label } from "@/components/ui";
@@ -21,6 +21,16 @@ export default function LoginPage() {
   const [recovering, setRecovering] = useState(false);
   const logout = useLogout();
   const pending = me.data ? setupPending(me.data) : false;
+  // Inloggen via Authentik (OIDC); de lokale login blijft de noodweg.
+  const oidc = useQuery({
+    queryKey: ["auth", "oidc"],
+    queryFn: async () => unwrap(await api.GET("/auth/oidc")),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const oidcOn = oidc.data?.enabled ?? false;
+  const [showLocal, setShowLocal] = useState(false);
+  const [oidcError, setOidcError] = useState<string | null>(null);
 
   // Kwam je hier vanaf een andere pagina, dan was je sessie verlopen.
   const [expired, setExpired] = useState(false);
@@ -32,7 +42,15 @@ export default function LoginPage() {
     // Alleen in de browser leesbaar; bij de statische export is er geen URL.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExpired(new URLSearchParams(window.location.search).has("terug"));
+    setOidcError(new URLSearchParams(window.location.search).get("oidc_fout"));
   }, []);
+
+  function startOidc() {
+    const terug = returnPath(window.location.search);
+    // Een API-redirect naar Authentik, geen Next.js-pagina.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`${window.location.origin}/api/v1/auth/oidc/start?terug=${encodeURIComponent(terug)}`);
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -85,16 +103,34 @@ export default function LoginPage() {
           onSubmit={onSubmit}
           className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
         >
+          {oidcError && <Alert>Inloggen via Authentik lukte niet: {oidcError}</Alert>}
           {error && <Alert>{error}</Alert>}
-          {!error && expired && <Alert kind="info">Je sessie is verlopen of beëindigd. Log opnieuw in; daarna ga je terug naar waar je was.</Alert>}
-          {!needsCode ? (
+          {!error && !oidcError && expired && <Alert kind="info">Je sessie is verlopen of beëindigd. Log opnieuw in; daarna ga je terug naar waar je was.</Alert>}
+          {oidcOn && !needsCode && (
             <>
+              <Button type="button" className="w-full" onClick={startOidc}>
+                {oidc.data?.button_label || "Inloggen met Authentik"}
+              </Button>
+              {!showLocal && (
+                <button
+                  type="button"
+                  className="block w-full text-center text-sm text-slate-500 hover:underline dark:text-slate-400"
+                  onClick={() => setShowLocal(true)}
+                >
+                  Lokaal inloggen (noodweg)
+                </button>
+              )}
+            </>
+          )}
+          {oidcOn && !showLocal && !needsCode ? null : !needsCode ? (
+            <>
+              {oidcOn && <p className="border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">Lokaal inloggen met wachtwoord en code, als Authentik niet bereikbaar is.</p>}
               <div>
                 <Label htmlFor="username">Gebruikersnaam</Label>
                 <Input
                   id="username"
                   autoComplete="username"
-                  autoFocus
+                  autoFocus={!oidcOn}
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -129,9 +165,11 @@ export default function LoginPage() {
               />
             </div>
           )}
-          <Button type="submit" disabled={busy} className="w-full">
-            {busy ? "Bezig…" : needsCode ? "Bevestigen" : "Inloggen"}
-          </Button>
+          {(!oidcOn || showLocal || needsCode) && (
+            <Button type="submit" disabled={busy} className="w-full" variant={oidcOn && !needsCode ? "secondary" : undefined}>
+              {busy ? "Bezig…" : needsCode ? "Bevestigen" : "Inloggen"}
+            </Button>
+          )}
           {needsCode && (
             <Button
               type="button"
@@ -146,7 +184,7 @@ export default function LoginPage() {
               Terug
             </Button>
           )}
-          {!needsCode && (
+          {!needsCode && (!oidcOn || showLocal) && (
             <button
               type="button"
               className="block w-full text-center text-sm text-brand-600 hover:underline dark:text-brand-400"

@@ -12,7 +12,7 @@ import {
   type AssistantSettings,
 } from "@/lib/assistant";
 import { auditTimeFmt } from "@/lib/audit";
-import { useMe } from "@/lib/auth";
+import { useMe, useOidcSession } from "@/lib/auth";
 
 // AssistantSettingsCard zet de assistent aan of uit en kiest de sleutel, het
 // model, het budget en of viewers hem mogen gebruiken. Opslaan vraagt je
@@ -47,6 +47,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
   const [auto, setAuto] = useState(s.auto_analyze);
   const [confirm, setConfirm] = useState("");
   const totp = me.data?.user.totp_enabled ?? false;
+  const viaOidc = useOidcSession();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -59,7 +60,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
         monthly_budget_usd: parseInt(budget, 10) || 0,
         viewer_access: viewers,
         auto_analyze: auto,
-        ...(totp ? { totp_code: confirm } : { password: confirm }),
+        ...(viaOidc ? {} : totp ? { totp_code: confirm } : { password: confirm }),
       });
       setKey("");
       setConfirm("");
@@ -147,6 +148,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
                 het model en de datum. Andere incidenten analyseer je zelf met de knop Analyseer.
               </p>
             </div>
+            {!viaOidc && (
             <div className="max-w-xs">
               <Field
                 label={totp ? "Code uit de app" : "Je wachtwoord"}
@@ -165,6 +167,7 @@ function SettingsForm({ s, saved, onSaved }: { s: AssistantSettings; saved: bool
                 />
               </Field>
             </div>
+            )}
           </fieldset>
           {error && <Alert>{error}</Alert>}
           {saved && !save.isError && <Alert kind="success">Opgeslagen.</Alert>}

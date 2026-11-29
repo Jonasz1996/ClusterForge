@@ -1,5 +1,6 @@
 "use client";
 
+import { useOidcSession } from "@/lib/auth";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useProdTotp } from "@/components/ProdConfirm";
@@ -28,6 +29,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
   const save = useSetAgentEndpoints();
   const apply = useApplyAgentEndpoints();
   const totp = useProdTotp();
+  const viaOidc = useOidcSession();
   const ov = q.data;
   const [server, setServer] = useState("");
   const [nats, setNats] = useState("");
@@ -62,10 +64,11 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
   const openProd = open.filter((a) => a.cluster_environment === "prod");
   const chosen = agents.filter((a) => selected.includes(a.node_id));
   const needsProd = (selected.length > 0 ? chosen : withProd ? open : []).some((a) => a.cluster_environment === "prod");
-  const prodBlocked = needsProd && (!totp || code.length !== 6);
+  // Via Authentik: geen code, ClusterForge laat zo nodig opnieuw aanmelden.
+  const prodBlocked = needsProd && (!totp || (!viaOidc && code.length !== 6));
 
   const run = (body: { node_ids?: string[]; all?: boolean; include_prod?: boolean }) =>
-    apply.mutate(needsProd ? { ...body, totp_code: code } : body, {
+    apply.mutate(needsProd && !viaOidc ? { ...body, totp_code: code } : body, {
       onSuccess: () => {
         setSelected([]);
         setCode("");
@@ -230,7 +233,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
               </label>
             )}
             {needsProd &&
-              (totp ? (
+              (totp && viaOidc ? null : totp ? (
                 <Field label="Code uit de app (prod)" htmlFor="agent-endpoints-code">
                   <Input
                     id="agent-endpoints-code"

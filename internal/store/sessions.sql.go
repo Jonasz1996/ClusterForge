@@ -38,6 +38,36 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 	return err
 }
 
+const createSessionWithMethod = `-- name: CreateSessionWithMethod :exec
+INSERT INTO sessions (id, user_id, csrf_token, ip, user_agent, expires_at, auth_method, mfa)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type CreateSessionWithMethodParams struct {
+	ID         []byte
+	UserID     uuid.UUID
+	CsrfToken  string
+	Ip         string
+	UserAgent  string
+	ExpiresAt  time.Time
+	AuthMethod string
+	Mfa        bool
+}
+
+func (q *Queries) CreateSessionWithMethod(ctx context.Context, arg CreateSessionWithMethodParams) error {
+	_, err := q.db.Exec(ctx, createSessionWithMethod,
+		arg.ID,
+		arg.UserID,
+		arg.CsrfToken,
+		arg.Ip,
+		arg.UserAgent,
+		arg.ExpiresAt,
+		arg.AuthMethod,
+		arg.Mfa,
+	)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at <= now()
 `
@@ -108,7 +138,7 @@ func (q *Queries) DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSe
 }
 
 const getSessionWithUser = `-- name: GetSessionWithUser :one
-SELECT sessions.id, sessions.user_id, sessions.csrf_token, sessions.ip, sessions.user_agent, sessions.created_at, sessions.last_seen_at, sessions.expires_at, users.id, users.username, users.password_hash, users.role, users.totp_secret, users.totp_enabled_at, users.totp_last_step, users.disabled_at, users.created_at, users.updated_at, users.kube_learning, users.temp_password_expires_at, users.temp_password_used_at, users.must_change_password, users.must_setup_totp
+SELECT sessions.id, sessions.user_id, sessions.csrf_token, sessions.ip, sessions.user_agent, sessions.created_at, sessions.last_seen_at, sessions.expires_at, sessions.auth_method, sessions.mfa, sessions.reauth_at, users.id, users.username, users.password_hash, users.role, users.totp_secret, users.totp_enabled_at, users.totp_last_step, users.disabled_at, users.created_at, users.updated_at, users.kube_learning, users.temp_password_expires_at, users.temp_password_used_at, users.must_change_password, users.must_setup_totp, users.oidc_issuer, users.oidc_subject
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.id = $1
@@ -133,6 +163,9 @@ func (q *Queries) GetSessionWithUser(ctx context.Context, id []byte) (GetSession
 		&i.Session.CreatedAt,
 		&i.Session.LastSeenAt,
 		&i.Session.ExpiresAt,
+		&i.Session.AuthMethod,
+		&i.Session.Mfa,
+		&i.Session.ReauthAt,
 		&i.User.ID,
 		&i.User.Username,
 		&i.User.PasswordHash,
@@ -148,6 +181,8 @@ func (q *Queries) GetSessionWithUser(ctx context.Context, id []byte) (GetSession
 		&i.User.TempPasswordUsedAt,
 		&i.User.MustChangePassword,
 		&i.User.MustSetupTotp,
+		&i.User.OidcIssuer,
+		&i.User.OidcSubject,
 	)
 	return i, err
 }
@@ -193,6 +228,26 @@ func (q *Queries) ListUserSessions(ctx context.Context, userID uuid.UUID) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const setSessionReauth = `-- name: SetSessionReauth :execrows
+UPDATE sessions SET reauth_at = now(), mfa = mfa OR $3
+WHERE id = $1 AND user_id = $2 AND expires_at > now()
+`
+
+type SetSessionReauthParams struct {
+	ID     []byte
+	UserID uuid.UUID
+	Mfa    bool
+}
+
+// Na opnieuw bevestigen via Authentik; mfa wordt alleen hoger, nooit lager.
+func (q *Queries) SetSessionReauth(ctx context.Context, arg SetSessionReauthParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSessionReauth, arg.ID, arg.UserID, arg.Mfa)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchSession = `-- name: TouchSession :exec

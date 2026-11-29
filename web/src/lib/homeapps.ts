@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, getCsrfToken } from "./api/client";
+import { ApiError, getCsrfToken, apiFetch } from "./api/client";
 
 // Homepage-apps (fase 36): apps die ClusterForge zelf herkent en als tegel
 // aan de homepage geeft. Deze endpoints staan buiten de OpenAPI.
@@ -91,7 +91,7 @@ async function call<T>(
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const csrf = getCsrfToken();
   if (csrf && method !== "GET") headers["X-CSRF-Token"] = csrf;
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await apiFetch(`/api/v1${path}`, {
     method,
     headers,
     credentials: "same-origin",
