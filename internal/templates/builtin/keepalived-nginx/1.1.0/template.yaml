@@ -84,3 +84,17 @@ checks:
 services:
   - { name: nginx, kind: web, unit: nginx, port: 80, depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    nginx draait op elke node. Test de configuratie voor je herstart; een
+    reload laat lopende verbindingen afmaken.
+  commands:
+    - { title: "Configuratie testen en herladen", run: "nginx -t && systemctl reload nginx", on: all }
+  alarms:
+    - alarm: "nginx start niet na een wijziging"
+      do: >-
+        Meestal een fout in de configuratie. nginx -t zegt welk bestand en
+        welke regel.
+      run: "nginx -t\njournalctl -u nginx -n 50 --no-pager"
