@@ -61,6 +61,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/resources"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
@@ -156,6 +157,11 @@ type Server struct {
 	// homeCache houdt de apps van de homepage-API v2 even bij (fase 36).
 	homeCache homeAppsCache
 	homeStats appStatsCache
+	// box versleutelt het clientgeheim van Authentik; nil zonder
+	// CF_MASTER_KEY.
+	box *secrets.Box
+	// oidc praat met Authentik voor inloggen via OIDC.
+	oidc oidcState
 }
 
 var _ gen.ServerInterface = (*Server)(nil)
@@ -258,7 +264,9 @@ type Deps struct {
 	// Publish beheert NPM en Authentik (fase 35).
 	Publish *publish.Service
 	// Docker is Docker zoals Portainer (fase 28).
-	Docker  *dockerhost.Service
+	Docker *dockerhost.Service
+	// Box versleutelt geheimen in de database (CF_MASTER_KEY); mag nil zijn.
+	Box     *secrets.Box
 	Version string
 }
 
@@ -316,6 +324,7 @@ func New(d Deps) *Server {
 		publish:      d.Publish,
 		docker:       d.Docker,
 		recipes:      recipes.NewService(d.Pool, ev),
+		box:          d.Box,
 		// 10 pogingen direct, daarna één per 6 seconden per IP-adres.
 		loginLimiter:   newIPLimiter(6*time.Second, 10),
 		loginTimeout:   20 * time.Second,

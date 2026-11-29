@@ -221,6 +221,90 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /auth/oidc:
+    get:
+      operationId: getOidcLogin
+      summary: Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcLogin" }
+  /auth/oidc/start:
+    get:
+      operationId: startOidcLogin
+      summary: Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+      security: []
+      parameters:
+        - { name: mode, in: query, schema: { type: string, enum: [login, reauth] } }
+        - { name: terug, in: query, schema: { type: string }, description: Pad binnen ClusterForge om na het inloggen naar terug te gaan }
+      responses:
+        "302": { description: Door naar Authentik }
+  /auth/oidc/callback:
+    get:
+      operationId: oidcCallback
+      summary: Authentik stuurt de browser hierheen terug (redirect URI)
+      security: []
+      parameters:
+        - { name: code, in: query, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+        - { name: error_description, in: query, schema: { type: string } }
+      responses:
+        "302": { description: Door naar ClusterForge (ingelogd) of naar /login met een fout }
+  /security/oidc:
+    get:
+      operationId: getOidcSettings
+      summary: Instellingen van inloggen via Authentik (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setOidcSettings
+      summary: Inloggen via Authentik instellen (admin; vraagt je wachtwoord of code)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OidcSettingsInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /security/oidc/test:
+    post:
+      operationId: testOidcSettings
+      summary: Discovery bij de issuer proberen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [issuer]
+              properties:
+                issuer: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OidcTestResult" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /disk/settings:
     get:
       operationId: getDiskWatchSettings
@@ -12049,11 +12133,13 @@ components:
         new_password: { type: string }
     Me:
       type: object
-      required: [user, csrf_token, session_expires_at]
+      required: [user, csrf_token, session_expires_at, auth_method, mfa]
       properties:
         user: { $ref: "#/components/schemas/User" }
         csrf_token: { type: string }
         session_expires_at: { type: string, format: date-time }
+        auth_method: { type: string, enum: [password, oidc], description: "password = lokale login, oidc = via Authentik" }
+        mfa: { type: boolean, description: "Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)" }
     Attention:
       type: object
       required: [items, badges]
@@ -12118,6 +12204,56 @@ components:
         opnsense: { type: boolean }
         zabbix: { type: boolean }
         aiverslag: { type: boolean }
+    OidcLogin:
+      type: object
+      required: [enabled, button_label]
+      properties:
+        enabled: { type: boolean }
+        button_label: { type: string }
+    OidcSettings:
+      type: object
+      required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, can_store_secret, updated_at]
+      properties:
+        enabled: { type: boolean }
+        issuer: { type: string, description: "Bv. https://auth.voorbeeld.be/application/o/clusterforge/" }
+        client_id: { type: string }
+        has_client_secret: { type: boolean, description: Er staat een clientgeheim (versleuteld); het wordt nooit teruggegeven }
+        redirect_url: { type: string, description: Leeg = afgeleid van het adres waarmee je ClusterForge opent }
+        effective_redirect_url: { type: string, description: De redirect URI die in Authentik moet staan }
+        button_label: { type: string }
+        admin_group: { type: string, description: Authentik-groep die beheerder wordt; leeg = rol niet uit Authentik }
+        viewer_group: { type: string, description: Authentik-groep die kijker wordt }
+        auto_create: { type: boolean, description: Onbekende Authentik-gebruikers krijgen meteen een account }
+        link_by_username: { type: boolean, description: Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld }
+        trust_mfa: { type: boolean, description: "Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token" }
+        can_store_secret: { type: boolean, description: CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) }
+        updated_at: { type: string, format: date-time, nullable: true }
+    OidcSettingsInput:
+      type: object
+      required: [enabled, issuer, client_id, redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa]
+      properties:
+        enabled: { type: boolean }
+        issuer: { type: string }
+        client_id: { type: string }
+        client_secret: { type: string, description: Leeg = ongewijzigd laten }
+        clear_client_secret: { type: boolean, description: Het bewaarde geheim wissen (publieke client) }
+        redirect_url: { type: string }
+        button_label: { type: string }
+        admin_group: { type: string }
+        viewer_group: { type: string }
+        auto_create: { type: boolean }
+        link_by_username: { type: boolean }
+        trust_mfa: { type: boolean }
+        password: { type: string, description: Ter bevestiging (zonder tweestapsverificatie) }
+        totp_code: { type: string, description: Ter bevestiging (met tweestapsverificatie) }
+    OidcTestResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+        issuer: { type: string }
+        authorization_endpoint: { type: string }
     Prod2FA:
       type: object
       required: [required, updated_at]

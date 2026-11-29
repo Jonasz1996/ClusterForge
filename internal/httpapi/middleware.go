@@ -35,11 +35,14 @@ func principalFrom(ctx context.Context) (auth.Principal, bool) {
 
 // publicRoutes hebben geen sessie nodig.
 var publicRoutes = map[string]bool{
-	"GET /api/v1/health":         true,
-	"POST /api/v1/auth/login":    true,
-	"POST /api/v1/auth/recovery": true,
-	"POST /api/v1/agents/enroll": true,
-	"POST /api/v1/agents/claim":  true,
+	"GET /api/v1/health":             true,
+	"GET /api/v1/auth/oidc":          true,
+	"GET /api/v1/auth/oidc/start":    true,
+	"GET /api/v1/auth/oidc/callback": true,
+	"POST /api/v1/auth/login":        true,
+	"POST /api/v1/auth/recovery":     true,
+	"POST /api/v1/agents/enroll":     true,
+	"POST /api/v1/agents/claim":      true,
 }
 
 // requireSession laat alleen requests met een geldige sessie door en eist
@@ -74,7 +77,8 @@ func (s *Server) requireSession(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if auth.SetupPending(p.User) && !setupRoute(p.User, r.Method+" "+r.URL.Path) {
+		// Via Authentik is het lokale wachtwoord en de lokale TOTP niet nodig.
+		if p.AuthMethod != auth.MethodOIDC && auth.SetupPending(p.User) && !setupRoute(p.User, r.Method+" "+r.URL.Path) {
 			writeError(w, http.StatusForbidden, "account_setup_required", auth.ErrSetupRequired.Error())
 			return
 		}

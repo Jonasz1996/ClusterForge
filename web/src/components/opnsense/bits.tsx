@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryState } from "@/components/inventory/bits";
 import { Modal } from "@/components/Modal";
+import { useOidcSession } from "@/lib/auth";
 import { Alert, Badge, Button, Field, Input, Select } from "@/components/ui";
 import {
   authBody,
@@ -131,6 +132,7 @@ export function ChangeDialog({
   const [within, setWithin] = useState("120");
   const [typed, setTyped] = useState("");
   const [code, setCode] = useState("");
+  const viaOidc = useOidcSession();
   const change = useOpnChange(nodeId);
   useEffect(() => {
     let live = true;
@@ -159,7 +161,7 @@ export function ChangeDialog({
       setError(e instanceof Error ? e.message : "Starten mislukt");
     }
   };
-  const ready = plan?.ok && (!plan.confirm || typed.trim() === plan.confirm) && (!plan.prod || code !== "");
+  const ready = plan?.ok && (!plan.confirm || typed.trim() === plan.confirm) && (!plan.prod || viaOidc || code !== "");
   return (
     <Modal title={restore ? "Revisie terugzetten" : "Wijziging op de firewall"} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
@@ -223,7 +225,7 @@ export function ChangeDialog({
                   <Input id="opn-typed" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
                 </Field>
               )}
-              {plan.prod && (
+              {plan.prod && !viaOidc && (
                 <Field
                   label="Code van je tweestapsverificatie (of wachtwoord)"
                   htmlFor="opn-code"
@@ -288,9 +290,10 @@ export function ActionDialog({
 }) {
   const [typed, setTyped] = useState("");
   const [code, setCode] = useState("");
+  const viaOidc = useOidcSession();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ready = (!confirm || typed.trim() === confirm) && (!prod || code !== "") && !busy;
+  const ready = (!confirm || typed.trim() === confirm) && (!prod || viaOidc || code !== "") && !busy;
   return (
     <Modal title={title} onClose={onClose}>
       <div className="space-y-4 text-sm">
@@ -301,7 +304,7 @@ export function ActionDialog({
             <Input id="opn-act-typed" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </Field>
         )}
-        {prod && (
+        {prod && !viaOidc && (
           <Field label="Code van je tweestapsverificatie (of wachtwoord)" htmlFor="opn-act-code">
             <Input id="opn-act-code" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
           </Field>
