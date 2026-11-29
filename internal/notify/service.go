@@ -1,0 +1,555 @@
+package notify
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Jonasz1996/clusterforge/internal/audit"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// Meldingen van ClusterForge zelf: wat er misgaat komt naar je telefoon,
+// zonder dat je de webinterface open hebt. De lus leest nieuwe events
+// (incidenten en mislukte acties) en stuurt ze naar de kanalen; elke ochtend
+// komen de certificaten die bijna verlopen. Met twee servers stuurt er maar
+// één: wie de cursor eerst verzet, stuurt.
+
+// Incidentdrempels.
+const (
+	IncidentsOff      = "off"
+	IncidentsCritical = "critical"
+	IncidentsHigh     = "high"
+	IncidentsAll      = "all"
+)
+
+// Rules zeggen wat een melding geeft.
+type Rules struct {
+	// Incidents is de laagste ernst van een incident dat een melding
+	// geeft: off, critical, high of all.
+	Incidents string `json:"incidents"`
+	// Resolved meldt ook als een incident opgelost is.
+	Resolved bool `json:"resolved"`
+	// Lab: ook incidenten in labclusters.
+	Lab bool `json:"lab"`
+	// Failures: mislukte taken en acties (bijwerken, agentupdate, dump,
+	// GitOps-wijziging, onderhoud).
+	Failures bool `json:"failures"`
+	// Certificates: elke ochtend om CertHour de certificaten die binnen
+	// een week verlopen of verlopen zijn.
+	Certificates bool `json:"certificates"`
+	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
+	// komt alleen wat kritiek is. Gelijk is uit.
+	QuietFrom int `json:"quiet_from"`
+	QuietTo   int `json:"quiet_to"`
+	// Link is het adres van ClusterForge, voor de link in een melding;
+	// leeg zonder link.
+	Link string `json:"link"`
+}
+
+// DefaultRules: incidenten vanaf hoog buiten lab, met opgelost, mislukte
+// acties en certificaten.
+var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: true, Certificates: true}
+
+// CertHour is het uur (lokale tijd) van de certificatenmelding.
+const CertHour = 9
+
+// maxPerHour is hoeveel meldingen er hoogstens per uur vertrekken.
+const maxPerHour = 30
+
+// Channel is een kanaal zonder zijn geheim.
+type Channel struct {
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Target string `json:"target"`
+}
+
+// ChannelInput is een kanaal zoals de gebruiker het invult; een leeg adres
+// of token houdt het oude.
+type ChannelInput struct {
+	ID, Kind, Name, URL, Token string
+}
+
+// Settings zijn de meldingen.
+type Settings struct {
+	Channels  []Channel
+	Rules     Rules
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+	// Available: de server heeft een masterkey, dus kanalen kunnen bewaard
+	// worden.
+	Available bool
+	enc       []byte
+	keyID     string
+	cursor    int64
+}
+
+// CertAlert is een certificaat voor de ochtendmelding.
+type CertAlert struct {
+	Name, Where string
+	Days        int
+}
+
+// Service stuurt de meldingen.
+type Service struct {
+	pool  *pgxpool.Pool
+	q     *store.Queries
+	ev    *events.Writer
+	audit *audit.Service
+	log   *slog.Logger
+
+	Box  *secrets.Box
+	HTTP *http.Client
+	Now  func() time.Time
+	Loc  *time.Location
+	// Certs geeft de certificaten die binnen een week verlopen; nil zet de
+	// ochtendmelding uit.
+	Certs func(ctx context.Context) ([]CertAlert, error)
+	// Every is hoe vaak de lus kijkt.
+	Every time.Duration
+
+	mu   sync.Mutex
+	sent []time.Time
+	tick sync.Mutex
+}
+
+func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
+	q := store.New(pool)
+	return &Service{pool: pool, q: q, ev: ev, audit: audit.NewService(q), log: log, Now: time.Now, Loc: time.Local, Every: 30 * time.Second}
+}
+
+var aad = []byte("notify:channels")
+
+// Settings leest de meldingen.
+func (s *Service) Settings(ctx context.Context) (Settings, error) {
+	var st Settings
+	var chans, rules []byte
+	err := s.pool.QueryRow(ctx, `SELECT channels, channels_enc, key_id, rules, cursor, updated_at, updated_by FROM notify_settings WHERE id = 1`).
+		Scan(&chans, &st.enc, &st.keyID, &rules, &st.cursor, &st.UpdatedAt, &st.UpdatedBy)
+	if err != nil {
+		return st, err
+	}
+	st.Rules = DefaultRules
+	if len(rules) > 2 {
+		_ = json.Unmarshal(rules, &st.Rules)
+	}
+	_ = json.Unmarshal(chans, &st.Channels)
+	if st.Channels == nil {
+		st.Channels = []Channel{}
+	}
+	st.Available = s.Box != nil
+	return st, nil
+}
+
+func (s *Service) secrets(st Settings) (map[string]Secret, error) {
+	out := map[string]Secret{}
+	if len(st.enc) == 0 {
+		return out, nil
+	}
+	if s.Box == nil {
+		return nil, errors.New("de kanalen zijn niet te lezen zonder masterkey")
+	}
+	b, err := s.Box.Open(st.enc, aad, st.keyID)
+	if err != nil {
+		return nil, errors.New("de kanalen zijn niet te ontsleutelen (is CF_MASTER_KEY veranderd?); vul ze opnieuw in")
+	}
+	return out, json.Unmarshal(b, &out)
+}
+
+// Update bewaart kanalen en regels. extra zijn geheimen van kanalen die
+// van elders komen (CrowdSec), per id.
+func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.UUID, rules Rules, chans []ChannelInput, extra map[string]Secret) (Settings, error) {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return Settings{}, err
+	}
+	switch rules.Incidents {
+	case IncidentsOff, IncidentsCritical, IncidentsHigh, IncidentsAll:
+	default:
+		return Settings{}, &FieldError{"incidenten: kies off, critical, high of all"}
+	}
+	if rules.QuietFrom < 0 || rules.QuietFrom > 23 || rules.QuietTo < 0 || rules.QuietTo > 23 {
+		return Settings{}, &FieldError{"stille uren zijn 0 tot 23"}
+	}
+	rules.Link = strings.TrimRight(strings.TrimSpace(rules.Link), "/")
+	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
+		return Settings{}, &FieldError{"het adres van ClusterForge begint met http:// of https://"}
+	}
+	if len(chans) > 10 {
+		return Settings{}, &FieldError{"hoogstens 10 kanalen"}
+	}
+	old, err := s.secrets(st)
+	if err != nil {
+		old = map[string]Secret{}
+	}
+	for id, v := range extra {
+		old[id] = v
+	}
+	sec := map[string]Secret{}
+	out := []Channel{}
+	for _, c := range chans {
+		c.Kind, c.Name, c.URL, c.Token = strings.TrimSpace(c.Kind), strings.TrimSpace(c.Name), strings.TrimSpace(c.URL), strings.TrimSpace(c.Token)
+		if c.ID == "" {
+			var b [6]byte
+			_, _ = rand.Read(b[:])
+			c.ID = hex.EncodeToString(b[:])
+		}
+		v := old[c.ID]
+		if c.URL != "" {
+			v.URL = c.URL
+		}
+		if c.Token != "" {
+			v.Token = c.Token
+		}
+		if err := Check(c.Kind, v); err != nil {
+			return Settings{}, err
+		}
+		if c.Name == "" {
+			c.Name = c.Kind
+		}
+		sec[c.ID] = v
+		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL)})
+	}
+	var enc []byte
+	keyID := ""
+	if len(sec) > 0 {
+		if s.Box == nil {
+			return Settings{}, &FieldError{"de server heeft geen masterkey (CF_MASTER_KEY), dus hij kan de kanalen niet veilig bewaren"}
+		}
+		b, err := json.Marshal(sec)
+		if err != nil {
+			return Settings{}, err
+		}
+		enc, keyID = s.Box.Seal(b, aad), s.Box.KeyID
+	}
+	pubChans, _ := json.Marshal(out)
+	pubRules, _ := json.Marshal(rules)
+	if _, err := s.pool.Exec(ctx, `UPDATE notify_settings SET channels = $1, channels_enc = $2, key_id = $3, rules = $4,
+		updated_at = now(), updated_by = $5 WHERE id = 1`, pubChans, enc, keyID, pubRules, userID); err != nil {
+		return Settings{}, err
+	}
+	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "notify", Action: "notify.settings_changed",
+		Payload: map[string]any{"channels": len(out), "incidents": rules.Incidents, "resolved": rules.Resolved, "lab": rules.Lab,
+			"failures": rules.Failures, "certificates": rules.Certificates}}); err != nil {
+		return Settings{}, err
+	}
+	return s.Settings(ctx)
+}
+
+// Test stuurt een testmelding naar elk kanaal en geeft per kanaal de fout.
+func (s *Service) Test(ctx context.Context) (map[string]string, error) {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(st.Channels) == 0 {
+		return nil, &FieldError{"voeg eerst een kanaal toe en bewaar"}
+	}
+	sec, err := s.secrets(st)
+	if err != nil {
+		return nil, &FieldError{err.Error()}
+	}
+	out := map[string]string{}
+	for _, c := range st.Channels {
+		out[c.Name] = ""
+		m := Message{Title: "Testmelding van ClusterForge", Body: "Incidenten en andere meldingen van ClusterForge komen voortaan hier binnen.",
+			Level: "info", Event: "test", Tags: []string{"white_check_mark"}, Link: st.Rules.Link, At: s.Now()}
+		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+			out[c.Name] = err.Error()
+		}
+	}
+	return out, nil
+}
+
+// Loop kijkt elke Every naar nieuwe events en elke ochtend naar de
+// certificaten.
+func (s *Service) Loop(ctx context.Context) {
+	if err := s.start(ctx); err != nil && ctx.Err() == nil {
+		s.log.Warn("meldingen: starten mislukt", "err", err)
+	}
+	t := time.NewTicker(s.Every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := s.Tick(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("meldingen: ronde mislukt", "err", err)
+		}
+	}
+}
+
+// start zet de cursor op het laatste event als hij nog nooit liep, zodat
+// een nieuwe installatie niet het hele logboek meldt.
+func (s *Service) start(ctx context.Context) error {
+	_, err := s.pool.Exec(ctx, `UPDATE notify_settings SET cursor = (SELECT coalesce(max(id), 0) FROM events) WHERE id = 1 AND cursor = 0`)
+	return err
+}
+
+// Tick is één ronde.
+func (s *Service) Tick(ctx context.Context) error {
+	s.tick.Lock()
+	defer s.tick.Unlock()
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	msgs, err := s.fromEvents(ctx, st)
+	if err != nil {
+		return err
+	}
+	if m, ok, err := s.certMessage(ctx, st); err != nil {
+		return err
+	} else if ok {
+		msgs = append(msgs, m)
+	}
+	if len(msgs) == 0 || len(st.Channels) == 0 {
+		return nil
+	}
+	sec, err := s.secrets(st)
+	if err != nil {
+		return err
+	}
+	for _, m := range msgs {
+		if s.quiet(st.Rules) && m.Level != "critical" {
+			continue
+		}
+		if !s.allow() {
+			s.log.Warn("melding niet gestuurd: meer dan 30 in een uur", "title", m.Title)
+			continue
+		}
+		for _, c := range st.Channels {
+			if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+				s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+			}
+		}
+	}
+	return nil
+}
+
+// quiet zegt of het nu in de stille uren valt.
+func (s *Service) quiet(r Rules) bool {
+	if r.QuietFrom == r.QuietTo {
+		return false
+	}
+	h := s.Now().In(s.Loc).Hour()
+	if r.QuietFrom < r.QuietTo {
+		return h >= r.QuietFrom && h < r.QuietTo
+	}
+	return h >= r.QuietFrom || h < r.QuietTo
+}
+
+func (s *Service) allow() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.Now()
+	s.sent = slices.DeleteFunc(s.sent, func(t time.Time) bool { return now.Sub(t) >= time.Hour })
+	if len(s.sent) >= maxPerHour {
+		return false
+	}
+	s.sent = append(s.sent, now)
+	return true
+}
+
+// FailureActions zijn de mislukte acties die een melding geven met
+// Failures aan.
+var FailureActions = []string{
+	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
+	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
+	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
+}
+
+var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
+
+var severityRank = map[string]int{"low": 1, "high": 2, "critical": 3}
+
+var severityLabel = map[string]string{"low": "laag", "high": "hoog", "critical": "kritiek"}
+
+// fromEvents leest de events na de cursor, verzet de cursor (wie dat eerst
+// doet, stuurt) en maakt er meldingen van.
+func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error) {
+	last, err := s.q.MaxEventID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if last <= st.cursor {
+		return nil, nil
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET cursor = $1 WHERE id = 1 AND cursor = $2`, last, st.cursor)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, nil
+	}
+	if len(st.Channels) == 0 {
+		return nil, nil
+	}
+	var actions []string
+	if st.Rules.Incidents != IncidentsOff {
+		actions = append(actions, incidentActions...)
+	}
+	if st.Rules.Failures {
+		actions = append(actions, FailureActions...)
+	}
+	if len(actions) == 0 {
+		return nil, nil
+	}
+	// De nieuwste eerst; ouder dan de cursor valt weg. Meer dan 100 in een
+	// ronde is een storm: dan komen de nieuwste 100.
+	before := last + 1
+	items, _, err := s.audit.List(ctx, audit.Filter{Before: &before, Limit: 100, Actions: actions})
+	if err != nil {
+		return nil, err
+	}
+	var out []Message
+	envs := map[string]string{}
+	for i := len(items) - 1; i >= 0; i-- {
+		e := items[i]
+		if e.ID <= st.cursor {
+			continue
+		}
+		if m, ok := s.message(ctx, st.Rules, e, envs); ok {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[string]string) (Message, bool) {
+	m := Message{Body: e.Summary, At: e.Ts, Level: "warning", Event: e.Action}
+	if r.Link != "" {
+		m.Link = r.Link + "/logboek"
+	}
+	if !strings.HasPrefix(e.Action, "incident.") {
+		m.Title = "Mislukt"
+		if e.Cluster != nil && e.Cluster.Name != "" {
+			m.Title += ": " + e.Cluster.Name
+		} else if e.Node != nil && e.Node.Name != "" {
+			m.Title += ": " + e.Node.Name
+		}
+		m.Tags = []string{"x"}
+		if e.Job != nil && r.Link != "" {
+			m.Link = r.Link + "/taken/detail?id=" + e.Job.ID
+		}
+		return m, true
+	}
+	sev, _ := e.Payload["severity"].(string)
+	minRank := map[string]int{IncidentsCritical: 3, IncidentsHigh: 2, IncidentsAll: 1}[r.Incidents]
+	if severityRank[sev] < minRank {
+		return m, false
+	}
+	if e.Action == "incident.resolved" && !r.Resolved {
+		return m, false
+	}
+	if e.Cluster != nil && !r.Lab {
+		env, ok := envs[e.Cluster.ID]
+		if !ok {
+			if id, err := uuid.Parse(e.Cluster.ID); err == nil {
+				if c, err := s.q.GetCluster(ctx, id); err == nil {
+					env = string(c.Environment)
+				}
+			}
+			envs[e.Cluster.ID] = env
+		}
+		if env == "lab" {
+			return m, false
+		}
+	}
+	title, _ := e.Payload["title"].(string)
+	num := ""
+	if n, ok := e.Payload["number"].(float64); ok {
+		num = fmt.Sprintf(" #%d", int(n))
+	}
+	switch e.Action {
+	case "incident.opened":
+		m.Title = "Incident" + num + " (" + severityLabel[sev] + "): " + title
+		m.Tags = []string{"rotating_light"}
+	case "incident.escalated":
+		m.Title = "Incident" + num + " erger (" + severityLabel[sev] + "): " + title
+		m.Tags = []string{"rotating_light"}
+	case "incident.resolved":
+		m.Title = "Opgelost" + num + ": " + title
+		m.Level, m.Tags = "info", []string{"white_check_mark"}
+	}
+	if sev == "critical" && e.Action != "incident.resolved" {
+		m.Level = "critical"
+	}
+	if r.Link != "" {
+		m.Link = r.Link + "/incidenten/detail?id=" + e.Subject.ID
+	}
+	return m, true
+}
+
+// certMessage geeft één keer per dag, vanaf CertHour, de certificaten die
+// binnen een week verlopen.
+func (s *Service) certMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	if !st.Rules.Certificates || s.Certs == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	now := s.Now().In(s.Loc)
+	if now.Hour() < CertHour {
+		return Message{}, false, nil
+	}
+	today := now.Format("2006-01-02")
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET certs_sent_on = $1::date WHERE id = 1 AND certs_sent_on IS DISTINCT FROM $1::date`, today)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Message{}, false, err
+	}
+	list, err := s.Certs(ctx)
+	if err != nil || len(list) == 0 {
+		return Message{}, false, err
+	}
+	m := Message{Level: "warning", Event: "certificates", Tags: []string{"lock"}, At: s.Now()}
+	expired := 0
+	var lines []string
+	for i, c := range list {
+		if c.Days < 0 {
+			expired++
+		}
+		if i < 15 {
+			when := fmt.Sprintf("nog %d dagen", c.Days)
+			switch {
+			case c.Days < 0:
+				when = "verlopen"
+			case c.Days == 0:
+				when = "verloopt vandaag"
+			case c.Days == 1:
+				when = "nog 1 dag"
+			}
+			lines = append(lines, "- "+c.Name+" op "+c.Where+": "+when)
+		}
+	}
+	if len(list) > 15 {
+		lines = append(lines, fmt.Sprintf("… en nog %d", len(list)-15))
+	}
+	m.Title = fmt.Sprintf("%d certificaten verlopen binnen een week", len(list))
+	if len(list) == 1 {
+		m.Title = "1 certificaat verloopt binnen een week"
+	}
+	if expired > 0 {
+		m.Level = "critical"
+	}
+	m.Body = strings.Join(lines, "\n")
+	if st.Rules.Link != "" {
+		m.Link = st.Rules.Link + "/certificaten"
+	}
+	return m, true, nil
+}

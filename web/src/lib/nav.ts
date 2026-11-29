@@ -315,7 +315,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/instellingen",
         label: "Instellingen",
-        keywords: "wachtwoord totp gebruikers sessies thema api-tokens",
+        keywords: "wachtwoord totp gebruikers sessies thema api-tokens meldingen ntfy telegram notificaties alarm",
         tabs: [
           { href: "/instellingen", label: "Instellingen" },
           {

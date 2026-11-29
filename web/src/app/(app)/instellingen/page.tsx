@@ -18,6 +18,7 @@ import { useTheme, type Theme } from "@/lib/theme";
 import { AgentEndpointsCard } from "@/components/settings/AgentEndpointsCard";
 import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
+import { NotifyCard } from "@/components/settings/NotifyCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 
 const sections: { id: string; label: string }[] = [
@@ -102,6 +103,11 @@ export default function SettingsPage() {
         <Tile>
           <div id="agents-bijwerken" className="scroll-mt-20">
             <AgentUpgradeSettingsCard isAdmin={isAdmin} />
+          </div>
+        </Tile>
+        <Tile wide>
+          <div id="meldingen" className="scroll-mt-20">
+            <NotifyCard isAdmin={isAdmin} />
           </div>
         </Tile>
         <Tile>

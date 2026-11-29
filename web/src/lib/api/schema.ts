@@ -4895,6 +4895,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meldingen van ClusterForge (incidenten, mislukte acties, certificaten) en hun kanalen */
+        get: operations["getNotify"];
+        /**
+         * Meldingen en kanalen bewaren (admin)
+         * @description Adressen en tokens worden versleuteld bewaard en nooit teruggegeven;
+         *     leeg bij een bestaand kanaal houdt ze. Met from_crowdsec komen de
+         *     kanalen van de CrowdSec-meldingen erbij, met hun geheim.
+         */
+        put: operations["updateNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Testmelding naar alle kanalen (admin) */
+        post: operations["testNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crowdsec/notify": {
         parameters: {
             query?: never;
@@ -16403,6 +16443,44 @@ export interface components {
             /** @description ntfy/webhook: bearer-token; Telegram: bot-token */
             token?: string;
         };
+        NotifyRules: {
+            /**
+             * @description Laagste ernst van een incident dat een melding geeft
+             * @enum {string}
+             */
+            incidents: "off" | "critical" | "high" | "all";
+            /** @description Ook melden als een incident opgelost is */
+            resolved: boolean;
+            /** @description Ook incidenten in labclusters */
+            lab: boolean;
+            /** @description Mislukte taken en acties */
+            failures: boolean;
+            /** @description Elke ochtend om 9 uur: certificaten die binnen een week verlopen */
+            certificates: boolean;
+            quiet_from: number;
+            /** @description Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. */
+            quiet_to: number;
+            /** @description Het adres van ClusterForge voor de link in een melding; leeg zonder link */
+            link: string;
+        };
+        NotifySettings: {
+            channels: components["schemas"]["CrowdSecNotifyChannel"][];
+            rules: components["schemas"]["NotifyRules"];
+            /** @description De server heeft een masterkey en kan kanalen bewaren */
+            available: boolean;
+            /** @description Hoeveel kanalen de CrowdSec-meldingen hebben */
+            crowdsec_channels: number;
+            /** @description De mislukte acties die een melding geven */
+            failure_actions: string[];
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        NotifyInput: {
+            channels: components["schemas"]["CrowdSecNotifyChannelInput"][];
+            rules: components["schemas"]["NotifyRules"];
+            /** @description De kanalen van CrowdSec erbij nemen */
+            from_crowdsec?: boolean;
+        };
         CrowdSecNotifyInput: {
             channels: components["schemas"]["CrowdSecNotifyChannelInput"][];
             auto_block: boolean;
@@ -25092,6 +25170,77 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifySettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifySettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecNotifyTest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     updateCrowdSecNotify: {

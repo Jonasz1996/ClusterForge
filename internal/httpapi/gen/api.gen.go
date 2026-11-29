@@ -3336,6 +3336,30 @@ func (e NodeLinkGuestType) Valid() bool {
 	}
 }
 
+// Defines values for NotifyRulesIncidents.
+const (
+	NotifyRulesIncidentsAll      NotifyRulesIncidents = "all"
+	NotifyRulesIncidentsCritical NotifyRulesIncidents = "critical"
+	NotifyRulesIncidentsHigh     NotifyRulesIncidents = "high"
+	NotifyRulesIncidentsOff      NotifyRulesIncidents = "off"
+)
+
+// Valid indicates whether the value is a known member of the NotifyRulesIncidents enum.
+func (e NotifyRulesIncidents) Valid() bool {
+	switch e {
+	case NotifyRulesIncidentsAll:
+		return true
+	case NotifyRulesIncidentsCritical:
+		return true
+	case NotifyRulesIncidentsHigh:
+		return true
+	case NotifyRulesIncidentsOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PveCallInputMethod.
 const (
 	PveCallInputMethodCreate PveCallInputMethod = "create"
@@ -12730,6 +12754,58 @@ type NodeRuntime struct {
 	Heartbeat   nullable.Nullable[HeartbeatStatus] `json:"heartbeat"`
 }
 
+// NotifyInput defines model for NotifyInput.
+type NotifyInput struct {
+	Channels []CrowdSecNotifyChannelInput `json:"channels"`
+
+	// FromCrowdsec De kanalen van CrowdSec erbij nemen
+	FromCrowdsec *bool       `json:"from_crowdsec,omitempty"`
+	Rules        NotifyRules `json:"rules"`
+}
+
+// NotifyRules defines model for NotifyRules.
+type NotifyRules struct {
+	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
+	Certificates bool `json:"certificates"`
+
+	// Failures Mislukte taken en acties
+	Failures bool `json:"failures"`
+
+	// Incidents Laagste ernst van een incident dat een melding geeft
+	Incidents NotifyRulesIncidents `json:"incidents"`
+
+	// Lab Ook incidenten in labclusters
+	Lab bool `json:"lab"`
+
+	// Link Het adres van ClusterForge voor de link in een melding; leeg zonder link
+	Link      string `json:"link"`
+	QuietFrom int    `json:"quiet_from"`
+
+	// QuietTo Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is.
+	QuietTo int `json:"quiet_to"`
+
+	// Resolved Ook melden als een incident opgelost is
+	Resolved bool `json:"resolved"`
+}
+
+// NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft
+type NotifyRulesIncidents string
+
+// NotifySettings defines model for NotifySettings.
+type NotifySettings struct {
+	// Available De server heeft een masterkey en kan kanalen bewaren
+	Available bool                    `json:"available"`
+	Channels  []CrowdSecNotifyChannel `json:"channels"`
+
+	// CrowdsecChannels Hoeveel kanalen de CrowdSec-meldingen hebben
+	CrowdsecChannels int `json:"crowdsec_channels"`
+
+	// FailureActions De mislukte acties die een melding geven
+	FailureActions []string    `json:"failure_actions"`
+	Rules          NotifyRules `json:"rules"`
+	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -16735,6 +16811,9 @@ type ToggleNodeCronJSONRequestBody ToggleNodeCronJSONBody
 // CleanupNodeDiskJSONRequestBody defines body for CleanupNodeDisk for application/json ContentType.
 type CleanupNodeDiskJSONRequestBody CleanupNodeDiskJSONBody
 
+// UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
+type UpdateNotifyJSONRequestBody = NotifyInput
+
 // DownloadOpnsenseBackupJSONRequestBody defines body for DownloadOpnsenseBackup for application/json ContentType.
 type DownloadOpnsenseBackupJSONRequestBody = PveObject
 
@@ -17874,6 +17953,15 @@ type ServerInterface interface {
 	// GetNodeTimeline De tijdlijn van een node, oudste eerst
 	// (GET /nodes/{nodeId}/timeline)
 	GetNodeTimeline(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeTimelineParams)
+	// GetNotify Meldingen van ClusterForge (incidenten, mislukte acties, certificaten) en hun kanalen
+	// (GET /notify)
+	GetNotify(w http.ResponseWriter, r *http.Request)
+	// UpdateNotify Meldingen en kanalen bewaren (admin)
+	// (PUT /notify)
+	UpdateNotify(w http.ResponseWriter, r *http.Request)
+	// TestNotify Testmelding naar alle kanalen (admin)
+	// (POST /notify/test)
+	TestNotify(w http.ResponseWriter, r *http.Request)
 	// DownloadOpnsenseBackup Een back-up downloaden (admin, altijd met code of wachtwoord); de volledige config.xml met geheimen
 	// (POST /opnsense/backups/{backupId}/download)
 	DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, backupId openapi_types.UUID)
@@ -20268,6 +20356,24 @@ func (_ Unimplemented) GetNodeMetrics(w http.ResponseWriter, r *http.Request, no
 // GetNodeTimeline De tijdlijn van een node, oudste eerst
 // (GET /nodes/{nodeId}/timeline)
 func (_ Unimplemented) GetNodeTimeline(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeTimelineParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotify Meldingen van ClusterForge (incidenten, mislukte acties, certificaten) en hun kanalen
+// (GET /notify)
+func (_ Unimplemented) GetNotify(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNotify Meldingen en kanalen bewaren (admin)
+// (PUT /notify)
+func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestNotify Testmelding naar alle kanalen (admin)
+// (POST /notify/test)
+func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30329,6 +30435,48 @@ func (siw *ServerInterfaceWrapper) GetNodeTimeline(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetNotify operation middleware
+func (siw *ServerInterfaceWrapper) GetNotify(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotify(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotify operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotify(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestNotify operation middleware
+func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestNotify(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadOpnsenseBackup operation middleware
 func (siw *ServerInterfaceWrapper) DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request) {
 
@@ -35492,6 +35640,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/auto-rules", wrapper.UpdateCrowdSecAutoRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notify", wrapper.GetNotify)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/notify", wrapper.UpdateNotify)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify/test", wrapper.TestNotify)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/notify", wrapper.UpdateCrowdSecNotify)
