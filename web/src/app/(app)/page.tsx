@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs } from "@/components/Tabs";
 import { AttentionCard } from "@/components/AttentionCard";
 import { AutoChangesCard } from "@/components/AutoChangesCard";
+import { WeekReport } from "@/components/WeekReport";
 import { AuditList } from "@/components/audit/AuditList";
 import { OpenIncidentsCard } from "@/components/incidents/Incidents";
 import { ClusterHealth } from "@/components/monitoring/ClusterHealth";
@@ -29,7 +30,17 @@ export default function OverviewPage() {
   const nodes = useNodes(true);
   const events = useAuditRecent({}, 20, isAdmin);
 
-  const [tab, setTab] = useState<"status" | "incidenten" | "gezondheid" | "activiteit">("status");
+  const [tab, setTab] = useState<"status" | "week" | "incidenten" | "gezondheid" | "activiteit">("status");
+  // Deze week (fase 50) is rechtstreeks te openen met /#deze-week, voor
+  // een bladwijzer voor de maandagronde.
+  useEffect(() => {
+    const sync = () => {
+      if (window.location.hash === "#deze-week") setTab("week");
+    };
+    window.addEventListener("hashchange", sync);
+    requestAnimationFrame(sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   // Overzicht (fase 47): bovenaan één lijst "Wat moet ik doen", per oorzaak
   // en met de acties erbij. Wat vroeger allemaal onder elkaar stond (status,
@@ -49,6 +60,7 @@ export default function OverviewPage() {
           label="Meer op het overzicht"
           tabs={[
             { key: "status", label: "Status" },
+            { key: "week", label: "Deze week" },
             { key: "incidenten", label: "Incidenten" },
             { key: "gezondheid", label: "Gezondheid en verbeterpunten" },
             ...(isAdmin ? [{ key: "activiteit" as const, label: "Activiteit" }] : []),
@@ -103,6 +115,8 @@ export default function OverviewPage() {
             </p>
           </div>
         )}
+
+        {tab === "week" && <WeekReport />}
 
         {tab === "incidenten" && <OpenIncidentsCard />}
 

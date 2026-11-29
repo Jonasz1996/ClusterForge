@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { api, getCsrfToken, unwrap } from "./api/client";
+import { api, getCsrfToken, unwrap, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
 
 // Fase 34: OPNsense-firewalls via de agent op elke firewall. Lezen gaat
@@ -458,7 +458,7 @@ export async function downloadOpnBackup(id: string, code: string) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   const csrf = getCsrfToken();
   if (csrf) headers["X-CSRF-Token"] = csrf;
-  const res = await fetch(`/api/v1/opnsense/backups/${id}/download`, {
+  const res = await apiFetch(`/api/v1/opnsense/backups/${id}/download`, {
     method: "POST",
     credentials: "same-origin",
     headers,

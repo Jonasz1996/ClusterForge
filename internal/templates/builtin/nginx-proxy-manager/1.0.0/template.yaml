@@ -153,3 +153,39 @@ checks:
 services:
   - { name: npm, kind: web, unit: cf-npm, port: 443, depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    NPM (cf-npm) draait alleen op de node met het VIP; op de andere nodes
+    staat het bewust stil. Herstart het alleen daar. Start het nooit met de
+    hand op een andere node: die ontvangt kopieën van de database.
+  failover: >-
+    Krijgt een node het VIP, dan zet hij eerst de nieuwste geldige kopie van
+    de configuratie op zijn plaats en start dan NPM. Wat je in de laatste
+    minuten voor de uitval aanpaste, kan ontbreken (zo oud is de kopie
+    hoogstens: de parameter sync). Het VIP keert niet vanzelf terug.
+  backup: >-
+    De node met het VIP maakt elke paar minuten een consistente kopie van
+    de database, /data en de certificaten in /var/lib/cf-npm/outgoing; de
+    sync NPM-configuratie zet die op de andere nodes in
+    /var/lib/cf-npm/incoming. Zo heeft elke node een kopie.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/npm-ctl.sh status", on: all }
+    - { title: "Logboek van NPM", run: "journalctl -u cf-npm -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Poort 80/443 is bezet (niet NPM)"
+      do: >-
+        Een ander proces, meestal nginx op de host, houdt de poorten vast.
+        Deze node neemt het VIP dan niet. Zet dat proces uit.
+      run: "ss -ltnp '( sport = :80 or sport = :443 )'\nsystemctl disable --now nginx"
+    - alarm: "Sync NPM-configuratie mislukt"
+      do: >-
+        De andere nodes krijgen geen verse kopie meer, dus een failover zou
+        oude instellingen geven. Open de run bij Cronjobs: de log zegt of de
+        kopie (snapshot) faalde of rsync. Een kopie die niet klopt, komt er
+        nooit in.
+    - alarm: "502 Bad Gateway op een proxy host"
+      do: >-
+        NPM draait, maar de dienst achter de proxy host antwoordt niet. Kijk
+        of die dienst draait en of NPM het adres en de poort bereikt.

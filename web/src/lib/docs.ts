@@ -25,6 +25,7 @@ export const downloadUrl = "/api/v1/docs/download";
 export const kindLabels: Record<string, string> = {
   overzicht: "Overzicht",
   architectuur: "Architectuur",
+  draaiboek: "Draaiboek",
   kubernetes: "Kubernetes",
   database: "Database",
   netwerk: "Netwerk",

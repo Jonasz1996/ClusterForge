@@ -23,7 +23,20 @@ var (
 	ErrTOTPNotPending     = errors.New("start eerst de TOTP-instelling")
 	ErrNoSession          = errors.New("geen geldige sessie")
 	ErrUsernameTaken      = errors.New("gebruikersnaam bestaat al")
+	// ErrReauthRequired: een sessie via Authentik bevestigt een gevoelige
+	// wijziging door opnieuw aan te melden bij Authentik.
+	ErrReauthRequired = errors.New("bevestig opnieuw via Authentik")
 )
+
+// Hoe een sessie ontstond.
+const (
+	MethodPassword = "password"
+	MethodOIDC     = "oidc"
+)
+
+// ReauthWindow: zo lang na het aanmelden (of opnieuw bevestigen) bij
+// Authentik telt een sessie als net bevestigd.
+const ReauthWindow = 5 * time.Minute
 
 // ValidationError is een fout in invoer van de gebruiker.
 type ValidationError struct{ Msg string }
@@ -74,10 +87,12 @@ func (s *Service) capExpiry(created, expires time.Time) time.Time {
 // Session is een net aangemaakte sessie. Token gaat in de cookie en wordt
 // nergens opgeslagen.
 type Session struct {
-	Token     string
-	CSRFToken string
-	ExpiresAt time.Time
-	User      store.User
+	Token      string
+	CSRFToken  string
+	ExpiresAt  time.Time
+	User       store.User
+	AuthMethod string
+	MFA        bool
 }
 
 // Principal is de ingelogde gebruiker achter een request.
@@ -89,6 +104,34 @@ type Principal struct {
 	// Refreshed is true als de sessie bij deze request verlengd is; de
 	// cookie moet dan ook een nieuwe vervaldatum krijgen.
 	Refreshed bool
+	// AuthMethod is MethodPassword of MethodOIDC.
+	AuthMethod string
+	// MFA: bij een sessie via Authentik meldde Authentik een tweede factor.
+	MFA       bool
+	CreatedAt time.Time
+	ReauthAt  *time.Time
+}
+
+// Has2FA zegt of deze sessie als tweestapsverificatie telt: lokaal met TOTP
+// op het account, via Authentik als Authentik MFA meldde.
+func (p Principal) Has2FA() bool {
+	if p.AuthMethod == MethodOIDC {
+		return p.MFA
+	}
+	return p.User.TotpEnabledAt != nil
+}
+
+// FreshOIDC: een sessie via Authentik die net aangemeld of opnieuw
+// bevestigd is.
+func (p Principal) FreshOIDC(now time.Time) bool {
+	if p.AuthMethod != MethodOIDC {
+		return false
+	}
+	last := p.CreatedAt
+	if p.ReauthAt != nil && p.ReauthAt.After(last) {
+		last = *p.ReauthAt
+	}
+	return now.Sub(last) < ReauthWindow
 }
 
 type LoginInput struct {
@@ -144,6 +187,20 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		}
 	}
 
+	return s.newSession(ctx, user, in.IP, in.UserAgent, MethodPassword, false, nil)
+}
+
+// LoginOIDC maakt een sessie voor een gebruiker die zich bij Authentik
+// aanmeldde; de handler heeft het ID-token al gecontroleerd en de gebruiker
+// opgezocht. mfa: Authentik meldde een tweede factor.
+func (s *Service) LoginOIDC(ctx context.Context, user store.User, ip, userAgent string, mfa bool, extra map[string]any) (Session, error) {
+	if user.DisabledAt != nil {
+		return Session{}, ErrInvalidCredentials
+	}
+	return s.newSession(ctx, user, ip, userAgent, MethodOIDC, mfa, extra)
+}
+
+func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent, method string, mfa bool, extra map[string]any) (Session, error) {
 	token, err := newToken()
 	if err != nil {
 		return Session{}, err
@@ -154,26 +211,36 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 	}
 	now := s.now()
 	expires := s.capExpiry(now, now.Add(s.ttl))
-	err = s.q.CreateSession(ctx, store.CreateSessionParams{
-		ID:        hashToken(token),
-		UserID:    user.ID,
-		CsrfToken: csrf,
-		Ip:        in.IP,
-		UserAgent: truncate(in.UserAgent, 512),
-		ExpiresAt: expires,
+	err = s.q.CreateSessionWithMethod(ctx, store.CreateSessionWithMethodParams{
+		ID:         hashToken(token),
+		UserID:     user.ID,
+		CsrfToken:  csrf,
+		Ip:         ip,
+		UserAgent:  truncate(userAgent, 512),
+		ExpiresAt:  expires,
+		AuthMethod: method,
+		Mfa:        mfa,
 	})
 	if err != nil {
 		return Session{}, fmt.Errorf("sessie aanmaken: %w", err)
 	}
+	payload := map[string]any{"ip": ip, "user_agent": truncate(userAgent, 200)}
+	if method != MethodPassword {
+		payload["method"] = method
+		payload["mfa"] = mfa
+	}
+	for k, v := range extra {
+		payload[k] = v
+	}
 	// De login hoort al bij de nieuwe sessie.
-	_ = s.ev.Write(events.WithRequest(ctx, in.IP, hashToken(token)), nil, events.Event{
+	_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
 		Actor:       events.User(user.ID),
 		SubjectType: "user",
 		SubjectID:   user.ID.String(),
 		Action:      "auth.login",
-		Payload:     map[string]any{"ip": in.IP, "user_agent": truncate(in.UserAgent, 200)},
+		Payload:     payload,
 	})
-	return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user}, nil
+	return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user, AuthMethod: method, MFA: mfa}, nil
 }
 
 // loginFailed legt een mislukte poging vast. Wat er getypt werd, komt er
@@ -205,7 +272,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	if err != nil {
 		return Principal{}, err
 	}
-	p := Principal{User: row.User, SessionID: id, CSRFToken: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt}
+	p := Principal{
+		User: row.User, SessionID: id, CSRFToken: row.Session.CsrfToken, ExpiresAt: row.Session.ExpiresAt,
+		AuthMethod: row.Session.AuthMethod, MFA: row.Session.Mfa, CreatedAt: row.Session.CreatedAt, ReauthAt: row.Session.ReauthAt,
+	}
 	now := s.now()
 	if !now.Before(row.Session.ExpiresAt) || (s.maxAge > 0 && !now.Before(row.Session.CreatedAt.Add(s.maxAge))) {
 		return Principal{}, ErrNoSession
@@ -397,7 +467,17 @@ func (s *Service) DisableTOTP(ctx context.Context, p Principal, password, code s
 // Confirm bevestigt een gevoelige wijziging door wie al ingelogd is: met
 // tweestapsverificatie de code, anders het wachtwoord. Een gestolen sessie
 // alleen is dan niet genoeg. what zegt welke wijziging, voor het logboek.
+//
+// Een sessie via Authentik bevestigt door opnieuw aan te melden bij
+// Authentik (ReauthWindow); wie het lokale wachtwoord of de lokale code
+// toch invult, kan dat nog steeds.
 func (s *Service) Confirm(ctx context.Context, p Principal, password, code, what string) error {
+	if p.AuthMethod == MethodOIDC && password == "" && code == "" {
+		if p.FreshOIDC(s.now()) {
+			return nil
+		}
+		return ErrReauthRequired
+	}
 	user, err := s.q.GetUserByID(ctx, p.User.ID)
 	if err != nil {
 		return err

@@ -218,9 +218,13 @@ func (s *Service) cluster(ctx context.Context, w *world, r store.ListDocClusters
 		if ok {
 			tpl = t
 			c.Template.Title, c.Template.Description, c.Template.Failback = t.Title, t.Description, t.Failback
+			c.Template.Runbook = t.Runbook
 		}
 		if latest, ok := s.Deploy.Templates.Latest(spec.Template.Name); ok {
 			c.Template.Latest = latest.Version
+			if c.Template.Runbook == nil {
+				c.Template.Runbook = latest.Runbook
+			}
 		}
 		tg := spec.Target
 		c.Network = &Network{

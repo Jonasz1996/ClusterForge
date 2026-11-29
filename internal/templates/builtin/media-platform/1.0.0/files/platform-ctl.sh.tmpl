@@ -819,15 +819,29 @@ arr_stop() {
 # -collectionPattern: wat een leeg patroon betekent, verschilt per versie van
 # SeaweedFS.
 REPLICATIE='{{ .params.replication }}'
+WEED_ADDR='{{ .node.address }}'
+# /cluster/status zonder spaties of regeleinden. Nooit via een proxy: een
+# http_proxy op de node stuurde 127.0.0.1 anders naar buiten.
+weed_status() { curl -fsS --noproxy '*' --max-time 5 http://127.0.0.1:9333/cluster/status 2>/dev/null | tr -d ' \t\r\n'; }
+# Het adres van de leider volgens de masters (ip:9333, soms ip:9333.19333).
+weed_leader_addr() { weed_status | sed -n 's/.*"Leader":"\([^"]*\)".*/\1/p'; }
+# Is deze node de leider? IsLeader:true, of de masters noemen dit adres als
+# leider: niet elke versie van SeaweedFS zet IsLeader betrouwbaar, en dan
+# dacht elke node dat hij volger was en deed --check stil niets.
 weed_leader() {
-  curl -fsS --max-time 5 http://127.0.0.1:9333/cluster/status 2>/dev/null | grep -q '"IsLeader": *true'
+  st=$(weed_status) || return 1
+  case "$st" in
+    *'"IsLeader":true'*) return 0 ;;
+    *"\"Leader\":\"$WEED_ADDR:9333\""* | *"\"Leader\":\"$WEED_ADDR:9333."*) return 0 ;;
+  esac
+  return 1
 }
 volumes_default() {
   # Elk volume zonder collectie als "id xyz" (xyz: zijn ReplicaPlacement), uit
   # de volume server van elke node. Een volume is een object in een lijst; de
   # objecten erin (ReplicaPlacement, Ttl) hebben geen lijsten, dus elk volume
   # komt op een eigen regel, wat de volgorde van de velden ook is.
-  curl -fsS --max-time 20 http://127.0.0.1:9333/vol/status 2>/dev/null | tr -d '\n' |
+  curl -fsS --noproxy '*' --max-time 20 http://127.0.0.1:9333/vol/status 2>/dev/null | tr -d '\n' |
     sed 's/}[[:space:]]*,[[:space:]]*{/}\n{/g; s/\[[[:space:]]*{/[\n{/g' |
     awk '/^[{]/ && /"Collection": *""/ && match($0, /"Id": *[0-9]+/) {
       id = substr($0, RSTART, RLENGTH); sub(/.*: */, "", id)
@@ -841,11 +855,30 @@ volumes_default() {
 # De ids van de volumes zonder collectie die niet op $REPLICATIE staan.
 volumes_other() { volumes_default | awk -v want="$REPLICATIE" '$2 != want { print $1 }' | sort -un; }
 replicatie() {
-  weed_leader || { [ "${1:-}" = --check ] && return 0; echo "Niet de leider van de masters; die zet de replicatie om."; return 0; }
+  if ! weed_leader; then
+    # Net na een herstart kiezen de masters nog: even wachten op een leider.
+    leader=$(weed_leader_addr)
+    n=0
+    [ "${1:-}" = --check ] || while [ -z "$leader" ] && [ "$n" -lt 5 ]; do sleep 3; n=$((n + 1)); leader=$(weed_leader_addr); done
+    if [ -z "$leader" ]; then
+      # Geen leider is geen "niets te doen": --check faalt, zodat het
+      # toepassen het meldt. Zelf faalt het niet: bij een eerste uitrol is
+      # er pas een leider als de meerderheid van de masters draait.
+      echo "Replicatie: de masters van SeaweedFS hebben geen leider (http://127.0.0.1:9333/cluster/status); niet gecontroleerd. Kijk naar cf-seaweedfs op alle nodes als dit blijft." >&2
+      [ "${1:-}" = --check ] && return 1
+      return 0
+    fi
+    weed_leader || {
+      echo "Replicatie: niet de leider van de masters ($leader is het); die controleert en zet de replicatie om." >&2
+      return 0
+    }
+  fi
   other=$(volumes_other | wc -l)
   if [ "${1:-}" = --check ]; then
-    [ "$other" = 0 ] || systemctl is-active --quiet cf-platform-replicatie
-    return $?
+    if [ "$other" = 0 ]; then echo "Replicatie: alle volumes staan op $REPLICATIE (leider $WEED_ADDR)" >&2; return 0; fi
+    systemctl is-active --quiet cf-platform-replicatie && { echo "Replicatie: $other volumes nog niet op $REPLICATIE; de omzetting loopt" >&2; return 0; }
+    echo "Replicatie: $other volumes staan niet op $REPLICATIE" >&2
+    return 1
   fi
   if [ "$other" = 0 ]; then echo "Alle volumes staan al op $REPLICATIE"; return 0; fi
   if [ "${1:-}" != --nu ]; then

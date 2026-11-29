@@ -27,26 +27,27 @@ const (
 	KindConfiguration = "configuratie"
 	KindRecovery      = "herstel"
 	KindRunbooks      = "runbooks"
+	KindDraaiboek     = "draaiboek"
 	KindKubernetes    = "kubernetes"
 	KindDatabase      = "database"
 	KindCronjobs      = "cronjobs"
 )
 
 // ClusterKinds zijn de hoofdstukken van elk cluster, in hun volgorde.
-var ClusterKinds = []string{KindArchitecture, KindNetwork, KindConfiguration, KindCronjobs, KindRecovery, KindRunbooks}
+var ClusterKinds = []string{KindArchitecture, KindDraaiboek, KindNetwork, KindConfiguration, KindCronjobs, KindRecovery, KindRunbooks}
 
-// Kinds zijn de hoofdstukken van een cluster: een Kubernetes-cluster heeft
-// na Architectuur het hoofdstuk Kubernetes, en een cluster met een
-// databaseserver op zijn nodes daarna het hoofdstuk Database.
+// Kinds zijn de hoofdstukken van een cluster: na Architectuur het
+// Draaiboek, dan bij een Kubernetes-cluster het hoofdstuk Kubernetes, en bij
+// een cluster met een databaseserver op zijn nodes het hoofdstuk Database.
 func Kinds(clusterType string, database bool) []string {
-	out := []string{KindArchitecture}
+	out := []string{KindArchitecture, KindDraaiboek}
 	if clusterType == "kubernetes" {
 		out = append(out, KindKubernetes)
 	}
 	if database {
 		out = append(out, KindDatabase)
 	}
-	return append(out, ClusterKinds[1:]...)
+	return append(out, ClusterKinds[2:]...)
 }
 
 func (c *Cluster) kinds() []string { return Kinds(c.Type, c.DB != nil) }
@@ -54,7 +55,7 @@ func (c *Cluster) kinds() []string { return Kinds(c.Type, c.DB != nil) }
 var titles = map[string]string{
 	KindOverview: "Overzicht", KindArchitecture: "Architectuur", KindNetwork: "Netwerk", KindConfiguration: "Configuratie",
 	KindRecovery: "Herstel", KindRunbooks: "Runbooks", KindKubernetes: "Kubernetes", KindDatabase: "Database",
-	KindCronjobs: "Cronjobs",
+	KindCronjobs: "Cronjobs", KindDraaiboek: "Draaiboek",
 }
 
 // Title is de titel van een soort document.
@@ -141,6 +142,8 @@ func Chapter(c *Cluster, kind string, o Opts) string {
 		return recovery(c, o)
 	case KindRunbooks:
 		return runbooks(c, o)
+	case KindDraaiboek:
+		return draaiboek(c, o)
 	case KindKubernetes:
 		if c.Kube != nil {
 			return kubernetes(c, o)

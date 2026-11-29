@@ -74,3 +74,27 @@ func TestEvaluateNoneActive(t *testing.T) {
 		t.Errorf("%+v", o)
 	}
 }
+
+// TestSeaweedLeaderByAddress: zegt geen enkele node IsLeader (een versie
+// van SeaweedFS of een oudere agent), dan is de leider de node op het adres
+// dat de masters als leider noemen, en niet "geen leider".
+func TestSeaweedLeaderByAddress(t *testing.T) {
+	follower := &protocol.SeaweedMaster{Leader: "192.168.105.147:9333.19333"}
+	leader := &protocol.SeaweedMaster{Leader: "192.168.105.147:9333", VolumeCount: 12}
+	cands := []storageCandidate{
+		{node: Node{Hostname: "media-01", Address: "192.168.105.146", Online: true}, facts: &protocol.SeaweedFacts{Master: follower}},
+		{node: Node{Hostname: "media-02", Address: "192.168.105.147", Online: true}, facts: &protocol.SeaweedFacts{Master: leader}},
+	}
+	if m, host := seaweedLeader(cands); host != "media-02" || m != leader {
+		t.Fatalf("leider: %q %+v", host, m)
+	}
+	leader.IsLeader = true
+	if _, host := seaweedLeader(cands); host != "media-02" {
+		t.Fatalf("met IsLeader: %q", host)
+	}
+	cands[1].node.Online = false
+	leader.IsLeader = false
+	if m, host := seaweedLeader(cands); m != nil || host != "" {
+		t.Fatalf("offline leider: %q %+v", host, m)
+	}
+}

@@ -1,0 +1,658 @@
+package httpapi
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/oapi-codegen/nullable"
+
+	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/oidc"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// Inloggen via Authentik (OIDC), naast de lokale login (29/11). De lokale
+// login met wachtwoord en TOTP blijft altijd werken als noodweg. Een sessie
+// via Authentik telt als tweestapsverificatie als Authentik MFA meldt (amr)
+// of als de beheerder aangeeft dat de Authentik-flow MFA afdwingt.
+
+const (
+	// oidcCookie bindt een lopende aanmelding aan de browser die ze
+	// begon. SameSite=Lax: de terugkeer van Authentik is een navigatie
+	// vanaf een andere site, waarbij een Strict-cookie niet meegaat.
+	oidcCookie     = "cf_oidc"
+	oidcCookiePath = "/api/v1/auth/oidc"
+	// oidcStateTTL: zo lang mag het aanmelden bij Authentik duren.
+	oidcStateTTL = 10 * time.Minute
+	// oidcSecretAAD bindt het versleutelde clientgeheim aan zijn plaats.
+	oidcSecretAAD = "oidc:client_secret"
+	oidcCallback  = "/api/v1/auth/oidc/callback"
+	// oidcReauthDone is de pagina die het venster van opnieuw bevestigen
+	// sluit.
+	oidcReauthDone = "/login/bevestigd"
+)
+
+// oidcState houdt de discovery van de provider even bij.
+type oidcState struct {
+	client oidc.Client
+
+	mu      sync.Mutex
+	issuer  string
+	prov    oidc.Provider
+	fetched time.Time
+}
+
+func (s *Server) oidcProvider(ctx context.Context, issuer string) (oidc.Provider, error) {
+	st := &s.oidc
+	st.mu.Lock()
+	if st.issuer == issuer && time.Since(st.fetched) < 10*time.Minute {
+		p := st.prov
+		st.mu.Unlock()
+		return p, nil
+	}
+	st.mu.Unlock()
+	p, err := st.client.Discover(ctx, issuer)
+	if err != nil {
+		return oidc.Provider{}, err
+	}
+	st.mu.Lock()
+	st.issuer, st.prov, st.fetched = issuer, p, time.Now()
+	st.mu.Unlock()
+	return p, nil
+}
+
+// loadOIDC leest de instellingen; zonder rij: uit.
+func (s *Server) loadOIDC(ctx context.Context) (store.OidcSetting, error) {
+	var o store.OidcSetting
+	err := s.pool.QueryRow(ctx, `SELECT id, enabled, issuer, client_id, client_secret, client_secret_key, redirect_url,
+		button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, updated_at, updated_by
+		FROM oidc_settings WHERE id`).Scan(&o.ID, &o.Enabled, &o.Issuer, &o.ClientID, &o.ClientSecret, &o.ClientSecretKey,
+		&o.RedirectUrl, &o.ButtonLabel, &o.AdminGroup, &o.ViewerGroup, &o.AutoCreate, &o.LinkByUsername, &o.TrustMfa,
+		&o.UpdatedAt, &o.UpdatedBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.OidcSetting{ButtonLabel: "Inloggen met Authentik", AutoCreate: true, LinkByUsername: true}, nil
+	}
+	return o, err
+}
+
+func (s *Server) oidcSecret(o store.OidcSetting) (string, error) {
+	if len(o.ClientSecret) == 0 {
+		return "", nil
+	}
+	if s.box == nil {
+		return "", errors.New("CF_MASTER_KEY ontbreekt; het clientgeheim kan niet ontsleuteld worden")
+	}
+	b, err := s.box.Open(o.ClientSecret, []byte(oidcSecretAAD), o.ClientSecretKey)
+	if err != nil {
+		return "", fmt.Errorf("clientgeheim ontsleutelen: %w", err)
+	}
+	return string(b), nil
+}
+
+// oidcRedirectURL is de redirect URI: ingesteld, of afgeleid van het adres
+// waarmee de browser ClusterForge opent.
+func (s *Server) oidcRedirectURL(r *http.Request, o store.OidcSetting) string {
+	if o.RedirectUrl != "" {
+		return o.RedirectUrl
+	}
+	scheme := "http"
+	if r.TLS != nil || s.cfg.SecureCookies || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		scheme = "https"
+	}
+	return scheme + "://" + r.Host + oidcCallback
+}
+
+func hashBytes(s string) []byte {
+	h := sha256.Sum256([]byte(s))
+	return h[:]
+}
+
+func (s *Server) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
+	o, err := s.loadOIDC(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, gen.OidcLogin{Enabled: o.Enabled && o.Issuer != "" && o.ClientID != "", ButtonLabel: o.ButtonLabel})
+}
+
+// oidcFail stuurt de browser terug met een melding: bij inloggen naar
+// /login, bij opnieuw bevestigen naar de pagina die het venster sluit.
+func oidcFail(w http.ResponseWriter, r *http.Request, mode, msg string) {
+	target := "/login?oidc_fout=" + url.QueryEscape(msg)
+	if mode == "reauth" {
+		target = oidcReauthDone + "?fout=" + url.QueryEscape(msg)
+	}
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+// safeReturn houdt het terugpad binnen ClusterForge.
+func safeReturn(t string) string {
+	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/\\") || strings.HasPrefix(t, "/login") || strings.HasPrefix(t, "/api/") {
+		return "/"
+	}
+	return t
+}
+
+func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params gen.StartOidcLoginParams) {
+	ctx, cancel := context.WithTimeout(r.Context(), s.loginTimeout)
+	defer cancel()
+	mode := "login"
+	if params.Mode != nil && *params.Mode == gen.Reauth {
+		mode = "reauth"
+	}
+	if !s.loginLimiter.allow(clientIP(r)) {
+		oidcFail(w, r, mode, "te veel pogingen, probeer het over een minuut opnieuw")
+		return
+	}
+	o, err := s.loadOIDC(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if !o.Enabled || o.Issuer == "" || o.ClientID == "" {
+		oidcFail(w, r, mode, "inloggen via Authentik staat uit")
+		return
+	}
+	var sessionID []byte
+	if mode == "reauth" {
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			oidcFail(w, r, mode, "niet ingelogd")
+			return
+		}
+		p, err := s.auth.Authenticate(ctx, c.Value)
+		if err != nil {
+			oidcFail(w, r, mode, "sessie verlopen; log opnieuw in")
+			return
+		}
+		if p.AuthMethod != auth.MethodOIDC {
+			oidcFail(w, r, mode, "je bent lokaal ingelogd; bevestig met je wachtwoord of code")
+			return
+		}
+		sessionID = p.SessionID
+	}
+	prov, err := s.oidcProvider(ctx, o.Issuer)
+	if err != nil {
+		s.log.Warn("oidc: discovery mislukt", "err", err)
+		oidcFail(w, r, mode, "Authentik is niet bereikbaar: "+err.Error())
+		return
+	}
+	state, nonce, verifier, browser := oidc.RandomString(32), oidc.RandomString(32), oidc.RandomString(48), oidc.RandomString(32)
+	redirect := s.oidcRedirectURL(r, o)
+	ret := "/"
+	if params.Terug != nil {
+		ret = safeReturn(*params.Terug)
+	}
+	_, _ = s.pool.Exec(ctx, `DELETE FROM oidc_login_states WHERE created_at < now() - interval '1 hour'`)
+	_, err = s.pool.Exec(ctx, `INSERT INTO oidc_login_states (state_hash, browser_hash, nonce, verifier, mode, return_to, redirect_url, session_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, hashBytes(state), hashBytes(browser), nonce, verifier, mode, ret, redirect, sessionID)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: oidcCookie, Value: browser, Path: oidcCookiePath, MaxAge: int(oidcStateTTL.Seconds()),
+		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
+	})
+	http.Redirect(w, r, prov.AuthorizeURL(oidc.AuthRequest{
+		ClientID: o.ClientID, RedirectURL: redirect, State: state, Nonce: nonce, Verifier: verifier, Reauth: mode == "reauth",
+	}), http.StatusFound)
+}
+
+type oidcLoginState struct {
+	nonce, verifier, mode, returnTo, redirect string
+	sessionID                                 []byte
+	created                                   time.Time
+}
+
+func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen.OidcCallbackParams) {
+	ctx, cancel := context.WithTimeout(r.Context(), s.loginTimeout)
+	defer cancel()
+	ip := clientIP(r)
+	// De aanmelding is één keer bruikbaar: de rij gaat meteen weg.
+	var st oidcLoginState
+	var browserHash []byte
+	err := s.pool.QueryRow(ctx, `DELETE FROM oidc_login_states WHERE state_hash = $1
+		RETURNING browser_hash, nonce, verifier, mode, return_to, redirect_url, session_id, created_at`,
+		hashBytes(deref(params.State))).Scan(&browserHash, &st.nonce, &st.verifier, &st.mode, &st.returnTo, &st.redirect, &st.sessionID, &st.created)
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: oidcCookiePath, MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+	if errors.Is(err, pgx.ErrNoRows) {
+		oidcFail(w, r, "login", "deze aanmelding is onbekend of al gebruikt; probeer opnieuw")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	c, cerr := r.Cookie(oidcCookie)
+	if cerr != nil || subtle.ConstantTimeCompare(hashBytes(c.Value), browserHash) != 1 {
+		s.oidcFailed(ctx, ip, nil, "browser_mismatch", "")
+		oidcFail(w, r, st.mode, "de aanmelding is in een andere browser begonnen; probeer opnieuw")
+		return
+	}
+	if time.Since(st.created) > oidcStateTTL {
+		oidcFail(w, r, st.mode, "het aanmelden duurde te lang; probeer opnieuw")
+		return
+	}
+	if e := deref(params.Error); e != "" {
+		s.oidcFailed(ctx, ip, nil, "provider_error", e)
+		msg := "Authentik weigerde de aanmelding (" + e + ")"
+		if d := deref(params.ErrorDescription); d != "" {
+			msg += ": " + truncateStr(d, 200)
+		}
+		oidcFail(w, r, st.mode, msg)
+		return
+	}
+	o, err := s.loadOIDC(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if !o.Enabled {
+		oidcFail(w, r, st.mode, "inloggen via Authentik staat uit")
+		return
+	}
+	secret, err := s.oidcSecret(o)
+	if err != nil {
+		s.log.Error("oidc: clientgeheim", "err", err)
+		oidcFail(w, r, st.mode, err.Error())
+		return
+	}
+	prov, err := s.oidcProvider(ctx, o.Issuer)
+	if err != nil {
+		oidcFail(w, r, st.mode, "Authentik is niet bereikbaar: "+err.Error())
+		return
+	}
+	raw, err := s.oidc.client.Exchange(ctx, prov, o.ClientID, secret, deref(params.Code), st.redirect, st.verifier)
+	if err != nil {
+		s.log.Warn("oidc: code inruilen mislukt", "err", err)
+		s.oidcFailed(ctx, ip, nil, "exchange", err.Error())
+		oidcFail(w, r, st.mode, "code inruilen bij Authentik mislukt: "+err.Error())
+		return
+	}
+	claims, err := s.oidc.client.Verify(ctx, prov, raw, o.ClientID, secret, st.nonce)
+	if err != nil {
+		s.log.Warn("oidc: ID-token afgekeurd", "err", err)
+		s.oidcFailed(ctx, ip, nil, "token", err.Error())
+		oidcFail(w, r, st.mode, "ID-token afgekeurd: "+err.Error())
+		return
+	}
+	mfa := o.TrustMfa || claims.MFA()
+
+	if st.mode == "reauth" {
+		s.oidcReauth(w, r, ctx, prov.Issuer, st, claims, mfa)
+		return
+	}
+
+	user, err := s.oidcUser(ctx, o, prov.Issuer, claims)
+	if err != nil {
+		var ve auth.ValidationError
+		if errors.As(err, &ve) {
+			s.oidcFailed(ctx, ip, nil, "refused", ve.Msg)
+			oidcFail(w, r, "login", ve.Msg)
+			return
+		}
+		s.internalError(w, r, err)
+		return
+	}
+	if user.DisabledAt != nil {
+		s.oidcFailed(ctx, ip, &user, "disabled", "")
+		oidcFail(w, r, "login", "dit account is uitgeschakeld in ClusterForge")
+		return
+	}
+	sess, err := s.auth.LoginOIDC(ctx, user, ip, r.UserAgent(), mfa, map[string]any{"authentik_user": claims.PreferredUsername, "amr": claims.AMR})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
+	http.Redirect(w, r, safeReturn(st.returnTo), http.StatusFound)
+}
+
+// oidcReauth zet de sessie die de bevestiging vroeg op "net bevestigd",
+// als dezelfde Authentik-gebruiker zich echt opnieuw aanmeldde.
+func (s *Server) oidcReauth(w http.ResponseWriter, r *http.Request, ctx context.Context, issuer string, st oidcLoginState, claims oidc.Claims, mfa bool) {
+	if len(st.sessionID) == 0 {
+		oidcFail(w, r, "reauth", "geen sessie om te bevestigen")
+		return
+	}
+	var userID uuid.UUID
+	var iss, sub *string
+	err := s.pool.QueryRow(ctx, `SELECT u.id, u.oidc_issuer, u.oidc_subject FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.id = $1 AND s.expires_at > now() AND u.disabled_at IS NULL`, st.sessionID).Scan(&userID, &iss, &sub)
+	if errors.Is(err, pgx.ErrNoRows) {
+		oidcFail(w, r, "reauth", "je sessie is verlopen; log opnieuw in")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if iss == nil || sub == nil || *iss != issuer || *sub != claims.Subject {
+		s.oidcFailed(ctx, clientIP(r), nil, "reauth_other_user", claims.PreferredUsername)
+		oidcFail(w, r, "reauth", "je meldde je aan als een andere Authentik-gebruiker")
+		return
+	}
+	// prompt=login vraagt Authentik om opnieuw aan te melden; auth_time
+	// zegt of dat ook gebeurde.
+	if claims.AuthTime != 0 && time.Unix(claims.AuthTime, 0).Before(st.created.Add(-30*time.Second)) {
+		oidcFail(w, r, "reauth", "Authentik vroeg niet opnieuw aan te melden; probeer opnieuw")
+		return
+	}
+	n, err := s.q.SetSessionReauth(ctx, store.SetSessionReauthParams{ID: st.sessionID, UserID: userID, Mfa: mfa})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		oidcFail(w, r, "reauth", "je sessie is verlopen; log opnieuw in")
+		return
+	}
+	_ = s.ev.Write(events.WithRequest(ctx, clientIP(r), st.sessionID), nil, events.Event{
+		Actor: events.User(userID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "auth.reauth", Payload: map[string]any{"method": "oidc", "mfa": mfa},
+	})
+	http.Redirect(w, r, oidcReauthDone+"?ok=1", http.StatusFound)
+}
+
+func (s *Server) oidcFailed(ctx context.Context, ip string, user *store.User, reason, detail string) {
+	subject := "onbekend"
+	if user != nil {
+		subject = user.ID.String()
+	}
+	payload := map[string]any{"ip": ip, "reason": "oidc_" + reason}
+	if detail != "" {
+		payload["detail"] = truncateStr(detail, 300)
+	}
+	s.throttle.Write(ctx, ip, events.Event{
+		Actor: events.System(), SubjectType: "user", SubjectID: subject, Action: "auth.login_failed", Payload: payload,
+	})
+}
+
+func truncateStr(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}
+
+// oidcRole bepaalt de rol uit de Authentik-groepen. configured is false als
+// er geen groepen ingesteld zijn: dan beslist ClusterForge zelf.
+func oidcRole(o store.OidcSetting, groups []string) (role store.UserRole, ok, configured bool) {
+	if o.AdminGroup == "" && o.ViewerGroup == "" {
+		return store.UserRoleViewer, true, false
+	}
+	in := func(g string) bool {
+		if g == "" {
+			return false
+		}
+		for _, x := range groups {
+			if strings.EqualFold(strings.TrimSpace(x), strings.TrimSpace(g)) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case in(o.AdminGroup):
+		return store.UserRoleAdmin, true, true
+	case in(o.ViewerGroup):
+		return store.UserRoleViewer, true, true
+	}
+	return "", false, true
+}
+
+var usernameClean = regexp.MustCompile(`[^a-zA-Z0-9._-]`)
+
+// oidcUsername kiest de gebruikersnaam voor een nieuw account.
+func oidcUsername(c oidc.Claims) string {
+	for _, cand := range []string{c.PreferredUsername, strings.SplitN(c.Email, "@", 2)[0]} {
+		cand = usernameClean.ReplaceAllString(strings.TrimSpace(cand), "")
+		if auth.ValidUsername(cand) {
+			return cand
+		}
+	}
+	return ""
+}
+
+// oidcUser zoekt (of maakt) het account bij een Authentik-gebruiker en zet
+// de rol uit de groepen. Een ValidationError is een weigering met uitleg.
+func (s *Server) oidcUser(ctx context.Context, o store.OidcSetting, issuer string, c oidc.Claims) (store.User, error) {
+	role, allowed, configured := oidcRole(o, c.Groups)
+	if !allowed {
+		return store.User{}, auth.ValidationError{Msg: "je Authentik-account zit niet in de groep " + quoteGroups(o) + "; vraag de beheerder om toegang"}
+	}
+	user, err := s.q.GetUserByOIDC(ctx, store.GetUserByOIDCParams{OidcIssuer: &issuer, OidcSubject: &c.Subject})
+	switch {
+	case err == nil:
+	case errors.Is(err, pgx.ErrNoRows):
+		user, err = s.oidcLinkOrCreate(ctx, o, issuer, c, role)
+		if err != nil {
+			return store.User{}, err
+		}
+	default:
+		return store.User{}, err
+	}
+	if configured && user.Role != role && user.DisabledAt == nil {
+		if user.Role == store.UserRoleAdmin {
+			// Nooit de laatste beheerder wegnemen: dan kan niemand het
+			// nog rechtzetten.
+			n, err := s.q.CountActiveAdmins(ctx)
+			if err != nil {
+				return store.User{}, err
+			}
+			if n <= 1 {
+				return user, nil
+			}
+		}
+		if err := s.q.SetUserRole(ctx, store.SetUserRoleParams{ID: user.ID, Role: role}); err != nil {
+			return store.User{}, err
+		}
+		_ = s.ev.Write(ctx, nil, events.Event{
+			Actor: events.System(), SubjectType: "user", SubjectID: user.ID.String(),
+			Action: "user.role_changed", Payload: map[string]any{"from": string(user.Role), "to": string(role), "via": "authentik"},
+		})
+		user.Role = role
+	}
+	return user, nil
+}
+
+func quoteGroups(o store.OidcSetting) string {
+	var g []string
+	for _, x := range []string{o.AdminGroup, o.ViewerGroup} {
+		if x != "" {
+			g = append(g, "'"+x+"'")
+		}
+	}
+	return strings.Join(g, " of ")
+}
+
+func (s *Server) oidcLinkOrCreate(ctx context.Context, o store.OidcSetting, issuer string, c oidc.Claims, role store.UserRole) (store.User, error) {
+	name := oidcUsername(c)
+	if o.LinkByUsername && name != "" {
+		u, err := s.q.GetUserByUsername(ctx, name)
+		switch {
+		case err == nil:
+			if u.OidcSubject != nil {
+				return store.User{}, auth.ValidationError{Msg: "het account " + u.Username + " is al aan een andere Authentik-gebruiker gekoppeld"}
+			}
+			if err := s.q.LinkUserOIDC(ctx, store.LinkUserOIDCParams{ID: u.ID, OidcIssuer: &issuer, OidcSubject: &c.Subject}); err != nil {
+				return store.User{}, err
+			}
+			_ = s.ev.Write(ctx, nil, events.Event{
+				Actor: events.User(u.ID), SubjectType: "user", SubjectID: u.ID.String(),
+				Action: "user.oidc_linked", Payload: map[string]any{"authentik_user": c.PreferredUsername},
+			})
+			u.OidcIssuer, u.OidcSubject = &issuer, &c.Subject
+			return u, nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return store.User{}, err
+		}
+	}
+	if !o.AutoCreate {
+		return store.User{}, auth.ValidationError{Msg: "er is geen ClusterForge-account voor deze Authentik-gebruiker; vraag de beheerder er een aan te maken"}
+	}
+	if name == "" {
+		return store.User{}, auth.ValidationError{Msg: "Authentik gaf geen bruikbare gebruikersnaam (preferred_username of e-mail)"}
+	}
+	u, err := s.auth.CreateOIDCUser(ctx, name, role, issuer, c.Subject)
+	if errors.Is(err, auth.ErrUsernameTaken) {
+		return store.User{}, auth.ValidationError{Msg: "de gebruikersnaam " + name + " bestaat al in ClusterForge; zet 'Koppelen op gebruikersnaam' aan of hernoem het account"}
+	}
+	return u, err
+}
+
+// --- Instellingen (admin) ---
+
+func (s *Server) oidcSettingsOut(r *http.Request, o store.OidcSetting) gen.OidcSettings {
+	out := gen.OidcSettings{
+		Enabled: o.Enabled, Issuer: o.Issuer, ClientId: o.ClientID, HasClientSecret: len(o.ClientSecret) > 0,
+		RedirectUrl: o.RedirectUrl, EffectiveRedirectUrl: s.oidcRedirectURL(r, o), ButtonLabel: o.ButtonLabel,
+		AdminGroup: o.AdminGroup, ViewerGroup: o.ViewerGroup, AutoCreate: o.AutoCreate, LinkByUsername: o.LinkByUsername,
+		TrustMfa: o.TrustMfa, CanStoreSecret: s.box != nil, UpdatedAt: nullable.NewNullNullable[time.Time](),
+	}
+	if o.UpdatedAt != nil {
+		out.UpdatedAt = nullable.NewNullableWithValue(*o.UpdatedAt)
+	}
+	return out
+}
+
+func (s *Server) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	o, err := s.loadOIDC(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.oidcSettingsOut(r, o))
+}
+
+func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.OidcSettingsInput
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	in.Issuer = strings.TrimSpace(in.Issuer)
+	in.ClientId = strings.TrimSpace(in.ClientId)
+	in.RedirectUrl = strings.TrimSpace(in.RedirectUrl)
+	in.ButtonLabel = strings.TrimSpace(in.ButtonLabel)
+	if in.ButtonLabel == "" {
+		in.ButtonLabel = "Inloggen met Authentik"
+	}
+	if len(in.ButtonLabel) > 60 {
+		writeError(w, http.StatusBadRequest, "validation", "tekst op de knop: hoogstens 60 tekens")
+		return
+	}
+	if in.Issuer != "" {
+		if u, err := url.Parse(in.Issuer); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			writeError(w, http.StatusBadRequest, "validation", "issuer moet een http(s)-adres zijn")
+			return
+		}
+	}
+	if in.RedirectUrl != "" {
+		if u, err := url.Parse(in.RedirectUrl); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != oidcCallback {
+			writeError(w, http.StatusBadRequest, "validation", "redirect URI moet eindigen op "+oidcCallback)
+			return
+		}
+	}
+	if in.Enabled && (in.Issuer == "" || in.ClientId == "") {
+		writeError(w, http.StatusBadRequest, "validation", "vul issuer en client ID in om aan te zetten")
+		return
+	}
+	// Wie bepaalt hoe er ingelogd wordt, bepaalt wie binnen mag: altijd
+	// bevestigen.
+	if s.confirmMissing(w, r, p, deref(in.Password), deref(in.TotpCode), "bevestig met je wachtwoord (of de code van je tweestapsverificatie)") {
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "oidc_settings")) {
+		return
+	}
+	cur, err := s.loadOIDC(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	secret, keyID := cur.ClientSecret, cur.ClientSecretKey
+	if deref(in.ClearClientSecret) {
+		secret, keyID = nil, ""
+	}
+	if v := strings.TrimSpace(deref(in.ClientSecret)); v != "" {
+		if s.box == nil {
+			writeError(w, http.StatusBadRequest, "validation", "zonder CF_MASTER_KEY kan geen clientgeheim bewaard worden; kies in Authentik client type 'Public'")
+			return
+		}
+		secret, keyID = s.box.Seal([]byte(v), []byte(oidcSecretAAD)), s.box.KeyID
+	}
+	_, err = s.pool.Exec(ctx, `INSERT INTO oidc_settings (id, enabled, issuer, client_id, client_secret, client_secret_key, redirect_url,
+			button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, updated_at, updated_by)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), $13)
+		ON CONFLICT (id) DO UPDATE SET enabled = $1, issuer = $2, client_id = $3, client_secret = $4, client_secret_key = $5,
+			redirect_url = $6, button_label = $7, admin_group = $8, viewer_group = $9, auto_create = $10,
+			link_by_username = $11, trust_mfa = $12, updated_at = now(), updated_by = $13`,
+		in.Enabled, in.Issuer, in.ClientId, secret, keyID, in.RedirectUrl, in.ButtonLabel,
+		strings.TrimSpace(in.AdminGroup), strings.TrimSpace(in.ViewerGroup), in.AutoCreate, in.LinkByUsername, in.TrustMfa, p.User.ID)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	s.oidc.mu.Lock()
+	s.oidc.issuer = ""
+	s.oidc.mu.Unlock()
+	_ = s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "settings", SubjectID: "oidc", Action: "security.oidc_changed",
+		Payload: map[string]any{
+			"enabled": in.Enabled, "issuer": in.Issuer, "client_id": in.ClientId, "admin_group": in.AdminGroup,
+			"viewer_group": in.ViewerGroup, "auto_create": in.AutoCreate, "link_by_username": in.LinkByUsername,
+			"trust_mfa": in.TrustMfa, "secret_changed": deref(in.ClientSecret) != "" || deref(in.ClearClientSecret),
+		},
+	})
+	o, err := s.loadOIDC(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.oidcSettingsOut(r, o))
+}
+
+func (s *Server) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	var in gen.TestOidcSettingsJSONBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	p, err := s.oidc.client.Discover(ctx, strings.TrimSpace(in.Issuer))
+	if err != nil {
+		writeJSON(w, http.StatusOK, gen.OidcTestResult{Ok: false, Message: err.Error()})
+		return
+	}
+	msg := "Authentik gevonden"
+	if strings.HasPrefix(p.Issuer, "http://") {
+		msg += " (let op: zonder https gaat het token onversleuteld over het netwerk)"
+	}
+	writeJSON(w, http.StatusOK, gen.OidcTestResult{Ok: true, Message: msg, Issuer: &p.Issuer, AuthorizationEndpoint: &p.AuthURL})
+}
