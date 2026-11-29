@@ -125,7 +125,7 @@ func (c *Client) getJSON(ctx context.Context, u string, out any) error {
 	if err != nil {
 		return err
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("HTTP %d", res.StatusCode)
 	}
@@ -204,7 +204,7 @@ func (c *Client) Exchange(ctx context.Context, p Provider, clientID, secret, cod
 	if err != nil {
 		return "", fmt.Errorf("token-endpoint: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	var body struct {
 		IDToken string `json:"id_token"`
 		Error   string `json:"error"`
@@ -434,7 +434,17 @@ func (k jwk) verify(alg string, signed, sig []byte) bool {
 		if err1 != nil || err2 != nil {
 			return false
 		}
-		pub := &ecdsa.PublicKey{Curve: curve, X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+		if len(x) > size || len(y) > size {
+			return false
+		}
+		point := make([]byte, 1+2*size)
+		point[0] = 4
+		copy(point[1+size-len(x):1+size], x)
+		copy(point[1+2*size-len(y):], y)
+		pub, err := ecdsa.ParseUncompressedPublicKey(curve, point)
+		if err != nil {
+			return false
+		}
 		r := new(big.Int).SetBytes(sig[:size])
 		s := new(big.Int).SetBytes(sig[size:])
 		return ecdsa.Verify(pub, digest, r, s)
