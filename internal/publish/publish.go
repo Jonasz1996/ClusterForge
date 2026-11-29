@@ -19,6 +19,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
+	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -69,12 +71,16 @@ type Service struct {
 	Box  *secrets.Box
 	// Sync start de sync NPM-configuratie meteen; nil slaat dat over.
 	Sync SyncRunner
+	// Run voert scripts uit op nodes (outposts van Authentik herladen);
+	// nil slaat dat over.
+	Run *noderun.Runner
 
 	mu       sync.Mutex
 	npmToken npmToken
 	// akTried: wanneer het automatisch aanvullen een host laatst probeerde.
 	akTried map[int]time.Time
 	kick    chan struct{}
+	probing atomic.Bool
 	// Now is de klok; tests zetten hem vast.
 	Now func() time.Time
 	// SettleTime is hoe lang de taak na een wijziging wacht voor de
@@ -111,13 +117,16 @@ type Defaults struct {
 	LetsEncrypt bool `json:"letsencrypt"`
 	// LetsEncryptEmail is het e-mailadres voor Let's Encrypt (oudere NPM).
 	LetsEncryptEmail string `json:"letsencrypt_email,omitempty"`
+	// ManualOnly (fase 49): ClusterForge verandert niets vanzelf, ook niet
+	// automatisch publiceren of Authentik aanvullen; alles via Scannen.
+	ManualOnly bool `json:"manual_only"`
 }
 
 // DefaultDefaults zijn de standaarden die Jonas koos (17/11): SSL,
 // websockets, exploits blokkeren, Authentik aan behalve voor apps met een
 // eigen login.
 func DefaultDefaults() Defaults {
-	return Defaults{SSLForced: true, HTTP2: true, Websockets: true, BlockExploits: true, Authentik: true, AuthentikAutoRepair: true, LetsEncrypt: true,
+	return Defaults{SSLForced: true, HTTP2: true, Websockets: true, BlockExploits: true, Authentik: true, AuthentikAutoRepair: true, LetsEncrypt: true, ManualOnly: true,
 		AuthentikSkip: []string{"vaultwarden", "vaultx", "rustdesk", "homeassistant", "home-assistant", "plex", "nextcloud", "authentik", "proxmox", "opnsense", "jellyfin"}}
 }
 
@@ -362,36 +371,65 @@ func (s *Service) Kick() {
 
 // Loop leest elke vijf minuten de diensten, NPM en Authentik.
 func (s *Service) Loop(ctx context.Context) {
-	t := time.NewTicker(refreshEvery)
-	defer t.Stop()
+	quick := 0
 	for {
-		s.Refresh(ctx)
+		failed := s.refresh(ctx)
+		// Testlijst 3, N6: na een herstart van de server zijn de agents er
+		// soms nog niet; dan na 30 s opnieuw in plaats van 5 minuten een oude
+		// fout te tonen.
+		wait := refreshEvery
+		if failed && quick < 10 {
+			quick++
+			wait = 30 * time.Second
+		} else if !failed {
+			quick = 0
+		}
+		t := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
+			t.Stop()
 			return
 		case <-t.C:
 		case <-s.kick:
+			t.Stop()
 		}
 	}
 }
 
 // Refresh leest alles één keer.
-func (s *Service) Refresh(ctx context.Context) {
-	s.refreshServices(ctx)
+func (s *Service) Refresh(ctx context.Context) { s.refresh(ctx) }
+
+// refresh leest alles één keer en zegt of NPM of Authentik niet te lezen was.
+func (s *Service) refresh(ctx context.Context) (failed bool) {
+	failed = s.refreshServices(ctx)
 	st, err := s.Settings(ctx)
 	if err != nil {
 		s.log.Warn("publicatie: instellingen lezen", "err", err)
-		return
+		return true
 	}
 	if st.NPMLinked() {
 		data, err := s.readNPM(ctx, st)
 		s.saveRead(ctx, "npm", data, err)
+		failed = failed || err != nil
+		// Testlijst 3: de doelen zelf bekijken, in de achtergrond.
+		if s.probing.CompareAndSwap(false, true) {
+			go func() {
+				defer s.probing.Store(false)
+				s.ProbeTargets(ctx, st)
+			}()
+		}
 	}
 	if st.AuthentikLinked() {
 		data, err := s.readAuthentik(ctx, st)
 		s.saveRead(ctx, "authentik", data, err)
+		failed = failed || err != nil
 	}
-	s.autoRepairAK(ctx, st)
+	// Fase 49: alleen scannen als Jonas op Scannen klikt; niets vanzelf.
+	if !st.Defaults.ManualOnly {
+		s.autoRepairAK(ctx, st)
+		s.autoPublish(ctx, st)
+	}
+	return failed
 }
 
 func (s *Service) saveRead(ctx context.Context, kind string, data any, rerr error) {

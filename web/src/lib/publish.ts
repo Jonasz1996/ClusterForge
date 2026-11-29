@@ -22,6 +22,8 @@ export type PublishDefaults = {
   authentik_auto_repair?: boolean;
   letsencrypt: boolean;
   letsencrypt_email?: string;
+  // Fase 49: niets vanzelf veranderen, alleen via Scannen.
+  manual_only?: boolean;
 };
 
 export type PublishSettings = {
@@ -101,7 +103,17 @@ export type PublishHost = {
   themed?: boolean;
   css?: string;
   css_set?: string;
+  // Testlijst 3: wat het doel zelf antwoordde, en "opruimen?" als het dood is.
+  target_probe?: { status?: number; title?: string; error?: string; at: string };
+  target_alive?: boolean;
+  cleanup?: boolean;
+  // N29: de host toont de pagina van een andere dienst; revert_change zet
+  // de laatste wijziging van ClusterForge aan het doel terug.
+  other_app?: string;
+  revert_change?: string;
 };
+
+export type PublishDeadNet = { prefix: string; hosts: number[]; names: string[] };
 
 export type PublishSuggestion = {
   forward_scheme: string;
@@ -140,6 +152,8 @@ export type PublishService = {
   web: boolean;
   published: { host_id: number; domain: string; authentik: AKState }[];
   authentik_default: boolean;
+  default_name?: string;
+  policy?: PolicyMode;
   internal?: boolean;
   internal_why?: string;
 };
@@ -178,6 +192,8 @@ export type PublishOverview = {
     error?: string;
     checked_at?: string;
     services: number;
+    npm_standby?: boolean;
+    npm_copied_at?: string;
   }[];
   npm: PublishReadState;
   authentik: PublishReadState;
@@ -204,6 +220,7 @@ export type PublishOverview = {
   certs?: PublishCert[];
   outpost?: string;
   protocol: number;
+  dead_nets?: PublishDeadNet[];
 };
 
 export type PublishActionKind =
@@ -217,7 +234,18 @@ export type PublishActionKind =
   | "restore"
   | "rename"
   | "theme_many"
-  | "ak_repair";
+  | "ak_repair"
+  | "move_address"
+  | "delete_dead"
+  | "revert"
+  | "scan"
+  | "move"
+  | "open_paths"
+  | "disable"
+  | "ak_disable"
+  | "restore_disabled"
+  | "purge_disabled"
+  | "drop_fallback";
 
 export type PublishAction = {
   action: PublishActionKind;
@@ -236,6 +264,7 @@ export type PublishAction = {
   authentik_group?: string;
   confirm?: string;
   hosts?: number[];
+  net?: string;
   old_domain?: string;
   new_domain?: string;
   keep_old?: boolean;
@@ -243,7 +272,41 @@ export type PublishAction = {
   ssl_forced?: boolean;
   domains?: string[];
   theme?: boolean;
+  // De host mag daarna een andere app tonen (anders draait de controle terug).
+  allow_other_app?: boolean;
+  change_id?: string;
+  scan_id?: string;
+  items?: string[];
+  ak_slug?: string;
+  ak_provider?: number;
+  disabled_id?: string;
 };
+
+// Een wijziging die ClusterForge aan een proxy host deed (testlijst 2, 1.1).
+export type PublishChange = {
+  id: string;
+  job_id?: string;
+  host_id: number;
+  domain: string;
+  action: string;
+  created: boolean;
+  deleted: boolean;
+  title_before?: string;
+  title_after?: string;
+  changed_by?: string;
+  changed_at: string;
+  reverted_at?: string;
+  reverted_by?: string;
+  summary: string[];
+};
+
+export function usePublishChanges(hours = 24) {
+  return useQuery({
+    queryKey: ["publish", "changes", hours],
+    queryFn: async () =>
+      unwrap(await api.GET("/publish/changes", { params: { query: { hours } } })) as unknown as PublishChange[],
+  });
+}
 
 export type PublishPlan = {
   title: string;
@@ -520,6 +583,192 @@ export function useSetHostCss() {
       unwrap(
         await api.PUT("/publish/theme/hosts/{hostId}", { params: { path: { hostId } }, body: { css } as unknown as Body }),
       ) as unknown as PublishTheme,
+    onSuccess: done,
+  });
+}
+
+// Fase 48: automatisch publiceren per cluster of dienst. Nooit een gok:
+// alleen diensten met een exact doel (VIP of de enige node) en een vrije
+// naam; de rest staat met de reden in de lijst.
+export type AutoRule = {
+  id: string;
+  cluster_id?: string;
+  cluster_name?: string;
+  service_key?: string;
+  enabled: boolean;
+  cleanup: boolean;
+  updated_at: string;
+};
+
+export type AutoItem = {
+  service_key: string;
+  domain: string;
+  cluster_id?: string;
+  cluster_name?: string;
+  state: "publishing" | "published" | "failed" | "removing" | "removed";
+  job_id?: string;
+  npm_host_id?: number;
+  cleanup: boolean;
+  tries: number;
+  error?: string;
+  has_backup: boolean;
+  tried_at?: string;
+  updated_at: string;
+};
+
+export type AutoCandidate = {
+  service_key: string;
+  cluster_name?: string;
+  name: string;
+  domain?: string;
+  target: string;
+  authentik: boolean;
+  skip?: string;
+};
+
+export type AutoView = {
+  rules: AutoRule[];
+  items: AutoItem[];
+  candidates: AutoCandidate[];
+  ready?: string;
+};
+
+export function usePublishAuto() {
+  return useQuery({
+    queryKey: ["publish", "auto"],
+    queryFn: async () => unwrap(await api.GET("/publish/auto")) as unknown as AutoView,
+    refetchInterval: 20_000,
+  });
+}
+
+export function useSaveAutoRule() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: { cluster_id?: string; service_key?: string; enabled: boolean; cleanup?: boolean }) =>
+      unwrap(await api.PUT("/publish/auto/rules", { body: body as unknown as Body })) as unknown as AutoRule,
+    onSuccess: done,
+  });
+}
+
+export function useRetryAuto() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (service_key: string) => unwrap(await api.POST("/publish/auto/retry", { body: { service_key } as Body })),
+    onSuccess: done,
+  });
+}
+
+// Fase 49: Scannen. Alleen als je op Scannen klikt; één plan in drie
+// soorten. Toepassen gaat als action "scan" langs plan en actions.
+
+export type PolicyMode = "authentik" | "never" | "own_login" | "except_paths";
+
+export type PublishPolicy = {
+  name: string;
+  mode: PolicyMode;
+  paths: string[];
+  note?: string;
+  updated_at?: string;
+};
+
+export type ScanItem = {
+  id: string;
+  kind: "add" | "update" | "remove";
+  what: string;
+  domain: string;
+  title: string;
+  detail?: string;
+  owner?: string;
+  host_id?: number;
+  action: PublishAction;
+};
+
+export type PublishScan = {
+  id: string;
+  created_at: string;
+  items: ScanItem[];
+  notes: string[];
+  counts: { add: number; update: number; remove: number };
+};
+
+export type DisabledItem = {
+  id: string;
+  kind: "npm" | "authentik";
+  domain: string;
+  host_id?: number;
+  ak_slug?: string;
+  ak_provider?: number;
+  disabled_at: string;
+};
+
+export type ScanView = {
+  scan?: PublishScan;
+  policies: PublishPolicy[];
+  disabled: DisabledItem[];
+  manual_only: boolean;
+};
+
+export type PublishOwner = {
+  domain: string;
+  cluster_id?: string;
+  cluster_name?: string;
+  service_key?: string;
+  service_name?: string;
+  source: "scan" | "hand";
+  fallback?: { scheme: string; host: string; port: number; cluster?: string };
+  moved_at?: string;
+  updated_at: string;
+  host_id?: number;
+  ak_slug?: string;
+};
+
+export function usePublishScan() {
+  return useQuery({
+    queryKey: ["publish", "scan"],
+    queryFn: async () => unwrap(await api.GET("/publish/scan")) as unknown as ScanView,
+  });
+}
+
+export function useRunScan() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/publish/scan")) as unknown as PublishScan,
+    onSuccess: done,
+  });
+}
+
+export function useSavePolicy() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: PublishPolicy) =>
+      unwrap(await api.PUT("/publish/policies", { body: body as unknown as Body })) as unknown as PublishPolicy,
+    onSuccess: done,
+  });
+}
+
+export function useDeletePolicy() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      unwrap(await api.DELETE("/publish/policies/{name}", { params: { path: { name } } }));
+    },
+    onSuccess: done,
+  });
+}
+
+export function usePublishOwners() {
+  return useQuery({
+    queryKey: ["publish", "owners"],
+    queryFn: async () => unwrap(await api.GET("/publish/owners")) as unknown as { owners: PublishOwner[]; without: string[] },
+  });
+}
+
+export function useSetOwner() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: { domain: string; cluster_id?: string; service_key?: string; clear?: boolean }) => {
+      unwrap(await api.PUT("/publish/owners", { body: body as unknown as Body }));
+    },
     onSuccess: done,
   });
 }
