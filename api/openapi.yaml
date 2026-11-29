@@ -4264,6 +4264,22 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /secrets:
+    get:
+      operationId: getSecretInventory
+      summary: Alle geheimen die ClusterForge bewaart, zonder hun waarde (admin)
+      description: |
+        Per geheim het onderdeel, sinds wanneer het gezet is en of het met
+        de masterkey van nu te openen is. Er wordt geen enkele waarde
+        gelezen of ontsleuteld.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecretInventory" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /updates:
     get:
       operationId: listUpdates
@@ -11836,6 +11852,29 @@ components:
           allOf: [{ $ref: "#/components/schemas/DocSummaryMeta" }]
           nullable: true
           description: De samenvatting 'In het kort' van de assistent; null zonder
+    SecretInventory:
+      type: object
+      required: [items, master_key, other_key, old]
+      properties:
+        master_key: { type: boolean, description: De server heeft een masterkey }
+        other_key: { type: integer, description: Hoeveel geheimen met een andere masterkey versleuteld zijn }
+        old: { type: integer, description: Hoeveel tokens van koppelingen ouder zijn dan een jaar }
+        items: { type: array, items: { $ref: "#/components/schemas/SecretInventoryItem" } }
+    SecretInventoryItem:
+      type: object
+      required: [area, name, what, count, other, status, old, link]
+      properties:
+        area: { type: string }
+        name: { type: string }
+        what: { type: string }
+        cluster_id: { type: string, format: uuid }
+        cluster: { type: string }
+        count: { type: integer }
+        other: { type: integer, description: Hoeveel met een andere masterkey versleuteld zijn }
+        status: { type: string, enum: [ok, other_key, no_key] }
+        since: { type: string, format: date-time }
+        old: { type: boolean, description: Token van een koppeling ouder dan een jaar }
+        link: { type: string }
     DocSummaryMeta:
       type: object
       required: [at, model, by]

@@ -3543,6 +3543,27 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for SecretInventoryItemStatus.
+const (
+	SecretInventoryItemStatusNoKey    SecretInventoryItemStatus = "no_key"
+	SecretInventoryItemStatusOk       SecretInventoryItemStatus = "ok"
+	SecretInventoryItemStatusOtherKey SecretInventoryItemStatus = "other_key"
+)
+
+// Valid indicates whether the value is a known member of the SecretInventoryItemStatus enum.
+func (e SecretInventoryItemStatus) Valid() bool {
+	switch e {
+	case SecretInventoryItemStatusNoKey:
+		return true
+	case SecretInventoryItemStatusOk:
+		return true
+	case SecretInventoryItemStatusOtherKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityScanInputProfile.
 const (
 	Snel      SecurityScanInputProfile = "snel"
@@ -13634,6 +13655,42 @@ type SeaweedFacts struct {
 	} `json:"volume,omitempty"`
 }
 
+// SecretInventory defines model for SecretInventory.
+type SecretInventory struct {
+	Items []SecretInventoryItem `json:"items"`
+
+	// MasterKey De server heeft een masterkey
+	MasterKey bool `json:"master_key"`
+
+	// Old Hoeveel tokens van koppelingen ouder zijn dan een jaar
+	Old int `json:"old"`
+
+	// OtherKey Hoeveel geheimen met een andere masterkey versleuteld zijn
+	OtherKey int `json:"other_key"`
+}
+
+// SecretInventoryItem defines model for SecretInventoryItem.
+type SecretInventoryItem struct {
+	Area      string              `json:"area"`
+	Cluster   *string             `json:"cluster,omitempty"`
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+	Count     int                 `json:"count"`
+	Link      string              `json:"link"`
+	Name      string              `json:"name"`
+
+	// Old Token van een koppeling ouder dan een jaar
+	Old bool `json:"old"`
+
+	// Other Hoeveel met een andere masterkey versleuteld zijn
+	Other  int                       `json:"other"`
+	Since  *time.Time                `json:"since,omitempty"`
+	Status SecretInventoryItemStatus `json:"status"`
+	What   string                    `json:"what"`
+}
+
+// SecretInventoryItemStatus defines model for SecretInventoryItem.Status.
+type SecretInventoryItemStatus string
+
 // SecurityAcceptInput defines model for SecurityAcceptInput.
 type SecurityAcceptInput struct {
 	// Days Na zoveel dagen weer open; leeg is voor altijd
@@ -18052,6 +18109,9 @@ type ServerInterface interface {
 	// RiskWhatIf Rekenen wat er gebeurt als onderdelen tegelijk uitvallen
 	// (POST /risk/what-if)
 	RiskWhatIf(w http.ResponseWriter, r *http.Request)
+	// GetSecretInventory Alle geheimen die ClusterForge bewaart, zonder hun waarde (admin)
+	// (GET /secrets)
+	GetSecretInventory(w http.ResponseWriter, r *http.Request)
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
@@ -20728,6 +20788,12 @@ func (_ Unimplemented) ListRiskSPOFs(w http.ResponseWriter, r *http.Request) {
 // RiskWhatIf Rekenen wat er gebeurt als onderdelen tegelijk uitvallen
 // (POST /risk/what-if)
 func (_ Unimplemented) RiskWhatIf(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSecretInventory Alle geheimen die ClusterForge bewaart, zonder hun waarde (admin)
+// (GET /secrets)
+func (_ Unimplemented) GetSecretInventory(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32584,6 +32650,20 @@ func (siw *ServerInterfaceWrapper) RiskWhatIf(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetSecretInventory operation middleware
+func (siw *ServerInterfaceWrapper) GetSecretInventory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecretInventory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSecurity operation middleware
 func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
 
@@ -35191,6 +35271,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/heal/run", wrapper.RunHeal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/secrets", wrapper.GetSecretInventory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/updates", wrapper.ListUpdates)
