@@ -216,6 +216,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-gezond", dir+"/run-gezond",
 		"/run/cf-platform-verfris", dir+"/run-verfris",
 		"/sys/fs/cgroup", dir+"/cg",
+		"/var/log/cf-platform-heap", dir+"/heaplog",
 		"/var/backups/cf-platform", dir+"/backups",
 		"/var/lib/clusterforge", dir+"/varlib",
 		"/var/lib/cf-platform", dir+"/cfp",
@@ -248,6 +249,7 @@ case "$*" in
 *ExecMainStartTimestampMonotonic*) cat "$CF_TEST_DIR/mount-start" 2>/dev/null; exit 0;;
 *ActiveEnterTimestampMonotonic*) cat "$CF_TEST_DIR/platform-start" 2>/dev/null; exit 0;;
 *ControlGroup*) cat "$CF_TEST_DIR/mount-cg" 2>/dev/null; exit 0;;
+*MainPID*) cat "$CF_TEST_DIR/mount-pid" 2>/dev/null; exit 0;;
 "show "*) exit 0;;
 "stop cf-platform-mount") rm -f "$CF_TEST_DIR/mounted";;
 "start --no-block cf-platform-mount") : > "$CF_TEST_DIR/mounted";;
@@ -255,6 +257,7 @@ esac
 echo "systemctl $*" >> "$CF_TEST_DIR/log"`,
 		"hostname":    `echo media-02`,
 		"pg_isready":  `[ -f "$CF_TEST_DIR/db-weg" ] && exit 2; exit 0`,
+		"nft":         `cat > /dev/null; echo "nft $*" >> "$CF_TEST_DIR/log"; [ ! -f "$CF_TEST_DIR/nft-fails" ]`,
 		"systemd-run": `echo "systemd-run $*" >> "$CF_TEST_DIR/log"`,
 		"stat": `if [ "$1 $2" = "-c %u" ] && [ -f "$CF_TEST_DIR/uid" ]; then cat "$CF_TEST_DIR/uid"; exit 0; fi
 exec ` + realStat + ` "$@"`,
@@ -267,6 +270,9 @@ while case "$1" in --*) true;; *) false;; esac; do shift; done; exec "$@"`,
 */health*) [ -f "$CF_TEST_DIR/healthy" ] && [ -f "$CF_TEST_DIR/app-up" ] || exit 1
   [ -f "$CF_TEST_DIR/health-drops-vip" ] && rm -f "$CF_TEST_DIR/vip"; exit 0;;
 */vol/status*) cat "$CF_TEST_DIR/vol-status";;
+*/debug/pprof/*) [ -f "$CF_TEST_DIR/pprof-up" ] || exit 7
+  o=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done
+  case "$o" in *goroutine-*) echo "goroutine profile: total 4321" > "$o";; *.txt) cat "$CF_TEST_DIR/pprof-heap" > "$o";; *) echo gz > "$o";; esac;;
 */cluster/status*) if [ -s "$CF_TEST_DIR/leader" ]; then cat "$CF_TEST_DIR/leader"
   elif [ -f "$CF_TEST_DIR/leader" ]; then echo '{"IsLeader":true}'
   elif [ -f "$CF_TEST_DIR/follower" ]; then echo '{"Leader":"192.168.10.148:9333","Peers":["192.168.10.146:9333"]}'
@@ -1479,5 +1485,57 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 	n.set(map[string]*string{cg + "memory.max": on("max\n")})
 	if out, _ := n.run("status"); !strings.Contains(out, "MemoryMax werkt niet") {
 		t.Errorf("status zonder geheugengrens:\n%s", out)
+	}
+}
+
+// TestMediaPlatformMountDebug: pprof van weed mount alleen met de
+// firewallregel, en geheugen toont dan wat de heap vasthoudt.
+func TestMediaPlatformMountDebug(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{"mounted": on(""), "mount-pid": on("1\n")})
+
+	// Zonder firewallregel: niet aanzetten.
+	n.set(map[string]*string{"nft-fails": on("")})
+	if out, err := n.run("mount-debug", "aan"); err == nil || !strings.Contains(out, "nftables") {
+		t.Fatalf("mount-debug zonder nft: %v %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(n.dir, "cfp/mount-debug")); err == nil {
+		t.Fatal("mount-debug aan zonder firewallregel")
+	}
+	n.set(map[string]*string{"nft-fails": nil})
+	out, err := n.run("mount-debug", "aan")
+	if err != nil || !strings.Contains(n.log(), "nft -f -") || !strings.Contains(n.log(), "systemctl restart cf-platform-mount") {
+		t.Fatalf("mount-debug aan: %v %s\n%s", err, out, n.log())
+	}
+
+	// geheugen: per functie van weed, het grootste eerst.
+	heap := "heap profile: 3: 300 [9: 900] @ heap/1048576\n" +
+		"1: 209715200 [1: 209715200] @ 0x1 0x2\n" +
+		"#\t0x1\truntime.malg+0x1\t/go/proc.go:1\n" +
+		"#\t0x2\tgithub.com/seaweedfs/seaweedfs/weed/mount.(*InodeToPath).Lookup+0x2\t/w/inode.go:2\n\n" +
+		"1: 1048576 [1: 1048576] @ 0x3\n" +
+		"#\t0x3\tgithub.com/seaweedfs/seaweedfs/weed/filer.NewReader+0x3\t/w/reader.go:3\n\n" +
+		"# runtime.MemStats\n# Alloc = 1\n"
+	n.set(map[string]*string{"pprof-up": on(""), "pprof-heap": on(heap)})
+	out, err = n.run("geheugen")
+	if err != nil || !strings.Contains(out, "goroutines: 4321") {
+		t.Fatalf("geheugen: %v\n%s", err, out)
+	}
+	i, j := strings.Index(out, "(*InodeToPath).Lookup"), strings.Index(out, "filer.NewReader")
+	if i < 0 || j < 0 || i > j || !strings.Contains(out, "200M") {
+		t.Errorf("heap per functie:\n%s", out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(n.dir, "heaplog/heap-*.txt")); len(m) != 1 {
+		t.Errorf("profielen: %v", m)
+	}
+
+	// Uit: firewallregel weg, mount herstart, en geheugen haalt geen heap meer.
+	if out, err := n.run("mount-debug", "uit"); err != nil || !strings.Contains(n.log(), "nft delete table inet cf_weed_debug") {
+		t.Fatalf("mount-debug uit: %v %s\n%s", err, out, n.log())
+	}
+	if out, _ := n.run("geheugen"); strings.Contains(out, "goroutines") || !strings.Contains(out, "mount-debug aan") {
+		t.Errorf("geheugen zonder debug:\n%s", out)
 	}
 }
