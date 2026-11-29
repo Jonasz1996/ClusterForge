@@ -3442,6 +3442,43 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /docs/notes:
+    get:
+      operationId: getRunbookNotes
+      summary: De eigen notities in het draaiboek van een cluster, per hoofdstuk
+      parameters:
+        - { name: cluster, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Elk hoofdstuk dat een notitie kan hebben, in de volgorde van het draaiboek
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunbookNotes" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setRunbookNote
+      summary: Een eigen notitie in het draaiboek schrijven of, met lege tekst, weghalen (admin)
+      description: |
+        De notitie komt onder het hoofdstuk in het draaiboek, met wie en
+        wanneer, en gaat mee naar GitHub. Links, afbeeldingen en HTML gaan
+        eruit; lijsten, vet en inline code blijven. De documentatie van het
+        cluster wordt meteen opnieuw geschreven.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunbookNoteInput" }
+      responses:
+        "200":
+          description: De notities na de wijziging
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunbookNotes" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /docs/{scope}/{kind}:
     parameters:
       - { $ref: "#/components/parameters/DocScopeParam" }
@@ -11836,6 +11873,27 @@ components:
           allOf: [{ $ref: "#/components/schemas/DocSummaryMeta" }]
           nullable: true
           description: De samenvatting 'In het kort' van de assistent; null zonder
+    RunbookNotes:
+      type: object
+      required: [sections]
+      properties:
+        sections: { type: array, items: { $ref: "#/components/schemas/RunbookNote" } }
+    RunbookNote:
+      type: object
+      required: [section, title, text]
+      properties:
+        section: { type: string, enum: [about, restart, failover, backup, commands, alarms] }
+        title: { type: string, description: De kop van het hoofdstuk in het draaiboek }
+        text: { type: string, description: De notitie zoals ze bewaard is; leeg zonder }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, description: Wie haar laatst schreef; leeg als die gebruiker weg is }
+    RunbookNoteInput:
+      type: object
+      required: [cluster, section, text]
+      properties:
+        cluster: { type: string, format: uuid }
+        section: { type: string, enum: [about, restart, failover, backup, commands, alarms] }
+        text: { type: string, maxLength: 3000, description: Leeg haalt de notitie weg }
     DocSummaryMeta:
       type: object
       required: [at, model, by]

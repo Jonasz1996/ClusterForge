@@ -71,6 +71,9 @@ type Cluster struct {
 	// Summary is de samenvatting 'In het kort' van de assistent; nil
 	// zonder.
 	Summary *Summary
+	// RunbookNotes zijn de eigen notities in het draaiboek, per hoofdstuk
+	// (RunbookSections); leeg zonder.
+	RunbookNotes map[string]RunbookNote
 	// Kube is wat de sync laatst van een Kubernetes-cluster zag; nil bij
 	// een ander clustertype.
 	Kube *Kube
@@ -279,6 +282,14 @@ type Summary struct {
 	Model string
 	At    time.Time
 	By    string
+}
+
+// RunbookNote is een eigen notitie bij een hoofdstuk van het draaiboek.
+// Text is al veilig gemaakt met SummaryText.
+type RunbookNote struct {
+	Text string
+	At   time.Time
+	By   string
 }
 
 type Template struct {

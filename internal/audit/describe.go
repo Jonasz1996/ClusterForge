@@ -1088,6 +1088,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Samenvatting 'In het kort' van " + name + " geschreven door de assistent, " + dollars(p["cost_usd"]) + paren(str(p, "model"))
 	case "docs.summary_removed":
 		return "Samenvatting 'In het kort' van " + name + " weggehaald"
+	case "docs.note_updated":
+		return "Eigen notitie bij \"" + str(p, "title") + "\" in het draaiboek van " + name + " geschreven"
+	case "docs.note_removed":
+		return "Eigen notitie bij \"" + str(p, "title") + "\" in het draaiboek van " + name + " weggehaald"
 	case "kube.scaled":
 		return fmt.Sprintf("%s geschaald van %s naar %s", kubeObject(p), num(p["from"]), count(p["to"], "pod", "pods"))
 	case "kube.restarted":

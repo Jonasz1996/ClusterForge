@@ -3242,6 +3242,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/docs/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De eigen notities in het draaiboek van een cluster, per hoofdstuk */
+        get: operations["getRunbookNotes"];
+        /**
+         * Een eigen notitie in het draaiboek schrijven of, met lege tekst, weghalen (admin)
+         * @description De notitie komt onder het hoofdstuk in het draaiboek, met wie en
+         *     wanneer, en gaat mee naar GitHub. Links, afbeeldingen en HTML gaan
+         *     eruit; lijsten, vet en inline code blijven. De documentatie van het
+         *     cluster wordt meteen opnieuw geschreven.
+         */
+        put: operations["setRunbookNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/docs/{scope}/{kind}": {
         parameters: {
             query?: never;
@@ -11208,6 +11232,29 @@ export interface components {
             queued_until?: string;
             /** @description De samenvatting 'In het kort' van de assistent; null zonder */
             summary: components["schemas"]["DocSummaryMeta"] | null;
+        };
+        RunbookNotes: {
+            sections: components["schemas"]["RunbookNote"][];
+        };
+        RunbookNote: {
+            /** @enum {string} */
+            section: "about" | "restart" | "failover" | "backup" | "commands" | "alarms";
+            /** @description De kop van het hoofdstuk in het draaiboek */
+            title: string;
+            /** @description De notitie zoals ze bewaard is; leeg zonder */
+            text: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** @description Wie haar laatst schreef; leeg als die gebruiker weg is */
+            updated_by?: string;
+        };
+        RunbookNoteInput: {
+            /** Format: uuid */
+            cluster: string;
+            /** @enum {string} */
+            section: "about" | "restart" | "failover" | "backup" | "commands" | "alarms";
+            /** @description Leeg haalt de notitie weg */
+            text: string;
         };
         DocSummaryMeta: {
             /** Format: date-time */
@@ -22455,6 +22502,58 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getRunbookNotes: {
+        parameters: {
+            query: {
+                cluster: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Elk hoofdstuk dat een notitie kan hebben, in de volgorde van het draaiboek */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookNotes"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setRunbookNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookNoteInput"];
+            };
+        };
+        responses: {
+            /** @description De notities na de wijziging */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookNotes"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

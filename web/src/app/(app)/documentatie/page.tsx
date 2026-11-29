@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { EnvBadge, QueryState } from "@/components/inventory/bits";
 import { DocSummaryButtons } from "@/components/docs/DocSummary";
+import { RunbookNotesButton } from "@/components/docs/RunbookNotes";
 import { Diff } from "@/components/gitops/bits";
 import { Markdown, parse, slug } from "@/components/Markdown";
 import { Alert, Badge, Button, cx, PageHeader, Select } from "@/components/ui";
@@ -356,6 +357,9 @@ function DocView({
           <div className="flex flex-wrap gap-2 print:hidden">
             {summary !== undefined && docRef.scope === "cluster" && docRef.kind === "architectuur" && !old && docRef.cluster && (
               <DocSummaryButtons cluster={docRef.cluster} name={clusterName ?? ""} summary={summary} />
+            )}
+            {summary !== undefined && docRef.scope === "cluster" && docRef.kind === "draaiboek" && !old && docRef.cluster && (
+              <RunbookNotesButton cluster={docRef.cluster} name={clusterName ?? ""} />
             )}
             {old && (
               <Button variant="secondary" onClick={() => onOpen(clusterSlug, docRef.kind)}>

@@ -416,6 +416,8 @@ var Known = map[string]Spec{
 	"docs.publish_recovered":   {CategoryDocs, "Documentatie naar GitHub schrijven lukt weer"},
 	"docs.summary_updated":     {CategoryDocs, "Samenvatting van de documentatie geschreven door de assistent"},
 	"docs.summary_removed":     {CategoryDocs, "Samenvatting van de documentatie weggehaald"},
+	"docs.note_updated":        {CategoryDocs, "Eigen notitie in het draaiboek geschreven"},
+	"docs.note_removed":        {CategoryDocs, "Eigen notitie in het draaiboek weggehaald"},
 
 	"kube.scaled":             {CategoryKube, "App geschaald in Kubernetes"},
 	"kube.restarted":          {CategoryKube, "App herstart in Kubernetes"},

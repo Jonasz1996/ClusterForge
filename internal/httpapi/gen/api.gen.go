@@ -3543,6 +3543,66 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for RunbookNoteSection.
+const (
+	RunbookNoteSectionAbout    RunbookNoteSection = "about"
+	RunbookNoteSectionAlarms   RunbookNoteSection = "alarms"
+	RunbookNoteSectionBackup   RunbookNoteSection = "backup"
+	RunbookNoteSectionCommands RunbookNoteSection = "commands"
+	RunbookNoteSectionFailover RunbookNoteSection = "failover"
+	RunbookNoteSectionRestart  RunbookNoteSection = "restart"
+)
+
+// Valid indicates whether the value is a known member of the RunbookNoteSection enum.
+func (e RunbookNoteSection) Valid() bool {
+	switch e {
+	case RunbookNoteSectionAbout:
+		return true
+	case RunbookNoteSectionAlarms:
+		return true
+	case RunbookNoteSectionBackup:
+		return true
+	case RunbookNoteSectionCommands:
+		return true
+	case RunbookNoteSectionFailover:
+		return true
+	case RunbookNoteSectionRestart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunbookNoteInputSection.
+const (
+	RunbookNoteInputSectionAbout    RunbookNoteInputSection = "about"
+	RunbookNoteInputSectionAlarms   RunbookNoteInputSection = "alarms"
+	RunbookNoteInputSectionBackup   RunbookNoteInputSection = "backup"
+	RunbookNoteInputSectionCommands RunbookNoteInputSection = "commands"
+	RunbookNoteInputSectionFailover RunbookNoteInputSection = "failover"
+	RunbookNoteInputSectionRestart  RunbookNoteInputSection = "restart"
+)
+
+// Valid indicates whether the value is a known member of the RunbookNoteInputSection enum.
+func (e RunbookNoteInputSection) Valid() bool {
+	switch e {
+	case RunbookNoteInputSectionAbout:
+		return true
+	case RunbookNoteInputSectionAlarms:
+		return true
+	case RunbookNoteInputSectionBackup:
+		return true
+	case RunbookNoteInputSectionCommands:
+		return true
+	case RunbookNoteInputSectionFailover:
+		return true
+	case RunbookNoteInputSectionRestart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityScanInputProfile.
 const (
 	Snel      SecurityScanInputProfile = "snel"
@@ -13572,6 +13632,41 @@ type RiskWhatIfInput struct {
 // Role defines model for Role.
 type Role string
 
+// RunbookNote defines model for RunbookNote.
+type RunbookNote struct {
+	Section RunbookNoteSection `json:"section"`
+
+	// Text De notitie zoals ze bewaard is; leeg zonder
+	Text string `json:"text"`
+
+	// Title De kop van het hoofdstuk in het draaiboek
+	Title     string     `json:"title"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// UpdatedBy Wie haar laatst schreef; leeg als die gebruiker weg is
+	UpdatedBy *string `json:"updated_by,omitempty"`
+}
+
+// RunbookNoteSection defines model for RunbookNote.Section.
+type RunbookNoteSection string
+
+// RunbookNoteInput defines model for RunbookNoteInput.
+type RunbookNoteInput struct {
+	Cluster openapi_types.UUID      `json:"cluster"`
+	Section RunbookNoteInputSection `json:"section"`
+
+	// Text Leeg haalt de notitie weg
+	Text string `json:"text"`
+}
+
+// RunbookNoteInputSection defines model for RunbookNoteInput.Section.
+type RunbookNoteInputSection string
+
+// RunbookNotes defines model for RunbookNotes.
+type RunbookNotes struct {
+	Sections []RunbookNote `json:"sections"`
+}
+
 // SeaweedFacts SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
 type SeaweedFacts struct {
 	Configs *[]struct {
@@ -15783,6 +15878,11 @@ type GetDockerStatsParams struct {
 	Containers *string `form:"containers,omitempty" json:"containers,omitempty"`
 }
 
+// GetRunbookNotesParams defines parameters for GetRunbookNotes.
+type GetRunbookNotesParams struct {
+	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
+}
+
 // DeleteDocSummaryParams defines parameters for DeleteDocSummary.
 type DeleteDocSummaryParams struct {
 	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
@@ -16531,6 +16631,9 @@ type CallDockerApiJSONRequestBody = DockerCallInput
 
 // OpenDockerConsoleJSONRequestBody defines body for OpenDockerConsole for application/json ContentType.
 type OpenDockerConsoleJSONRequestBody = DockerConsoleInput
+
+// SetRunbookNoteJSONRequestBody defines body for SetRunbookNote for application/json ContentType.
+type SetRunbookNoteJSONRequestBody = RunbookNoteInput
 
 // SaveDocsTargetJSONRequestBody defines body for SaveDocsTarget for application/json ContentType.
 type SaveDocsTargetJSONRequestBody = DocsTargetInput
@@ -17410,6 +17513,12 @@ type ServerInterface interface {
 	// GenerateDocs De documentatie nu opnieuw schrijven (admin)
 	// (POST /docs/generate)
 	GenerateDocs(w http.ResponseWriter, r *http.Request)
+	// GetRunbookNotes De eigen notities in het draaiboek van een cluster, per hoofdstuk
+	// (GET /docs/notes)
+	GetRunbookNotes(w http.ResponseWriter, r *http.Request, params GetRunbookNotesParams)
+	// SetRunbookNote Een eigen notitie in het draaiboek schrijven of, met lege tekst, weghalen (admin)
+	// (PUT /docs/notes)
+	SetRunbookNote(w http.ResponseWriter, r *http.Request)
 	// PublishDocs De documentatie nu naar GitHub schrijven (admin)
 	// (POST /docs/publish)
 	PublishDocs(w http.ResponseWriter, r *http.Request)
@@ -19444,6 +19553,18 @@ func (_ Unimplemented) DownloadDocs(w http.ResponseWriter, r *http.Request) {
 // GenerateDocs De documentatie nu opnieuw schrijven (admin)
 // (POST /docs/generate)
 func (_ Unimplemented) GenerateDocs(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetRunbookNotes De eigen notities in het draaiboek van een cluster, per hoofdstuk
+// (GET /docs/notes)
+func (_ Unimplemented) GetRunbookNotes(w http.ResponseWriter, r *http.Request, params GetRunbookNotesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetRunbookNote Een eigen notitie in het draaiboek schrijven of, met lege tekst, weghalen (admin)
+// (PUT /docs/notes)
+func (_ Unimplemented) SetRunbookNote(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26346,6 +26467,53 @@ func (siw *ServerInterfaceWrapper) GenerateDocs(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GenerateDocs(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRunbookNotes operation middleware
+func (siw *ServerInterfaceWrapper) GetRunbookNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRunbookNotesParams
+
+	// ------------- Required query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRunbookNotes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRunbookNote operation middleware
+func (siw *ServerInterfaceWrapper) SetRunbookNote(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRunbookNote(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35083,6 +35251,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/docs/summary", wrapper.SummarizeDocs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/docs/notes", wrapper.GetRunbookNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/docs/notes", wrapper.SetRunbookNote)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/docs/{scope}/{kind}", wrapper.GetDoc)

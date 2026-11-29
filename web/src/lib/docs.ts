@@ -168,3 +168,30 @@ export function formatWhen(iso: string) {
     minute: "2-digit",
   });
 }
+
+export type RunbookNotes = components["schemas"]["RunbookNotes"];
+export type RunbookNote = components["schemas"]["RunbookNote"];
+export type RunbookNoteSection = RunbookNote["section"];
+
+// useRunbookNotes: de eigen notities in het draaiboek van een cluster.
+export function useRunbookNotes(cluster: string, enabled = true) {
+  return useQuery({
+    queryKey: ["docs", "notes", cluster],
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/docs/notes", { params: { query: { cluster } } })),
+  });
+}
+
+// useSetRunbookNote schrijft een notitie; lege tekst haalt ze weg. Het
+// draaiboek is daarna meteen opnieuw geschreven.
+export function useSetRunbookNote(cluster: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { section: RunbookNoteSection; text: string }) =>
+      unwrap(await api.PUT("/docs/notes", { body: { cluster, ...v } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["docs", "notes", cluster], data);
+      return qc.invalidateQueries({ queryKey: ["docs"] });
+    },
+  });
+}
