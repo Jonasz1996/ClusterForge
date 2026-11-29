@@ -5288,6 +5288,23 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /certificates/probe:
+    post:
+      operationId: probeCertificates
+      summary: Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
+      description: |
+        De server maakt voor elke domeinnaam van een proxy host met
+        certificaat een TLS-verbinding met NPM (het VIP, poort 443), met die
+        naam als SNI, en leest het certificaat. Er gaat geen HTTP-verzoek.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CertificateProbe" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /notify:
     get:
       operationId: getNotify
@@ -11910,6 +11927,24 @@ components:
             soon: { type: integer }
             ok: { type: integer }
             unknown: { type: integer }
+    CertificateProbe:
+      type: object
+      required: [address, checked_at, results]
+      properties:
+        address: { type: string, description: Het adres van NPM dat de server aansprak }
+        checked_at: { type: string, format: date-time }
+        results: { type: array, items: { $ref: "#/components/schemas/CertificateProbeResult" } }
+    CertificateProbeResult:
+      type: object
+      required: [name, status, subject, issuer, days, error]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [ok, soon, urgent, expired, wrong_name, untrusted, error] }
+        subject: { type: string }
+        issuer: { type: string }
+        not_after: { type: string, format: date-time }
+        days: { type: integer }
+        error: { type: string, description: Wat er misging; leeg als het in orde is }
     CertificateItem:
       type: object
       required: [source, name, dns_names, issuer, path, where, status, days, self_signed, lets_encrypt, used_by, link]

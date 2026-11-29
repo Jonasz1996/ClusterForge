@@ -474,6 +474,39 @@ func (e CertificateItemStatus) Valid() bool {
 	}
 }
 
+// Defines values for CertificateProbeResultStatus.
+const (
+	CertificateProbeResultStatusError     CertificateProbeResultStatus = "error"
+	CertificateProbeResultStatusExpired   CertificateProbeResultStatus = "expired"
+	CertificateProbeResultStatusOk        CertificateProbeResultStatus = "ok"
+	CertificateProbeResultStatusSoon      CertificateProbeResultStatus = "soon"
+	CertificateProbeResultStatusUntrusted CertificateProbeResultStatus = "untrusted"
+	CertificateProbeResultStatusUrgent    CertificateProbeResultStatus = "urgent"
+	CertificateProbeResultStatusWrongName CertificateProbeResultStatus = "wrong_name"
+)
+
+// Valid indicates whether the value is a known member of the CertificateProbeResultStatus enum.
+func (e CertificateProbeResultStatus) Valid() bool {
+	switch e {
+	case CertificateProbeResultStatusError:
+		return true
+	case CertificateProbeResultStatusExpired:
+		return true
+	case CertificateProbeResultStatusOk:
+		return true
+	case CertificateProbeResultStatusSoon:
+		return true
+	case CertificateProbeResultStatusUntrusted:
+		return true
+	case CertificateProbeResultStatusUrgent:
+		return true
+	case CertificateProbeResultStatusWrongName:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClusterComponentHealth.
 const (
 	ClusterComponentHealthDegraded ClusterComponentHealth = "degraded"
@@ -5719,6 +5752,30 @@ type CertificateOverview struct {
 	} `json:"counts"`
 	Items []CertificateItem `json:"items"`
 }
+
+// CertificateProbe defines model for CertificateProbe.
+type CertificateProbe struct {
+	// Address Het adres van NPM dat de server aansprak
+	Address   string                   `json:"address"`
+	CheckedAt time.Time                `json:"checked_at"`
+	Results   []CertificateProbeResult `json:"results"`
+}
+
+// CertificateProbeResult defines model for CertificateProbeResult.
+type CertificateProbeResult struct {
+	Days int `json:"days"`
+
+	// Error Wat er misging; leeg als het in orde is
+	Error    string                       `json:"error"`
+	Issuer   string                       `json:"issuer"`
+	Name     string                       `json:"name"`
+	NotAfter *time.Time                   `json:"not_after,omitempty"`
+	Status   CertificateProbeResultStatus `json:"status"`
+	Subject  string                       `json:"subject"`
+}
+
+// CertificateProbeResultStatus defines model for CertificateProbeResult.Status.
+type CertificateProbeResultStatus string
 
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
@@ -17170,6 +17227,9 @@ type ServerInterface interface {
 	// GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
 	// (GET /certificates)
 	GetCertificates(w http.ResponseWriter, r *http.Request)
+	// ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
+	// (POST /certificates/probe)
+	ProbeCertificates(w http.ResponseWriter, r *http.Request)
 	// ListClusters Alle clusters met aantallen nodes en VIP's
 	// (GET /clusters)
 	ListClusters(w http.ResponseWriter, r *http.Request)
@@ -18790,6 +18850,12 @@ func (_ Unimplemented) ComposeBlueprint(w http.ResponseWriter, r *http.Request) 
 // GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
 // (GET /certificates)
 func (_ Unimplemented) GetCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
+// (POST /certificates/probe)
+func (_ Unimplemented) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22500,6 +22566,20 @@ func (siw *ServerInterfaceWrapper) GetCertificates(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProbeCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProbeCertificates(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35640,6 +35720,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/auto-rules", wrapper.UpdateCrowdSecAutoRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/certificates/probe", wrapper.ProbeCertificates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/notify", wrapper.GetNotify)
