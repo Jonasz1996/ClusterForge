@@ -1,5 +1,11 @@
 package protocol
 
+import (
+	"net"
+	"slices"
+	"strings"
+)
+
 // SeaweedSince is de eerste protocolversie die SeaweedFS in de facts zet.
 const SeaweedSince = 26
 
@@ -135,4 +141,18 @@ func (s *SeaweedFacts) Stable() *SeaweedFacts {
 		out.Processes[i] = p
 	}
 	return &out
+}
+
+// SeaweedLeaderIs zegt of leader (zoals /cluster/status hem noemt: ip:9333,
+// soms met de gRPC-poort erachter als ip:9333.19333) een van hosts is. Niet
+// elke versie zet IsLeader betrouwbaar; het adres van de leider wel.
+func SeaweedLeaderIs(leader string, hosts ...string) bool {
+	if leader == "" {
+		return false
+	}
+	h, _, err := net.SplitHostPort(leader)
+	if err != nil {
+		h, _, _ = strings.Cut(leader, ":")
+	}
+	return h != "" && slices.Contains(hosts, h)
 }

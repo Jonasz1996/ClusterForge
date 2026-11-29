@@ -209,6 +209,9 @@ func (s *Service) planChange(ctx context.Context, c *Cluster, ch *Checked, commi
 	}
 	diffs, warnings := nodeDiffs(oldTpl, newTpl, old, next, states, all, isNew, c.Revision, commit)
 	p.Warnings = append(p.Warnings, warnings...)
+	if err := s.addDrift(ctx, c.ID, diffs, isNew); err != nil {
+		return nil, nil, err
+	}
 	byNode := map[uuid.UUID]PlanNode{}
 	var order []uuid.UUID
 	for _, n := range next.Nodes {
@@ -251,6 +254,89 @@ func (s *Service) planChange(ctx context.Context, c *Cluster, ch *Checked, commi
 		p.NoSteps = false
 	}
 	return &planned{plan: p, next: next, diffs: diffs, isNew: isNew, newTpl: newTpl, oldTpl: oldTpl, unrendered: warnings, rebuild: rebuild}, nil, nil
+}
+
+// addDrift neemt in het plan ook de stappen op die volgens de laatste
+// driftcontrole op een node anders staan dan de template, ook als de
+// specificatie ze niet verandert. Zo schrijft Toepassen een wijziging die
+// alleen in de template zit (een nieuwere ClusterForge met een ander script
+// of een andere unit) mee weg, in plaats van dat ze als drift blijft staan
+// tot iemand Herstellen kiest. Een genegeerde afwijking blijft ongemoeid.
+func (s *Service) addDrift(ctx context.Context, clusterID uuid.UUID, diffs map[uuid.UUID]nodeDiff, isNew func(uuid.UUID) bool) error {
+	checks, err := s.q.ListClusterDriftChecks(ctx, &clusterID)
+	if err != nil {
+		return err
+	}
+	for _, ck := range checks {
+		d, ok := diffs[ck.NodeID]
+		if !ok || isNew(ck.NodeID) || ck.Status != drift.Drift {
+			continue
+		}
+		d.Steps = withDrift(d.Steps, d.After, driftSteps(ck.Findings))
+		diffs[ck.NodeID] = d
+	}
+	return nil
+}
+
+// driftSummary staat bij een stap die alleen door drift in het plan komt.
+const driftSummary = "staat op de node anders dan de template (drift); Toepassen zet het mee goed"
+
+// planDrift zijn de stappen die het goedgekeurde plan van node host alleen
+// door drift had; bij het toepassen horen ze er weer bij.
+func planDrift(p Plan, host string) []string {
+	var out []string
+	for _, n := range p.Nodes {
+		if n.Hostname != host {
+			continue
+		}
+		for _, sc := range n.Steps {
+			if sc.Summary == driftSummary {
+				out = append(out, sc.IDs...)
+			}
+		}
+	}
+	return out
+}
+
+// templateFile zegt of een driftstap een bestand uit de template is. Alleen
+// die neemt Toepassen vanzelf mee: dat is wat een nieuwere template
+// verandert (een script, een unit, een configuratie). Een ontbrekend pakket,
+// een gestopte dienst of een commando blijft voor Drift herstellen.
+func templateFile(step string) bool { return strings.HasPrefix(step, "file:") }
+
+// driftSteps zijn de bestanden uit de template met een afwijking die niet
+// genegeerd wordt.
+func driftSteps(raw []byte) []string {
+	var fs []drift.Finding
+	if len(raw) == 0 || json.Unmarshal(raw, &fs) != nil {
+		return nil
+	}
+	var out []string
+	for _, f := range fs {
+		if !f.Ignored && templateFile(f.Step) && !slices.Contains(out, f.Step) {
+			out = append(out, f.Step)
+		}
+	}
+	return out
+}
+
+// withDrift zet de stappen uit after met een afwijking bij de wijzigingen,
+// als ze er nog niet in staan.
+func withDrift(changes []StepChange, after []templates.Step, drifted []string) []StepChange {
+	for _, ts := range after {
+		ids := drift.StepIDs(ts)
+		if !slices.ContainsFunc(ids, func(id string) bool { return slices.Contains(drifted, id) }) {
+			continue
+		}
+		if slices.ContainsFunc(changes, func(sc StepChange) bool {
+			return slices.ContainsFunc(sc.IDs, func(id string) bool { return slices.Contains(ids, id) })
+		}) {
+			continue
+		}
+		changes = append(changes, StepChange{Step: stepKey(ts), IDs: ids, Title: titleOf(ts), Change: "changed",
+			Summary: driftSummary})
+	}
+	return changes
 }
 
 // kubeWarnings zeggen wat een nieuwe k3s met de nodes doet.

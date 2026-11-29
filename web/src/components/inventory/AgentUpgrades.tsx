@@ -294,6 +294,24 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                 {a.auto && (
                   <span className="text-xs text-slate-500">gaat vanzelf</span>
                 )}
+                {isAdmin && upgradable(a) && (
+                  <Button
+                    variant="secondary"
+                    className="ml-auto px-2 py-1 text-xs"
+                    disabled={
+                      start.isPending ||
+                      ov.running.some(
+                        (r) => (r.cluster_id ?? null) === (a.cluster_id ?? null),
+                      )
+                    }
+                    onClick={() => start.mutate({ node_ids: [a.node_id] })}
+                  >
+                    {start.isPending &&
+                    start.variables?.node_ids?.[0] === a.node_id
+                      ? "Bezig…"
+                      : "Deze bijwerken"}
+                  </Button>
+                )}
                 {a.why && (
                   <span className="basis-full text-xs text-slate-500">
                     {a.why}

@@ -15693,6 +15693,7 @@ components:
         node_ids: { type: array, items: { type: string, format: uuid } }
         cluster_id: { type: string, format: uuid }
         continue_on_error: { type: boolean, description: Ook op de volgende nodes draaien als het op een node mislukt }
+        timeout_seconds: { type: integer, description: "Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando" }
         confirm: { type: string, description: De slug van het prodcluster, ter bevestiging }
     CommandOnceInput:
       type: object
