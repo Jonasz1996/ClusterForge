@@ -398,6 +398,7 @@ func (s *Server) Handler() http.Handler {
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/upkeep", s.upkeepOverview)
 		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
+		api.With(s.requireSession).Get("/week", s.getWeek)
 		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
 		api.With(s.requireSession).Get("/resources", s.resourcesList)
