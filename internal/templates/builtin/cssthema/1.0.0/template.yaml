@@ -240,3 +240,25 @@ checks:
 services:
   - { name: cssthema, kind: app, unit: cf-cssthema-api, port: 80 }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    De api van cssthema (cf-cssthema-api) draait op elke node tegen één PostgreSQL.
+    Herstart op één node tegelijk; begin bij de nodes zonder VIP. De worker draait alleen op de node met het VIP.
+  failover: >-
+    Keepalived zet het VIP op een node waar cssthema gezond antwoordt. De
+    database (Patroni) heeft een eigen VIP dat de primary volgt. cssthema start
+    alleen met dezelfde sleutel als de markering in de database.
+  backup: >-
+    Naast de dumps van de database: de nachtelijke back-up (cf-cssthema-backup) op de node met het VIP van de database; eigen bestanden in /var/lib/cssthema gaan met de sync cssthema-bestanden naar de andere nodes.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-cssthema-api -n 200 --no-pager", on: all }
+  alarms:
+    - alarm: "Start niet: markering of sleutel klopt niet"
+      do: >-
+        De sleutel op deze node verschilt van die in de markering van de
+        database. Kijk of de sync van de instellingen loopt en wat status
+        zegt; start nooit een node met een nieuwe sleutel naast de rest.
+      run: "/usr/local/lib/clusterforge/cssthema-ctl.sh status"

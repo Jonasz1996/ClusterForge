@@ -408,3 +408,64 @@ services:
   - { name: platform, kind: app, unit: cf-platform, port: 80, depends_on: [seaweedfs, keepalived], strength: hard }
   - { name: seaweedfs, kind: container, unit: cf-seaweedfs }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Het platform (cf-platform) draait alleen op de node met het VIP; op de
+    andere nodes staat het bewust stil. Herstart het daar met
+    platform-ctl.sh verfris: dat herstart eerst weed mount en dan het
+    platform, in de goede volgorde. SeaweedFS (cf-seaweedfs) en de mount
+    draaien op elke node; herstart cf-seaweedfs op één node tegelijk, nooit
+    op alle nodes samen.
+  failover: >-
+    Keepalived geeft het VIP aan een node waar de mount werkt. Die node start
+    het platform pas als de overstap klaar is. Het VIP blijft bij de node
+    die het overnam (geen failback). De database (Patroni) heeft een eigen
+    VIP dat de primary volgt, los van het VIP van het platform.
+  backup: >-
+    De node met het VIP dumpt de database van het platform voor elke
+    herstart en elke nieuwe versie in /var/backups/cf-platform; de sync
+    platform-backups zet die elke nacht om 04:40 op de andere nodes. De
+    bestanden staan in SeaweedFS, met kopieën op meerdere nodes volgens de
+    replicatie. Een back-up van een CT in Proxmox zet de mount even los
+    (backup-pauze) en geeft het VIP dan af.
+  commands:
+    - { title: "Stand van deze node (mount, SeaweedFS, platform, http)", run: "/usr/local/lib/clusterforge/platform-ctl.sh status", on: all }
+    - { title: "Mount en platform netjes herstarten", run: "/usr/local/lib/clusterforge/platform-ctl.sh verfris", on: vip }
+    - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
+    - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
+    - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
+  alarms:
+    - alarm: "Bestanden niet gemount (/srv/platform-data)"
+      do: >-
+        weed mount draait niet of antwoordt niet. Zonder mount neemt deze node
+        het VIP niet. Lees het logboek van cf-platform-mount; draait
+        cf-seaweedfs, herstart dan de mount met verfris. Loopt er een back-up
+        van de CT, dan is de mount bewust los tot die klaar is.
+      run: "journalctl -u cf-platform-mount -n 100 --no-pager\n/usr/local/lib/clusterforge/platform-ctl.sh verfris"
+    - alarm: "Geen leidende master in SeaweedFS"
+      do: >-
+        De masters kiezen samen een leider; daarvoor moet de meerderheid
+        elkaar zien. Kijk op elke node of cf-seaweedfs draait en of de nodes
+        elkaar op poort 9333 en 19333 bereiken. Herstart cf-seaweedfs op één
+        node tegelijk. Meldt de status hier geen leider terwijl /cluster/status
+        er wel een noemt, dan ligt het aan de controle en niet aan SeaweedFS.
+      run: "curl -s http://127.0.0.1:9333/cluster/status\nsystemctl status cf-seaweedfs --no-pager"
+    - alarm: "Media te weinig gerepliceerd"
+      do: >-
+        Een of meer volumes hebben minder kopieën dan de replicatie vraagt;
+        valt die node uit, dan is die media weg. Zet de replicatie op de
+        leider van de masters; dat loopt op de achtergrond.
+      run: "/usr/local/lib/clusterforge/platform-ctl.sh replicatie\njournalctl -u cf-platform-replicatie -f"
+    - alarm: "App antwoordt niet (/health) of containers ongezond"
+      do: >-
+        Op de node met het VIP: lees het logboek van cf-platform en de
+        containers. Hangt de app, dan geeft keepalived het VIP vanzelf af en
+        start een andere node het platform.
+      run: "journalctl -u cf-platform -n 200 --no-pager\n/usr/local/lib/clusterforge/platform-ctl.sh compose ps"
+    - alarm: "Weinig ruimte voor de volumes"
+      do: >-
+        De schijf onder /srv/seaweedfs/volume raakt vol. Maak de schijf van de
+        CT groter in Proxmox, of voeg een node toe. Wis nooit bestanden in die
+        map met de hand.

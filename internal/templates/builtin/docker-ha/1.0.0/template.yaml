@@ -125,3 +125,26 @@ roles:
 
 services:
   - { name: docker, kind: container, unit: docker }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Docker draait op elke node. Stacks met plaatsing vip draaien alleen op
+    de node met het VIP; de rest volgt de plaatsing op de pagina Containers.
+    Herstart een stack daar, niet met docker compose op de node.
+  failover: >-
+    Krijgt een node het VIP, dan start hij de stacks met plaatsing vip;
+    de node die het afgeeft, stopt ze. Een kritieke stack die niet gezond
+    draait, laat de node het VIP afgeven.
+  backup: >-
+    De gegevens van de stacks staan in hun volumes op de nodes zelf: zorg
+    voor een back-up van de VM's, of een eigen back-up per stack.
+  commands:
+    - { title: "Stacks op deze node", run: "/usr/local/lib/clusterforge/docker-ha.sh status", on: all }
+    - { title: "Stacks met plaatsing vip goed zetten", run: "/usr/local/lib/clusterforge/docker-ha.sh reconcile", on: all }
+  alarms:
+    - alarm: "Container draait niet of is ongezond"
+      do: >-
+        Open Containers: bij de container zie je de logboeken en kun je hem
+        herstarten.
+      run: "docker ps -a --filter health=unhealthy --filter status=exited"

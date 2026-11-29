@@ -180,3 +180,29 @@ checks:
 services:
   - { name: postfix, kind: app, unit: postfix, port: 25, depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Postfix draait op elke node en luistert ook op het VIP. Herstarten mag
+    op elke node; mail in de wachtrij blijft staan.
+  failover: >-
+    De node die het VIP krijgt, neemt meteen mail aan. Elke node stuurt zijn
+    eigen wachtrij zelf door, dus mail op een node die uitvalt, gaat verder
+    zodra die terug is.
+  backup: >-
+    Er is niets eigen om te bewaren: de configuratie komt uit de template.
+  commands:
+    - { title: "Wachtrij bekijken", run: "postqueue -p", on: all }
+    - { title: "Wachtrij nu opnieuw proberen", run: "postqueue -f", on: all }
+    - { title: "Geen open relay?", run: "/usr/local/lib/clusterforge/postfix-ctl.sh relaytest", on: all }
+  alarms:
+    - alarm: "Wachtrij groeit"
+      do: >-
+        De smarthost weigert de login of is onbereikbaar. De log zegt wat de
+        smarthost antwoordt; mail gaat niet verloren.
+      run: "postqueue -p | tail -n 5\njournalctl -u postfix@- -n 100 --no-pager"
+    - alarm: "Open relay"
+      do: >-
+        Ernstig: iedereen kan spam via jouw IP sturen. Zet mynetworks meteen
+        juist bij de parameters van het cluster en kies Toepassen.

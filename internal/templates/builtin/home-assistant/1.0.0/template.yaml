@@ -202,3 +202,24 @@ checks:
 services:
   - { name: homeassistant, kind: app, unit: cf-homeassistant, port: "{{ .params.port }}", depends_on: [keepalived], strength: hard }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Home Assistant (cf-homeassistant) draait alleen op de node met het VIP; op de andere nodes
+    staat het bewust stil. Herstart het alleen daar.
+  failover: >-
+    Krijgt een node het VIP, dan zet hij eerst de nieuwste geldige kopie op
+    zijn plaats en start dan Home Assistant. De geschiedenis staat in MariaDB Galera op alle nodes en is er dus meteen.
+  backup: >-
+    De node met het VIP maakt elke paar minuten een consistente kopie in
+    /var/lib/cf-homeassistant/outgoing; de sync Home Assistant-configuratie zet die op de andere nodes.
+  commands:
+    - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/ha-ctl.sh status", on: all }
+    - { title: "Logboek", run: "journalctl -u cf-homeassistant -n 200 --no-pager", on: vip }
+  alarms:
+    - alarm: "Sync Home Assistant-configuratie mislukt"
+      do: >-
+        De andere nodes krijgen geen verse kopie meer, dus een failover zou
+        oude gegevens geven. Open de run bij Cronjobs: de log zegt of de kopie
+        faalde of rsync.

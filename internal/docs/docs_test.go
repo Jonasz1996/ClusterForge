@@ -321,16 +321,16 @@ func kubeCluster(env string) Cluster {
 
 func TestKubernetesChapter(t *testing.T) {
 	c := kubeCluster("lab")
-	if got := c.kinds(); strings.Join(got, ",") != "architectuur,kubernetes,netwerk,configuratie,cronjobs,herstel,runbooks" {
+	if got := c.kinds(); strings.Join(got, ",") != "architectuur,draaiboek,kubernetes,netwerk,configuratie,cronjobs,herstel,runbooks" {
 		t.Fatalf("hoofdstukken: %v", got)
 	}
-	if !Valid(ScopeCluster, KindKubernetes) || len(Kinds("web", false)) != 6 {
+	if !Valid(ScopeCluster, KindKubernetes) || len(Kinds("web", false)) != 7 {
 		t.Fatal("kubernetes is een hoofdstuk van een cluster, alleen bij Kubernetes")
 	}
 	md := Chapter(&c, KindKubernetes, Opts{Loc: time.UTC})
 	for _, want := range []string{
 		"# Leren: kubernetes",
-		"[Architectuur](architectuur.md) · **Kubernetes** · [Netwerk](netwerk.md)",
+		"[Architectuur](architectuur.md) · [Draaiboek](draaiboek.md) · **Kubernetes** · [Netwerk](netwerk.md)",
 		"| **Versie** | k3s `v1.35.9` |",
 		"| **Ondersteuning** | Kubernetes 1.35 krijgt updates tot februari 2027 |",
 		"| **Bijwerken** | naar k3s `v1.36.5` met `kubernetes` 1.1.0; zie hieronder |",
@@ -384,10 +384,10 @@ func TestKubernetesChapter(t *testing.T) {
 	}
 	// Een ander cluster heeft geen hoofdstuk Kubernetes.
 	f := fleet()
-	if Chapter(&f.Clusters[0], KindKubernetes, Opts{}) != "" || len(RenderCluster(&f.Clusters[0], Opts{})) != 6 {
+	if Chapter(&f.Clusters[0], KindKubernetes, Opts{}) != "" || len(RenderCluster(&f.Clusters[0], Opts{})) != 7 {
 		t.Error("hoofdstuk Kubernetes bij een ander cluster")
 	}
-	if n := len(RenderCluster(&c, Opts{})); n != 7 {
+	if n := len(RenderCluster(&c, Opts{})); n != 8 {
 		t.Errorf("hoofdstukken van Leren: %d", n)
 	}
 }
@@ -415,16 +415,16 @@ func dbCluster() Cluster {
 
 func TestDatabaseChapter(t *testing.T) {
 	c := dbCluster()
-	if got := strings.Join(c.kinds(), ","); got != "architectuur,database,netwerk,configuratie,cronjobs,herstel,runbooks" {
+	if got := strings.Join(c.kinds(), ","); got != "architectuur,draaiboek,database,netwerk,configuratie,cronjobs,herstel,runbooks" {
 		t.Fatalf("hoofdstukken: %s", got)
 	}
-	if got := strings.Join(Kinds("kubernetes", true), ","); got != "architectuur,kubernetes,database,netwerk,configuratie,cronjobs,herstel,runbooks" || !Valid(ScopeCluster, KindDatabase) {
+	if got := strings.Join(Kinds("kubernetes", true), ","); got != "architectuur,draaiboek,kubernetes,database,netwerk,configuratie,cronjobs,herstel,runbooks" || !Valid(ScopeCluster, KindDatabase) {
 		t.Fatalf("met Kubernetes: %s", got)
 	}
 	md := Chapter(&c, KindDatabase, Opts{Loc: time.UTC})
 	for _, want := range []string{
 		"# Nextcloud: database",
-		"[Architectuur](architectuur.md) · **Database** · [Netwerk](netwerk.md)",
+		"[Architectuur](architectuur.md) · [Draaiboek](draaiboek.md) · **Database** · [Netwerk](netwerk.md)",
 		"Nextcloud heeft MariaDB Galera op nc1, nc2 en nc3, uitgerold en beheerd door ClusterForge. Daarnaast draait er PostgreSQL op nc1; ClusterForge leest die server, maar beheert hem niet.",
 		"| **Versie** | MariaDB `11.8.3-MariaDB` |",
 		"| **Adres voor de app** | `10.0.20.185:3306`, via het VIP van de app, dat alleen op een node staat die mag schrijven |",
