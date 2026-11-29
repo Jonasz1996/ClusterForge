@@ -84,7 +84,7 @@ func TestDraaiboekNotes(t *testing.T) {
 		t.Error("link uit een notitie staat in het draaiboek")
 	}
 	h, n := strings.Index(md, "## Herstarten"), strings.Index(md, "Eerst de **queue**")
-	if !(h < n && n < strings.Index(md, "## Failover")) {
+	if h > n || n > strings.Index(md, "## Failover") {
 		t.Error("notitie bij Herstarten staat niet onder Herstarten")
 	}
 	if !IsRunbookSection("backup") || IsRunbookSection("revisies") {
