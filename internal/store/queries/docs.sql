@@ -201,3 +201,28 @@ SET text = excluded.text, model = excluded.model, created_by = excluded.created_
 
 -- name: DeleteDocSummary :execrows
 DELETE FROM doc_summaries WHERE cluster_id = $1;
+
+-- name: ListRunbookNotes :many
+SELECT n.cluster_id, n.section, n.text, n.updated_at, coalesce(u.username, '')::text AS username
+FROM runbook_notes n
+LEFT JOIN users u ON u.id = n.updated_by
+ORDER BY n.cluster_id, n.section;
+
+-- name: ListClusterRunbookNotes :many
+SELECT n.cluster_id, n.section, n.text, n.updated_at, coalesce(u.username, '')::text AS username
+FROM runbook_notes n
+LEFT JOIN users u ON u.id = n.updated_by
+WHERE n.cluster_id = $1
+ORDER BY n.section;
+
+-- name: GetRunbookNote :one
+SELECT text FROM runbook_notes WHERE cluster_id = @cluster_id AND section = @section;
+
+-- name: UpsertRunbookNote :exec
+INSERT INTO runbook_notes (cluster_id, section, text, updated_by, updated_at)
+VALUES (@cluster_id, @section, @text, @updated_by, @updated_at)
+ON CONFLICT (cluster_id, section) DO UPDATE
+SET text = excluded.text, updated_by = excluded.updated_by, updated_at = excluded.updated_at;
+
+-- name: DeleteRunbookNote :execrows
+DELETE FROM runbook_notes WHERE cluster_id = @cluster_id AND section = @section;

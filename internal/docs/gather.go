@@ -42,6 +42,7 @@ type world struct {
 	drLast, drMeasured map[uuid.UUID]*DRRun
 	drScenarios        []store.ListDocRehearsalScenariosRow
 	summaries          map[uuid.UUID]*Summary
+	notes              map[uuid.UUID]map[string]RunbookNote
 	backups            map[uuid.UUID]backups.Item
 	grades             map[uuid.UUID]risk.ClusterScore
 	overview           risk.Overview
@@ -171,6 +172,17 @@ func (s *Service) read(ctx context.Context) (*world, []store.ListDocClustersRow,
 	w.summaries = map[uuid.UUID]*Summary{}
 	for _, r := range sums {
 		w.summaries[r.ClusterID] = &Summary{Text: r.Text, Model: r.Model, At: r.CreatedAt, By: r.Username}
+	}
+	notes, err := s.q.ListRunbookNotes(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	w.notes = map[uuid.UUID]map[string]RunbookNote{}
+	for _, r := range notes {
+		if w.notes[r.ClusterID] == nil {
+			w.notes[r.ClusterID] = map[string]RunbookNote{}
+		}
+		w.notes[r.ClusterID][r.Section] = RunbookNote{Text: SummaryText(r.Text), At: r.UpdatedAt, By: r.Username}
 	}
 	if w.what, err = s.Risk.World(ctx); err != nil {
 		return nil, nil, err
@@ -362,6 +374,7 @@ func (s *Service) cluster(ctx context.Context, w *world, r store.ListDocClusters
 	}
 	c.Outages = outagesOf(w.what, &c)
 	c.Summary = w.summaries[r.ID]
+	c.RunbookNotes = w.notes[r.ID]
 	if f, ok := w.kubeFacts[r.ID]; ok {
 		c.Kube = s.kubeOf(w, f, tpl, initHost)
 	}

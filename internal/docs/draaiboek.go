@@ -19,6 +19,36 @@ import (
 // draaiboekRevisions is hoeveel revisies het draaiboek toont.
 const draaiboekRevisions = 5
 
+// RunbookSections zijn de hoofdstukken van het draaiboek waar een eigen
+// notitie bij kan, in de volgorde van het draaiboek, met hun kop.
+var RunbookSections = []struct{ Key, Title string }{
+	{"about", "Wat het is"},
+	{"restart", "Herstarten"},
+	{"failover", "Failover"},
+	{"backup", "Back-up"},
+	{"commands", "Handige commando's"},
+	{"alarms", "Alarmen"},
+}
+
+// IsRunbookSection zegt of key een hoofdstuk met notities is.
+func IsRunbookSection(key string) bool {
+	return slices.ContainsFunc(RunbookSections, func(x struct{ Key, Title string }) bool { return x.Key == key })
+}
+
+// ownNote schrijft de eigen notitie bij een hoofdstuk, als die er is.
+func ownNote(d *doc, c *Cluster, o Opts, section string) {
+	n, ok := c.RunbookNotes[section]
+	if !ok || n.Text == "" {
+		return
+	}
+	by := ""
+	if n.By != "" {
+		by = esc(n.By) + ", "
+	}
+	d.p("**Eigen notitie** (" + by + o.dateText(n.At) + "):")
+	d.p(n.Text)
+}
+
 func draaiboek(c *Cluster, o Opts) string {
 	d := &doc{}
 	header(d, c, KindDraaiboek)
@@ -89,6 +119,7 @@ func draaiboek(c *Cluster, o Opts) string {
 	if len(down) > 0 {
 		d.p("**Wie hiervan afhangt:** " + strings.Join(down, ", ") + ". Die merken een storing hier.")
 	}
+	ownNote(d, c, o, "about")
 
 	// --- Herstarten ---
 	d.h2("Herstarten")
@@ -123,6 +154,7 @@ func draaiboek(c *Cluster, o Opts) string {
 		d.p("Moet het hele cluster opnieuw starten:")
 		d.steps(steps)
 	}
+	ownNote(d, c, o, "restart")
 
 	// --- Failover ---
 	d.h2("Failover")
@@ -163,6 +195,7 @@ func draaiboek(c *Cluster, o Opts) string {
 		d.p("Laatste failovertests:")
 		d.bullets(tests)
 	}
+	ownNote(d, c, o, "failover")
 
 	// --- Back-up ---
 	d.h2("Back-up")
@@ -220,19 +253,27 @@ func draaiboek(c *Cluster, o Opts) string {
 		d.p(esc(rb.Backup))
 	}
 	d.p("Terugzetten, met de commando's per node: " + link("Runbooks", KindRunbooks+".md#terugzetten-uit-back-up") + ".")
+	ownNote(d, c, o, "backup")
 
 	// --- Commando's ---
-	if rb != nil && len(rb.Commands) > 0 {
+	if _, note := c.RunbookNotes["commands"]; note || (rb != nil && len(rb.Commands) > 0) {
 		d.h2("Handige commando's")
-		for _, cmd := range rb.Commands {
-			d.p("**" + esc(cmd.Title) + "** " + onText(c, cmd.On))
-			d.code("sh", cmd.Run)
+		if rb != nil {
+			for _, cmd := range rb.Commands {
+				d.p("**" + esc(cmd.Title) + "** " + onText(c, cmd.On))
+				d.code("sh", cmd.Run)
+			}
 		}
+		ownNote(d, c, o, "commands")
 	}
 
 	// --- Alarmen ---
 	d.h2("Alarmen")
 	d.p("De bekendste meldingen voor dit cluster, met wat je doet. Kijk ook bij " + link("Wat recent veranderde", KindDraaiboek+".md#wat-recent-veranderde") + ": een storing volgt vaak op een wijziging.")
+	if _, ok := c.RunbookNotes["alarms"]; ok {
+		d.h3("Eigen aanvullingen")
+		ownNote(d, c, o, "alarms")
+	}
 	for _, a := range alarms(c, rb) {
 		d.h3(a.title)
 		d.p(a.do)

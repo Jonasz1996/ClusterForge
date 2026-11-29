@@ -47,6 +47,7 @@ const (
 	CauseNight   = "nacht"
 	CauseManual  = "handmatig"
 	CauseSummary = "samenvatting"
+	CauseNote    = "notitie"
 )
 
 // Service schrijft de documentatie opnieuw na een wijziging en elke nacht,
@@ -661,6 +662,8 @@ func CauseText(cause string) string {
 		return "Met de hand opnieuw geschreven"
 	case CauseSummary:
 		return "Samenvatting van de assistent gewijzigd"
+	case CauseNote:
+		return "Eigen notitie in het draaiboek gewijzigd"
 	}
 	if rest, ok := strings.CutPrefix(cause, "event:"); ok {
 		if _, action, ok := strings.Cut(rest, ":"); ok {

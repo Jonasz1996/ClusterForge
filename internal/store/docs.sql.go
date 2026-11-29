@@ -104,6 +104,23 @@ func (q *Queries) DeleteDocsTarget(ctx context.Context, id uuid.UUID) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const deleteRunbookNote = `-- name: DeleteRunbookNote :execrows
+DELETE FROM runbook_notes WHERE cluster_id = $1 AND section = $2
+`
+
+type DeleteRunbookNoteParams struct {
+	ClusterID uuid.UUID
+	Section   string
+}
+
+func (q *Queries) DeleteRunbookNote(ctx context.Context, arg DeleteRunbookNoteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRunbookNote, arg.ClusterID, arg.Section)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDocSnapshot = `-- name: GetDocSnapshot :one
 SELECT id, scope, cluster_id, kind, content, sha256, generated_at, cause FROM doc_snapshots WHERE id = $1
 `
@@ -213,6 +230,22 @@ func (q *Queries) GetLatestDocSnapshot(ctx context.Context, arg GetLatestDocSnap
 	return i, err
 }
 
+const getRunbookNote = `-- name: GetRunbookNote :one
+SELECT text FROM runbook_notes WHERE cluster_id = $1 AND section = $2
+`
+
+type GetRunbookNoteParams struct {
+	ClusterID uuid.UUID
+	Section   string
+}
+
+func (q *Queries) GetRunbookNote(ctx context.Context, arg GetRunbookNoteParams) (string, error) {
+	row := q.db.QueryRow(ctx, getRunbookNote, arg.ClusterID, arg.Section)
+	var text string
+	err := row.Scan(&text)
+	return text, err
+}
+
 const insertDocSnapshot = `-- name: InsertDocSnapshot :one
 INSERT INTO doc_snapshots (scope, cluster_id, kind, content, sha256, cause, generated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -278,6 +311,48 @@ func (q *Queries) LatestDocSnapshots(ctx context.Context) ([]LatestDocSnapshotsR
 			&i.Sha256,
 			&i.GeneratedAt,
 			&i.Cause,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClusterRunbookNotes = `-- name: ListClusterRunbookNotes :many
+SELECT n.cluster_id, n.section, n.text, n.updated_at, coalesce(u.username, '')::text AS username
+FROM runbook_notes n
+LEFT JOIN users u ON u.id = n.updated_by
+WHERE n.cluster_id = $1
+ORDER BY n.section
+`
+
+type ListClusterRunbookNotesRow struct {
+	ClusterID uuid.UUID
+	Section   string
+	Text      string
+	UpdatedAt time.Time
+	Username  string
+}
+
+func (q *Queries) ListClusterRunbookNotes(ctx context.Context, clusterID uuid.UUID) ([]ListClusterRunbookNotesRow, error) {
+	rows, err := q.db.Query(ctx, listClusterRunbookNotes, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClusterRunbookNotesRow{}
+	for rows.Next() {
+		var i ListClusterRunbookNotesRow
+		if err := rows.Scan(
+			&i.ClusterID,
+			&i.Section,
+			&i.Text,
+			&i.UpdatedAt,
+			&i.Username,
 		); err != nil {
 			return nil, err
 		}
@@ -842,6 +917,47 @@ func (q *Queries) ListDocVIPs(ctx context.Context) ([]ListDocVIPsRow, error) {
 	return items, nil
 }
 
+const listRunbookNotes = `-- name: ListRunbookNotes :many
+SELECT n.cluster_id, n.section, n.text, n.updated_at, coalesce(u.username, '')::text AS username
+FROM runbook_notes n
+LEFT JOIN users u ON u.id = n.updated_by
+ORDER BY n.cluster_id, n.section
+`
+
+type ListRunbookNotesRow struct {
+	ClusterID uuid.UUID
+	Section   string
+	Text      string
+	UpdatedAt time.Time
+	Username  string
+}
+
+func (q *Queries) ListRunbookNotes(ctx context.Context) ([]ListRunbookNotesRow, error) {
+	rows, err := q.db.Query(ctx, listRunbookNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRunbookNotesRow{}
+	for rows.Next() {
+		var i ListRunbookNotesRow
+		if err := rows.Scan(
+			&i.ClusterID,
+			&i.Section,
+			&i.Text,
+			&i.UpdatedAt,
+			&i.Username,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockDocsTarget = `-- name: LockDocsTarget :one
 SELECT id, api_url, owner, name, branch, path, token_enc, key_id, enabled, last_commit_sha, last_commit_url, last_commit_files, last_published_at, last_checked_at, last_attempt_at, last_error, created_at, updated_at FROM docs_targets LIMIT 1 FOR UPDATE
 `
@@ -1058,6 +1174,32 @@ func (q *Queries) UpsertDocSummary(ctx context.Context, arg UpsertDocSummaryPara
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.ConversationID,
+	)
+	return err
+}
+
+const upsertRunbookNote = `-- name: UpsertRunbookNote :exec
+INSERT INTO runbook_notes (cluster_id, section, text, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (cluster_id, section) DO UPDATE
+SET text = excluded.text, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+`
+
+type UpsertRunbookNoteParams struct {
+	ClusterID uuid.UUID
+	Section   string
+	Text      string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+func (q *Queries) UpsertRunbookNote(ctx context.Context, arg UpsertRunbookNoteParams) error {
+	_, err := q.db.Exec(ctx, upsertRunbookNote,
+		arg.ClusterID,
+		arg.Section,
+		arg.Text,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
 	)
 	return err
 }

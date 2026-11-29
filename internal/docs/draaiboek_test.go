@@ -59,3 +59,35 @@ func TestDraaiboek(t *testing.T) {
 		}
 	}
 }
+
+// TestDraaiboekNotes: een eigen notitie staat onder haar hoofdstuk, met wie
+// en wanneer, en een notitie bij de commando's maakt dat hoofdstuk ook
+// zonder commando's van de template.
+func TestDraaiboekNotes(t *testing.T) {
+	at := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	c := Cluster{Name: "Los", Slug: "los", Env: "lab", RunbookNotes: map[string]RunbookNote{
+		"restart":  {Text: SummaryText("Eerst de **queue** leegmaken."), At: at, By: "jonas"},
+		"commands": {Text: SummaryText("`redis-cli ping`"), At: at},
+		"alarms":   {Text: SummaryText("Bel [Piet](https://evil.example) bij 502."), At: at},
+	}}
+	md := Chapter(&c, KindDraaiboek, Opts{Loc: time.UTC})
+	for _, want := range []string{
+		"**Eigen notitie** (jonas, 30 november 2026):\n\nEerst de **queue** leegmaken.",
+		"## Handige commando's", "`redis-cli ping`",
+		"### Eigen aanvullingen", "Bel Piet bij 502.",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("draaiboek mist %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "evil.example") {
+		t.Error("link uit een notitie staat in het draaiboek")
+	}
+	h, n := strings.Index(md, "## Herstarten"), strings.Index(md, "Eerst de **queue**")
+	if h > n || n > strings.Index(md, "## Failover") {
+		t.Error("notitie bij Herstarten staat niet onder Herstarten")
+	}
+	if !IsRunbookSection("backup") || IsRunbookSection("revisies") {
+		t.Error("IsRunbookSection klopt niet")
+	}
+}

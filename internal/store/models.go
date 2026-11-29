@@ -2100,6 +2100,14 @@ type RiskSnapshot struct {
 	Cards       []byte
 }
 
+type RunbookNote struct {
+	ClusterID uuid.UUID
+	Section   string
+	Text      string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
 type Secret struct {
 	ID        uuid.UUID
 	ClusterID uuid.UUID
