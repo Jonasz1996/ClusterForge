@@ -435,6 +435,9 @@ func (s *Server) RunCommand(w http.ResponseWriter, r *http.Request, id uuid.UUID
 	if in.NodeIds != nil {
 		req.NodeIDs = *in.NodeIds
 	}
+	if in.TimeoutSeconds != nil {
+		req.TimeoutSeconds = *in.TimeoutSeconds
+	}
 	t, err := s.commands.Select(ctx, req)
 	if err != nil {
 		s.updateError(w, r, err)

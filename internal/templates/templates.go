@@ -55,6 +55,9 @@ type Template struct {
 	// Syncs zijn bestandssyncs die ClusterForge na de uitrol als beheerde
 	// cronjob zet, van de node met het VIP naar de andere nodes.
 	Syncs []SyncInfo `yaml:"syncs"`
+	// Runbook is wat het draaiboek van elk cluster uit deze template
+	// over de app zegt; nil zonder.
+	Runbook *Runbook `yaml:"runbook"`
 
 	files *template.Template
 }
@@ -311,6 +314,9 @@ func Parse(fsys fs.FS) (*Template, error) {
 		return nil, err
 	}
 	if err := t.checkSyncs(); err != nil {
+		return nil, err
+	}
+	if err := t.checkRunbook(); err != nil {
 		return nil, err
 	}
 	if err := t.checkUnsafe(); err != nil {

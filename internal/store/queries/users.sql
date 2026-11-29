@@ -77,3 +77,20 @@ RETURNING *;
 
 -- name: DeleteOldResetRequests :execrows
 DELETE FROM password_reset_requests WHERE expires_at < now() - interval '7 days';
+
+-- name: GetUserByOIDC :one
+SELECT * FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2;
+
+-- name: LinkUserOIDC :exec
+UPDATE users SET oidc_issuer = $2, oidc_subject = $3, updated_at = now() WHERE id = $1;
+
+-- name: CreateOIDCUser :one
+INSERT INTO users (username, password_hash, role, oidc_issuer, oidc_subject)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: SetUserRole :exec
+UPDATE users SET role = $2, updated_at = now() WHERE id = $1;
+
+-- name: CountActiveAdmins :one
+SELECT count(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL;

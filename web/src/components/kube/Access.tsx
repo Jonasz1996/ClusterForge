@@ -8,7 +8,7 @@ import { CodeBlock, KubeError, Term } from "@/components/kube/Kube";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { auditTimeFmt } from "@/lib/audit";
-import { useMe } from "@/lib/auth";
+import { useMe, useOidcSession } from "@/lib/auth";
 import { useCluster, useIsAdmin } from "@/lib/inventory";
 import {
   useIssueKubeAccess,
@@ -63,6 +63,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
   const [role, setRole] = useState<"admin" | "view">("admin");
   const [days, setDays] = useState("7");
   const [secret, setSecret] = useState("");
+  const viaOidc = useOidcSession();
   const [slug, setSlug] = useState("");
   const effectiveRole = isAdmin ? role : "view";
   const prod = cluster.data?.environment === "prod" && effectiveRole === "admin";
@@ -75,7 +76,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
         name: name.trim(),
         role: effectiveRole,
         days: parseInt(days, 10),
-        ...(totp ? { totp_code: secret } : { password: secret }),
+        ...(viaOidc ? {} : totp ? { totp_code: secret } : { password: secret }),
         confirm: prod ? slug : undefined,
       });
       setSecret("");
@@ -132,6 +133,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
               <Input id="access-role" value="Alleen lezen" disabled />
             )}
           </Field>
+          {!viaOidc && (
           <Field
             label={totp ? "Code uit de app" : "Je wachtwoord"}
             htmlFor="access-secret"
@@ -148,6 +150,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
               className={totp ? "font-mono tracking-widest" : undefined}
             />
           </Field>
+          )}
         </div>
         {prod && <ProdConfirm slug={clusterSlug} value={slug} onChange={setSlug} />}
         {issue.error ? <IssueError error={issue.error} /> : null}

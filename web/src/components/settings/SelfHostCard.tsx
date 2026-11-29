@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
-import { useMe } from "@/lib/auth";
+import { useMe, useOidcSession } from "@/lib/auth";
 import { useCheckImage, useMetricsImport, useSelfInfo, useSelfMove, useSelfUpdate, type SelfJob, type SelfTarget } from "@/lib/selfhost";
 
 const statusTone = { succeeded: "green", failed: "red", canceled: "slate", running: "blue", queued: "blue" } as const;
@@ -29,9 +29,12 @@ function JobLine({ j }: { j: SelfJob }) {
 }
 
 // Confirm vraagt de code van tweestapsverificatie, of zonder het wachtwoord.
+// Via Authentik: geen veld, ClusterForge laat zo nodig opnieuw aanmelden.
 function Confirm({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const me = useMe();
+  const viaOidc = useOidcSession();
   const totp = me.data?.user.totp_enabled ?? false;
+  if (viaOidc) return <p className="text-xs text-slate-500 dark:text-slate-400">Je bevestigt via Authentik.</p>;
   return (
     <Field label={totp ? "Code van je tweestapsverificatie" : "Je wachtwoord"} htmlFor="self-confirm">
       <Input
@@ -116,7 +119,8 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
   const chosenHost = host || info.host_node_id || "";
   const checked = check.data && check.variables === tag ? check.data : undefined;
   const needsHost = info.mode === "compose";
-  const can = isAdmin && tag.trim() !== "" && code !== "" && (!needsHost || chosenHost !== "") && !running && checked?.exists === true;
+  const viaOidc = useOidcSession();
+  const can = isAdmin && tag.trim() !== "" && (viaOidc || code !== "") && (!needsHost || chosenHost !== "") && !running && checked?.exists === true;
 
   return (
     <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -210,7 +214,8 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
   if (!info.master_key) blockers.push("deze server heeft geen hoofdsleutel (CF_MASTER_KEY)");
   if (!info.export) blockers.push("de server heeft nog geen exportmap: werk eerst bij naar deze versie (hierboven), dat zet het nieuwe compose-bestand");
   if (!info.image) blockers.push("het image van deze server is onbekend; werk eerst bij naar een image van CI");
-  const can = isAdmin && !!t && chosenHost !== "" && code !== "" && blockers.length === 0 && !running && (info.stragglers.length === 0 || force);
+  const viaOidc = useOidcSession();
+  const can = isAdmin && !!t && chosenHost !== "" && (viaOidc || code !== "") && blockers.length === 0 && !running && (info.stragglers.length === 0 || force);
 
   return (
     <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">

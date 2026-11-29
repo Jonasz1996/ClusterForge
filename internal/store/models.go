@@ -1645,6 +1645,36 @@ type ObservedConnectionHour struct {
 	Samples   int64
 }
 
+type OidcLoginState struct {
+	StateHash   []byte
+	BrowserHash []byte
+	Nonce       string
+	Verifier    string
+	Mode        string
+	ReturnTo    string
+	RedirectUrl string
+	SessionID   []byte
+	CreatedAt   time.Time
+}
+
+type OidcSetting struct {
+	ID              bool
+	Enabled         bool
+	Issuer          string
+	ClientID        string
+	ClientSecret    []byte
+	ClientSecretKey string
+	RedirectUrl     string
+	ButtonLabel     string
+	AdminGroup      string
+	ViewerGroup     string
+	AutoCreate      bool
+	LinkByUsername  bool
+	TrustMfa        bool
+	UpdatedAt       *time.Time
+	UpdatedBy       *uuid.UUID
+}
+
 type OpnsenseAuto struct {
 	ClusterKey    string
 	Aliases       string
@@ -2324,6 +2354,9 @@ type Session struct {
 	CreatedAt  time.Time
 	LastSeenAt time.Time
 	ExpiresAt  time.Time
+	AuthMethod string
+	Mfa        bool
+	ReauthAt   *time.Time
 }
 
 type SocSnapshot struct {
@@ -2422,6 +2455,8 @@ type User struct {
 	TempPasswordUsedAt    *time.Time
 	MustChangePassword    bool
 	MustSetupTotp         bool
+	OidcIssuer            *string
+	OidcSubject           *string
 }
 
 type Vip struct {

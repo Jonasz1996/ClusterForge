@@ -376,7 +376,7 @@ func (c *Collector) seaweedLive(ctx context.Context, f *protocol.SeaweedFacts) {
 		if port := p.Ports["master"]; port > 0 && f.Master == nil {
 			for _, h := range hosts {
 				base := "http://" + net.JoinHostPort(h, strconv.Itoa(port))
-				if m, v, err := c.seaweedMaster(ctx, base); err == nil {
+				if m, v, err := c.seaweedMaster(ctx, base, hosts...); err == nil {
 					f.Master = m
 					if f.Version == "" {
 						f.Version = v
@@ -430,7 +430,7 @@ func (c *Collector) seaweedGet(ctx context.Context, url string, into any) error 
 	return json.NewDecoder(bytes.NewReader(data)).Decode(into)
 }
 
-func (c *Collector) seaweedMaster(ctx context.Context, base string) (*protocol.SeaweedMaster, string, error) {
+func (c *Collector) seaweedMaster(ctx context.Context, base string, self ...string) (*protocol.SeaweedMaster, string, error) {
 	var cs struct {
 		IsLeader bool            `json:"IsLeader"`
 		Leader   string          `json:"Leader"`
@@ -439,7 +439,7 @@ func (c *Collector) seaweedMaster(ctx context.Context, base string) (*protocol.S
 	if err := c.seaweedGet(ctx, base+"/cluster/status", &cs); err != nil {
 		return nil, "", err
 	}
-	m := &protocol.SeaweedMaster{IsLeader: cs.IsLeader, Leader: cs.Leader, Peers: stringsOrKeys(cs.Peers)}
+	m := &protocol.SeaweedMaster{IsLeader: cs.IsLeader || protocol.SeaweedLeaderIs(cs.Leader, self...), Leader: cs.Leader, Peers: stringsOrKeys(cs.Peers)}
 	var ds struct {
 		Version  string `json:"Version"`
 		Topology struct {

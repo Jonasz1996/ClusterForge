@@ -195,6 +195,12 @@ func (s *Service) Approve(ctx context.Context, actor events.Actor, id uuid.UUID)
 	if len(warnings) > 0 {
 		return Decision{}, &ConflictError{Code: "render_failed", Msg: strings.Join(warnings, " ")}
 	}
+	for _, n := range next.Nodes {
+		if d, ok := diffs[n.NodeID]; ok && !isNew(n.NodeID) {
+			d.Steps = withDrift(d.Steps, d.After, planDrift(plan, n.Hostname))
+			diffs[n.NodeID] = d
+		}
+	}
 	if !samePlan(plan, next, diffs) {
 		const reason = "het plan klopt niet meer met de nodes, bijvoorbeeld door andere netwerkgegevens"
 		return Decision{}, s.stale(ctx, actor, row.ID, reason, reason+"; er komt een nieuw plan, bekijk het opnieuw")

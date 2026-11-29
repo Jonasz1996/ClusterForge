@@ -61,11 +61,9 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
-	writeJSON(w, http.StatusOK, gen.Me{
-		User:             toAPIUser(sess.User),
-		CsrfToken:        sess.CSRFToken,
-		SessionExpiresAt: sess.ExpiresAt,
-	})
+	writeJSON(w, http.StatusOK, toMe(auth.Principal{
+		User: sess.User, CSRFToken: sess.CSRFToken, ExpiresAt: sess.ExpiresAt, AuthMethod: sess.AuthMethod, MFA: sess.MFA,
+	}))
 }
 
 func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
@@ -80,11 +78,21 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r.Context())
-	writeJSON(w, http.StatusOK, gen.Me{
+	writeJSON(w, http.StatusOK, toMe(p))
+}
+
+func toMe(p auth.Principal) gen.Me {
+	method := gen.Password
+	if p.AuthMethod == auth.MethodOIDC {
+		method = gen.Oidc
+	}
+	return gen.Me{
 		User:             toAPIUser(p.User),
 		CsrfToken:        p.CSRFToken,
 		SessionExpiresAt: p.ExpiresAt,
-	})
+		AuthMethod:       method,
+		Mfa:              p.Has2FA(),
+	}
 }
 
 func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +195,8 @@ func (s *Server) authError(w http.ResponseWriter, r *http.Request, err error) bo
 		writeError(w, http.StatusBadRequest, "invalid_credentials", "huidig wachtwoord klopt niet")
 	case errors.Is(err, auth.ErrInvalidTOTP):
 		writeError(w, http.StatusBadRequest, "invalid_totp", err.Error())
+	case errors.Is(err, auth.ErrReauthRequired):
+		writeError(w, http.StatusForbidden, "oidc_reauth_required", err.Error())
 	case errors.Is(err, auth.ErrTooManyAttempts):
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts", err.Error())
 	case errors.Is(err, auth.ErrTOTPAlreadyEnabled):

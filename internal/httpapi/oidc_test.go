@@ -1,0 +1,185 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"net/http/cookiejar"
+	"strings"
+	"testing"
+
+	"github.com/Jonasz1996/clusterforge/internal/oidc/oidctest"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+type oidcMe struct {
+	User struct {
+		Username string `json:"username"`
+		Role     string `json:"role"`
+	} `json:"user"`
+	CsrfToken  string `json:"csrf_token"`
+	AuthMethod string `json:"auth_method"`
+	Mfa        bool   `json:"mfa"`
+}
+
+// noRedirect: de test volgt de redirects zelf, zoals een browser.
+func (e *testEnv) browser() *client {
+	jar, _ := cookiejar.New(nil)
+	return &client{t: e.t, base: e.srv.URL, http: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}}
+}
+
+func (c *client) location(path string) string {
+	c.t.Helper()
+	u := path
+	if strings.HasPrefix(path, "/") {
+		u = c.base + path
+	}
+	res, err := c.http.Get(u)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusFound {
+		c.t.Fatalf("GET %s: %d, verwacht 302", path, res.StatusCode)
+	}
+	return res.Header.Get("Location")
+}
+
+// oidcLogin meldt aan via de nagespeelde Authentik en geeft waar de
+// browser daarna heen gaat.
+func oidcLogin(t *testing.T, c *client, f *oidctest.Fake, start string, claims map[string]any) string {
+	t.Helper()
+	auth := c.location(start)
+	if !strings.HasPrefix(auth, f.Srv.URL) {
+		t.Fatalf("start stuurt naar %s", auth)
+	}
+	return c.location(f.Authorize(t, auth, claims))
+}
+
+func TestOIDCLogin(t *testing.T) {
+	e := newTestEnv(t)
+	ctx := context.Background()
+	f := oidctest.New(t, "clusterforge", "geheim")
+	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	e.createUser("tweede", "een-lang-wachtwoord", store.UserRoleAdmin)
+	admin := e.client()
+	if s, _, _ := admin.login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+		t.Fatalf("login: %d", s)
+	}
+
+	// Uit: de loginpagina toont geen knop, start stuurt terug.
+	var pub struct {
+		Enabled bool `json:"enabled"`
+	}
+	if s := e.client().do("GET", "/api/v1/auth/oidc", nil, &pub); s != 200 || pub.Enabled {
+		t.Fatalf("oidc uit: %d %+v", s, pub)
+	}
+	settings := map[string]any{
+		"enabled": true, "issuer": f.Issuer, "client_id": "clusterforge", "client_secret": "geheim",
+		"redirect_url": "", "button_label": "", "admin_group": "cf-admins", "viewer_group": "cf-viewers",
+		"auto_create": true, "link_by_username": true, "trust_mfa": false,
+	}
+	var er apiErr
+	if s := admin.do("PUT", "/api/v1/security/oidc", settings, &er); s != 409 || er.Code != "needs_confirmation" {
+		t.Fatalf("instellen zonder bevestiging: %d %+v", s, er)
+	}
+	settings["password"] = "een-lang-wachtwoord"
+	var got struct {
+		HasClientSecret      bool   `json:"has_client_secret"`
+		EffectiveRedirectURL string `json:"effective_redirect_url"`
+	}
+	if s := admin.do("PUT", "/api/v1/security/oidc", settings, &got); s != 200 || !got.HasClientSecret || !strings.HasSuffix(got.EffectiveRedirectURL, "/api/v1/auth/oidc/callback") {
+		t.Fatalf("instellen: %d %+v", s, got)
+	}
+	var stored []byte
+	_ = e.pool.QueryRow(ctx, `SELECT client_secret FROM oidc_settings`).Scan(&stored)
+	if strings.Contains(string(stored), "geheim") {
+		t.Fatal("clientgeheim staat leesbaar in de database")
+	}
+	var test struct {
+		Ok bool `json:"ok"`
+	}
+	if s := admin.do("POST", "/api/v1/security/oidc/test", map[string]any{"issuer": f.Issuer}, &test); s != 200 || !test.Ok {
+		t.Fatalf("test: %d %+v", s, test)
+	}
+
+	// Jonas meldt aan via Authentik met MFA: gekoppeld aan zijn account.
+	b := e.browser()
+	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?terug=/nodes", map[string]any{
+		"sub": "s-jonas", "preferred_username": "Jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
+	}); loc != "/nodes" {
+		t.Fatalf("na login naar %q", loc)
+	}
+	var m oidcMe
+	if s := b.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.User.Username != "jonas" || m.AuthMethod != "oidc" || !m.Mfa || m.User.Role != "admin" {
+		t.Fatalf("me: %d %+v", s, m)
+	}
+	b.csrf = m.CsrfToken
+
+	// Net aangemeld: een gevoelige wijziging zonder wachtwoord mag.
+	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 200 {
+		t.Fatalf("prod-2fa uit (vers): %d %+v", s, er)
+	}
+	b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": true}, nil)
+	// Tien minuten later: opnieuw bevestigen via Authentik.
+	if _, err := e.pool.Exec(ctx, `UPDATE sessions SET created_at = now() - interval '10 minutes' WHERE auth_method = 'oidc'`); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 403 || er.Code != "oidc_reauth_required" {
+		t.Fatalf("prod-2fa uit (oud): %d %+v", s, er)
+	}
+	// Een andere Authentik-gebruiker kan niet bevestigen.
+	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?mode=reauth", map[string]any{
+		"sub": "s-iemand", "preferred_username": "iemand", "groups": []string{"cf-admins"},
+	}); !strings.HasPrefix(loc, "/login/bevestigd?fout=") {
+		t.Fatalf("reauth andere gebruiker: %q", loc)
+	}
+	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?mode=reauth", map[string]any{
+		"sub": "s-jonas", "preferred_username": "jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
+	}); loc != "/login/bevestigd?ok=1" {
+		t.Fatalf("reauth: %q", loc)
+	}
+	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 200 {
+		t.Fatalf("prod-2fa uit na reauth: %d %+v", s, er)
+	}
+
+	// Niet in een groep: geweigerd.
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", map[string]any{
+		"sub": "s-piet", "preferred_username": "piet", "groups": []string{"iets"},
+	}); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+		t.Fatalf("zonder groep: %q", loc)
+	}
+	// Kijker zonder MFA: nieuw account, rol viewer, telt niet als 2FA.
+	v := e.browser()
+	if loc := oidcLogin(t, v, f, "/api/v1/auth/oidc/start", map[string]any{
+		"sub": "s-anna", "preferred_username": "anna", "groups": []string{"CF-Viewers"}, "amr": []string{"pwd"},
+	}); loc != "/" {
+		t.Fatalf("anna: %q", loc)
+	}
+	if s := v.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.User.Username != "anna" || m.User.Role != "viewer" || m.Mfa {
+		t.Fatalf("anna: %d %+v", s, m)
+	}
+	// Uit de admingroep: de rol volgt Authentik.
+	t2 := e.browser()
+	oidcLogin(t, t2, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-tweede", "preferred_username": "tweede", "groups": []string{"cf-viewers"}})
+	t2.do("GET", "/api/v1/auth/me", nil, &m)
+	if m.User.Username != "tweede" || m.User.Role != "viewer" {
+		t.Fatalf("tweede: %+v", m)
+	}
+
+	// Een callback is één keer bruikbaar, en alleen in dezelfde browser.
+	x := e.browser()
+	cb := f.Authorize(t, x.location("/api/v1/auth/oidc/start"), map[string]any{"sub": "s-jonas", "preferred_username": "jonas", "groups": []string{"cf-admins"}})
+	if loc := e.browser().location(cb); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+		t.Fatalf("andere browser: %q", loc)
+	}
+	if loc := x.location(cb); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+		t.Fatalf("hergebruikte state: %q", loc)
+	}
+
+	// De lokale login blijft werken als noodweg.
+	if s, _, _ := e.client().login("jonas", "een-lang-wachtwoord", ""); s != 200 {
+		t.Fatalf("lokale login: %d", s)
+	}
+}

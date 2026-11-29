@@ -183,3 +183,15 @@ services:
   - { name: k3s, kind: container, unit: k3s }
   - { name: k3s-agent, kind: container, unit: k3s-agent, depends_on: [k3s, keepalived], strength: soft }
   - { name: keepalived, kind: vip, unit: keepalived }
+
+# Het draaiboek van elk cluster uit deze template (fixlijst 29-11, punt 4).
+runbook:
+  restart: >-
+    Een node herstart je met Herstarten bij Beheer: ClusterForge maakt hem
+    eerst leeg in Kubernetes (cordon en drain). Herstart nooit meer dan één
+    server tegelijk, anders verliest etcd zijn meerderheid.
+  backup: >-
+    Naast de back-ups van de VM's maakt k3s etcd-snapshots op de servers;
+    hoe je er een terugzet, staat in het hoofdstuk Kubernetes.
+  commands:
+    - { title: "Nodes en pods", run: "k3s kubectl get nodes -o wide && k3s kubectl get pods -A | grep -v Running" }

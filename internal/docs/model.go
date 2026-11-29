@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/kube"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
 
 // Fleet is alles waaruit de documentatie geschreven wordt. Gather vult het
@@ -287,6 +288,9 @@ type Template struct {
 	Latest    string
 	Available bool
 	Failback  bool
+	// Runbook is het draaiboek van de template: van de versie van het
+	// cluster, of anders van de nieuwste versie; nil zonder.
+	Runbook *templates.Runbook
 }
 
 // Network is het netwerk zoals de specificatie het vastlegt.
