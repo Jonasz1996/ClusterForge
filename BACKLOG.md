@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 61 | Wat moet ik doen: sneltoets z, Esc en aria | #290 |
 | 62 | PBS-datastore zonder geslaagde verify in 30 dagen | #291 |
 | 63 | Metrics van de server zelf (database, VictoriaMetrics, proces) | #292 |
-| 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | PR_NR |
+| 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
