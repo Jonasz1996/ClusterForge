@@ -54,6 +54,29 @@ function parseStarts(v: string) {
   return out;
 }
 
+// badParts geeft de stukken die geen "domein=pad" zijn; parseStarts en
+// parseHosts zouden ze stil weglaten.
+export function badParts(v: string) {
+  return v
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => {
+      if (!part) return false;
+      const bits = part.split("=").map((x) => x.trim());
+      return bits.length !== 2 || !bits[0] || !bits[1] || /\s/.test(bits[0]);
+    });
+}
+
+function BadParts({ parts }: { parts: string[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
+      Niet begrepen: {parts.map((p) => `"${p}"`).join(", ")}. Schrijf domein=pad, gescheiden
+      door komma&apos;s.
+    </p>
+  );
+}
+
 // hostText en parseHosts: extra pagina's per host als "grafana.jbogaert.be=/login, …".
 function hostText(m: Record<string, string[]> = {}) {
   return Object.entries(m)
@@ -148,6 +171,8 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
     .split(",")
     .map((w) => w.trim())
     .filter(Boolean);
+  const badStarts = badParts(starts);
+  const badHosts = badParts(hosts);
   const dirty =
     enabled !== st.enabled ||
     url !== st.url ||
@@ -239,6 +264,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               placeholder="plex.jbogaert.be=/web"
               onChange={(e) => setStarts(e.target.value)}
             />
+            <BadParts parts={badStarts} />
           </Field>
           <Field
             label="Extra pagina's voor één host (domein=pad, komma's)"
@@ -251,6 +277,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               placeholder="grafana.jbogaert.be=/dashboards"
               onChange={(e) => setHosts(e.target.value)}
             />
+            <BadParts parts={badHosts} />
           </Field>
           {st.key_broad && (
             <Alert kind="info">
@@ -270,7 +297,9 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             </Button>
             <Button
               variant="secondary"
-              disabled={!dirty || save.isPending}
+              disabled={
+                !dirty || save.isPending || badStarts.length > 0 || badHosts.length > 0
+              }
               onClick={() =>
                 save.mutate(
                   {
