@@ -17,37 +17,55 @@ func TestAttentionCacheUnit(t *testing.T) {
 		calls++
 		return []gen.AttentionItem{{Id: "x", Count: calls}}, nil
 	}
-	a, _ := c.get(time.Minute, load)
-	b, _ := c.get(time.Minute, load)
+	a, _ := c.get(time.Minute, 1, load)
+	b, _ := c.get(time.Minute, 1, load)
 	if calls != 1 || a[0].Count != 1 || b[0].Count != 1 {
 		t.Fatalf("tweede vraag moet uit de cache komen: calls=%d", calls)
 	}
 	c.clear()
-	if b, _ = c.get(time.Minute, load); calls != 2 || b[0].Count != 2 {
+	if b, _ = c.get(time.Minute, 1, load); calls != 2 || b[0].Count != 2 {
 		t.Fatalf("na clear opnieuw laden: calls=%d", calls)
 	}
 	// ttl 0: geen cache.
-	_, _ = c.get(0, load)
-	_, _ = c.get(0, load)
+	_, _ = c.get(0, 1, load)
+	_, _ = c.get(0, 1, load)
 	if calls != 4 {
 		t.Fatalf("ttl 0 moet altijd laden: calls=%d", calls)
 	}
 	// Een fout gaat niet in de cache.
 	var d attnCache
-	if _, err := d.get(time.Minute, func() ([]gen.AttentionItem, error) { return nil, errors.New("weg") }); err == nil {
+	if _, err := d.get(time.Minute, 1, func() ([]gen.AttentionItem, error) { return nil, errors.New("weg") }); err == nil {
 		t.Fatal("fout verwacht")
 	}
-	if items, _ := d.get(time.Minute, load); len(items) != 1 {
+	if items, _ := d.get(time.Minute, 1, load); len(items) != 1 {
 		t.Fatalf("na een fout opnieuw laden: %+v", items)
 	}
 	// clear tijdens het laden: resultaat niet bewaren.
 	var e attnCache
-	_, _ = e.get(time.Minute, func() ([]gen.AttentionItem, error) {
+	_, _ = e.get(time.Minute, 1, func() ([]gen.AttentionItem, error) {
 		e.clear()
 		return []gen.AttentionItem{{Id: "oud"}}, nil
 	})
-	if items, _ := e.get(time.Minute, load); items[0].Id != "x" {
+	if items, _ := e.get(time.Minute, 1, load); items[0].Id != "x" {
 		t.Fatalf("oud resultaat bewaard: %+v", items)
+	}
+	// Nieuwe gebeurtenis (taak klaar, agent offline): opnieuw laden.
+	var f attnCache
+	n := 0
+	cnt := func() ([]gen.AttentionItem, error) { n++; return []gen.AttentionItem{{Id: "f"}}, nil }
+	_, _ = f.get(time.Minute, 5, cnt)
+	_, _ = f.get(time.Minute, 5, cnt)
+	if n != 1 {
+		t.Fatalf("zelfde gebeurtenis moet uit de cache: n=%d", n)
+	}
+	_, _ = f.get(time.Minute, 6, cnt)
+	if n != 2 {
+		t.Fatalf("nieuwe gebeurtenis moet opnieuw laden: n=%d", n)
+	}
+	_, _ = f.get(time.Minute, -1, cnt)
+	_, _ = f.get(time.Minute, -1, cnt)
+	if n != 4 {
+		t.Fatalf("onbekende gebeurtenis (-1) moet altijd laden: n=%d", n)
 	}
 }
 

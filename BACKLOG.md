@@ -14,7 +14,6 @@ zijn de nieuwe lijst.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 21 | Cache van Wat moet ik doen ook leegmaken na afgelopen taken en statuswissels van agents, niet alleen na schrijfacties via de API | performance | M | Na een taak die vanzelf klaar is, kan de lijst tot 15 s achterlopen. |
 | 22 | HAProxy-statspagina zonder login opsporen (scan en pentestimport) als bevinding met oplossing | security | M | Op de databaseclusters staat stats op *:7000 zonder login. |
 | 23 | Capaciteitsplanning ook voor geheugen per Proxmox-host (trend uit VictoriaMetrics) | feature | M | Nu alleen schijven; geheugen loopt op een volle host eerder vol. |
 | 24 | Authentik bewaken: outposts en certificaten die verlopen, via de Authentik-API, in Wat moet ik doen | SSO | M | Authentik is de voordeur; een verlopen certificaat of een dode outpost merk je nu pas bij het inloggen. |
@@ -47,3 +46,4 @@ zijn de nieuwe lijst.
 | 18 | Meldingen per kanaal: alles, vanaf waarschuwing of alleen kritiek; Werkt weer gaat naar elk kanaal | #244 |
 | 19 | Dagoverzicht om 8 uur als melding: nu plat, uitval en mislukte taken van 24 uur, top 5 van Wat moet ik doen (standaard uit) | #245 |
 | 20 | GitOps: een overgeslagen synchronisatie (slot bezet) krijgt een nieuwe ronde; oorzaak van de flaky TestGitOpsApply | #246 |
+| 21 | Wat moet ik doen: cache ook leeg na nieuwe gebeurtenissen (taak klaar, statuswissel van node of agent) | PR_NR |

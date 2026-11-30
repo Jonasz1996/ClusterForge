@@ -52,7 +52,13 @@ func (s *Server) GetAttention(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention, error) {
-	base, err := s.attnCache.get(s.attnTTL, func() ([]gen.AttentionItem, error) {
+	event := int64(-1)
+	if s.attnTTL > 0 {
+		if id, err := s.q.MaxEventID(ctx); err == nil {
+			event = id
+		}
+	}
+	base, err := s.attnCache.get(s.attnTTL, event, func() ([]gen.AttentionItem, error) {
 		return s.attentionBase(ctx)
 	})
 	if err != nil {
