@@ -124,7 +124,7 @@ volgende ronde. De stand staat per host en pagina (migratie 00186).
 
 ## Aandacht nodig
 
-Geeft een pagina een dag lang `fout` (kolom `failing_since`, migratie 00187),
+Geeft een pagina een dag lang `fout` (kolom `failing_since`, migratie 00193; 00187 was al bezet),
 dan staat in Aandacht nodig "N pagina's geraken al een dag niet in cssthema"
 met de hosts. Weigert cssthema de key (http 401/403), dan is de melding rood:
 dan komt niets meer door tot er een nieuwe key is. De link opent Publicatie
