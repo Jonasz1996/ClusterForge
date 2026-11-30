@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 138 | Prometheus: logins van 24 uur per uitkomst | bewaking | H | Een aanval op wachtwoorden is nu niet extern te zien |
 | 139 | Prometheus: dagen tot vol per schijf | bewaking | M | De capaciteitsplanning (#220) naar buiten |
 | 140 | Prometheus: schijfslijtage per schijf | bewaking | M | Idem voor SSD-slijtage |
 | 141 | Prometheus: agents met een oudere versie | bewaking | M | Na een update zie je niet extern wie achterblijft |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 134 | Meldingen: alle kanalen tegelijk testen (bestond al: knop "Testmelding sturen") | vervalt |
 | 136 | API-gids: nieuwe metrics en alarmen | #398 |
 | 135 | Vier routes in openapi.yaml (update-snapshots, spelmodus) | #399 |
-| 137 | Gebruikers: gekende adressen tonen en wissen | PR_NR |
+| 137 | Gebruikers: gekende adressen tonen en wissen | #401 |
+| 138 | Prometheus logins 24u per uitkomst | PR_NR |
