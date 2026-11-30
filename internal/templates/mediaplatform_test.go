@@ -221,6 +221,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-backup.", dir+"/run-backup.",
 		"/run/cf-platform-gezond", dir+"/run-gezond",
 		"/run/cf-platform-mount.", dir+"/run-mount.",
+		"/run/cf-platform-start", dir+"/run-start",
 		"/run/cf-platform-verfris", dir+"/run-verfris",
 		"/sys/fs/cgroup", dir+"/cg",
 		"/var/log/cf-platform-heap", dir+"/heaplog",
@@ -293,6 +294,7 @@ while [ $# -gt 0 ]; do [ "$1" = -f ] && echo dump > "$2"; shift; done`,
 w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep + ` 0.025; i=$((i + 1)); done; }
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
+inspect) cat "$CF_TEST_DIR/app-state" 2>/dev/null;;
 ps) [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
   case "$*" in *service=qbittorrent*) echo qbit1;; *service=prowlarr*) echo prowl1;; esac;;
 compose) case "$*" in
@@ -1649,5 +1651,93 @@ func TestMediaPlatformArrLokaal(t *testing.T) {
 	n.set(map[string]*string{"cfp/arr/.overzetten-mislukt": on("")})
 	if _, err := n.run("arr-klaar"); !errors.As(err, &ee) || ee.ExitCode() != protocol.SyncBeforeSkip {
 		t.Errorf("arr-klaar na een mislukt overzetten: %v", err)
+	}
+}
+
+// TestMediaPlatformStartWaakhond: na een herstart van het cluster komt de
+// app vanzelf gezond op (test 30-11). Up wacht op de database; check start
+// het platform opnieuw als de app na zijn start niet gezond wordt of zijn
+// container stopt, en geeft pas daarna het VIP af.
+func TestMediaPlatformStartWaakhond(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	var ee *exec.ExitError
+	start := filepath.Join(n.dir, "run-start")
+	pogingen := filepath.Join(n.dir, "run-startpogingen")
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "vip": on(""),
+		"data/.cf-platform-active": on("x\n"), "platform-start": on("500\n"), "mount-start": on("400\n"),
+		"services": on("platform\n"),
+	})
+
+	// Up zonder database: niet starten, een fout (systemd probeert opnieuw).
+	t.Setenv("DB_WACHT", "0")
+	n.set(map[string]*string{"db-weg": on("")})
+	if out, err := n.run("up"); !errors.As(err, &ee) || ee.ExitCode() != 1 || strings.Contains(n.log(), " up --no-build") || !strings.Contains(out, "database") {
+		t.Fatalf("up zonder database: %v %s\n%s", err, out, n.log())
+	}
+	// Met de database: compose up, en de tijd van de start.
+	n.set(map[string]*string{"db-weg": nil})
+	if out, err := n.run("up"); err != nil || !strings.Contains(n.log(), " up --no-build") {
+		t.Fatalf("up: %v %s\n%s", err, out, n.log())
+	}
+	if _, err := os.Stat(start); err != nil {
+		t.Fatal("up zette de tijd van de start niet")
+	}
+
+	n.set(map[string]*string{"active-cf-platform": on(""), "app-up": nil, "healthy": nil})
+	oud := func(s int64) *string { return on(fmt.Sprintf("%d\n", time.Now().Unix()-s)) }
+	// Net gestart: niets doen.
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check net na de start: %v %s\n%s", err, out, n.log())
+	}
+	// 20 min na de start nog niet gezond, de database is weg: wachten.
+	n.set(map[string]*string{"run-start": oud(1200), "db-weg": on("")})
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check zonder database: %v %s\n%s", err, out, n.log())
+	}
+	n.set(map[string]*string{"db-weg": nil})
+	// Met de database: twee keer opnieuw starten, dan het VIP afgeven.
+	for i := 1; i <= 2; i++ {
+		n.set(map[string]*string{"run-start": oud(1200)})
+		out, err := n.run("check")
+		if err != nil || !strings.Contains(n.log(), "systemctl restart --no-block cf-platform\n") || !strings.Contains(out, fmt.Sprintf("poging %d van 2", i)) {
+			t.Fatalf("check %d: %v %s\n%s", i, err, out, n.log())
+		}
+		if _, err := os.Stat(start); err == nil {
+			t.Fatal("de tijd van de start bleef staan na de herstart")
+		}
+	}
+	n.set(map[string]*string{"run-start": oud(1200)})
+	if out, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, "VIP afgeven") || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check na 2 pogingen: %v %s\n%s", err, out, n.log())
+	}
+	if out, _ := n.run("status"); !strings.Contains(out, "Start van de app") || !strings.Contains(out, "al 2 keer opnieuw gestart") {
+		t.Errorf("status tijdens de start:\n%s", out)
+	}
+	// Het VIP kwijt: de teller terug.
+	if _, err := n.run("backup"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pogingen); err == nil {
+		t.Error("de teller bleef staan na backup")
+	}
+
+	// De container van de app stopte (een minuut na de start): opnieuw starten.
+	n.set(map[string]*string{"run-start": oud(90), "app-state": on("exited\n")})
+	if out, err := n.run("check"); err != nil || !strings.Contains(n.log(), "systemctl restart --no-block cf-platform\n") || !strings.Contains(out, "container") {
+		t.Fatalf("check met een gestopte container: %v %s\n%s", err, out, n.log())
+	}
+	// Gezond: de teller terug.
+	n.set(map[string]*string{"app-state": on("running\n"), "app-up": on(""), "healthy": on(""), "run-start": oud(90)})
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check gezond: %v %s\n%s", err, out, n.log())
+	}
+	if _, err := os.Stat(pogingen); err == nil {
+		t.Error("de teller bleef staan na een gezonde /health")
+	}
+	if out, _ := n.run("status"); strings.Contains(out, "Start van de app") {
+		t.Errorf("status meldt de start van een gezonde app:\n%s", out)
 	}
 }
