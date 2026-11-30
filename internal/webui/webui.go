@@ -34,6 +34,7 @@ func Handler() http.Handler {
 		})
 	}
 	notFound, _ := fs.ReadFile(sub, "404.html")
+	policies := pagePolicies(sub)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -42,6 +43,7 @@ func Handler() http.Handler {
 		}
 		p := resolve(sub, strings.TrimPrefix(path.Clean(r.URL.Path), "/"))
 		if p == "" {
+			w.Header().Set("Content-Security-Policy", policies["404.html"])
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = w.Write(notFound)
@@ -51,6 +53,9 @@ func Handler() http.Handler {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if csp, ok := policies[p]; ok {
+			w.Header().Set("Content-Security-Policy", csp)
 		}
 		serveFile(w, r, sub, p)
 	})
