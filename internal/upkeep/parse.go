@@ -20,6 +20,18 @@ type Result struct {
 	Order int `json:"order,omitempty"`
 	// Why zegt waarom de node op die plaats staat.
 	Why string `json:"why,omitempty"`
+	// Na de beurt: de volste schijf, de grootste mappen erop en de
+	// schrijflaag per container (voor de grootste groeier).
+	FullPct    int     `json:"full_pct,omitempty"`
+	FullMount  string  `json:"full_mount,omitempty"`
+	Dirs       []Usage `json:"dirs,omitempty"`
+	Containers []Usage `json:"containers,omitempty"`
+}
+
+// Usage is wat een map of container inneemt.
+type Usage struct {
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
 }
 
 // ItemRes is één schijfonderdeel.
@@ -107,7 +119,19 @@ func Parse(lines []string, preview bool) Result {
 			}
 		case "size":
 			if len(f) >= 4 {
-				get(f[2]).Bytes = num(f[3])
+				get(f[2]).Bytes += num(f[3])
+			}
+		case "pct":
+			if len(f) >= 4 {
+				r.FullPct, r.FullMount = int(num(f[2])), f[3]
+			}
+		case "dir":
+			if len(f) >= 4 && len(r.Dirs) < 60 {
+				r.Dirs = append(r.Dirs, Usage{Name: f[3], Bytes: num(f[2])})
+			}
+		case "ctr":
+			if len(f) >= 4 && len(r.Containers) < 100 {
+				r.Containers = append(r.Containers, Usage{Name: f[2], Bytes: parseHuman(f[3])})
 			}
 		case "dsize":
 			if len(f) >= 4 {

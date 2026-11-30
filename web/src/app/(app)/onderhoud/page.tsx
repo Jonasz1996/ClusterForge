@@ -14,12 +14,15 @@ import {
   human,
   policyText,
   useSetUpkeepPolicy,
+  useSetUpkeepSafety,
   useStartUpkeep,
   useUpkeep,
   useUpkeepHistory,
+  useUpkeepSafety,
   type UpkeepNode,
   type UpkeepPolicy,
   type UpkeepRow,
+  type UpkeepSafety,
   type UpkeepScope,
 } from "@/lib/upkeep";
 
@@ -69,6 +72,9 @@ export default function UpkeepPage() {
               <p className="text-xs text-slate-500">Een cluster volgt zijn omgeving, tenzij je bij het cluster een eigen beleid kiest of het uitzet.</p>
             </div>
           </Card>
+        </Tile>
+        <Tile>
+          <SafetyCard />
         </Tile>
         <Tile wide>
           <Card title="Clusters en losse nodes">
@@ -289,6 +295,7 @@ function ResultView({ row }: { row: UpkeepRow }) {
           </li>
         ))}
       </ul>
+      {!preview && r.full_pct ? <Measured r={r} /> : null}
       {r.tables.length > 0 && (
         <details className="mt-1">
           <summary className="cursor-pointer text-slate-500">{r.tables.length} tabellen of indexen om opnieuw op te bouwen</summary>
@@ -306,6 +313,18 @@ function ResultView({ row }: { row: UpkeepRow }) {
         uitvoer
       </Link>
     </div>
+  );
+}
+
+function Measured({ r }: { r: UpkeepRow["result"] }) {
+  const dir = (r.dirs ?? []).find((d) => d.name !== r.full_mount);
+  const ctr = [...(r.containers ?? [])].sort((a, b) => b.bytes - a.bytes)[0];
+  return (
+    <p className="mt-1 text-slate-500">
+      Daarna: {r.full_mount} {r.full_pct} % vol
+      {dir && ` · grootste map ${dir.name} (${human(dir.bytes)})`}
+      {ctr && ` · grootste container ${ctr.name} (${human(ctr.bytes)})`}
+    </p>
   );
 }
 
@@ -412,6 +431,9 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
         <Check checked={p.journal} onChange={(v) => set({ journal: v })}>
           Systeemlogboek (journal) inkorten tot <Num value={p.journal_mb} onChange={(v) => set({ journal_mb: v })} unit="MB" min={50} max={10000} />
         </Check>
+        <Check checked={p.journal_limit} onChange={(v) => set({ journal_limit: v })}>
+          Die grens ook vast instellen in journald (<code>SystemMaxUse</code>), zodat het logboek tussen twee beurten niet groeit
+        </Check>
         <Check checked={p.logrotate} onChange={(v) => set({ logrotate: v })}>
           Logbestanden roteren (logrotate, zoals ingesteld op de node)
         </Check>
@@ -422,7 +444,7 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
           Gedownloade updates (apt-cache) wissen
         </Check>
         <Check checked={p.coredumps} onChange={(v) => set({ coredumps: v })}>
-          Crashbestanden (core dumps) wissen
+          Crashbestanden (core dumps) wissen, ook in de schrijflaag van containers en in app-mappen zoals /app (alleen echte core-bestanden)
         </Check>
         <Check checked={p.tmp} onChange={(v) => set({ tmp: v })}>
           Tijdelijke bestanden in /tmp en /var/tmp wissen die <Num value={p.tmp_days} onChange={(v) => set({ tmp_days: v })} unit="dagen" min={1} max={365} />{" "}
@@ -430,9 +452,27 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
         </Check>
       </fieldset>
       <fieldset className="space-y-1">
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Toepassingen (wat de agent vindt)</legend>
+        <Check checked={p.app_logs} onChange={(v) => set({ app_logs: v })}>
+          Logbestanden van toepassingen zonder logrotate-regel (nginx, FastAPI/uvicorn, gunicorn, Node …) dagelijks roteren, hoogstens{" "}
+          <Num value={p.app_logs_days} onChange={(v) => set({ app_logs_days: v })} unit="dagen" min={1} max={365} /> bewaren en nooit groter dan{" "}
+          <Num value={p.app_logs_mb} onChange={(v) => set({ app_logs_mb: v })} unit="MB" min={10} max={10000} />
+        </Check>
+        <Check checked={p.nginx_cache} onChange={(v) => set({ nginx_cache: v })}>
+          Bestanden in de nginx-cache wissen die <Num value={p.nginx_cache_days} onChange={(v) => set({ nginx_cache_days: v })} unit="dagen" min={1} max={365} />{" "}
+          oud zijn (nginx haalt ze opnieuw op)
+        </Check>
+      </fieldset>
+      <fieldset className="space-y-1">
         <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Docker (volumes en data blijven altijd staan)</legend>
+        <Check checked={p.docker_defaults} onChange={(v) => set({ docker_defaults: v })}>
+          Standaard voor elke container: logs hoogstens <Num value={p.docker_log_max_mb} onChange={(v) => set({ docker_log_max_mb: v })} unit="MB" min={5} max={10000} />{" "}
+          × <Num value={p.docker_log_files} onChange={(v) => set({ docker_log_files: v })} unit="bestanden" min={1} max={20} /> en geen core dumps (
+          <code>ulimit core 0</code>). Komt in <code>/etc/docker/daemon.json</code> (wat er al staat blijft) en geldt voor containers die opnieuw gemaakt
+          worden; lopende containers krijgen meteen <code>ulimit core 0</code>. Docker zelf wordt niet herstart.
+        </Check>
         <Check checked={p.docker_images} onChange={(v) => set({ docker_images: v })}>
-          Images die geen container gebruikt en ouder dan{" "}
+          Images zonder naam (dangling) altijd, en images die geen container gebruikt en ouder dan{" "}
           <Num value={p.docker_image_days} onChange={(v) => set({ docker_image_days: v })} unit="dagen" min={1} max={365} /> wissen
         </Check>
         <Check checked={p.docker_build_cache} onChange={(v) => set({ docker_build_cache: v })}>
@@ -453,6 +493,10 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
           Opnieuw opbouwen: MariaDB <code>OPTIMIZE</code> van gefragmenteerde tabellen (Galera: de node gaat even uit de pool en haalt daarna in),
           PostgreSQL <code>REINDEX CONCURRENTLY</code> van opgezwollen indexen (vraagt de extensie pgstattuple)
         </Check>
+        <Check checked={p.binlog_days > 0} onChange={(v) => set({ binlog_days: v ? 7 : 0 })}>
+          MariaDB-binlogs <Num value={p.binlog_days || 7} onChange={(v) => set({ binlog_days: v })} unit="dagen" min={1} max={365} /> bewaren en oudere
+          wissen (<code>binlog_expire_logs_seconds</code>, ook in een eigen .cnf; alleen als de huidige waarde langer of onbeperkt is)
+        </Check>
         {p.db_optimize && (
           <p className="ml-6 text-xs">
             Alleen vanaf <Num value={p.optimize_min_mb} onChange={(v) => set({ optimize_min_mb: v })} unit="MB" min={1} max={100000} /> en{" "}
@@ -471,9 +515,51 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
         </p>
         <Check checked={p.urgent} onChange={(v) => set({ urgent: v })}>
           Een node met een bijna volle schijf (boven de ernstige drempel) meteen opruimen, ook buiten het venster; alleen de schijfonderdelen, hoogstens
-          elke 6 uur
+          elke 6 uur. Het vangnet doet dit ook als het onderhoud uit staat.
         </Check>
       </fieldset>
+    </div>
+  );
+}
+
+function SafetyCard() {
+  const q = useUpkeepSafety();
+  return (
+    <Card title="Vangnet: schijf bijna vol">
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+        Los van het venster, en ook als het onderhoud uit staat. Boven de eerste drempel ruimt de agent meteen op (met het beleid van het cluster als dat
+        aan staat, anders alleen veilig opruimen: logs, caches, core dumps, ongebruikte images). Boven de tweede komt er een melding met de grootste groeier:
+        een map of de schrijflaag van een container. De melding gaat naar de kanalen van Instellingen → Meldingen (zoals ntfy).
+      </p>
+      {q.isError && <Alert>{errText(q.error, "Het vangnet laden mislukte.")}</Alert>}
+      {q.data && <SafetyForm key={JSON.stringify(q.data)} initial={q.data} />}
+    </Card>
+  );
+}
+
+function SafetyForm({ initial }: { initial: UpkeepSafety }) {
+  const isAdmin = useIsAdmin();
+  const save = useSetUpkeepSafety();
+  const [st, setSt] = useState(initial);
+  return (
+    <div className="space-y-2 text-sm">
+      <Check checked={st.enabled} onChange={(v) => setSt({ ...st, enabled: v })}>
+        <b>Vangnet aan</b>
+      </Check>
+      <p>
+        Opruimen vanaf <Num value={st.cleanup_pct} onChange={(v) => setSt({ ...st, cleanup_pct: v })} unit="%" min={50} max={98} />
+      </p>
+      <p>
+        Melding vanaf <Num value={st.alarm_pct} onChange={(v) => setSt({ ...st, alarm_pct: v })} unit="%" min={51} max={99} />, per node hoogstens om de{" "}
+        <Num value={st.alarm_hours} onChange={(v) => setSt({ ...st, alarm_hours: v })} unit="uur" min={1} max={72} />
+      </p>
+      {initial.updated_by && <p className="text-xs text-slate-500">gewijzigd door {initial.updated_by}</p>}
+      {save.error && <Alert>{errText(save.error, "Bewaren mislukte")}</Alert>}
+      {isAdmin && (
+        <Button disabled={save.isPending} onClick={() => save.mutate(st, { onSuccess: () => toast("Vangnet bewaard.") })}>
+          Bewaren
+        </Button>
+      )}
     </div>
   );
 }

@@ -49,6 +49,9 @@ type Rules struct {
 	// Failures: mislukte taken en acties (bijwerken, agentupdate, dump,
 	// GitOps-wijziging, onderhoud).
 	Failures bool `json:"failures"`
+	// Disk: een schijf boven de alarmdrempel van het vangnet (Onderhoud),
+	// met de grootste groeier. Altijd als kritiek, ook in de stille uren.
+	Disk bool `json:"disk"`
 	// Certificates: elke ochtend om CertHour de certificaten die binnen
 	// een week verlopen of verlopen zijn.
 	Certificates bool `json:"certificates"`
@@ -63,7 +66,7 @@ type Rules struct {
 
 // DefaultRules: incidenten vanaf hoog buiten lab, met opgelost, mislukte
 // acties en certificaten.
-var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: true, Certificates: true}
+var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: true, Disk: true, Certificates: true}
 
 // CertHour is het uur (lokale tijd) van de certificatenmelding.
 const CertHour = 9
@@ -409,6 +412,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.Failures {
 		actions = append(actions, FailureActions...)
 	}
+	if st.Rules.Disk {
+		actions = append(actions, "node.disk_alarm")
+	}
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -437,6 +443,16 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 	m := Message{Body: e.Summary, At: e.Ts, Level: "warning", Event: e.Action}
 	if r.Link != "" {
 		m.Link = r.Link + "/logboek"
+	}
+	if e.Action == "node.disk_alarm" {
+		host, _ := e.Payload["hostname"].(string)
+		pct, _ := e.Payload["pct"].(float64)
+		m.Title = fmt.Sprintf("Schijf %d %% vol: %s", int(pct), host)
+		m.Level, m.Tags = "critical", []string{"floppy_disk", "warning"}
+		if r.Link != "" {
+			m.Link = r.Link + "/nodes/detail?id=" + e.Subject.ID
+		}
+		return m, true
 	}
 	if !strings.HasPrefix(e.Action, "incident.") {
 		m.Title = "Mislukt"

@@ -99,7 +99,8 @@ type Service struct {
 	Nodes func(ctx context.Context) ([]updates.Node, error)
 	// DB geeft de databaseclusters; mag nil zijn.
 	DB func(ctx context.Context) ([]databases.Group, error)
-	// Disk geeft de volle nodes voor een spoedbeurt; mag nil zijn.
+	// Disk geeft de actieve nodes met hun bezetting, voor het vangnet; mag
+	// nil zijn.
 	Disk func(ctx context.Context) ([]diskwatch.Node, error)
 	// ReadyTimeout is hoe lang een node na zijn beurt mag doen over gezond
 	// zijn.
@@ -904,58 +905,9 @@ func (s *Service) Tick(ctx context.Context, now time.Time) error {
 			errs = append(errs, s.record(ctx, sc.Key, now, &id, ""))
 		}
 	}
-	errs = append(errs, s.urgent(ctx, now, scopes))
+	errs = append(errs, s.safetyNet(ctx, now, scopes))
 	if _, err := s.pool.Exec(ctx, `DELETE FROM upkeep_results WHERE at < $1`, now.Add(-Keep)); err != nil {
 		errs = append(errs, err)
-	}
-	return errors.Join(errs...)
-}
-
-// urgent ruimt een node boven de ernstige schijfdrempel meteen op.
-func (s *Service) urgent(ctx context.Context, now time.Time, scopes []Scope) error {
-	if s.Disk == nil {
-		return nil
-	}
-	full, err := s.Disk(ctx)
-	if err != nil {
-		return err
-	}
-	if len(full) == 0 {
-		return nil
-	}
-	runs, err := s.lastRuns(ctx)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, d := range full {
-		if d.Level != diskwatch.LevelCrit || !d.Online {
-			continue
-		}
-		if r, ok := runs[urgentScope(d.NodeID)]; ok && now.Sub(r.StartedAt) < UrgentEvery {
-			continue
-		}
-		for _, sc := range scopes {
-			if sc.Kind == KindEnv || !sc.Effective.Enabled || !sc.Effective.Urgent || !sc.Effective.diskAnything() {
-				continue
-			}
-			i := slices.IndexFunc(sc.Nodes, func(n PlanNode) bool { return n.NodeID == d.NodeID })
-			if i < 0 {
-				continue
-			}
-			id, err := s.start(ctx, events.System(), sc, sc.Nodes[i:i+1], ModeUrgent, true)
-			var ce *ConflictError
-			if errors.As(err, &ce) {
-				break
-			}
-			if err != nil {
-				errs = append(errs, err)
-				break
-			}
-			s.log.Info("spoedonderhoud gestart: schijf vol", "node", d.Hostname, "job", id)
-			errs = append(errs, s.record(ctx, urgentScope(d.NodeID), now, &id, fmt.Sprintf("schijf %.0f %% vol", d.Ratio*100)))
-			break
-		}
 	}
 	return errors.Join(errs...)
 }

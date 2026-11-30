@@ -16607,6 +16607,8 @@ export interface components {
             lab: boolean;
             /** @description Mislukte taken en acties */
             failures: boolean;
+            /** @description Schijf boven de alarmdrempel van het vangnet (Onderhoud), met de grootste groeier; standaard aan */
+            disk?: boolean;
             /** @description Elke ochtend om 9 uur: certificaten die binnen een week verlopen */
             certificates: boolean;
             quiet_from: number;

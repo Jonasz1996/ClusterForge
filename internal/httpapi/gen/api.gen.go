@@ -12815,6 +12815,9 @@ type NotifyRules struct {
 	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
 	Certificates bool `json:"certificates"`
 
+	// Disk Schijf boven de alarmdrempel van het vangnet (Onderhoud), met de grootste groeier; standaard aan
+	Disk *bool `json:"disk,omitempty"`
+
 	// Failures Mislukte taken en acties
 	Failures bool `json:"failures"`
 
