@@ -453,6 +453,48 @@ func TestTestCssthema(t *testing.T) {
 	}
 }
 
+// TestCssthemaRedirect: stuurt cssthema (of NPM ervoor) door, dan volgt
+// ClusterForge niet met de key en zegt het welk adres in de koppeling moet.
+func TestCssthemaRedirect(t *testing.T) {
+	var leaked atomic.Int32
+	elders := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			leaked.Add(1)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer elders.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elders.URL+r.URL.Path, http.StatusPermanentRedirect)
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	want := "stuurt door naar " + elders.URL + ";"
+	if got := testCssthema(ctx, srv.URL, "ct_goed"); got.OK || !strings.Contains(got.Detail, want) {
+		t.Fatalf("test: %+v", got)
+	}
+	tg := cssTarget{Domain: "a.jbogaert.be"}
+	_, err := pushCssthema(ctx, srv.URL, "ct_goed", tg, "start", &protocol.PageResult{Zip: []byte("ZIP")})
+	if err == nil || !strings.Contains(err.Error(), "http 308: cssthema "+want) {
+		t.Fatalf("push: %v", err)
+	}
+	c := &http.Client{CheckRedirect: noRedirect}
+	if keyReadsServices(ctx, c, srv.URL, "ct_goed") {
+		t.Fatal("een doorverwijzing telt niet als 'mag de diensten lezen'")
+	}
+	if n := leaked.Load(); n != 0 {
+		t.Fatalf("de key ging %d keer naar de andere host", n)
+	}
+	// Zonder Location: toch een bruikbare melding.
+	bare := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer bare.Close()
+	if got := testCssthema(ctx, bare.URL, "ct_goed"); !strings.Contains(got.Detail, "zonder nieuw adres") {
+		t.Fatalf("zonder Location: %+v", got)
+	}
+}
+
 func TestCssthemaNotices(t *testing.T) {
 	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
 	ago := func(d time.Duration) *time.Time { t := now.Add(-d); return &t }

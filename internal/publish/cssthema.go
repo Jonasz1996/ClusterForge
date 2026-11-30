@@ -341,7 +341,7 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 		if in.URL != "" {
 			// Mag de nieuwe key meer dan aanleveren? Dan een melding in Aandacht nodig.
 			cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			broad = keyReadsServices(cctx, &http.Client{Timeout: 10 * time.Second}, in.URL, key)
+			broad = keyReadsServices(cctx, &http.Client{Timeout: 10 * time.Second, CheckRedirect: noRedirect}, in.URL, key)
 			cancel()
 		}
 		if s.Box == nil {
@@ -1087,7 +1087,7 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "ClusterForge-cssthema/1")
-	c := &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c := &http.Client{Timeout: 60 * time.Second, CheckRedirect: noRedirect}
 	res, err := c.Do(req)
 	if err != nil {
 		return cssthemaResult{}, fmt.Errorf("niet bereikbaar op %s: %w", base, unwrapURLErr(err))
@@ -1103,6 +1103,9 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 		msg := strings.TrimSpace(prob.Title + ": " + prob.Detail)
 		if prob.Title == "" {
 			msg = strings.TrimSpace(string(data))
+		}
+		if hint := redirectHint(res); hint != "" {
+			return cssthemaResult{}, fmt.Errorf("http %d: %s", res.StatusCode, clip(hint, 300))
 		}
 		switch res.StatusCode {
 		case http.StatusUnauthorized:
@@ -1131,6 +1134,30 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 		return cssthemaResult{}, fmt.Errorf("onverwacht antwoord: %w", err)
 	}
 	return out, nil
+}
+
+// noRedirect: nooit een doorverwijzing volgen met de key in de header. Een
+// POST wordt na een 301/302 een GET zonder pagina, en een doorverwijzing naar
+// een andere host zou de key daar kunnen afleveren.
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+// redirectHint: cssthema (of NPM ervoor) stuurt door, bijvoorbeeld van http
+// naar https of naar een andere naam. Dan moet het adres in de koppeling dat
+// nieuwe adres zijn; "" als het geen doorverwijzing is.
+func redirectHint(res *http.Response) string {
+	if res.StatusCode < 300 || res.StatusCode > 399 {
+		return ""
+	}
+	loc := res.Header.Get("Location")
+	if loc == "" {
+		return "cssthema stuurt door zonder nieuw adres; controleer het adres in de koppeling"
+	}
+	if u, err := res.Request.URL.Parse(loc); err == nil {
+		u.Path = strings.TrimSuffix(strings.TrimSuffix(u.Path, "/api/v1/agent-snapshots"), "/api/v1/meta")
+		u.RawQuery, u.Fragment = "", ""
+		loc = strings.TrimRight(u.String(), "/")
+	}
+	return "cssthema stuurt door naar " + loc + "; vul dat adres in bij de koppeling (ClusterForge volgt geen doorverwijzing met de key)"
 }
 
 func unwrapURLErr(err error) error {
@@ -1216,7 +1243,7 @@ func (s *Service) TestCssthema(ctx context.Context, in CssthemaInput) (CssthemaT
 }
 
 func testCssthema(ctx context.Context, base, key string) CssthemaTest {
-	c := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c := &http.Client{Timeout: 15 * time.Second, CheckRedirect: noRedirect}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/meta", nil)
 	if err != nil {
 		return CssthemaTest{Detail: err.Error()}
@@ -1230,6 +1257,9 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 	}
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 16<<10))
 	_ = res.Body.Close()
+	if hint := redirectHint(res); hint != "" {
+		return CssthemaTest{Detail: hint + "."}
+	}
 	if res.StatusCode != http.StatusOK || json.Unmarshal(data, &meta) != nil {
 		return CssthemaTest{Detail: fmt.Sprintf("%s/api/v1/meta gaf http %d; is dit het adres van cssthema?", base, res.StatusCode)}
 	}
