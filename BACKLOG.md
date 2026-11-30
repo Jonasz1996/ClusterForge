@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 112 | API-handleiding: tokengebruik, nieuwe adressen en de rem van importsleutels | docs | L | De handleiding loopt achter op ronde 8 |
 
 ## Klaar
 
@@ -163,4 +162,5 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 108 | 10 routes uit de lijst van #317 | #361 |
 | 109 | failing in /self/routes + blok in de kaart | #363 |
 | 110 | Problem.month + tekst in Echtheid | #366 |
-| 111 | Ketenkop in het dagoverzicht | PR_NR |
+| 111 | Ketenkop in het dagoverzicht | #367 |
+| 112 | Kaart Toezicht op sleutels | PR_NR |
