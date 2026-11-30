@@ -779,6 +779,8 @@ export type CssthemaSettings = {
   enabled: boolean;
   url: string;
   has_key: boolean;
+  // ct_<prefix> van de bewaarde key, zoals cssthema hem toont.
+  key_hint?: string;
   skip: string[];
   // Paden naast de startpagina, zoals /login.
   extra_paths: string[];

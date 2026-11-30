@@ -71,6 +71,9 @@ type CssthemaSettings struct {
 	Enabled bool   `json:"enabled"`
 	URL     string `json:"url"`
 	HasKey  bool   `json:"has_key"`
+	// KeyHint is het openbare begin van de bewaarde key (ct_<prefix>), zoals
+	// cssthema het toont bij Beheer → API-keys; het geheim zelf nooit.
+	KeyHint string `json:"key_hint,omitempty"`
 	// Skip zijn woorden in de host: die pagina's niet.
 	Skip []string `json:"skip"`
 	// ExtraPaths zijn paden die naast de startpagina ook naar cssthema gaan
@@ -189,6 +192,9 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	}
 	st.UpdatedAt = &at
 	st.HasKey = len(st.keyEnc) > 0
+	if key, err := s.cssthemaKey(st); err == nil {
+		st.KeyHint = keyHint(key)
+	}
 	if st.Skip == nil {
 		st.Skip = []string{}
 	}
@@ -279,6 +285,19 @@ func cleanExtraPaths(in []string) ([]string, error) {
 		return nil, invalid("hoogstens %d extra pagina's per host", cssthemaMaxExtra)
 	}
 	return out, nil
+}
+
+// keyHint geeft ct_<prefix> van een key ct_<prefix>_<geheim>.
+func keyHint(key string) string {
+	rest, ok := strings.CutPrefix(key, "ct_")
+	if !ok {
+		return ""
+	}
+	prefix, _, ok := strings.Cut(rest, "_")
+	if !ok || prefix == "" || len(prefix) > 16 {
+		return ""
+	}
+	return "ct_" + prefix
 }
 
 func (s *Service) cssthemaKey(st CssthemaSettings) (string, error) {

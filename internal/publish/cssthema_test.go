@@ -128,7 +128,7 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.URL != srv.URL || !st.HasKey || len(st.Skip) != 1 || st.Skip[0] != "vault" {
+	if st.URL != srv.URL || !st.HasKey || st.KeyHint != "ct_12345678" || len(st.Skip) != 1 || st.Skip[0] != "vault" {
 		t.Fatalf("%+v", st)
 	}
 	key, err := s.cssthemaKey(st)
@@ -303,5 +303,13 @@ func TestCssthemaNotices(t *testing.T) {
 	pages[cssKey{1, "start"}] = CssthemaPage{Domain: "a.jbogaert.be", Status: CSSError, FailingSince: ago(25 * time.Hour), Detail: "cssthema: http 401: de API-key is ongeldig"}
 	if n := cssthemaNoticesFor(pages, now); len(n) != 1 || !n[0].Red || n[0].ID != "publish-cssthema-refused" {
 		t.Fatalf("%+v", n)
+	}
+}
+
+func TestKeyHint(t *testing.T) {
+	for in, want := range map[string]string{"ct_ab12cd34_geheim": "ct_ab12cd34", "ct_geheim": "", "x_ab_c": "", "ct__x": ""} {
+		if got := keyHint(in); got != want {
+			t.Errorf("%s → %q, wil %q", in, got, want)
+		}
 	}
 }
