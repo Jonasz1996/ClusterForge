@@ -644,6 +644,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4) */
+        get: operations["getCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** De drempel "vol binnen X weken" instellen (admin) */
+        put: operations["setCapacitySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/disk-wear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis */
+        get: operations["listDiskWear"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auto-brakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automatische acties die stilstaan na herhaalde pogingen */
+        get: operations["listAutoBrakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auto-brakes/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een stilgezette automatische actie weer aanzetten (admin) */
+        post: operations["resumeAutoBrake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hosts waarop de spelmodus nu aan staat */
+        get: operations["listGameModes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login-blocks": {
         parameters: {
             query?: never;
@@ -17895,6 +17997,100 @@ export interface components {
              */
             behind?: number;
         };
+        Capacity: {
+            /** @description Drempel: vol binnen zoveel weken */
+            weeks: number;
+            /** @description Hoeveel dagen metingen de trend gebruikt */
+            window_days: number;
+            items: {
+                /** @description Soort: schijf, geheugen, cpu, pbs … */
+                kind: string;
+                key: string;
+                label: string;
+                location: string;
+                href: string;
+                /** Format: int64 */
+                used_bytes: number;
+                /** Format: int64 */
+                size_bytes: number;
+                percent: number;
+                /** @description Groei per week volgens de trend; null zonder genoeg metingen */
+                per_week_bytes: number | null;
+                /** @description Over hoeveel dagen vol; null als hij niet groeit */
+                days_left: number | null;
+                /** @description Vol binnen de drempel */
+                soon: boolean;
+                points: {
+                    /** Format: date-time */
+                    day: string;
+                    /** Format: int64 */
+                    used_bytes: number;
+                    /** Format: int64 */
+                    size_bytes: number;
+                }[];
+                /** @description Alleen cpu: vCPU's van de draaiende gasten */
+                vcpus?: number;
+                /** @description Alleen cpu: cores van de host */
+                cores?: number;
+            }[];
+        };
+        DiskWear: {
+            /** @description Vanaf zoveel procent verbruikt een waarschuwing */
+            warn: number;
+            /** @description Om de hoeveel uur ClusterForge de schijven leest */
+            every_hours: number;
+            items: {
+                /** Format: uuid */
+                node_id: string;
+                hostname: string;
+                devpath: string;
+                model?: string;
+                serial?: string;
+                type?: string;
+                /** Format: int64 */
+                size: number;
+                health?: string;
+                healthy: boolean;
+                /** @description Procent verbruikt (SSD) */
+                used?: number;
+                /** Format: date-time */
+                read_at: string;
+                history: {
+                    /** @description JJJJ-MM-DD */
+                    day: string;
+                    used: number;
+                }[];
+                /** @description Procentpunten slijtage per maand */
+                per_month?: number;
+                /** @description Dagen tot 100% volgens de trend */
+                days_left?: number;
+            }[];
+        };
+        AutoBrake: {
+            kind: string;
+            label: string;
+            /** Format: uuid */
+            target_id: string;
+            target_name: string;
+            reason: string;
+            /** Format: uuid */
+            job_id?: string;
+            /** Format: date-time */
+            stopped_at: string;
+        };
+        GameMode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            pve_node: string;
+            vmids: number[];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            remind_at: string;
+        };
         LoginBlocks: {
             blocks: {
                 key: string;
@@ -19327,6 +19523,153 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    getCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setCapacitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Aantal weken */
+                    weeks: number;
+                };
+            };
+        };
+        responses: {
+            /** @description De capaciteit met de nieuwe drempel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listDiskWear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskWear"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listAutoBrakes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AutoBrake"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    resumeAutoBrake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                    /** Format: uuid */
+                    target_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Weer aan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listGameModes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GameMode"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listLoginBlocks: {

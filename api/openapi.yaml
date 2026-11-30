@@ -685,6 +685,103 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /capacity:
+    get:
+      operationId: getCapacity
+      summary: Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Capacity" }
+        "401": { $ref: "#/components/responses/Error" }
+  /capacity/settings:
+    put:
+      operationId: setCapacitySettings
+      summary: De drempel "vol binnen X weken" instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weeks]
+              properties:
+                weeks: { type: integer, description: Aantal weken }
+      responses:
+        "200":
+          description: De capaciteit met de nieuwe drempel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Capacity" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /disk-wear:
+    get:
+      operationId: listDiskWear
+      summary: Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiskWear" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auto-brakes:
+    get:
+      operationId: listAutoBrakes
+      summary: Automatische acties die stilstaan na herhaalde pogingen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AutoBrake" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auto-brakes/resume:
+    post:
+      operationId: resumeAutoBrake
+      summary: Een stilgezette automatische actie weer aanzetten (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, target_id]
+              properties:
+                kind: { type: string }
+                target_id: { type: string, format: uuid }
+      responses:
+        "204": { description: Weer aan }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /game-modes:
+    get:
+      operationId: listGameModes
+      summary: Hosts waarop de spelmodus nu aan staat
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/GameMode" }
+        "401": { $ref: "#/components/responses/Error" }
   /auth/login-blocks:
     get:
       operationId: listLoginBlocks
@@ -18654,6 +18751,97 @@ components:
             last_error_at: { type: string, format: date-time, nullable: true }
             failing_since: { type: string, format: date-time, nullable: true }
             behind: { type: integer, format: int64, description: Regels die nog niet verstuurd zijn }
+    Capacity:
+      type: object
+      required: [weeks, window_days, items]
+      properties:
+        weeks: { type: integer, description: "Drempel: vol binnen zoveel weken" }
+        window_days: { type: integer, description: Hoeveel dagen metingen de trend gebruikt }
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, key, label, location, href, used_bytes, size_bytes, percent, per_week_bytes, days_left, soon, points]
+            properties:
+              kind: { type: string, description: "Soort: schijf, geheugen, cpu, pbs …" }
+              key: { type: string }
+              label: { type: string }
+              location: { type: string }
+              href: { type: string }
+              used_bytes: { type: integer, format: int64 }
+              size_bytes: { type: integer, format: int64 }
+              percent: { type: number }
+              per_week_bytes: { type: number, nullable: true, description: Groei per week volgens de trend; null zonder genoeg metingen }
+              days_left: { type: number, nullable: true, description: Over hoeveel dagen vol; null als hij niet groeit }
+              soon: { type: boolean, description: Vol binnen de drempel }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [day, used_bytes, size_bytes]
+                  properties:
+                    day: { type: string, format: date-time }
+                    used_bytes: { type: integer, format: int64 }
+                    size_bytes: { type: integer, format: int64 }
+              vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
+              cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    DiskWear:
+      type: object
+      required: [items, warn, every_hours]
+      properties:
+        warn: { type: integer, description: Vanaf zoveel procent verbruikt een waarschuwing }
+        every_hours: { type: integer, description: Om de hoeveel uur ClusterForge de schijven leest }
+        items:
+          type: array
+          items:
+            type: object
+            required: [node_id, hostname, devpath, size, healthy, read_at, history]
+            properties:
+              node_id: { type: string, format: uuid }
+              hostname: { type: string }
+              devpath: { type: string }
+              model: { type: string }
+              serial: { type: string }
+              type: { type: string }
+              size: { type: integer, format: int64 }
+              health: { type: string }
+              healthy: { type: boolean }
+              used: { type: integer, description: Procent verbruikt (SSD) }
+              read_at: { type: string, format: date-time }
+              history:
+                type: array
+                items:
+                  type: object
+                  required: [day, used]
+                  properties:
+                    day: { type: string, description: JJJJ-MM-DD }
+                    used: { type: integer }
+              per_month: { type: number, description: Procentpunten slijtage per maand }
+              days_left: { type: integer, description: Dagen tot 100% volgens de trend }
+    AutoBrake:
+      type: object
+      required: [kind, label, target_id, target_name, reason, stopped_at]
+      properties:
+        kind: { type: string }
+        label: { type: string }
+        target_id: { type: string, format: uuid }
+        target_name: { type: string }
+        reason: { type: string }
+        job_id: { type: string, format: uuid }
+        stopped_at: { type: string, format: date-time }
+    GameMode:
+      type: object
+      required: [id, node_id, hostname, pve_node, vmids, started_at, remind_at]
+      properties:
+        id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        pve_node: { type: string }
+        vmids:
+          type: array
+          items: { type: integer }
+        started_at: { type: string, format: date-time }
+        remind_at: { type: string, format: date-time }
     LoginBlocks:
       type: object
       required: [blocks]

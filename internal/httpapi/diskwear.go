@@ -88,7 +88,7 @@ func (s *Server) readDiskWear(ctx context.Context, history bool) ([]wearDisk, er
 	return out, nil
 }
 
-func (s *Server) diskWear(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListDiskWear(w http.ResponseWriter, r *http.Request) {
 	list, err := s.readDiskWear(r.Context(), true)
 	if err != nil {
 		s.internalError(w, r, err)

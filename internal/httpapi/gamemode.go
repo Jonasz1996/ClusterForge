@@ -19,7 +19,7 @@ import (
 // OpenAPI-spec, zoals /auto-brakes; de webinterface typt de antwoorden in
 // web/src/lib/gamemode.ts.
 
-func (s *Server) gameModes(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListGameModes(w http.ResponseWriter, r *http.Request) {
 	list, err := s.pvehosts.ActiveGameModes(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
