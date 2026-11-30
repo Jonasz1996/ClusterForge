@@ -266,6 +266,7 @@ var Known = map[string]Spec{
 	"enrollment_token.deleted":          {CategoryAgents, "Aanmeldtoken ingetrokken"},
 	"api_token.created":                 {CategorySecurity, "API-token voor dashboard gemaakt"},
 	"api_token.deleted":                 {CategorySecurity, "API-token voor dashboard ingetrokken"},
+	"api_token.rotated":                 {CategorySecurity, "API-token voor dashboard vernieuwd"},
 	"api_token.rate_limited":            {CategorySecurity, "API-token of importsleutel geremd (te veel aanvragen)"},
 	"node.facts_changed":                {CategoryAgents, "Facts van node gewijzigd"},
 	"node.cron_added":                   {CategoryCron, "Cronjob verschenen op node"},
