@@ -304,7 +304,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         {check(
           "weekly",
           "Weekrapport op maandag om 8 uur",
-          "Uptime, updates, back-ups en schijven van de voorbije week in vier regels, met de link naar het afdrukbare rapport (vul hieronder het adres van ClusterForge in). Gaat niet naar kanalen met Alleen kritiek.",
+          "Uptime, updates, back-ups en schijven van de voorbije week in het kort (en wat vol loopt of nieuw is in de beveiliging), met de link naar het afdrukbare rapport (vul hieronder het adres van ClusterForge in). Gaat niet naar kanalen met Alleen kritiek.",
         )}
         <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
           <Select

@@ -72,8 +72,35 @@ type weekReportOut struct {
 	Updates     weekUpdatesOut `json:"updates"`
 	Backups     weekBackupsOut `json:"backups"`
 	Disks       []weekDisk     `json:"disks"`
+	// Capacity (backlog 33): wat volgens de trend binnen de drempel vol
+	// zit (schijven en geheugen), de stand van nu.
+	Capacity      []weekCapacity `json:"capacity"`
+	CapacityWeeks int            `json:"capacity_weeks"`
+	// Security (backlog 33): bevindingen die in de week opdoken of
+	// opgelost werden.
+	Security weekSecurityOut `json:"security"`
 	// Weeks zijn de maandagen van de laatste 12 weken, nieuwste eerst.
 	Weeks []string `json:"weeks"`
+}
+
+type weekCapacity struct {
+	Kind     string  `json:"kind"`
+	Label    string  `json:"label"`
+	Location string  `json:"location"`
+	Href     string  `json:"href"`
+	Percent  float64 `json:"percent"`
+	DaysLeft float64 `json:"days_left"`
+}
+
+type weekSecurityOut struct {
+	New      int `json:"new"`
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Resolved int `json:"resolved"`
+	// Open: hoeveel er nu nog open staan (stand van nu).
+	Open int `json:"open"`
+	// Top: de ernstigste nieuwe, hoogstens tien.
+	Top []weekLine `json:"top"`
 }
 
 // weekDiskShow is vanaf welke bezetting een schijf in het rapport komt.
@@ -153,7 +180,8 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		end = now
 	}
 	out := weekReportOut{From: from, To: to, Complete: !now.Before(to), GeneratedAt: now,
-		Uptime: []weekUptime{}, Disks: []weekDisk{}, Weeks: []string{}}
+		Uptime: []weekUptime{}, Disks: []weekDisk{}, Weeks: []string{}, Capacity: []weekCapacity{}}
+	out.Security.Top = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -172,6 +200,12 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportDisks(ctx, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportCapacity(ctx, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportSecurity(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	return out, nil
@@ -423,5 +457,66 @@ func (s *Server) weekReportDisks(ctx context.Context, out *weekReportOut) error 
 		out.Disks = append(out.Disks, weekDisk{Kind: "ssd", Name: dev, Where: node, Percent: float64(used), Detail: detail, Href: "/proxmox/slijtage"})
 	}
 	rows.Close()
+	return rows.Err()
+}
+
+// weekReportCapacity: wat volgens de capaciteitsplanning binnen de drempel
+// vol zit (backlog 33).
+func (s *Server) weekReportCapacity(ctx context.Context, out *weekReportOut) error {
+	if s.capacity == nil {
+		return nil
+	}
+	items, weeks, err := s.capacity.List(ctx)
+	if err != nil {
+		return err
+	}
+	out.CapacityWeeks = weeks
+	for _, it := range items {
+		if !it.Soon || it.DaysLeft == nil {
+			continue
+		}
+		out.Capacity = append(out.Capacity, weekCapacity{Kind: it.Kind, Label: it.Label, Location: it.Location, Href: it.Href,
+			Percent: it.Percent, DaysLeft: *it.DaysLeft})
+	}
+	return nil
+}
+
+// weekReportSecurity: beveiligingsbevindingen van de week (backlog 33).
+func (s *Server) weekReportSecurity(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	sec := &out.Security
+	if err := s.pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE first_seen >= $1 AND first_seen < $2),
+		count(*) FILTER (WHERE first_seen >= $1 AND first_seen < $2 AND severity = 'kritiek'),
+		count(*) FILTER (WHERE first_seen >= $1 AND first_seen < $2 AND severity = 'hoog'),
+		count(*) FILTER (WHERE resolved_at >= $1 AND resolved_at < $2),
+		count(*) FILTER (WHERE status = 'open')
+		FROM security_findings`, from, end).Scan(&sec.New, &sec.Critical, &sec.High, &sec.Resolved, &sec.Open); err != nil {
+		return err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT f.severity, f.title, coalesce(n.hostname, replace(f.subject, 'ip:', '')), f.first_seen
+		FROM security_findings f LEFT JOIN nodes n ON n.id = f.node_id
+		WHERE f.first_seen >= $1 AND f.first_seen < $2 AND f.status <> 'opgelost'
+		ORDER BY CASE f.severity WHEN 'kritiek' THEN 0 WHEN 'hoog' THEN 1 WHEN 'middel' THEN 2 ELSE 3 END, f.first_seen
+		LIMIT 10`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var sev, title, where string
+		var at time.Time
+		if err := rows.Scan(&sev, &title, &where, &at); err != nil {
+			return err
+		}
+		tone := "amber"
+		switch sev {
+		case "kritiek", "hoog":
+			tone = "red"
+		case "laag", "info":
+			tone = "grey"
+		}
+		t := at
+		sec.Top = append(sec.Top, weekLine{Tone: tone, Title: title, Detail: where + " · " + sev, Href: "/kwetsbaarheden", At: &t})
+	}
 	return rows.Err()
 }
