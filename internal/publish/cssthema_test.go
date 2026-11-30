@@ -224,6 +224,11 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "over 120 s opnieuw") {
 		t.Fatalf("%+v", pages[k9])
 	}
+	// De rest van de ronde wacht die 120 s (SyncCssthema slaat ze over als uitgesteld).
+	if wait := s.cssBusyUntil.Load() - s.Now().Unix(); wait < 115 || wait > 120 {
+		t.Fatalf("wacht %d s", wait)
+	}
+	s.cssBusyUntil.Store(0)
 
 	// Weer gelukt: een event dat het hersteld is.
 	s.saveCssthemaPage(ctx, tg, CssthemaPage{Path: "/login", Status: CSSSent}, true)

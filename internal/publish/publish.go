@@ -83,6 +83,8 @@ type Service struct {
 	probing atomic.Bool
 	// cssSyncing: de pagina's voor cssthema worden opgehaald.
 	cssSyncing atomic.Bool
+	// cssBusyUntil (unix-seconden): cssthema gaf een 429; tot dan niets sturen.
+	cssBusyUntil atomic.Int64
 	// Now is de klok; tests zetten hem vast.
 	Now func() time.Time
 	// SettleTime is hoe lang de taak na een wijziging wacht voor de

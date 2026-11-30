@@ -28,7 +28,7 @@ const tone = {
 
 // roundText vat een ronde van "Nu ophalen" samen, bv. "3 verstuurd, 1 fout".
 export function roundText(round: Record<string, number>) {
-  const order = ["verstuurd", "ongewijzigd", "overgeslagen", "fout"];
+  const order = ["verstuurd", "ongewijzigd", "overgeslagen", "fout", "uitgesteld"];
   const parts = order
     .filter((s) => round[s])
     .map((s) => `${round[s]} ${s}`);
