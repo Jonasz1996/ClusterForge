@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 66 | openapi.yaml op /api/openapi.yaml, link in de API-gids | #296 |
 | 67 | Histogram per API-route in /metrics | #297 |
 | 68 | Test op uitleg per attentie-id; AI-verslag en Prod-regel kregen er een | #298 |
-| 69 | Rem per cfi_-sleutel (30 meteen, daarna 1/s) | PR_NR |
+| 69 | Rem per cfi_-sleutel (30 meteen, daarna 1/s) | #299 |
