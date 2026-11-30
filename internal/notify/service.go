@@ -212,6 +212,8 @@ type ChannelStatus struct {
 	OK    bool      `json:"ok"`
 	Error string    `json:"error,omitempty"`
 	Test  bool      `json:"test,omitempty"`
+	// Fails: zoveel afleveringen na elkaar mislukten (backlog 101).
+	Fails int `json:"fails,omitempty"`
 }
 
 // send stuurt naar één kanaal en onthoudt hoe dat afliep.
@@ -225,7 +227,9 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 		}
 	}
 	b, _ := json.Marshal(st)
-	if _, uerr := s.pool.Exec(ctx, `UPDATE notify_settings SET channel_status = channel_status || jsonb_build_object($1::text, $2::jsonb) WHERE id = 1`,
+	if _, uerr := s.pool.Exec(ctx, `UPDATE notify_settings SET channel_status = channel_status || jsonb_build_object($1::text,
+		$2::jsonb || jsonb_build_object('fails', CASE WHEN ($2::jsonb->>'ok')::bool THEN 0
+			ELSE coalesce((channel_status->$1::text->>'fails')::int, 0) + 1 END)) WHERE id = 1`,
 		c.ID, b); uerr != nil {
 		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
 	}

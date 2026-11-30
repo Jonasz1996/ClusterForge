@@ -180,7 +180,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		ch := gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
 			Digests: &dig, Reminders: &rem}
 		if l, ok := st.Status[c.ID]; ok {
-			ch.Last = &gen.NotifyChannelLast{At: l.At, Ok: l.OK, Test: &l.Test}
+			ch.Last = &gen.NotifyChannelLast{At: l.At, Ok: l.OK, Test: &l.Test, Fails: &l.Fails}
 			if l.Error != "" {
 				ch.Last.Error = &l.Error
 			}

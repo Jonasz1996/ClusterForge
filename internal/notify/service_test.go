@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -180,6 +181,9 @@ func TestNotify(t *testing.T) {
 	st, _ = s.Settings(ctx)
 	if l, ok := st.Status[st.Channels[0].ID]; !ok || !l.OK || !l.Test || !l.At.Equal(clock) {
 		t.Fatalf("status: %+v", st.Status)
+	}
+	if st.Status[st.Channels[0].ID].Fails != 0 {
+		t.Fatalf("fails na gelukt: %+v", st.Status)
 	}
 }
 
@@ -590,5 +594,49 @@ func TestDailyTextWeek(t *testing.T) {
 	m := dailyText(Daily{Week: []string{"vol: /var op db1 (over 3 dagen)"}}, "", at)
 	if !strings.Contains(m.Body, "Binnen een week:\n- vol: /var op db1 (over 3 dagen)") {
 		t.Fatalf("%s", m.Body)
+	}
+}
+
+// Backlog 101: mislukte afleveringen na elkaar tellen; één gelukte zet de
+// teller terug op nul.
+func TestChannelFails(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fail atomic.Bool
+	fail.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if fail.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log)
+	s.Box, s.HTTP = box, srv.Client()
+	st, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", Name: "kapot", URL: srv.URL}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := st.Channels[0].ID
+	for range 3 {
+		if res, err := s.Test(ctx, id); err != nil || res["kapot"] == "" {
+			t.Fatalf("test: %v %v", res, err)
+		}
+	}
+	st, _ = s.Settings(ctx)
+	if l := st.Status[id]; l.OK || l.Fails != 3 || l.Error == "" {
+		t.Fatalf("na drie fouten: %+v", l)
+	}
+	fail.Store(false)
+	if _, err := s.Test(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	st, _ = s.Settings(ctx)
+	if l := st.Status[id]; !l.OK || l.Fails != 0 {
+		t.Fatalf("na gelukt: %+v", l)
 	}
 }

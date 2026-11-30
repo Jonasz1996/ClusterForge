@@ -16945,6 +16945,8 @@ export interface components {
             ok: boolean;
             error?: string;
             test?: boolean;
+            /** @description Backlog 101: zoveel afleveringen na elkaar mislukten */
+            fails?: number;
         };
         CrowdSecNotify: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];

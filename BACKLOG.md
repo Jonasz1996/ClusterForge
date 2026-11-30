@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 101 | Meldingen: een kanaal dat drie keer na elkaar mislukt, geeft een oranje regel in Wat moet ik doen | bewaking | H | Een kapot kanaal valt nu alleen op als je de instellingen opent; dan mis je net de meldingen |
 | 102 | Tokengebruik wegschrijven bij het stoppen van de server | bug | M | Wat in de laatste minuut binnenkwam, gaat bij een update verloren (#343) |
 | 103 | /metrics: aanvragen per API-token (clusterforge_api_token_requests_total) | bewaking | M | Naast geremd (#335) ook het gewone gebruik voor een scraper |
 | 104 | Oranje regel: een token dat in 24 uur in minstens 6 uren geremd werd | bewaking | M | Een dashboard dat te snel vraagt, mist gegevens zonder dat iemand het ziet |
@@ -164,3 +163,4 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 98 | Kaart API-tokens + CSV (migratie 00208) | #343 |
 | 99 | GET /audit/integrity/seals + link in Echtheid | #346 |
 | 100 | Regel api-route-errors (laatste uur) | #347 |
+| 101 | Regel notify-channel-failing na 3 fouten | PR_NR |
