@@ -63,4 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | #262 |
 | 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | #263 |
 | 37 | Dagoverzicht en weekmelding meteen sturen, met bevestiging | #264 |
-| 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | PR_NR |
+| 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
