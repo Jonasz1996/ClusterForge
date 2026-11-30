@@ -69,7 +69,11 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		items = append(items, toAPIToken(store.ApiToken{
 			ID: t.ID, Name: t.Name, Prefix: t.Prefix, ClusterIds: t.ClusterIds, ExpiresAt: t.ExpiresAt,
 			CreatedAt: t.CreatedAt, CreatedBy: t.CreatedBy, LastUsedAt: t.LastUsedAt, LastUsedIp: t.LastUsedIp,
+			Scopes: t.Scopes,
 		}, t.CreatedByName, names))
+		// Backlog 58: hoe vaak dit token de voorbije 24 uur geremd werd.
+		n := s.tokenLimited.count(t.ID, time.Now())
+		items[len(items)-1].Limited24h = &n
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "base_path": dashboardBase})
 }
@@ -295,6 +299,7 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 			return
 		}
 		if !s.tokenLimiter.allow(t.ID.String()) {
+			s.tokenLimited.add(t.ID, time.Now())
 			w.Header().Set("Retry-After", "30")
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met dit token; probeer het straks opnieuw")
 			return

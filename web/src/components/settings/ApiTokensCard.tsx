@@ -210,6 +210,14 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   {t.last_used_ip && (
                     <span className="text-slate-500"> · {t.last_used_ip}</span>
                   )}
+                  {!!t.limited_24h && (
+                    <span
+                      className="ml-2"
+                      title="Zoveel aanvragen kregen de voorbije 24 uur 429 (te veel aanvragen). Vraagt het dashboard te vaak?"
+                    >
+                      <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
+                    </span>
+                  )}
                 </td>
                 <td className="py-2 text-right">
                   <Button
