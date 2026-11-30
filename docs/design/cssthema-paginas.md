@@ -7,6 +7,34 @@ editor op een snapshot van de echte pagina. Tot nu kwam die snapshot van
 welke app op welke node en poort draait; zijn agent haalt de pagina op en
 ClusterForge levert hem aan cssthema, en houdt hem bij na elke update.
 
+## Stroom
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as App op de node
+    participant Agent as ClusterForge-agent
+    participant CF as ClusterForge-server
+    participant CT as cssthema
+    loop elke 5 minuten (20 hosts, 4 tegelijk)
+        CF->>CF: hosts aan de beurt? (nieuw, nieuwe versie of node, fout > 30 min, anders 6 u)
+        CF->>Agent: WebOpPage (poort, publieke Host, pad)
+        Agent->>App: GET 127.0.0.1:poort, zonder Authentik
+        App-->>Agent: HTML + gelinkte CSS, afbeeldingen, fonts
+        Agent-->>CF: zip (≤ 640 kB) + sha256 van HTML en CSS
+        alt zelfde sha en < 24 u geleden verstuurd
+            CF->>CF: stand "ongewijzigd", niets versturen
+        else veranderd
+            CF->>CT: POST /api/v1/agent-snapshots (key snapshots:push)
+            CT->>CT: vorige versie bewaren als <pagina>-vorige, snapshot bijwerken
+            CT->>CT: drift-check van de hosts starten
+            CT-->>CF: snapshot_id, unchanged
+        end
+    end
+    Note over CF: 24 u fout → Aandacht nodig
+    Note over CT: Services: label ClusterForge, "Wat veranderde"<br/>Editor: melding als de pagina na de publicatie veranderde
+```
+
 ## Werking
 
 1. Elke ronde van de publicatie (vijf minuten) bepaalt de server de hosts
