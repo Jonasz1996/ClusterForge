@@ -9680,11 +9680,12 @@ components:
           allOf: [{ $ref: "#/components/schemas/AuditIntegrityResult" }]
     AuditIntegrityResult:
       type: object
-      required: [checked_at, sealed, archived, unsealed, head, head_seq, problems, more]
+      required: [checked_at, sealed, archived, archive_verified, unsealed, head, head_seq, problems, more]
       properties:
         checked_at: { type: string, format: date-time }
         sealed: { type: integer, format: int64 }
         archived: { type: integer, format: int64, description: Gezegelde regels die met het archief uit het logboek gingen }
+        archive_verified: { type: integer, format: int64, description: Daarvan nagekeken tegen de inhoud van het archief }
         unsealed: { type: integer, format: int64, description: Regels ouder dan vijf minuten zonder zegel }
         head: { type: string, description: De kop van de keten (hex) }
         head_seq: { type: integer, format: int64 }
@@ -9696,7 +9697,7 @@ components:
             properties:
               event_id: { type: integer, format: int64 }
               seq: { type: integer, format: int64 }
-              kind: { type: string, enum: [changed, deleted, chain] }
+              kind: { type: string, enum: [changed, deleted, chain, archive_changed, archive_missing] }
               action: { type: string }
         more: { type: integer, format: int64, description: Meer problemen dan er in problems staan }
     ApiTokenInput:

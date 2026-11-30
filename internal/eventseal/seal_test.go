@@ -1,14 +1,20 @@
 package eventseal
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
 )
 
@@ -108,5 +114,78 @@ func TestSealAndVerify(t *testing.T) {
 	// De triggers houden het gewone pad tegen.
 	if _, err := pool.Exec(ctx, `DELETE FROM event_seals`); err == nil {
 		t.Fatal("zegels verwijderen lukte")
+	}
+}
+
+// Backlog 90: gearchiveerde maanden worden nagekeken tegen hun zegels.
+func TestVerifyArchive(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := NewService(pool, log)
+	old := time.Now().UTC().AddDate(-2, 0, 0)
+	old = time.Date(old.Year(), old.Month(), 3, 0, 0, 0, 0, time.UTC)
+	for i := range 4 {
+		if _, err := pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload)
+			VALUES ($1, 'system', 'node', $2, 'node.heartbeat_lost', '{"b": [1, 2], "a": "é"}')`, old.Add(time.Duration(i)*time.Hour), uuid.NewString()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Seal(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ar := eventarchive.NewService(pool, events.NewWriter(store.New(pool), log), log)
+	var user uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('arch', 'x', 'admin') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ar.Update(ctx, user, 12); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := ar.Tick(ctx); err != nil || n != 1 {
+		t.Fatalf("archiveren: %d %v", n, err)
+	}
+	res, err := s.Verify(ctx)
+	if err != nil || len(res.Problems) != 0 || res.Archived != 4 || res.ArchiveVerified != 4 {
+		t.Fatalf("na archiveren: %+v %v", res, err)
+	}
+
+	// Knoeien in het archief: één regel aangepast, één weggelaten.
+	var data []byte
+	if err := pool.QueryRow(ctx, `SELECT data FROM events_archive`).Scan(&data); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := io.ReadAll(zr)
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	lines[0] = strings.Replace(lines[0], `"node.heartbeat_lost"`, `"node.created"`, 1)
+	lines = lines[:3]
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	_, _ = zw.Write([]byte(strings.Join(lines, "\n") + "\n"))
+	_ = zw.Close()
+	for _, q := range []string{`ALTER TABLE events_archive DISABLE TRIGGER events_archive_no_change`,
+		`UPDATE events_archive SET data = $1`, `ALTER TABLE events_archive ENABLE TRIGGER events_archive_no_change`} {
+		var args []any
+		if strings.Contains(q, "$1") {
+			args = []any{buf.Bytes()}
+		}
+		if _, err := pool.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err = s.Verify(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]int{}
+	for _, p := range res.Problems {
+		kinds[p.Kind]++
+	}
+	if kinds["archive_changed"] != 1 || kinds["archive_missing"] != 1 || len(res.Problems) != 2 || res.ArchiveVerified != 2 {
+		t.Fatalf("na knoeien: %+v", res)
 	}
 }
