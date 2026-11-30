@@ -83,6 +83,16 @@ type weekReportOut struct {
 	Weeks []string `json:"weeks"`
 	// Compare (backlog 47): de kerncijfers naast die van de week ervoor.
 	Compare *weekCompare `json:"compare,omitempty"`
+	// Attention (backlog 73): wat in Wat moet ik doen weggezet werd en
+	// waarvoor een herinnering ging.
+	Attention weekAttentionOut `json:"attention"`
+}
+
+type weekAttentionOut struct {
+	Snoozed  int `json:"snoozed"`
+	Reminded int `json:"reminded"`
+	// Lines: de wegzettingen met hun reden, de nieuwste eerst (max. 10).
+	Lines []weekLine `json:"lines"`
 }
 
 // weekTotals zijn de kerncijfers van één week om te vergelijken.
@@ -226,6 +236,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out := weekReportOut{From: from, To: to, Complete: !now.Before(to), GeneratedAt: now,
 		Uptime: []weekUptime{}, Disks: []weekDisk{}, Weeks: []string{}, Capacity: []weekCapacity{}}
 	out.Security.Top = []weekLine{}
+	out.Attention.Lines = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -250,6 +261,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportSecurity(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportAttention(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Backlog 47: dezelfde cijfers van de week ervoor. Loopt de week nog,
@@ -579,6 +593,34 @@ func (s *Server) weekReportSecurity(ctx context.Context, from, end time.Time, ou
 		}
 		t := at
 		sec.Top = append(sec.Top, weekLine{Tone: tone, Title: title, Detail: where + " · " + sev, Href: "/kwetsbaarheden", At: &t})
+	}
+	return rows.Err()
+}
+
+// weekReportAttention telt de wegzettingen en herinneringen van de week
+// (backlog 73), uit het logboek: een regel die intussen opgelost is, telt
+// zo ook mee.
+func (s *Server) weekReportAttention(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	a := &out.Attention
+	if err := s.pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE action = 'attention.snoozed'),
+		coalesce(sum(CASE WHEN action = 'attention.reminded' THEN coalesce((payload->>'count')::int, 1) END), 0)::int
+		FROM events WHERE action IN ('attention.snoozed', 'attention.reminded') AND ts >= $1 AND ts < $2`, from, end).Scan(&a.Snoozed, &a.Reminded); err != nil {
+		return err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(payload->>'title', subject_id), coalesce(payload->>'reason', ''), ts
+		FROM events WHERE action = 'attention.snoozed' AND ts >= $1 AND ts < $2 ORDER BY ts DESC LIMIT 10`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var title, reason string
+		var at time.Time
+		if err := rows.Scan(&title, &reason, &at); err != nil {
+			return err
+		}
+		a.Lines = append(a.Lines, weekLine{Tone: "snoozed", Title: title, Detail: reason, At: &at})
 	}
 	return rows.Err()
 }

@@ -80,6 +80,8 @@ type WeekReport = {
     days_left: number;
   }[];
   capacity_weeks?: number;
+  // Backlog 73: wegzettingen en herinneringen in Wat moet ik doen.
+  attention?: { snoozed: number; reminded: number; lines: Line[] };
   security?: {
     new: number;
     critical: number;
@@ -248,6 +250,9 @@ function Report({ r }: { r: WeekReport }) {
       <section className="print:break-before-page">
         <PrintHead r={r} part={6} />
         <SecurityCard r={r} />
+        <div className="mt-6">
+          <AttentionWeekCard r={r} />
+        </div>
       </section>
     </article>
   );
@@ -320,9 +325,13 @@ function Lines({ items }: { items: Line[] }) {
     <ul className="mt-3 space-y-1 text-sm">
       {items.map((l, i) => (
         <li key={i}>
-          <Badge tone={l.tone === "red" ? "red" : "amber"}>
-            {l.tone === "red" ? "fout" : "let op"}
-          </Badge>{" "}
+          {l.tone === "snoozed" ? (
+            <Badge tone="slate">weggezet</Badge>
+          ) : (
+            <Badge tone={l.tone === "red" ? "red" : "amber"}>
+              {l.tone === "red" ? "fout" : "let op"}
+            </Badge>
+          )}{" "}
           {l.href ? (
             <Link href={l.href} className={linkClass}>
               {l.title}
@@ -593,6 +602,30 @@ function SecurityCard({ r }: { r: WeekReport }) {
         <Link href="/kwetsbaarheden" className={linkClass}>
           Naar Kwetsbaarheden
         </Link>
+      </p>
+    </Card>
+  );
+}
+
+// AttentionWeekCard: wat weggezet werd en waarvoor een herinnering ging
+// (backlog 73). Veel wegzettingen zijn een teken dat een regel te luid is.
+function AttentionWeekCard({ r }: { r: WeekReport }) {
+  const a = r.attention ?? { snoozed: 0, reminded: 0, lines: [] };
+  return (
+    <Card title="Wat moet ik doen">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Weggezet" value={a.snoozed} />
+        <Stat
+          label="Herinneringen"
+          value={a.reminded}
+          tone={a.reminded > 0 ? "amber" : undefined}
+        />
+      </div>
+      <Lines items={a.lines} />
+      <p className="mt-3 text-xs text-slate-500">
+        Een herinnering gaat naar de meldingen als een rode regel te lang
+        openstaat. Wordt dezelfde regel vaak weggezet, kijk dan of hij echt iets
+        zegt.
       </p>
     </Card>
   );

@@ -346,6 +346,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			d = "1 week"
 		}
 		return fmt.Sprintf("'%s' weggezet uit Wat moet ik doen voor %s: %s", str(p, "title"), d, str(p, "reason"))
+	case "attention.reminded":
+		what := "1 rode regel"
+		if n, _ := p["count"].(float64); n != 1 {
+			what = num(p["count"]) + " rode regels"
+		}
+		return fmt.Sprintf("Herinnering gestuurd: %s nog altijd open na %s uur", what, num(p["hours"]))
 	case "attention.unsnoozed":
 		return fmt.Sprintf("'%s' teruggezet in Wat moet ik doen", str(p, "title"))
 	case "security.import_token_created":

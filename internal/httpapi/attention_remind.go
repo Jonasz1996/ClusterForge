@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
@@ -34,6 +35,11 @@ func (s *Server) attentionRemind(ctx context.Context, after time.Duration) ([]st
 		if done[id] {
 			out = append(out, title[id])
 		}
+	}
+	// Backlog 73: in het logboek, zodat het weekrapport ze kan tellen.
+	if len(out) > 0 {
+		_ = s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "attention", SubjectID: "remind", Action: "attention.reminded",
+			Payload: map[string]any{"titles": out, "count": len(out), "hours": int(after.Hours())}})
 	}
 	return out, nil
 }

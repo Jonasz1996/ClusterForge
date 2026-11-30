@@ -62,6 +62,12 @@ func TestWeekReportEndpoint(t *testing.T) {
 	if _, err := e.pool.Exec(context.Background(), `UPDATE security_findings SET status = 'opgelost', resolved_at = now() WHERE key = 'b'`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 73: een wegzetting en een herinnering voor twee regels.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('user', 'attention', 'drift', 'attention.snoozed', '{"title":"Afwijking op web1","reason":"bewust","days":1}'),
+		('system', 'attention', 'remind', 'attention.reminded', '{"count":2,"hours":4}')`); err != nil {
+		t.Fatal(err)
+	}
 	week := time.Now().Format("2006-01-02")
 	s, _, body := c.get("/api/v1/week-report?week=" + week)
 	if s != http.StatusOK {
@@ -82,6 +88,9 @@ func TestWeekReportEndpoint(t *testing.T) {
 		cmp.Previous.UptimeAvg != -1 || cmp.This.UptimeAvg <= 0 {
 		t.Fatalf("vergelijking: %+v", out.Compare)
 	}
+	if a := out.Attention; a.Snoozed != 1 || a.Reminded != 2 || len(a.Lines) != 1 || a.Lines[0].Title != "Afwijking op web1" || a.Lines[0].Detail != "bewust" {
+		t.Fatalf("aandacht: %+v", a)
+	}
 	if out.Capacity == nil || out.CapacityWeeks != 4 {
 		t.Fatalf("capaciteit: %+v %d", out.Capacity, out.CapacityWeeks)
 	}
@@ -91,7 +100,7 @@ func TestWeekReportEndpoint(t *testing.T) {
 	// Backlog 59: als CSV.
 	s, h, csvBody := c.get("/api/v1/week-report?format=csv&week=" + week)
 	if s != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(h.Get("Content-Disposition"), "weekrapport-") ||
-		!strings.HasPrefix(csvBody, "\ufeffonderdeel;naam;waarde;eenheid;toelichting\n") || !strings.Contains(csvBody, "beveiliging;nieuw;1;;") {
+		!strings.HasPrefix(csvBody, "\ufeffonderdeel;naam;waarde;eenheid;toelichting\n") || !strings.Contains(csvBody, "beveiliging;nieuw;1;;") || !strings.Contains(csvBody, "wat moet ik doen;herinneringen;2;;") {
 		t.Fatalf("csv: %d %v\n%s", s, h, csvBody)
 	}
 }
