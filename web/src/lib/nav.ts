@@ -256,6 +256,11 @@ export const navGroups: NavGroup[] = [
         keywords: "schijf vol vergroten resize swap geheugen ram cpu load herstart herstartlus container database afhankelijkheid drempels",
       },
       {
+        href: "/onderhoud/capaciteit",
+        label: "Capaciteit",
+        keywords: "capaciteitsplanning trend groei vol binnen weken schijf opslag storage voorspelling",
+      },
+      {
         href: "/back-ups",
         label: "Back-ups",
         keywords: "backup restore controle",

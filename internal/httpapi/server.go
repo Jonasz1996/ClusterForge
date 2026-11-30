@@ -21,6 +21,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -134,6 +135,7 @@ type Server struct {
 	logs         *logs.Service
 	firewall     *firewall.Service
 	pvehosts     *pvehost.Service
+	capacity     *capacity.Service
 	resources    *resources.Service
 	pbs          *pbs.Service
 	truenas      *truenas.Service
@@ -261,6 +263,8 @@ type Deps struct {
 	// Firewall beheert ufw op de nodes (fase 16).
 	Firewall *firewall.Service
 	PVEHosts *pvehost.Service
+	// Capacity is de capaciteitsplanning (backlog 4).
+	Capacity *capacity.Service
 	// PBS beheert de Proxmox Backup Servers (fase 32).
 	PBS *pbs.Service
 	// TrueNAS beheert TrueNAS SCALE (fase 37).
@@ -327,6 +331,7 @@ func New(d Deps) *Server {
 		firewall:     d.Firewall,
 		security:     d.Security,
 		pvehosts:     d.PVEHosts,
+		capacity:     d.Capacity,
 		pbs:          d.PBS,
 		truenas:      d.TrueNAS,
 		aiverslag:    d.AIVerslag,
@@ -423,6 +428,8 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
 		api.With(s.requireSession).Get("/update-snapshots", s.listUpdateSnapshots)
+		api.With(s.requireSession).Get("/capacity", s.getCapacity)
+		api.With(s.requireSession).Put("/capacity/settings", s.setCapacitySettings)
 		api.With(s.requireSession).Post("/update-snapshots/delete", s.deleteUpdateSnapshots)
 		api.With(s.requireSession).Get("/game-modes", s.gameModes)
 		api.With(s.requireSession).Get("/backup-plan", s.backupPlan)
