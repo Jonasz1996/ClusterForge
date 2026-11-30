@@ -36,6 +36,9 @@ type ImportToken struct {
 	// RotatedAt: wanneer het geheim voor het laatst vernieuwd werd.
 	RotatedAt *time.Time `json:"rotated_at"`
 	Expired   bool       `json:"expired"`
+	// Limited24h: zoveel aanvragen kregen de voorbije 24 uur 429 (backlog
+	// 79); de API vult het in, de database kent het niet.
+	Limited24h int `json:"limited_24h"`
 }
 
 // MaxImportTokenDays is de langste geldigheid die je kunt kiezen.

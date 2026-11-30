@@ -125,4 +125,18 @@ func TestImportTokenRateLimit(t *testing.T) {
 	if r := runs(b); r.StatusCode != http.StatusOK {
 		t.Fatalf("andere sleutel: %d", r.StatusCode)
 	}
+	// Backlog 79: de lijst toont hoe vaak een sleutel geremd werd.
+	var list struct {
+		Items []struct {
+			Limited24h int `json:"limited_24h"`
+		} `json:"items"`
+	}
+	c.do("GET", "/api/v1/security/import-tokens", nil, &list)
+	total := 0
+	for _, it := range list.Items {
+		total += it.Limited24h
+	}
+	if len(list.Items) != 2 || total != 1 {
+		t.Fatalf("geremd in de lijst: %+v", list.Items)
+	}
 }
