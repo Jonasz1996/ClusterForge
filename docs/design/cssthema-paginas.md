@@ -62,6 +62,21 @@ met de hosts. Weigert cssthema de key (http 401/403), dan is de melding rood:
 dan komt niets meer door tot er een nieuwe key is. De link opent Publicatie
 met het cssthema-venster open (`/publicatie?cssthema=1`).
 
+## Problemen oplossen
+
+| Stand in het venster | Oorzaak | Oplossing |
+| --- | --- | --- |
+| `fout` · cssthema: http 401 | Key ingetrokken of verkeerd | In cssthema een nieuwe key met scope `snapshots:push`, hier plakken, **Verbinding testen** |
+| `fout` · cssthema: http 403 | Scope ontbreekt, of de server staat niet in `TRUSTED_PROXIES` van cssthema | Scope nakijken; in cssthema `TRUSTED_PROXIES=192.168.0.0/16` |
+| `fout` · niet bereikbaar | Adres of firewall | `curl -s -o /dev/null -w '%{http_code}\n' http://192.168.114.154/api/v1/meta` vanaf deze server geeft `200` |
+| `fout` · agent op … | De agent haalde de pagina niet (dienst plat, verkeerde poort) | De dienst bij Publicatie en de node nakijken |
+| `overgeslagen` · stuurt door naar … | Login op een andere host (Authentik) | Die pagina met `vastleggen.py` vastleggen |
+| `overgeslagen` · deze app heeft geen /pad | Extra pagina bestaat niet bij die app | Niets; of het pad weghalen |
+| `verstuurd` · alleen een lege shell | De app bouwt de pagina met JavaScript | Bruikbaar voor de CSS; voor een volle pagina `vastleggen.py` |
+| Host staat niet in de tabel | Agent onder protocol 58, host uit, wildcard-domein of skipwoord | Nodes → Agents bijwerken; host aan; skipwoord weg |
+
+Uitleg vanuit cssthema: `docs/ops/clusterforge-snapshots.md` in de cssthema-repo.
+
 ## Grenzen
 
 - Single-page apps (Home Assistant, Portainer) geven alleen hun lege shell:
