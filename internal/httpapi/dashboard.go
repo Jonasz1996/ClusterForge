@@ -328,6 +328,14 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 		if err := s.q.TouchAPIToken(r.Context(), store.TouchAPITokenParams{ID: t.ID, LastUsedIp: ip}); err != nil {
 			s.log.Warn("API-token: laatste gebruik bijhouden", "err", err)
 		}
+		// Backlog 95: een adres waarvandaan dit token nog niet kwam, geeft
+		// één regel in het logboek.
+		if ip != "" && !slices.Contains(t.KnownIps, ip) {
+			if _, err := s.q.AddAPITokenIP(r.Context(), store.AddAPITokenIPParams{ID: t.ID, Ip: ip}); err == nil {
+				_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "api_token", SubjectID: t.ID.String(),
+					Action: "api_token.new_ip", Payload: map[string]any{"name": t.Name, "ip": ip, "first": len(t.KnownIps) == 0}})
+			}
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), dashboardTokenKey{}, t)))
 	})

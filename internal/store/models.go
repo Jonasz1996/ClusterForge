@@ -423,6 +423,7 @@ type ApiToken struct {
 	LastUsedIp string
 	Scopes     []string
 	Rate       string
+	KnownIps   []string
 }
 
 type AssistantConversation struct {
@@ -1723,18 +1724,19 @@ type NodeStatus struct {
 }
 
 type NotifySetting struct {
-	ID           int32
-	Channels     []byte
-	ChannelsEnc  []byte
-	KeyID        string
-	Rules        []byte
-	Cursor       int64
-	CertsSentOn  pgtype.Date
-	UpdatedAt    time.Time
-	UpdatedBy    *uuid.UUID
-	DownSent     []string
-	DailySentOn  pgtype.Date
-	WeeklySentOn pgtype.Date
+	ID            int32
+	Channels      []byte
+	ChannelsEnc   []byte
+	KeyID         string
+	Rules         []byte
+	Cursor        int64
+	CertsSentOn   pgtype.Date
+	UpdatedAt     time.Time
+	UpdatedBy     *uuid.UUID
+	DownSent      []string
+	DailySentOn   pgtype.Date
+	WeeklySentOn  pgtype.Date
+	ChannelStatus []byte
 }
 
 type ObservedConnection struct {

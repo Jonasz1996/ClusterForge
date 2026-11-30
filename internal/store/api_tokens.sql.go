@@ -13,10 +13,31 @@ import (
 	"github.com/google/uuid"
 )
 
+const addAPITokenIP = `-- name: AddAPITokenIP :one
+UPDATE api_tokens
+SET known_ips = (array_append(known_ips, $1::text))[greatest(1, cardinality(known_ips) - 18):]
+WHERE id = $2 AND NOT ($1::text = ANY(known_ips))
+RETURNING cardinality(known_ips)::int AS known
+`
+
+type AddAPITokenIPParams struct {
+	Ip string
+	ID uuid.UUID
+}
+
+// Backlog 95: zet een nieuw adres bij de gekende (hoogstens 20, de oudste
+// valt eraf). Geen rij terug = het adres was al bekend.
+func (q *Queries) AddAPITokenIP(ctx context.Context, arg AddAPITokenIPParams) (int32, error) {
+	row := q.db.QueryRow(ctx, addAPITokenIP, arg.Ip, arg.ID)
+	var known int32
+	err := row.Scan(&known)
+	return known, err
+}
+
 const createAPIToken = `-- name: CreateAPIToken :one
 INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_at, created_by, rate)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate
+RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate, known_ips
 `
 
 type CreateAPITokenParams struct {
@@ -55,6 +76,7 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 		&i.LastUsedIp,
 		&i.Scopes,
 		&i.Rate,
+		&i.KnownIps,
 	)
 	return i, err
 }
@@ -380,7 +402,7 @@ func (q *Queries) DeleteAPIToken(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getAPIToken = `-- name: GetAPIToken :one
-SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate FROM api_tokens WHERE id = $1 FOR UPDATE
+SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate, known_ips FROM api_tokens WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetAPIToken(ctx context.Context, id uuid.UUID) (ApiToken, error) {
@@ -399,12 +421,13 @@ func (q *Queries) GetAPIToken(ctx context.Context, id uuid.UUID) (ApiToken, erro
 		&i.LastUsedIp,
 		&i.Scopes,
 		&i.Rate,
+		&i.KnownIps,
 	)
 	return i, err
 }
 
 const getAPITokenByHash = `-- name: GetAPITokenByHash :one
-SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate FROM api_tokens WHERE token_hash = $1
+SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate, known_ips FROM api_tokens WHERE token_hash = $1
 `
 
 func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (ApiToken, error) {
@@ -423,12 +446,13 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (ApiT
 		&i.LastUsedIp,
 		&i.Scopes,
 		&i.Rate,
+		&i.KnownIps,
 	)
 	return i, err
 }
 
 const listAPITokens = `-- name: ListAPITokens :many
-SELECT t.id, t.name, t.token_hash, t.prefix, t.cluster_ids, t.expires_at, t.created_at, t.created_by, t.last_used_at, t.last_used_ip, t.scopes, t.rate, coalesce(u.username, '')::text AS created_by_name
+SELECT t.id, t.name, t.token_hash, t.prefix, t.cluster_ids, t.expires_at, t.created_at, t.created_by, t.last_used_at, t.last_used_ip, t.scopes, t.rate, t.known_ips, coalesce(u.username, '')::text AS created_by_name
 FROM api_tokens t
 LEFT JOIN users u ON u.id = t.created_by
 ORDER BY t.created_at
@@ -447,6 +471,7 @@ type ListAPITokensRow struct {
 	LastUsedIp    string
 	Scopes        []string
 	Rate          string
+	KnownIps      []string
 	CreatedByName string
 }
 
@@ -472,6 +497,7 @@ func (q *Queries) ListAPITokens(ctx context.Context) ([]ListAPITokensRow, error)
 			&i.LastUsedIp,
 			&i.Scopes,
 			&i.Rate,
+			&i.KnownIps,
 			&i.CreatedByName,
 		); err != nil {
 			return nil, err
@@ -504,7 +530,7 @@ func (q *Queries) TouchAPIToken(ctx context.Context, arg TouchAPITokenParams) er
 const updateAPIToken = `-- name: UpdateAPIToken :one
 UPDATE api_tokens SET name = $2, cluster_ids = $3, scopes = $4, rate = $5
 WHERE id = $1
-RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate
+RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate, known_ips
 `
 
 type UpdateAPITokenParams struct {
@@ -538,6 +564,7 @@ func (q *Queries) UpdateAPIToken(ctx context.Context, arg UpdateAPITokenParams) 
 		&i.LastUsedIp,
 		&i.Scopes,
 		&i.Rate,
+		&i.KnownIps,
 	)
 	return i, err
 }

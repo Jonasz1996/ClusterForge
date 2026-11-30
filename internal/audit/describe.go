@@ -346,6 +346,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			d = "1 week"
 		}
 		return fmt.Sprintf("'%s' weggezet uit Wat moet ik doen voor %s: %s", str(p, "title"), d, str(p, "reason"))
+	case "api_token.new_ip":
+		if b, _ := p["first"].(bool); b {
+			return "API-token " + str(p, "name") + " voor het eerst gebruikt, vanaf " + str(p, "ip")
+		}
+		return "API-token " + str(p, "name") + " gebruikt vanaf een nieuw adres: " + str(p, "ip")
 	case "api_token.updated":
 		return "API-token " + str(p, "name") + " gewijzigd (naam, clusters, scopes of rem); het geheim bleef hetzelfde"
 	case "api_token.rotated":
