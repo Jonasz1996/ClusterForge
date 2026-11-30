@@ -392,7 +392,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 }
 
 // Test stuurt een testmelding naar elk kanaal en geeft per kanaal de fout.
-func (s *Service) Test(ctx context.Context) (map[string]string, error) {
+// Test stuurt een testmelding naar elk kanaal, of met channel alleen naar
+// dat kanaal (backlog 78).
+func (s *Service) Test(ctx context.Context, channel string) (map[string]string, error) {
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return nil, err
@@ -406,12 +408,18 @@ func (s *Service) Test(ctx context.Context) (map[string]string, error) {
 	}
 	out := map[string]string{}
 	for _, c := range st.Channels {
+		if channel != "" && c.ID != channel {
+			continue
+		}
 		out[c.Name] = ""
 		m := Message{Title: "Testmelding van ClusterForge", Body: "Incidenten en andere meldingen van ClusterForge komen voortaan hier binnen.",
 			Level: "info", Event: "test", Tags: []string{"white_check_mark"}, Link: st.Rules.Link, At: s.Now()}
 		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
 			out[c.Name] = err.Error()
 		}
+	}
+	if channel != "" && len(out) == 0 {
+		return nil, &FieldError{"dat kanaal bestaat niet (meer); bewaar eerst"}
 	}
 	return out, nil
 }

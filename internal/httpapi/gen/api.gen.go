@@ -16859,6 +16859,12 @@ type GetNodeTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// TestNotifyParams defines parameters for TestNotify.
+type TestNotifyParams struct {
+	// Channel Id van één kanaal (backlog 78)
+	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
+}
+
 // GetOpnsenseApiParams defines parameters for GetOpnsenseApi.
 type GetOpnsenseApiParams struct {
 	Path string `form:"path" json:"path"`
@@ -18590,9 +18596,9 @@ type ServerInterface interface {
 	// UpdateNotify Meldingen en kanalen bewaren (admin)
 	// (PUT /notify)
 	UpdateNotify(w http.ResponseWriter, r *http.Request)
-	// TestNotify Testmelding naar alle kanalen (admin)
+	// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 	// (POST /notify/test)
-	TestNotify(w http.ResponseWriter, r *http.Request)
+	TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams)
 	// DownloadOpnsenseBackup Een back-up downloaden (admin, altijd met code of wachtwoord); de volledige config.xml met geheimen
 	// (POST /opnsense/backups/{backupId}/download)
 	DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, backupId openapi_types.UUID)
@@ -21056,9 +21062,9 @@ func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TestNotify Testmelding naar alle kanalen (admin)
+// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 // (POST /notify/test)
-func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31388,8 +31394,27 @@ func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.R
 // TestNotify operation middleware
 func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TestNotifyParams
+
+	// ------------- Optional query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", r.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channel"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TestNotify(w, r)
+		siw.Handler.TestNotify(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

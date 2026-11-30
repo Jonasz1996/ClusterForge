@@ -5094,7 +5094,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Testmelding naar alle kanalen (admin) */
+    /** Testmelding naar alle kanalen, of met channel naar één (admin) */
     post: operations["testNotify"];
     delete?: never;
     options?: never;
@@ -26148,7 +26148,10 @@ export interface operations {
   };
   testNotify: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Id van één kanaal (backlog 78) */
+        channel?: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;

@@ -164,9 +164,17 @@ func TestNotify(t *testing.T) {
 	}
 
 	// Test stuurt naar elk kanaal.
-	res, err := s.Test(ctx)
+	res, err := s.Test(ctx, "")
 	if err != nil || len(res) != 1 || res["test"] != "" || len(h.take()) != 1 {
 		t.Fatalf("test: %v %v", res, err)
+	}
+	// Backlog 78: één kanaal, of een fout bij een onbekend kanaal.
+	st, _ = s.Settings(ctx)
+	if res, err := s.Test(ctx, st.Channels[0].ID); err != nil || len(res) != 1 || len(h.take()) != 1 {
+		t.Fatalf("één kanaal: %v %v", res, err)
+	}
+	if _, err := s.Test(ctx, "bestaat-niet"); err == nil || len(h.take()) != 0 {
+		t.Fatalf("onbekend kanaal: %v", err)
 	}
 }
 
