@@ -31,4 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 3 | Update-venster met snapshot vooraf en terugdraaien bij een fout | #218 |
 | 4 | Capaciteitsplanning: vol binnen X weken | #220 |
 | 5 | Zabbix: probleemdetail met geschiedenis en wat ClusterForge ervoor veranderde | #221 |
-| 6 | Zabbix: tab Opgelost (24 u / 7 d, met duur) | #222 |
+| 6 | Zabbix: tab Opgelost (24 u / 7 d, met duur) | #223 |
