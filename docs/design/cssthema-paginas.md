@@ -64,10 +64,13 @@ met het cssthema-venster open (`/publicatie?cssthema=1`).
 
 ## Problemen oplossen
 
+Een pagina met `fout` komt na een half uur opnieuw aan de beurt (anders elke zes uur).
+
 | Stand in het venster | Oorzaak | Oplossing |
 | --- | --- | --- |
 | `fout` · cssthema: http 401 | Key ingetrokken of verkeerd | In cssthema een nieuwe key met scope `snapshots:push`, hier plakken, **Verbinding testen** |
 | `fout` · cssthema: http 403 | Scope ontbreekt, of de server staat niet in `TRUSTED_PROXIES` van cssthema | Scope nakijken; in cssthema `TRUSTED_PROXIES=192.168.0.0/16` |
+| `fout` · te veel pagina's (429) | cssthema laat hoogstens 600 pagina's per 5 minuten per key toe | Wacht; de volgende poging komt vanzelf |
 | `fout` · niet bereikbaar | Adres of firewall | `curl -s -o /dev/null -w '%{http_code}\n' http://192.168.114.154/api/v1/meta` vanaf deze server geeft `200` |
 | `fout` · agent op … | De agent haalde de pagina niet (dienst plat, verkeerde poort) | De dienst bij Publicatie en de node nakijken |
 | `overgeslagen` · stuurt door naar … | Login op een andere host (Authentik) | Die pagina met `vastleggen.py` vastleggen |

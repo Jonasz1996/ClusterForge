@@ -13,6 +13,7 @@ package publish
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -47,6 +48,8 @@ const (
 	cssthemaParallel = 4
 	// cssthemaMaxExtra: zoveel extra paden per host (naast de startpagina).
 	cssthemaMaxExtra = 5
+	// cssthemaRetry: zo snel volgt een nieuwe poging na een fout.
+	cssthemaRetry = 30 * time.Minute
 	// cssthemaAlarm: zo lang mag een pagina falen voor er een melding komt.
 	cssthemaAlarm = 24 * time.Hour
 	// cssthemaStart is de naam van de startpagina in cssthema.
@@ -470,6 +473,8 @@ func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
 		return true
 	case p.Version != t.Version || p.Node != t.Node:
 		return true
+	case p.Status == CSSError:
+		return now.Sub(*p.CheckedAt) >= cssthemaRetry
 	default:
 		return now.Sub(*p.CheckedAt) >= cssthemaEvery
 	}
@@ -701,6 +706,9 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 		switch res.StatusCode {
 		case http.StatusUnauthorized:
 			msg = "de API-key is ongeldig, ingetrokken of verlopen (" + msg + ")"
+		case http.StatusTooManyRequests:
+			msg = "cssthema neemt even niets meer aan van deze key (te veel pagina's); ClusterForge probeert het over " +
+				cmp.Or(res.Header.Get("Retry-After"), "enkele") + " s opnieuw"
 		case http.StatusForbidden:
 			msg = "geweigerd: geeft de key scope services:write en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
 		}

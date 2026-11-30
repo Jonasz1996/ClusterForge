@@ -66,6 +66,12 @@ func TestCssTargets(t *testing.T) {
 		!cssDue(g, CssthemaPage{CheckedAt: &old, Version: "2.12.3", Node: "npm1"}, true, now) {
 		t.Fatal("due")
 	}
+	// Een fout: na een half uur opnieuw, niet pas na zes uur.
+	short := now.Add(-10 * time.Minute)
+	if !cssDue(g, CssthemaPage{CheckedAt: &recent, Version: "2.12.3", Node: "npm1", Status: CSSError}, true, now) ||
+		cssDue(g, CssthemaPage{CheckedAt: &short, Version: "2.12.3", Node: "npm1", Status: CSSError}, true, now) {
+		t.Fatal("opnieuw na fout")
+	}
 }
 
 type pageBus struct {
@@ -173,6 +179,18 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
 	pages, _ = s.cssthemaPages(ctx)
 	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "ingetrokken") || pages[k9].FailingSince == nil {
+		t.Fatalf("%+v", pages[k9])
+	}
+
+	// Te veel pagina's van deze key: uitleg met de wachttijd.
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Retry-After", "120")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"title":"Te veel pagina's"}`)
+	})
+	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
+	pages, _ = s.cssthemaPages(ctx)
+	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "over 120 s opnieuw") {
 		t.Fatalf("%+v", pages[k9])
 	}
 
