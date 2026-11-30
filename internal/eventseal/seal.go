@@ -10,9 +10,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/csv"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -358,4 +360,50 @@ func (s *Service) Lag(ctx context.Context) (int64, *time.Time, error) {
 	err := s.pool.QueryRow(ctx, `SELECT count(*), min(ts) FROM events
 		WHERE id > coalesce((SELECT max(event_id) FROM event_seals), 0) AND ts < now() - interval '5 minutes'`).Scan(&n, &oldest)
 	return n, oldest, err
+}
+
+// ExportCSV schrijft alle zegels als CSV (backlog 99): seq;event_id;
+// digest;hash;sealed_at. Wie de keten buiten ClusterForge narekent, heeft
+// alleen dit nodig: elke hash is sha256(vorige hash || digest).
+func (s *Service) ExportCSV(ctx context.Context, w io.Writer) (int64, error) {
+	cw := csv.NewWriter(w)
+	cw.Comma = ';'
+	if err := cw.Write([]string{"seq", "event_id", "digest", "hash", "sealed_at"}); err != nil {
+		return 0, err
+	}
+	var n, after int64
+	for {
+		rows, err := s.pool.Query(ctx, `SELECT seq, event_id, digest, hash, sealed_at FROM event_seals WHERE seq > $1 ORDER BY seq LIMIT 10000`, after)
+		if err != nil {
+			return n, err
+		}
+		got := 0
+		for rows.Next() {
+			var seq, eventID int64
+			var digest, hash []byte
+			var at time.Time
+			if err := rows.Scan(&seq, &eventID, &digest, &hash, &at); err != nil {
+				rows.Close()
+				return n, err
+			}
+			if err := cw.Write([]string{strconv.FormatInt(seq, 10), strconv.FormatInt(eventID, 10), hex.EncodeToString(digest),
+				hex.EncodeToString(hash), at.UTC().Format(time.RFC3339Nano)}); err != nil {
+				rows.Close()
+				return n, err
+			}
+			after, got = seq, got+1
+			n++
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return n, err
+		}
+		cw.Flush()
+		if err := cw.Error(); err != nil {
+			return n, err
+		}
+		if got < 10000 {
+			return n, nil
+		}
+	}
 }

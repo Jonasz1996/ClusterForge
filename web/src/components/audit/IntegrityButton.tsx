@@ -145,10 +145,18 @@ function IntegrityModal({ onClose }: { onClose: () => void }) {
             </p>
           )
         )}
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button disabled={check.isPending} onClick={() => check.mutate()}>
             {check.isPending ? "Nakijken…" : "Nu nakijken"}
           </Button>
+          <a
+            href="/api/v1/audit/integrity/seals"
+            download
+            className="text-brand-600 text-sm underline"
+            title="Alle zegels als CSV: elke hash is sha256(vorige hash + digest), zo reken je de keten buiten ClusterForge na."
+          >
+            Zegels als CSV
+          </a>
         </div>
       </div>
     </Modal>
