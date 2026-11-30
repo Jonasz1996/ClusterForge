@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 40 | Logboek exporteren als CSV voor Excel | #267 |
 | 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
 | 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | #270 |
-| 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | PR_NR |
+| 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | #271 |
