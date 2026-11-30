@@ -328,6 +328,11 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 		if err := s.q.TouchAPIToken(r.Context(), store.TouchAPITokenParams{ID: t.ID, LastUsedIp: ip}); err != nil {
 			s.log.Warn("API-token: laatste gebruik bijhouden", "err", err)
 		}
+		if s.tokenUsage != nil {
+			if err := s.tokenUsage.hit(r.Context(), s.pool, t.ID, time.Now()); err != nil {
+				s.log.Warn("API-token: gebruik bijhouden", "err", err)
+			}
+		}
 		// Backlog 95: een adres waarvandaan dit token nog niet kwam, geeft
 		// één regel in het logboek.
 		if ip != "" && !slices.Contains(t.KnownIps, ip) {

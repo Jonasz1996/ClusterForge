@@ -66,6 +66,13 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 	row("beveiliging", "nu open", r.Security.Open, "", "")
 	row("wat moet ik doen", "weggezet", r.Attention.Snoozed, "", "")
 	row("wat moet ik doen", "herinneringen", r.Attention.Reminded, "", "")
+	for _, a := range r.API {
+		note := ""
+		if a.NewIPs > 0 || a.LimitedHours > 0 {
+			note = fmt.Sprintf("%d nieuwe adressen, %d uur geremd", a.NewIPs, a.LimitedHours)
+		}
+		row("api", a.Name, a.Requests, "aanvragen", note)
+	}
 	if c := r.Compare; c != nil {
 		row("week ervoor", "gemiddelde uptime", c.Previous.UptimeAvg, "%", "-1 = geen clusters")
 		row("week ervoor", "keren plat", c.Previous.Outages, "", "")

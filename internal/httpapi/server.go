@@ -162,6 +162,8 @@ type Server struct {
 	tokenLimiterHigh *ipLimiter
 	// tokenLimited telt per token de geremde aanvragen (backlog 58).
 	tokenLimited *hourCounter
+	// tokenUsage telt aanvragen per API-token voor het weekrapport (backlog 98).
+	tokenUsage *tokenUsage
 	// importLimiter remt per importsleutel (cfi_, backlog 69).
 	importLimiter *ipLimiter
 	// importLimiterHigh: voor sleutels met de ruime rem (backlog 97).
@@ -381,6 +383,7 @@ func New(d Deps) *Server {
 		tokenLimiter:      newIPLimiter(time.Second/2, 60),
 		tokenLimiterHigh:  newIPLimiter(time.Second/10, 300),
 		tokenLimited:      newHourCounter(),
+		tokenUsage:        newTokenUsage(),
 		importLimiter:     newIPLimiter(time.Second, 30),
 		importLimiterHigh: newIPLimiter(time.Second/10, 300),
 		routes:            newRouteStats(),

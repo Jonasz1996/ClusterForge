@@ -84,6 +84,14 @@ type WeekReport = {
   attention?: { snoozed: number; reminded: number; lines: Line[] };
   // Backlog 80: kop van de hashketen over het logboek.
   chain?: { head: string; seq: number };
+  // Backlog 98: gebruik per API-token.
+  api?: {
+    name: string;
+    requests: number;
+    new_ips: number;
+    limited_hours: number;
+    revoked: boolean;
+  }[];
   security?: {
     new: number;
     critical: number;
@@ -255,6 +263,11 @@ function Report({ r }: { r: WeekReport }) {
         <div className="mt-6">
           <AttentionWeekCard r={r} />
         </div>
+        {(r.api ?? []).length > 0 && (
+          <div className="mt-6">
+            <ApiWeekCard items={r.api ?? []} />
+          </div>
+        )}
       </section>
     </article>
   );
@@ -637,6 +650,58 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
           later op.
         </p>
       )}
+    </Card>
+  );
+}
+
+// ApiWeekCard: per API-token hoeveel het gevraagd werd (backlog 98), met
+// nieuwe adressen en uren waarin het geremd werd.
+function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
+  return (
+    <Card title="API-tokens">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th className="py-1 pr-3 font-medium">Token</th>
+            <th className="py-1 pr-3 text-right font-medium">Aanvragen</th>
+            <th className="py-1 pr-3 text-right font-medium">
+              Nieuwe adressen
+            </th>
+            <th className="py-1 text-right font-medium">Uren geremd</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {items.map((a, i) => (
+            <tr key={`${a.name}-${i}`}>
+              <td className="py-1 pr-3">
+                {a.revoked ? (
+                  <span className="text-slate-500">{a.name}</span>
+                ) : (
+                  a.name
+                )}
+              </td>
+              <td className="py-1 pr-3 text-right tabular-nums">
+                {a.requests.toLocaleString("nl-BE")}
+              </td>
+              <td
+                className={`py-1 pr-3 text-right tabular-nums ${a.new_ips > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+              >
+                {a.new_ips}
+              </td>
+              <td
+                className={`py-1 text-right tabular-nums ${a.limited_hours > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+              >
+                {a.limited_hours}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-500">
+        Een nieuw adres staat ook in het logboek. Een token dat vaak geremd
+        wordt, vraagt te snel; geef het de ruime rem of laat het minder vaak
+        vragen.
+      </p>
     </Card>
   );
 }
