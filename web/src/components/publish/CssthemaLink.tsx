@@ -223,6 +223,21 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   );
 }
 
+// Statusfilter boven de tabel; "uit" zijn hosts die je uitzette.
+const filters = [
+  ["alle", "Alle"],
+  ["fout", "Fout"],
+  ["overgeslagen", "Overgeslagen"],
+  ["uit", "Uit"],
+] as const;
+type Filter = (typeof filters)[number][0];
+
+function matches(p: CssthemaPage, f: Filter) {
+  if (f === "alle") return true;
+  if (f === "uit") return !!p.off;
+  return !p.off && p.status === f;
+}
+
 // cssthemaHref linkt naar Services in cssthema, gefilterd op deze host.
 function cssthemaHref(base: string, domain: string) {
   const q = new URLSearchParams({ q: domain, filter: "clusterforge" });
@@ -242,6 +257,10 @@ function Pages({
 }) {
   const sync = useSyncCssthema();
   const save = useSaveCssthema();
+  const [picked, setFilter] = useState<Filter>("alle");
+  // Is de laatste fout opgelost, dan valt het filter terug op alle.
+  const filter = pages.some((p) => matches(p, picked)) ? picked : "alle";
+  const shown = pages.filter((p) => matches(p, filter));
   // Een host aan of uit: de rest van de koppeling blijft zoals bewaard.
   const toggle = (hostID: number, off: boolean) =>
     save.mutate({
@@ -259,6 +278,27 @@ function Pages({
   }
   return (
     <div className="overflow-x-auto">
+      <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Filter op stand">
+        {filters.map(([f, label]) => {
+          const n = pages.filter((p) => matches(p, f)).length;
+          return (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              disabled={f !== "alle" && n === 0}
+              onClick={() => setFilter(f)}
+              className={`rounded border px-2 py-0.5 text-xs disabled:opacity-40 ${
+                filter === f
+                  ? "border-sky-600 bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                  : "border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-400"
+              }`}
+            >
+              {label} ({n})
+            </button>
+          );
+        })}
+      </div>
       <table className="w-full text-left text-xs">
         <thead className="text-slate-500">
           <tr>
@@ -272,7 +312,7 @@ function Pages({
           </tr>
         </thead>
         <tbody>
-          {pages.map((p) => (
+          {shown.map((p) => (
             <tr
               key={`${p.host_id}:${p.page}`}
               className="border-t border-slate-100 align-top dark:border-slate-800"
