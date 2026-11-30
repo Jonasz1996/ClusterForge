@@ -77,6 +77,11 @@ func TestWeekReportEndpoint(t *testing.T) {
 	if sec := out.Security; sec.New != 1 || sec.High != 1 || sec.Resolved != 1 || len(sec.Top) != 1 || sec.Top[0].Title != "Telnet staat open" || sec.Top[0].Detail != "10.0.0.9 · hoog" {
 		t.Fatalf("beveiliging: %+v", sec)
 	}
+	// Backlog 47: de cluster bestond de week ervoor nog niet.
+	if cmp := out.Compare; cmp == nil || cmp.This.SecurityNew != 1 || cmp.This.SecurityResolved != 1 || cmp.Previous.SecurityNew != 0 ||
+		cmp.Previous.UptimeAvg != -1 || cmp.This.UptimeAvg <= 0 {
+		t.Fatalf("vergelijking: %+v", out.Compare)
+	}
 	if out.Capacity == nil || out.CapacityWeeks != 4 {
 		t.Fatalf("capaciteit: %+v %d", out.Capacity, out.CapacityWeeks)
 	}
@@ -111,5 +116,20 @@ func TestWeeklySummaryCapacitySecurity(t *testing.T) {
 	if !w.Problems || len(w.Lines) != 6 || w.Lines[4] != "Capaciteit: vol binnen 4 weken: i9 over 10 dagen." ||
 		w.Lines[5] != "Beveiliging: 3 nieuwe bevindingen (0 kritiek, 1 hoog), 2 opgelost; nu 7 open." {
 		t.Fatalf("%q", w.Lines)
+	}
+}
+
+func TestWeekTotalsOf(t *testing.T) {
+	r := weekReportOut{Uptime: []weekUptime{{Percent: 100}, {Percent: 98, Outages: 2, DownSeconds: 600}}}
+	r.Updates.Succeeded = 5
+	r.Updates.Failed = []weekLine{{}}
+	r.Backups.Made, r.Backups.VerifyFailed = 7, 1
+	got := weekTotalsOf(&r)
+	want := weekTotals{UptimeAvg: 99, Outages: 2, DownSeconds: 600, UpdatesOK: 5, UpdatesFailed: 1, BackupsMade: 7, VerifyFailed: 1}
+	if got != want {
+		t.Fatalf("%+v", got)
+	}
+	if weekTotalsOf(&weekReportOut{}).UptimeAvg != -1 {
+		t.Fatal("zonder clusters: -1")
 	}
 }

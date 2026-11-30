@@ -4,7 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
-import { EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import {
+  EnvBadge,
+  QueryState,
+  tableClass,
+  tdClass,
+  thClass,
+} from "@/components/inventory/bits";
 import { Badge, Button, Card, PageHeader, Select } from "@/components/ui";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
@@ -14,7 +20,13 @@ import { duration } from "@/lib/verify";
 // één week op één afdrukbare pagina. "Deze week" op de startpagina is de
 // werklijst; dit is het verslag in cijfers.
 
-type Line = { tone: string; title: string; detail?: string; href?: string; at?: string };
+type Line = {
+  tone: string;
+  title: string;
+  detail?: string;
+  href?: string;
+  at?: string;
+};
 type Uptime = {
   cluster_id: string;
   name: string;
@@ -26,7 +38,14 @@ type Uptime = {
   outages: number;
   status: string;
 };
-type Disk = { kind: "node" | "storage" | "ssd"; name: string; where?: string; percent: number; detail?: string; href?: string };
+type Disk = {
+  kind: "node" | "storage" | "ssd";
+  name: string;
+  where?: string;
+  percent: number;
+  detail?: string;
+  href?: string;
+};
 type WeekReport = {
   from: string;
   to: string;
@@ -52,16 +71,47 @@ type WeekReport = {
   };
   disks: Disk[];
   // Backlog 33: wat vol loopt en de beveiliging van de week.
-  capacity?: { kind: "node" | "storage" | "memory" | "cpu" | "pbs"; label: string; location: string; href: string; percent: number; days_left: number }[];
+  capacity?: {
+    kind: "node" | "storage" | "memory" | "cpu" | "pbs";
+    label: string;
+    location: string;
+    href: string;
+    percent: number;
+    days_left: number;
+  }[];
   capacity_weeks?: number;
-  security?: { new: number; critical: number; high: number; resolved: number; open: number; top: Line[] };
+  security?: {
+    new: number;
+    critical: number;
+    high: number;
+    resolved: number;
+    open: number;
+    top: Line[];
+  };
   weeks: string[];
+  // Backlog 47: de kerncijfers naast die van de week ervoor.
+  compare?: { this: Totals; previous: Totals };
+};
+type Totals = {
+  uptime_avg: number;
+  outages: number;
+  down_seconds: number;
+  updates_ok: number;
+  updates_failed: number;
+  backups_made: number;
+  verify_failed: number;
+  security_new: number;
+  security_resolved: number;
 };
 
-const linkClass = "text-brand-600 hover:underline dark:text-sky-300 print:text-inherit print:no-underline";
+const linkClass =
+  "text-brand-600 hover:underline dark:text-sky-300 print:text-inherit print:no-underline";
 
 function dayLabel(iso: string) {
-  return new Date(iso).toLocaleDateString("nl-BE", { day: "numeric", month: "long" });
+  return new Date(iso).toLocaleDateString("nl-BE", {
+    day: "numeric",
+    month: "long",
+  });
 }
 
 function weekLabel(monday: string) {
@@ -72,7 +122,9 @@ function weekLabel(monday: string) {
 }
 
 function gib(bytes: number) {
-  return bytes >= 1 << 40 ? `${(bytes / (1 << 40)).toFixed(1)} TiB` : `${Math.round(bytes / (1 << 30))} GiB`;
+  return bytes >= 1 << 40
+    ? `${(bytes / (1 << 40)).toFixed(1)} TiB`
+    : `${Math.round(bytes / (1 << 30))} GiB`;
 }
 
 export default function WeekReportPage() {
@@ -90,7 +142,8 @@ function WeekReportInner() {
   const week = params.get("week") ?? "";
   const q = useQuery({
     queryKey: ["week-report", week],
-    queryFn: () => call<WeekReport>("GET", `/week-report${week ? `?week=${week}` : ""}`),
+    queryFn: () =>
+      call<WeekReport>("GET", `/week-report${week ? `?week=${week}` : ""}`),
   });
   const r = q.data;
   const shown = r ? r.from.slice(0, 10) : week;
@@ -102,14 +155,25 @@ function WeekReportInner() {
           description="Hoe de week verliep: uptime per cluster, updates, back-ups, schijven, wat vol loopt en de beveiliging. Afdrukken (of bewaren als PDF via de browser) zet elk onderdeel op een eigen A4. Elke maandag om 8 uur kan er een melding met de link komen (Instellingen → Meldingen)."
           actions={
             <>
-              <Select aria-label="Week" value={shown} onChange={(e) => router.replace(`${pathname}?week=${e.target.value}`)} className="w-64">
+              <Select
+                aria-label="Week"
+                value={shown}
+                onChange={(e) =>
+                  router.replace(`${pathname}?week=${e.target.value}`)
+                }
+                className="w-64"
+              >
                 {(r?.weeks ?? []).map((w) => (
                   <option key={w} value={w}>
                     {weekLabel(w)}
                   </option>
                 ))}
               </Select>
-              <Button variant="secondary" onClick={() => window.print()} disabled={!r}>
+              <Button
+                variant="secondary"
+                onClick={() => window.print()}
+                disabled={!r}
+              >
                 Afdrukken
               </Button>
             </>
@@ -128,7 +192,8 @@ function PrintHead({ r, part }: { r: WeekReport; part: number }) {
   const to = new Date(new Date(r.to).getTime() - 1);
   return (
     <p className="mb-3 hidden text-xs text-slate-500 print:block">
-      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())} · blad {part} van 6
+      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot{" "}
+      {dayLabel(to.toISOString())} · blad {part} van 6
     </p>
   );
 }
@@ -143,9 +208,14 @@ function Report({ r }: { r: WeekReport }) {
             Week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())}
           </h2>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {r.complete ? "Volledige week." : "De week loopt nog: de cijfers gaan tot nu."} Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse back-ups en schijven zijn de stand van nu.
+            {r.complete
+              ? "Volledige week."
+              : "De week loopt nog: de cijfers gaan tot nu."}{" "}
+            Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse
+            back-ups en schijven zijn de stand van nu.
           </p>
         </header>
+        {r.compare && <CompareCard r={r} c={r.compare} />}
         <UptimeCard r={r} />
       </section>
       <div className="grid gap-6 lg:grid-cols-2 print:block">
@@ -199,16 +269,27 @@ function UptimeCard({ r }: { r: WeekReport }) {
               {r.uptime.map((u) => (
                 <tr key={u.cluster_id}>
                   <td className={tdClass}>
-                    <Link href={`/clusters/detail?id=${u.cluster_id}`} className={linkClass}>
+                    <Link
+                      href={`/clusters/detail?id=${u.cluster_id}`}
+                      className={linkClass}
+                    >
                       {u.name}
                     </Link>{" "}
                     <EnvBadge env={u.env} />
                   </td>
                   <td className={tdClass}>
-                    <Badge tone={pctTone(u.percent)}>{u.percent >= 99.995 ? "100" : u.percent.toFixed(2)} %</Badge>
+                    <Badge tone={pctTone(u.percent)}>
+                      {u.percent >= 99.995 ? "100" : u.percent.toFixed(2)} %
+                    </Badge>
                   </td>
-                  <td className={tdClass}>{u.down_seconds > 0 ? duration(u.down_seconds) : "–"}</td>
-                  <td className={tdClass}>{u.degraded_seconds > 0 ? duration(u.degraded_seconds) : "–"}</td>
+                  <td className={tdClass}>
+                    {u.down_seconds > 0 ? duration(u.down_seconds) : "–"}
+                  </td>
+                  <td className={tdClass}>
+                    {u.degraded_seconds > 0
+                      ? duration(u.degraded_seconds)
+                      : "–"}
+                  </td>
                   <td className={tdClass}>{u.outages || "–"}</td>
                 </tr>
               ))}
@@ -216,7 +297,10 @@ function UptimeCard({ r }: { r: WeekReport }) {
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-slate-500">Uptime is de tijd dat het cluster niet plat lag, volgens de statusberekening van ClusterForge. Verminderd telt niet als plat.</p>
+      <p className="mt-2 text-xs text-slate-500">
+        Uptime is de tijd dat het cluster niet plat lag, volgens de
+        statusberekening van ClusterForge. Verminderd telt niet als plat.
+      </p>
     </Card>
   );
 }
@@ -227,7 +311,9 @@ function Lines({ items }: { items: Line[] }) {
     <ul className="mt-3 space-y-1 text-sm">
       {items.map((l, i) => (
         <li key={i}>
-          <Badge tone={l.tone === "red" ? "red" : "amber"}>{l.tone === "red" ? "fout" : "let op"}</Badge>{" "}
+          <Badge tone={l.tone === "red" ? "red" : "amber"}>
+            {l.tone === "red" ? "fout" : "let op"}
+          </Badge>{" "}
           {l.href ? (
             <Link href={l.href} className={linkClass}>
               {l.title}
@@ -235,15 +321,30 @@ function Lines({ items }: { items: Line[] }) {
           ) : (
             l.title
           )}
-          {l.detail && <span className="block text-xs text-slate-500">{l.detail}</span>}
+          {l.detail && (
+            <span className="block text-xs text-slate-500">{l.detail}</span>
+          )}
         </li>
       ))}
     </ul>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string | number; tone?: "green" | "amber" | "red" }) {
-  const color = tone === "red" ? "text-red-700 dark:text-red-300" : tone === "amber" ? "text-amber-700 dark:text-amber-300" : "";
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string | number;
+  tone?: "green" | "amber" | "red";
+}) {
+  const color =
+    tone === "red"
+      ? "text-red-700 dark:text-red-300"
+      : tone === "amber"
+        ? "text-amber-700 dark:text-amber-300"
+        : "";
   return (
     <div>
       <p className="text-xs text-slate-500">{label}</p>
@@ -258,11 +359,21 @@ function UpdatesCard({ r }: { r: WeekReport }) {
     <Card title="Updates">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Gelukt" value={u.succeeded} />
-        <Stat label="Mislukt" value={u.failed.length} tone={u.failed.length > 0 ? "red" : undefined} />
+        <Stat
+          label="Mislukt"
+          value={u.failed.length}
+          tone={u.failed.length > 0 ? "red" : undefined}
+        />
         <Stat label="Nog klaar (nodes)" value={u.pending_nodes} />
-        <Stat label="Beveiliging" value={u.pending_security} tone={u.pending_security > 0 ? "amber" : undefined} />
+        <Stat
+          label="Beveiliging"
+          value={u.pending_security}
+          tone={u.pending_security > 0 ? "amber" : undefined}
+        />
       </div>
-      {u.reboot.length > 0 && <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>}
+      {u.reboot.length > 0 && (
+        <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>
+      )}
       <Lines items={u.failed} />
       <p className="mt-3 text-xs print:hidden">
         <Link href="/updates" className={linkClass}>
@@ -281,7 +392,11 @@ function BackupsCard({ r }: { r: WeekReport }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Gemaakt" value={b.made} />
         <Stat label="Grootte" value={gib(b.made_bytes)} />
-        <Stat label="Controles geslaagd" value={verified ? `${b.verify_pass} van ${verified}` : "geen"} tone={b.verify_failed > 0 ? "red" : undefined} />
+        <Stat
+          label="Controles geslaagd"
+          value={verified ? `${b.verify_pass} van ${verified}` : "geen"}
+          tone={b.verify_failed > 0 ? "red" : undefined}
+        />
         <Stat label="VM's met verse back-up" value={b.fresh} />
       </div>
       <Lines items={b.problems} />
@@ -294,13 +409,20 @@ function BackupsCard({ r }: { r: WeekReport }) {
   );
 }
 
-const diskKinds: Record<Disk["kind"], string> = { node: "Node", storage: "Proxmox-opslag", ssd: "SSD-slijtage" };
+const diskKinds: Record<Disk["kind"], string> = {
+  node: "Node",
+  storage: "Proxmox-opslag",
+  ssd: "SSD-slijtage",
+};
 
 function DisksCard({ r }: { r: WeekReport }) {
   return (
     <Card title="Schijven">
       {r.disks.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen schijf boven 75 % en geen SSD met veel slijtage of een SMART-fout.</p>
+        <p className="text-sm text-slate-500">
+          Geen schijf boven 75 % en geen SSD met veel slijtage of een
+          SMART-fout.
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
@@ -328,9 +450,21 @@ function DisksCard({ r }: { r: WeekReport }) {
                   </td>
                   <td className={tdClass}>{d.where}</td>
                   <td className={tdClass}>
-                    <Badge tone={d.percent >= 90 ? "red" : d.percent >= 80 ? "amber" : "slate"}>{Math.round(d.percent)} %</Badge>
+                    <Badge
+                      tone={
+                        d.percent >= 90
+                          ? "red"
+                          : d.percent >= 80
+                            ? "amber"
+                            : "slate"
+                      }
+                    >
+                      {Math.round(d.percent)} %
+                    </Badge>
                   </td>
-                  <td className={`${tdClass} text-xs text-slate-500`}>{d.detail}</td>
+                  <td className={`${tdClass} text-xs text-slate-500`}>
+                    {d.detail}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -341,7 +475,13 @@ function DisksCard({ r }: { r: WeekReport }) {
   );
 }
 
-const capKinds: Record<string, string> = { node: "Bestandssysteem", storage: "Proxmox-opslag", memory: "Geheugen", cpu: "CPU", pbs: "PBS-datastore" };
+const capKinds: Record<string, string> = {
+  node: "Bestandssysteem",
+  storage: "Proxmox-opslag",
+  memory: "Geheugen",
+  cpu: "CPU",
+  pbs: "PBS-datastore",
+};
 
 function CapacityCard({ r }: { r: WeekReport }) {
   const items = r.capacity ?? [];
@@ -350,12 +490,15 @@ function CapacityCard({ r }: { r: WeekReport }) {
     <Card title="Capaciteit">
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">
-          Volgens de trend zit niets binnen {weeks} {weeks === 1 ? "week" : "weken"} vol (schijven en geheugen van de Proxmox-hosts).
+          Volgens de trend zit niets binnen {weeks}{" "}
+          {weeks === 1 ? "week" : "weken"} vol (schijven en geheugen van de
+          Proxmox-hosts).
         </p>
       ) : (
         <div className="overflow-x-auto">
           <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-            Volgens de trend vol binnen {weeks} {weeks === 1 ? "week" : "weken"} (stand van nu).
+            Volgens de trend vol binnen {weeks} {weeks === 1 ? "week" : "weken"}{" "}
+            (stand van nu).
           </p>
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
@@ -372,14 +515,19 @@ function CapacityCard({ r }: { r: WeekReport }) {
                 <tr key={i}>
                   <td className={tdClass}>{capKinds[c.kind] ?? c.kind}</td>
                   <td className={tdClass}>
-                    <Link href={c.href || "/onderhoud/capaciteit"} className={linkClass}>
+                    <Link
+                      href={c.href || "/onderhoud/capaciteit"}
+                      className={linkClass}
+                    >
                       {c.label}
                     </Link>
                   </td>
                   <td className={tdClass}>{c.location}</td>
                   <td className={tdClass}>{Math.round(c.percent)} %</td>
                   <td className={tdClass}>
-                    <Badge tone={c.days_left <= 7 ? "red" : "amber"}>{Math.max(0, Math.round(c.days_left))} dagen</Badge>
+                    <Badge tone={c.days_left <= 7 ? "red" : "amber"}>
+                      {Math.max(0, Math.round(c.days_left))} dagen
+                    </Badge>
                   </td>
                 </tr>
               ))}
@@ -397,13 +545,38 @@ function CapacityCard({ r }: { r: WeekReport }) {
 }
 
 function SecurityCard({ r }: { r: WeekReport }) {
-  const sec = r.security ?? { new: 0, critical: 0, high: 0, resolved: 0, open: 0, top: [] };
+  const sec = r.security ?? {
+    new: 0,
+    critical: 0,
+    high: 0,
+    resolved: 0,
+    open: 0,
+    top: [],
+  };
   return (
     <Card title="Beveiliging">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Nieuwe bevindingen" value={sec.new} tone={sec.critical + sec.high > 0 ? "red" : sec.new > 0 ? "amber" : undefined} />
-        <Stat label="Kritiek of hoog" value={sec.critical + sec.high} tone={sec.critical + sec.high > 0 ? "red" : undefined} />
-        <Stat label="Opgelost" value={sec.resolved} tone={sec.resolved > 0 ? "green" : undefined} />
+        <Stat
+          label="Nieuwe bevindingen"
+          value={sec.new}
+          tone={
+            sec.critical + sec.high > 0
+              ? "red"
+              : sec.new > 0
+                ? "amber"
+                : undefined
+          }
+        />
+        <Stat
+          label="Kritiek of hoog"
+          value={sec.critical + sec.high}
+          tone={sec.critical + sec.high > 0 ? "red" : undefined}
+        />
+        <Stat
+          label="Opgelost"
+          value={sec.resolved}
+          tone={sec.resolved > 0 ? "green" : undefined}
+        />
         <Stat label="Nu open" value={sec.open} />
       </div>
       <Lines items={sec.top} />
@@ -412,6 +585,96 @@ function SecurityCard({ r }: { r: WeekReport }) {
           Naar Kwetsbaarheden
         </Link>
       </p>
+    </Card>
+  );
+}
+
+// CompareCard zet de kerncijfers naast die van de week ervoor (backlog 47).
+// better zegt of meer beter is; zo kleurt het verschil groen of rood.
+function CompareCard({
+  r,
+  c,
+}: {
+  r: WeekReport;
+  c: { this: Totals; previous: Totals };
+}) {
+  const rows: {
+    label: string;
+    key: keyof Totals;
+    better: "up" | "down";
+    fmt?: (v: number) => string;
+  }[] = [
+    {
+      label: "Gemiddelde uptime",
+      key: "uptime_avg",
+      better: "up",
+      fmt: (v) => (v < 0 ? "–" : `${v.toFixed(2).replace(".", ",")} %`),
+    },
+    { label: "Keren plat", key: "outages", better: "down" },
+    {
+      label: "Tijd plat",
+      key: "down_seconds",
+      better: "down",
+      fmt: (v) => (v === 0 ? "0" : duration(v)),
+    },
+    { label: "Updates gelukt", key: "updates_ok", better: "up" },
+    { label: "Updates mislukt", key: "updates_failed", better: "down" },
+    { label: "Back-ups gemaakt", key: "backups_made", better: "up" },
+    { label: "Controles mislukt", key: "verify_failed", better: "down" },
+    { label: "Nieuwe bevindingen", key: "security_new", better: "down" },
+    { label: "Opgeloste bevindingen", key: "security_resolved", better: "up" },
+  ];
+  return (
+    <Card title="Vergeleken met de week ervoor">
+      {!r.complete && (
+        <p className="mb-2 text-xs text-slate-500">
+          De week loopt nog: een halve week naast een volle, dus tellingen
+          liggen vanzelf lager.
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table className={tableClass}>
+          <thead className="border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th className={thClass} />
+              <th className={thClass}>Deze week</th>
+              <th className={thClass}>Week ervoor</th>
+              <th className={thClass}>Verschil</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {rows.map((row) => {
+              const a = c.this[row.key];
+              const b = c.previous[row.key];
+              const fmt = row.fmt ?? String;
+              const known = a >= 0 && b >= 0;
+              const diff = a - b;
+              const good = row.better === "up" ? diff > 0 : diff < 0;
+              return (
+                <tr key={row.key}>
+                  <td className={tdClass}>{row.label}</td>
+                  <td className={tdClass}>{fmt(a)}</td>
+                  <td className={tdClass}>{fmt(b)}</td>
+                  <td className={tdClass}>
+                    {!known || Math.abs(diff) < 1e-9 ? (
+                      <span className="text-slate-400">gelijk</span>
+                    ) : (
+                      <Badge tone={good ? "green" : "red"}>
+                        {diff > 0 ? "+" : "−"}
+                        {row.key === "uptime_avg"
+                          ? `${Math.abs(diff).toFixed(2).replace(".", ",")} %-punt`
+                          : row.key === "down_seconds"
+                            ? duration(Math.abs(diff))
+                            : Math.abs(diff)}
+                      </Badge>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
