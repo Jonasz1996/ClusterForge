@@ -16770,6 +16770,8 @@ export interface components {
             failures: boolean;
             /** @description Elke ochtend om 9 uur: certificaten die binnen een week verlopen */
             certificates: boolean;
+            /** @description Elke ochtend om 8 uur een dagoverzicht: wat plat ligt, uitval en mislukte taken van de voorbije 24 uur, de eerste regels van Wat moet ik doen. Standaard uit. */
+            daily?: boolean;
             /** @description Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan. */
             service_down?: boolean;
             /** @description Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab. */

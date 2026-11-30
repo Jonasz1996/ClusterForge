@@ -377,6 +377,10 @@ func New(d Deps) *Server {
 	}
 	s.assistant.Tools = slices.Concat(s.assistantTools(), s.kubeTools(), s.databaseTools(), s.cronTools(), s.healTools())
 	s.lessons = kubelessons.New(s.kube, s.q)
+	// Backlog 19: het dagoverzicht van de meldingen leest Wat moet ik doen.
+	if d.Notify != nil {
+		d.Notify.SetDaily(s.dailyDigest)
+	}
 	return s
 }
 

@@ -12989,6 +12989,9 @@ type NotifyRules struct {
 	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
 	Certificates bool `json:"certificates"`
 
+	// Daily Elke ochtend om 8 uur een dagoverzicht: wat plat ligt, uitval en mislukte taken van de voorbije 24 uur, de eerste regels van Wat moet ik doen. Standaard uit.
+	Daily *bool `json:"daily,omitempty"`
+
 	// Failures Mislukte taken en acties
 	Failures bool `json:"failures"`
 
