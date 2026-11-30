@@ -82,6 +82,16 @@ pad niet heeft (http 4xx) of terugstuurt naar de startpagina geeft
 `overgeslagen`, geen fout. Een pad uit de lijst halen ruimt de rijen op bij de
 volgende ronde. De stand staat per host en pagina (migratie 00186).
 
+## Startpad, filter en Opnieuw
+
+- **Startpad per host**: een app die niet op `/` staat (Plex op `/web`) krijgt
+  een eigen startpad, als `plex.jbogaert.be=/web` (kolom `start_paths`,
+  migratie 00189). In cssthema blijft het de pagina `start`.
+- **Statusfilter**: boven de tabel Alle, Fout, Overgeslagen en Uit, met tellers.
+- **Opnieuw** haalt alleen die ene pagina op (`POST /publish/cssthema/sync`
+  met `host_ids` en `page`); **Nu ophalen** toont daarna hoeveel pagina's
+  verstuurd, ongewijzigd, overgeslagen of fout zijn (`round` in het antwoord).
+
 ## Aandacht nodig
 
 Geeft een pagina een dag lang `fout` (kolom `failing_since`, migratie 00187),
@@ -89,6 +99,10 @@ dan staat in Aandacht nodig "N pagina's geraken al een dag niet in cssthema"
 met de hosts. Weigert cssthema de key (http 401/403), dan is de melding rood:
 dan komt niets meer door tot er een nieuwe key is. De link opent Publicatie
 met het cssthema-venster open (`/publicatie?cssthema=1`).
+
+Begint een pagina te falen, dan staat in de activiteit (en de tijdlijn van
+What Broke) één event `publish.cssthema_failed`; lukt ze weer, dan
+`publish.cssthema_recovered`.
 
 ## Problemen oplossen
 
@@ -116,3 +130,13 @@ Uitleg vanuit cssthema: `docs/ops/clusterforge-snapshots.md` in de cssthema-repo
   uitleg.
 - Protocol 58; migratie 00185. Een oudere agent wordt overgeslagen tot hij
   bijgewerkt is.
+
+## Geschiedenis
+
+| Ronde | Wat | PR's |
+| --- | --- | --- |
+| 1 (30/11) | Agent haalt de pagina op (protocol 58), verbinding testen, lege SPA herkennen, opruimen, 4 tegelijk, extra pagina's, Aandacht nodig, contracttest, troubleshooting | #191, #219, #222, #224, #226, #228 |
+| 2 (30/11) | Fout na 30 min opnieuw en 429, link naar cssthema, key_hint, host uitzetten, Mermaid-schema | #229, #230, #231, #233, #235 |
+| 3 (30/11) | Resultaat van Nu ophalen, statusfilter, events bij falen en herstel, Opnieuw per pagina, startpad per host | #315, #318, #319, #322, #323 |
+
+De cssthema-kant staat in de CHANGELOG van Jonasz1996/cssthema (Unreleased).
