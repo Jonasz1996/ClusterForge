@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 70 | /api/v1/health ook met VictoriaMetrics (degraded als het weg is) | feature | M | De healthcheck van Docker/Keepalived ziet nu alleen de database |
 | 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | feature | M | Bestaat al voor importsleutels, nog niet voor cfa_-tokens |
 | 72 | /metrics: status per node (clusterforge_node_up{node}) | feature | M | Per node alarmeren in VictoriaMetrics |
 | 73 | Weekrapport: hoeveel regels weggezet en hoeveel herinneringen | feature | L | Zien of er dingen blijven liggen |
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 67 | Histogram per API-route in /metrics | #297 |
 | 68 | Test op uitleg per attentie-id; AI-verslag en Prod-regel kregen er een | #298 |
 | 69 | Rem per cfi_-sleutel (30 meteen, daarna 1/s) | #299 |
+| 70 | /health zegt of VictoriaMetrics antwoordt (degraded, blijft 200) | PR_NR |

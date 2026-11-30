@@ -17,10 +17,25 @@ import (
 func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	h := gen.Health{Status: gen.HealthStatusOk, Version: s.version, Database: gen.HealthDatabaseOk}
+	h := gen.Health{Status: gen.HealthStatusOk, Version: s.version, Database: gen.HealthDatabaseOk, Metrics: gen.HealthMetricsOff}
+	// Backlog 70: VictoriaMetrics tegelijk met de database, zodat een
+	// trage VictoriaMetrics het antwoord niet langer dan 2 s ophoudt.
+	vm := make(chan error, 1)
+	if s.metrics != nil && s.metrics.Enabled() {
+		go func() { vm <- s.metrics.Ping(ctx) }()
+	} else {
+		close(vm)
+	}
 	status := http.StatusOK
 	if err := s.pool.Ping(ctx); err != nil {
 		h.Status, h.Database, status = gen.HealthStatusDegraded, gen.HealthDatabaseUnreachable, http.StatusServiceUnavailable
+	}
+	if err, ok := <-vm; ok {
+		h.Metrics = gen.HealthMetricsOk
+		if err != nil {
+			// Zonder metrics werkt ClusterForge verder: degraded, maar 200.
+			h.Status, h.Metrics = gen.HealthStatusDegraded, gen.HealthMetricsUnreachable
+		}
 	}
 	writeJSON(w, status, h)
 }

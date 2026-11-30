@@ -2367,6 +2367,27 @@ func (e HealthDatabase) Valid() bool {
 	}
 }
 
+// Defines values for HealthMetrics.
+const (
+	HealthMetricsOff         HealthMetrics = "off"
+	HealthMetricsOk          HealthMetrics = "ok"
+	HealthMetricsUnreachable HealthMetrics = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the HealthMetrics enum.
+func (e HealthMetrics) Valid() bool {
+	switch e {
+	case HealthMetricsOff:
+		return true
+	case HealthMetricsOk:
+		return true
+	case HealthMetricsUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusDegraded HealthStatus = "degraded"
@@ -10902,12 +10923,18 @@ type HealRunInput struct {
 // Health defines model for Health.
 type Health struct {
 	Database HealthDatabase `json:"database"`
-	Status   HealthStatus   `json:"status"`
-	Version  string         `json:"version"`
+
+	// Metrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+	Metrics HealthMetrics `json:"metrics"`
+	Status  HealthStatus  `json:"status"`
+	Version string        `json:"version"`
 }
 
 // HealthDatabase defines model for Health.Database.
 type HealthDatabase string
+
+// HealthMetrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+type HealthMetrics string
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string

@@ -525,6 +525,21 @@ func TestHealth(t *testing.T) {
 	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["database"] != "ok" {
 		t.Fatalf("health: status %d, body %v", s, h)
 	}
+	// Backlog 70: VictoriaMetrics staat in het antwoord; onbereikbaar is
+	// degraded maar blijft 200.
+	vm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"scalar","result":[]}}`))
+	}))
+	old := e.api.metrics
+	defer func() { e.api.metrics = old }()
+	e.api.metrics = metrics.NewClient(vm.URL)
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["metrics"] != "ok" || h["status"] != "ok" {
+		t.Fatalf("met VictoriaMetrics: %d %v", s, h)
+	}
+	vm.Close()
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["metrics"] != "unreachable" || h["status"] != "degraded" {
+		t.Fatalf("VictoriaMetrics weg: %d %v", s, h)
+	}
 }
 
 func TestLoginLogoutFlow(t *testing.T) {
