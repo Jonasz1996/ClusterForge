@@ -226,7 +226,7 @@ func TestAnalyzerHostOffline(t *testing.T) {
 	a, _ := w.analysis(id)
 	top := a.Causes[0]
 	if top.Level != LevelLikely || top.Summary != "Host pve1 van Proxmox lab is offline" || top.Link != "/proxmox" ||
-		!slices.Contains(top.Reasons, "De Proxmox-host ging offline voordat 3 VM's erop down gingen: solo, web-01 en web-02.") {
+		!slices.Contains(top.Reasons, "De Proxmox-host ging offline voordat 3 VM's of containers erop down gingen: solo, web-01 en web-02.") {
 		t.Fatalf("oorzaak = %+v", top)
 	}
 	// pve2 draait niets van het incident.

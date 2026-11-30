@@ -37,6 +37,7 @@ func TestNode(t *testing.T) {
 		{"VM uit zonder agent", NodeInput{VMStatus: "stopped"}, Result{Down, "VM staat uit in Proxmox"}},
 		{"VM draait zonder agent", NodeInput{VMStatus: "running"}, Result{Unknown, "geen agent"}},
 		{"VM uit en geen heartbeat", with(func(in *NodeInput) { in.HeartbeatAge, in.VMStatus = 2*time.Minute, "stopped" }), Result{Down, "VM staat uit in Proxmox"}},
+		{"container uit", NodeInput{VMStatus: "stopped", VMType: "lxc"}, Result{Down, "Container staat uit in Proxmox"}},
 		{"VM gepauzeerd", with(func(in *NodeInput) { in.HeartbeatAge, in.VMStatus = 2*time.Minute, "paused" }), Result{Down, "VM is gepauzeerd in Proxmox"}},
 		// Een verse heartbeat wint van een verouderde sync.
 		{"VM uit maar heartbeat vers", with(func(in *NodeInput) { in.VMStatus = "stopped" }), Result{Healthy, ""}},

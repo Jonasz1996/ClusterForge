@@ -159,7 +159,7 @@ func (e *Evaluator) evaluate(ctx context.Context, now time.Time) error {
 			}
 			in := NodeInput{
 				HasAgent: n.HasAgent, HeartbeatAge: age, DiskUsedRatio: n.DiskUsedRatio, DiskUsedMount: n.DiskUsedMount,
-				VMStatus: n.VmStatus,
+				VMStatus: n.VmStatus, VMType: n.VmType,
 			}
 			_ = json.Unmarshal(n.Services, &in.Services)
 			_ = json.Unmarshal(n.EnabledServices, &in.EnabledServices)
