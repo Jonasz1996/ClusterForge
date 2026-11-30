@@ -772,3 +772,61 @@ export function useSetOwner() {
     onSuccess: done,
   });
 }
+
+// Pagina's van de apps naar cssthema (30/11): de agent haalt de pagina van
+// de app op zijn node op, ClusterForge levert hem aan cssthema.
+export type CssthemaSettings = {
+  enabled: boolean;
+  url: string;
+  has_key: boolean;
+  skip: string[];
+  updated_at?: string;
+};
+
+export type CssthemaPage = {
+  host_id: number;
+  domain: string;
+  node: string;
+  app: string;
+  version: string;
+  path: string;
+  status: "verstuurd" | "ongewijzigd" | "overgeslagen" | "fout" | string;
+  detail: string;
+  snapshot_id?: string;
+  checked_at?: string;
+  sent_at?: string;
+};
+
+export type CssthemaView = {
+  settings: CssthemaSettings;
+  pages: CssthemaPage[];
+  waiting: number;
+};
+
+export type CssthemaInput = { enabled: boolean; url: string; api_key: string; clear_key?: boolean; skip: string[] };
+
+export function useCssthema() {
+  return useQuery({
+    queryKey: ["publish", "cssthema"],
+    queryFn: async () => unwrap(await api.GET("/publish/cssthema")) as unknown as CssthemaView,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSaveCssthema() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: CssthemaInput) =>
+      unwrap(await api.PUT("/publish/cssthema", { body: body as unknown as Body })) as unknown as CssthemaView,
+    onSuccess: done,
+  });
+}
+
+export function useSyncCssthema() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (hostIds?: number[]) =>
+      unwrap(await api.POST("/publish/cssthema/sync", { body: { host_ids: hostIds ?? [] } as unknown as Body })) as unknown as CssthemaView,
+    onSuccess: done,
+  });
+}

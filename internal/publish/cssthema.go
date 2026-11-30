@@ -1,0 +1,553 @@
+package publish
+
+// cssthema-pagina's (30/11): de agent op de node van een gepubliceerde app
+// haalt de pagina van die app op (protocol.WebOpPage, via 127.0.0.1 met de
+// publieke host, dus zonder Authentik ervoor) en ClusterForge levert hem aan
+// cssthema (POST /api/v1/agent-snapshots, met een API-key). Zo heeft
+// cssthema van elke app een actuele snapshot om het thema op te testen.
+//
+// Elke ronde van de publicatie (vijf minuten) kijkt welke hosts aan de beurt
+// zijn: nog nooit gedaan, een andere versie van de app, of zes uur geleden.
+// Is de HTML en CSS dezelfde als de vorige keer (controlesom van de agent),
+// dan stuurt ClusterForge niets, behalve één keer per dag.
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+const (
+	// cssthemaEvery: zo vaak haalt de agent een pagina op als er niets
+	// veranderde aan de app.
+	cssthemaEvery = 6 * time.Hour
+	// cssthemaResend: zo vaak stuurt ClusterForge een ongewijzigde pagina
+	// toch, zodat cssthema ziet dat de app er nog is.
+	cssthemaResend = 24 * time.Hour
+	// cssthemaPerRound is het meeste aantal pagina's per ronde.
+	cssthemaPerRound = 20
+)
+
+var cssthemaAAD = []byte("publish:cssthema")
+
+// Toestand van één host.
+const (
+	CSSSent      = "verstuurd"
+	CSSUnchanged = "ongewijzigd"
+	CSSSkipped   = "overgeslagen"
+	CSSError     = "fout"
+)
+
+// CssthemaSettings is de koppeling met cssthema.
+type CssthemaSettings struct {
+	Enabled bool   `json:"enabled"`
+	URL     string `json:"url"`
+	HasKey  bool   `json:"has_key"`
+	// Skip zijn woorden in de host: die pagina's niet.
+	Skip      []string   `json:"skip"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	keyEnc []byte
+	keyID  string
+}
+
+// CssthemaInput verandert de koppeling; een lege APIKey houdt de oude.
+type CssthemaInput struct {
+	Enabled  bool     `json:"enabled"`
+	URL      string   `json:"url"`
+	APIKey   string   `json:"api_key"`
+	ClearKey bool     `json:"clear_key"`
+	Skip     []string `json:"skip"`
+}
+
+// CssthemaPage is de stand van één host.
+type CssthemaPage struct {
+	HostID     int        `json:"host_id"`
+	Domain     string     `json:"domain"`
+	Node       string     `json:"node"`
+	App        string     `json:"app"`
+	Version    string     `json:"version"`
+	Path       string     `json:"path"`
+	Status     string     `json:"status"`
+	Detail     string     `json:"detail"`
+	SnapshotID string     `json:"snapshot_id,omitempty"`
+	CheckedAt  *time.Time `json:"checked_at,omitempty"`
+	SentAt     *time.Time `json:"sent_at,omitempty"`
+	sha        string
+}
+
+// CssthemaView is wat de webinterface toont.
+type CssthemaView struct {
+	Settings CssthemaSettings `json:"settings"`
+	Pages    []CssthemaPage   `json:"pages"`
+	// Waiting zijn hosts met een dienst op een node die nog niet gedaan zijn.
+	Waiting int `json:"waiting"`
+}
+
+// cssTarget is een host met de dienst erachter.
+type cssTarget struct {
+	HostID  int
+	Domain  string
+	NodeID  uuid.UUID
+	Node    string
+	Port    int
+	HTTPS   bool
+	App     string
+	Version string
+}
+
+var cssthemaURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`)
+
+// CssthemaSettings leest de koppeling.
+func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error) {
+	st := CssthemaSettings{Skip: []string{}}
+	var at time.Time
+	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, updated_at FROM publish_cssthema`).
+		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &at)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return st, nil
+	case err != nil:
+		return st, err
+	}
+	st.UpdatedAt = &at
+	st.HasKey = len(st.keyEnc) > 0
+	if st.Skip == nil {
+		st.Skip = []string{}
+	}
+	return st, nil
+}
+
+// SaveCssthema bewaart de koppeling.
+func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in CssthemaInput) (CssthemaSettings, error) {
+	in.URL = strings.TrimRight(strings.TrimSpace(in.URL), "/")
+	in.URL = strings.TrimSuffix(in.URL, "/api/v1")
+	if in.URL != "" && !cssthemaURLRe.MatchString(in.URL) {
+		return CssthemaSettings{}, invalid("%q is geen adres van cssthema (zoals http://192.168.114.154)", in.URL)
+	}
+	if in.Enabled && in.URL == "" {
+		return CssthemaSettings{}, invalid("vul het adres van cssthema in")
+	}
+	key := strings.TrimSpace(in.APIKey)
+	if key != "" && (!strings.HasPrefix(key, "ct_") || len(key) > 200 || strings.ContainsAny(key, " \r\n")) {
+		return CssthemaSettings{}, invalid("de API-key van cssthema begint met ct_ (Beheer → API-keys in cssthema)")
+	}
+	skip := []string{}
+	for _, w := range in.Skip {
+		if w = strings.ToLower(strings.TrimSpace(w)); w != "" && !slices.Contains(skip, w) && len(skip) < 100 {
+			skip = append(skip, w)
+		}
+	}
+	old, err := s.CssthemaSettings(ctx)
+	if err != nil {
+		return CssthemaSettings{}, err
+	}
+	enc, keyID := old.keyEnc, old.keyID
+	switch {
+	case key != "":
+		if s.Box == nil {
+			return CssthemaSettings{}, invalid("geen masterkey: ClusterForge kan de API-key niet versleuteld bewaren")
+		}
+		enc, keyID = s.Box.Seal([]byte(key), cssthemaAAD), s.Box.KeyID
+	case in.ClearKey:
+		enc, keyID = nil, ""
+	}
+	if in.Enabled && len(enc) == 0 {
+		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, updated_at)
+		VALUES (true, $1, $2, $3, $4, $5, now())
+		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, updated_at = now()`,
+		in.Enabled, in.URL, enc, keyID, skip); err != nil {
+		return CssthemaSettings{}, err
+	}
+	s.event(ctx, actor, "publish.cssthema_saved", map[string]any{"enabled": in.Enabled, "url": in.URL, "key_changed": key != "" || in.ClearKey})
+	if in.Enabled {
+		s.Kick()
+	}
+	return s.CssthemaSettings(ctx)
+}
+
+func (s *Service) cssthemaKey(st CssthemaSettings) (string, error) {
+	if len(st.keyEnc) == 0 {
+		return "", errors.New("geen API-key")
+	}
+	if s.Box == nil {
+		return "", errors.New("geen masterkey")
+	}
+	b, err := s.Box.Open(st.keyEnc, cssthemaAAD, st.keyID)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// CssthemaOverview geeft de koppeling en de stand per host.
+func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
+	st, err := s.CssthemaSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pages, err := s.cssthemaPages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}}
+	for _, p := range pages {
+		v.Pages = append(v.Pages, p)
+	}
+	slices.SortFunc(v.Pages, func(a, b CssthemaPage) int { return strings.Compare(a.Domain, b.Domain) })
+	if ov, err := s.Overview(ctx); err == nil {
+		nodes, _ := s.nodes(ctx)
+		for _, t := range cssTargets(ov, nodes, st.Skip, nil) {
+			if _, ok := pages[t.HostID]; !ok {
+				v.Waiting++
+			}
+		}
+	}
+	return v, nil
+}
+
+func (s *Service) cssthemaPages(ctx context.Context) (map[int]CssthemaPage, error) {
+	rows, err := s.pool.Query(ctx, `SELECT host_id, domain, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at
+		FROM publish_cssthema_pages`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int]CssthemaPage{}
+	for rows.Next() {
+		var p CssthemaPage
+		if err := rows.Scan(&p.HostID, &p.Domain, &p.Node, &p.App, &p.Version, &p.Path, &p.Status, &p.Detail, &p.SnapshotID, &p.sha,
+			&p.CheckedAt, &p.SentAt); err != nil {
+			return nil, err
+		}
+		out[p.HostID] = p
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) saveCssthemaPage(ctx context.Context, t cssTarget, p CssthemaPage, sent bool) {
+	var nodeID *uuid.UUID
+	if t.NodeID != uuid.Nil {
+		nodeID = &t.NodeID
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema_pages
+		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END)
+		ON CONFLICT (host_id) DO UPDATE SET domain = $2, node_id = $3, node = $4, app = $5, version = $6, path = $7, status = $8,
+			detail = $9, snapshot_id = CASE WHEN $10 = '' THEN publish_cssthema_pages.snapshot_id ELSE $10 END,
+			sha256 = CASE WHEN $11 = '' THEN publish_cssthema_pages.sha256 ELSE $11 END, checked_at = now(),
+			sent_at = CASE WHEN $12 THEN now() ELSE publish_cssthema_pages.sent_at END`,
+		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent); err != nil {
+		s.log.Warn("cssthema: stand bewaren", "host", t.Domain, "err", err)
+	}
+}
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// cssTargets zijn de hosts met een webdienst op een node die een pagina
+// kan ophalen. only beperkt tot die host-id's.
+func cssTargets(ov *Overview, nodes []nodeRow, skip []string, only []int) []cssTarget {
+	byKey := map[string]ServiceRow{}
+	for _, r := range ov.Services {
+		byKey[r.Key] = r
+	}
+	byID := map[uuid.UUID]nodeRow{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	var out []cssTarget
+	for _, h := range ov.Hosts {
+		if !h.Enabled || h.ServiceKey == "" || len(h.Domains) == 0 || (len(only) > 0 && !slices.Contains(only, h.ID)) {
+			continue
+		}
+		domain := strings.ToLower(h.Domains[0])
+		if strings.HasPrefix(domain, "*.") || !protocol.ValidDomain(domain) || slices.ContainsFunc(skip, func(w string) bool { return strings.Contains(domain, w) }) {
+			continue
+		}
+		r, ok := byKey[h.ServiceKey]
+		if !ok || !r.Web || r.Port < 1 {
+			continue
+		}
+		var pick *nodeRow
+		for _, ns := range r.Nodes {
+			if n, ok := byID[ns.ID]; ok && n.Ready() == "" && n.Protocol >= protocol.PageSince {
+				pick = &n
+				break
+			}
+		}
+		if pick == nil {
+			continue
+		}
+		app, version := appOf(r)
+		out = append(out, cssTarget{HostID: h.ID, Domain: domain, NodeID: pick.ID, Node: pick.Hostname, Port: r.Port,
+			HTTPS: r.Kind == protocol.WebKindHTTPS, App: app, Version: version})
+	}
+	return out
+}
+
+// appOf haalt app en versie uit het image (jc21/nginx-proxy-manager:2.12.3)
+// of de naam van de dienst.
+func appOf(r ServiceRow) (string, string) {
+	if img := r.Image; img != "" {
+		if i := strings.Index(img, "@"); i >= 0 {
+			img = img[:i]
+		}
+		name, tag := img, ""
+		if i := strings.LastIndex(img, ":"); i > strings.LastIndex(img, "/") {
+			name, tag = img[:i], img[i+1:]
+		}
+		if i := strings.LastIndex(name, "/"); i >= 0 {
+			name = name[i+1:]
+		}
+		return clip(name, 120), clip(tag, 120)
+	}
+	for _, n := range []string{r.Unit, r.Name, r.Title} {
+		if n = strings.TrimSuffix(strings.TrimPrefix(n, "cf-"), ".service"); n != "" {
+			return clip(n, 120), ""
+		}
+	}
+	return "", ""
+}
+
+// nodeVersions leest de versie van de template-app per node (facts).
+func (s *Service) nodeVersions(ctx context.Context) map[uuid.UUID]protocol.AppStatus {
+	out := map[uuid.UUID]protocol.AppStatus{}
+	rows, err := s.pool.Query(ctx, `SELECT node_id, coalesce(facts->'apps', '[]'::jsonb) FROM node_facts`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var b []byte
+		if rows.Scan(&id, &b) != nil {
+			continue
+		}
+		var apps []protocol.AppStatus
+		if json.Unmarshal(b, &apps) == nil && len(apps) > 0 {
+			out[id] = apps[0]
+		}
+	}
+	return out
+}
+
+// due zegt of een host deze ronde aan de beurt is.
+func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
+	switch {
+	case !ok || p.CheckedAt == nil:
+		return true
+	case p.Version != t.Version || p.Node != t.Node:
+		return true
+	default:
+		return now.Sub(*p.CheckedAt) >= cssthemaEvery
+	}
+}
+
+// SyncCssthema haalt de pagina's op die aan de beurt zijn (force: alle, of
+// alleen only) en levert ze aan cssthema.
+func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int, error) {
+	st, err := s.CssthemaSettings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if !st.Enabled {
+		if force {
+			return 0, invalid("de koppeling met cssthema staat uit")
+		}
+		return 0, nil
+	}
+	key, err := s.cssthemaKey(st)
+	if err != nil {
+		return 0, invalid("de API-key van cssthema is niet te lezen (%v); plak hem opnieuw", err)
+	}
+	ov, err := s.Overview(ctx)
+	if err != nil {
+		return 0, err
+	}
+	nodes, err := s.nodes(ctx)
+	if err != nil {
+		return 0, err
+	}
+	pages, err := s.cssthemaPages(ctx)
+	if err != nil {
+		return 0, err
+	}
+	versions := s.nodeVersions(ctx)
+	now := s.Now()
+	done := 0
+	for _, t := range cssTargets(ov, nodes, st.Skip, only) {
+		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
+			// Template-app zonder image: de commit uit de facts.
+			if t.App == "" {
+				t.App = a.App
+			}
+			t.Version = clip(a.Version, 40)
+		}
+		p, ok := pages[t.HostID]
+		if !force && !cssDue(t, p, ok, now) {
+			continue
+		}
+		if done >= cssthemaPerRound && !force {
+			break
+		}
+		done++
+		s.cssthemaOne(ctx, st.URL, key, t, p, ok, force)
+	}
+	return done, nil
+}
+
+func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget, prev CssthemaPage, hadPrev, force bool) {
+	p := CssthemaPage{Path: "/"}
+	cctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	res, err := s.bus.Web(cctx, t.NodeID, protocol.WebRequest{
+		ID: uuid.NewString(), Deadline: time.Now().Add(callTimeout), Op: protocol.WebOpPage,
+		Page: &protocol.WebPage{Port: t.Port, HTTPS: t.HTTPS, Host: t.Domain, Path: "/"},
+	})
+	if err == nil && res.Error != "" {
+		err = errors.New(res.Error)
+	}
+	if res.Page != nil && res.Page.FinalPath != "" {
+		p.Path = res.Page.FinalPath
+	}
+	switch {
+	case err != nil:
+		p.Status, p.Detail = CSSError, "agent op "+t.Node+": "+err.Error()
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	case res.Page == nil:
+		p.Status, p.Detail = CSSError, "de agent gaf geen pagina"
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	case res.Page.OffHost != "":
+		p.Status, p.Detail = CSSSkipped, "de app stuurt door naar "+res.Page.OffHost+" (een login op een andere host); leg die pagina vast met vastleggen.py"
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	}
+	pg := res.Page
+	p.sha = pg.SHA256
+	note := fmt.Sprintf("%d stylesheets, %d afbeeldingen/fonts", pg.Sheets, pg.Assets)
+	if len(pg.Missing) > 0 {
+		note += fmt.Sprintf("; %d stylesheets niet mee (%s)", len(pg.Missing), strings.Join(pg.Missing[:min(3, len(pg.Missing))], ", "))
+	}
+	if !force && hadPrev && prev.sha == pg.SHA256 && (prev.Status == CSSSent || prev.Status == CSSUnchanged) &&
+		prev.SentAt != nil && s.Now().Sub(*prev.SentAt) < cssthemaResend && prev.Version == t.Version {
+		p.Status, p.Detail = CSSUnchanged, "niets veranderd sinds "+prev.SentAt.Local().Format("02/01 15:04")+"; "+note
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	}
+	out, err := pushCssthema(ctx, base, key, t, pg)
+	if err != nil {
+		p.Status, p.Detail = CSSError, "cssthema: "+err.Error()
+		p.sha = ""
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	}
+	p.SnapshotID = out.SnapshotID
+	p.Status = CSSSent
+	if out.Unchanged {
+		p.Status = CSSUnchanged
+	}
+	p.Detail = note
+	s.saveCssthemaPage(ctx, t, p, true)
+}
+
+type cssthemaResult struct {
+	SnapshotID string `json:"snapshot_id"`
+	Unchanged  bool   `json:"unchanged"`
+}
+
+// pushCssthema stuurt één pagina naar cssthema.
+func pushCssthema(ctx context.Context, base, key string, t cssTarget, pg *protocol.PageResult) (cssthemaResult, error) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	for k, v := range map[string]string{"hostname": t.Domain, "page": "start", "app": t.App, "app_version": t.Version,
+		"node": t.Node, "path": pg.FinalPath} {
+		if v != "" {
+			_ = mw.WriteField(k, v)
+		}
+	}
+	fw, err := mw.CreateFormFile("file", "index.zip")
+	if err != nil {
+		return cssthemaResult{}, err
+	}
+	if _, err := fw.Write(pg.Zip); err != nil {
+		return cssthemaResult{}, err
+	}
+	if err := mw.Close(); err != nil {
+		return cssthemaResult{}, err
+	}
+	u, err := url.Parse(base + "/api/v1/agent-snapshots")
+	if err != nil {
+		return cssthemaResult{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), &body)
+	if err != nil {
+		return cssthemaResult{}, err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "ClusterForge-cssthema/1")
+	c := &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := c.Do(req)
+	if err != nil {
+		return cssthemaResult{}, fmt.Errorf("niet bereikbaar op %s: %w", base, unwrapURLErr(err))
+	}
+	defer func() { _ = res.Body.Close() }()
+	data, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	if res.StatusCode != http.StatusOK {
+		var prob struct {
+			Title  string `json:"title"`
+			Detail string `json:"detail"`
+		}
+		_ = json.Unmarshal(data, &prob)
+		msg := strings.TrimSpace(prob.Title + ": " + prob.Detail)
+		if prob.Title == "" {
+			msg = strings.TrimSpace(string(data))
+		}
+		switch res.StatusCode {
+		case http.StatusUnauthorized:
+			msg = "de API-key is ongeldig, ingetrokken of verlopen (" + msg + ")"
+		case http.StatusForbidden:
+			msg = "geweigerd: geeft de key scope services:write en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
+		}
+		return cssthemaResult{}, fmt.Errorf("http %d: %s", res.StatusCode, clip(msg, 300))
+	}
+	var out cssthemaResult
+	if err := json.Unmarshal(data, &out); err != nil {
+		return cssthemaResult{}, fmt.Errorf("onverwacht antwoord: %w", err)
+	}
+	return out, nil
+}
+
+func unwrapURLErr(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}

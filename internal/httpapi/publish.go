@@ -245,3 +245,45 @@ func (s *Server) SetPublishHostCss(w http.ResponseWriter, r *http.Request, hostI
 	}
 	writeJSON(w, http.StatusOK, t)
 }
+
+func (s *Server) GetPublishCssthema(w http.ResponseWriter, r *http.Request) {
+	v, err := s.publish.CssthemaOverview(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+func (s *Server) SavePublishCssthema(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in publish.CssthemaInput
+	if !decode(w, r, &in) {
+		return
+	}
+	if _, err := s.publish.SaveCssthema(r.Context(), events.User(p.User.ID), in); err != nil {
+		s.publishError(w, err)
+		return
+	}
+	s.GetPublishCssthema(w, r)
+}
+
+func (s *Server) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	var in struct {
+		HostIDs []int `json:"host_ids"`
+	}
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	if _, err := s.publish.SyncCssthema(r.Context(), true, in.HostIDs); err != nil {
+		s.publishError(w, err)
+		return
+	}
+	s.GetPublishCssthema(w, r)
+}

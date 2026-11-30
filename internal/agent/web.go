@@ -90,6 +90,12 @@ func (a *Agent) web(ctx context.Context, req protocol.WebRequest) protocol.WebRe
 			return protocol.WebResponse{Error: err.Error()}
 		}
 		return protocol.WebResponse{App: res}
+	case protocol.WebOpPage:
+		res, err := a.page(ctx, *req.Page)
+		if err != nil {
+			return protocol.WebResponse{Error: err.Error(), Page: res}
+		}
+		return protocol.WebResponse{Page: res}
 	case protocol.WebOpNPMTraffic:
 		res, err := a.npmTraffic(ctx)
 		if err != nil {

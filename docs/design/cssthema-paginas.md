@@ -1,0 +1,54 @@
+# Pagina's van de apps naar cssthema
+
+Gevraagd op 2026-11-30. cssthema (github.com/Jonasz1996/cssthema) maakt de
+CSS-thema's voor alle apps achter Nginx Proxy Manager en test ze in een
+editor op een snapshot van de echte pagina. Tot nu kwam die snapshot van
+`vastleggen.py` op Jonas' pc of van een handmatige upload. ClusterForge weet
+welke app op welke node en poort draait; zijn agent haalt de pagina op en
+ClusterForge levert hem aan cssthema, en houdt hem bij na elke update.
+
+## Werking
+
+1. Elke ronde van de publicatie (vijf minuten) bepaalt de server de hosts
+   die aan de beurt zijn: een actieve proxy host met een dienst op een node
+   (zoals op Publicatie), een agent met protocol 58 of hoger, en nog nooit
+   gedaan, een andere versie van de app of een andere node, of zes uur na de
+   vorige keer. Hoogstens 20 per ronde.
+2. Hij vraagt de agent op die node om de pagina (`WebOpPage`): GET op
+   `127.0.0.1:<poort>` met de publieke host als Host en SNI en
+   `X-Forwarded-Proto: https`, zoals NPM hem doorgeeft, maar zonder
+   Authentik ervoor. Doorverwijzingen op dezelfde host volgt hij (tot 5);
+   een doorverwijzing naar een andere host (de login van Authentik bij een
+   app met OIDC) stopt: die pagina is "overgeslagen".
+3. De agent geeft een zip terug: `index.html` en de gelinkte stylesheets van
+   dezelfde host op hun pad (`static/css/app.css`), met `@import` erbij,
+   absolute `url(/…)` relatief gemaakt, en kleine afbeeldingen en fonts uit
+   de CSS (96 kB per stuk, 60 stuks) zolang de zip onder 640 kB blijft. Plus
+   een controlesom van de HTML en de CSS. Scripts blijven in de HTML; cssthema
+   haalt ze weg.
+4. Is de controlesom dezelfde als de vorige keer, dan stuurt ClusterForge
+   niets (behalve één keer per dag). Anders gaat de zip naar
+   `POST <cssthema>/api/v1/agent-snapshots` met `Authorization: Bearer ct_…`,
+   de host, de app en versie (uit het image of de facts van de template-app),
+   de node en het pad.
+5. cssthema maakt of werkt de snapshot `start` van die host bij en toont hem
+   op Services met het label ClusterForge.
+
+## Instellen
+
+Publicatie → **Pagina's naar cssthema**: aanzetten, adres
+(`http://192.168.114.154`), de API-key uit cssthema (Beheer → API-keys,
+scopes `services:read` en `services:write`) en eventueel woorden in hosts die
+niet mogen. De key staat versleuteld (`publish_cssthema`, aad
+`publish:cssthema`). Per host staat de stand in `publish_cssthema_pages`:
+verstuurd, ongewijzigd, overgeslagen of fout, met uitleg, en een knop
+Opnieuw.
+
+## Grenzen
+
+- Single-page apps (Home Assistant, Portainer) geven alleen hun lege shell:
+  de inhoud maakt JavaScript. Daarvoor blijft `vastleggen.py`.
+- Stylesheets van een andere host (CDN) gaan niet mee; ze staan in de
+  uitleg.
+- Protocol 58; migratie 00185. Een oudere agent wordt overgeslagen tot hij
+  bijgewerkt is.
