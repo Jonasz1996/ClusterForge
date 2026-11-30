@@ -294,6 +294,26 @@ var loginReasons = map[string]string{
 
 var roles = map[string]string{"admin": "beheerder", "viewer": "kijker"}
 
+// via zegt waar een wijziging vandaan kwam, bv. " (via Authentik)".
+func via(p map[string]any) string {
+	switch v := str(p, "via"); v {
+	case "":
+		return ""
+	case "authentik":
+		return " (via Authentik)"
+	default:
+		return " (via " + v + ")"
+	}
+}
+
+// plural plakt het enkelvoud of meervoud achter een getal als tekst.
+func plural(n, one, many string) string {
+	if n == "1" {
+		return "1 " + one
+	}
+	return n + " " + many
+}
+
 func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec events.Spec) string {
 	name := e.Subject.Name
 	from, to := str(p, "from"), str(p, "to")
@@ -349,6 +369,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			num(p["omitted"]), events.Lookup(str(p, "action")).Label, num(p["seconds"]))
 	case "user.created":
 		return fmt.Sprintf("Gebruiker %s aangemaakt als %s", name, or(roles[str(p, "role")], str(p, "role")))
+	// Backlog 64: wat Authentik bij een login aan een account veranderde.
+	case "user.role_changed":
+		return fmt.Sprintf("Rol van %s: %s → %s", or(name, str(p, "username")), or(roles[from], from), or(roles[to], to)) + via(p)
+	case "user.sessions_revoked":
+		return fmt.Sprintf("%s van %s beëindigd", plural(num(p["count"]), "sessie", "sessies"), or(name, str(p, "username"))) + via(p) + colon(str(p, "reason"))
 	case "audit.exported":
 		if str(p, "format") == "csv" {
 			return fmt.Sprintf("Logboek geëxporteerd als CSV (%s regels)", num(p["count"]))

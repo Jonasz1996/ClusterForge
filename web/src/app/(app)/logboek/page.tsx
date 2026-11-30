@@ -139,11 +139,15 @@ function LogboekInner() {
     );
   }
 
+  // Backlog 64: "Via Authentik" is een zoekopdracht op wat Authentik
+  // veranderde (rolwissels, beëindigde sessies, logins).
   const whoValue = filter.user
     ? `u:${filter.user}`
     : filter.actor_type
       ? `t:${filter.actor_type}`
-      : "";
+      : filter.q === "authentik"
+        ? "a:"
+        : "";
   const items = audit.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = Object.entries(filter).some(([, v]) => v);
 
@@ -207,6 +211,11 @@ function LogboekInner() {
               set({
                 user: kind === "u:" ? v : "",
                 actor_type: kind === "t:" ? v : "",
+                ...(kind === "a:"
+                  ? { q: "authentik" }
+                  : filter.q === "authentik"
+                    ? { q: "" }
+                    : {}),
               });
             }}
           >
@@ -219,6 +228,7 @@ function LogboekInner() {
             ))}
             <option value="t:system">Systeem</option>
             <option value="t:agent">Agents</option>
+            <option value="a:">Via Authentik</option>
           </Select>
           <Select
             aria-label="Soort"
