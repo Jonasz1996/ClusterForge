@@ -15,10 +15,26 @@ zijn de nieuwe lijst. Ze komen uit wat de vorige rondes openlieten: de
 nieuwe bewaking ook bewaken, wat Jonas nog open had (HAProxy op de
 databaseclusters) en wat de wachtrij van CI korter maakt.
 
+Ronde 4 (30/11 nacht): punten 29 tot 40 zijn klaar (#256 tot #267); 41 tot
+52 zijn de nieuwe lijst. Ze gaan over Jonas' eigen opstelling (Patroni en
+Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 41 | Databases: Patroni-replica die achterloopt of ontbreekt en Galera-node die niet Synced is als eigen regel in Wat moet ik doen | bewaking | H | Het databasecluster .191-.193 is de basis van alles; nu zie je het alleen als "cluster degraded" |
+| 42 | Keepalived: een VIP die vaak wisselt (flapping) in Wat moet ik doen en als melding | bewaking | H | Een VIP die heen en weer springt, breekt verbindingen zonder dat het cluster plat ligt |
+| 43 | Capaciteit: PBS-datastores (vol binnen X weken) | feature | M | Back-ups stoppen als de datastore vol zit |
+| 44 | Wat moet ik doen sneller: onderdelen tegelijk laden | performance | M | De traagste onderdelen staan nu achter elkaar |
+| 45 | /metrics van ClusterForge zelf (Prometheus-formaat, met token) | integratie | M | Zabbix of VictoriaMetrics kan ClusterForge zelf bewaken |
+| 46 | API-tokens: limiet per token (verzoeken per minuut) | security | M | Een uitgelekt token kan nu onbeperkt vragen |
+| 47 | Weekrapport: vergelijking met de week ervoor | UX | M | Beter of slechter dan vorige week zie je nu niet |
+| 48 | Wat moet ik doen: zoekveld en groeperen per soort | UX | L | Bij veel regels zoek je lang |
+| 49 | Dagoverzicht: de langst openstaande regels met "sinds" | UX | L | Wat blijft hangen, valt op |
+| 50 | Meldingen: herinnering voor een rode regel die langer dan X uur openstaat | feature | M | Eén melding wordt makkelijk vergeten |
+| 51 | Tests: elke route uit openapi.yaml heeft een handler en wordt in een test aangeroepen | tests | L | Een vergeten route valt nu pas in de webinterface op |
+| 52 | Authentik: rol bij elke login opnieuw uit de groepen halen | SSO | M | Wie uit de admingroep gaat, blijft nu admin |
 
 ## Klaar
 
