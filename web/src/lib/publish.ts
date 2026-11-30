@@ -847,8 +847,12 @@ export function useSaveCssthema() {
 export function useSyncCssthema() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async (hostIds?: number[]) =>
-      unwrap(await api.POST("/publish/cssthema/sync", { body: { host_ids: hostIds ?? [] } as unknown as Body })) as unknown as CssthemaView,
+    mutationFn: async (only?: { hostIds: number[]; page?: string }) =>
+      unwrap(
+        await api.POST("/publish/cssthema/sync", {
+          body: { host_ids: only?.hostIds ?? [], page: only?.page ?? "" } as unknown as Body,
+        }),
+      ) as unknown as CssthemaView,
     onSuccess: done,
   });
 }

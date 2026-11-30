@@ -430,7 +430,7 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 	if s.cssSyncing.CompareAndSwap(false, true) {
 		go func() {
 			defer s.cssSyncing.Store(false)
-			if _, err := s.SyncCssthema(ctx, false, nil); err != nil {
+			if _, err := s.SyncCssthema(ctx, false, nil, ""); err != nil {
 				s.log.Warn("cssthema: pagina's ophalen", "err", err)
 			}
 		}()

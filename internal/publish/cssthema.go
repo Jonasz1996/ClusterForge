@@ -551,8 +551,9 @@ func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
 }
 
 // SyncCssthema haalt de pagina's op die aan de beurt zijn (force: alle, of
-// alleen only) en levert ze aan cssthema. Geeft het aantal pagina's per stand.
-func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (map[string]int, error) {
+// alleen only; met page alleen die pagina) en levert ze aan cssthema. Geeft
+// het aantal pagina's per stand.
+func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page string) (map[string]int, error) {
 	st, err := s.CssthemaSettings(ctx)
 	if err != nil {
 		return nil, err
@@ -594,6 +595,9 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (map
 			t.Version = clip(a.Version, 40)
 		}
 		for _, pg := range cssPages(st.ExtraPaths) {
+			if page != "" && pg[0] != page {
+				continue
+			}
 			p, ok := pages[cssKey{t.HostID, pg[0]}]
 			if !force && !cssDue(t, p, ok, now) {
 				continue

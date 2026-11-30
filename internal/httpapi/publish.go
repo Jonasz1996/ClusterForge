@@ -277,11 +277,13 @@ func (s *Server) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		HostIDs []int `json:"host_ids"`
+		// Page: alleen deze pagina (start, login…) van die hosts.
+		Page string `json:"page"`
 	}
 	if r.ContentLength != 0 && !decode(w, r, &in) {
 		return
 	}
-	round, err := s.publish.SyncCssthema(r.Context(), true, in.HostIDs)
+	round, err := s.publish.SyncCssthema(r.Context(), true, in.HostIDs, in.Page)
 	if err != nil {
 		s.publishError(w, err)
 		return
