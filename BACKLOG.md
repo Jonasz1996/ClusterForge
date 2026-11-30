@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 7 | Zabbix: meldingen voor Zabbix-problemen vanaf een ernst (prod), één per probleem plus "opgelost" | feature | H | Gap 5: pushen kan nu alleen via Zabbix zelf. |
 | 8 | Zabbix: knop Escaleren (CF-incident maken of melding sturen, met bevestiging) | feature | H | Gap 4: geen manier om iets door te geven. |
 | 9 | Wat moet ik doen sneller: het overzicht doet bij elke vraag tientallen query's; korte cache (15 s) en de traagste delen meten | performance | M | De lijst groeit met elke nieuwe regel (sloten, slijtage, overlap, spelmodus …). |
 | 10 | Uitloggen ook bij Authentik (RP-initiated logout via end_session_endpoint) | SSO | M | Nu blijft de Authentik-sessie open na uitloggen in ClusterForge. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 4 | Capaciteitsplanning: vol binnen X weken | #220 |
 | 5 | Zabbix: probleemdetail met geschiedenis en wat ClusterForge ervoor veranderde | #221 |
 | 6 | Zabbix: tab Opgelost (24 u / 7 d, met duur) | #223 |
+| 7 | Zabbix: meldingen vanaf een ernst, één per probleem plus opgelost | PR_NR |

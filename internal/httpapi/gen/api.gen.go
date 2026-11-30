@@ -12950,6 +12950,9 @@ type NotifyRules struct {
 
 	// ServiceDown Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan.
 	ServiceDown *bool `json:"service_down,omitempty"`
+
+	// ZabbixFrom Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab.
+	ZabbixFrom *int `json:"zabbix_from,omitempty"`
 }
 
 // NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft

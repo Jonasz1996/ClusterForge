@@ -266,3 +266,31 @@ func TestGameModeReminder(t *testing.T) {
 		t.Fatal("game_mode.reminder ontbreekt in FailureActions")
 	}
 }
+
+// TestZabbixMessage: Zabbix-problemen vanaf de gekozen ernst, opgelost
+// alleen met Resolved; uit met 0.
+func TestZabbixMessage(t *testing.T) {
+	s := &Service{}
+	started := audit.Entry{Action: "zabbix.problem_started", Payload: map[string]any{
+		"eventid": "9", "name": "Disk full", "host": "db1", "severity": float64(4), "severity_label": "hoog"}}
+	resolved := audit.Entry{Action: "zabbix.problem_resolved", Payload: map[string]any{
+		"eventid": "9", "name": "Disk full", "host": "db1", "severity": float64(4), "duration_s": float64(3720)}}
+	r := Rules{ZabbixFrom: 4, Resolved: true, Link: "https://cf"}
+	m, ok := s.message(context.Background(), r, started, map[string]string{})
+	if !ok || m.Title != "Zabbix (hoog): Disk full" || m.Level != "warning" || m.Link != "https://cf/zabbix/problemen" {
+		t.Fatalf("begonnen: %v %+v", ok, m)
+	}
+	m, ok = s.message(context.Background(), r, resolved, map[string]string{})
+	if !ok || m.Title != "Zabbix opgelost: Disk full" || m.Body != "Op db1, na 1 u 2 min." || m.Level != "info" {
+		t.Fatalf("opgelost: %v %+v", ok, m)
+	}
+	if _, ok := s.message(context.Background(), Rules{ZabbixFrom: 5}, started, map[string]string{}); ok {
+		t.Fatal("onder de drempel")
+	}
+	if _, ok := s.message(context.Background(), Rules{ZabbixFrom: 4}, resolved, map[string]string{}); ok {
+		t.Fatal("opgelost zonder Resolved")
+	}
+	if _, ok := s.message(context.Background(), Rules{}, started, map[string]string{}); ok {
+		t.Fatal("uit")
+	}
+}

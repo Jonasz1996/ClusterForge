@@ -279,6 +279,22 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           "Certificaten die bijna verlopen",
           "Elke ochtend om 9 uur, alleen als er een binnen een week verloopt (zie Certificaten).",
         )}
+        <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
+          <Select
+            id="nt-zbx"
+            value={String(r.zabbix_from ?? 0)}
+            disabled={!isAdmin}
+            onChange={(e) => setR({ ...r, zabbix_from: Number(e.target.value) })}
+          >
+            <option value="0">Geen</option>
+            <option value="5">Alleen ramp</option>
+            <option value="4">Hoog en ramp</option>
+            <option value="3">Vanaf gemiddeld</option>
+          </Select>
+          <span className="mt-1 block text-xs text-slate-500">
+            Eén melding per probleem op een ClusterForge-node, en met &quot;Ook als … opgelost&quot; een als het opgelost is. Labclusters alleen met de keuze hierboven.
+          </span>
+        </Field>
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
