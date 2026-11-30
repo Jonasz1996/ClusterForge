@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 48 | Zoeken en groeperen in Wat moet ik doen | #276 |
 | 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
 | 50 | Herinnering bij rode regel na X uur | #278 |
-| 51 | Test dat elke route een handler heeft | PR_NR |
+| 51 | Test dat elke route een handler heeft | #279 |
