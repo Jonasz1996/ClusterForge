@@ -86,7 +86,9 @@ type CssthemaSettings struct {
 	SkipHosts []int `json:"skip_hosts"`
 	// StartPaths: per domein een ander startpad dan / (plex.example=/web).
 	StartPaths map[string]string `json:"start_paths"`
-	UpdatedAt  *time.Time        `json:"updated_at,omitempty"`
+	// HostPaths: per domein extra pagina's bovenop ExtraPaths.
+	HostPaths map[string][]string `json:"host_paths"`
+	UpdatedAt *time.Time          `json:"updated_at,omitempty"`
 
 	keyEnc []byte
 	keyID  string
@@ -105,6 +107,8 @@ type CssthemaInput struct {
 	SkipHosts []int `json:"skip_hosts"`
 	// StartPaths: nil houdt de bewaarde.
 	StartPaths map[string]string `json:"start_paths"`
+	// HostPaths: nil houdt de bewaarde.
+	HostPaths map[string][]string `json:"host_paths"`
 }
 
 // CssthemaPage is de stand van één host.
@@ -180,6 +184,23 @@ func cssPages(extra []string) [][2]string {
 	return out
 }
 
+// hostPages zijn de pagina's van één domein: de start, de extra paden voor
+// alle hosts en die voor dit domein (dubbele namen één keer).
+func hostPages(st CssthemaSettings, domain string) [][2]string {
+	out := cssPages(st.ExtraPaths)
+	seen := map[string]bool{}
+	for _, pg := range out {
+		seen[pg[0]] = true
+	}
+	for _, p := range st.HostPaths[strings.ToLower(domain)] {
+		if n := cssPageName(p); !seen[n] {
+			seen[n] = true
+			out = append(out, [2]string{n, p})
+		}
+	}
+	return out
+}
+
 // cssTarget is een host met de dienst erachter.
 type cssTarget struct {
 	HostID  int
@@ -196,11 +217,11 @@ var cssthemaURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`
 
 // CssthemaSettings leest de koppeling.
 func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error) {
-	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}, SkipHosts: []int{}, StartPaths: map[string]string{}}
+	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}, SkipHosts: []int{}, StartPaths: map[string]string{}, HostPaths: map[string][]string{}}
 	var at time.Time
 	var skipHosts []int32
-	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, updated_at FROM publish_cssthema`).
-		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &skipHosts, &st.StartPaths, &st.KeyBroad, &at)
+	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, host_paths, key_broad, updated_at FROM publish_cssthema`).
+		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &skipHosts, &st.StartPaths, &st.HostPaths, &st.KeyBroad, &at)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return st, nil
@@ -223,6 +244,9 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	}
 	if st.StartPaths == nil {
 		st.StartPaths = map[string]string{}
+	}
+	if st.HostPaths == nil {
+		st.HostPaths = map[string][]string{}
 	}
 	return st, nil
 }
@@ -269,6 +293,12 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 			return CssthemaSettings{}, err
 		}
 	}
+	hostPaths := old.HostPaths
+	if in.HostPaths != nil {
+		if hostPaths, err = cleanHostPaths(in.HostPaths); err != nil {
+			return CssthemaSettings{}, err
+		}
+	}
 	extra := old.ExtraPaths
 	if in.ExtraPaths != nil {
 		if extra, err = cleanExtraPaths(in.ExtraPaths); err != nil {
@@ -295,11 +325,11 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if in.Enabled && len(enc) == 0 {
 		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, updated_at)
-		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, host_paths, updated_at)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
 		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, extra_paths = $6,
-			skip_hosts = $7, start_paths = $8, key_broad = $9, updated_at = now()`,
-		in.Enabled, in.URL, enc, keyID, skip, extra, skipHosts, starts, broad); err != nil {
+			skip_hosts = $7, start_paths = $8, key_broad = $9, host_paths = $10, updated_at = now()`,
+		in.Enabled, in.URL, enc, keyID, skip, extra, skipHosts, starts, broad, hostPaths); err != nil {
 		return CssthemaSettings{}, err
 	}
 	s.event(ctx, actor, "publish.cssthema_saved", map[string]any{"enabled": in.Enabled, "url": in.URL, "key_changed": key != "" || in.ClearKey})
@@ -359,6 +389,32 @@ func cleanStartPaths(in map[string]string) (map[string]string, error) {
 	}
 	if len(out) > 200 {
 		return nil, invalid("hoogstens 200 startpaden")
+	}
+	return out, nil
+}
+
+// cleanHostPaths controleert de extra pagina's per domein, zoals de
+// algemene; een domein zonder paden valt weg.
+func cleanHostPaths(in map[string][]string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for d, paths := range in {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" {
+			continue
+		}
+		if !cssDomainRe.MatchString(d) {
+			return nil, invalid("%q is geen domein (zoals grafana.jbogaert.be)", d)
+		}
+		clean, err := cleanExtraPaths(paths)
+		if err != nil {
+			return nil, err
+		}
+		if len(clean) > 0 {
+			out[d] = clean
+		}
+	}
+	if len(out) > 200 {
+		return nil, invalid("hoogstens 200 hosts met eigen pagina's")
 	}
 	return out, nil
 }
@@ -615,7 +671,7 @@ func cssDueJobs(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, 
 			}
 			t.Version = clip(a.Version, 40)
 		}
-		for _, pg := range cssPages(st.ExtraPaths) {
+		for _, pg := range hostPages(st, t.Domain) {
 			if page != "" && pg[0] != page {
 				continue
 			}
@@ -668,7 +724,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 	versions := s.nodeVersions(ctx)
 	now := s.Now()
 	if len(only) == 0 && len(ov.Hosts) > 0 {
-		s.cleanCssthemaPages(ctx, ov.Hosts, st.ExtraPaths, pages)
+		s.cleanCssthemaPages(ctx, ov.Hosts, st, pages)
 	}
 	due := cssDueJobs(cssTargets(ov, nodes, st.Skip, st.SkipHosts, only), versions, pages, st, force, page, now)
 	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
@@ -700,19 +756,23 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 
 // cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan
 // en van extra pagina's die niet meer ingesteld zijn.
-func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, extra []string, pages map[cssKey]CssthemaPage) {
+func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, st CssthemaSettings, pages map[cssKey]CssthemaPage) {
 	alive := map[int]bool{}
 	for _, h := range hosts {
 		alive[h.ID] = true
 	}
-	wanted := map[string]bool{}
-	for _, pg := range cssPages(extra) {
-		wanted[pg[0]] = true
+	wanted := func(p CssthemaPage, name string) bool {
+		for _, pg := range hostPages(st, p.Domain) {
+			if pg[0] == name {
+				return true
+			}
+		}
+		return false
 	}
 	var hostIDs []int32
 	var names []string
-	for k := range pages {
-		if !alive[k.Host] || !wanted[k.Page] {
+	for k, p := range pages {
+		if !alive[k.Host] || !wanted(p, k.Page) {
 			hostIDs = append(hostIDs, int32(k.Host))
 			names = append(names, k.Page)
 		}
