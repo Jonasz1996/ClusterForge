@@ -503,6 +503,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_api_token_requests_total{"{token}"}
+              </code>
+              : aanvragen per API-token sinds de start van de server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

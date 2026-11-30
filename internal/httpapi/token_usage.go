@@ -17,10 +17,12 @@ type tokenUsage struct {
 	pending map[uuid.UUID]int64
 	flushed map[uuid.UUID]time.Time
 	every   time.Duration
+	// total sinds de start van de server, voor /metrics (backlog 103).
+	total map[uuid.UUID]int64
 }
 
 func newTokenUsage() *tokenUsage {
-	return &tokenUsage{pending: map[uuid.UUID]int64{}, flushed: map[uuid.UUID]time.Time{}, every: time.Minute}
+	return &tokenUsage{pending: map[uuid.UUID]int64{}, flushed: map[uuid.UUID]time.Time{}, every: time.Minute, total: map[uuid.UUID]int64{}}
 }
 
 // hit telt één aanvraag en schrijft weg als de vorige keer lang genoeg
@@ -28,6 +30,7 @@ func newTokenUsage() *tokenUsage {
 func (u *tokenUsage) hit(ctx context.Context, pool *pgxpool.Pool, id uuid.UUID, now time.Time) error {
 	u.mu.Lock()
 	u.pending[id]++
+	u.total[id]++
 	if now.Sub(u.flushed[id]) < u.every {
 		u.mu.Unlock()
 		return nil
@@ -66,4 +69,15 @@ func (u *tokenUsage) flush(ctx context.Context, pool *pgxpool.Pool) error {
 		}
 	}
 	return first
+}
+
+// totals is per token het aantal aanvragen sinds de start van de server.
+func (u *tokenUsage) totals() map[uuid.UUID]int64 {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	out := make(map[uuid.UUID]int64, len(u.total))
+	for k, v := range u.total {
+		out[k] = v
+	}
+	return out
 }

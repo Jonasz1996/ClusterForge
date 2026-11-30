@@ -182,7 +182,9 @@ func TestAPITokenRateLimit(t *testing.T) {
 	if r, body := getBody(t, c.base+"/api/v1/metrics", b); r != http.StatusOK ||
 		!strings.Contains(body, "# TYPE clusterforge_api_token_rate_limited_total counter") ||
 		!strings.Contains(body, `clusterforge_api_token_rate_limited_total{kind="api",token="a"} 1`) ||
-		strings.Contains(body, `token="b"`) {
+		strings.Contains(body, `rate_limited_total{kind="api",token="b"}`) ||
+		!strings.Contains(body, "# TYPE clusterforge_api_token_requests_total counter") ||
+		!strings.Contains(body, `clusterforge_api_token_requests_total{token="b"} 2`) {
 		t.Fatalf("metrics: %d\n%s", r, body)
 	}
 	// Backlog 88: een token met rem high heeft een eigen, ruimere emmer.
