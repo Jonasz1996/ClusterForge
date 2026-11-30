@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 12 | Draaiboek: hoofdstukken voor spelmodus, slot vrijgeven, slijtage, back-up spreiden, vastzittende processen en Dienst plat | docs | M | Nieuwe functies van de testronde staan nog niet in het draaiboek. |
 | 13 | Login beschermen: blokkeren na herhaalde mislukte pogingen per gebruiker en per IP, zichtbaar in het logboek | security | M | Controleren wat er is en aanvullen. |
 | 14 | Tests: einde-tot-einde van de rode balk (Dienst plat) en meldingen met een nep-ntfy | tests | M | De belangrijkste alarmketen heeft nu alleen unit-tests per stuk. |
 | 15 | Overzicht per cluster: tijdlijn "wat veranderde er" (deploys, toepassen, failover, onderhoud) naast de status | UX | L | Vergelijkbare tools (Proxmox Datacenter Manager, Portainer) tonen recente activiteit per object. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 9 | Wat moet ik doen sneller: cache van 15 s, leeg na elke wijziging, traagste delen in het log | #232 |
 | 10 | Uitloggen ook bij Authentik (end_session_endpoint, aan/uit in de instellingen) | #234 |
 | 11 | SMART en slijtage voor gewone nodes (smartctl, alleen lezen, zonder agentupdate) | #236 |
+| 12 | Draaiboek: hoofdstukken Dienst plat, hangend slot, vastzittende processen, back-ups spreiden, SSD-slijtage en spelmodus | PR_NR |
