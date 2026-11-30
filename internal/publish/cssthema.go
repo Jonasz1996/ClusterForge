@@ -836,7 +836,13 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 			msg = "cssthema neemt even niets meer aan van deze key (te veel pagina's); ClusterForge probeert het over " +
 				cmp.Or(res.Header.Get("Retry-After"), "enkele") + " s opnieuw"
 		case http.StatusForbidden:
-			msg = "geweigerd: geeft de key scope services:write en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
+			msg = "geweigerd: heeft de key scope snapshots:push en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
+		case http.StatusRequestEntityTooLarge:
+			// nginx antwoordt met HTML: die tekst zegt niets.
+			msg = fmt.Sprintf("de pagina is te groot voor cssthema (%.1f MB, de grens is 4 MB); zet dit pad uit of leg de pagina vast met vastleggen.py",
+				float64(len(pg.Zip))/(1<<20))
+		case http.StatusUnprocessableEntity:
+			msg = "cssthema kon de pagina niet lezen (" + msg + "); werk de agent op deze node bij of meld het met de foutmelding"
 		}
 		return cssthemaResult{}, fmt.Errorf("http %d: %s", res.StatusCode, clip(msg, 300))
 	}
