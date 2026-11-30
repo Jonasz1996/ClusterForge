@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -673,7 +674,12 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			status := s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
+			// Gaf cssthema een 429, dan de rest van de ronde niet meer sturen:
+			// die pagina's blijven aan de beurt voor later.
+			status := CSSDeferred
+			if s.Now().Unix() >= s.cssBusyUntil.Load() {
+				status = s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
+			}
 			mu.Lock()
 			counts[status]++
 			mu.Unlock()
@@ -768,6 +774,9 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, p
 		return
 	}
 	out, err := pushCssthema(ctx, base, key, t, j.page, pg)
+	if busy := (*cssBusyError)(nil); errors.As(err, &busy) {
+		s.cssBusyUntil.Store(s.Now().Add(busy.retry).Unix())
+	}
 	if err != nil {
 		p.Status, p.Detail = CSSError, "cssthema: "+err.Error()
 		p.sha = ""
@@ -783,6 +792,17 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, p
 	s.saveCssthemaPage(ctx, t, p, true)
 	return
 }
+
+// cssBusyError: cssthema gaf een 429; de rest van de ronde wacht retry.
+type cssBusyError struct {
+	msg   string
+	retry time.Duration
+}
+
+func (e *cssBusyError) Error() string { return e.msg }
+
+// CSSDeferred: niet geprobeerd, want cssthema vroeg om te wachten (429).
+const CSSDeferred = "uitgesteld"
 
 type cssthemaResult struct {
 	SnapshotID string `json:"snapshot_id"`
@@ -844,6 +864,11 @@ func pushCssthema(ctx context.Context, base, key string, t cssTarget, page strin
 		case http.StatusTooManyRequests:
 			msg = "cssthema neemt even niets meer aan van deze key (te veel pagina's); ClusterForge probeert het over " +
 				cmp.Or(res.Header.Get("Retry-After"), "enkele") + " s opnieuw"
+			retry, err := strconv.Atoi(res.Header.Get("Retry-After"))
+			if err != nil || retry <= 0 || retry > 3600 {
+				retry = 300
+			}
+			return cssthemaResult{}, &cssBusyError{msg: fmt.Sprintf("http %d: %s", res.StatusCode, msg), retry: time.Duration(retry) * time.Second}
 		case http.StatusForbidden:
 			msg = "geweigerd: heeft de key scope snapshots:push en staat ClusterForge in TRUSTED_PROXIES van cssthema? (" + msg + ")"
 		case http.StatusRequestEntityTooLarge:
