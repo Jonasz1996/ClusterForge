@@ -26,6 +26,17 @@ const tone = {
   fout: "red",
 } as const;
 
+// roundText vat een ronde van "Nu ophalen" samen, bv. "3 verstuurd, 1 fout".
+export function roundText(round: Record<string, number>) {
+  const order = ["verstuurd", "ongewijzigd", "overgeslagen", "fout"];
+  const parts = order
+    .filter((s) => round[s])
+    .map((s) => `${round[s]} ${s}`);
+  return parts.length
+    ? `Klaar: ${parts.join(", ")}.`
+    : "Klaar: geen pagina's om op te halen.";
+}
+
 function when(v?: string) {
   return v
     ? new Date(v).toLocaleString("nl-BE", {
@@ -190,6 +201,11 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             </Button>
           </div>
           {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+          {sync.data?.round && (
+            <Alert kind={sync.data.round.fout ? "error" : "success"}>
+              {roundText(sync.data.round)}
+            </Alert>
+          )}
           {test.isError && <Alert>{(test.error as Error).message}</Alert>}
           {test.data && (
             <Alert kind={test.data.ok ? "success" : "error"}>{test.data.detail}</Alert>
@@ -342,6 +358,11 @@ function Pages({
         </tbody>
       </table>
       {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+      {sync.data?.round && (
+        <Alert kind={sync.data.round.fout ? "error" : "success"}>
+          {roundText(sync.data.round)}
+        </Alert>
+      )}
       {save.isError && <Alert>{(save.error as Error).message}</Alert>}
     </div>
   );

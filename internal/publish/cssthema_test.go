@@ -149,7 +149,9 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 
 	tg := cssTarget{HostID: 9, Domain: "nginx.jbogaert.be", NodeID: uuid.Nil, Node: "npm1", Port: 81, App: "nginx-proxy-manager", Version: "2.12.3"}
 	job := cssJob{t: tg, page: cssthemaStart, path: "/"}
-	s.cssthemaOne(ctx, st.URL, key, job, CssthemaPage{}, false, false)
+	if st := s.cssthemaOne(ctx, st.URL, key, job, CssthemaPage{}, false, false); st != CSSSent {
+		t.Fatalf("stand %q", st)
+	}
 	if got.auth != "Bearer "+key || got.host != "nginx.jbogaert.be" || got.app != "nginx-proxy-manager" || got.path != "/login" || got.zip != "ZIP" {
 		t.Fatalf("%+v", got)
 	}
@@ -164,7 +166,9 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 
 	// Zelfde controlesom: niets naar cssthema.
-	s.cssthemaOne(ctx, st.URL, key, job, p, true, false)
+	if st := s.cssthemaOne(ctx, st.URL, key, job, p, true, false); st != CSSUnchanged {
+		t.Fatalf("stand %q", st)
+	}
 	if calls != 1 {
 		t.Fatalf("calls %d", calls)
 	}
@@ -229,7 +233,9 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 	// Een extra pad dat de app niet heeft: overgeslagen, geen fout.
 	bus.res = protocol.WebResponse{Error: "de app gaf http 404 op /beheer", Page: &protocol.PageResult{Status: 404, FinalPath: "/beheer"}}
-	s.cssthemaOne(ctx, st.URL, key, cssJob{t: tg, page: "beheer", path: "/beheer"}, CssthemaPage{}, false, false)
+	if st := s.cssthemaOne(ctx, st.URL, key, cssJob{t: tg, page: "beheer", path: "/beheer"}, CssthemaPage{}, false, false); st != CSSSkipped {
+		t.Fatalf("stand %q", st)
+	}
 	pages, _ = s.cssthemaPages(ctx)
 	if p := pages[cssKey{9, "beheer"}]; p.Status != CSSSkipped || !strings.Contains(p.Detail, "http 404") {
 		t.Fatalf("404: %+v", p)
