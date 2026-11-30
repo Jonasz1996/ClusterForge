@@ -38,10 +38,27 @@ Ronde 8 (30/11 nacht): punten 77 tot 88 zijn klaar (#308 tot #324); 89 tot
 zien), brengen de hashketen ook over het archief en maken ClusterForge
 zelf beter zichtbaar.
 
+Ronde 9 (30/11 nacht): punten 89 tot 100 zijn klaar (#327 tot #347); 101
+tot 112 zijn de nieuwe lijst. Ze maken af wat ronde 8 opende: de status
+per meldingskanaal en het tokengebruik ook laten waarschuwen, het laatste
+gat bij het tellen dichten, en de handleiding bijwerken.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 101 | Meldingen: een kanaal dat drie keer na elkaar mislukt, geeft een oranje regel in Wat moet ik doen | bewaking | H | Een kapot kanaal valt nu alleen op als je de instellingen opent; dan mis je net de meldingen |
+| 102 | Tokengebruik wegschrijven bij het stoppen van de server | bug | M | Wat in de laatste minuut binnenkwam, gaat bij een update verloren (#343) |
+| 103 | /metrics: aanvragen per API-token (clusterforge_api_token_requests_total) | bewaking | M | Naast geremd (#335) ook het gewone gebruik voor een scraper |
+| 104 | Oranje regel: een token dat in 24 uur in minstens 6 uren geremd werd | bewaking | M | Een dashboard dat te snel vraagt, mist gegevens zonder dat iemand het ziet |
+| 105 | Dagoverzicht: API-tokens en importsleutels die binnen een week verlopen | meldingen | M | Nu alleen in Wat moet ik doen; de ochtendmelding zegt het niet |
+| 106 | Tokenlijst: de gekende adressen tonen (laatste 5) en met bevestiging wissen | UX | M | #337 onthoudt ze, maar je ziet ze nergens |
+| 107 | Importsleutel hernoemen zonder nieuw geheim | UX | M | Zoals API-tokens (#329); nu kan alleen de rem veranderen |
+| 108 | Tien routes uit de onbeschreven lijst naar openapi.yaml | docs | M | De lijst uit #317 hoort korter te worden |
+| 109 | Traagste routes: fouten van het laatste uur per route | UX | L | Bij de regel uit #347 wil je zien welke route en hoe erg |
+| 110 | Echtheid: bij een probleem in het archief de maand tonen | UX | L | Een regel-id zegt weinig als de regel niet meer in het logboek staat |
+| 111 | Dagoverzicht: de kop van de logboekketen, zoals de weekmelding | security | L | Elke dag een kop buiten ClusterForge maakt een herrekende keten sneller zichtbaar |
+| 112 | API-handleiding: tokengebruik, nieuwe adressen en de rem van importsleutels | docs | L | De handleiding loopt achter op ronde 8 |
 
 ## Klaar
 
@@ -146,4 +163,4 @@ zelf beter zichtbaar.
 | 97 | Ruime rem voor cfi_ (migratie 00207) | #341 |
 | 98 | Kaart API-tokens + CSV (migratie 00208) | #343 |
 | 99 | GET /audit/integrity/seals + link in Echtheid | #346 |
-| 100 | Regel api-route-errors (laatste uur) | PR_NR |
+| 100 | Regel api-route-errors (laatste uur) | #347 |
