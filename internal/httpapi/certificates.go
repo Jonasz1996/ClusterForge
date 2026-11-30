@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/publish"
 )
 
 // GetCertificates geeft alle certificaten die ClusterForge kent.
@@ -39,6 +41,41 @@ func (s *Server) GetCertificates(w http.ResponseWriter, r *http.Request) {
 			}{c.Environment, c.ID, c.Name, c.Slug}
 		}
 		out.Items = append(out.Items, g)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// ProbeCertificates kijkt live welk certificaat NPM toont voor elke proxy
+// host.
+func (s *Server) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	if s.publish == nil {
+		writeError(w, http.StatusBadRequest, "invalid", "Publicatie staat uit op deze server")
+		return
+	}
+	addr, names, err := s.publish.NPMProbeTargets(r.Context())
+	var ve publish.ValidationError
+	if errors.As(err, &ve) {
+		writeError(w, http.StatusBadRequest, "invalid", ve.Msg)
+		return
+	} else if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if len(names) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid", "geen proxy hosts met een certificaat gevonden; vernieuw eerst bij Publicatie → Proxy hosts")
+		return
+	}
+	now := time.Now()
+	res := certs.Probe(r.Context(), addr, names, now, nil)
+	out := gen.CertificateProbe{Address: addr, CheckedAt: now, Results: make([]gen.CertificateProbeResult, 0, len(res))}
+	for _, p := range res {
+		out.Results = append(out.Results, gen.CertificateProbeResult{
+			Name: p.Name, Status: gen.CertificateProbeResultStatus(p.Status), Subject: p.Subject, Issuer: p.Issuer,
+			NotAfter: p.NotAfter, Days: p.Days, Error: p.Error,
+		})
 	}
 	writeJSON(w, http.StatusOK, out)
 }

@@ -4981,6 +4981,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
+         * @description De server maakt voor elke domeinnaam van een proxy host met
+         *     certificaat een TLS-verbinding met NPM (het VIP, poort 443), met die
+         *     naam als SNI, en leest het certificaat. Er gaat geen HTTP-verzoek.
+         */
+        post: operations["probeCertificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notify": {
         parameters: {
             query?: never;
@@ -11366,6 +11388,25 @@ export interface components {
                 ok: number;
                 unknown: number;
             };
+        };
+        CertificateProbe: {
+            /** @description Het adres van NPM dat de server aansprak */
+            address: string;
+            /** Format: date-time */
+            checked_at: string;
+            results: components["schemas"]["CertificateProbeResult"][];
+        };
+        CertificateProbeResult: {
+            name: string;
+            /** @enum {string} */
+            status: "ok" | "soon" | "urgent" | "expired" | "wrong_name" | "untrusted" | "error";
+            subject: string;
+            issuer: string;
+            /** Format: date-time */
+            not_after?: string;
+            days: number;
+            /** @description Wat er misging; leeg als het in orde is */
+            error: string;
         };
         CertificateItem: {
             /** @enum {string} */
@@ -25465,6 +25506,29 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    probeCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateProbe"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     getNotify: {

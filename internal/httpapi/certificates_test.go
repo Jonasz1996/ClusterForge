@@ -43,3 +43,19 @@ func TestCertificates(t *testing.T) {
 		t.Fatalf("item: %+v %v", it, ov.Counts)
 	}
 }
+
+// TestProbeCertificates: zonder gekoppelde NPM zegt de controle waarom ze
+// niet kan; een kijker mag ze niet starten.
+func TestProbeCertificates(t *testing.T) {
+	e, c := adminClient(t)
+	e.createUser("kijker", "een-lang-wachtwoord", "viewer")
+	viewer := e.client()
+	viewer.login("kijker", "een-lang-wachtwoord", "")
+	if s := viewer.do("POST", "/api/v1/certificates/probe", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("kijker: %d", s)
+	}
+	var ae apiErr
+	if s := c.do("POST", "/api/v1/certificates/probe", nil, &ae); s != http.StatusBadRequest {
+		t.Fatalf("zonder NPM: %d %+v", s, ae)
+	}
+}

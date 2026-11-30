@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EnvBadge, Empty, QueryState, ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Badge, Card, Input, PageHeader, Select, cx } from "@/components/ui";
+import { ProbeCard } from "@/components/certificates/ProbeCard";
 import { useCertificates, type CertificateItem, type CertificateStatus } from "@/lib/certificates";
+import { useIsAdmin } from "@/lib/inventory";
 
 // Certificaten (module 18): alles wat ClusterForge kent in één lijst, eerst
 // wat het eerst verloopt. De agents vinden de servercertificaten op de
@@ -46,6 +48,7 @@ function advice(c: CertificateItem) {
 
 export default function CertificatesPage() {
   const q = useCertificates();
+  const isAdmin = useIsAdmin();
   const [status, setStatus] = useState<"" | CertificateStatus | "attention">("");
   const [source, setSource] = useState("");
   const [search, setSearch] = useState("");
@@ -144,6 +147,7 @@ export default function CertificatesPage() {
             </div>
           )}
         </Card>
+        {isAdmin && <ProbeCard />}
       </QueryState>
     </div>
   );
