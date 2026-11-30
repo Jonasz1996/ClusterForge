@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
 | 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | #270 |
 | 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | #271 |
-| 44 | Controles van Wat moet ik doen parallel | PR_NR |
+| 44 | Controles van Wat moet ik doen parallel | #272 |
