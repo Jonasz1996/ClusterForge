@@ -122,3 +122,26 @@ func TestQuery(t *testing.T) {
 		t.Errorf("zonder URL: %v", err)
 	}
 }
+
+func TestDailyPeak(t *testing.T) {
+	var q string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q = r.URL.Query().Get("query")
+		if r.URL.Query().Get("step") != "86400s" {
+			t.Errorf("stap %s", r.URL.Query().Get("step"))
+		}
+		_, _ = w.Write([]byte(`{"status":"success","data":{"result":[{"metric":{"node_id":"a"},"values":[[1795996800,"7"],[1796083200,"NaN"]]}]}}`))
+	}))
+	defer srv.Close()
+	got, err := NewClient(srv.URL).DailyPeak(context.Background(), "x", "node_id", 60, time.Unix(1796000000, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Unix(1795996800, 0).UTC().Add(-24 * time.Hour)
+	if len(got["a"]) != 1 || got["a"][day] != 7 || q != "max by (node_id) (max_over_time((x)[1d]))" {
+		t.Fatalf("%v %q", got, q)
+	}
+	if _, err := NewClient("").DailyPeak(context.Background(), "x", "node_id", 1, time.Now()); err != ErrDisabled {
+		t.Fatalf("zonder VictoriaMetrics: %v", err)
+	}
+}

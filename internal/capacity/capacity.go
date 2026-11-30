@@ -39,7 +39,25 @@ const (
 const (
 	KindNode    = "node"
 	KindStorage = "storage"
+	// KindMemory is het geheugen van een Proxmox-host (backlog 23): de
+	// piek van elke dag, want een host loopt vol op zijn drukste moment.
+	KindMemory = "memory"
 )
+
+// MemFull is het deel van het geheugen dat als vol telt: daarboven begint
+// de host te swappen of grijpt de OOM-killer in.
+const MemFull = 0.9
+
+// MemDay is de geheugenpiek van een node op één dag.
+type MemDay struct {
+	Day   time.Time
+	Used  int64
+	Total int64
+}
+
+// MemPeaks leest uit VictoriaMetrics per node (id als tekst) de
+// geheugenpiek per dag over de laatste days dagen.
+type MemPeaks func(ctx context.Context, nodeIDs []string, days int, now time.Time) (map[string][]MemDay, error)
 
 // skipTypes zijn bestandssystemen zonder echte schijf eronder.
 var skipTypes = []string{"tmpfs", "devtmpfs", "overlay", "squashfs", "ramfs", "nsfs", "fuse.lxcfs"}
@@ -48,6 +66,9 @@ type Service struct {
 	pool *pgxpool.Pool
 	log  *slog.Logger
 	Now  func() time.Time
+	// Mem leest de geheugentrend uit VictoriaMetrics; nil (of een fout):
+	// dan de bezetting van de laatste Proxmox-sync, als piek van de dag.
+	Mem MemPeaks
 }
 
 func NewService(pool *pgxpool.Pool, log *slog.Logger) *Service {
@@ -146,6 +167,9 @@ func (s *Service) Collect(ctx context.Context) error {
 		return err
 	}
 	day := s.Now().Format("2006-01-02")
+	if err := s.collectMemory(ctx); err != nil {
+		s.log.Warn("geheugen van de Proxmox-hosts meten mislukt", "err", err)
+	}
 	for _, x := range all {
 		if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
 			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
@@ -157,6 +181,110 @@ func (s *Service) Collect(ctx context.Context) error {
 	}
 	_, err = s.pool.Exec(ctx, `DELETE FROM capacity_history WHERE day < $1::date - $2::int`, day, keepDays)
 	return err
+}
+
+// collectMemory bewaart het geheugen van elke Proxmox-host (backlog 23).
+// Met een agent op de host komt de piek per dag uit VictoriaMetrics, ook
+// voor de dagen vóór deze functie bestond; anders de bezetting uit de
+// Proxmox-sync, waarvan per dag de hoogste blijft.
+func (s *Service) collectMemory(ctx context.Context) error {
+	type host struct{ id, name, cluster string }
+	var hosts []host
+	rows, err := s.pool.Query(ctx, `SELECT n.id::text, n.hostname, coalesce(c.name, '')
+		FROM node_facts f JOIN nodes n ON n.id = f.node_id LEFT JOIN clusters c ON c.id = n.cluster_id
+		WHERE jsonb_typeof(f.facts -> 'proxmox') = 'object'`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var h host
+		if err := rows.Scan(&h.id, &h.name, &h.cluster); err != nil {
+			rows.Close()
+			return err
+		}
+		hosts = append(hosts, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	now := s.Now()
+	viaVM := map[string]bool{} // hostnamen met een trend uit VictoriaMetrics
+	if s.Mem != nil && len(hosts) > 0 {
+		ids := make([]string, len(hosts))
+		for i, h := range hosts {
+			ids[i] = h.id
+		}
+		peaks, err := s.Mem(ctx, ids, Window, now)
+		if err != nil {
+			s.log.Warn("geheugentrend uit VictoriaMetrics lezen mislukt; de Proxmox-sync wordt gebruikt", "err", err)
+		}
+		for _, h := range hosts {
+			days := peaks[h.id]
+			if len(days) == 0 {
+				continue
+			}
+			viaVM[strings.ToLower(h.name)] = true
+			for _, d := range days {
+				if d.Total <= 0 {
+					continue
+				}
+				if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
+					VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
+					ON CONFLICT (kind, key, day) DO UPDATE SET label = EXCLUDED.label, location = EXCLUDED.location, href = EXCLUDED.href,
+					used_bytes = EXCLUDED.used_bytes, size_bytes = EXCLUDED.size_bytes`,
+					KindMemory, h.id, d.Day.Format("2006-01-02"), h.name, memLocation(h.cluster), "/nodes/detail?id="+h.id, d.Used, d.Total); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	// Zonder trend uit VictoriaMetrics: wat Proxmox nu meldt, de hoogste
+	// meting van de dag blijft staan.
+	rows, err = s.pool.Query(ctx, `SELECT r.connection_id::text, pc.name, r.pve_node, (r.data->>'mem')::float8, (r.data->>'maxmem')::float8
+		FROM proxmox_resources r JOIN proxmox_connections pc ON pc.id = r.connection_id
+		WHERE r.type = 'node' AND coalesce(r.data->>'status', 'online') = 'online' AND coalesce(r.data->>'maxmem', '0')::float8 > 0`)
+	if err != nil {
+		return err
+	}
+	type pve struct {
+		conn, connName, node string
+		used, size           float64
+	}
+	var list []pve
+	for rows.Next() {
+		var p pve
+		if err := rows.Scan(&p.conn, &p.connName, &p.node, &p.used, &p.size); err != nil {
+			rows.Close()
+			return err
+		}
+		list = append(list, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	day := now.Format("2006-01-02")
+	for _, p := range list {
+		if viaVM[strings.ToLower(p.node)] {
+			continue
+		}
+		if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
+			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
+			ON CONFLICT (kind, key, day) DO UPDATE SET label = EXCLUDED.label, location = EXCLUDED.location, href = EXCLUDED.href,
+			used_bytes = greatest(capacity_history.used_bytes, EXCLUDED.used_bytes), size_bytes = EXCLUDED.size_bytes`,
+			KindMemory, "pve:"+p.conn+":"+p.node, day, p.node, p.connName+" · Proxmox-host", "/proxmox/datacenter", int64(p.used), int64(p.size)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func memLocation(cluster string) string {
+	if cluster == "" {
+		return "Proxmox-host"
+	}
+	return cluster + " · Proxmox-host"
 }
 
 // Point is één dag.
@@ -191,6 +319,11 @@ type Item struct {
 // dagen tot vol vanaf de laatste meting. ok is false met te weinig
 // metingen.
 func Trend(pts []Point) (perDay float64, daysLeft *float64, ok bool) {
+	return TrendTo(pts, 1)
+}
+
+// TrendTo is Trend met "vol" bij een deel van de grootte (geheugen: 90 %).
+func TrendTo(pts []Point, full float64) (perDay float64, daysLeft *float64, ok bool) {
 	if len(pts) < MinPoints {
 		return 0, nil, false
 	}
@@ -211,7 +344,7 @@ func Trend(pts []Point) (perDay float64, daysLeft *float64, ok bool) {
 	}
 	perDay = (n*sxy - sx*sy) / den
 	if perDay > 0 {
-		free := float64(last.Size - last.Used)
+		free := float64(last.Size)*full - float64(last.Used)
 		d := math.Max(0, free/perDay)
 		daysLeft = &d
 	}
@@ -279,7 +412,11 @@ func (s *Service) List(ctx context.Context) ([]Item, int, error) {
 		if last.Size > 0 {
 			it.Percent = 100 * float64(last.Used) / float64(last.Size)
 		}
-		if perDay, left, ok := Trend(it.Points); ok {
+		full := 1.0
+		if it.Kind == KindMemory {
+			full = MemFull
+		}
+		if perDay, left, ok := TrendTo(it.Points, full); ok {
 			w := perDay * 7
 			it.PerWeek, it.DaysLeft = &w, left
 			it.Soon = left != nil && *left <= float64(weeks*7)
@@ -321,4 +458,33 @@ func DaysText(d float64) string {
 		return fmt.Sprintf("over %d dagen", n)
 	}
 	return fmt.Sprintf("over %d weken", int(math.Round(d/7)))
+}
+
+// DailyPeakFunc is metrics.Client.DailyPeak.
+type DailyPeakFunc func(ctx context.Context, expr, by string, days int, now time.Time) (map[string]map[time.Time]float64, error)
+
+// VMMemPeaks maakt MemPeaks uit VictoriaMetrics: gebruikt geheugen is
+// MemTotal - MemAvailable, zoals de agent het meet.
+func VMMemPeaks(peak DailyPeakFunc) MemPeaks {
+	return func(ctx context.Context, nodeIDs []string, days int, now time.Time) (map[string][]MemDay, error) {
+		sel := `node_id=~"` + strings.Join(nodeIDs, "|") + `"`
+		used, err := peak(ctx, "node_memory_MemTotal_bytes{"+sel+"} - node_memory_MemAvailable_bytes{"+sel+"}", "node_id", days, now)
+		if err != nil {
+			return nil, err
+		}
+		total, err := peak(ctx, "node_memory_MemTotal_bytes{"+sel+"}", "node_id", days, now)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string][]MemDay{}
+		for id, byDay := range used {
+			for d, u := range byDay {
+				if t := total[id][d]; t > 0 {
+					out[id] = append(out[id], MemDay{Day: d, Used: int64(u), Total: int64(t)})
+				}
+			}
+			slices.SortFunc(out[id], func(a, b MemDay) int { return a.Day.Compare(b.Day) })
+		}
+		return out, nil
+	}
 }

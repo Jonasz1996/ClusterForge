@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,3 +87,99 @@ func TestCollectAndList(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Backlog 23: geheugen per Proxmox-host, uit VictoriaMetrics (met de
+// dagen van vroeger) en anders uit de Proxmox-sync (piek van de dag).
+func TestMemoryCapacity(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	var hostID string
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('i9') RETURNING id::text`).Scan(&hostID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO node_facts (node_id, facts, hash, collected_at) VALUES ($1, '{"proxmox":{"version":"8.3"}}', 'x', now())`, hostID); err != nil {
+		t.Fatal(err)
+	}
+	// Twee Proxmox-hosts in de sync: i9 (heeft een agent) en pve2 (niet).
+	conn := "6a0f0a3e-0000-4000-8000-000000000001"
+	if _, err := pool.Exec(ctx, `INSERT INTO proxmox_connections (id, name, api_url, token_id, token_secret_enc, key_id) VALUES ($1, 'thuis', 'https://x', 't', '\x00', 'k')`, conn); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"i9", "pve2"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, data, synced_at)
+			VALUES ($1, 'node/'||$2, 'node', $2, '{"status":"online","mem":40,"maxmem":100}'::jsonb, now())`, conn, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// VictoriaMetrics: i9 groeit 1 GiB per dag op 64 GiB, nu 50 GiB.
+	gib := int64(1) << 30
+	var asked []string
+	s.Mem = func(_ context.Context, ids []string, days int, _ time.Time) (map[string][]MemDay, error) {
+		asked = ids
+		var out []MemDay
+		for i := 9; i >= 0; i-- {
+			out = append(out, MemDay{Day: now.Truncate(24*time.Hour).AddDate(0, 0, -i), Used: (50 - int64(i)) * gib, Total: 64 * gib})
+		}
+		return map[string][]MemDay{hostID: out}, nil
+	}
+	if err := s.Collect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// pve2 later op de dag met een lagere meting: de piek blijft.
+	if _, err := pool.Exec(ctx, `UPDATE proxmox_resources SET data = '{"status":"online","mem":20,"maxmem":100}' WHERE pve_node = 'pve2'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Collect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != hostID {
+		t.Fatalf("gevraagd aan VictoriaMetrics: %v", asked)
+	}
+	items, _, err := s.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mem []Item
+	for _, it := range items {
+		if it.Kind == KindMemory {
+			mem = append(mem, it)
+		}
+	}
+	if len(mem) != 2 {
+		t.Fatalf("geheugen: %+v", mem)
+	}
+	i9 := mem[0]
+	// Vol bij 90 % van 64 GiB = 57,6 GiB; 7,6 GiB over bij 1 GiB per dag.
+	if i9.Label != "i9" || len(i9.Points) != 10 || i9.DaysLeft == nil || math.Abs(*i9.DaysLeft-7.6) > 0.01 || !i9.Soon {
+		t.Fatalf("i9: %+v", i9)
+	}
+	if pve2 := mem[1]; pve2.Label != "pve2" || pve2.Used != 40 || pve2.Location != "thuis · Proxmox-host" {
+		t.Fatalf("pve2: %+v", pve2)
+	}
+}
+
+func TestVMMemPeaks(t *testing.T) {
+	d1 := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	d2 := d1.AddDate(0, 0, 1)
+	var exprs []string
+	f := VMMemPeaks(func(_ context.Context, expr, by string, _ int, _ time.Time) (map[string]map[time.Time]float64, error) {
+		exprs = append(exprs, expr)
+		if len(exprs) == 1 {
+			return map[string]map[time.Time]float64{"a": {d2: 6, d1: 5}}, nil
+		}
+		return map[string]map[time.Time]float64{"a": {d1: 10, d2: 10}}, nil
+	})
+	got, err := f(context.Background(), []string{"a", "b"}, 60, d2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got["a"]) != 2 || got["a"][0].Day != d1 || got["a"][1].Used != 6 || got["a"][0].Total != 10 {
+		t.Fatalf("pieken: %+v", got)
+	}
+	if !strings.Contains(exprs[0], `node_id=~"a|b"`) || !strings.Contains(exprs[0], "MemAvailable") {
+		t.Fatalf("query: %v", exprs)
+	}
+}
