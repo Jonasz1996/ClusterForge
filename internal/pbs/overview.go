@@ -236,6 +236,20 @@ func warnings(o Overview, now time.Time) []Warning {
 		}
 		add("crit", "job", "%s %s (%s) mislukte de laatste keer: %s", jobLabel(j.Kind), j.ID, j.Store, j.LastState)
 	}
+	// Testronde 30/11, punt 9: jobs voor een datastore die niet meer
+	// bestaat, blijven falen of doen niets; opruimen bij Jobs.
+	stores := map[string]bool{}
+	for _, d := range o.Datastores {
+		stores[d.Store] = true
+	}
+	for _, d := range o.Server.Datastores {
+		stores[d] = true
+	}
+	for _, j := range o.Jobs {
+		if len(stores) > 0 && j.Store != "" && j.Kind != "gc" && !stores[j.Store] {
+			add("warn", "job", "%s %s hoort bij datastore %s, die niet meer bestaat: ruim hem op bij Jobs", jobLabel(j.Kind), j.ID, j.Store)
+		}
+	}
 	gcSeen := map[string]bool{}
 	for _, j := range o.Jobs {
 		if j.Kind == "gc" {

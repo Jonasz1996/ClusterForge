@@ -198,6 +198,21 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
   const { run, pending, banner } = usePbsRunner(id);
   const [dialog, setDialog] = useState<{ job?: Job } | null>(null);
   const fields = fieldsFor(kind, srv, (remotes.data ?? []).map((r) => r.name));
+  // Testronde 30/11, punt 9: jobs voor een datastore die niet meer bestaat.
+  const stale = (q.data ?? []).filter((j) => srv.datastores.length > 0 && j.store && !srv.datastores.includes(String(j.store)));
+  const cleanup = async () => {
+    const ok = await askConfirm(`${stale.length} ${info.word}${stale.length === 1 ? "" : "s"} voor een datastore die niet meer bestaat verwijderen?`, {
+      title: "Oude jobs opruimen",
+      confirmLabel: "Verwijderen",
+      danger: true,
+      what: stale.map((j) => `${j.id} (${j.store})`).join(", ") + ". Alleen de job gaat weg; back-ups blijven.",
+      undo: "Maak de job opnieuw met Nieuwe " + info.word + ".",
+    });
+    if (!ok) return;
+    for (const j of stale) {
+      if (!(await run({ method: "delete", path: `/config/${kind}/${j.id}` }))) break;
+    }
+  };
   const initialOf = (j: Job) => {
     const out: Record<string, string> = {};
     for (const f of fields) {
@@ -213,7 +228,12 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
         <p className="text-sm text-slate-500">{info.intro}</p>
         {banner}
         {isAdmin && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap justify-end gap-2">
+            {stale.length > 0 && (
+              <Button variant="danger" disabled={pending} onClick={() => void cleanup()}>
+                Oude jobs opruimen ({stale.length})
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setDialog({})}>
               Nieuwe {info.word}
             </Button>
@@ -247,6 +267,11 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
                         {j.disable && (
                           <span className="ml-2">
                             <Badge>uit</Badge>
+                          </span>
+                        )}
+                        {stale.includes(j) && (
+                          <span className="ml-2">
+                            <Badge tone="red">datastore bestaat niet meer</Badge>
                           </span>
                         )}
                         {j.comment && <span className="block text-xs text-slate-500">{j.comment}</span>}
