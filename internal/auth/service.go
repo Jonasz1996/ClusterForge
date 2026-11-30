@@ -60,6 +60,7 @@ type Service struct {
 	// responstijd niet verraadt of een gebruikersnaam bestaat.
 	dummyHash string
 	reauth    reauthLimiter
+	guard     loginGuard
 }
 
 func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (*Service, error) {
@@ -143,6 +144,9 @@ type LoginInput struct {
 }
 
 func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
+	if b, ok := s.guard.blocked(s.now(), in.Username, in.IP); ok {
+		return Session{}, b
+	}
 	user, err := s.q.GetUserByUsername(ctx, in.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_, _ = VerifyPassword(ctx, in.Password, s.dummyHash)
@@ -187,6 +191,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		}
 	}
 
+	s.guard.success(in.Username)
 	return s.newSession(ctx, user, in.IP, in.UserAgent, MethodPassword, false, nil)
 }
 
@@ -257,6 +262,7 @@ func (s *Service) loginFailed(ctx context.Context, user *store.User, in LoginInp
 		Action:      "auth.login_failed",
 		Payload:     map[string]any{"ip": in.IP, "reason": reason},
 	})
+	s.guardFail(ctx, in)
 }
 
 // Authenticate zoekt de sessie achter een token op en verlengt hem.

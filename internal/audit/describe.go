@@ -320,6 +320,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Instellen van tweestapsverificatie gestart" + vanaf(e)
 	case "auth.rate_limited":
 		return "Loginlimiet bereikt" + vanaf(e)
+	case "auth.login_blocked":
+		if str(p, "kind") == "ip" {
+			return fmt.Sprintf("Inloggen met wachtwoord vanaf %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"]))
+		}
+		return fmt.Sprintf("Inloggen met wachtwoord voor %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"])) + vanaf(e)
 	case "audit.throttled":
 		return fmt.Sprintf("%s keer '%s' niet apart vastgelegd: te veel binnen %s seconden",
 			num(p["omitted"]), events.Lookup(str(p, "action")).Label, num(p["seconds"]))

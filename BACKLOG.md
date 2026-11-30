@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 13 | Login beschermen: blokkeren na herhaalde mislukte pogingen per gebruiker en per IP, zichtbaar in het logboek | security | M | Controleren wat er is en aanvullen. |
 | 14 | Tests: einde-tot-einde van de rode balk (Dienst plat) en meldingen met een nep-ntfy | tests | M | De belangrijkste alarmketen heeft nu alleen unit-tests per stuk. |
 | 15 | Overzicht per cluster: tijdlijn "wat veranderde er" (deploys, toepassen, failover, onderhoud) naast de status | UX | L | Vergelijkbare tools (Proxmox Datacenter Manager, Portainer) tonen recente activiteit per object. |
 | 16 | Openbare API-sleutels (cfi_) met scope en vervaldatum beheren vanuit Instellingen, met laatst gebruikt | integratie | L | Andere projecten (aiverslag, pentest) gebruiken de API; sleutels draaien moet eenvoudig. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 10 | Uitloggen ook bij Authentik (end_session_endpoint, aan/uit in de instellingen) | #234 |
 | 11 | SMART en slijtage voor gewone nodes (smartctl, alleen lezen, zonder agentupdate) | #236 |
 | 12 | Draaiboek: hoofdstukken Dienst plat, hangend slot, vastzittende processen, back-ups spreiden, SSD-slijtage en spelmodus | #237 |
+| 13 | Login beschermen: blokkade per gebruikersnaam (10 pogingen) en per adres (30), in logboek, melding en Wat moet ik doen | PR_NR |

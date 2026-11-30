@@ -158,6 +158,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("updateSnapshot")
 	items = append(items, s.capacityAttention(ctx)...)
 	t.mark("capacity")
+	items = append(items, s.loginBlockAttention()...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {

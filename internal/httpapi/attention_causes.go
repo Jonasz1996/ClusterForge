@@ -181,3 +181,31 @@ func decorate(it *gen.AttentionItem) {
 		it.Actions = &acts
 	}
 }
+
+// loginBlockAttention (backlog 13): lopende blokkades van inloggen met
+// wachtwoord, per gebruikersnaam of IP.
+func (s *Server) loginBlockAttention() []gen.AttentionItem {
+	if s.auth == nil {
+		return nil
+	}
+	blocks := s.auth.LoginBlocks()
+	if len(blocks) == 0 {
+		return nil
+	}
+	var parts []string
+	for _, b := range blocks {
+		until := b.Until.Local().Format("15:04")
+		if b.ByIP {
+			parts = append(parts, "adres "+b.Key+" tot "+until)
+		} else {
+			parts = append(parts, b.Key+" tot "+until)
+		}
+	}
+	help := "Na te veel mislukte inlogpogingen blokkeert ClusterForge inloggen met wachtwoord een tijd, per gebruikersnaam (15 minuten) of per adres (een uur). " +
+		"Inloggen via Authentik blijft werken. Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
+	return []gen.AttentionItem{{
+		Id: "login-blocked", Tone: gen.AttentionItemToneAmber, Count: len(blocks), Href: "/logboek",
+		Title:  plural(len(blocks), "blokkade", "blokkades") + " van inloggen na mislukte pogingen",
+		Detail: names(parts), Help: &help,
+	}}
+}

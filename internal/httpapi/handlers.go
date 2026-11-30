@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
@@ -46,6 +47,11 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		in.TOTPCode = *req.TotpCode
 	}
 	sess, err := s.auth.Login(ctx, in)
+	if b, ok := auth.IsLoginBlocked(err); ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(time.Until(b.Until).Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "login_blocked", b.Error())
+		return
+	}
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())

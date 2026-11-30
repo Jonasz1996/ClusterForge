@@ -407,7 +407,7 @@ var FailureActions = []string{
 	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
-	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed",
+	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -500,6 +500,13 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		if r.Link != "" {
 			m.Link = r.Link + "/"
 		}
+		return m, true
+	}
+	if e.Action == "auth.login_blocked" {
+		// Backlog 13: iemand probeert wachtwoorden; één melding per blokkade.
+		m.Title = "Inloggen geblokkeerd"
+		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
+		m.Tags = []string{"lock"}
 		return m, true
 	}
 	if e.Action == "disk.wear_high" || e.Action == "disk.smart_failed" {
