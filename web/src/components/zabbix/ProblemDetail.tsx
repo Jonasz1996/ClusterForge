@@ -42,7 +42,7 @@ function minutes(a: string, b: string) {
   return m % 60 ? `${h} u ${m % 60} min` : `${h} u`;
 }
 
-export function ProblemDetailButton({ p }: { p: ZabbixProblem }) {
+export function ProblemDetailButton({ p }: { p: Pick<ZabbixProblem, "eventid" | "name"> }) {
   const [open, setOpen] = useState(false);
   return (
     <>

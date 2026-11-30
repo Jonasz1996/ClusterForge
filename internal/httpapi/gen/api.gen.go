@@ -15530,13 +15530,28 @@ type ZabbixEvents struct {
 	Heatmap [][]int `json:"heatmap"`
 
 	// Mttr Gemiddelde hersteltijd in seconden
-	Mttr        nullable.Nullable[float32] `json:"mttr"`
-	Resolved    int                        `json:"resolved"`
-	TopHosts    []ZabbixTopCount           `json:"top_hosts"`
-	TopTriggers []ZabbixTopCount           `json:"top_triggers"`
-	Total       int                        `json:"total"`
-	Truncated   bool                       `json:"truncated"`
-	Window      string                     `json:"window"`
+	Mttr nullable.Nullable[float32] `json:"mttr"`
+
+	// RecentResolved Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300)
+	RecentResolved []struct {
+		Eventid string `json:"eventid"`
+		Hosts   []struct {
+			Hostid string                            `json:"hostid"`
+			Name   string                            `json:"name"`
+			Node   nullable.Nullable[ZabbixNodeLink] `json:"node"`
+		} `json:"hosts"`
+		Name       string    `json:"name"`
+		ResolvedAt time.Time `json:"resolved_at"`
+		Seconds    int64     `json:"seconds"`
+		Severity   int       `json:"severity"`
+		Started    time.Time `json:"started"`
+	} `json:"recent_resolved"`
+	Resolved    int              `json:"resolved"`
+	TopHosts    []ZabbixTopCount `json:"top_hosts"`
+	TopTriggers []ZabbixTopCount `json:"top_triggers"`
+	Total       int              `json:"total"`
+	Truncated   bool             `json:"truncated"`
+	Window      string           `json:"window"`
 }
 
 // ZabbixHANode defines model for ZabbixHANode.

@@ -17122,7 +17122,7 @@ components:
           nullable: true
     ZabbixEvents:
       type: object
-      required: [window, buckets, total, resolved, mttr, heatmap, top_triggers, top_hosts, truncated]
+      required: [window, buckets, total, resolved, mttr, heatmap, top_triggers, top_hosts, truncated, recent_resolved]
       properties:
         window: { type: string }
         buckets:
@@ -17143,6 +17143,30 @@ components:
         top_triggers: { type: array, items: { $ref: "#/components/schemas/ZabbixTopCount" } }
         top_hosts: { type: array, items: { $ref: "#/components/schemas/ZabbixTopCount" } }
         truncated: { type: boolean }
+        recent_resolved:
+          type: array
+          description: Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300)
+          items:
+            type: object
+            required: [eventid, name, severity, hosts, started, resolved_at, seconds]
+            properties:
+              eventid: { type: string }
+              name: { type: string }
+              severity: { type: integer }
+              hosts:
+                type: array
+                items:
+                  type: object
+                  required: [hostid, name, node]
+                  properties:
+                    hostid: { type: string }
+                    name: { type: string }
+                    node:
+                      allOf: [{ $ref: "#/components/schemas/ZabbixNodeLink" }]
+                      nullable: true
+              started: { type: string, format: date-time }
+              resolved_at: { type: string, format: date-time }
+              seconds: { type: integer, format: int64 }
     ZabbixHostLinkInput:
       type: object
       required: [node_id]
