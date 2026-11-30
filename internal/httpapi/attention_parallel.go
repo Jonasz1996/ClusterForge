@@ -46,6 +46,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"apiTokenExpiry", s.apiTokenExpiryAttention},
 		// Backlog 75: de hashketen over het logboek klopt niet.
 		{"auditIntegrity", s.auditIntegrityAttention},
+		{"routeErrors", s.routeErrorsAttention},
 	}}
 	p.results = make([][]gen.AttentionItem, len(p.jobs))
 	p.took = make([]time.Duration, len(p.jobs))
