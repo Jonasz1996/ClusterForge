@@ -71,7 +71,11 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		if a.NewIPs > 0 || a.LimitedHours > 0 {
 			note = fmt.Sprintf("%d nieuwe adressen, %d uur geremd", a.NewIPs, a.LimitedHours)
 		}
-		row("api", a.Name, a.Requests, "aanvragen", note)
+		section := "api"
+		if a.Kind == "import" {
+			section = "importsleutel"
+		}
+		row(section, a.Name, a.Requests, "aanvragen", note)
 	}
 	if c := r.Compare; c != nil {
 		row("week ervoor", "gemiddelde uptime", c.Previous.UptimeAvg, "%", "-1 = geen clusters")

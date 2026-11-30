@@ -93,7 +93,9 @@ type weekReportOut struct {
 }
 
 type weekAPIToken struct {
-	Name     string `json:"name"`
+	Name string `json:"name"`
+	// Kind: "api" of "import" (importsleutel, backlog 119).
+	Kind     string `json:"kind"`
 	Requests int64  `json:"requests"`
 	// NewIPs: keren dat het token vanaf een nieuw adres kwam (backlog 95).
 	NewIPs int `json:"new_ips"`
@@ -650,8 +652,9 @@ func (s *Server) weekReportAttention(ctx context.Context, from, end time.Time, o
 	return rows.Err()
 }
 
-// weekReportAPI: per API-token de aanvragen in de week, nieuwe adressen en
-// uren met remming (backlog 98). Hoogstens 20 tokens, drukste eerst.
+// weekReportAPI: per API-token en importsleutel (backlog 119) de aanvragen
+// in de week, nieuwe adressen en uren met remming (backlog 98). Hoogstens
+// 20, drukste eerst.
 func (s *Server) weekReportAPI(ctx context.Context, from, end time.Time, out *weekReportOut) error {
 	loc := from.Location()
 	rows, err := s.pool.Query(ctx, `WITH use AS (
@@ -659,14 +662,17 @@ func (s *Server) weekReportAPI(ctx context.Context, from, end time.Time, out *we
 			WHERE day >= $1::date AND day <= $2::date GROUP BY token_id),
 		ev AS (
 			SELECT subject_id::uuid AS token_id,
-				count(*) FILTER (WHERE action = 'api_token.new_ip')::int AS new_ips,
+				count(*) FILTER (WHERE action IN ('api_token.new_ip', 'security.import_token_new_ip'))::int AS new_ips,
 				count(*) FILTER (WHERE action = 'api_token.rate_limited')::int AS limited
-			FROM events WHERE subject_type = 'api_token' AND action IN ('api_token.new_ip', 'api_token.rate_limited')
+			FROM events WHERE subject_type IN ('api_token', 'import_token')
+				AND action IN ('api_token.new_ip', 'security.import_token_new_ip', 'api_token.rate_limited')
 				AND ts >= $3 AND ts < $4 GROUP BY subject_id)
-		SELECT coalesce(t.name, ''), t.id IS NULL, coalesce(u.requests, 0), coalesce(e.new_ips, 0), coalesce(e.limited, 0)
+		SELECT coalesce(t.name, i.name, ''), t.id IS NULL AND i.id IS NULL, CASE WHEN i.id IS NOT NULL THEN 'import' ELSE 'api' END,
+			coalesce(u.requests, 0), coalesce(e.new_ips, 0), coalesce(e.limited, 0)
 		FROM use u FULL JOIN ev e ON e.token_id = u.token_id
 		LEFT JOIN api_tokens t ON t.id = coalesce(u.token_id, e.token_id)
-		ORDER BY 3 DESC, 1 LIMIT 20`,
+		LEFT JOIN security_import_tokens i ON i.id = coalesce(u.token_id, e.token_id)
+		ORDER BY 4 DESC, 1 LIMIT 20`,
 		from.In(loc).Format("2006-01-02"), end.In(loc).Format("2006-01-02"), from, end)
 	if err != nil {
 		return err
@@ -674,7 +680,7 @@ func (s *Server) weekReportAPI(ctx context.Context, from, end time.Time, out *we
 	defer rows.Close()
 	for rows.Next() {
 		var a weekAPIToken
-		if err := rows.Scan(&a.Name, &a.Revoked, &a.Requests, &a.NewIPs, &a.LimitedHours); err != nil {
+		if err := rows.Scan(&a.Name, &a.Revoked, &a.Kind, &a.Requests, &a.NewIPs, &a.LimitedHours); err != nil {
 			return err
 		}
 		if a.Revoked {
