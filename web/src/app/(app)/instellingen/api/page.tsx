@@ -400,6 +400,24 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_database_up
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_database_ping_seconds
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_victoriametrics_up
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_process_start_time_seconds
+              </code>
+              : de gezondheid van de server zelf.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_attention_items{"{tone}"}
               </code>{" "}
               en per regel{" "}

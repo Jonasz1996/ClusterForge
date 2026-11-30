@@ -28,7 +28,6 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 63 | /metrics: gezondheid van de server zelf (database, NATS, VictoriaMetrics) | feature | M | Een scraper ziet dan ook als ClusterForge zelf hapert |
 | 64 | Logboek: filter op "via Authentik" en op systeemacties | UX | L | Rolwissels en beëindigde sessies van Authentik terugvinden |
 
 ## Klaar
@@ -97,3 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 60 | Wat moet ik doen kopiëren als tekst | #289 |
 | 61 | Wat moet ik doen: sneltoets z, Esc en aria | #290 |
 | 62 | PBS-datastore zonder geslaagde verify in 30 dagen | #291 |
+| 63 | Metrics van de server zelf (database, VictoriaMetrics, proces) | PR_NR |
