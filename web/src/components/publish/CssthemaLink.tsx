@@ -54,6 +54,25 @@ function parseStarts(v: string) {
   return out;
 }
 
+// hostText en parseHosts: extra pagina's per host als "grafana.jbogaert.be=/login, …".
+function hostText(m: Record<string, string[]> = {}) {
+  return Object.entries(m)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([d, paths]) => paths.map((p) => `${d}=${p}`))
+    .join(", ");
+}
+
+function parseHosts(v: string) {
+  const out: Record<string, string[]> = {};
+  for (const part of v.split(",")) {
+    const [d, p] = part.split("=").map((x) => x?.trim() ?? "");
+    if (!d || !p) continue;
+    const key = d.toLowerCase();
+    out[key] = [...(out[key] ?? []), p.startsWith("/") ? p : `/${p}`];
+  }
+  return out;
+}
+
 function when(v?: string) {
   return v
     ? new Date(v).toLocaleString("nl-BE", {
@@ -94,6 +113,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   const [skip, setSkip] = useState(st.skip.join(", "));
   const [extra, setExtra] = useState(st.extra_paths.join(", "));
   const [starts, setStarts] = useState(startText(st.start_paths));
+  const [hosts, setHosts] = useState(hostText(st.host_paths));
   const save = useSaveCssthema();
   const sync = useSyncCssthema();
   const test = useTestCssthema();
@@ -111,7 +131,8 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
     key !== "" ||
     words.join(",") !== st.skip.join(",") ||
     paths.join(",") !== st.extra_paths.join(",") ||
-    startText(parseStarts(starts)) !== startText(st.start_paths);
+    startText(parseStarts(starts)) !== startText(st.start_paths) ||
+    hostText(parseHosts(hosts)) !== hostText(st.host_paths);
 
   return (
     <div className="space-y-4 text-sm">
@@ -196,6 +217,18 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               onChange={(e) => setStarts(e.target.value)}
             />
           </Field>
+          <Field
+            label="Extra pagina's voor één host (domein=pad, komma's)"
+            htmlFor="ct-hosts"
+            hint="Bovenop de extra pagina's hierboven, hoogstens vijf per host."
+          >
+            <Input
+              id="ct-hosts"
+              value={hosts}
+              placeholder="grafana.jbogaert.be=/dashboards"
+              onChange={(e) => setHosts(e.target.value)}
+            />
+          </Field>
           {st.key_broad && (
             <Alert kind="info">
               De bewaarde key mag meer dan pagina&apos;s aanleveren. Maak in cssthema een key met
@@ -224,6 +257,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
                     skip: words,
                     extra_paths: paths,
                     start_paths: parseStarts(starts),
+                    host_paths: parseHosts(hosts),
                   },
                   { onSuccess: () => setKey("") },
                 )

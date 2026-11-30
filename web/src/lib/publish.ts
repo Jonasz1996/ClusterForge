@@ -790,6 +790,8 @@ export type CssthemaSettings = {
   skip_hosts: number[];
   // Per domein een ander startpad dan / (Plex op /web).
   start_paths: Record<string, string>;
+  // Per domein extra pagina's bovenop extra_paths.
+  host_paths: Record<string, string[]>;
   updated_at?: string;
 };
 
@@ -830,6 +832,7 @@ export type CssthemaInput = {
   extra_paths: string[];
   skip_hosts?: number[];
   start_paths?: Record<string, string>;
+  host_paths?: Record<string, string[]>;
 };
 
 export function useCssthema() {

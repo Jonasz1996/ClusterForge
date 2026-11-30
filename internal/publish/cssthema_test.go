@@ -273,7 +273,7 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	s.saveCssthemaPage(ctx, cssTarget{HostID: 99, Domain: "weg.jbogaert.be"}, CssthemaPage{Path: "/", Status: CSSSent}, true)
 	s.saveCssthemaPage(ctx, tg, CssthemaPage{Page: "oud", Path: "/oud", Status: CSSSent}, true)
 	pages, _ = s.cssthemaPages(ctx)
-	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, nil, pages)
+	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, CssthemaSettings{}, pages)
 	pages, _ = s.cssthemaPages(ctx)
 	if _, ok := pages[cssKey{99, cssthemaStart}]; ok || len(pages) != 1 {
 		t.Fatalf("opruimen: %+v", pages)
@@ -299,6 +299,30 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	pages, _ = s.cssthemaPages(ctx)
 	if p := pages[cssKey{9, "beheer"}]; p.Status != CSSSkipped || !strings.Contains(p.Detail, "http 404") {
 		t.Fatalf("404: %+v", p)
+	}
+}
+
+func TestCssthemaHostPaths(t *testing.T) {
+	got, err := cleanHostPaths(map[string][]string{" Grafana.Jbogaert.be ": {"login", "/dashboards"}, "leeg.jbogaert.be": {""}})
+	if err != nil || len(got) != 1 || !slices.Equal(got["grafana.jbogaert.be"], []string{"/login", "/dashboards"}) {
+		t.Fatalf("%v %v", got, err)
+	}
+	if _, err := cleanHostPaths(map[string][]string{"grafana": {"/a?b"}}); err == nil {
+		t.Fatal("pad met ? aanvaard")
+	}
+	st := CssthemaSettings{ExtraPaths: []string{"/login"}, HostPaths: got}
+	names := func(pages [][2]string) []string {
+		var out []string
+		for _, pg := range pages {
+			out = append(out, pg[0])
+		}
+		return out
+	}
+	if n := names(hostPages(st, "GRAFANA.jbogaert.be")); !slices.Equal(n, []string{"start", "login", "dashboards"}) {
+		t.Fatalf("grafana: %v", n)
+	}
+	if n := names(hostPages(st, "npm.jbogaert.be")); !slices.Equal(n, []string{"start", "login"}) {
+		t.Fatalf("npm: %v", n)
 	}
 }
 
