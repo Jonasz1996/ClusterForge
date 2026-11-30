@@ -67,6 +67,8 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	}
 	d.Oldest = dailyOldestOf(a.Items, now)
 	d.Week = s.dailyWeek(ctx, now)
+	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
+	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
 }
 
