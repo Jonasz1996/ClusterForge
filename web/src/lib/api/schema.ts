@@ -746,6 +746,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/update-snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3) */
+        get: operations["listUpdateSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/update-snapshots/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm) */
+        post: operations["deleteUpdateSnapshots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-mode/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm) */
+        post: operations["startGameMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-mode/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spelmodus stoppen; met start gaan de gasten weer aan (admin) */
+        post: operations["endGameMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login-blocks": {
         parameters: {
             query?: never;
@@ -18116,6 +18184,27 @@ export interface components {
             /** Format: date-time */
             remind_at: string;
         };
+        UpdateSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            cluster: string;
+            /** @description De Proxmox-host */
+            host: string;
+            /** @description qemu of lxc */
+            type: string;
+            vmid: number;
+            /** @description Naam van de snapshot */
+            name: string;
+            /** Format: uuid */
+            job_id: string | null;
+            /** Format: date-time */
+            taken_at: string;
+            /** Format: date-time */
+            rolled_back_at: string | null;
+        };
         LoginBlocks: {
             blocks: {
                 key: string;
@@ -18420,6 +18509,19 @@ export interface components {
         };
     };
     responses: {
+        /** @description De gestarte taken */
+        JobsStarted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    job_ids: string[];
+                    /** @description Wat niet kon starten, met de reden */
+                    failed?: string[];
+                };
+            };
+        };
         /** @description Fout */
         Error: {
             headers: {
@@ -19695,6 +19797,114 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listUpdateSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshots: components["schemas"]["UpdateSnapshot"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    deleteUpdateSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startGameMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    node_id: string;
+                    vmids: number[];
+                    /** @description Na zoveel uur een herinnering */
+                    hours: number;
+                    /** @description Ook als een cluster daardoor verminderd raakt */
+                    accept_degraded?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        game_mode: components["schemas"]["GameMode"];
+                        job_ids: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    endGameMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    node_id: string;
+                    /** @description De gasten weer starten */
+                    start?: boolean;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listLoginBlocks: {
