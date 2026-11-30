@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 141 | Prometheus: agents met een oudere versie | bewaking | M | Na een update zie je niet extern wie achterblijft |
 | 142 | Prometheus: laatste geslaagde back-up | bewaking | H | Een back-up die stilvalt, is nu alleen in ClusterForge te zien |
 | 143 | Prometheus: update-snapshots (en hoe oud) | bewaking | L | Oude snapshots remmen de schijf |
 | 144 | Weekrapport: logins vanaf nieuwe adressen | rapport | M | Naast de sleutels (#343) |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 137 | Gebruikers: gekende adressen tonen en wissen | #401 |
 | 138 | Prometheus logins 24u per uitkomst | #402 |
 | 139 | Prometheus dagen tot vol per schijf | #403 |
-| 140 | Prometheus schijfslijtage | PR_NR |
+| 140 | Prometheus schijfslijtage | #404 |
+| 141 | Prometheus agents met oudere versie | PR_NR |

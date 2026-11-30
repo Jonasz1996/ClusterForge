@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"math"
+	"strconv"
 
+	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 )
 
@@ -136,5 +138,37 @@ func (s *Server) promDiskWear(ctx context.Context, m *promWriter) {
 		if d.DaysLeft != nil {
 			m.line("clusterforge_disk_wear_days_left", labels(d), float64(*d.DaysLeft))
 		}
+	}
+}
+
+// promAgents schrijft de agents per toestand tegenover de agent die de
+// server aanbiedt (backlog 141), en per agent die achterloopt of waarvan
+// het bijwerken mislukte een regel met zijn versie.
+func (s *Server) promAgents(ctx context.Context, m *promWriter) {
+	if s.upgrades == nil {
+		return
+	}
+	ov, err := s.upgrades.Overview(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: agentversies", "err", err)
+		return
+	}
+	c := map[string]int{}
+	for _, st := range []string{agentupgrade.StateCurrent, agentupgrade.StateOutdated, agentupgrade.StateFailed, agentupgrade.StateManual,
+		agentupgrade.StateNewer, agentupgrade.StateUnknown} {
+		c[st] = 0
+	}
+	for _, a := range ov.Agents {
+		c[a.State]++
+	}
+	m.help("clusterforge_agents", "gauge", "Agents per toestand tegenover de agent die de server aanbiedt (outdated, failed en manual moeten bijgewerkt worden).")
+	m.counts("agents", "state", c)
+	m.help("clusterforge_agent_outdated", "gauge", "1 per agent die bijgewerkt moet worden, met zijn versie; auto=true als ClusterForge dat vanzelf doet.")
+	for _, a := range ov.Agents {
+		if a.State != agentupgrade.StateOutdated && a.State != agentupgrade.StateFailed && a.State != agentupgrade.StateManual {
+			continue
+		}
+		m.line("clusterforge_agent_outdated", map[string]string{"node": a.Hostname, "cluster": a.ClusterSlug, "version": a.Version, "state": a.State,
+			"auto": strconv.FormatBool(a.Auto)}, 1)
 	}
 }
