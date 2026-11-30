@@ -45,6 +45,7 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 	}
 	row("updates", "klaar om te installeren", r.Updates.PendingTotal, "", strconv.Itoa(r.Updates.PendingNodes)+" nodes")
 	row("updates", "beveiligingsupdates", r.Updates.PendingSecurity, "", "")
+	row("updates", "update-snapshots", r.Updates.Snapshots, "", strconv.Itoa(r.Updates.SnapshotsOld)+" ouder dan twee weken")
 	row("back-ups", "gemaakt", r.Backups.Made, "", "")
 	row("back-ups", "grootte", r.Backups.MadeBytes, "B", "")
 	row("back-ups", "controle goed", r.Backups.VerifyPass, "", "")

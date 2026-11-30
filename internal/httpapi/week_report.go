@@ -40,6 +40,10 @@ type weekUpdatesOut struct {
 	PendingTotal    int      `json:"pending_total"`
 	PendingSecurity int      `json:"pending_security"`
 	Reboot          []string `json:"reboot"`
+	// Snapshots (backlog 154): update-snapshots die nu nog bestaan, en
+	// hoeveel daarvan ouder zijn dan de grens van Wat moet ik doen.
+	Snapshots    int `json:"snapshots"`
+	SnapshotsOld int `json:"snapshots_old"`
 }
 
 type weekBackupsOut struct {
@@ -421,6 +425,16 @@ func (s *Server) weekReportUpdates(ctx context.Context, from, end time.Time, out
 			continue
 		}
 		out.Updates.Succeeded++
+	}
+	snaps, err := s.q.ListUpdateSnapshots(ctx)
+	if err != nil {
+		return err
+	}
+	for _, x := range snaps {
+		out.Updates.Snapshots++
+		if time.Since(x.TakenAt) >= updateSnapshotOld {
+			out.Updates.SnapshotsOld++
+		}
 	}
 	if s.updates == nil {
 		return nil

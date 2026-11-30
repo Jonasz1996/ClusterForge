@@ -68,8 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 153 | Wat moet ik doen: update-snapshot ouder dan 7 dagen | bewaking | M | Een vergeten snapshot houdt schijfruimte vast; nu valt hij nergens op. |
-| 154 | Weekrapport: update-snapshots die bleven staan | rapport | L | Zelfde reden, in het wekelijkse overzicht. |
 | 155 | Routes in openapi: vervangingen (replacements) | api | L | Vijf routes buiten de beschrijving. |
 | 156 | Routes in openapi: onderhoud (upkeep) | api | L | Vier routes buiten de beschrijving. |
 | 157 | Routes in openapi: resources | api | L | Vier routes buiten de beschrijving. |
@@ -232,4 +230,6 @@ OpenAPI-beschrijving.
 | 149 | Prometheus open beveiligingsbevindingen | #414 |
 | 150 | Prometheus openstaande updates per node | #415 |
 | 151 | Prometheus HAProxy-backends per stand | #416 |
-| 152 | Prometheus seconden sinds een agent zich meldde | PR_NR |
+| 152 | Prometheus seconden sinds een agent zich meldde | #417 |
+| 153 | Wat moet ik doen: oude update-snapshots (bestond al: regel update-snapshots, ouder dan twee weken) | vervalt |
+| 154 | Weekrapport update-snapshots die bleven staan | PR_NR |

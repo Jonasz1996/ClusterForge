@@ -59,6 +59,9 @@ type WeekReport = {
     pending_total: number;
     pending_security: number;
     reboot: string[];
+    // Backlog 154: update-snapshots die nog bestaan.
+    snapshots?: number;
+    snapshots_old?: number;
   };
   backups: {
     made: number;
@@ -421,6 +424,25 @@ function UpdatesCard({ r }: { r: WeekReport }) {
       </div>
       {u.reboot.length > 0 && (
         <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>
+      )}
+      {(u.snapshots ?? 0) > 0 && (
+        <p className="mt-3 text-sm">
+          {u.snapshots === 1
+            ? "1 update-snapshot staat er nog"
+            : `${u.snapshots} update-snapshots staan er nog`}
+          {(u.snapshots_old ?? 0) > 0 && (
+            <span className="text-amber-700 dark:text-amber-300">
+              , {u.snapshots_old} ouder dan twee weken
+            </span>
+          )}
+          .{" "}
+          <Link
+            href="/updates/snapshots"
+            className={`${linkClass} print:hidden`}
+          >
+            Opruimen
+          </Link>
+        </p>
       )}
       <Lines items={u.failed} />
       <p className="mt-3 text-xs print:hidden">
