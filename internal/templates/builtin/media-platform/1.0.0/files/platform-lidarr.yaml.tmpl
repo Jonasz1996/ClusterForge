@@ -3,11 +3,15 @@
 # hem heeft; platform-ctl.sh neemt dit bestand alleen dan mee. Geen herstart
 # door Docker zelf, net als qBittorrent. /downloads is dezelfde map van deze
 # node als bij qBittorrent, anders vindt Lidarr de klare download niet. Zijn
-# config (DATA_ROOT/arr/lidarr) en zijn hoofdmap /music
-# (DATA_ROOT/import/lidarr) blijven op SeaweedFS: een harde link van de
-# lokale schijf naar SeaweedFS kan niet, dus Lidarr kopieert.
+# config en zijn hoofdmap /music staan ook op deze node (storing 29-11);
+# de app neemt een album uit /data/import/lidarr over naar de bibliotheek.
 services:
+  platform:
+    volumes:
+      - /var/lib/cf-platform/lidarr-muziek:/data/import/lidarr
   lidarr:
     restart: "no"
     volumes:
+      - /var/lib/cf-platform/arr/lidarr:/config
       - /var/lib/cf-platform/torrents:/downloads
+      - /var/lib/cf-platform/lidarr-muziek:/music

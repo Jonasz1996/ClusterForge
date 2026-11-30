@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -72,7 +73,8 @@ func TestRenderMediaPlatform(t *testing.T) {
 			"MODELLEN_ROOT=/opt/cf-platform/modellen\n", "SLEUTELS_ROOT=/var/lib/cf-platform/sleutels/gezichten\n",
 			"ANALYSE_WORKER_KEY=" + sha256hex("analyse mediasleutel1") + "\n", "\nARR=uit\n", "\nPLATFORM_BLOB_SPLIT=false\n",
 			"\nPLATFORM_BLOB_DEFAULT_COPIES=2\n"},
-		"/etc/clusterforge/platform-arr.yaml": {"qbittorrent:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/torrents:/downloads\n",
+		"/etc/clusterforge/platform-arr.yaml": {"qbittorrent:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/qbittorrent:/config\n      - /var/lib/cf-platform/torrents:/downloads\n",
+			"      - /var/lib/cf-platform/arr:/data/arr\n", "prowlarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/prowlarr:/config\n",
 			"prowlarr:\n    restart: \"no\"\n", "platform:\n    volumes:\n      - /var/lib/cf-platform/torrents:/data/import/torrents\n"},
 		"/etc/clusterforge/platform-analyse.yaml":      {"analyse:\n    image: cf-platform:local", "analyse-omzetten:", "PLATFORM_ANALYSE_POSTGRES: \"true\""},
 		"/etc/systemd/system/cf-platform-status.timer": {"OnUnitActiveSec=60"},
@@ -138,14 +140,18 @@ func TestRenderMediaPlatform(t *testing.T) {
 func TestMediaPlatformSyncs(t *testing.T) {
 	tpl, c := mpContext(t, nil)
 	syncs, err := tpl.RenderSyncs(c)
-	if err != nil || len(syncs) != 2 {
+	if err != nil || len(syncs) != 3 {
 		t.Fatalf("syncs: %+v %v", syncs, err)
 	}
 	if s := syncs[0]; s.Name != "platform-sleutels" || s.Source != "/var/lib/cf-platform/sleutels/" || s.Target != s.Source ||
 		!s.Delete || s.Before != "/usr/local/lib/clusterforge/platform-ctl.sh sleutels-klaar" || !s.Alert {
 		t.Errorf("sync van de sleutels: %+v", s)
 	}
-	if s := syncs[1]; s.Name != "platform-backups" || s.Delete || s.Before != "" {
+	if s := syncs[1]; s.Name != "platform-arr" || s.Source != "/var/lib/cf-platform/arr/" || s.Target != s.Source || !s.Delete ||
+		s.Before != "/usr/local/lib/clusterforge/platform-ctl.sh arr-klaar" || !slices.Contains(s.Exclude, "MediaCover/") {
+		t.Errorf("sync van mediabeheer: %+v", s)
+	}
+	if s := syncs[2]; s.Name != "platform-backups" || s.Delete || s.Before != "" {
 		t.Errorf("sync van de back-ups: %+v", s)
 	}
 }
@@ -214,6 +220,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-arr.", dir+"/run-arr.",
 		"/run/cf-platform-backup.", dir+"/run-backup.",
 		"/run/cf-platform-gezond", dir+"/run-gezond",
+		"/run/cf-platform-mount.", dir+"/run-mount.",
 		"/run/cf-platform-verfris", dir+"/run-verfris",
 		"/sys/fs/cgroup", dir+"/cg",
 		"/var/log/cf-platform-heap", dir+"/heaplog",
@@ -1352,7 +1359,7 @@ func TestMediaPlatformMappen(t *testing.T) {
 	}
 	// Al van 10001: niets te doen.
 	n.set(map[string]*string{"uid": on("10001")})
-	if out, err := n.run("mappen"); err != nil || strings.Contains(n.log(), "chown") || strings.Contains(n.log(), "mkdir") {
+	if out, err := n.run("mappen"); err != nil || strings.Contains(n.log(), "chown -h") || strings.Contains(n.log(), "clear-groups mkdir") {
 		t.Errorf("mappen opnieuw: %v %s\n%s", err, out, n.log())
 	}
 }
@@ -1365,7 +1372,8 @@ func TestMediaPlatformLidarrYoutube(t *testing.T) {
 	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nYOUTUBE=aan\nYOUTUBE_KEY="+sha256hex("youtube mediasleutel1")+"\n") {
 		t.Errorf("platform.env: %s", files["/etc/clusterforge/platform.env"])
 	}
-	if !strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "lidarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/torrents:/downloads\n") ||
+	if !strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "lidarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/lidarr:/config\n      - /var/lib/cf-platform/torrents:/downloads\n      - /var/lib/cf-platform/lidarr-muziek:/music\n") ||
+		!strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "  platform:\n    volumes:\n      - /var/lib/cf-platform/lidarr-muziek:/data/import/lidarr\n") ||
 		!strings.Contains(files["/etc/clusterforge/platform-youtube.yaml"], "youtube:\n    image: cf-platform:local\n    restart: \"no\"\n") {
 		t.Errorf("lidarr/youtube:\n%s\n%s", files["/etc/clusterforge/platform-lidarr.yaml"], files["/etc/clusterforge/platform-youtube.yaml"])
 	}
@@ -1549,5 +1557,97 @@ func TestMediaPlatformMountDebug(t *testing.T) {
 	}
 	if out, _ := n.run("geheugen"); strings.Contains(out, "goroutines") || !strings.Contains(out, "mount-debug aan") {
 		t.Errorf("geheugen zonder debug:\n%s", out)
+	}
+}
+
+// TestMediaPlatformMountHangt: hangt weed mount (een lookup antwoordt niet),
+// dan geeft check het VIP af en doodt hij na 60 s weed mount, hoogstens eens
+// per 10 min (storing 29-11).
+func TestMediaPlatformMountHangt(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	var ee *exec.ExitError
+	hangt := filepath.Join(n.dir, "run-mount.hangt")
+	n.set(map[string]*string{"active-cf-platform-mount": on(""), "mounted": on(""), "mount-hangs": on("")})
+	if _, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || strings.Contains(n.log(), "kill") {
+		t.Fatalf("eerste keer hangen: %v\n%s", err, n.log())
+	}
+	if _, err := os.Stat(hangt); err != nil {
+		t.Fatal("geen begin van het hangen")
+	}
+	// 2 min later nog altijd: doden.
+	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
+	out, err := n.run("check")
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s KILL cf-platform-mount\n") || !strings.Contains(out, "antwoordt al") {
+		t.Fatalf("na 2 min: %v %s\n%s", err, out, n.log())
+	}
+	// Meteen weer: niet nog eens doden.
+	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
+	if _, _ = n.run("check"); strings.Contains(n.log(), "kill") {
+		t.Errorf("twee keer gedood binnen 10 min:\n%s", n.log())
+	}
+	// Antwoordt hij weer: de klok weg.
+	n.set(map[string]*string{"mount-hangs": nil})
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("check met een gezonde mount: %v %s", err, out)
+	}
+	if _, err := os.Stat(hangt); err == nil {
+		t.Error("de klok van het hangen bleef staan")
+	}
+}
+
+// TestMediaPlatformArrLokaal: de config van mediabeheer gaat de eerste keer
+// van SeaweedFS naar deze node; arr-klaar laat de sync alleen op de VIP-node
+// sturen (storing 29-11).
+func TestMediaPlatformArrLokaal(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"arr": true})
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{
+		"mounted": on(""), "src/infra/single/compose.arr.yaml": on("services:\n  qbittorrent:\n    image: q\n"),
+		"data/arr/prowlarr/prowlarr.db": on("db"), "data/arr/prowlarr/MediaCover/x.jpg": on("jpg"),
+		"data/arr/qbittorrent/qBittorrent/qBittorrent.conf": on("conf"),
+	})
+	if _, err := exec.LookPath("rsync"); err != nil {
+		t.Skip("rsync staat niet op deze machine")
+	}
+	if out, err := n.run("mappen"); err != nil {
+		t.Fatalf("mappen: %v %s", err, out)
+	}
+	local := filepath.Join(n.dir, "cfp/arr")
+	if b, err := os.ReadFile(filepath.Join(local, "prowlarr/prowlarr.db")); err != nil || string(b) != "db" {
+		t.Errorf("prowlarr.db niet overgezet: %v %q", err, b)
+	}
+	if _, err := os.Stat(filepath.Join(local, "prowlarr/MediaCover")); err == nil {
+		t.Error("MediaCover mee overgezet")
+	}
+	if _, err := os.Stat(filepath.Join(local, "qbittorrent/qBittorrent/qBittorrent.conf")); err != nil {
+		t.Error("qBittorrent.conf niet overgezet")
+	}
+	if _, err := os.Stat(filepath.Join(local, "prowlarr/.cf-van-seaweedfs")); err != nil {
+		t.Error("geen merkteken van het overzetten")
+	}
+	// Een tweede keer: de lokale config blijft (geen kopie over de nieuwe).
+	n.set(map[string]*string{"cfp/arr/prowlarr/prowlarr.db": on("nieuw"), "data/arr/prowlarr/prowlarr.db": on("oud")})
+	if out, err := n.run("mappen"); err != nil {
+		t.Fatalf("mappen: %v %s", err, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(local, "prowlarr/prowlarr.db")); string(b) != "nieuw" {
+		t.Errorf("lokale config overschreven: %q", b)
+	}
+
+	// arr-klaar: alleen de VIP-node met het platform draaiend stuurt.
+	var ee *exec.ExitError
+	if _, err := n.run("arr-klaar"); !errors.As(err, &ee) || ee.ExitCode() != protocol.SyncBeforeSkip {
+		t.Errorf("arr-klaar zonder VIP: %v", err)
+	}
+	n.set(map[string]*string{"vip": on(""), "active-cf-platform": on("")})
+	if out, err := n.run("arr-klaar"); err != nil {
+		t.Errorf("arr-klaar op de VIP-node: %v %s", err, out)
+	}
+	n.set(map[string]*string{"cfp/arr/.overzetten-mislukt": on("")})
+	if _, err := n.run("arr-klaar"); !errors.As(err, &ee) || ee.ExitCode() != protocol.SyncBeforeSkip {
+		t.Errorf("arr-klaar na een mislukt overzetten: %v", err)
 	}
 }
