@@ -50,6 +50,8 @@ type State struct {
 	LastSentAt  *time.Time `json:"last_sent_at"`
 	LastError   string     `json:"last_error"`
 	LastErrorAt *time.Time `json:"last_error_at"`
+	// FailingSince: sinds wanneer elke poging faalt (backlog 31).
+	FailingSince *time.Time `json:"failing_since"`
 	// Behind: hoeveel regels er nog niet verstuurd zijn.
 	Behind int64 `json:"behind"`
 }
@@ -78,11 +80,11 @@ func NewService(pool *pgxpool.Pool, a *audit.Service, ev *events.Writer, log *sl
 	return &Service{pool: pool, audit: a, ev: ev, log: log, Now: time.Now, host: h}
 }
 
-const stateSQL = `SELECT enabled, address, use_tls, ca_pem, facility, cursor, sent_total, last_sent_at, last_error, last_error_at FROM syslog_forward`
+const stateSQL = `SELECT enabled, address, use_tls, ca_pem, facility, cursor, sent_total, last_sent_at, last_error, last_error_at, failing_since FROM syslog_forward`
 
 func scanState(row pgx.Row) (State, error) {
 	var st State
-	err := row.Scan(&st.Enabled, &st.Address, &st.TLS, &st.CAPEM, &st.Facility, &st.Cursor, &st.SentTotal, &st.LastSentAt, &st.LastError, &st.LastErrorAt)
+	err := row.Scan(&st.Enabled, &st.Address, &st.TLS, &st.CAPEM, &st.Facility, &st.Cursor, &st.SentTotal, &st.LastSentAt, &st.LastError, &st.LastErrorAt, &st.FailingSince)
 	return st, err
 }
 
@@ -146,7 +148,8 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, in Settings) (
 	}
 	if _, err := s.pool.Exec(ctx, `UPDATE syslog_forward SET enabled = $1, address = $2, use_tls = $3, ca_pem = $4, facility = $5,
 		cursor = CASE WHEN $1 AND NOT enabled THEN (SELECT coalesce(max(id), 0) FROM events) ELSE cursor END,
-		last_error = CASE WHEN $1 THEN last_error ELSE '' END, updated_at = now()`,
+		last_error = CASE WHEN $1 THEN last_error ELSE '' END,
+		failing_since = CASE WHEN $1 THEN failing_since END, updated_at = now()`,
 		in.Enabled, in.Address, in.TLS, in.CAPEM, in.Facility); err != nil {
 		return State{}, err
 	}
@@ -228,6 +231,34 @@ func (s *Service) Loop(ctx context.Context) {
 	}
 }
 
+// Attention zegt wat er mis is voor Wat moet ik doen (backlog 31): faalt
+// het al FailAfter, of lopen er meer dan BehindMax regels achter. red is
+// true na een uur fouten.
+func (s *Service) Attention(ctx context.Context) (title, detail string, red, ok bool) {
+	st, err := s.Get(ctx)
+	if err != nil || !st.Enabled {
+		return "", "", false, false
+	}
+	now := s.Now()
+	if st.FailingSince != nil && now.Sub(*st.FailingSince) >= FailAfter {
+		mins := int(now.Sub(*st.FailingSince).Minutes())
+		return fmt.Sprintf("Logboek komt al %d minuten niet aan bij syslog", mins),
+			fmt.Sprintf("%s; %d regels wachten", st.LastError, st.Behind), now.Sub(*st.FailingSince) >= time.Hour, true
+	}
+	if st.Behind > BehindMax {
+		return fmt.Sprintf("Doorsturen naar syslog loopt %d regels achter", st.Behind), "naar " + st.Address, false, true
+	}
+	return "", "", false, false
+}
+
+const (
+	// FailAfter: zo lang mag het doorsturen falen voor het in Wat moet ik
+	// doen komt.
+	FailAfter = 10 * time.Minute
+	// BehindMax: zoveel regels mogen er wachten.
+	BehindMax = 1000
+)
+
 // Tick stuurt één portie en geeft hoeveel regels er vertrokken. Met twee
 // servers stuurt er maar één tegelijk: de rij staat vast tijdens de ronde.
 func (s *Service) Tick(ctx context.Context) (int, error) {
@@ -260,11 +291,11 @@ func (s *Service) Tick(ctx context.Context) (int, error) {
 		}
 	}
 	if sendErr != nil {
-		if _, err := tx.Exec(ctx, `UPDATE syslog_forward SET last_error = $1, last_error_at = $2`, sendErr.Error(), now); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE syslog_forward SET last_error = $1, last_error_at = $2, failing_since = coalesce(failing_since, $2)`, sendErr.Error(), now); err != nil {
 			return 0, err
 		}
-	} else if st.LastError != "" {
-		if _, err := tx.Exec(ctx, `UPDATE syslog_forward SET last_error = ''`); err != nil {
+	} else if st.LastError != "" || st.FailingSince != nil {
+		if _, err := tx.Exec(ctx, `UPDATE syslog_forward SET last_error = '', failing_since = NULL`); err != nil {
 			return 0, err
 		}
 	}

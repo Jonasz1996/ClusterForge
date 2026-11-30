@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten of meer dan 1000 regels achter in Wat moet ik doen | monitoring | M | Een SIEM die niets meer krijgt, merk je anders pas bij een onderzoek. |
 | 32 | Authentik-outpost die zich niet meldt ook als melding (kritiek, met Werkt weer), niet alleen in Wat moet ik doen | meldingen | M | Inloggen via die outpost werkt dan niet; dat mag niet tot de volgende keer kijken wachten. |
 | 33 | Weekrapport: capaciteit (schijven en geheugen vol binnen de drempel) en nieuwe beveiligingsbevindingen van de week erbij | rapport | M | Het rapport is om door te sturen; nu mist het wat er op komst is. |
 | 34 | Capaciteit: CPU per Proxmox-host (vCPU's van de gasten tegenover de cores, en de trend van de belasting) | capaciteit | M | Na schijf en geheugen het derde dat een host vol laat lopen. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 28 | API-handleiding in de app (Instellingen → API-handleiding): import-API en dashboard-API met endpoints en voorbeelden in curl, Python, PowerShell en Go | #254 |
 | 29 | Login-blokkade met de hand opheffen: Instellingen → Login-blokkades, met bevestiging en in het logboek; link vanuit Wat moet ik doen | #256 |
 | 30 | HAProxy-backends bewaken: DOWN door L7TOUT/L4TOUT/L4CON in Wat moet ik doen, rood als een backend plat ligt (stats-socket of statistiekpagina, alleen lezen) | #257 |
+| 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten (rood na een uur) of meer dan 1000 regels achter in Wat moet ik doen | PR_NR |

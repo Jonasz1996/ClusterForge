@@ -156,8 +156,21 @@ func TestForward(t *testing.T) {
 	if _, err := s.Tick(ctx); err == nil {
 		t.Fatal("fout verwacht")
 	}
-	if st, _ := s.Get(ctx); st.LastError == "" || st.Behind != 1 {
+	if st, _ := s.Get(ctx); st.LastError == "" || st.Behind != 1 || st.FailingSince == nil {
 		t.Fatalf("na fout %+v", st)
+	}
+	// Backlog 31: pas na 10 minuten in Wat moet ik doen, rood na een uur.
+	if _, _, _, ok := s.Attention(ctx); ok {
+		t.Fatal("meteen al aandacht")
+	}
+	base := s.Now()
+	s.Now = func() time.Time { return base.Add(11 * time.Minute) }
+	if title, detail, red, ok := s.Attention(ctx); !ok || red || !strings.Contains(title, "11 minuten") || !strings.Contains(detail, "1 regels wachten") {
+		t.Fatalf("na 11 minuten: %q %q %v %v", title, detail, red, ok)
+	}
+	s.Now = func() time.Time { return base.Add(2 * time.Hour) }
+	if _, _, red, _ := s.Attention(ctx); !red {
+		t.Fatal("na 2 uur rood verwacht")
 	}
 	// Testbericht naar een nieuwe server.
 	g := newFakeSyslog(t)
@@ -166,5 +179,19 @@ func TestForward(t *testing.T) {
 	}
 	if m := g.wait(t, 1); !strings.Contains(m[0], "Testbericht van ClusterForge") || !strings.Contains(m[0], `actor="jonas"`) {
 		t.Fatalf("test: %q", m)
+	}
+	// Naar de nieuwe server: wat wachtte, gaat mee, en de fout is weg.
+	if _, err := s.Update(ctx, events.System(), Settings{Enabled: true, Address: g.ln.Addr().String(), Facility: 16}); err != nil {
+		t.Fatal(err)
+	}
+	s.Now = func() time.Time { return time.Now().Add(time.Minute) }
+	if n, err := s.Tick(ctx); err != nil || n < 1 {
+		t.Fatalf("na herstel: %d %v", n, err)
+	}
+	if st, _ := s.Get(ctx); st.LastError != "" || st.FailingSince != nil {
+		t.Fatalf("fout niet gewist: %+v", st)
+	}
+	if _, _, _, ok := s.Attention(ctx); ok {
+		t.Fatal("aandacht na herstel")
 	}
 }
