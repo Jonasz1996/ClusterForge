@@ -12537,6 +12537,8 @@ export interface components {
             expires_at: string;
             /** @description De sessie van deze request */
             current: boolean;
+            /** @description Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld) */
+            new_ip?: boolean;
         };
         ChangePasswordRequest: {
             /** Format: password */

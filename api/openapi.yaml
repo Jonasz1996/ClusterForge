@@ -13232,6 +13232,7 @@ components:
         last_seen_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         current: { type: boolean, description: De sessie van deze request }
+        new_ip: { type: boolean, description: "Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld)" }
     ChangePasswordRequest:
       type: object
       required: [current_password, new_password]
