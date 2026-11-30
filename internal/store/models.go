@@ -1933,6 +1933,7 @@ type PublishCssthema struct {
 	Skip       []string
 	UpdatedAt  time.Time
 	ExtraPaths []string
+	SkipHosts  []int32
 }
 
 type PublishCssthemaPage struct {

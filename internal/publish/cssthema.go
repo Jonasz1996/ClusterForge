@@ -78,8 +78,10 @@ type CssthemaSettings struct {
 	Skip []string `json:"skip"`
 	// ExtraPaths zijn paden die naast de startpagina ook naar cssthema gaan
 	// (zoals /login); een host waar het pad niet bestaat slaat het over.
-	ExtraPaths []string   `json:"extra_paths"`
-	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+	ExtraPaths []string `json:"extra_paths"`
+	// SkipHosts zijn proxy hosts (NPM-id) die niet opgehaald worden.
+	SkipHosts []int      `json:"skip_hosts"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 
 	keyEnc []byte
 	keyID  string
@@ -94,11 +96,15 @@ type CssthemaInput struct {
 	Skip     []string `json:"skip"`
 	// ExtraPaths: nil houdt de bewaarde.
 	ExtraPaths []string `json:"extra_paths"`
+	// SkipHosts: nil houdt de bewaarde.
+	SkipHosts []int `json:"skip_hosts"`
 }
 
 // CssthemaPage is de stand van één host.
 type CssthemaPage struct {
 	HostID int `json:"host_id"`
+	// Off: deze host staat uit (SkipHosts).
+	Off bool `json:"off,omitempty"`
 	// Page is de naam in cssthema: start, of afgeleid van het extra pad.
 	Page       string     `json:"page"`
 	Domain     string     `json:"domain"`
@@ -180,10 +186,11 @@ var cssthemaURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`
 
 // CssthemaSettings leest de koppeling.
 func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error) {
-	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}}
+	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}, SkipHosts: []int{}}
 	var at time.Time
-	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, updated_at FROM publish_cssthema`).
-		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &at)
+	var skipHosts []int32
+	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, updated_at FROM publish_cssthema`).
+		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &skipHosts, &at)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return st, nil
@@ -200,6 +207,9 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	}
 	if st.ExtraPaths == nil {
 		st.ExtraPaths = []string{}
+	}
+	for _, id := range skipHosts {
+		st.SkipHosts = append(st.SkipHosts, int(id))
 	}
 	return st, nil
 }
@@ -228,6 +238,18 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if err != nil {
 		return CssthemaSettings{}, err
 	}
+	skipHosts := make([]int32, 0, len(old.SkipHosts))
+	for _, id := range old.SkipHosts {
+		skipHosts = append(skipHosts, int32(id))
+	}
+	if in.SkipHosts != nil {
+		skipHosts = skipHosts[:0]
+		for _, id := range in.SkipHosts {
+			if id > 0 && !slices.Contains(skipHosts, int32(id)) && len(skipHosts) < 1000 {
+				skipHosts = append(skipHosts, int32(id))
+			}
+		}
+	}
 	extra := old.ExtraPaths
 	if in.ExtraPaths != nil {
 		if extra, err = cleanExtraPaths(in.ExtraPaths); err != nil {
@@ -247,10 +269,11 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if in.Enabled && len(enc) == 0 {
 		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, updated_at)
-		VALUES (true, $1, $2, $3, $4, $5, $6, now())
-		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, extra_paths = $6, updated_at = now()`,
-		in.Enabled, in.URL, enc, keyID, skip, extra); err != nil {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, updated_at)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, now())
+		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, extra_paths = $6,
+			skip_hosts = $7, updated_at = now()`,
+		in.Enabled, in.URL, enc, keyID, skip, extra, skipHosts); err != nil {
 		return CssthemaSettings{}, err
 	}
 	s.event(ctx, actor, "publish.cssthema_saved", map[string]any{"enabled": in.Enabled, "url": in.URL, "key_changed": key != "" || in.ClearKey})
@@ -326,6 +349,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	}
 	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}}
 	for _, p := range pages {
+		p.Off = slices.Contains(st.SkipHosts, p.HostID)
 		v.Pages = append(v.Pages, p)
 	}
 	slices.SortFunc(v.Pages, func(a, b CssthemaPage) int {
@@ -342,7 +366,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	})
 	if ov, err := s.Overview(ctx); err == nil {
 		nodes, _ := s.nodes(ctx)
-		for _, t := range cssTargets(ov, nodes, st.Skip, nil) {
+		for _, t := range cssTargets(ov, nodes, st.Skip, st.SkipHosts, nil) {
 			if _, ok := pages[cssKey{t.HostID, cssthemaStart}]; !ok {
 				v.Waiting++
 			}
@@ -400,7 +424,7 @@ func clip(s string, n int) string {
 
 // cssTargets zijn de hosts met een webdienst op een node die een pagina
 // kan ophalen. only beperkt tot die host-id's.
-func cssTargets(ov *Overview, nodes []nodeRow, skip []string, only []int) []cssTarget {
+func cssTargets(ov *Overview, nodes []nodeRow, skip []string, skipHosts, only []int) []cssTarget {
 	byKey := map[string]ServiceRow{}
 	for _, r := range ov.Services {
 		byKey[r.Key] = r
@@ -411,7 +435,8 @@ func cssTargets(ov *Overview, nodes []nodeRow, skip []string, only []int) []cssT
 	}
 	var out []cssTarget
 	for _, h := range ov.Hosts {
-		if !h.Enabled || h.ServiceKey == "" || len(h.Domains) == 0 || (len(only) > 0 && !slices.Contains(only, h.ID)) {
+		if !h.Enabled || h.ServiceKey == "" || len(h.Domains) == 0 || (len(only) > 0 && !slices.Contains(only, h.ID)) ||
+			slices.Contains(skipHosts, h.ID) {
 			continue
 		}
 		domain := strings.ToLower(h.Domains[0])
@@ -534,7 +559,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 		s.cleanCssthemaPages(ctx, ov.Hosts, st.ExtraPaths, pages)
 	}
 	var due []cssJob
-	for _, t := range cssTargets(ov, nodes, st.Skip, only) {
+	for _, t := range cssTargets(ov, nodes, st.Skip, st.SkipHosts, only) {
 		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
 			// Template-app zonder image: de commit uit de facts.
 			if t.App == "" {
