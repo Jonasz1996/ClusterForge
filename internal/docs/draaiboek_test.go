@@ -1,6 +1,7 @@
 package docs
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -57,5 +58,39 @@ func TestDraaiboek(t *testing.T) {
 		if strings.Contains(md, not) {
 			t.Errorf("leeg draaiboek noemt %q", not)
 		}
+	}
+}
+
+func TestSteps(t *testing.T) {
+	c := &Cluster{
+		Template: &Template{Runbook: &templates.Runbook{
+			Commands: []templates.RunbookCommand{{Title: "Status", Run: "app status", On: "vip"}},
+			Alarms:   []templates.RunbookAlarm{{Alarm: "Traag", Do: "kijk", Run: "app top"}, {Alarm: "Zonder", Do: "niets"}},
+		}},
+		VIPs:     []VIP{{Address: "10.0.0.5", Interface: "eth0"}},
+		Services: []Svc{{Unit: "app.service"}, {Unit: "app.service"}},
+		Nodes:    []Node{{Hostname: "a", HasAgent: true}},
+	}
+	st := Steps(c)
+	var titles []string
+	for _, s := range st {
+		titles = append(titles, s.Title)
+		if len(s.Key) != 16 {
+			t.Fatalf("key %q", s.Key)
+		}
+	}
+	want := []string{"Status", "Traag", "Logboek van app.service lezen", "app.service herstarten",
+		"Kijken welke node het VIP 10.0.0.5 heeft", "keepalived herstarten", "Agent nakijken", "Schijfruimte bekijken"}
+	if !slices.Equal(titles, want) {
+		t.Fatalf("titels %v", titles)
+	}
+	if st[0].On != "vip" || st[4].On != "all" {
+		t.Fatalf("on %+v", st)
+	}
+	if again := Steps(c); again[3].Key != st[3].Key {
+		t.Fatal("key niet stabiel")
+	}
+	if len(Steps(&Cluster{})) != 0 {
+		t.Fatal("leeg cluster heeft stappen")
 	}
 }
