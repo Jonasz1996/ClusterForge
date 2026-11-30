@@ -783,6 +783,8 @@ export type CssthemaSettings = {
   key_hint?: string;
   // Bij het bewaren bleek de key meer te mogen dan pagina's aanleveren.
   key_broad?: boolean;
+  // De key gaat over gewoon http naar een adres buiten het LAN.
+  plain_public?: boolean;
   skip: string[];
   // Paden naast de startpagina, zoals /login.
   extra_paths: string[];

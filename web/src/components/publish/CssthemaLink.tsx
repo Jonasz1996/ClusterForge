@@ -317,6 +317,13 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             />
             <BadParts parts={badHosts} />
           </Field>
+          {st.plain_public && (
+            <Alert kind="info">
+              Het adres gebruikt gewoon http naar een host buiten het LAN: de key gaat dan
+              onversleuteld over het netwerk. Gebruik het LAN-adres van cssthema (bv.
+              http://192.168.114.154) of https.
+            </Alert>
+          )}
           {st.key_broad && (
             <Alert kind="info">
               De bewaarde key mag meer dan pagina&apos;s aanleveren. Maak in cssthema een key met

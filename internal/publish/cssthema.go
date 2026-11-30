@@ -21,6 +21,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -77,6 +78,9 @@ type CssthemaSettings struct {
 	KeyHint string `json:"key_hint,omitempty"`
 	// KeyBroad: bij het bewaren bleek de key meer te mogen dan aanleveren.
 	KeyBroad bool `json:"key_broad,omitempty"`
+	// PlainPublic: de key gaat over gewoon http naar een adres dat niet op het
+	// LAN lijkt; wie meekijkt op de weg leest hem.
+	PlainPublic bool `json:"plain_public,omitempty"`
 	// Skip zijn woorden in de host: die pagina's niet.
 	Skip []string `json:"skip"`
 	// ExtraPaths zijn paden die naast de startpagina ook naar cssthema gaan
@@ -252,6 +256,7 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	}
 	st.UpdatedAt = &at
 	st.HasKey = len(st.keyEnc) > 0
+	st.PlainPublic = plainPublic(st.URL)
 	if key, err := s.cssthemaKey(st); err == nil {
 		st.KeyHint = keyHint(key)
 	}
@@ -1136,6 +1141,29 @@ type CssthemaTest struct {
 	Broad bool `json:"broad,omitempty"`
 }
 
+// plainPublic: http (geen https) naar een host die geen LAN-adres is. Een IP
+// telt als LAN als het privé, loopback of link-local is; een naam als ze
+// geen punt heeft of eindigt op .lan, .local, .internal of .home.arpa.
+func plainPublic(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.Hostname() == "" {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return !ip.IsPrivate() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+	}
+	if host == "localhost" || !strings.Contains(host, ".") {
+		return false
+	}
+	for _, suffix := range []string{".lan", ".local", ".internal", ".home.arpa", ".localdomain"} {
+		if strings.HasSuffix(host, suffix) {
+			return false
+		}
+	}
+	return true
+}
+
 // keyReadsServices kijkt of de key meer mag dan aanleveren: een key met alleen
 // snapshots:push krijgt op GET /api/v1/services een 403.
 func keyReadsServices(ctx context.Context, c *http.Client, base, key string) bool {
@@ -1222,6 +1250,9 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 	case http.StatusUnprocessableEntity, http.StatusOK:
 		out.OK = true
 		out.Detail = "cssthema " + meta.Version + " bereikbaar en de key mag pagina's aanleveren."
+		if plainPublic(base) {
+			out.Detail += " Let op: het adres gebruikt gewoon http naar een host buiten het LAN, dus de key gaat onversleuteld over het netwerk. Gebruik het LAN-adres van cssthema of https."
+		}
 		if keyReadsServices(ctx, c, base, key) {
 			out.Broad = true
 			out.Detail += " Maar de key mag ook meer (de diensten lezen): maak in cssthema een key met alleen scope snapshots:push en trek deze in, zodat een gelekte key niets anders kan."
