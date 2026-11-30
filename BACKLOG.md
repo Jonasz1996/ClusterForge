@@ -31,4 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 1 | Draaiboek: herstelknoppen met bevestiging | #216 |
 | 2 | Wekelijks rapport: uptime, updates, back-ups en schijven | #217 |
 | 3 | Update-venster met snapshot vooraf en terugdraaien bij een fout | #218 |
-| 4 | Capaciteitsplanning: vol binnen X weken | #219 |
+| 4 | Capaciteitsplanning: vol binnen X weken | #220 |
