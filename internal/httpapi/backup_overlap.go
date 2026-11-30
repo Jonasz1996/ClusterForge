@@ -96,7 +96,7 @@ func (s *Server) readBackupOverlaps(ctx context.Context) ([]BackupOverlap, error
 
 // backupPlan geeft de overlap en de clusterleden die Proxmox-gast zijn, voor
 // "Clusterleden gespreid plannen" op de pagina Back-ups.
-func (s *Server) backupPlan(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetBackupPlan(w http.ResponseWriter, r *http.Request) {
 	overlaps, err := s.readBackupOverlaps(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)

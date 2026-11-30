@@ -763,6 +763,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pbs-orphans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8) */
+        get: operations["listPbsOrphans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pbs-orphans/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft */
+        post: operations["deletePbsOrphans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen */
+        get: operations["getBackupPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18203,6 +18254,76 @@ export interface components {
             /** Format: date-time */
             remind_at: string;
         };
+        PbsOrphanRef: {
+            /** Format: uuid */
+            server_id: string;
+            store: string;
+            ns: string;
+            /** @description vm */
+            backup_type: string;
+            backup_id: string;
+        };
+        PbsOrphan: {
+            /** Format: uuid */
+            server_id: string;
+            server: string;
+            store: string;
+            ns: string;
+            backup_type: string;
+            backup_id: string;
+            count: number;
+            /** Format: date-time */
+            last: string;
+            comment?: string;
+            /** @description Aantal beschermde snapshots in de groep */
+            protected: number;
+            keep_days: number;
+            /** Format: int64 */
+            size_bytes: number;
+        };
+        PbsOrphans: {
+            /** Format: date-time */
+            at: string;
+            items: components["schemas"]["PbsOrphan"][];
+            skipped: {
+                server: string;
+                store: string;
+                ns: string;
+                backup_type: string;
+                backup_id: string;
+                why: string;
+            }[];
+            connections: number;
+            /** @description Tags die een groep buiten het voorstel houden */
+            tags: string[];
+            errors: string[];
+        };
+        BackupPlan: {
+            overlaps: {
+                /** Format: uuid */
+                cluster_id: string;
+                cluster_name: string;
+                environment: string;
+                nodes: string[];
+                count: number;
+                /** Format: date-time */
+                last: string;
+            }[];
+            clusters: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                environment: string;
+                members: {
+                    hostname: string;
+                    /** Format: uuid */
+                    connection_id: string;
+                    vmid: number;
+                    pve_node: string;
+                }[];
+            }[];
+            window_minutes: number;
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -19839,6 +19960,74 @@ export interface operations {
                     "application/json": {
                         items: components["schemas"]["GameMode"][];
                     };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listPbsOrphans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PbsOrphans"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    deletePbsOrphans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: components["schemas"]["PbsOrphanRef"][];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    getBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPlan"];
                 };
             };
             401: components["responses"]["Error"];

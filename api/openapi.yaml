@@ -802,6 +802,53 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/GameMode" }
         "401": { $ref: "#/components/responses/Error" }
+  /pbs-orphans:
+    get:
+      operationId: listPbsOrphans
+      summary: Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PbsOrphans" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /pbs-orphans/delete:
+    post:
+      operationId: deletePbsOrphans
+      summary: De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: "#/components/schemas/PbsOrphanRef" }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /backup-plan:
+    get:
+      operationId: getBackupPlan
+      summary: Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupPlan" }
+        "401": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -18990,6 +19037,99 @@ components:
           items: { type: integer }
         started_at: { type: string, format: date-time }
         remind_at: { type: string, format: date-time }
+    PbsOrphanRef:
+      type: object
+      required: [server_id, store, ns, backup_type, backup_id]
+      properties:
+        server_id: { type: string, format: uuid }
+        store: { type: string }
+        ns: { type: string }
+        backup_type: { type: string, description: vm, ct of host }
+        backup_id: { type: string }
+    PbsOrphan:
+      type: object
+      required: [server_id, server, store, ns, backup_type, backup_id, count, last, protected, keep_days, size_bytes]
+      properties:
+        server_id: { type: string, format: uuid }
+        server: { type: string }
+        store: { type: string }
+        ns: { type: string }
+        backup_type: { type: string }
+        backup_id: { type: string }
+        count: { type: integer }
+        last: { type: string, format: date-time }
+        comment: { type: string }
+        protected: { type: integer, description: Aantal beschermde snapshots in de groep }
+        keep_days: { type: integer }
+        size_bytes: { type: integer, format: int64 }
+    PbsOrphans:
+      type: object
+      required: [at, items, skipped, connections, tags, errors]
+      properties:
+        at: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PbsOrphan" }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [server, store, ns, backup_type, backup_id, why]
+            properties:
+              server: { type: string }
+              store: { type: string }
+              ns: { type: string }
+              backup_type: { type: string }
+              backup_id: { type: string }
+              why: { type: string }
+        connections: { type: integer }
+        tags:
+          type: array
+          items: { type: string }
+          description: Tags die een groep buiten het voorstel houden
+        errors:
+          type: array
+          items: { type: string }
+    BackupPlan:
+      type: object
+      required: [overlaps, clusters, window_minutes]
+      properties:
+        overlaps:
+          type: array
+          items:
+            type: object
+            required: [cluster_id, cluster_name, environment, nodes, count, last]
+            properties:
+              cluster_id: { type: string, format: uuid }
+              cluster_name: { type: string }
+              environment: { type: string }
+              nodes:
+                type: array
+                items: { type: string }
+                minItems: 2
+                maxItems: 2
+              count: { type: integer }
+              last: { type: string, format: date-time }
+        clusters:
+          type: array
+          items:
+            type: object
+            required: [id, name, environment, members]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              environment: { type: string }
+              members:
+                type: array
+                items:
+                  type: object
+                  required: [hostname, connection_id, vmid, pve_node]
+                  properties:
+                    hostname: { type: string }
+                    connection_id: { type: string, format: uuid }
+                    vmid: { type: integer }
+                    pve_node: { type: string }
+        window_minutes: { type: integer }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

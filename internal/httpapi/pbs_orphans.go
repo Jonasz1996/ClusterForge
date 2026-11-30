@@ -7,10 +7,11 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 )
 
-// Testronde 30/11, punt 8: verweesde back-ups op de PBS'en, buiten de
-// OpenAPI. Alleen voorstellen; verwijderen is aanvinken en bevestigen.
+// Testronde 30/11, punt 8: verweesde back-ups op de PBS'en (backlog 147:
+// nu in de OpenAPI). Alleen voorstellen; verwijderen is aanvinken en
+// bevestigen.
 
-func (s *Server) pbsOrphans(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListPbsOrphans(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
@@ -22,7 +23,7 @@ func (s *Server) pbsOrphans(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, o)
 }
 
-func (s *Server) pbsDeleteOrphans(w http.ResponseWriter, r *http.Request) {
+func (s *Server) DeletePbsOrphans(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

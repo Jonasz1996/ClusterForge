@@ -489,15 +489,12 @@ func (s *Server) Handler() http.Handler {
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/upkeep", s.upkeepOverview)
 		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
-		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
 		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
 		api.With(s.requireSession).Get("/zabbix-problem", s.zabbixProblem)
 		api.With(s.requireSession).Post("/zabbix-problem/escalate", s.zabbixEscalate)
-		api.With(s.requireSession).Get("/backup-plan", s.backupPlan)
 		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
-		api.With(s.requireSession).Post("/pbs-orphans/delete", s.pbsDeleteOrphans)
 		api.With(s.requireSession).Get("/week", s.getWeek)
 		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
