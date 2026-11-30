@@ -107,3 +107,8 @@ UPDATE api_tokens
 SET known_ips = (array_append(known_ips, @ip::text))[greatest(1, cardinality(known_ips) - 18):]
 WHERE id = @id AND NOT (@ip::text = ANY(known_ips))
 RETURNING cardinality(known_ips)::int AS known;
+
+-- name: PruneAPITokenUsage :execrows
+-- Backlog 114: het gebruik per dag blijft 400 dagen, lang genoeg voor elk
+-- weekrapport en een jaar terugkijken.
+DELETE FROM api_token_usage WHERE day < @before::date;

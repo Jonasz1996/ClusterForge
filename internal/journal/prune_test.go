@@ -65,3 +65,28 @@ func TestRecordAndPrune(t *testing.T) {
 		t.Fatalf("na een uur: %d regels", n)
 	}
 }
+
+// Backlog 114: het gebruik per token per dag gaat na 400 dagen weg.
+func TestPruneTokenUsage(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	now := time.Now()
+	if _, err := pool.Exec(ctx, `INSERT INTO api_token_usage (token_id, day, requests) VALUES
+		(gen_random_uuid(), $1::date, 5), (gen_random_uuid(), $2::date, 7)`,
+		now.Add(-TokenUsageRetention-48*time.Hour), now.Add(-24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewPruner(store.New(pool)).Tick(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	var left []int64
+	rows, _ := pool.Query(ctx, `SELECT requests FROM api_token_usage`)
+	for rows.Next() {
+		var n int64
+		_ = rows.Scan(&n)
+		left = append(left, n)
+	}
+	if len(left) != 1 || left[0] != 7 {
+		t.Fatalf("over: %v", left)
+	}
+}

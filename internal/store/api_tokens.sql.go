@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addAPITokenIP = `-- name: AddAPITokenIP :one
@@ -508,6 +509,20 @@ func (q *Queries) ListAPITokens(ctx context.Context) ([]ListAPITokensRow, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const pruneAPITokenUsage = `-- name: PruneAPITokenUsage :execrows
+DELETE FROM api_token_usage WHERE day < $1::date
+`
+
+// Backlog 114: het gebruik per dag blijft 400 dagen, lang genoeg voor elk
+// weekrapport en een jaar terugkijken.
+func (q *Queries) PruneAPITokenUsage(ctx context.Context, before pgtype.Date) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneAPITokenUsage, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchAPIToken = `-- name: TouchAPIToken :exec
