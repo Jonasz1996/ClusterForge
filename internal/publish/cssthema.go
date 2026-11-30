@@ -75,6 +75,8 @@ type CssthemaSettings struct {
 	// KeyHint is het openbare begin van de bewaarde key (ct_<prefix>), zoals
 	// cssthema het toont bij Beheer → API-keys; het geheim zelf nooit.
 	KeyHint string `json:"key_hint,omitempty"`
+	// KeyBroad: bij het bewaren bleek de key meer te mogen dan aanleveren.
+	KeyBroad bool `json:"key_broad,omitempty"`
 	// Skip zijn woorden in de host: die pagina's niet.
 	Skip []string `json:"skip"`
 	// ExtraPaths zijn paden die naast de startpagina ook naar cssthema gaan
@@ -197,8 +199,8 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}, SkipHosts: []int{}, StartPaths: map[string]string{}}
 	var at time.Time
 	var skipHosts []int32
-	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, updated_at FROM publish_cssthema`).
-		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &skipHosts, &st.StartPaths, &at)
+	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, updated_at FROM publish_cssthema`).
+		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &skipHosts, &st.StartPaths, &st.KeyBroad, &at)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return st, nil
@@ -273,24 +275,31 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 			return CssthemaSettings{}, err
 		}
 	}
-	enc, keyID := old.keyEnc, old.keyID
+	enc, keyID, broad := old.keyEnc, old.keyID, old.KeyBroad
 	switch {
 	case key != "":
+		broad = false
+		if in.URL != "" {
+			// Mag de nieuwe key meer dan aanleveren? Dan een melding in Aandacht nodig.
+			cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			broad = keyReadsServices(cctx, &http.Client{Timeout: 10 * time.Second}, in.URL, key)
+			cancel()
+		}
 		if s.Box == nil {
 			return CssthemaSettings{}, invalid("geen masterkey: ClusterForge kan de API-key niet versleuteld bewaren")
 		}
 		enc, keyID = s.Box.Seal([]byte(key), cssthemaAAD), s.Box.KeyID
 	case in.ClearKey:
-		enc, keyID = nil, ""
+		enc, keyID, broad = nil, "", false
 	}
 	if in.Enabled && len(enc) == 0 {
 		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, updated_at)
-		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, now())
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, skip_hosts, start_paths, key_broad, updated_at)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, extra_paths = $6,
-			skip_hosts = $7, start_paths = $8, updated_at = now()`,
-		in.Enabled, in.URL, enc, keyID, skip, extra, skipHosts, starts); err != nil {
+			skip_hosts = $7, start_paths = $8, key_broad = $9, updated_at = now()`,
+		in.Enabled, in.URL, enc, keyID, skip, extra, skipHosts, starts, broad); err != nil {
 		return CssthemaSettings{}, err
 	}
 	s.event(ctx, actor, "publish.cssthema_saved", map[string]any{"enabled": in.Enabled, "url": in.URL, "key_changed": key != "" || in.ClearKey})
@@ -1017,7 +1026,20 @@ func (s *Service) cssthemaNotices(ctx context.Context) []Notice {
 	if err != nil {
 		return nil
 	}
-	return cssthemaNoticesFor(pages, s.Now())
+	out := cssthemaNoticesFor(pages, s.Now())
+	if st.KeyBroad {
+		out = append(out, broadKeyNotice(st.KeyHint))
+	}
+	return out
+}
+
+// broadKeyNotice: de bewaarde key mag meer dan aanleveren; lekt hij uit
+// ClusterForge, dan kan iemand ook de diensten en thema's van cssthema lezen.
+func broadKeyNotice(hint string) Notice {
+	return Notice{ID: "publish-cssthema-broad-key", Title: "De API-key voor cssthema mag meer dan pagina's aanleveren",
+		Detail: "maak in cssthema (Beheer → API-keys) een key met alleen scope snapshots:push, plak die in ClusterForge en trek " +
+			cmp.Or(hint, "de oude") + " in",
+		Href: "/publicatie?cssthema=1", Count: 1}
 }
 
 func cssthemaNoticesFor(pages map[cssKey]CssthemaPage, now time.Time) []Notice {

@@ -1894,6 +1894,7 @@ type PublishCssthema struct {
 	ExtraPaths []string
 	SkipHosts  []int32
 	StartPaths []byte
+	KeyBroad   bool
 }
 
 type PublishCssthemaPage struct {
