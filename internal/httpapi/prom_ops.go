@@ -104,3 +104,37 @@ func (s *Server) promCapacity(ctx context.Context, m *promWriter) {
 		}
 	}
 }
+
+// promDiskWear schrijft per SSD het verbruikte deel van de levensduur, of
+// SMART in orde is en, met genoeg geschiedenis, over hoeveel dagen hij op
+// is (backlog 140), zoals Proxmox → Opslag → Slijtage.
+func (s *Server) promDiskWear(ctx context.Context, m *promWriter) {
+	list, err := s.readDiskWear(ctx, true)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: schijfslijtage", "err", err)
+		return
+	}
+	labels := func(d wearDisk) map[string]string {
+		return map[string]string{"node": d.Hostname, "device": d.Devpath, "model": d.Model}
+	}
+	m.help("clusterforge_disk_smart_ok", "gauge", "1 als SMART van de schijf in orde is, 0 bij een fout.")
+	for _, d := range list {
+		v := 0.0
+		if d.Healthy {
+			v = 1
+		}
+		m.line("clusterforge_disk_smart_ok", labels(d), v)
+	}
+	m.help("clusterforge_disk_wear_used_ratio", "gauge", "Verbruikt deel van de levensduur van een SSD volgens SMART (0-1).")
+	for _, d := range list {
+		if d.Used != nil {
+			m.line("clusterforge_disk_wear_used_ratio", labels(d), float64(*d.Used)/100)
+		}
+	}
+	m.help("clusterforge_disk_wear_days_left", "gauge", "Over hoeveel dagen een SSD volgens de trend op is; ontbreekt zonder genoeg geschiedenis.")
+	for _, d := range list {
+		if d.DaysLeft != nil {
+			m.line("clusterforge_disk_wear_days_left", labels(d), float64(*d.DaysLeft))
+		}
+	}
+}

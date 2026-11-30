@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 140 | Prometheus: schijfslijtage per schijf | bewaking | M | Idem voor SSD-slijtage |
 | 141 | Prometheus: agents met een oudere versie | bewaking | M | Na een update zie je niet extern wie achterblijft |
 | 142 | Prometheus: laatste geslaagde back-up | bewaking | H | Een back-up die stilvalt, is nu alleen in ClusterForge te zien |
 | 143 | Prometheus: update-snapshots (en hoe oud) | bewaking | L | Oude snapshots remmen de schijf |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 135 | Vier routes in openapi.yaml (update-snapshots, spelmodus) | #399 |
 | 137 | Gebruikers: gekende adressen tonen en wissen | #401 |
 | 138 | Prometheus logins 24u per uitkomst | #402 |
-| 139 | Prometheus dagen tot vol per schijf | PR_NR |
+| 139 | Prometheus dagen tot vol per schijf | #403 |
+| 140 | Prometheus schijfslijtage | PR_NR |
