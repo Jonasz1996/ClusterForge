@@ -437,6 +437,7 @@ function CreateToken({
           onChange={(e) => setTtl(e.target.value)}
         >
           <option value="0">Altijd (tot je het intrekt)</option>
+          <option value="7">7 dagen</option>
           <option value="30">30 dagen</option>
           <option value="90">90 dagen</option>
           <option value="365">1 jaar</option>
