@@ -551,6 +551,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
+	"vip.flapping",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -650,6 +651,17 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Title = "Inloggen geblokkeerd"
 		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
 		m.Tags = []string{"lock"}
+		return m, true
+	}
+	if e.Action == "vip.flapping" {
+		// Backlog 42: één melding per reeks wissels.
+		addr, _ := e.Payload["address"].(string)
+		m.Title = "VIP " + addr + " wisselt vaak"
+		if e.Cluster != nil {
+			m.Title += " (" + e.Cluster.Name + ")"
+		}
+		m.Body = e.Summary + ". Verbindingen breken bij elke wissel. Kijk of VRRP (protocol 112) tussen de nodes doorkomt, of het controlescript van Keepalived (track_script) telkens faalt, en of beide nodes hetzelfde VRID en wachtwoord hebben."
+		m.Tags = []string{"repeat"}
 		return m, true
 	}
 	if e.Action == "disk.wear_high" || e.Action == "disk.smart_failed" {

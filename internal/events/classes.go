@@ -155,7 +155,7 @@ var classes = map[string]Class{
 	"gitops.change_applied": ClassChange, "gitops.change_failed": ClassChange, "gitops.reapply_requested": ClassChange,
 	"cluster.git_linked": ClassInfo, "cluster.git_unlinked": ClassInfo,
 
-	"node.status_changed": ClassSymptom, "cluster.status_changed": ClassSymptom, "vip.owner_changed": ClassSymptom,
+	"node.status_changed": ClassSymptom, "cluster.status_changed": ClassSymptom, "vip.owner_changed": ClassSymptom, "vip.flapping": ClassSymptom,
 
 	"incident.opened": ClassInfo, "incident.escalated": ClassInfo, "incident.resolved": ClassInfo,
 	"incident.reopened": ClassInfo, "incident.note_updated": ClassInfo, "incident.analyzed": ClassInfo,

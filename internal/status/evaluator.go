@@ -392,11 +392,31 @@ func (e *Evaluator) saveVIPOwner(ctx context.Context, q *store.Queries, v store.
 	if owner != nil {
 		payload["owner_hostname"] = hostnames[*owner]
 	}
-	return e.ev.Write(ctx, q, events.Event{
+	if err := e.ev.Write(ctx, q, events.Event{
 		Actor: systemActor, SubjectType: "vip", SubjectID: v.ID.String(), ClusterID: &cid,
 		Action: "vip.owner_changed", Payload: payload,
+	}); err != nil {
+		return err
+	}
+	// Backlog 42: wisselt het VIP vaak, dan één keer vip.flapping (bij de
+	// wissel die de drempel haalt), voor de melding.
+	n, err := q.VIPOwnerChangesSince(ctx, store.VIPOwnerChangesSinceParams{VipID: v.ID.String(), Since: time.Now().Add(-FlapWindow)})
+	if err != nil || n != FlapChanges {
+		return err
+	}
+	return e.ev.Write(ctx, q, events.Event{
+		Actor: systemActor, SubjectType: "vip", SubjectID: v.ID.String(), ClusterID: &cid,
+		Action: "vip.flapping", Payload: map[string]any{"address": v.Address.String(), "changes": n, "minutes": int(FlapWindow.Minutes())},
 	})
 }
+
+// FlapWindow en FlapChanges: een VIP dat binnen het uur minstens vier keer
+// van eigenaar wisselt, flappert (backlog 42). Een failovertest wisselt
+// twee keer (overname en terug) en telt dus niet.
+const (
+	FlapWindow  = time.Hour
+	FlapChanges = 4
+)
 
 func sameID(a, b *uuid.UUID) bool {
 	if a == nil || b == nil {
