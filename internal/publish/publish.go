@@ -81,6 +81,8 @@ type Service struct {
 	akTried map[int]time.Time
 	kick    chan struct{}
 	probing atomic.Bool
+	// cssSyncing: de pagina's voor cssthema worden opgehaald.
+	cssSyncing atomic.Bool
 	// Now is de klok; tests zetten hem vast.
 	Now func() time.Time
 	// SettleTime is hoe lang de taak na een wijziging wacht voor de
@@ -423,6 +425,15 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 		data, err := s.readAuthentik(ctx, st)
 		s.saveRead(ctx, "authentik", data, err)
 		failed = failed || err != nil
+	}
+	// Pagina's van de apps naar cssthema, in de achtergrond.
+	if s.cssSyncing.CompareAndSwap(false, true) {
+		go func() {
+			defer s.cssSyncing.Store(false)
+			if _, err := s.SyncCssthema(ctx, false, nil); err != nil {
+				s.log.Warn("cssthema: pagina's ophalen", "err", err)
+			}
+		}()
 	}
 	// Fase 49: alleen scannen als Jonas op Scannen klikt; niets vanzelf.
 	if !st.Defaults.ManualOnly {

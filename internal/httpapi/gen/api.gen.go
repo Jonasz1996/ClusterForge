@@ -17169,6 +17169,12 @@ type RetryPublishAutoJSONRequestBody = PveObject
 // SavePublishAutoRuleJSONRequestBody defines body for SavePublishAutoRule for application/json ContentType.
 type SavePublishAutoRuleJSONRequestBody = PveObject
 
+// SavePublishCssthemaJSONRequestBody defines body for SavePublishCssthema for application/json ContentType.
+type SavePublishCssthemaJSONRequestBody = PveObject
+
+// SyncPublishCssthemaJSONRequestBody defines body for SyncPublishCssthema for application/json ContentType.
+type SyncPublishCssthemaJSONRequestBody = PveObject
+
 // SetPublishOwnerJSONRequestBody defines body for SetPublishOwner for application/json ContentType.
 type SetPublishOwnerJSONRequestBody = PveObject
 
@@ -18425,6 +18431,15 @@ type ServerInterface interface {
 	// GetPublishChanges Wat ClusterForge de laatste uren aan proxy hosts veranderde, met de waarden van vooraf (terugdraaien via actie revert)
 	// (GET /publish/changes)
 	GetPublishChanges(w http.ResponseWriter, r *http.Request, params GetPublishChangesParams)
+	// GetPublishCssthema Koppeling met cssthema en de stand per proxy host (pagina's van de apps)
+	// (GET /publish/cssthema)
+	GetPublishCssthema(w http.ResponseWriter, r *http.Request)
+	// SavePublishCssthema Koppeling met cssthema bewaren (admin); lege api_key houdt de oude
+	// (PUT /publish/cssthema)
+	SavePublishCssthema(w http.ResponseWriter, r *http.Request)
+	// SyncPublishCssthema De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle
+	// (POST /publish/cssthema/sync)
+	SyncPublishCssthema(w http.ResponseWriter, r *http.Request)
 	// AcceptPublishDrift Een handmatige wijziging in NPM aanvaarden als de nieuwe gewenste toestand (admin)
 	// (POST /publish/hosts/{hostId}/accept)
 	AcceptPublishDrift(w http.ResponseWriter, r *http.Request, hostId int)
@@ -21038,6 +21053,24 @@ func (_ Unimplemented) SavePublishAutoRule(w http.ResponseWriter, r *http.Reques
 // GetPublishChanges Wat ClusterForge de laatste uren aan proxy hosts veranderde, met de waarden van vooraf (terugdraaien via actie revert)
 // (GET /publish/changes)
 func (_ Unimplemented) GetPublishChanges(w http.ResponseWriter, r *http.Request, params GetPublishChangesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPublishCssthema Koppeling met cssthema en de stand per proxy host (pagina's van de apps)
+// (GET /publish/cssthema)
+func (_ Unimplemented) GetPublishCssthema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SavePublishCssthema Koppeling met cssthema bewaren (admin); lege api_key houdt de oude
+// (PUT /publish/cssthema)
+func (_ Unimplemented) SavePublishCssthema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SyncPublishCssthema De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle
+// (POST /publish/cssthema/sync)
+func (_ Unimplemented) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32422,6 +32455,48 @@ func (siw *ServerInterfaceWrapper) GetPublishChanges(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetPublishCssthema operation middleware
+func (siw *ServerInterfaceWrapper) GetPublishCssthema(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPublishCssthema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SavePublishCssthema operation middleware
+func (siw *ServerInterfaceWrapper) SavePublishCssthema(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SavePublishCssthema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncPublishCssthema operation middleware
+func (siw *ServerInterfaceWrapper) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncPublishCssthema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AcceptPublishDrift operation middleware
 func (siw *ServerInterfaceWrapper) AcceptPublishDrift(w http.ResponseWriter, r *http.Request) {
 
@@ -36479,6 +36554,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/publish/theme/hosts/{hostId}", wrapper.SetPublishHostCss)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/publish/cssthema", wrapper.GetPublishCssthema)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/publish/cssthema", wrapper.SavePublishCssthema)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/publish/cssthema/sync", wrapper.SyncPublishCssthema)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/publish/test/{what}", wrapper.TestPublishLink)

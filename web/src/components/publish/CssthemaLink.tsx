@@ -1,0 +1,247 @@
+"use client";
+
+import { useState } from "react";
+import { Modal } from "@/components/Modal";
+import { Alert, Badge, Button, Field, Input } from "@/components/ui";
+import {
+  useCssthema,
+  useSaveCssthema,
+  useSyncCssthema,
+  type CssthemaPage,
+  type CssthemaView,
+} from "@/lib/publish";
+
+// CssthemaLink (30/11): de koppeling met cssthema. De agent op de node van
+// elke gepubliceerde app haalt de pagina van die app op (rechtstreeks op de
+// node, zonder Authentik ervoor) en ClusterForge levert hem aan cssthema, zodat
+// je het thema daar op de echte, actuele pagina test. Na een update van de app
+// volgt binnen vijf minuten een nieuwe pagina, anders elke zes uur.
+
+const tone = {
+  verstuurd: "green",
+  ongewijzigd: "slate",
+  overgeslagen: "amber",
+  fout: "red",
+} as const;
+
+function when(v?: string) {
+  return v
+    ? new Date(v).toLocaleString("nl-BE", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "–";
+}
+
+export function CssthemaLink({
+  admin,
+  onClose,
+}: {
+  admin: boolean;
+  onClose: () => void;
+}) {
+  const q = useCssthema();
+  return (
+    <Modal title="Pagina's naar cssthema" onClose={onClose} wide>
+      {q.data ? (
+        <Body v={q.data} admin={admin} />
+      ) : q.isError ? (
+        <Alert>{(q.error as Error).message}</Alert>
+      ) : (
+        <p className="text-sm text-slate-500">Laden…</p>
+      )}
+    </Modal>
+  );
+}
+
+function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
+  const st = v.settings;
+  const [enabled, setEnabled] = useState(st.enabled);
+  const [url, setUrl] = useState(st.url || "http://192.168.114.154");
+  const [key, setKey] = useState("");
+  const [skip, setSkip] = useState(st.skip.join(", "));
+  const save = useSaveCssthema();
+  const sync = useSyncCssthema();
+  const words = skip
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean);
+  const dirty =
+    enabled !== st.enabled ||
+    url !== st.url ||
+    key !== "" ||
+    words.join(",") !== st.skip.join(",");
+
+  return (
+    <div className="space-y-4 text-sm">
+      <p className="text-slate-600 dark:text-slate-400">
+        De agent op de node van elke gepubliceerde app haalt de pagina van die
+        app op, met de gelinkte CSS, rechtstreeks op de node en dus zonder
+        Authentik ervoor. ClusterForge levert hem aan cssthema; daar staat hij
+        bij Services met het label ClusterForge en test je je thema in de editor
+        op de echte pagina. Na een update van de app komt er binnen vijf minuten
+        een nieuwe pagina, anders elke zes uur.
+      </p>
+      {admin && (
+        <div className="space-y-3 rounded border border-slate-200 p-3 dark:border-slate-800">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+            />
+            Pagina&apos;s automatisch naar cssthema sturen
+          </label>
+          <Field
+            label="Adres van cssthema"
+            htmlFor="ct-url"
+            hint="Het LAN-adres van het dashboard, zonder /api/v1."
+          >
+            <Input
+              id="ct-url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+          <Field
+            label={
+              st.has_key
+                ? "API-key (leeg laten = de bewaarde houden)"
+                : "API-key"
+            }
+            htmlFor="ct-key"
+            hint="In cssthema: Beheer → API-keys → nieuwe key met scopes services:read en services:write. Begint met ct_."
+          >
+            <Input
+              id="ct-key"
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Niet ophalen (woorden in de host, komma's)"
+            htmlFor="ct-skip"
+          >
+            <Input
+              id="ct-skip"
+              value={skip}
+              placeholder="vault, test"
+              onChange={(e) => setSkip(e.target.value)}
+            />
+          </Field>
+          {save.isError && <Alert>{(save.error as Error).message}</Alert>}
+          {save.isSuccess && !dirty && <Alert kind="success">Bewaard.</Alert>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="secondary"
+              disabled={!dirty || save.isPending}
+              onClick={() =>
+                save.mutate(
+                  {
+                    enabled,
+                    url: url.trim(),
+                    api_key: key.trim(),
+                    skip: words,
+                  },
+                  { onSuccess: () => setKey("") },
+                )
+              }
+            >
+              Bewaren
+            </Button>
+            <Button
+              disabled={!st.enabled || dirty || sync.isPending}
+              onClick={() => sync.mutate(undefined)}
+            >
+              {sync.isPending ? "Bezig…" : "Nu ophalen"}
+            </Button>
+          </div>
+          {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+        </div>
+      )}
+      {v.waiting > 0 && (
+        <p className="text-xs text-slate-500">
+          {v.waiting} hosts met een dienst op een node zijn nog niet gedaan; dat
+          gebeurt in de volgende rondes (20 per ronde van vijf minuten).
+        </p>
+      )}
+      <Pages pages={v.pages} admin={admin && st.enabled} />
+    </div>
+  );
+}
+
+function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
+  const sync = useSyncCssthema();
+  if (pages.length === 0) {
+    return <p className="text-slate-500">Nog geen pagina&apos;s opgehaald.</p>;
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="text-slate-500">
+          <tr>
+            <th className="py-1 pr-3">Host</th>
+            <th className="py-1 pr-3">App</th>
+            <th className="py-1 pr-3">Node</th>
+            <th className="py-1 pr-3">Stand</th>
+            <th className="py-1 pr-3">Gecontroleerd</th>
+            <th className="py-1 pr-3">Verstuurd</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {pages.map((p) => (
+            <tr
+              key={p.host_id}
+              className="border-t border-slate-100 align-top dark:border-slate-800"
+            >
+              <td className="py-1.5 pr-3 font-mono">
+                {p.domain}
+                <span className="text-slate-400">
+                  {p.path !== "/" ? p.path : ""}
+                </span>
+              </td>
+              <td className="py-1.5 pr-3">
+                {p.app || "–"}{" "}
+                {p.version && (
+                  <span className="text-slate-500">{p.version}</span>
+                )}
+              </td>
+              <td className="py-1.5 pr-3">{p.node}</td>
+              <td className="py-1.5 pr-3">
+                <Badge tone={tone[p.status as keyof typeof tone] ?? "slate"}>
+                  {p.status}
+                </Badge>
+                {p.detail && (
+                  <div className="mt-1 max-w-md text-slate-500">{p.detail}</div>
+                )}
+              </td>
+              <td className="py-1.5 pr-3 whitespace-nowrap">
+                {when(p.checked_at)}
+              </td>
+              <td className="py-1.5 pr-3 whitespace-nowrap">
+                {when(p.sent_at)}
+              </td>
+              <td className="py-1.5">
+                {admin && (
+                  <Button
+                    variant="secondary"
+                    disabled={sync.isPending}
+                    onClick={() => sync.mutate([p.host_id])}
+                  >
+                    Opnieuw
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+    </div>
+  );
+}

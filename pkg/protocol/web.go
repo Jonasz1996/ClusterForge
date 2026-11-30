@@ -166,6 +166,8 @@ type WebRequest struct {
 	Probe bool `json:"probe,omitempty"`
 	// App: bij WebOpAppStats.
 	App *WebAppStats `json:"app,omitempty"`
+	// Page: bij WebOpPage.
+	Page *WebPage `json:"page,omitempty"`
 }
 
 // WebHTTP is één aanroep van een lokale webdienst.
@@ -215,6 +217,7 @@ type WebResponse struct {
 	NPM      *WebNPMResult   `json:"npm,omitempty"`
 	App      *AppStatsResult `json:"app,omitempty"`
 	Traffic  *TrafficResult  `json:"traffic,omitempty"`
+	Page     *PageResult     `json:"page,omitempty"`
 }
 
 // Soorten dienst.
@@ -357,6 +360,8 @@ func (r *WebRequest) Validate() error {
 			return fmt.Errorf("ongeldig IP %q", c.Connect)
 		}
 		return nil
+	case WebOpPage:
+		return r.Page.validate()
 	case WebOpNPMSnapshot:
 		return nil
 	case WebOpNPMTraffic:

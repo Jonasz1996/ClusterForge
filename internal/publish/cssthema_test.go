@@ -1,0 +1,176 @@
+package publish
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
+)
+
+func TestCssTargets(t *testing.T) {
+	n1 := uuid.New()
+	n2 := uuid.New()
+	nodes := []nodeRow{
+		{ID: n1, Hostname: "npm1", Online: true, Protocol: protocol.PageSince},
+		{ID: n2, Hostname: "oud", Online: true, Protocol: protocol.PageSince - 1},
+	}
+	ov := &Overview{
+		Services: []ServiceRow{
+			{Key: "npm", Port: 81, Kind: protocol.WebKindHTTP, Web: true, Image: "jc21/nginx-proxy-manager:2.12.3", Nodes: []NodeShort{{ID: n1, Hostname: "npm1"}}},
+			{Key: "oud", Port: 80, Kind: protocol.WebKindHTTPS, Web: true, Unit: "cf-grafana.service", Nodes: []NodeShort{{ID: n2, Hostname: "oud"}}},
+		},
+		Hosts: []HostView{
+			{ID: 1, Domains: []string{"Nginx.jbogaert.be"}, Enabled: true, ServiceKey: "npm"},
+			{ID: 2, Domains: []string{"grafana.jbogaert.be"}, Enabled: true, ServiceKey: "oud"},
+			{ID: 3, Domains: []string{"vault.jbogaert.be"}, Enabled: true, ServiceKey: "npm"},
+			{ID: 4, Domains: []string{"uit.jbogaert.be"}, Enabled: false, ServiceKey: "npm"},
+			{ID: 5, Domains: []string{"*.jbogaert.be"}, Enabled: true, ServiceKey: "npm"},
+			{ID: 6, Domains: []string{"elders.jbogaert.be"}, Enabled: true},
+		},
+	}
+	got := cssTargets(ov, nodes, []string{"vault"}, nil)
+	if len(got) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	g := got[0]
+	if g.HostID != 1 || g.Domain != "nginx.jbogaert.be" || g.Node != "npm1" || g.Port != 81 || g.HTTPS || g.App != "nginx-proxy-manager" || g.Version != "2.12.3" {
+		t.Fatalf("%+v", g)
+	}
+	if len(cssTargets(ov, nodes, nil, []int{3})) != 1 {
+		t.Fatal("only")
+	}
+	if a, v := appOf(ServiceRow{Unit: "cf-grafana.service"}); a != "grafana" || v != "" {
+		t.Fatalf("%s %s", a, v)
+	}
+	if a, v := appOf(ServiceRow{Image: "ghcr.io/x/immich-server:v1.120@sha256:abc"}); a != "immich-server" || v != "v1.120" {
+		t.Fatalf("%s %s", a, v)
+	}
+
+	now := time.Now()
+	old := now.Add(-7 * time.Hour)
+	recent := now.Add(-time.Hour)
+	if !cssDue(g, CssthemaPage{}, false, now) || cssDue(g, CssthemaPage{CheckedAt: &recent, Version: "2.12.3", Node: "npm1"}, true, now) ||
+		!cssDue(g, CssthemaPage{CheckedAt: &recent, Version: "2.12.2", Node: "npm1"}, true, now) ||
+		!cssDue(g, CssthemaPage{CheckedAt: &old, Version: "2.12.3", Node: "npm1"}, true, now) {
+		t.Fatal("due")
+	}
+}
+
+type pageBus struct {
+	res   protocol.WebResponse
+	calls int
+}
+
+func (b *pageBus) Web(_ context.Context, _ uuid.UUID, req protocol.WebRequest) (protocol.WebResponse, error) {
+	b.calls++
+	if req.Op != protocol.WebOpPage || req.Page.Host != "nginx.jbogaert.be" || req.Page.Port != 81 {
+		return protocol.WebResponse{Error: "verkeerd verzoek"}, nil
+	}
+	return b.res, nil
+}
+
+func TestCssthemaSaveAndPush(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := &pageBus{res: protocol.WebResponse{Page: &protocol.PageResult{Status: 200, FinalPath: "/login", Zip: []byte("ZIP"), SHA256: "abc", Sheets: 2}}}
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log, nil, bus, box)
+
+	if _, err := s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: "http://192.168.114.154"}); err == nil {
+		t.Fatal("aan zonder key")
+	}
+	if _, err := s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: "http://192.168.114.154", APIKey: "geheim"}); err == nil {
+		t.Fatal("key zonder ct_")
+	}
+	var got struct {
+		auth, host, app, path string
+		zip                   string
+	}
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/api/v1/agent-snapshots" {
+			http.NotFound(w, r)
+			return
+		}
+		got.auth = r.Header.Get("Authorization")
+		got.host, got.app, got.path = r.FormValue("hostname"), r.FormValue("app"), r.FormValue("path")
+		if f, _, err := r.FormFile("file"); err == nil {
+			b, _ := io.ReadAll(f)
+			got.zip = string(b)
+		}
+		_, _ = io.WriteString(w, `{"snapshot_id":"s-1","unchanged":false}`)
+	}))
+	defer srv.Close()
+	st, err := s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL + "/api/v1/", APIKey: "ct_12345678_" + strings.Repeat("x", 40), Skip: []string{" Vault "}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.URL != srv.URL || !st.HasKey || len(st.Skip) != 1 || st.Skip[0] != "vault" {
+		t.Fatalf("%+v", st)
+	}
+	key, err := s.cssthemaKey(st)
+	if err != nil || !strings.HasPrefix(key, "ct_12345678_") {
+		t.Fatalf("key %q %v", key, err)
+	}
+
+	tg := cssTarget{HostID: 9, Domain: "nginx.jbogaert.be", NodeID: uuid.Nil, Node: "npm1", Port: 81, App: "nginx-proxy-manager", Version: "2.12.3"}
+	s.cssthemaOne(ctx, st.URL, key, tg, CssthemaPage{}, false, false)
+	if got.auth != "Bearer "+key || got.host != "nginx.jbogaert.be" || got.app != "nginx-proxy-manager" || got.path != "/login" || got.zip != "ZIP" {
+		t.Fatalf("%+v", got)
+	}
+	pages, err := s.cssthemaPages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := pages[9]
+	if p.Status != CSSSent || p.SnapshotID != "s-1" || p.sha != "abc" || p.SentAt == nil || p.Path != "/login" {
+		t.Fatalf("%+v", p)
+	}
+
+	// Zelfde controlesom: niets naar cssthema.
+	s.cssthemaOne(ctx, st.URL, key, tg, p, true, false)
+	if calls != 1 {
+		t.Fatalf("calls %d", calls)
+	}
+	pages, _ = s.cssthemaPages(ctx)
+	if pages[9].Status != CSSUnchanged || pages[9].SnapshotID != "s-1" {
+		t.Fatalf("%+v", pages[9])
+	}
+
+	// Doorverwijzing naar Authentik: overgeslagen, met uitleg.
+	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 302, OffHost: "https://auth.jbogaert.be/flows/"}}
+	s.cssthemaOne(ctx, st.URL, key, tg, pages[9], true, true)
+	pages, _ = s.cssthemaPages(ctx)
+	if pages[9].Status != CSSSkipped || !strings.Contains(pages[9].Detail, "auth.jbogaert.be") || pages[9].sha != "abc" {
+		t.Fatalf("%+v", pages[9])
+	}
+
+	// Een ingetrokken key: duidelijke fout.
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = io.WriteString(w, `{"title":"Ongeldige API-key","detail":"De key bestaat niet."}`)
+	})
+	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 200, Zip: []byte("ZIP"), SHA256: "def"}}
+	s.cssthemaOne(ctx, st.URL, key, tg, pages[9], true, true)
+	pages, _ = s.cssthemaPages(ctx)
+	if pages[9].Status != CSSError || !strings.Contains(pages[9].Detail, "ingetrokken") {
+		t.Fatalf("%+v", pages[9])
+	}
+}
