@@ -373,6 +373,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Importsleutel " + str(p, "name") + " gemaakt" + tokenDays(p)
 	case "security.import_token_rotated":
 		return "Importsleutel " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer" + tokenDays(p)
+	case "security.import_token_updated":
+		if str(p, "rate") == "high" {
+			return "Importsleutel " + str(p, "name") + " krijgt de ruime rem (300 meteen, 10 per seconde)"
+		}
+		return "Importsleutel " + str(p, "name") + " krijgt de normale rem (30 meteen, 1 per seconde)"
 	case "security.import_token_revoked":
 		return "Importsleutel " + str(p, "name") + " ingetrokken"
 	case "auth.login_blocked":

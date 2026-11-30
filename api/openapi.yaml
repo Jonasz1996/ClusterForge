@@ -7522,6 +7522,28 @@ paths:
   /security/import-tokens/{tokenId}:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateSecurityImportToken
+      summary: "Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rate]
+              properties:
+                rate: { type: string, enum: [normal, high] }
+      responses:
+        "200":
+          description: De sleutel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
     delete:
       operationId: revokeSecurityImportToken
       summary: Importsleutel intrekken (admin)

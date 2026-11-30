@@ -19,6 +19,7 @@ import {
   useImportTokens,
   useRevokeImportToken,
   useRotateImportToken,
+  useImportTokenRate,
   useLinkScanner,
   useRunScan,
   useSaveScan,
@@ -606,8 +607,10 @@ function AutoImport() {
   const create = useCreateImportToken();
   const revoke = useRevokeImportToken();
   const rotate = useRotateImportToken();
+  const setRate = useImportTokenRate();
   const [name, setName] = useState("pentest-orchestrator");
   const [days, setDays] = useState(365);
+  const [rate, setRateChoice] = useState<"normal" | "high">("normal");
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const path = create.data?.path ?? list.data?.path ?? "/api/import/v1/nmap";
   const secret = rotate.data?.secret ?? create.data?.secret;
@@ -634,12 +637,18 @@ function AutoImport() {
               <option value={0}>Verloopt niet</option>
             </Select>
           </Field>
+          <Field label="Rem" htmlFor="imp-rate">
+            <Select id="imp-rate" value={rate} onChange={(e) => setRateChoice(e.target.value as "normal" | "high")} className="w-auto">
+              <option value="normal">Normaal (30 meteen, 1 per seconde)</option>
+              <option value="high">Ruim (300 meteen, 10 per seconde)</option>
+            </Select>
+          </Field>
           <Button
             variant="secondary"
             disabled={create.isPending}
             onClick={() => {
               rotate.reset();
-              create.mutate({ name, days });
+              create.mutate({ name, days, rate });
             }}
           >
             Sleutel maken
@@ -647,6 +656,7 @@ function AutoImport() {
         </div>
         {create.isError && <Alert>{(create.error as Error).message}</Alert>}
         {rotate.isError && <Alert>{(rotate.error as Error).message}</Alert>}
+        {setRate.isError && <Alert>{(setRate.error as Error).message}</Alert>}
         {secret && <Alert kind="info">Kopieer de sleutel nu; ClusterForge toont hem niet opnieuw.</Alert>}
         <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap break-all dark:bg-slate-800">{cmd}</pre>
         <p className="text-xs text-slate-500">
@@ -668,6 +678,7 @@ function AutoImport() {
                     <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
                   </span>
                 )}
+                {t.rate === "high" && <Badge tone="slate">ruime rem</Badge>}
                 {t.expired ? (
                   <span className="font-medium text-red-600">verlopen</span>
                 ) : t.expires_at ? (
@@ -693,6 +704,27 @@ function AutoImport() {
                   }}
                 >
                   vernieuwen
+                </button>
+                <button
+                  type="button"
+                  className="text-brand-600 underline"
+                  disabled={setRate.isPending}
+                  title="Het geheim blijft; alleen hoeveel aanvragen de sleutel mag doen, verandert."
+                  onClick={async () => {
+                    const next = t.rate === "high" ? "normal" : "high";
+                    const ok = await askConfirm(`Sleutel ${t.name}: ${next === "high" ? "ruime" : "normale"} rem?`, {
+                      title: "Rem van de importsleutel",
+                      confirmLabel: "Wijzigen",
+                      what:
+                        next === "high"
+                          ? "De sleutel mag 300 aanvragen meteen en daarna 10 per seconde, voor een pentestsysteem dat veel runs opvraagt."
+                          : "De sleutel mag 30 aanvragen meteen en daarna 1 per seconde.",
+                      undo: "Ja: zet de rem gewoon terug.",
+                    });
+                    if (ok) setRate.mutate({ id: t.id, rate: next });
+                  }}
+                >
+                  {t.rate === "high" ? "normale rem" : "ruime rem"}
                 </button>
                 <button
                   type="button"

@@ -39,16 +39,18 @@ type ImportToken struct {
 	// Limited24h: zoveel aanvragen kregen de voorbije 24 uur 429 (backlog
 	// 79); de API vult het in, de database kent het niet.
 	Limited24h int `json:"limited_24h"`
+	// Rate (backlog 97): normal of high, de rem van de sleutel.
+	Rate string `json:"rate"`
 }
 
 // MaxImportTokenDays is de langste geldigheid die je kunt kiezen.
 const MaxImportTokenDays = 730
 
-const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at`
+const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at, rate`
 
 func scanImportToken(row pgx.Row, now time.Time) (ImportToken, error) {
 	var t ImportToken
-	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt)
+	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt, &t.Rate)
 	t.Expired = t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
 	return t, err
 }
@@ -98,7 +100,7 @@ func (s *Service) ImportTokens(ctx context.Context) ([]ImportToken, error) {
 
 // CreateImportToken maakt een sleutel; het geheim komt maar één keer terug.
 // days is de geldigheid; 0 = verloopt niet.
-func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, userID *uuid.UUID, name string, days int) (ImportToken, string, error) {
+func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, userID *uuid.UUID, name string, days int, rate string) (ImportToken, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = "pentest"
@@ -110,16 +112,19 @@ func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, use
 	if err != nil {
 		return ImportToken{}, "", err
 	}
+	if rate, err = importRate(rate); err != nil {
+		return ImportToken{}, "", err
+	}
 	secret, err := newImportSecret()
 	if err != nil {
 		return ImportToken{}, "", err
 	}
-	t, err := scanImportToken(s.pool.QueryRow(ctx, `INSERT INTO security_import_tokens (name, token_hash, created_by, expires_at) VALUES ($1, $2, $3, $4)
-		RETURNING `+importCols, name, hashImportToken(secret), userID, exp), time.Now())
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `INSERT INTO security_import_tokens (name, token_hash, created_by, expires_at, rate) VALUES ($1, $2, $3, $4, $5)
+		RETURNING `+importCols, name, hashImportToken(secret), userID, exp, rate), time.Now())
 	if err != nil {
 		return ImportToken{}, "", err
 	}
-	s.event(ctx, actor, "security_import_token", t.ID.String(), nil, "security.import_token_created", map[string]any{"name": name, "days": days})
+	s.event(ctx, actor, "security_import_token", t.ID.String(), nil, "security.import_token_created", map[string]any{"name": name, "days": days, "rate": rate})
 	return t, secret, nil
 }
 
@@ -145,6 +150,46 @@ func (s *Service) RotateImportToken(ctx context.Context, actor events.Actor, id 
 	}
 	s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_rotated", map[string]any{"name": t.Name, "days": days})
 	return t, secret, nil
+}
+
+// importRate controleert de rem; leeg = normal.
+func importRate(rate string) (string, error) {
+	switch rate {
+	case "":
+		return "normal", nil
+	case "normal", "high":
+		return rate, nil
+	}
+	return "", &FieldError{"Rem: normal of high."}
+}
+
+// SetImportTokenRate zet de rem van een sleutel (backlog 97); het geheim
+// blijft.
+func (s *Service) SetImportTokenRate(ctx context.Context, actor events.Actor, id uuid.UUID, rate string) (ImportToken, error) {
+	if rate == "" {
+		return ImportToken{}, &FieldError{"Rem: normal of high."}
+	}
+	rate, err := importRate(rate)
+	if err != nil {
+		return ImportToken{}, err
+	}
+	var old string
+	if err := s.pool.QueryRow(ctx, `SELECT rate FROM security_import_tokens WHERE id = $1`, id).Scan(&old); errors.Is(err, pgx.ErrNoRows) {
+		return ImportToken{}, ErrNotFound
+	} else if err != nil {
+		return ImportToken{}, err
+	}
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET rate = $2 WHERE id = $1 RETURNING `+importCols, id, rate), time.Now())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ImportToken{}, ErrNotFound
+	}
+	if err != nil {
+		return ImportToken{}, err
+	}
+	if old != rate {
+		s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_updated", map[string]any{"name": t.Name, "rate": rate})
+	}
+	return t, nil
 }
 
 // RevokeImportToken trekt een sleutel in.
