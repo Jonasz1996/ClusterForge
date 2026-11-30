@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 54 | Metrics per cluster, VIP en certificaat | #283 |
 | 55 | API-handleiding met metrics en rate limit | #284 |
 | 56 | Dagoverzicht kijkt een week vooruit | #285 |
-| 57 | Tests voor de migraties, met rondrit | PR_NR |
+| 57 | Tests voor de migraties, met rondrit | #286 |
