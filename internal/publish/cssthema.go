@@ -145,6 +145,8 @@ type CssthemaView struct {
 	LastRound *CssthemaRound `json:"last_round,omitempty"`
 	// Next is wat de volgende automatische ronde doet.
 	Next *CssthemaNext `json:"next,omitempty"`
+	// OldAgents wachten op een nieuwere agent (onder protocol 58).
+	OldAgents []CssthemaOldAgent `json:"old_agents"`
 }
 
 // CssthemaNext: hoeveel pagina's nu aan de beurt zijn (hoogstens
@@ -476,7 +478,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	if err != nil {
 		return nil, err
 	}
-	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}, LastRound: s.cssthemaLastRound(ctx)}
+	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}, LastRound: s.cssthemaLastRound(ctx), OldAgents: []CssthemaOldAgent{}}
 	for _, p := range pages {
 		p.Off = slices.Contains(st.SkipHosts, p.HostID)
 		v.Pages = append(v.Pages, p)
@@ -504,6 +506,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 		if st.Enabled {
 			v.Next = cssNext(targets, s.nodeVersions(ctx), pages, st, s.Now())
 		}
+		v.OldAgents = cssOldAgents(ov, nodes, st.Skip, st.SkipHosts)
 	}
 	return v, nil
 }
@@ -592,12 +595,8 @@ func cssTargets(ov *Overview, nodes []nodeRow, skip []string, skipHosts, only []
 	}
 	var out []cssTarget
 	for _, h := range ov.Hosts {
-		if !h.Enabled || h.ServiceKey == "" || len(h.Domains) == 0 || (len(only) > 0 && !slices.Contains(only, h.ID)) ||
-			slices.Contains(skipHosts, h.ID) {
-			continue
-		}
-		domain := strings.ToLower(h.Domains[0])
-		if strings.HasPrefix(domain, "*.") || !protocol.ValidDomain(domain) || slices.ContainsFunc(skip, func(w string) bool { return strings.Contains(domain, w) }) {
+		domain, ok := cssHostDomain(h, skip, skipHosts, only)
+		if !ok {
 			continue
 		}
 		r, ok := byKey[h.ServiceKey]
@@ -618,6 +617,73 @@ func cssTargets(ov *Overview, nodes []nodeRow, skip []string, skipHosts, only []
 		out = append(out, cssTarget{HostID: h.ID, Domain: domain, NodeID: pick.ID, Node: pick.Hostname, Port: r.Port,
 			HTTPS: r.Kind == protocol.WebKindHTTPS, App: app, Version: version})
 	}
+	return out
+}
+
+// cssHostDomain geeft het domein van een host die naar cssthema mag: aan,
+// met een dienst, geen wildcard, niet uitgezet of overgeslagen.
+func cssHostDomain(h HostView, skip []string, skipHosts, only []int) (string, bool) {
+	if !h.Enabled || h.ServiceKey == "" || len(h.Domains) == 0 || (len(only) > 0 && !slices.Contains(only, h.ID)) ||
+		slices.Contains(skipHosts, h.ID) {
+		return "", false
+	}
+	domain := strings.ToLower(h.Domains[0])
+	if strings.HasPrefix(domain, "*.") || !protocol.ValidDomain(domain) || slices.ContainsFunc(skip, func(w string) bool { return strings.Contains(domain, w) }) {
+		return "", false
+	}
+	return domain, true
+}
+
+// CssthemaOldAgent is een host die wacht op een nieuwere agent: zijn dienst
+// draait alleen op nodes met een agent onder protocol.PageSince.
+type CssthemaOldAgent struct {
+	Domain   string `json:"domain"`
+	Node     string `json:"node"`
+	Protocol int    `json:"protocol"`
+}
+
+// cssOldAgents geeft de hosts die cssTargets overslaat omdat geen enkele
+// online node een agent heeft die pagina's kan ophalen (offline nodes tellen
+// niet: daar helpt bijwerken niet).
+func cssOldAgents(ov *Overview, nodes []nodeRow, skip []string, skipHosts []int) []CssthemaOldAgent {
+	byKey := map[string]ServiceRow{}
+	for _, r := range ov.Services {
+		byKey[r.Key] = r
+	}
+	byID := map[uuid.UUID]nodeRow{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	out := []CssthemaOldAgent{}
+	for _, h := range ov.Hosts {
+		domain, ok := cssHostDomain(h, skip, skipHosts, nil)
+		if !ok {
+			continue
+		}
+		r, ok := byKey[h.ServiceKey]
+		if !ok || !r.Web || r.Port < 1 {
+			continue
+		}
+		var old *nodeRow
+		fine := false
+		for _, ns := range r.Nodes {
+			n, ok := byID[ns.ID]
+			if !ok || !n.Online {
+				continue
+			}
+			if n.Ready() == "" && n.Protocol >= protocol.PageSince {
+				fine = true
+				break
+			}
+			if n.Protocol < protocol.PageSince && old == nil {
+				old = &n
+			}
+		}
+		if !fine && old != nil {
+			out = append(out, CssthemaOldAgent{Domain: domain, Node: old.Hostname, Protocol: old.Protocol})
+		}
+	}
+	slices.SortFunc(out, func(a, b CssthemaOldAgent) int { return strings.Compare(a.Domain, b.Domain) })
 	return out
 }
 

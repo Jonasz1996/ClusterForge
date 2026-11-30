@@ -388,6 +388,18 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           {nextText(v.next)}
         </p>
       )}
+      {(v.old_agents?.length ?? 0) > 0 && (
+        <Alert kind="info">
+          {v.old_agents!.length} hosts wachten op een nieuwere agent (protocol 58 of hoger):{" "}
+          {[...new Set(v.old_agents!.map((a) => `${a.node} (${a.protocol})`))].join(", ")}. Werk ze
+          bij via Nodes → Agents bijwerken. Hosts:{" "}
+          {v.old_agents!
+            .slice(0, 8)
+            .map((a) => a.domain)
+            .join(", ")}
+          {v.old_agents!.length > 8 ? ", …" : ""}.
+        </Alert>
+      )}
       {v.waiting > 0 && (
         <p className="text-xs text-slate-500">
           {v.waiting} hosts met een dienst op een node zijn nog niet gedaan; dat

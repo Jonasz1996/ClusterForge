@@ -825,6 +825,8 @@ export type CssthemaView = {
   last_round?: { at: string; ms: number; counts: Record<string, number> };
   // Wat de volgende automatische ronde doet (alleen als de koppeling aan staat).
   next?: { due: number; sample: string[]; at?: string };
+  // Hosts die wachten op een nieuwere agent (onder protocol 58).
+  old_agents?: { domain: string; node: string; protocol: number }[];
 };
 
 export type CssthemaInput = {
