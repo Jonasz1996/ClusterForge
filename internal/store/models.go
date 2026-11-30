@@ -1925,18 +1925,21 @@ type PublishConnection struct {
 }
 
 type PublishCssthema struct {
-	ID         bool
-	Enabled    bool
-	Url        string
-	ApiKey     []byte
-	ApiKeyKey  string
-	Skip       []string
-	UpdatedAt  time.Time
-	ExtraPaths []string
-	SkipHosts  []int32
-	StartPaths []byte
-	KeyBroad   bool
-	HostPaths  []byte
+	ID          bool
+	Enabled     bool
+	Url         string
+	ApiKey      []byte
+	ApiKeyKey   string
+	Skip        []string
+	UpdatedAt   time.Time
+	ExtraPaths  []string
+	SkipHosts   []int32
+	StartPaths  []byte
+	KeyBroad    bool
+	HostPaths   []byte
+	LastRoundAt *time.Time
+	LastRoundMs int32
+	LastRound   []byte
 }
 
 type PublishCssthemaPage struct {

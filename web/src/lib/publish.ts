@@ -821,6 +821,8 @@ export type CssthemaView = {
   waiting: number;
   // Alleen na "Nu ophalen": het aantal pagina's per stand.
   round?: Record<string, number>;
+  // De laatste ronde die iets deed (ook de automatische).
+  last_round?: { at: string; ms: number; counts: Record<string, number> };
 };
 
 export type CssthemaInput = {

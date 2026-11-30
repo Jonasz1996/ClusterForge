@@ -338,6 +338,13 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           )}
         </div>
       )}
+      {v.last_round && (
+        <p className="text-xs text-slate-500" data-testid="cssthema-last-round">
+          Laatste ronde <When v={v.last_round.at} />, duurde{" "}
+          {(v.last_round.ms / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s.{" "}
+          {roundText(v.last_round.counts).replace(/^Klaar: /, "")}
+        </p>
+      )}
       {v.waiting > 0 && (
         <p className="text-xs text-slate-500">
           {v.waiting} hosts met een dienst op een node zijn nog niet gedaan; dat

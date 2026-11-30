@@ -141,6 +141,15 @@ type CssthemaView struct {
 	Waiting int `json:"waiting"`
 	// Round telt na "Nu ophalen" de pagina's per stand (verstuurd, fout…).
 	Round map[string]int `json:"round,omitempty"`
+	// LastRound is de laatste ronde die iets deed (ook de automatische).
+	LastRound *CssthemaRound `json:"last_round,omitempty"`
+}
+
+// CssthemaRound is één ronde: wanneer, hoe lang en de pagina's per stand.
+type CssthemaRound struct {
+	At     time.Time      `json:"at"`
+	Ms     int            `json:"ms"`
+	Counts map[string]int `json:"counts"`
 }
 
 // cssKey is één pagina van één host.
@@ -456,7 +465,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	if err != nil {
 		return nil, err
 	}
-	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}}
+	v := &CssthemaView{Settings: st, Pages: []CssthemaPage{}, LastRound: s.cssthemaLastRound(ctx)}
 	for _, p := range pages {
 		p.Off = slices.Contains(st.SkipHosts, p.HostID)
 		v.Pages = append(v.Pages, p)
@@ -727,6 +736,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 		s.cleanCssthemaPages(ctx, ov.Hosts, st, pages)
 	}
 	due := cssDueJobs(cssTargets(ov, nodes, st.Skip, st.SkipHosts, only), versions, pages, st, force, page, now)
+	started := time.Now()
 	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
 	// app, cssthema krijgt nooit meer dan een paar tegelijk.
 	sem := make(chan struct{}, cssthemaParallel)
@@ -751,7 +761,30 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 		}()
 	}
 	wg.Wait()
+	if len(due) > 0 {
+		s.saveCssthemaRound(ctx, CssthemaRound{At: now, Ms: int(time.Since(started).Milliseconds()), Counts: counts})
+	}
 	return counts, nil
+}
+
+// saveCssthemaRound bewaart de laatste ronde; een fout komt alleen in de log.
+func (s *Service) saveCssthemaRound(ctx context.Context, r CssthemaRound) {
+	if _, err := s.pool.Exec(ctx, `UPDATE publish_cssthema SET last_round_at = $1, last_round_ms = $2, last_round = $3`,
+		r.At, r.Ms, r.Counts); err != nil {
+		s.log.Warn("cssthema: laatste ronde niet bewaard", "err", err)
+	}
+}
+
+// cssthemaLastRound leest de laatste ronde; nil als er nog geen was.
+func (s *Service) cssthemaLastRound(ctx context.Context) *CssthemaRound {
+	var at *time.Time
+	r := CssthemaRound{Counts: map[string]int{}}
+	err := s.pool.QueryRow(ctx, `SELECT last_round_at, last_round_ms, last_round FROM publish_cssthema`).Scan(&at, &r.Ms, &r.Counts)
+	if err != nil || at == nil {
+		return nil
+	}
+	r.At = *at
+	return &r
 }
 
 // cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan

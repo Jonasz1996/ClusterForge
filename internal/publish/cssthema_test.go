@@ -489,3 +489,30 @@ func TestCssDueJobs(t *testing.T) {
 		t.Fatalf("force %d", n)
 	}
 }
+
+func TestCssthemaLastRound(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log, nil, &pageBus{}, box)
+	if _, err := s.SaveCssthema(ctx, events.System(), CssthemaInput{URL: "http://192.168.114.154"}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.CssthemaOverview(ctx)
+	if err != nil || v.LastRound != nil {
+		t.Fatalf("nog geen ronde: %+v %v", v, err)
+	}
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	s.saveCssthemaRound(ctx, CssthemaRound{At: at, Ms: 3200, Counts: map[string]int{CSSSent: 4, CSSUnchanged: 12}})
+	v, err = s.CssthemaOverview(ctx)
+	if err != nil || v.LastRound == nil {
+		t.Fatalf("%+v %v", v, err)
+	}
+	if !v.LastRound.At.Equal(at) || v.LastRound.Ms != 3200 || v.LastRound.Counts[CSSSent] != 4 || v.LastRound.Counts[CSSUnchanged] != 12 {
+		t.Fatalf("%+v", v.LastRound)
+	}
+}
