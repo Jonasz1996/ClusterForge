@@ -48,10 +48,27 @@ Ronde 10 (30/11 nacht): punten 101 tot 112 zijn klaar (#350 tot #369);
 nieuwe tokengebruik op tijd op, brengen meldingskanalen en routefouten
 naar Prometheus en geven importsleutels wat API-tokens al hebben.
 
+Ronde 11 (30/11 nacht): punten 113 tot 124 zijn klaar (#372 tot #387, 116
+vervallen); 125 tot 136 zijn de nieuwe lijst. Ze geven importsleutels de
+rest van wat API-tokens hebben, letten op gelekte sleutels en logins van
+een onbekend adres, en brengen incidenten en taken naar Prometheus.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 125 | Importsleutels: gekende adressen tonen en wissen | beveiliging | M | Zoals #359 voor API-tokens |
+| 126 | Importsleutels: gebruik per dag (14 dagen) in de lijst | web | M | Zoals #375 |
+| 127 | Aandacht: sleutel vanaf veel nieuwe adressen | beveiliging | H | 3 of meer nieuwe adressen in 24 u wijst op een gelekte sleutel |
+| 128 | Login vanaf een nieuw adres in het logboek | beveiliging | H | Een gestolen wachtwoord valt nu niet op |
+| 129 | Meldingen: login vanaf een nieuw adres naar je telefoon | meldingen | M | Bouwt op 128 |
+| 130 | Dagoverzicht: nieuwe adressen van sleutels en logins | meldingen | M | Wat 's nachts nieuw was, in de dagmail |
+| 131 | Prometheus: open incidenten per ernst | bewaking | H | Incidenten zijn nu niet extern te bewaken |
+| 132 | Prometheus: mislukte taken van 24 uur | bewaking | M | Idem voor taken |
+| 133 | Prometheus: verloop per API-token en importsleutel | bewaking | M | Alarm voor een sleutel die verloopt |
+| 134 | Meldingen: alle kanalen tegelijk testen (met bevestiging) | web | L | Nu één knop per kanaal |
+| 135 | Volgende routes in openapi.yaml | docs | M | De ratchet verder laten krimpen |
+| 136 | API-gids: nieuwe metrics en alarmen | docs | L | Na 131-133 |
 
 ## Klaar
 
@@ -180,4 +197,4 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 | 121 | Zes routes in openapi.yaml (capaciteit, slijtage, remmen, spelmodus) | #384 |
 | 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | #385 |
 | 123 | Aandacht: /metrics niet meer gelezen | #386 |
-| 124 | API-gids: alle Prometheus-metrics op een rij | PR_NR |
+| 124 | API-gids: alle Prometheus-metrics op een rij | #387 |
