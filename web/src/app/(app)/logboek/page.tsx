@@ -156,10 +156,18 @@ function LogboekInner() {
           <div className="flex gap-2">
             <ArchiveButton />
             <a
-              href={exportUrl(filter)}
+              href={exportUrl(filter, "csv")}
+              title="Voor Excel of LibreOffice, met dezelfde filters"
               className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
-              Exporteren
+              Exporteren (CSV)
+            </a>
+            <a
+              href={exportUrl(filter)}
+              title="Eén JSON-regel per gebeurtenis, met alle velden"
+              className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              Exporteren (JSON)
             </a>
           </div>
         }

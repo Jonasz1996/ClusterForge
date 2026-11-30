@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 40 | Logboek: export ook als CSV (naast NDJSON), voor een rekenblad | UX | L | Om een maand aan iemand door te sturen die geen jq gebruikt. |
 
 ## Klaar
 
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 37 | Dagoverzicht en weekmelding meteen sturen, met bevestiging | #264 |
 | 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
 | 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | #266 |
+| 40 | Logboek exporteren als CSV voor Excel | PR_NR |

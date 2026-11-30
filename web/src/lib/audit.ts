@@ -81,8 +81,9 @@ export function auditQuery(filter: AuditFilter) {
   ).toString();
 }
 
-export const exportUrl = (filter: AuditFilter) => {
-  const q = auditQuery(filter);
+// exportUrl: NDJSON (standaard) of CSV voor een rekenblad (backlog 40).
+export const exportUrl = (filter: AuditFilter, format: "ndjson" | "csv" = "ndjson") => {
+  const q = [auditQuery(filter), format === "csv" ? "format=csv" : ""].filter(Boolean).join("&");
   return `/api/v1/audit/export${q ? `?${q}` : ""}`;
 };
 
