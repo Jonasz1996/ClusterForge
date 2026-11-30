@@ -101,6 +101,9 @@ type Daily struct {
 	// Attention: de eerste regels van Wat moet ik doen, en hoeveel er zijn.
 	Attention      []string
 	AttentionTotal int
+	// Week (backlog 56): wat binnen een week vol zit of verloopt, één
+	// regel per soort, al opgemaakt.
+	Week []string
 	// Oldest (backlog 49): de regels die het langst onafgebroken openstaan,
 	// al minstens een dag, oudste eerst.
 	Oldest []DailyOld
@@ -1184,6 +1187,12 @@ func dailyText(d Daily, link string, at time.Time) Message {
 		}
 	} else {
 		lines = append(lines, "Wat moet ik doen: niets.")
+	}
+	if len(d.Week) > 0 {
+		lines = append(lines, "Binnen een week:")
+		for _, w := range d.Week {
+			lines = append(lines, "- "+w)
+		}
 	}
 	if len(d.Oldest) > 0 {
 		lines = append(lines, "Staat het langst open:")

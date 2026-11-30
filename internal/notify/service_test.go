@@ -540,3 +540,12 @@ func TestRemindText(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 }
+
+// Backlog 56: wat binnen een week vol zit of verloopt.
+func TestDailyTextWeek(t *testing.T) {
+	at := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
+	m := dailyText(Daily{Week: []string{"vol: /var op db1 (over 3 dagen)"}}, "", at)
+	if !strings.Contains(m.Body, "Binnen een week:\n- vol: /var op db1 (over 3 dagen)") {
+		t.Fatalf("%s", m.Body)
+	}
+}
