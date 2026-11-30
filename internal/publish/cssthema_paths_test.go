@@ -129,3 +129,34 @@ func TestPlainPublic(t *testing.T) {
 		}
 	}
 }
+
+func TestCssHostDomain(t *testing.T) {
+	base := HostView{ID: 7, Domains: []string{"Jelly.JBogaert.be", "media.jbogaert.be"}, Enabled: true, ServiceKey: "jellyfin"}
+	with := func(f func(*HostView)) HostView { h := base; h.Domains = slices.Clone(base.Domains); f(&h); return h }
+	cases := []struct {
+		name      string
+		h         HostView
+		skip      []string
+		skipHosts []int
+		only      []int
+		want      string
+	}{
+		{"eerste domein, in kleine letters", base, nil, nil, nil, "jelly.jbogaert.be"},
+		{"host uit", with(func(h *HostView) { h.Enabled = false }), nil, nil, nil, ""},
+		{"geen dienst", with(func(h *HostView) { h.ServiceKey = "" }), nil, nil, nil, ""},
+		{"geen domeinen", with(func(h *HostView) { h.Domains = nil }), nil, nil, nil, ""},
+		{"wildcard", with(func(h *HostView) { h.Domains = []string{"*.jbogaert.be"} }), nil, nil, nil, ""},
+		{"ongeldig domein", with(func(h *HostView) { h.Domains = []string{"niet geldig"} }), nil, nil, nil, ""},
+		{"overgeslagen woord", base, []string{"jelly"}, nil, nil, ""},
+		{"ander woord", base, []string{"vault"}, nil, nil, "jelly.jbogaert.be"},
+		{"host uitgezet", base, nil, []int{3, 7}, nil, ""},
+		{"alleen deze host", base, nil, nil, []int{7}, "jelly.jbogaert.be"},
+		{"alleen een andere host", base, nil, nil, []int{8}, ""},
+	}
+	for _, c := range cases {
+		got, ok := cssHostDomain(c.h, c.skip, c.skipHosts, c.only)
+		if got != c.want || ok != (c.want != "") {
+			t.Errorf("%s: %q %v, wil %q", c.name, got, ok, c.want)
+		}
+	}
+}
