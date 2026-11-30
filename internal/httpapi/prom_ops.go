@@ -29,3 +29,20 @@ func (s *Server) promIncidents(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_incidents_open", "gauge", "Open incidenten per ernst (zonder failovertests).")
 	m.counts("incidents_open", "severity", c)
 }
+
+// promJobs schrijft de taken per stand (backlog 132): wat nu wacht of
+// loopt, en wat de voorbije 24 uur mislukte of lukte.
+func (s *Server) promJobs(ctx context.Context, m *promWriter) {
+	var queued, running, failed, ok int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE status = 'queued')::int, count(*) FILTER (WHERE status = 'running')::int,
+			count(*) FILTER (WHERE status = 'failed' AND finished_at >= now() - interval '24 hours')::int,
+			count(*) FILTER (WHERE status = 'succeeded' AND finished_at >= now() - interval '24 hours')::int
+		FROM jobs WHERE status IN ('queued', 'running') OR finished_at >= now() - interval '24 hours'`).Scan(&queued, &running, &failed, &ok); err != nil {
+		s.log.WarnContext(ctx, "metrics: taken", "err", err)
+		return
+	}
+	m.help("clusterforge_jobs", "gauge", "Taken die nu wachten of lopen.")
+	m.counts("jobs", "status", map[string]int{"queued": queued, "running": running})
+	m.help("clusterforge_jobs_finished_24h", "gauge", "Taken die de voorbije 24 uur afliepen, per uitkomst.")
+	m.counts("jobs_finished_24h", "status", map[string]int{"failed": failed, "succeeded": ok})
+}
