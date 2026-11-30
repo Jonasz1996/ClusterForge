@@ -619,6 +619,15 @@ func listFindings(c ContainerSummary) []Finding {
 	return out
 }
 
+// standby: een container van een ClusterForge-dienst (compose-project
+// cf-…), zoals cf-clusterforge-server. Die draait alleen op de node met het
+// VIP; op de andere nodes staat hij gestopt, met de exitcode van docker
+// stop. Dat is geen fout (testronde 30/11, punt 4): of de dienst draait
+// waar hij moet, bewaakt systemd en het cluster.
+func standby(c ContainerSummary) bool {
+	return strings.HasPrefix(c.Labels["com.docker.compose.project"], "cf-")
+}
+
 // count telt de containers en zoekt de problemen.
 func count(sum *Summary, list []ContainerSummary) {
 	sum.Containers = len(list)
@@ -640,7 +649,7 @@ func count(sum *Summary, list []ContainerSummary) {
 			reason = "unhealthy"
 		case c.State == "restarting":
 			reason = "herstartlus"
-		case c.State == "exited" && !strings.HasPrefix(c.Status, "Exited (0)") && c.Labels["com.docker.compose.oneoff"] != "True":
+		case c.State == "exited" && !strings.HasPrefix(c.Status, "Exited (0)") && c.Labels["com.docker.compose.oneoff"] != "True" && !standby(c):
 			reason = "gestopt met een fout"
 		case c.State == "dead":
 			reason = "dood"

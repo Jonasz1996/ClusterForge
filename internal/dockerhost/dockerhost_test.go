@@ -70,8 +70,11 @@ func TestCount(t *testing.T) {
 		{ID: "5", Names: []string{"/e"}, State: "exited", Status: "Exited (137) 2 days ago"},
 		{ID: "6", Names: []string{"/f"}, State: "exited", Status: "Exited (1) 1 day ago", Labels: map[string]string{"com.docker.compose.oneoff": "True"}},
 		{ID: "7", Names: []string{"/g"}, State: "paused", Status: "Up (Paused)"},
+		// Testronde 30/11, punt 4: op een standby-node gestopt, geen fout.
+		{ID: "8", Names: []string{"/cf-clusterforge-server"}, State: "exited", Status: "Exited (143) 3 hours ago",
+			Labels: map[string]string{"com.docker.compose.project": "cf-clusterforge"}},
 	})
-	if s.Containers != 7 || s.Running != 2 || s.Restarting != 1 || s.Stopped != 3 || s.Paused != 1 || s.Unhealthy != 1 {
+	if s.Containers != 8 || s.Running != 2 || s.Restarting != 1 || s.Stopped != 4 || s.Paused != 1 || s.Unhealthy != 1 {
 		t.Fatalf("%+v", s)
 	}
 	var names []string
