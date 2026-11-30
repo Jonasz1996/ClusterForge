@@ -168,6 +168,20 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 			boolGauge(n.Status != gen.StatusDown))
 	}
 
+	// Backlog 152: wanneer de agent zich laatst meldde; time() min deze
+	// waarde is hoe lang hij al stil is. Uit dienst genomen nodes niet.
+	m.help("clusterforge_agent_last_seen_timestamp_seconds", "gauge", "Wanneer de agent van de node zich laatst meldde (unix).")
+	for _, row := range nodeRows {
+		if row.AgentLastSeenAt == nil || string(row.Node.Lifecycle) == string(gen.NodeLifecycleDecommissioned) {
+			continue
+		}
+		cluster := ""
+		if row.ClusterSlug != nil && row.Node.ClusterID != nil {
+			cluster = *row.ClusterSlug
+		}
+		m.line("clusterforge_agent_last_seen_timestamp_seconds", map[string]string{"node": row.Node.Hostname, "cluster": cluster}, float64(row.AgentLastSeenAt.Unix()))
+	}
+
 	m.help("clusterforge_attention_items", "gauge", "Lijnen in Wat moet ik doen per kleur (zonder wat weggezet is).")
 	at := map[string]int{string(gen.AttentionItemToneRed): 0, string(gen.AttentionItemToneAmber): 0}
 	for _, it := range items {
