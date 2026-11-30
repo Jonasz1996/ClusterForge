@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 68 | Test op uitleg per attentie-id; AI-verslag en Prod-regel kregen er een | #298 |
 | 69 | Rem per cfi_-sleutel (30 meteen, daarna 1/s) | #299 |
 | 70 | /health zegt of VictoriaMetrics antwoordt (degraded, blijft 200) | #300 |
-| 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | PR_NR |
+| 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | #301 |
