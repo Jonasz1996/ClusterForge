@@ -544,7 +544,16 @@ func (r *Runner) requeue(j store.Job) {
 func (r *Runner) finish(j store.Job, status store.JobStatus, msg string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	done, err := r.q.FinishJob(ctx, store.FinishJobParams{ID: j.ID, Attempts: j.Attempts, Status: status, Error: msg})
+	// De eindstatus en zijn event in één transactie: wie de taak klaar ziet,
+	// vindt ook het event in het logboek.
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		r.log.Error("taak afronden", "job", j.ID, "err", err)
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := store.New(tx)
+	done, err := q.FinishJob(ctx, store.FinishJobParams{ID: j.ID, Attempts: j.Attempts, Status: status, Error: msg})
 	if err != nil {
 		r.log.Error("taak afronden", "job", j.ID, "err", err)
 		return
@@ -553,10 +562,21 @@ func (r *Runner) finish(j store.Job, status store.JobStatus, msg string) {
 	if msg != "" {
 		payload["error"] = msg
 	}
-	_ = r.ev.Write(ctx, nil, events.Event{
-		Actor: events.System(), SubjectType: "job", SubjectID: j.ID.String(), ClusterID: j.ClusterID,
-		Action: "job." + string(status), Payload: payload,
-	})
+	// Het event in een savepoint: lukt het niet, dan is de taak toch klaar.
+	if sp, err := tx.Begin(ctx); err == nil {
+		if err := r.ev.Write(ctx, store.New(sp), events.Event{
+			Actor: events.System(), SubjectType: "job", SubjectID: j.ID.String(), ClusterID: j.ClusterID,
+			Action: "job." + string(status), Payload: payload,
+		}); err != nil {
+			_ = sp.Rollback(ctx)
+		} else {
+			_ = sp.Commit(ctx)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		r.log.Error("taak afronden", "job", j.ID, "err", err)
+		return
+	}
 	r.notifyFinished(done)
 }
 
