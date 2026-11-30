@@ -63,6 +63,7 @@ type Spec struct {
 // zoekt in de broncode naar elke action en faalt als hij hier ontbreekt.
 var Known = map[string]Spec{
 	"auth.login":                              {CategorySecurity, "Ingelogd"},
+	"auth.login_new_ip":                       {CategorySecurity, "Ingelogd vanaf een nieuw adres"},
 	"auth.login_failed":                       {CategorySecurity, "Mislukte inlogpoging"},
 	"auth.logout":                             {CategorySecurity, "Uitgelogd"},
 	"auth.session_ended":                      {CategorySecurity, "Sessie beëindigd"},

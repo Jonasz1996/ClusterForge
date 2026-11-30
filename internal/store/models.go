@@ -2618,6 +2618,7 @@ type User struct {
 	MustSetupTotp         bool
 	OidcIssuer            *string
 	OidcSubject           *string
+	KnownIps              []string
 }
 
 type Vip struct {
