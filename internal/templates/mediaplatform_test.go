@@ -1426,6 +1426,11 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 		t.Fatalf("check na een nieuwe start: %v %s", err, out)
 	}
 
+	// De status toont de waakhond die telt,.
+	n.set(map[string]*string{"healthy": nil, "run-gezond": on(fmt.Sprintf("600 fout %d\n", time.Now().Unix()-30))})
+	if out, _ := n.run("status"); !strings.Contains(out, "/health faalt al 3") {
+		t.Errorf("status met een falende app:\n%s", out)
+	}
 	// Geheugen van de mount: veel cache is goed, veel anon niet.
 	cg := "cg/system.slice/cf-platform-mount.service/"
 	n.set(map[string]*string{
@@ -1440,6 +1445,9 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 		t.Fatalf("check met te veel anon en swap: %v %s\n%s", err, out, n.log())
 	}
 	// Hoogstens eens per 30 min.
+	if out, _ := n.run("status"); !strings.Contains(out, "Laatste verfris van de mount") {
+		t.Errorf("status na een verfris:\n%s", out)
+	}
 	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "verfris") {
 		t.Fatalf("tweede verfris binnen 30 min: %v %s\n%s", err, out, n.log())
 	}
@@ -1512,6 +1520,10 @@ func TestMediaPlatformMountDebug(t *testing.T) {
 		t.Errorf("profielen: %v", m)
 	}
 
+	// Zolang het aanstaat, meldt de status het.
+	if out, _ := n.run("status"); !strings.Contains(out, "Diagnose van de mount (pprof)") {
+		t.Errorf("status met mount-debug aan:\n%s", out)
+	}
 	// Uit: firewallregel weg, mount herstart, en geheugen haalt geen heap meer.
 	if out, err := n.run("mount-debug", "uit"); err != nil || !strings.Contains(n.log(), "nft delete table inet cf_weed_debug") {
 		t.Fatalf("mount-debug uit: %v %s\n%s", err, out, n.log())
