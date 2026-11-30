@@ -53,6 +53,20 @@ func TestCssTargets(t *testing.T) {
 	if len(cssTargets(ov, nodes, []string{"vault"}, []int{1}, nil)) != 0 {
 		t.Fatal("host uit")
 	}
+	// grafana draait alleen op een node met een te oude agent.
+	waiting := cssOldAgents(ov, nodes, []string{"vault"}, nil)
+	if len(waiting) != 1 || waiting[0].Domain != "grafana.jbogaert.be" || waiting[0].Node != "oud" || waiting[0].Protocol != protocol.PageSince-1 {
+		t.Fatalf("oud: %+v", waiting)
+	}
+	// Uitgezet of offline: niet melden.
+	if o := cssOldAgents(ov, nodes, nil, []int{2}); len(o) != 0 {
+		t.Fatalf("uitgezet: %+v", o)
+	}
+	offline := slices.Clone(nodes)
+	offline[1].Online = false
+	if o := cssOldAgents(ov, offline, nil, nil); len(o) != 0 {
+		t.Fatalf("offline: %+v", o)
+	}
 	if len(cssTargets(ov, nodes, nil, nil, []int{3})) != 1 {
 		t.Fatal("only")
 	}
