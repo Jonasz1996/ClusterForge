@@ -67,6 +67,10 @@ type adviceInput struct {
 	HitsKnown bool
 	// Owner is per adres de naam van de node.
 	Owner map[string]string
+	// VLANs zijn de VLAN-interfaces met hun verkeer (testronde 30/11, punt
+	// 16); VLANsKnown: het filterlog en de ARP-tabel zijn te gebruiken.
+	VLANs      []vlanIface
+	VLANsKnown bool
 }
 
 func ruleSeq(r haveObj) int {
@@ -252,7 +256,7 @@ func planAdvice(in adviceInput) []AutoItem {
 			call: &protocol.OPNCall{Path: "firewall/filter/addRule", Body: body}})
 	}
 
-	order := map[string]int{"wan": 0, "open": 1, "shadow": 2, "dup": 3, "unused": 4, "vip": 5}
+	order := map[string]int{"wan": 0, "open": 1, "shadow": 2, "dup": 3, "unused": 4, "vlan": 5, "vip": 6}
 	sort.SliceStable(out, func(i, j int) bool { return order[out[i].Kind] < order[out[j].Kind] })
 	return out
 }
@@ -352,6 +356,12 @@ func (s *Service) adviceInput(ctx context.Context, c Cluster, fw Firewall) (advi
 	}
 	rows.Close()
 
+	vlans, known, note := s.readVLANs(ctx, c, fw, ids, since, in.Owner)
+	in.VLANs, in.VLANsKnown = vlans, known
+	if note != "" {
+		notes = append(notes, note)
+	}
+
 	if in.HitsKnown {
 		names := s.ruleNames(ctx, c)
 		rows, err = s.pool.Query(ctx, `SELECT rule, sum(count)::bigint FROM opnsense_flows WHERE node_id = ANY($1) AND hour >= $2 GROUP BY rule`,
@@ -401,6 +411,9 @@ func (s *Service) advice(ctx context.Context, c Cluster) (AdviceView, error) {
 	var ignored []string
 	_ = s.pool.QueryRow(ctx, `SELECT advice_ignored FROM opnsense_auto WHERE cluster_key = $1`, c.Key).Scan(&ignored)
 	v.Items = planAdvice(in)
+	unused, unusedNotes := planUnused(in)
+	v.Items = append(v.Items, unused...)
+	v.Notes = append(v.Notes, unusedNotes...)
 	vip, note := s.vipAdvice(ctx, *fw, in.Rules)
 	v.Items = append(v.Items, vip...)
 	if note != "" {
