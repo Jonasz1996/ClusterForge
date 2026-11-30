@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 62 | PBS-datastore zonder geslaagde verify in 30 dagen | #291 |
 | 63 | Metrics van de server zelf (database, VictoriaMetrics, proces) | #292 |
 | 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
-| 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | PR_NR |
+| 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | #295 |
