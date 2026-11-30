@@ -138,6 +138,7 @@ func (e AgentUpgradeAgentState) Valid() bool {
 // Defines values for ApiTokenScopes.
 const (
 	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
+	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
 	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
 )
 
@@ -145,6 +146,8 @@ const (
 func (e ApiTokenScopes) Valid() bool {
 	switch e {
 	case ApiTokenScopesDashboard:
+		return true
+	case ApiTokenScopesMetrics:
 		return true
 	case ApiTokenScopesPentest:
 		return true
@@ -156,6 +159,7 @@ func (e ApiTokenScopes) Valid() bool {
 // Defines values for ApiTokenInputScopes.
 const (
 	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
+	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
 	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
 )
 
@@ -163,6 +167,8 @@ const (
 func (e ApiTokenInputScopes) Valid() bool {
 	switch e {
 	case ApiTokenInputScopesDashboard:
+		return true
+	case ApiTokenInputScopesMetrics:
 		return true
 	case ApiTokenInputScopesPentest:
 		return true
@@ -5149,7 +5155,7 @@ type ApiTokenInput struct {
 	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
 	Name       string                `json:"name"`
 
-	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API. Least-privilege.
+	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit

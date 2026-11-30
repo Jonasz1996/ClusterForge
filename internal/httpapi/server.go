@@ -491,6 +491,9 @@ func (s *Server) Handler() http.Handler {
 		// 'pentest' is verplicht (allowUnscoped=false): zo kan geen enkel
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
+		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
+		// met de scope 'metrics' (ook een ongescoped token mag niet).
+		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
