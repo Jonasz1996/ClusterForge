@@ -129,4 +129,4 @@ gaten in meldingen en bewaking.
 | 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | #304 |
 | 75 | Hashketen over het logboek (migratie 00203), Logboek → Echtheid | #305 |
 | 76 | Per kanaal: dag-/weekoverzicht en herinneringen altijd/nooit/volgens niveau | #306 |
-| 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | PR_NR |
+| 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | #308 |
