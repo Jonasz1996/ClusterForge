@@ -24,10 +24,26 @@ Ronde 5 (30/11 nacht): punten 41 tot 52 zijn klaar (#269 tot #280); 53 tot
 maakten: certificaten zitten nog niet in Wat moet ik doen, /metrics kan
 meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
+Ronde 6 (30/11 nacht): punten 53 tot 64 zijn klaar (#282 tot #293); 65 tot
+76 zijn de nieuwe lijst. Elk punt is eerst nagekeken in de code: het
+ontbreekt nog, of er zit een fout in.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 65 | Herinnering en dagoverzicht gaan verloren in de stille uren | bug | H | De herinnering (#278) wordt als verstuurd gemarkeerd ook als de stille uren hem tegenhouden; het dagoverzicht om 8 uur net zo |
+| 66 | OpenAPI-spec downloadbaar (/api/v1/openapi.yaml) en gelinkt in de API-handleiding | docs | M | Wie een client wil maken, heeft nu de repo nodig |
+| 67 | /metrics: duur van API-aanvragen per route | feature | M | Trage pagina's zien voor iemand klaagt |
+| 68 | Test: elke regel van Wat moet ik doen heeft een uitleg | tests | M | Nieuwe regels kwamen er de laatste rondes vaak zonder Uitleg bij |
+| 69 | Import-API (cfi_): rate limit per sleutel, zoals de API-tokens | security | M | Nu remt alleen een foute sleutel; een geldige kan onbeperkt sturen |
+| 70 | /api/v1/health ook met VictoriaMetrics (degraded als het weg is) | feature | M | De healthcheck van Docker/Keepalived ziet nu alleen de database |
+| 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | feature | M | Bestaat al voor importsleutels, nog niet voor cfa_-tokens |
+| 72 | /metrics: status per node (clusterforge_node_up{node}) | feature | M | Per node alarmeren in VictoriaMetrics |
+| 73 | Weekrapport: hoeveel regels weggezet en hoeveel herinneringen | feature | L | Zien of er dingen blijven liggen |
+| 74 | Logboek: een regel als een API-token geremd wordt (hoogstens één per uur) | security | L | Een dashboard dat op hol slaat, terugvinden |
+| 75 | Logboek: hashketen zodat achteraf wijzigen opvalt | security | M | Het logboek is bewijs; nu ziet niemand een aangepaste rij |
+| 76 | Meldingen: per kanaal kiezen of het dagoverzicht en herinneringen erheen gaan | feature | L | Telegram wil misschien alleen kritiek, mail het overzicht |
 
 ## Klaar
 
