@@ -2,10 +2,12 @@ package publish
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -383,5 +385,51 @@ func TestKeyHint(t *testing.T) {
 		if got := keyHint(in); got != want {
 			t.Errorf("%s → %q, wil %q", in, got, want)
 		}
+	}
+}
+
+func TestCssDueJobs(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	node := uuid.New()
+	plex := cssTarget{HostID: 1, Domain: "Plex.jbogaert.be", NodeID: node}
+	npm := cssTarget{HostID: 2, Domain: "npm.jbogaert.be", NodeID: uuid.New(), Version: "2.12.3"}
+	st := CssthemaSettings{ExtraPaths: []string{"/login"}, StartPaths: map[string]string{"plex.jbogaert.be": "/web"}}
+	recent := now.Add(-time.Minute)
+	pages := map[cssKey]CssthemaPage{
+		{2, cssthemaStart}: {Status: CSSSent, CheckedAt: &recent, SentAt: &recent, Version: "2.12.3"},
+	}
+	versions := map[uuid.UUID]protocol.AppStatus{node: {App: "plex", Version: "abc123"}}
+
+	paths := func(jobs []cssJob) []string {
+		var out []string
+		for _, j := range jobs {
+			out = append(out, fmt.Sprintf("%d:%s=%s", j.t.HostID, j.page, j.path))
+		}
+		return out
+	}
+	// Startpad per domein (hoofdletters maken niet uit); npm-start is net gedaan.
+	got := cssDueJobs([]cssTarget{plex, npm}, versions, pages, st, false, "", now)
+	if want := []string{"1:start=/web", "1:login=/login", "2:login=/login"}; !slices.Equal(paths(got), want) {
+		t.Fatalf("%v", paths(got))
+	}
+	// De versie uit de facts als het image er geen geeft.
+	if got[0].t.App != "plex" || got[0].t.Version != "abc123" {
+		t.Fatalf("%+v", got[0].t)
+	}
+	// Alleen de start, en met force ook wat net gedaan is.
+	got = cssDueJobs([]cssTarget{plex, npm}, versions, pages, st, true, cssthemaStart, now)
+	if want := []string{"1:start=/web", "2:start=/"}; !slices.Equal(paths(got), want) {
+		t.Fatalf("force: %v", paths(got))
+	}
+	// Hoogstens cssthemaPerRound per ronde, met force geen grens.
+	var many []cssTarget
+	for i := range cssthemaPerRound + 5 {
+		many = append(many, cssTarget{HostID: 100 + i, Domain: fmt.Sprintf("h%d.jbogaert.be", i)})
+	}
+	if n := len(cssDueJobs(many, nil, nil, CssthemaSettings{}, false, "", now)); n != cssthemaPerRound {
+		t.Fatalf("ronde %d", n)
+	}
+	if n := len(cssDueJobs(many, nil, nil, CssthemaSettings{}, true, "", now)); n != cssthemaPerRound+5 {
+		t.Fatalf("force %d", n)
 	}
 }

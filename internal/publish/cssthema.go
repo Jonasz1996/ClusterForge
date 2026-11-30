@@ -591,6 +591,40 @@ func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
 	}
 }
 
+// cssDueJobs kiest de pagina's voor deze ronde: per host de start (op zijn
+// startpad) en de extra paden, alleen die aan de beurt zijn (force: alle) en
+// hoogstens cssthemaPerRound (force: geen grens); met page alleen die pagina.
+func cssDueJobs(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, pages map[cssKey]CssthemaPage,
+	st CssthemaSettings, force bool, page string, now time.Time) []cssJob {
+	var due []cssJob
+	for _, t := range targets {
+		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
+			// Template-app zonder image: de commit uit de facts.
+			if t.App == "" {
+				t.App = a.App
+			}
+			t.Version = clip(a.Version, 40)
+		}
+		for _, pg := range cssPages(st.ExtraPaths) {
+			if page != "" && pg[0] != page {
+				continue
+			}
+			if !force && len(due) >= cssthemaPerRound {
+				return due
+			}
+			if sp, ok := st.StartPaths[strings.ToLower(t.Domain)]; ok && pg[0] == cssthemaStart {
+				pg[1] = sp
+			}
+			p, ok := pages[cssKey{t.HostID, pg[0]}]
+			if !force && !cssDue(t, p, ok, now) {
+				continue
+			}
+			due = append(due, cssJob{t: t, page: pg[0], path: pg[1]})
+		}
+	}
+	return due
+}
+
 // SyncCssthema haalt de pagina's op die aan de beurt zijn (force: alle, of
 // alleen only; met page alleen die pagina) en levert ze aan cssthema. Geeft
 // het aantal pagina's per stand.
@@ -626,32 +660,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 	if len(only) == 0 && len(ov.Hosts) > 0 {
 		s.cleanCssthemaPages(ctx, ov.Hosts, st.ExtraPaths, pages)
 	}
-	var due []cssJob
-	for _, t := range cssTargets(ov, nodes, st.Skip, st.SkipHosts, only) {
-		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
-			// Template-app zonder image: de commit uit de facts.
-			if t.App == "" {
-				t.App = a.App
-			}
-			t.Version = clip(a.Version, 40)
-		}
-		for _, pg := range cssPages(st.ExtraPaths) {
-			if page != "" && pg[0] != page {
-				continue
-			}
-			if sp, ok := st.StartPaths[strings.ToLower(t.Domain)]; ok && pg[0] == cssthemaStart {
-				pg[1] = sp
-			}
-			p, ok := pages[cssKey{t.HostID, pg[0]}]
-			if !force && !cssDue(t, p, ok, now) {
-				continue
-			}
-			if len(due) >= cssthemaPerRound && !force {
-				break
-			}
-			due = append(due, cssJob{t: t, page: pg[0], path: pg[1]})
-		}
-	}
+	due := cssDueJobs(cssTargets(ov, nodes, st.Skip, st.SkipHosts, only), versions, pages, st, force, page, now)
 	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
 	// app, cssthema krijgt nooit meer dan een paar tegelijk.
 	sem := make(chan struct{}, cssthemaParallel)
