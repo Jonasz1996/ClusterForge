@@ -67,6 +67,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		s.routes.write(m)
 	}
 	s.promChain(r.Context(), m)
+	s.promLimited(r.Context(), m)
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}
@@ -275,5 +276,60 @@ func (s *Server) promChain(ctx context.Context, m *promWriter) {
 	if n, _, err := s.seal.Lag(ctx); err == nil {
 		m.help("clusterforge_audit_unsealed", "gauge", "Regels van het logboek die al vijf minuten op een zegel wachten.")
 		m.line("clusterforge_audit_unsealed", nil, float64(n))
+	}
+}
+
+// promLimited schrijft per token hoe vaak het sinds de start van de server
+// geremd werd (backlog 93): API-tokens en importsleutels, met hun naam.
+// Een token dat nooit geremd werd, staat er niet in.
+func (s *Server) promLimited(ctx context.Context, m *promWriter) {
+	if s.tokenLimited == nil {
+		return
+	}
+	totals := s.tokenLimited.totals()
+	if len(totals) == 0 {
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(totals))
+	for id := range totals {
+		ids = append(ids, id)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id, name, 'api' FROM api_tokens WHERE id = ANY($1)
+		UNION ALL SELECT id, name, 'import' FROM security_import_tokens WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return
+	}
+	type tok struct{ name, kind string }
+	known := map[uuid.UUID]tok{}
+	for rows.Next() {
+		var id uuid.UUID
+		var t tok
+		if rows.Scan(&id, &t.name, &t.kind) == nil {
+			known[id] = t
+		}
+	}
+	rows.Close()
+	type line struct {
+		t tok
+		n int64
+	}
+	var lines []line
+	for id, n := range totals {
+		if t, ok := known[id]; ok {
+			lines = append(lines, line{t, n})
+		}
+	}
+	if len(lines) == 0 {
+		return
+	}
+	sort.Slice(lines, func(i, j int) bool {
+		if lines[i].t.kind != lines[j].t.kind {
+			return lines[i].t.kind < lines[j].t.kind
+		}
+		return lines[i].t.name < lines[j].t.name
+	})
+	m.help("clusterforge_api_token_rate_limited_total", "counter", "Aanvragen die per token geremd werden (429) sinds de start van de server.")
+	for _, l := range lines {
+		m.line("clusterforge_api_token_rate_limited_total", map[string]string{"token": l.t.name, "kind": l.t.kind}, float64(l.n))
 	}
 }

@@ -13,6 +13,8 @@ import (
 type hourCounter struct {
 	mu sync.Mutex
 	m  map[uuid.UUID]*[24]hourBucket
+	// total telt sinds de start, voor een Prometheus-counter (backlog 93).
+	total map[uuid.UUID]int64
 }
 
 type hourBucket struct {
@@ -21,7 +23,7 @@ type hourBucket struct {
 }
 
 func newHourCounter() *hourCounter {
-	return &hourCounter{m: map[uuid.UUID]*[24]hourBucket{}}
+	return &hourCounter{m: map[uuid.UUID]*[24]hourBucket{}, total: map[uuid.UUID]int64{}}
 }
 
 // add telt één gebeurtenis en zegt of het de eerste van dit uur is
@@ -40,7 +42,19 @@ func (c *hourCounter) add(id uuid.UUID, now time.Time) bool {
 		*slot = hourBucket{hour: h}
 	}
 	slot.n++
+	c.total[id]++
 	return slot.n == 1
+}
+
+// totals is per sleutel het aantal sinds de start van de server.
+func (c *hourCounter) totals() map[uuid.UUID]int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make(map[uuid.UUID]int64, len(c.total))
+	for k, v := range c.total {
+		out[k] = v
+	}
+	return out
 }
 
 func (c *hourCounter) count(id uuid.UUID, now time.Time) int {
