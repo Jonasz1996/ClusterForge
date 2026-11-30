@@ -93,12 +93,16 @@ function Code({ ex, lang }: { ex: Example; lang: Lang }) {
   const text = ex[lang];
   return (
     <div className="relative">
-      <pre className="overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">{text}</pre>
+      <pre className="overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
+        {text}
+      </pre>
       <button
         type="button"
         className="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-xs text-slate-100 hover:bg-slate-600 print:hidden"
         onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => toast("Gekopieerd."));
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() => toast("Gekopieerd."));
         }}
       >
         Kopiëren
@@ -134,7 +138,10 @@ export default function ApiGuidePage() {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const [lang, setLang] = useState<Lang>(() => {
     try {
-      const saved = typeof window === "undefined" ? null : window.localStorage.getItem("cf-api-lang");
+      const saved =
+        typeof window === "undefined"
+          ? null
+          : window.localStorage.getItem("cf-api-lang");
       if (saved && langs.some((l) => l.id === saved)) return saved as Lang;
     } catch {
       /* geen opslag: standaard curl */
@@ -155,9 +162,13 @@ export default function ApiGuidePage() {
     <div className="space-y-6">
       <PageHeader
         title="API-handleiding"
-        description="Twee API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, en de dashboard-API (token cfa_) om de stand alleen te lezen. Elke sleutel doet maar één ding en is apart in te trekken."
+        description="API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, de dashboard-API (token cfa_) om de stand alleen te lezen, en metrics voor een scraper. Elke sleutel doet maar één ding en is apart in te trekken."
       />
-      <div className="flex flex-wrap items-center gap-2 text-sm print:hidden" role="tablist" aria-label="Taal van de voorbeelden">
+      <div
+        className="flex flex-wrap items-center gap-2 text-sm print:hidden"
+        role="tablist"
+        aria-label="Taal van de voorbeelden"
+      >
         <span className="text-slate-500">Voorbeelden in</span>
         {langs.map((l) => (
           <button
@@ -176,29 +187,49 @@ export default function ApiGuidePage() {
       <Card title="Aanmelden">
         <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <p>
-            Elke aanvraag stuurt de sleutel als <code className="font-mono text-xs">Authorization: Bearer …</code> (of als{" "}
-            <code className="font-mono text-xs">X-API-Key: …</code>). Bewaar de sleutel in een omgevingsvariabele of een geheimenkluis, niet in de code.
+            Elke aanvraag stuurt de sleutel als{" "}
+            <code className="font-mono text-xs">Authorization: Bearer …</code>{" "}
+            (of als <code className="font-mono text-xs">X-API-Key: …</code>).
+            Bewaar de sleutel in een omgevingsvariabele of een geheimenkluis,
+            niet in de code.
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              <strong>Importsleutel (cfi_…)</strong>: maken, vernieuwen en intrekken bij{" "}
+              <strong>Importsleutel (cfi_…)</strong>: maken, vernieuwen en
+              intrekken bij{" "}
               <Link href="/kwetsbaarheden/scans" className={linkClass}>
                 Kwetsbaarheden → Scans
               </Link>
-              , onder Automatisch importeren. Met een vervaldatum; 14 dagen vooraf staat ze in Wat moet ik doen.
+              , onder Automatisch importeren. Met een vervaldatum; 14 dagen
+              vooraf staat ze in Wat moet ik doen.
             </li>
             <li>
               <strong>API-token (cfa_…)</strong>: bij{" "}
               <Link href="/instellingen#dashboard-api" className={linkClass}>
                 Instellingen → Dashboard-API
               </Link>
-              . Alleen lezen (GET). Een token met scope <code className="font-mono text-xs">dashboard</code> leest de dashboard-API, een met scope{" "}
-              <code className="font-mono text-xs">pentest</code> de pentest-inventaris.
+              . Alleen lezen (GET). Een token met scope{" "}
+              <code className="font-mono text-xs">dashboard</code> leest de
+              dashboard-API, een met scope{" "}
+              <code className="font-mono text-xs">pentest</code> de
+              pentest-inventaris, een met scope{" "}
+              <code className="font-mono text-xs">metrics</code> alleen de
+              metrics (zie onderaan).
             </li>
           </ul>
           <p>
-            Antwoorden zijn JSON. Een fout heeft de vorm <code className="font-mono text-xs">{`{"code": "…", "message": "…"}`}</code> met 400 (fout in de
-            aanvraag), 401 (sleutel ontbreekt, onbekend, ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel aanvragen).
+            Antwoorden zijn JSON. Een fout heeft de vorm{" "}
+            <code className="font-mono text-xs">{`{"code": "…", "message": "…"}`}</code>{" "}
+            met 400 (fout in de aanvraag), 401 (sleutel ontbreekt, onbekend,
+            ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel
+            aanvragen).
+          </p>
+          <p>
+            <strong>Remmen.</strong> Elk API-token mag 60 aanvragen meteen en
+            daarna twee per seconde; daarboven komt 429 met{" "}
+            <code className="font-mono text-xs">Retry-After: 30</code> (wacht
+            zoveel seconden). Dat geldt per token: een ander token heeft er geen
+            last van. Foute sleutels remmen het IP-adres, net als foute logins.
           </p>
         </div>
       </Card>
@@ -206,23 +237,46 @@ export default function ApiGuidePage() {
       <Card title="Import-API (cfi_)">
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Voor het pentestsysteem: nmap-rapporten (-oX) en eigen bevindingen inlezen. ClusterForge legt ze naast wat het weet en maakt er bevindingen
-            van bij de juiste node. Elke import staat in het logboek en onder Scans → Uitvoeringen.
+            Voor het pentestsysteem: nmap-rapporten (-oX) en eigen bevindingen
+            inlezen. ClusterForge legt ze naast wat het weet en maakt er
+            bevindingen van bij de juiste node. Elke import staat in het logboek
+            en onder Scans → Uitvoeringen.
           </p>
           <Endpoints
             rows={[
-              ["POST", "/api/import/v1/nmap", "Eén tot 20 XML-bestanden (multipart, veld file) of ruwe XML in de body; ?name= geeft de uitvoering een naam. Hoogstens 64 MB."],
-              ["POST", "/api/import/v1/findings", "Eigen bevindingen als JSON: {cf_node_id, findings: [{id, host, port, proto, severity, title, cve, status}]}."],
-              ["GET", "/api/import/v1/runs", "De laatste uitvoeringen, als {runs: […]}."],
-              ["GET", "/api/import/v1/runs/{id}", "Eén uitvoering: status, bevindingen en welke ervan intussen opgelost zijn (fixed: host, port, title, cve)."],
-              ["GET", "/api/import/v1/nodes", "De nodes met hun adressen en pentest-instellingen (alleen lezen)."],
+              [
+                "POST",
+                "/api/import/v1/nmap",
+                "Eén tot 20 XML-bestanden (multipart, veld file) of ruwe XML in de body; ?name= geeft de uitvoering een naam. Hoogstens 64 MB.",
+              ],
+              [
+                "POST",
+                "/api/import/v1/findings",
+                "Eigen bevindingen als JSON: {cf_node_id, findings: [{id, host, port, proto, severity, title, cve, status}]}.",
+              ],
+              [
+                "GET",
+                "/api/import/v1/runs",
+                "De laatste uitvoeringen, als {runs: […]}.",
+              ],
+              [
+                "GET",
+                "/api/import/v1/runs/{id}",
+                "Eén uitvoering: status, bevindingen en welke ervan intussen opgelost zijn (fixed: host, port, title, cve).",
+              ],
+              [
+                "GET",
+                "/api/import/v1/nodes",
+                "De nodes met hun adressen en pentest-instellingen (alleen lezen).",
+              ],
             ]}
           />
           <div>
             <h3 className="mb-1 font-medium">nmap-rapport sturen</h3>
             <Code ex={ex.importNmap} lang={lang} />
             <p className="mt-1 text-xs text-slate-500">
-              Antwoord 201: <code className="font-mono">{`{"run_id": "…", "hosts_up": 12, "open_ports": 48, "findings": 3, "url": "/kwetsbaarheden/scans?…"}`}</code>
+              Antwoord 201:{" "}
+              <code className="font-mono">{`{"run_id": "…", "hosts_up": 12, "open_ports": 48, "findings": 3, "url": "/kwetsbaarheden/scans?…"}`}</code>
             </p>
           </div>
           <div>
@@ -235,26 +289,133 @@ export default function ApiGuidePage() {
       <Card title="Dashboard-API (cfa_)">
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
-            Alleen lezen, voor een eigen dashboard (homepage, Grafana, een script). De velden zijn plat, zodat de customapi-tegel van homepage ze
-            rechtstreeks toont. Antwoorden worden 15 seconden bewaard.
+            Alleen lezen, voor een eigen dashboard (homepage, Grafana, een
+            script). De velden zijn plat, zodat de customapi-tegel van homepage
+            ze rechtstreeks toont. Antwoorden worden 15 seconden bewaard.
           </p>
           <Endpoints
             rows={[
-              ["GET", "/api/dashboard/v1/", "Overzicht: clusters per status, nodes online, open incidenten, updates en CrowdSec, met de clusters erbij."],
-              ["GET", "/api/dashboard/v1/clusters", "Elk cluster: status, health score, nodes online, VIP-eigenaar, database, incidenten, updates."],
+              [
+                "GET",
+                "/api/dashboard/v1/",
+                "Overzicht: clusters per status, nodes online, open incidenten, updates en CrowdSec, met de clusters erbij.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/clusters",
+                "Elk cluster: status, health score, nodes online, VIP-eigenaar, database, incidenten, updates.",
+              ],
               ["GET", "/api/dashboard/v1/clusters/{slug}", "Eén cluster."],
-              ["GET", "/api/dashboard/v1/nodes", "Elke node met status en cluster."],
-              ["GET", "/api/dashboard/v1/soc", "CrowdSec en beveiliging in cijfers."],
-              ["GET", "/api/dashboard/v1/zabbix", "Open Zabbix-problemen per ernst."],
-              ["GET", "/api/dashboard/v1/opnsense", "Stand van de OPNsense-firewalls."],
+              [
+                "GET",
+                "/api/dashboard/v1/nodes",
+                "Elke node met status en cluster.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/soc",
+                "CrowdSec en beveiliging in cijfers.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/zabbix",
+                "Open Zabbix-problemen per ernst.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/opnsense",
+                "Stand van de OPNsense-firewalls.",
+              ],
               ["GET", "/api/dashboard/v1/aiverslag", "Stand van aiverslag."],
-              ["GET", "/api/dashboard/v2/apps", "Versie 2 voor homepage: tegels per app, met /apps/{app} en /homepage/layout (ETag)."],
-              ["GET", "/api/v1/pentest/nodes", "Pentest-inventaris; alleen met een token met scope pentest."],
+              [
+                "GET",
+                "/api/dashboard/v2/apps",
+                "Versie 2 voor homepage: tegels per app, met /apps/{app} en /homepage/layout (ETag).",
+              ],
+              [
+                "GET",
+                "/api/v1/pentest/nodes",
+                "Pentest-inventaris; alleen met een token met scope pentest.",
+              ],
             ]}
           />
           <div>
             <h3 className="mb-1 font-medium">Clusters lezen</h3>
             <Code ex={ex.dashboard} lang={lang} />
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Metrics (Prometheus)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            De stand van ClusterForge in het tekstformaat van Prometheus, voor
+            VictoriaMetrics, Prometheus of Zabbix. Alleen met een API-token met
+            scope <code className="font-mono text-xs">metrics</code> dat voor
+            alle clusters geldt; een ander token krijgt 403. Bij het maken van
+            zo&apos;n token toont ClusterForge een scrape-job om te kopiëren.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/metrics",
+                "Alle metrics hieronder, als text/plain; version=0.0.4.",
+              ],
+            ]}
+          />
+          <ul className="list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_cluster_down{"{cluster}"}
+              </code>{" "}
+              0 of 1, en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_cluster_status{"{cluster,env,status}"}
+              </code>
+              .
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_nodes{"{status,lifecycle}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_clusters{"{status}"}
+              </code>
+              : aantallen.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_vip_owned{"{cluster,address,owner}"}
+              </code>
+              : 1 met eigenaar, 0 zonder.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_certificate_expiry_seconds
+                {"{name,where,source,letsencrypt}"}
+              </code>
+              : seconden tot het certificaat verloopt.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_attention_items{"{tone}"}
+              </code>{" "}
+              en per regel{" "}
+              <code className="font-mono text-xs">
+                clusterforge_attention_item{"{id,tone}"}
+              </code>
+              : wat in Wat moet ik doen staat.
+            </li>
+          </ul>
+          <div>
+            <h3 className="mb-1 font-medium">
+              Voorbeeld: alarm als een cluster plat ligt
+            </h3>
+            <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">{`- alert: ClusterForgeClusterDown
+  expr: clusterforge_cluster_down == 1
+  for: 5m`}</pre>
           </div>
         </div>
       </Card>
