@@ -372,8 +372,8 @@ function Pages({
                       <Button
                         variant="secondary"
                         disabled={sync.isPending}
-                        title="Alle pagina's van deze host opnieuw ophalen"
-                        onClick={() => sync.mutate([p.host_id])}
+                        title="Deze pagina opnieuw ophalen"
+                        onClick={() => sync.mutate({ hostIds: [p.host_id], page: p.page })}
                       >
                         Opnieuw
                       </Button>
