@@ -318,6 +318,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	name := e.Subject.Name
 	from, to := str(p, "from"), str(p, "to")
 	switch r.Action {
+	case "auth.known_ips_cleared":
+		return str(p, "username") + " wiste de gekende loginadressen"
 	case "auth.login_new_ip":
 		if b, _ := p["first"].(bool); b {
 			return str(p, "username") + " logde voor het eerst in vanaf " + str(p, "ip")

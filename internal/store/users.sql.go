@@ -64,6 +64,20 @@ func (q *Queries) ClearMustSetupTOTP(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const clearUserLoginIPs = `-- name: ClearUserLoginIPs :one
+WITH old AS (SELECT u.id, cardinality(u.known_ips)::int AS n FROM users u WHERE u.id = $1 FOR UPDATE)
+UPDATE users SET known_ips = '{}' FROM old WHERE users.id = old.id
+RETURNING old.n AS cleared
+`
+
+// Backlog 137: de gekende adressen wissen; geeft terug hoeveel er waren.
+func (q *Queries) ClearUserLoginIPs(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, clearUserLoginIPs, id)
+	var cleared int32
+	err := row.Scan(&cleared)
+	return cleared, err
+}
+
 const completeForcedPassword = `-- name: CompleteForcedPassword :exec
 UPDATE users SET password_hash = $2, must_change_password = false,
     temp_password_expires_at = NULL, temp_password_used_at = NULL, updated_at = now()

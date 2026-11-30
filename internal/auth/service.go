@@ -647,3 +647,16 @@ func (s *Service) EndOtherSessions(ctx context.Context, p Principal) (int64, err
 		Action: "auth.session_ended", Payload: map[string]any{"sessies": n, "andere": true},
 	})
 }
+
+// ClearKnownIPs wist de gekende loginadressen van de gebruiker zelf (backlog
+// 137). De volgende login geldt dan weer als eerste, zonder melding.
+func (s *Service) ClearKnownIPs(ctx context.Context, p Principal) (int32, error) {
+	n, err := s.q.ClearUserLoginIPs(ctx, p.User.ID)
+	if err != nil || n == 0 {
+		return n, err
+	}
+	return n, s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
+		Action: "auth.known_ips_cleared", Payload: map[string]any{"username": p.User.Username, "adressen": n},
+	})
+}

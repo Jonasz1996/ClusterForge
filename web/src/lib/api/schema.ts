@@ -177,6 +177,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste) */
+        delete: operations["clearMyKnownIps"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sessions/others": {
         parameters: {
             query?: never;
@@ -18831,12 +18848,38 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["UserSession"][];
+                        /** @description Adressen waarvan deze gebruiker al eens inlogde (hoogstens 20, oudste eerst); een login van een ander adres geeft een melding */
+                        known_ips: string[];
                         /** @description Hoogstens zo lang blijft een sessie bestaan na het inloggen (CF_SESSION_MAX_AGE); 0 = geen grens */
                         max_age_hours: number;
                     };
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    clearMyKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cleared: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     endOtherSessions: {

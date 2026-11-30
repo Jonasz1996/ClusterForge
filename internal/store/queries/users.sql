@@ -102,3 +102,9 @@ UPDATE users
 SET known_ips = (array_append(known_ips, @ip::text))[greatest(1, cardinality(known_ips) - 18):]
 WHERE id = @id AND NOT (@ip::text = ANY(known_ips))
 RETURNING cardinality(known_ips)::int AS known;
+
+-- name: ClearUserLoginIPs :one
+-- Backlog 137: de gekende adressen wissen; geeft terug hoeveel er waren.
+WITH old AS (SELECT u.id, cardinality(u.known_ips)::int AS n FROM users u WHERE u.id = @id FOR UPDATE)
+UPDATE users SET known_ips = '{}' FROM old WHERE users.id = old.id
+RETURNING old.n AS cleared;
