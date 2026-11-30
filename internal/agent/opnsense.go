@@ -579,7 +579,11 @@ try {
     if (empty($key['key'])) {
         fail('sleutel maken mislukte');
     }
-    $user->apikeys->setDescription($key['key'], 'ClusterForge-agent');
+    // Nieuwere OPNsense (ApiKeyField) kent setDescription niet meer
+    // (testronde 30/11, punt 3); de sleutel werkt ook zonder omschrijving.
+    if (method_exists($user->apikeys, 'setDescription')) {
+        $user->apikeys->setDescription($key['key'], 'ClusterForge-agent');
+    }
     $mdl->serializeToConfig(false, true);
     Config::getInstance()->save(['description' => 'ClusterForge: API-gebruiker ' . $name . ' voor de agent', 'username' => 'cf-agent']);
     echo json_encode(['key' => $key['key'], 'secret' => $key['secret']]) . "\n";
