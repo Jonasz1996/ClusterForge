@@ -655,3 +655,22 @@ func TestDailyTextAPI(t *testing.T) {
 		t.Fatalf("%s", m.Body)
 	}
 }
+
+// Backlog 129: een login vanaf een nieuw adres geeft een melding, de
+// eerste login niet.
+func TestLoginNewIPMessage(t *testing.T) {
+	s := &Service{}
+	r := Rules{Failures: true, Link: "https://cf"}
+	m, ok := s.message(context.Background(), r, audit.Entry{Action: "auth.login_new_ip",
+		Payload: map[string]any{"username": "jonas", "ip": "203.0.113.5", "first": false}}, nil)
+	if !ok || m.Title != "Login vanaf een nieuw adres: jonas" || !strings.Contains(m.Body, "203.0.113.5") || m.Link != "https://cf/logboek?category=security" {
+		t.Fatalf("%v %+v", ok, m)
+	}
+	if _, ok := s.message(context.Background(), r, audit.Entry{Action: "auth.login_new_ip",
+		Payload: map[string]any{"username": "jonas", "ip": "203.0.113.5", "first": true}}, nil); ok {
+		t.Fatal("eerste login gaf een melding")
+	}
+	if !slices.Contains(FailureActions, "auth.login_new_ip") {
+		t.Fatal("auth.login_new_ip ontbreekt in FailureActions")
+	}
+}
