@@ -32,12 +32,19 @@ func (s *Service) Sync(ctx context.Context) error {
 	defer conn.Release()
 	var locked bool
 	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", lockID).Scan(&locked); err != nil || !locked {
+		if err == nil {
+			s.missed.Store(true)
+		}
 		return err
 	}
 	defer func() {
 		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_, _ = conn.Exec(uctx, "SELECT pg_advisory_unlock($1)", lockID)
+		// Wie intussen overgeslagen werd, krijgt nu nog een ronde.
+		if s.missed.Swap(false) {
+			s.Kick(false)
+		}
 	}()
 	repo, err := s.current(ctx)
 	if err != nil || repo == nil {
