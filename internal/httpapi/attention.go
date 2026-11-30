@@ -90,6 +90,10 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	}
 	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
 
+	// Backlog 44: de onderdelen die op zichzelf staan, lopen tegelijk met
+	// de rest; hun regels komen er op het einde bij, in deze volgorde.
+	par := s.attentionParallel(ctx)
+
 	// Clusters in storing of met een probleem.
 	clusters, err := s.q.ListClusters(ctx)
 	if err != nil {
@@ -154,24 +158,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	add("agents-offline", red, plural(len(offline), "agent antwoordt", "agents antwoorden")+" niet", names(offline), "/nodes", len(offline))
 	add("drift", amber, plural(len(drift), "node wijkt", "nodes wijken")+" af van de gewenste staat", names(drift), "/clusters", len(drift))
 	items = append(items, causes...)
-	items = append(items, s.stuckAttention(ctx)...)
-	t.mark("stuck")
-	items = append(items, s.lockAttention(ctx)...)
-	t.mark("lock")
-	items = append(items, s.gameModeAttention(ctx)...)
-	t.mark("gameMode")
-	items = append(items, s.backupOverlapAttention(ctx)...)
-	t.mark("backupOverlap")
-	items = append(items, s.diskWearAttention(ctx)...)
-	t.mark("diskWear")
-	items = append(items, s.updateSnapshotAttention(ctx)...)
-	t.mark("updateSnapshot")
-	items = append(items, s.capacityAttention(ctx)...)
-	t.mark("capacity")
-	items = append(items, s.loginBlockAttention(ctx)...)
 	items = append(items, s.haproxyAttention()...)
-	items = append(items, s.syslogAttention(ctx)...)
-	items = append(items, s.importTokenAttention(ctx)...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {
@@ -510,16 +497,8 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
 	}
 
-	// Backlog 42: VIP's die vaak van eigenaar wisselen.
-	items = append(items, s.vipFlapAttention(ctx)...)
-
-	// Backlog 41: Galera-nodes die niet Synced zijn, Patroni-replica's die
-	// achterlopen.
-	items = append(items, s.databaseAttention(ctx)...)
-	t.mark("databases")
-
-	// Backlog 38: sleutels die al 90 dagen niemand gebruikt.
-	items = append(items, s.unusedTokenAttention(ctx)...)
+	t.mark("volgorde")
+	items = append(items, par.wait(t)...)
 
 	// Backlog 36: sinds wanneer elke regel er staat.
 	if err := s.attentionSince(ctx, items); err != nil {

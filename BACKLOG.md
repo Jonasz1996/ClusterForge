@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 44 | Wat moet ik doen sneller: onderdelen tegelijk laden | performance | M | De traagste onderdelen staan nu achter elkaar |
 | 45 | /metrics van ClusterForge zelf (Prometheus-formaat, met token) | integratie | M | Zabbix of VictoriaMetrics kan ClusterForge zelf bewaken |
 | 46 | API-tokens: limiet per token (verzoeken per minuut) | security | M | Een uitgelekt token kan nu onbeperkt vragen |
 | 47 | Weekrapport: vergelijking met de week ervoor | UX | M | Beter of slechter dan vorige week zie je nu niet |
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
 | 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | #270 |
 | 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | #271 |
+| 44 | Controles van Wat moet ik doen parallel | PR_NR |
