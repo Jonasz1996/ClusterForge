@@ -46,3 +46,30 @@ func (s *Server) promJobs(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_jobs_finished_24h", "gauge", "Taken die de voorbije 24 uur afliepen, per uitkomst.")
 	m.counts("jobs_finished_24h", "status", map[string]int{"failed": failed, "succeeded": ok})
 }
+
+// promTokenExpiry schrijft per API-token en importsleutel met een
+// vervaldatum de seconden tot die verloopt (backlog 133); negatief als hij
+// al verlopen is. Een sleutel zonder vervaldatum staat er niet in.
+func (s *Server) promTokenExpiry(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT name, 'api', extract(epoch FROM expires_at - now())::float8 FROM api_tokens WHERE expires_at IS NOT NULL
+		UNION ALL SELECT name, 'import', extract(epoch FROM expires_at - now())::float8 FROM security_import_tokens WHERE expires_at IS NOT NULL
+		ORDER BY 2, 1`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: verloop van sleutels", "err", err)
+		return
+	}
+	defer rows.Close()
+	first := true
+	for rows.Next() {
+		var name, kind string
+		var secs float64
+		if rows.Scan(&name, &kind, &secs) != nil {
+			return
+		}
+		if first {
+			m.help("clusterforge_api_token_expiry_seconds", "gauge", "Seconden tot een API-token (kind api) of importsleutel (kind import) verloopt; negatief als verlopen.")
+			first = false
+		}
+		m.line("clusterforge_api_token_expiry_seconds", map[string]string{"token": name, "kind": kind}, float64(int64(secs)))
+	}
+}

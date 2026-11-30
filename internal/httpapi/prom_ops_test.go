@@ -55,3 +55,32 @@ func TestPromJobs(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 133: seconden tot een sleutel verloopt.
+func TestPromTokenExpiry(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO api_tokens (name, token_hash, prefix, expires_at) VALUES
+		('homepage', '\x01', 'a', now() + interval '2 days'), ('altijd', '\x02', 'b', NULL), ('weg', '\x03', 'c', now() - interval '1 day')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO security_import_tokens (name, token_hash, expires_at) VALUES ('pentest', '\x04', now() + interval '1 hour')`); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promTokenExpiry(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		"# TYPE clusterforge_api_token_expiry_seconds gauge",
+		`clusterforge_api_token_expiry_seconds{kind="api",token="homepage"} 17279`,
+		`clusterforge_api_token_expiry_seconds{kind="api",token="weg"} -8640`,
+		`clusterforge_api_token_expiry_seconds{kind="import",token="pentest"} 359`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "altijd") {
+		t.Errorf("zonder vervaldatum:\n%s", out)
+	}
+}

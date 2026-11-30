@@ -57,7 +57,6 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 133 | Prometheus: verloop per API-token en importsleutel | bewaking | M | Alarm voor een sleutel die verloopt |
 | 134 | Meldingen: alle kanalen tegelijk testen (met bevestiging) | web | L | Nu één knop per kanaal |
 | 135 | Volgende routes in openapi.yaml | docs | M | De ratchet verder laten krimpen |
 | 136 | API-gids: nieuwe metrics en alarmen | docs | L | Na 131-133 |
@@ -197,4 +196,5 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 | 129 | Meldingen: login vanaf een nieuw adres naar je telefoon | #393 |
 | 130 | Dagoverzicht: nieuwe adressen van sleutels en logins | #394 |
 | 131 | Prometheus: open incidenten per ernst | #395 |
-| 132 | Prometheus: mislukte taken van 24 uur | PR_NR |
+| 132 | Prometheus: mislukte taken van 24 uur | #396 |
+| 133 | Prometheus: verloop per API-token en importsleutel | PR_NR |
