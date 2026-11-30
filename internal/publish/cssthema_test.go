@@ -142,7 +142,7 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 	k9 := cssKey{9, cssthemaStart}
 	p := pages[k9]
-	if p.Status != CSSSent || p.SnapshotID != "s-1" || p.sha != "abc" || p.SentAt == nil || p.Path != "/login" {
+	if p.Status != CSSSent || p.SnapshotID != "s-1" || p.sha != "abc" || p.SentAt == nil || p.Path != "/login" || p.FailingSince != nil {
 		t.Fatalf("%+v", p)
 	}
 
@@ -172,7 +172,7 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 200, Zip: []byte("ZIP"), SHA256: "def"}}
 	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
 	pages, _ = s.cssthemaPages(ctx)
-	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "ingetrokken") {
+	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "ingetrokken") || pages[k9].FailingSince == nil {
 		t.Fatalf("%+v", pages[k9])
 	}
 
@@ -263,5 +263,27 @@ func TestTestCssthema(t *testing.T) {
 	}
 	if got := testCssthema(ctx, "http://127.0.0.1:1", "ct_goed"); got.OK || !strings.Contains(got.Detail, "niet bereikbaar") {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestCssthemaNotices(t *testing.T) {
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
+	ago := func(d time.Duration) *time.Time { t := now.Add(-d); return &t }
+	pages := map[cssKey]CssthemaPage{
+		{1, "start"}: {Domain: "a.jbogaert.be", Page: "start", Status: CSSError, FailingSince: ago(2 * time.Hour)},
+		{2, "start"}: {Domain: "b.jbogaert.be", Page: "start", Status: CSSSent},
+	}
+	if n := cssthemaNoticesFor(pages, now); n != nil {
+		t.Fatalf("te vroeg: %+v", n)
+	}
+	pages[cssKey{1, "start"}] = CssthemaPage{Domain: "a.jbogaert.be", Page: "start", Status: CSSError, FailingSince: ago(25 * time.Hour), Detail: "agent op n1: timeout"}
+	pages[cssKey{3, "login"}] = CssthemaPage{Domain: "c.jbogaert.be", Page: "login", Status: CSSError, FailingSince: ago(30 * time.Hour)}
+	n := cssthemaNoticesFor(pages, now)
+	if len(n) != 1 || n[0].Red || n[0].Count != 2 || n[0].Names[0] != "a.jbogaert.be" || n[0].Names[1] != "c.jbogaert.be (login)" {
+		t.Fatalf("%+v", n)
+	}
+	pages[cssKey{1, "start"}] = CssthemaPage{Domain: "a.jbogaert.be", Status: CSSError, FailingSince: ago(25 * time.Hour), Detail: "cssthema: http 401: de API-key is ongeldig"}
+	if n := cssthemaNoticesFor(pages, now); len(n) != 1 || !n[0].Red || n[0].ID != "publish-cssthema-refused" {
+		t.Fatalf("%+v", n)
 	}
 }

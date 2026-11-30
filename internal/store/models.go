@@ -1936,20 +1936,21 @@ type PublishCssthema struct {
 }
 
 type PublishCssthemaPage struct {
-	HostID     int32
-	Domain     string
-	NodeID     *uuid.UUID
-	Node       string
-	App        string
-	Version    string
-	Path       string
-	Status     string
-	Detail     string
-	SnapshotID string
-	Sha256     string
-	CheckedAt  *time.Time
-	SentAt     *time.Time
-	Page       string
+	HostID       int32
+	Domain       string
+	NodeID       *uuid.UUID
+	Node         string
+	App          string
+	Version      string
+	Path         string
+	Status       string
+	Detail       string
+	SnapshotID   string
+	Sha256       string
+	CheckedAt    *time.Time
+	SentAt       *time.Time
+	Page         string
+	FailingSince *time.Time
 }
 
 type PublishDisabled struct {

@@ -799,6 +799,8 @@ export type CssthemaPage = {
   snapshot_id?: string;
   checked_at?: string;
   sent_at?: string;
+  // Sinds wanneer de pagina een fout geeft (na een dag: Aandacht nodig).
+  failing_since?: string;
 };
 
 export type CssthemaView = {

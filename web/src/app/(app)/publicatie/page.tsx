@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { ActionModal } from "@/components/publish/ActionModal";
 import { AutoPublish } from "@/components/publish/AutoPublish";
@@ -14,6 +15,17 @@ import { useMe } from "@/lib/auth";
 import { fullName, usePublishOverview, type PublishHost, type PublishService } from "@/lib/publish";
 
 export default function PublishServicesPage() {
+  return (
+    <Suspense>
+      <PublishServices />
+    </Suspense>
+  );
+}
+
+// ?cssthema=1 opent meteen het venster met de pagina's naar cssthema (de
+// link uit Aandacht nodig).
+function PublishServices() {
+  const params = useSearchParams();
   const me = useMe();
   const admin = me.data?.user.role === "admin";
   const q = usePublishOverview();
@@ -24,7 +36,7 @@ export default function PublishServicesPage() {
   const [open, setOpen] = useState<PublishService | null>(null);
   const [edit, setEdit] = useState<PublishHost | null>(null);
   const [theme, setTheme] = useState(false);
-  const [cssthema, setCssthema] = useState(false);
+  const [cssthema, setCssthema] = useState(() => params.has("cssthema"));
 
   const rows = useMemo(() => {
     const f = filter.trim().toLowerCase();
