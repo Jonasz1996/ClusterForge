@@ -17462,13 +17462,25 @@ components:
       required: [key, kind, title, detail, href, lab]
       properties:
         key: { type: string }
-        kind: { type: string, enum: [cluster, guest] }
+        kind: { type: string, enum: [cluster, guest, mount] }
         title: { type: string }
         detail: { type: string }
         href: { type: string }
         lab: { type: boolean }
         since: { type: string, format: date-time }
         guest: { $ref: "#/components/schemas/ServiceDownGuest" }
+        mount: { $ref: "#/components/schemas/ServiceDownMount" }
+    ServiceDownMount:
+      type: object
+      description: Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+      required: [node_id, hostname, path, unit, container, waiting]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        path: { type: string }
+        unit: { type: string, description: De systemd-unit die de mount bedient; leeg als onbekend }
+        container: { type: string, description: De Docker-container die de mount bedient; leeg als onbekend }
+        waiting: { type: array, items: { type: string }, description: Processen die op de mount wachten }
     ServiceDownGuest:
       type: object
       required: [connection_id, connection, vmid, type, name, host]

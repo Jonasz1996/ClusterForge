@@ -207,6 +207,10 @@ type Facts struct {
 
 	// Seaweed beschrijft SeaweedFS op de node; nil zonder.
 	Seaweed *SeaweedFacts `json:"seaweed,omitempty"`
+	// Stuck zijn processen die vastzitten in de kernel (D-state) en
+	// FUSE-mounts die niet meer antwoorden (testronde 30/11, punt 10 en
+	// 11). Niet in Stable: het verandert vaak.
+	Stuck *StuckFacts `json:"stuck,omitempty"`
 
 	// Vanaf AppsSince.
 
@@ -743,6 +747,7 @@ func (f Facts) Stable() Facts {
 	}
 	out.AptUpdatedAt = time.Time{}
 	out.Seaweed = f.Seaweed.Stable()
+	out.Stuck = nil
 	out.Apps = StableApps(f.Apps)
 	return out
 }
@@ -938,4 +943,38 @@ type VerifyCheck struct {
 	Detail string `json:"detail"`
 	// Count is bij een database het aantal databases.
 	Count int `json:"count,omitempty"`
+}
+
+// StuckFacts is wat vastzit op een node.
+type StuckFacts struct {
+	At time.Time `json:"at"`
+	// Processes zijn processen die minstens twee rondes na elkaar in
+	// D-state stonden (hoogstens StuckMaxProcesses; More telt de rest).
+	Processes []StuckProcess `json:"processes,omitempty"`
+	More      int            `json:"more,omitempty"`
+	Mounts    []StuckMount   `json:"mounts,omitempty"`
+}
+
+// StuckMaxProcesses is hoeveel vastzittende processen de facts noemen.
+const StuckMaxProcesses = 50
+
+// StuckProcess is één proces in D-state.
+type StuckProcess struct {
+	PID   int    `json:"pid"`
+	Comm  string `json:"comm"`
+	WChan string `json:"wchan,omitempty"`
+	// Unit of Container is van wie het proces is (uit zijn cgroup).
+	Unit      string    `json:"unit,omitempty"`
+	Container string    `json:"container,omitempty"`
+	Since     time.Time `json:"since"`
+}
+
+// StuckMount is een FUSE-mount die niet binnen de tijd antwoordt.
+type StuckMount struct {
+	Path   string `json:"path"`
+	FSType string `json:"fstype"`
+	// Unit of Container draait de FUSE-daemon van de mount.
+	Unit      string    `json:"unit,omitempty"`
+	Container string    `json:"container,omitempty"`
+	Since     time.Time `json:"since"`
 }

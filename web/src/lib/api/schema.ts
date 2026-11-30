@@ -16751,7 +16751,7 @@ export interface components {
         ServiceDownItem: {
             key: string;
             /** @enum {string} */
-            kind: "cluster" | "guest";
+            kind: "cluster" | "guest" | "mount";
             title: string;
             detail: string;
             href: string;
@@ -16759,6 +16759,20 @@ export interface components {
             /** Format: date-time */
             since?: string;
             guest?: components["schemas"]["ServiceDownGuest"];
+            mount?: components["schemas"]["ServiceDownMount"];
+        };
+        /** @description Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10) */
+        ServiceDownMount: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            path: string;
+            /** @description De systemd-unit die de mount bedient; leeg als onbekend */
+            unit: string;
+            /** @description De Docker-container die de mount bedient; leeg als onbekend */
+            container: string;
+            /** @description Processen die op de mount wachten */
+            waiting: string[];
         };
         ServiceDownGuest: {
             /** Format: uuid */
