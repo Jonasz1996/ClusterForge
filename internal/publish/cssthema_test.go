@@ -516,3 +516,27 @@ func TestCssthemaLastRound(t *testing.T) {
 		t.Fatalf("%+v", v.LastRound)
 	}
 }
+
+func TestCssNext(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	npm := cssTarget{HostID: 2, Domain: "npm.jbogaert.be", Version: "2.12.3"}
+	grafana := cssTarget{HostID: 3, Domain: "grafana.jbogaert.be", Version: "11"}
+	st := CssthemaSettings{HostPaths: map[string][]string{"grafana.jbogaert.be": {"/login"}}}
+	hourAgo, twentyAgo := now.Add(-time.Hour), now.Add(-20*time.Minute)
+
+	// Een nieuwe pagina is meteen aan de beurt.
+	pages := map[cssKey]CssthemaPage{
+		{2, cssthemaStart}: {Status: CSSSent, CheckedAt: &hourAgo, Version: "2.12.3"},
+		{3, cssthemaStart}: {Status: CSSSent, CheckedAt: &hourAgo, Version: "11"},
+	}
+	n := cssNext([]cssTarget{npm, grafana}, nil, pages, st, now)
+	if n.Due != 1 || !slices.Equal(n.Sample, []string{"grafana.jbogaert.be · login"}) || n.At != nil {
+		t.Fatalf("%+v", n)
+	}
+	// Niets aan de beurt: de fout komt na 30 minuten terug, vóór de rest (6 u).
+	pages[cssKey{3, "login"}] = CssthemaPage{Status: CSSError, CheckedAt: &twentyAgo, Version: "11"}
+	n = cssNext([]cssTarget{npm, grafana}, nil, pages, st, now)
+	if n.Due != 0 || n.At == nil || !n.At.Equal(twentyAgo.Add(cssthemaRetry)) {
+		t.Fatalf("%+v", n)
+	}
+}

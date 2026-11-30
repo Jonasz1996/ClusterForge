@@ -143,6 +143,17 @@ type CssthemaView struct {
 	Round map[string]int `json:"round,omitempty"`
 	// LastRound is de laatste ronde die iets deed (ook de automatische).
 	LastRound *CssthemaRound `json:"last_round,omitempty"`
+	// Next is wat de volgende automatische ronde doet.
+	Next *CssthemaNext `json:"next,omitempty"`
+}
+
+// CssthemaNext: hoeveel pagina's nu aan de beurt zijn (hoogstens
+// cssthemaPerRound per ronde), een paar als voorbeeld, en anders wanneer
+// de eerste weer aan de beurt is.
+type CssthemaNext struct {
+	Due    int        `json:"due"`
+	Sample []string   `json:"sample"`
+	At     *time.Time `json:"at,omitempty"`
 }
 
 // CssthemaRound is één ronde: wanneer, hoe lang en de pagina's per stand.
@@ -484,10 +495,14 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	})
 	if ov, err := s.Overview(ctx); err == nil {
 		nodes, _ := s.nodes(ctx)
-		for _, t := range cssTargets(ov, nodes, st.Skip, st.SkipHosts, nil) {
+		targets := cssTargets(ov, nodes, st.Skip, st.SkipHosts, nil)
+		for _, t := range targets {
 			if _, ok := pages[cssKey{t.HostID, cssthemaStart}]; !ok {
 				v.Waiting++
 			}
+		}
+		if st.Enabled {
+			v.Next = cssNext(targets, s.nodeVersions(ctx), pages, st, s.Now())
 		}
 	}
 	return v, nil
@@ -698,6 +713,44 @@ func cssDueJobs(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, 
 		}
 	}
 	return due
+}
+
+// cssNext beschrijft de volgende ronde: de pagina's die cssDueJobs nu zou
+// kiezen, of anders wanneer de eerste weer aan de beurt is.
+func cssNext(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, pages map[cssKey]CssthemaPage,
+	st CssthemaSettings, now time.Time) *CssthemaNext {
+	due := cssDueJobs(targets, versions, pages, st, false, "", now)
+	n := &CssthemaNext{Due: len(due), Sample: []string{}}
+	for _, j := range due {
+		if len(n.Sample) == 5 {
+			break
+		}
+		name := j.t.Domain
+		if j.page != cssthemaStart {
+			name += " · " + j.page
+		}
+		n.Sample = append(n.Sample, name)
+	}
+	if len(due) > 0 {
+		return n
+	}
+	for _, t := range targets {
+		for _, pg := range hostPages(st, t.Domain) {
+			p, ok := pages[cssKey{t.HostID, pg[0]}]
+			if !ok || p.CheckedAt == nil {
+				continue
+			}
+			wait := cssthemaEvery
+			if p.Status == CSSError {
+				wait = cssthemaRetry
+			}
+			at := p.CheckedAt.Add(wait)
+			if n.At == nil || at.Before(*n.At) {
+				n.At = &at
+			}
+		}
+	}
+	return n
 }
 
 // SyncCssthema haalt de pagina's op die aan de beurt zijn (force: alle, of
