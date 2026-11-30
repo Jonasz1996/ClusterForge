@@ -8,7 +8,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { call } from "@/lib/replace";
 
 // Testronde 30/11, punt 15: SSD-slijtage per node. ClusterForge leest de
-// schijven van de Proxmox-hosts om de zes uur en bewaart per dag één meting;
+// schijven van de Proxmox-hosts (en via smartctl van de gewone nodes) om de zes uur en bewaart per dag één meting;
 // de trend zegt hoe snel een SSD slijt en wanneer hij op is. Vanaf 70% komt
 // er een melding (en opnieuw bij 80 en 90), bij een SMART-fout meteen.
 // Volgt internal/httpapi/diskwear.go.
@@ -67,12 +67,12 @@ export default function DiskWearPage() {
     <div className="space-y-6">
       <PageHeader
         title="Slijtage van schijven"
-        description={`Hoeveel van de levensduur van elke SSD op de Proxmox-hosts verbruikt is, volgens SMART, met de trend. Vanaf ${warn}% krijg je een melding; plan dan een vervanging.`}
+        description={`Hoeveel van de levensduur van elke SSD op de Proxmox-hosts en de gewone nodes verbruikt is, volgens SMART, met de trend. Vanaf ${warn}% krijg je een melding; plan dan een vervanging.`}
       />
       <Card>
         <QueryState q={q}>
           {items.length === 0 ? (
-            <Empty>Nog geen schijven gelezen. ClusterForge leest ze om de {q.data?.every_hours ?? 6} uur van elke Proxmox-host met een agent.</Empty>
+            <Empty>Nog geen schijven gelezen. ClusterForge leest ze om de {q.data?.every_hours ?? 6} uur van elke Proxmox-host met een agent, en met smartctl van elke gewone node (geen CT of VM) waar smartmontools op staat.</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
@@ -129,8 +129,9 @@ export default function DiskWearPage() {
           )}
           {items.length > 0 && (
             <p className="mt-3 text-xs text-slate-500">
-              Laatst gelezen {timeFmt.format(new Date(items.map((d) => d.read_at).sort().at(-1)!))}. De trend telt vanaf twee weken metingen. Alleen Proxmox-hosts met een
-              agent; schijven van PBS en TrueNAS staan op hun eigen pagina.
+              Laatst gelezen {timeFmt.format(new Date(items.map((d) => d.read_at).sort().at(-1)!))}. De trend telt vanaf twee weken metingen. Proxmox-hosts met een
+              agent, en gewone nodes waar smartmontools op staat (installeer dat zelf, bv. met apt install smartmontools); schijven
+              van PBS en TrueNAS staan op hun eigen pagina.
             </p>
           )}
         </QueryState>
