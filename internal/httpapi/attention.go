@@ -61,6 +61,10 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	// Een kopie: decorate en de sortering mogen de cache niet wijzigen.
 	items := slices.Clone(base)
 	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
+	// Backlog 17: wat iemand tijdelijk wegzette, valt weg.
+	if snoozed, err := s.snoozes(ctx); err == nil {
+		items = withoutSnoozed(items, snoozed)
+	}
 	if s.needs2FA(ctx, p) {
 		items = append(items, gen.AttentionItem{Id: "totp-off", Tone: amber, Title: "Tweestapsverificatie staat uit voor je account", Detail: "Nodig voor acties op prod", Href: "/instellingen#tweestap", Count: 1})
 	}

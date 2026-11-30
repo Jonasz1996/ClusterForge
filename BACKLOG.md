@@ -14,7 +14,6 @@ zijn de nieuwe lijst.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 17 | Wat moet ik doen: een regel tijdelijk wegzetten (1 dag of 1 week), met bevestiging en een reden; komt vanzelf terug en staat in het logboek | UX | H | Een bekend probleem (bv. een SSD die al besteld is) verdringt nu de rest. |
 | 18 | Meldingen per kanaal: kiezen welke regels naar welk kanaal gaan (gsm alleen kritiek, Discord alles) | feature | H | Nu krijgt elk kanaal alles; dat maakt de gsm luid of Discord leeg. |
 | 19 | Dagelijkse samenvatting om 8 u als melding: wat plat lag, mislukte taken, de top 5 van Wat moet ik doen | feature | M | Eén blik per dag in plaats van losse meldingen. |
 | 20 | Flaky test TestGitOpsApply (timeout in de volle suite) stabiel maken | tests | M | Faalde één keer bij de volle run op 30/11 en slaagde daarna; CI mag niet willekeurig rood worden. |
@@ -47,3 +46,4 @@ zijn de nieuwe lijst.
 | 14 | Einde-tot-einde-test van de alarmketen: Dienst plat → rode balk → ntfy (stille uren, geen herhaling, Werkt weer) en SMART-fout | #239 |
 | 15 | Tijdlijn per cluster: bestond al ("Wat is er veranderd"); nu met 24 u / 7 dagen en storingen en statuswissels ernaast | #240 |
 | 16 | Importsleutels (cfi_): vervaldatum, vernieuwen met bevestiging, waarschuwing bij verlopen; API-tokens (cfa_) hadden dat al | #241 |
+| 17 | Wat moet ik doen: regel 1 dag of 1 week wegzetten met reden; komt terug als er meer bij komt, na de tijd of met de hand | PR_NR |

@@ -18,6 +18,7 @@ var classes = map[string]Class{
 	"auth.login": ClassInfo, "auth.login_failed": ClassInfo, "auth.logout": ClassInfo, "auth.session_ended": ClassInfo,
 	"auth.password_changed": ClassInfo, "auth.totp_enabled": ClassInfo, "auth.totp_disabled": ClassInfo, "security.prod_2fa_changed": ClassInfo,
 	"auth.reauth_failed": ClassInfo, "auth.totp_setup_started": ClassInfo, "auth.rate_limited": ClassInfo, "auth.login_blocked": ClassInfo,
+	"attention.snoozed": ClassInfo, "attention.unsnoozed": ClassInfo,
 	"security.import_token_created": ClassInfo, "security.import_token_rotated": ClassInfo, "security.import_token_revoked": ClassInfo,
 	"security.oidc_changed": ClassInfo, "auth.reauth": ClassInfo, "user.oidc_linked": ClassInfo,
 	"user.created": ClassInfo, "user.disabled": ClassInfo, "user.enabled": ClassInfo, "user.role_changed": ClassInfo,
