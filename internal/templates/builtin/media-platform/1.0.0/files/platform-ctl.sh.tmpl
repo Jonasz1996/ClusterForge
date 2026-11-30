@@ -30,7 +30,8 @@
 #   platform-ctl.sh backup-pauze [max-wachten-s] | backup-hervat
 #                                    de mount los voor een back-up van deze CT (vzdump-hook
 #                                    op de Proxmox-host) en daarna terug
-#   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data
+#   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data, en
+#                                    met mediabeheer de config ervan op deze node
 #                                    (arr/ van uid 10001)
 #   platform-ctl.sh mount-debug aan|uit
 #                                    weed mount met pprof (alleen via 127.0.0.1) om
@@ -78,6 +79,13 @@ VERFRIS=/run/cf-platform-verfris
 VERFRIS_MB=1536
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
+# Waakhond van de mount (storing 29-11): antwoordt weed mount HANG_WACHT s
+# niet (een lookup op de mount blijft hangen), dan doodt check hem. Pas dan
+# geeft de kernel de wachtende processen (D-state) een fout, en start
+# systemd hem opnieuw. Hoogstens eens per 10 min.
+HANGT=/run/cf-platform-mount.hangt
+HANG_KILL=/run/cf-platform-mount.gedood
+HANG_WACHT=60
 ENV=/etc/clusterforge/platform.env
 VIP='{{ .params.vip }}'
 CLUSTER='{{ .cluster.slug }}'
@@ -93,6 +101,13 @@ analyse_on() { [ "$(env_get ANALYSE)" = aan ] && [ -f "$SRC/compose.analyse.yaml
 # Mediabeheer (fase 11): qBittorrent en Prowlarr, met ARR=aan en een versie
 # die compose.arr.yaml heeft. De downloads staan op deze node zelf.
 ARR_TORRENTS=/var/lib/cf-platform/torrents
+# De config van qBittorrent, Prowlarr en Lidarr (hun SQLite-databases en
+# fastresume) en de hoofdmap van Lidarr staan ook op deze node (storing
+# 29-11: hun schrijven op de FUSE-mount liet hem vastlopen). De app ziet ze
+# als /data/arr en /data/import/lidarr. De sync platform-arr zet de config
+# elke 15 min op de andere nodes, voor een failover.
+ARR_LOCAL=/var/lib/cf-platform/arr
+LIDARR_MUZIEK=/var/lib/cf-platform/lidarr-muziek
 # arr_start mag starten zolang ARR_MAG er is (up zet het, down haalt het weg);
 # het starten zelf en het stoppen in down wachten op elkaar via ARR_LOCK.
 ARR_MAG=/run/cf-platform-arr.mag
@@ -173,6 +188,30 @@ has_vip() { ip -o addr show | grep -q " $VIP/"; }
 # blokkeert een stat of test daar voor altijd (en keepalived met hem).
 fuse() { timeout -k 2 5 "$@"; }
 gemount() { fuse mountpoint -q "$DATA"; }
+# mount_probe: 0 de mount antwoordt, 1 niet gemount, 124 of meer: hij hangt.
+# Naast mountpoint (de kernel kan de map uit zijn cache beantwoorden) een
+# lookup van een naam die niet bestaat: die gaat altijd naar weed mount.
+mount_probe() {
+  fuse mountpoint -q "$DATA"
+  rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  fuse stat -- "$DATA/.cf-check-$(date +%s%N)" >/dev/null 2>&1
+  rc=$?
+  [ "$rc" -ge 124 ] && return "$rc"
+  return 0
+}
+# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount doden.
+mount_hangt() {
+  nu=$(date +%s)
+  sinds=$(cat "$HANGT" 2>/dev/null)
+  case "$sinds" in '' | *[!0-9]*) echo "$nu" >"$HANGT"; return 0 ;; esac
+  [ $((nu - sinds)) -ge "$HANG_WACHT" ] || return 0
+  [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+  : >"$HANG_KILL"
+  echo "weed mount antwoordt al $((nu - sinds)) s niet: weed mount doden (systemd start hem opnieuw)" >&2
+  systemctl kill -s KILL cf-platform-mount
+  rm -f "$HANGT"
+}
 # Is de overstap gedaan? De lokale markering, of de gedeelde (dan meteen ook
 # lokaal).
 overgestapt() {
@@ -843,7 +882,47 @@ arr_dirs() {
   [ -L "$ARR_TORRENTS" ] && fail "$ARR_TORRENTS is een symlink"
   mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS" && chmod 0750 "$ARR_TORRENTS" || return 1
   # Het mountpunt in de importmap, van het platform (uid 10001), niet van root.
-  [ -d "$DATA/import/torrents" ] || as_app mkdir -p "$DATA/import/torrents"
+  fuse test -d "$DATA/import/torrents" || fuse setpriv --reuid=10001 --regid=10001 --clear-groups mkdir -p "$DATA/import/torrents" || return 1
+  for d in "$ARR_LOCAL" "$LIDARR_MUZIEK"; do
+    [ -L "$d" ] && fail "$d is een symlink"
+    mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  done
+  for svc in qbittorrent prowlarr lidarr; do
+    arr_lokaal "$svc" || return 1
+  done
+  return 0
+}
+# arr_lokaal <dienst>: de config van een dienst op deze node. De eerste keer
+# (de lokale map is leeg) komt hij van de oude plek op SeaweedFS, zonder de
+# covers en logs. Lukt dat niet, dan start mediabeheer niet (arr_start), en
+# blijft de oude config op SeaweedFS staan.
+arr_lokaal() {
+  d=$ARR_LOCAL/$1
+  [ -L "$d" ] && fail "$d is een symlink"
+  if [ -d "$d" ] && [ -n "$(ls -A "$d" 2>/dev/null)" ]; then return 0; fi
+  mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  if fuse test -d "$DATA/arr/$1" && [ -n "$(fuse ls -A "$DATA/arr/$1" 2>/dev/null)" ]; then
+    say "Mediabeheer: de config van $1 van SeaweedFS naar $d"
+    if timeout 900 rsync -a --exclude=MediaCover/ --exclude=logs/ --exclude='*.pid' --exclude=lockfile "$DATA/arr/$1/" "$d/"; then
+      date -u +%Y-%m-%dT%H:%M:%SZ >"$d/.cf-van-seaweedfs"
+      rm -f "$ARR_LOCAL/.overzetten-mislukt"
+    else
+      echo "Mediabeheer: de config van $1 overzetten lukte niet; qBittorrent, Prowlarr en Lidarr starten niet (de oude staat nog op $DATA/arr/$1)" >&2
+      find "$d" -mindepth 1 -delete 2>/dev/null
+      : >"$ARR_LOCAL/.overzetten-mislukt"
+    fi
+  fi
+  return 0
+}
+# arr-klaar: voorbereiding van de sync platform-arr. Alleen de node met het
+# VIP stuurt, met mediabeheer aan en het platform draaiend.
+arr_klaar() {
+  has_vip || stuurt_niet "deze node heeft het VIP van het platform ($VIP) niet; alleen die node stuurt de config van mediabeheer"
+  arr_on || stuurt_niet "mediabeheer staat uit"
+  systemctl is-active --quiet cf-platform || stuurt_niet "het platform draait hier niet (cf-platform)"
+  [ -d "$ARR_LOCAL" ] && [ ! -L "$ARR_LOCAL" ] || stuurt_niet "nog geen config van mediabeheer op deze node"
+  [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && stuurt_niet "het overzetten van de config van SeaweedFS lukte niet; eerst dat"
+  return 0
 }
 # Zodra de app antwoordt: arr-koppel zet de gebruiker van qBittorrent en de
 # sleutel van Prowlarr in hun config en in de app (vóór hun eerste start),
@@ -866,6 +945,10 @@ arr_start() {
     sleep 5
   done
   arr_mag || { echo "$ARR_STOPT; qBittorrent en Prowlarr starten niet" >&2; return 1; }
+  if [ -f "$ARR_LOCAL/.overzetten-mislukt" ]; then
+    echo "Mediabeheer: de config staat nog niet op deze node (overzetten mislukte); qBittorrent en Prowlarr starten niet" >&2
+    return 1
+  fi
   compose exec -T platform python -m app.cli arr-koppel </dev/null ||
     { echo "Mediabeheer: koppelen lukte niet (app.cli arr-koppel); qBittorrent en Prowlarr starten niet" >&2; return 1; }
   (
@@ -1174,7 +1257,13 @@ case "${1:-}" in
     systemctl is-active --quiet cf-platform-mount || exit 1
     # Een back-up van deze CT: het VIP afgeven, de mount gaat zo los.
     gepauzeerd && exit 1
-    gemount || exit 1
+    mount_probe
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      [ "$rc" -ge 124 ] && mount_hangt
+      exit 1
+    fi
+    rm -f "$HANGT"
     # Gebruikt weed mount te veel geheugen: netjes herstarten (verfris).
     verfris_nodig && exit 0
     overgestapt || exit 0
@@ -1228,13 +1317,17 @@ case "${1:-}" in
   replicatie) shift; replicatie "$@" ;;
   mapregels) shift; mapregels "$@" ;;
   sleutels-klaar) sleutels_klaar ;;
+  arr-klaar) arr_klaar ;;
   mount) mount_start ;;
   geheugen) geheugen ;;
   verfris) verfris ;;
   mount-debug) shift; mount_debug "$@" ;;
   backup-pauze) shift; backup_pauze "$@" ;;
   backup-hervat) backup_hervat ;;
-  mappen) mappen ;;
+  mappen)
+    mappen || exit 1
+    if arr_on; then arr_dirs || exit 1; fi
+    ;;
   compose) shift; compose "$@" ;;
   overstap)
     shift
