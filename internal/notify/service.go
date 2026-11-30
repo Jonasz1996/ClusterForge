@@ -98,6 +98,15 @@ type Daily struct {
 	// Attention: de eerste regels van Wat moet ik doen, en hoeveel er zijn.
 	Attention      []string
 	AttentionTotal int
+	// Oldest (backlog 49): de regels die het langst onafgebroken openstaan,
+	// al minstens een dag, oudste eerst.
+	Oldest []DailyOld
+}
+
+// DailyOld is een regel van Wat moet ik doen met sinds wanneer ze er staat.
+type DailyOld struct {
+	Title string
+	Since time.Time
 }
 
 // Weekly is de samenvatting van het weekrapport (backlog 26).
@@ -1117,6 +1126,12 @@ func dailyText(d Daily, link string, at time.Time) Message {
 	} else {
 		lines = append(lines, "Wat moet ik doen: niets.")
 	}
+	if len(d.Oldest) > 0 {
+		lines = append(lines, "Staat het langst open:")
+		for _, o := range d.Oldest {
+			lines = append(lines, "- "+o.Title+" (sinds "+daysAgo(at.Sub(o.Since))+")")
+		}
+	}
 	if len(d.Down) == 0 && d.WentDown == 0 && d.FailedJobs == 0 && d.AttentionTotal == 0 {
 		m.Title = "Dagoverzicht ClusterForge: alles in orde"
 	}
@@ -1125,6 +1140,11 @@ func dailyText(d Daily, link string, at time.Time) Message {
 		m.Link = link + "/"
 	}
 	return m
+}
+
+// daysAgo zegt een duur van minstens een dag in hele dagen.
+func daysAgo(d time.Duration) string {
+	return plural(max(1, int(d.Hours()/24)), "dag", "dagen")
 }
 
 func plural(n int, one, many string) string {

@@ -513,3 +513,18 @@ func TestCombineDown(t *testing.T) {
 		t.Fatal("tekst")
 	}
 }
+
+// Backlog 49: de langst openstaande regels in het dagoverzicht.
+func TestDailyTextOldest(t *testing.T) {
+	at := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
+	m := dailyText(Daily{AttentionTotal: 2, Attention: []string{"x", "y"},
+		Oldest: []DailyOld{{Title: "Back-up van web mislukt", Since: at.Add(-75 * time.Hour)}, {Title: "Schijf vol", Since: at.Add(-25 * time.Hour)}}}, "", at)
+	for _, want := range []string{"Staat het langst open:", "- Back-up van web mislukt (sinds 3 dagen)", "- Schijf vol (sinds 1 dag)"} {
+		if !strings.Contains(m.Body, want) {
+			t.Fatalf("mist %q:\n%s", want, m.Body)
+		}
+	}
+	if strings.Contains(dailyText(Daily{}, "", at).Body, "langst") {
+		t.Fatal("zonder oude regels geen kopje")
+	}
+}
