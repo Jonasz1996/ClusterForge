@@ -134,6 +134,23 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		m.line("clusterforge_nodes", map[string]string{"status": k[0], "lifecycle": k[1]}, float64(ns[k]))
 	}
 
+	// Backlog 72: per node, zodat een scraper per node kan alarmeren. Een
+	// node zonder bekende status (geen agent) en een uit dienst genomen node
+	// tellen niet: daar is niets te meten.
+	m.help("clusterforge_node_up", "gauge", "1 als de node werkt (gezond of verminderd), 0 als hij plat ligt.")
+	for _, row := range nodeRows {
+		n := toAPINode(nodeRow(row))
+		if n.Status == gen.StatusUnknown || n.Lifecycle == gen.NodeLifecycleDecommissioned {
+			continue
+		}
+		cluster := ""
+		if row.ClusterSlug != nil {
+			cluster = *row.ClusterSlug
+		}
+		m.line("clusterforge_node_up", map[string]string{"node": n.Hostname, "cluster": cluster, "lifecycle": string(n.Lifecycle), "status": string(n.Status)},
+			boolGauge(n.Status != gen.StatusDown))
+	}
+
 	m.help("clusterforge_attention_items", "gauge", "Lijnen in Wat moet ik doen per kleur (zonder wat weggezet is).")
 	at := map[string]int{string(gen.AttentionItemToneRed): 0, string(gen.AttentionItemToneAmber): 0}
 	for _, it := range items {

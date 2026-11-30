@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 72 | /metrics: status per node (clusterforge_node_up{node}) | feature | M | Per node alarmeren in VictoriaMetrics |
 | 73 | Weekrapport: hoeveel regels weggezet en hoeveel herinneringen | feature | L | Zien of er dingen blijven liggen |
 | 74 | Logboek: een regel als een API-token geremd wordt (hoogstens één per uur) | security | L | Een dashboard dat op hol slaat, terugvinden |
 | 75 | Logboek: hashketen zodat achteraf wijzigen opvalt | security | M | Het logboek is bewijs; nu ziet niemand een aangepaste rij |
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 69 | Rem per cfi_-sleutel (30 meteen, daarna 1/s) | #299 |
 | 70 | /health zegt of VictoriaMetrics antwoordt (degraded, blijft 200) | #300 |
 | 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | #301 |
+| 72 | clusterforge_node_up{node,cluster,lifecycle,status} | PR_NR |
