@@ -201,6 +201,11 @@ function TokenList({ items }: { items: ApiToken[] }) {
                 </td>
                 <td className="py-2 pr-3">
                   {t.scopes.length ? t.scopes.join(", ") : "dashboard"}
+                  {t.rate === "high" && (
+                    <span className="ml-2">
+                      <Badge tone="slate">ruime rem</Badge>
+                    </span>
+                  )}
                 </td>
                 <td className="py-2 pr-3">
                   {expired ? (
@@ -337,6 +342,7 @@ function CreateToken({
   const [name, setName] = useState("homepage");
   const [picked, setPicked] = useState<string[]>(pending?.picked ?? []);
   const [ttl, setTtl] = useState("0");
+  const [rate, setRate] = useState<"normal" | "high">("normal");
   // Backlog 45: waarvoor het token dient. Leeg = alle lees-routes behalve
   // pentest en metrics, die een eigen scope vragen.
   const [scope, setScope] = useState<"" | "dashboard" | "pentest" | "metrics">(
@@ -353,6 +359,7 @@ function CreateToken({
         name,
         cluster_ids: scope === "metrics" ? [] : picked,
         ttl_days: Number(ttl),
+        rate,
         scopes: scope ? [scope] : [],
       });
       setToken(res.token);
@@ -489,6 +496,18 @@ function CreateToken({
           <option value="30">30 dagen</option>
           <option value="90">90 dagen</option>
           <option value="365">1 jaar</option>
+        </Select>
+      </Field>
+      <Field label="Rem" htmlFor="api-token-rate">
+        <Select
+          id="api-token-rate"
+          value={rate}
+          onChange={(e) => setRate(e.target.value as "normal" | "high")}
+        >
+          <option value="normal">Normaal (60 meteen, 2 per seconde)</option>
+          <option value="high">
+            Ruim (300 meteen, 10 per seconde), voor een scraper met veel doelen
+          </option>
         </Select>
       </Field>
       <div className="flex gap-2">

@@ -69,7 +69,7 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		items = append(items, toAPIToken(store.ApiToken{
 			ID: t.ID, Name: t.Name, Prefix: t.Prefix, ClusterIds: t.ClusterIds, ExpiresAt: t.ExpiresAt,
 			CreatedAt: t.CreatedAt, CreatedBy: t.CreatedBy, LastUsedAt: t.LastUsedAt, LastUsedIp: t.LastUsedIp,
-			Scopes: t.Scopes,
+			Scopes: t.Scopes, Rate: t.Rate,
 		}, t.CreatedByName, names))
 		// Backlog 58: hoe vaak dit token de voorbije 24 uur geremd werd.
 		n := s.tokenLimited.count(t.ID, time.Now())
@@ -130,6 +130,15 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 		e := time.Now().Add(time.Duration(ttl) * 24 * time.Hour)
 		expires = &e
 	}
+	// Backlog 88: de rem van het token.
+	rate := "normal"
+	if req.Rate != nil {
+		if !req.Rate.Valid() {
+			writeError(w, http.StatusBadRequest, "validation", "rem moet normal of high zijn")
+			return
+		}
+		rate = string(*req.Rate)
+	}
 	token, err := newAPIToken()
 	if err != nil {
 		s.internalError(w, r, err)
@@ -141,7 +150,7 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 		var err error
 		t, err = q.CreateAPIToken(r.Context(), store.CreateAPITokenParams{
 			Name: name, TokenHash: hashAPIToken(token), Prefix: token[:len(apiTokenPrefix)+6],
-			ClusterIds: clusterIDs, Scopes: scopes, ExpiresAt: expires, CreatedBy: &p.User.ID,
+			ClusterIds: clusterIDs, Scopes: scopes, ExpiresAt: expires, CreatedBy: &p.User.ID, Rate: rate,
 		})
 		if err != nil {
 			return err
@@ -219,6 +228,10 @@ func toAPIToken(t store.ApiToken, by string, names map[uuid.UUID]string) gen.Api
 		Scopes:    scopes,
 		ExpiresAt: nullableOf(t.ExpiresAt), CreatedAt: t.CreatedAt, CreatedBy: by,
 		LastUsedAt: nullableOf(t.LastUsedAt), LastUsedIp: t.LastUsedIp,
+	}
+	if t.Rate != "" {
+		rate := gen.ApiTokenRate(t.Rate)
+		out.Rate = &rate
 	}
 	for _, id := range t.ClusterIds {
 		if n, ok := names[id]; ok {
@@ -298,7 +311,11 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 			s.internalError(w, r, fmt.Errorf("API-token controleren: %w", err))
 			return
 		}
-		if !s.tokenLimiter.allow(t.ID.String()) {
+		limiter := s.tokenLimiter
+		if t.Rate == "high" && s.tokenLimiterHigh != nil {
+			limiter = s.tokenLimiterHigh
+		}
+		if !limiter.allow(t.ID.String()) {
 			if s.tokenLimited.add(t.ID, time.Now()) {
 				// Backlog 74: hoogstens één keer per uur per token in het logboek.
 				_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "api_token", SubjectID: t.ID.String(),

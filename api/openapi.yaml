@@ -9576,6 +9576,7 @@ components:
         created_by: { type: string }
         last_used_at: { type: string, format: date-time, nullable: true }
         last_used_ip: { type: string }
+        rate: { type: string, enum: [normal, high], description: "Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde" }
         limited_24h: { type: integer, description: "Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server" }
     ApiTokenInput:
       type: object
@@ -9600,6 +9601,7 @@ components:
           minimum: 0
           maximum: 3650
           description: 0 of weg = verloopt nooit
+        rate: { type: string, enum: [normal, high], description: "Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde" }
     NewApiToken:
       type: object
       required: [token, item]
