@@ -15,7 +15,7 @@ func TestRemindIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := e.api.remindIDs(ctx, []string{"oud", "nieuw", "weg"}, 4*time.Hour, false)
-	if err != nil || len(got) != 1 || !got["oud"] {
+	if err != nil || len(got) != 1 || got["oud"].IsZero() {
 		t.Fatalf("eerste ronde: %v %v", got, err)
 	}
 	if got, _ := e.api.remindIDs(ctx, []string{"oud", "nieuw"}, 4*time.Hour, true); len(got) != 0 {
@@ -31,7 +31,7 @@ func TestRemindIDs(t *testing.T) {
 	if got, _ := e.api.remindIDs(ctx, []string{"oud"}, 4*time.Hour, false); len(got) != 0 {
 		t.Fatalf("zonder herhalen: %v", got)
 	}
-	if got, _ := e.api.remindIDs(ctx, []string{"oud"}, 4*time.Hour, true); !got["oud"] {
+	if got, _ := e.api.remindIDs(ctx, []string{"oud"}, 4*time.Hour, true); got["oud"].IsZero() {
 		t.Fatalf("met herhalen: %v", got)
 	}
 	if got, _ := e.api.remindIDs(ctx, []string{"oud"}, 4*time.Hour, true); len(got) != 0 {
