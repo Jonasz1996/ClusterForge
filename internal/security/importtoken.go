@@ -30,6 +30,43 @@ type ImportToken struct {
 	LastUsedAt *time.Time `json:"last_used_at"`
 	LastUsedIP string     `json:"last_used_ip"`
 	Imports    int        `json:"imports"`
+	// ExpiresAt: daarna werkt de sleutel niet meer; nil = verloopt niet
+	// (backlog 16).
+	ExpiresAt *time.Time `json:"expires_at"`
+	// RotatedAt: wanneer het geheim voor het laatst vernieuwd werd.
+	RotatedAt *time.Time `json:"rotated_at"`
+	Expired   bool       `json:"expired"`
+}
+
+// MaxImportTokenDays is de langste geldigheid die je kunt kiezen.
+const MaxImportTokenDays = 730
+
+const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at`
+
+func scanImportToken(row pgx.Row, now time.Time) (ImportToken, error) {
+	var t ImportToken
+	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt)
+	t.Expired = t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
+	return t, err
+}
+
+func newImportSecret() (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return ImportTokenPrefix + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)), nil
+}
+
+func expiry(days int) (*time.Time, error) {
+	if days < 0 || days > MaxImportTokenDays {
+		return nil, &FieldError{"Geldigheid: 0 (verloopt niet) tot 730 dagen."}
+	}
+	if days == 0 {
+		return nil, nil
+	}
+	t := time.Now().Add(time.Duration(days) * 24 * time.Hour)
+	return &t, nil
 }
 
 func hashImportToken(t string) []byte {
@@ -39,15 +76,16 @@ func hashImportToken(t string) []byte {
 
 // ImportTokens geeft de sleutels.
 func (s *Service) ImportTokens(ctx context.Context) ([]ImportToken, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, name, created_at, last_used_at, last_used_ip, imports FROM security_import_tokens ORDER BY created_at`)
+	rows, err := s.pool.Query(ctx, `SELECT `+importCols+` FROM security_import_tokens ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []ImportToken{}
+	now := time.Now()
 	for rows.Next() {
-		var t ImportToken
-		if err := rows.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports); err != nil {
+		t, err := scanImportToken(rows, now)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -56,7 +94,8 @@ func (s *Service) ImportTokens(ctx context.Context) ([]ImportToken, error) {
 }
 
 // CreateImportToken maakt een sleutel; het geheim komt maar één keer terug.
-func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, userID *uuid.UUID, name string) (ImportToken, string, error) {
+// days is de geldigheid; 0 = verloopt niet.
+func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, userID *uuid.UUID, name string, days int) (ImportToken, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = "pentest"
@@ -64,18 +103,44 @@ func (s *Service) CreateImportToken(ctx context.Context, actor events.Actor, use
 	if len(name) > 60 {
 		return ImportToken{}, "", &FieldError{"De naam is te lang (hoogstens 60 tekens)."}
 	}
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
+	exp, err := expiry(days)
+	if err != nil {
 		return ImportToken{}, "", err
 	}
-	secret := ImportTokenPrefix + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b))
-	var t ImportToken
-	if err := s.pool.QueryRow(ctx, `INSERT INTO security_import_tokens (name, token_hash, created_by) VALUES ($1, $2, $3)
-		RETURNING id, name, created_at, last_used_at, last_used_ip, imports`, name, hashImportToken(secret), userID).
-		Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports); err != nil {
+	secret, err := newImportSecret()
+	if err != nil {
 		return ImportToken{}, "", err
 	}
-	s.event(ctx, actor, "security_import_token", t.ID.String(), nil, "security.import_token_created", map[string]any{"name": name})
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `INSERT INTO security_import_tokens (name, token_hash, created_by, expires_at) VALUES ($1, $2, $3, $4)
+		RETURNING `+importCols, name, hashImportToken(secret), userID, exp), time.Now())
+	if err != nil {
+		return ImportToken{}, "", err
+	}
+	s.event(ctx, actor, "security_import_token", t.ID.String(), nil, "security.import_token_created", map[string]any{"name": name, "days": days})
+	return t, secret, nil
+}
+
+// RotateImportToken geeft een sleutel een nieuw geheim (backlog 16): het
+// oude werkt meteen niet meer. days zet een nieuwe geldigheid vanaf nu
+// (0 = verloopt niet).
+func (s *Service) RotateImportToken(ctx context.Context, actor events.Actor, id uuid.UUID, days int) (ImportToken, string, error) {
+	exp, err := expiry(days)
+	if err != nil {
+		return ImportToken{}, "", err
+	}
+	secret, err := newImportSecret()
+	if err != nil {
+		return ImportToken{}, "", err
+	}
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET token_hash = $2, expires_at = $3, rotated_at = now()
+		WHERE id = $1 RETURNING `+importCols, id, hashImportToken(secret), exp), time.Now())
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ImportToken{}, "", ErrNotFound
+	}
+	if err != nil {
+		return ImportToken{}, "", err
+	}
+	s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_rotated", map[string]any{"name": t.Name, "days": days})
 	return t, secret, nil
 }
 
@@ -99,10 +164,9 @@ func (s *Service) CheckImportToken(ctx context.Context, secret, ip string, count
 	if !strings.HasPrefix(secret, ImportTokenPrefix) {
 		return ImportToken{}, false, nil
 	}
-	var t ImportToken
-	err := s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET last_used_at = now(), last_used_ip = $2, imports = imports + CASE WHEN $3 THEN 1 ELSE 0 END
-		WHERE token_hash = $1 RETURNING id, name, created_at, last_used_at, last_used_ip, imports`, hashImportToken(secret), ip, count).
-		Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports)
+	// Een verlopen sleutel werkt niet en telt niet als gebruikt.
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET last_used_at = now(), last_used_ip = $2, imports = imports + CASE WHEN $3 THEN 1 ELSE 0 END
+		WHERE token_hash = $1 AND (expires_at IS NULL OR expires_at > now()) RETURNING `+importCols, hashImportToken(secret), ip, count), time.Now())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ImportToken{}, false, nil
 	}

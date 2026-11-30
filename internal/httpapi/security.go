@@ -576,16 +576,45 @@ func (s *Server) CreateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 	}
 	var in struct {
 		Name string `json:"name"`
+		// Days: geldigheid in dagen, 0 of weg = verloopt niet (backlog 16).
+		Days int `json:"days"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name)
+	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name, in.Days)
 	if err != nil {
 		s.securityError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
+}
+
+// rotateImportToken (backlog 16): een nieuw geheim voor een bestaande
+// sleutel; het oude werkt meteen niet meer. Buiten de OpenAPI, zoals
+// /runbook-steps; de webinterface bevestigt eerst.
+func (s *Server) rotateImportToken(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "tokenId"))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "not_found", "onbekende importsleutel")
+		return
+	}
+	var in struct {
+		Days int `json:"days"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	t, secret, err := s.security.RotateImportToken(r.Context(), events.User(p.User.ID), id, in.Days)
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
 }
 
 func (s *Server) RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {

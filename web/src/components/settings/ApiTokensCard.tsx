@@ -1,6 +1,7 @@
 "use client";
 
 import { askConfirm } from "@/components/Confirm";
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ago } from "@/components/inventory/bits";
 import { CopyBlock } from "@/components/inventory/InstallAgent";
@@ -43,6 +44,13 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
           incidenten, updates, CrowdSec en de firewall. Met een API-token, alleen lezen, als{" "}
           <code className="font-mono text-xs">Authorization: Bearer cfa_…</code>. De velden zijn plat, zodat de customapi-tegel
           van homepage ze rechtstreeks toont.
+        </p>
+        <p className="text-slate-600 dark:text-slate-400">
+          Importsleutels (<code className="font-mono text-xs">cfi_…</code>) voor het pentestsysteem beheer je bij{" "}
+          <Link href="/kwetsbaarheden/scans" className="text-brand-600 hover:underline dark:text-brand-500">
+            Kwetsbaarheden → Scans
+          </Link>
+          , onder Automatisch importeren: met een vervaldatum, vernieuwen en intrekken.
         </p>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[14rem_1fr]">
           <dt className="text-slate-500">Eén cluster</dt>
