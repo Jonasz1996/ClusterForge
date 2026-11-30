@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | #271 |
 | 44 | Controles van Wat moet ik doen parallel | #272 |
 | 45 | Metrics in Prometheus-formaat met token | #273 |
-| 46 | Rate limit per API-token | PR_NR |
+| 46 | Rate limit per API-token | #274 |
