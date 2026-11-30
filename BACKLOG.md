@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
 | 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | #295 |
 | 66 | openapi.yaml op /api/openapi.yaml, link in de API-gids | #296 |
-| 67 | Histogram per API-route in /metrics | PR_NR |
+| 67 | Histogram per API-route in /metrics | #297 |
