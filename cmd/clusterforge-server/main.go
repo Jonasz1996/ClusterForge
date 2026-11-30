@@ -86,7 +86,6 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
-	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 	"github.com/Jonasz1996/clusterforge/internal/stacks"
 	"github.com/Jonasz1996/clusterforge/internal/status"
@@ -338,17 +337,7 @@ func serve() error {
 	}
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
-	ntf.Down = func(ctx context.Context) ([]notify.DownAlert, error) {
-		items, err := servicedown.List(ctx, store.New(pool), time.Now())
-		if err != nil {
-			return nil, err
-		}
-		out := make([]notify.DownAlert, 0, len(items))
-		for _, it := range items {
-			out = append(out, notify.DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
-		}
-		return out, nil
-	}
+	ntf.Down = notify.ServiceDown(store.New(pool), time.Now)
 	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
 	ntf.Due = pvh.GameModeReminders
 	upd.Snaps = pvehost.UpdateSnapshots{S: pvh}
