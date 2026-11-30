@@ -21,7 +21,7 @@ import (
 
 // ImportScripts zijn NSE-scripts die bij een ingelezen rapport ook gelezen
 // worden: ze tonen iets wat de dienst zelf vertelt.
-var ImportScripts = []string{"http-git", "smb2-security-mode", "smb-security-mode", "snmp-info", "snmp-sysdescr", "nfs-showmount", "rpcinfo"}
+var ImportScripts = []string{"http-git", "http-title", "smb2-security-mode", "smb-security-mode", "snmp-info", "snmp-sysdescr", "nfs-showmount", "rpcinfo"}
 
 // MaxImportBytes is de grootte van alle bestanden samen.
 const MaxImportBytes = 64 << 20
