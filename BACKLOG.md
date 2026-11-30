@@ -63,4 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |
 | 34 | CPU per Proxmox-host: piekbelasting per dag en vCPU's tegenover cores | #261 |
 | 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | #262 |
-| 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | PR_NR |
+| 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | #263 |
