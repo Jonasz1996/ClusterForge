@@ -11754,6 +11754,11 @@ export interface components {
             /** @description Wat kun je doen, in gewone taal (fase 41) */
             help?: string;
             /**
+             * Format: date-time
+             * @description Sinds wanneer de regel er onafgebroken staat (backlog 36)
+             */
+            since?: string;
+            /**
              * @description Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat
              * @enum {string}
              */

@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 36 | Wat moet ik doen: per regel sinds wanneer ze openstaat | UX | M | Wat al dagen openstaat, verdient een andere aanpak dan wat net binnenkwam. |
 | 37 | Meldingen: knop "Nu sturen" voor het dagoverzicht en de weekmelding (met bevestiging), om te zien hoe ze eruitzien | UX | L | Nu zie je ze pas de volgende ochtend of maandag. |
 | 38 | Ongebruikte API-tokens en importsleutels (90 dagen niet gebruikt) in Wat moet ik doen, met intrekken | security | L | Een vergeten sleutel is een open deur. |
 | 39 | Draaiboek: hoofdstukken Authentik-outpost dood, syslog loopt achter en HAProxy-backend down | docs | L | Bij elke nieuwe melding hoort wat je dan doet. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |
 | 34 | CPU per Proxmox-host: piekbelasting per dag en vCPU's tegenover cores | #261 |
 | 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | #262 |
+| 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | PR_NR |

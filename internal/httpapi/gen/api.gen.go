@@ -5395,8 +5395,11 @@ type AttentionItem struct {
 
 	// Impact Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat
 	Impact *AttentionItemImpact `json:"impact,omitempty"`
-	Title  string               `json:"title"`
-	Tone   AttentionItemTone    `json:"tone"`
+
+	// Since Sinds wanneer de regel er onafgebroken staat (backlog 36)
+	Since *time.Time        `json:"since,omitempty"`
+	Title string            `json:"title"`
+	Tone  AttentionItemTone `json:"tone"`
 }
 
 // AttentionItemImpact Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat

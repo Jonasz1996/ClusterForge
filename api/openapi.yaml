@@ -12374,6 +12374,7 @@ components:
         href: { type: string, description: Pagina waar je het oplost }
         count: { type: integer }
         help: { type: string, description: "Wat kun je doen, in gewone taal (fase 41)" }
+        since: { type: string, format: date-time, description: "Sinds wanneer de regel er onafgebroken staat (backlog 36)" }
         impact:
           type: string
           enum: [service_ok, service_down]

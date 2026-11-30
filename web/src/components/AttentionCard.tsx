@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select, cx } from "@/componen
 import { useAttention, useAttentionSnoozes, useSnoozeAttention, useUnsnoozeAttention, type AttentionItem } from "@/lib/attention";
 import { askConfirm } from "@/components/Confirm";
 import { useMe } from "@/lib/auth";
+import { since } from "@/lib/zabbixMonitoring";
 
 type Action = NonNullable<AttentionItem["actions"]>[number];
 
@@ -79,6 +80,11 @@ export function AttentionCard() {
             </Link>
             {it.impact === "service_ok" && <Badge tone="green">dienst werkt</Badge>}
             {it.impact === "service_down" && <Badge tone="red">dienst plat</Badge>}
+            {it.since && (
+              <span className="text-xs text-slate-400" title={`Sinds ${new Date(it.since).toLocaleString("nl-BE")}`}>
+                sinds {since(it.since)}
+              </span>
+            )}
           </div>
           {it.detail && <p className="truncate text-xs text-slate-500">{it.detail}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
