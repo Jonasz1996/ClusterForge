@@ -1216,7 +1216,11 @@ export interface paths {
         delete: operations["deleteApiToken"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+         * @description Alleen de velden die erin staan veranderen. Een lege lijst clusters of scopes = alle.
+         */
+        patch: operations["updateApiToken"];
         trace?: never;
     };
     "/api-tokens/{tokenId}/rotate": {
@@ -8927,6 +8931,15 @@ export interface components {
              * @description Meer problemen dan er in problems staan
              */
             more: number;
+        };
+        ApiTokenUpdate: {
+            name?: string;
+            /** @description Leeg = alle clusters */
+            cluster_ids?: string[];
+            /** @description Leeg = alle lees-routes */
+            scopes?: ("pentest" | "dashboard" | "metrics")[];
+            /** @enum {string} */
+            rate?: "normal" | "high";
         };
         ApiTokenInput: {
             name: string;
@@ -20029,6 +20042,36 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenUpdate"];
+            };
+        };
+        responses: {
+            /** @description Het gewijzigde token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

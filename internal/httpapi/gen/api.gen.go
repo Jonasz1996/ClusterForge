@@ -213,6 +213,45 @@ func (e ApiTokenInputScopes) Valid() bool {
 	}
 }
 
+// Defines values for ApiTokenUpdateRate.
+const (
+	ApiTokenUpdateRateHigh   ApiTokenUpdateRate = "high"
+	ApiTokenUpdateRateNormal ApiTokenUpdateRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenUpdateRate enum.
+func (e ApiTokenUpdateRate) Valid() bool {
+	switch e {
+	case ApiTokenUpdateRateHigh:
+		return true
+	case ApiTokenUpdateRateNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiTokenUpdateScopes.
+const (
+	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
+	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
+func (e ApiTokenUpdateScopes) Valid() bool {
+	switch e {
+	case ApiTokenUpdateScopesDashboard:
+		return true
+	case ApiTokenUpdateScopesMetrics:
+		return true
+	case ApiTokenUpdateScopesPentest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppIssueTone.
 const (
 	AppIssueToneAmber AppIssueTone = "amber"
@@ -5374,6 +5413,23 @@ type ApiTokenRotate struct {
 	// TtlDays Nieuwe termijn in dagen; 0 = verloopt niet
 	TtlDays int `json:"ttl_days"`
 }
+
+// ApiTokenUpdate defines model for ApiTokenUpdate.
+type ApiTokenUpdate struct {
+	// ClusterIds Leeg = alle clusters
+	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
+	Name       *string               `json:"name,omitempty"`
+	Rate       *ApiTokenUpdateRate   `json:"rate,omitempty"`
+
+	// Scopes Leeg = alle lees-routes
+	Scopes *[]ApiTokenUpdateScopes `json:"scopes,omitempty"`
+}
+
+// ApiTokenUpdateRate defines model for ApiTokenUpdate.Rate.
+type ApiTokenUpdateRate string
+
+// ApiTokenUpdateScopes defines model for ApiTokenUpdate.Scopes.
+type ApiTokenUpdateScopes string
 
 // AppIssue defines model for AppIssue.
 type AppIssue struct {
@@ -17229,6 +17285,9 @@ type EnrollAgentJSONRequestBody = EnrollRequest
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody = ApiTokenInput
 
+// UpdateApiTokenJSONRequestBody defines body for UpdateApiToken for application/json ContentType.
+type UpdateApiTokenJSONRequestBody = ApiTokenUpdate
+
 // RotateApiTokenJSONRequestBody defines body for RotateApiToken for application/json ContentType.
 type RotateApiTokenJSONRequestBody = ApiTokenRotate
 
@@ -17861,6 +17920,9 @@ type ServerInterface interface {
 	// DeleteApiToken API-token intrekken (admin)
 	// (DELETE /api-tokens/{tokenId})
 	DeleteApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+	// (PATCH /api-tokens/{tokenId})
+	UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
 	// (POST /api-tokens/{tokenId}/rotate)
 	RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
@@ -19430,6 +19492,12 @@ func (_ Unimplemented) PreviewDashboardApi(w http.ResponseWriter, r *http.Reques
 // DeleteApiToken API-token intrekken (admin)
 // (DELETE /api-tokens/{tokenId})
 func (_ Unimplemented) DeleteApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+// (PATCH /api-tokens/{tokenId})
+func (_ Unimplemented) UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22621,6 +22689,32 @@ func (siw *ServerInterfaceWrapper) DeleteApiToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateApiToken operation middleware
+func (siw *ServerInterfaceWrapper) UpdateApiToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateApiToken(w, r, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36327,6 +36421,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api-tokens/{tokenId}", wrapper.DeleteApiToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api-tokens/{tokenId}", wrapper.UpdateApiToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api-tokens/{tokenId}/rotate", wrapper.RotateApiToken)

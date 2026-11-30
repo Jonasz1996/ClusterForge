@@ -1308,6 +1308,25 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateApiToken
+      summary: Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+      description: Alleen de velden die erin staan veranderen. Een lege lijst clusters of scopes = alle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenUpdate" }
+      responses:
+        "200":
+          description: Het gewijzigde token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiToken" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /api-tokens/{tokenId}/rotate:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9700,6 +9719,19 @@ components:
               kind: { type: string, enum: [changed, deleted, chain, archive_changed, archive_missing] }
               action: { type: string }
         more: { type: integer, format: int64, description: Meer problemen dan er in problems staan }
+    ApiTokenUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        cluster_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: Leeg = alle clusters
+        scopes:
+          type: array
+          items: { type: string, enum: [pentest, dashboard, metrics] }
+          description: Leeg = alle lees-routes
+        rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
       type: object
       required: [name]

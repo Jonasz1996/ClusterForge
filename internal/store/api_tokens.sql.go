@@ -379,6 +379,30 @@ func (q *Queries) DeleteAPIToken(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const getAPIToken = `-- name: GetAPIToken :one
+SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate FROM api_tokens WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetAPIToken(ctx context.Context, id uuid.UUID) (ApiToken, error) {
+	row := q.db.QueryRow(ctx, getAPIToken, id)
+	var i ApiToken
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.TokenHash,
+		&i.Prefix,
+		&i.ClusterIds,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.LastUsedAt,
+		&i.LastUsedIp,
+		&i.Scopes,
+		&i.Rate,
+	)
+	return i, err
+}
+
 const getAPITokenByHash = `-- name: GetAPITokenByHash :one
 SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate FROM api_tokens WHERE token_hash = $1
 `
@@ -475,4 +499,45 @@ type TouchAPITokenParams struct {
 func (q *Queries) TouchAPIToken(ctx context.Context, arg TouchAPITokenParams) error {
 	_, err := q.db.Exec(ctx, touchAPIToken, arg.ID, arg.LastUsedIp)
 	return err
+}
+
+const updateAPIToken = `-- name: UpdateAPIToken :one
+UPDATE api_tokens SET name = $2, cluster_ids = $3, scopes = $4, rate = $5
+WHERE id = $1
+RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate
+`
+
+type UpdateAPITokenParams struct {
+	ID         uuid.UUID
+	Name       string
+	ClusterIds []uuid.UUID
+	Scopes     []string
+	Rate       string
+}
+
+// Backlog 91: naam, clusters, scopes en rem wijzigen; het geheim blijft.
+func (q *Queries) UpdateAPIToken(ctx context.Context, arg UpdateAPITokenParams) (ApiToken, error) {
+	row := q.db.QueryRow(ctx, updateAPIToken,
+		arg.ID,
+		arg.Name,
+		arg.ClusterIds,
+		arg.Scopes,
+		arg.Rate,
+	)
+	var i ApiToken
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.TokenHash,
+		&i.Prefix,
+		&i.ClusterIds,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.LastUsedAt,
+		&i.LastUsedIp,
+		&i.Scopes,
+		&i.Rate,
+	)
+	return i, err
 }

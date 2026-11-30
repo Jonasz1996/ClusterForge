@@ -7,6 +7,7 @@ import type { components } from "./api/schema";
 
 export type ApiToken = components["schemas"]["ApiToken"];
 export type ApiTokenInput = components["schemas"]["ApiTokenInput"];
+export type ApiTokenUpdate = components["schemas"]["ApiTokenUpdate"];
 export type DashboardCluster = components["schemas"]["DashboardCluster"];
 
 const keys = {
@@ -46,6 +47,22 @@ export function useDeleteApiToken() {
       unwrap(
         await api.DELETE("/api-tokens/{tokenId}", {
           params: { path: { tokenId: id } },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
+  });
+}
+
+// useUpdateApiToken wijzigt naam, clusters, scopes of rem zonder nieuw
+// geheim (backlog 91).
+export function useUpdateApiToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: ApiTokenUpdate }) =>
+      unwrap(
+        await api.PATCH("/api-tokens/{tokenId}", {
+          params: { path: { tokenId: id } },
+          body,
         }),
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
