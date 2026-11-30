@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
 | 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | #266 |
 | 40 | Logboek exporteren als CSV voor Excel | #267 |
-| 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | PR_NR |
+| 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
