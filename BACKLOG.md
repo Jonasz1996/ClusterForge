@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | #266 |
 | 40 | Logboek exporteren als CSV voor Excel | #267 |
 | 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
-| 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | PR_NR |
+| 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | #270 |
