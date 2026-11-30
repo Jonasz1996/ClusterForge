@@ -60,7 +60,7 @@ type Service struct {
 	// responstijd niet verraadt of een gebruikersnaam bestaat.
 	dummyHash string
 	reauth    reauthLimiter
-	guard     loginGuard
+	guard     guardBackend
 }
 
 func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (*Service, error) {
@@ -68,7 +68,11 @@ func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (
 	if err != nil {
 		return nil, err
 	}
-	return &Service{q: q, ev: ev, ttl: sessionTTL, now: time.Now, dummyHash: h}, nil
+	s := &Service{q: q, ev: ev, ttl: sessionTTL, now: time.Now, dummyHash: h, guard: &loginGuard{}}
+	if q != nil {
+		s.guard = &dbGuard{q: q}
+	}
+	return s, nil
 }
 
 // SetMaxAge zet de absolute levensduur van een sessie: hoe vaak ze ook
@@ -144,7 +148,7 @@ type LoginInput struct {
 }
 
 func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
-	if b, ok := s.guard.blocked(s.now(), in.Username, in.IP); ok {
+	if b, ok := s.guard.blocked(ctx, s.now(), in.Username, in.IP); ok {
 		return Session{}, b
 	}
 	user, err := s.q.GetUserByUsername(ctx, in.Username)
@@ -191,7 +195,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		}
 	}
 
-	s.guard.success(in.Username)
+	s.guard.success(ctx, in.Username)
 	return s.newSession(ctx, user, in.IP, in.UserAgent, MethodPassword, false, nil)
 }
 

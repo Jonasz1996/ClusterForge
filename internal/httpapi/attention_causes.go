@@ -186,11 +186,11 @@ func decorate(it *gen.AttentionItem) {
 
 // loginBlockAttention (backlog 13): lopende blokkades van inloggen met
 // wachtwoord, per gebruikersnaam of IP.
-func (s *Server) loginBlockAttention() []gen.AttentionItem {
+func (s *Server) loginBlockAttention(ctx context.Context) []gen.AttentionItem {
 	if s.auth == nil {
 		return nil
 	}
-	blocks := s.auth.LoginBlocks()
+	blocks := s.auth.LoginBlocks(ctx)
 	if len(blocks) == 0 {
 		return nil
 	}

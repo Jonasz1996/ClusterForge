@@ -68,4 +68,21 @@ func TestLoginBlocked(t *testing.T) {
 	if summary != "Inloggen met wachtwoord voor jonas 15 minuten geblokkeerd na 10 mislukte pogingen vanaf 127.0.0.1" {
 		t.Fatalf("logboek: %q", summary)
 	}
+
+	// Backlog 25: de blokkade staat in de database; een tweede server (of
+	// dezelfde na een herstart) kent ze.
+	q := store.New(e.pool)
+	other, err := auth.NewService(q, nil, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := other.LoginBlocks(context.Background())
+	if len(blocks) != 1 || blocks[0].Key != "jonas" || blocks[0].ByIP {
+		t.Fatalf("tweede server ziet de blokkade niet: %+v", blocks)
+	}
+	if _, err := other.Login(context.Background(), auth.LoginInput{Username: "jonas", Password: "een-lang-wachtwoord", IP: "10.1.1.1"}); err == nil {
+		t.Fatal("tweede server laat jonas binnen")
+	} else if _, ok := auth.IsLoginBlocked(err); !ok {
+		t.Fatalf("blokkade verwacht: %v", err)
+	}
 }
