@@ -871,6 +871,13 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 		s.cleanCssthemaPages(ctx, ov.Hosts, st, pages)
 	}
 	due := cssDueJobs(cssTargets(ov, nodes, st.Skip, st.SkipHosts, only), versions, pages, st, force, page, now)
+	return s.runCssJobs(ctx, st.URL, key, due, pages, force, now), nil
+}
+
+// runCssJobs voert de pagina's van één ronde uit, hoogstens cssthemaParallel
+// tegelijk, en bewaart de ronde als er iets te doen was. Geeft het aantal
+// pagina's per stand.
+func (s *Service) runCssJobs(ctx context.Context, base, key string, due []cssJob, pages map[cssKey]CssthemaPage, force bool, now time.Time) map[string]int {
 	started := time.Now()
 	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
 	// app, cssthema krijgt nooit meer dan een paar tegelijk.
@@ -888,7 +895,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 			// die pagina's blijven aan de beurt voor later.
 			status := CSSDeferred
 			if s.Now().Unix() >= s.cssBusyUntil.Load() {
-				status = s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
+				status = s.cssthemaOne(ctx, base, key, j, p, ok, force)
 			}
 			mu.Lock()
 			counts[status]++
@@ -899,7 +906,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 	if len(due) > 0 {
 		s.saveCssthemaRound(ctx, CssthemaRound{At: now, Ms: int(time.Since(started).Milliseconds()), Counts: counts})
 	}
-	return counts, nil
+	return counts
 }
 
 // saveCssthemaRound bewaart de laatste ronde; een fout komt alleen in de log.

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -552,5 +553,96 @@ func TestCssNext(t *testing.T) {
 	n = cssNext([]cssTarget{npm, grafana}, nil, pages, st, now)
 	if n.Due != 0 || n.At == nil || !n.At.Equal(twentyAgo.Add(cssthemaRetry)) {
 		t.Fatalf("%+v", n)
+	}
+}
+
+// syncBus antwoordt voor elke host met dezelfde pagina; veilig bij gelijktijdige oproepen.
+type syncBus struct {
+	sha   atomic.Value
+	calls atomic.Int32
+}
+
+func (b *syncBus) Web(_ context.Context, _ uuid.UUID, req protocol.WebRequest) (protocol.WebResponse, error) {
+	b.calls.Add(1)
+	sha, _ := b.sha.Load().(string)
+	return protocol.WebResponse{Page: &protocol.PageResult{Status: 200, FinalPath: req.Page.Path, Zip: []byte("ZIP"), SHA256: sha, Sheets: 1}}, nil
+}
+
+// Een hele ronde: hoogstens cssthemaParallel tegelijk naar cssthema, de tellers
+// en de bewaarde ronde, en na een 429 de rest van de ronde uitgesteld.
+func TestCssthemaRound(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := &syncBus{}
+	bus.sha.Store("v1")
+	s := NewService(pool, events.NewWriter(store.New(pool), log), log, nil, bus, box)
+
+	var busy atomic.Bool
+	var inFlight, maxInFlight atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/agent-snapshots" {
+			http.NotFound(w, r)
+			return
+		}
+		n := inFlight.Add(1)
+		defer inFlight.Add(-1)
+		for {
+			m := maxInFlight.Load()
+			if n <= m || maxInFlight.CompareAndSwap(m, n) {
+				break
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+		if busy.Load() {
+			w.Header().Set("Retry-After", "120")
+			http.Error(w, `{"detail":"te veel"}`, http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, `{"snapshot_id":"s","unchanged":false}`)
+	}))
+	defer srv.Close()
+	key := "ct_12345678_" + strings.Repeat("x", 40)
+	if _, err := s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, APIKey: key}); err != nil {
+		t.Fatal(err)
+	}
+
+	var due []cssJob
+	for i := range 10 {
+		tg := cssTarget{HostID: 500 + i, Domain: fmt.Sprintf("app%d.jbogaert.be", i), Node: "n", Port: 80, Version: "1"}
+		due = append(due, cssJob{t: tg, page: cssthemaStart, path: "/"})
+	}
+	now := s.Now()
+	counts := s.runCssJobs(ctx, srv.URL, key, due, nil, false, now)
+	if counts[CSSSent] != 10 || len(counts) != 1 {
+		t.Fatalf("ronde 1: %v", counts)
+	}
+	if m := maxInFlight.Load(); m < 2 || m > cssthemaParallel {
+		t.Fatalf("tegelijk: %d", m)
+	}
+	if r := s.cssthemaLastRound(ctx); r == nil || r.Counts[CSSSent] != 10 || r.At.Sub(now).Abs() > time.Millisecond {
+		t.Fatalf("bewaard: %+v", r)
+	}
+
+	// cssthema geeft 429: hoogstens de pagina's die al onderweg waren falen,
+	// de rest wacht (uitgesteld), en een volgende ronde stuurt niets.
+	busy.Store(true)
+	bus.sha.Store("v2")
+	pages, err := s.cssthemaPages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts = s.runCssJobs(ctx, srv.URL, key, due, pages, false, s.Now())
+	if counts[CSSError] < 1 || counts[CSSError] > cssthemaParallel || counts[CSSError]+counts[CSSDeferred] != 10 {
+		t.Fatalf("ronde 2: %v", counts)
+	}
+	before := bus.calls.Load()
+	counts = s.runCssJobs(ctx, srv.URL, key, due, pages, false, s.Now())
+	if counts[CSSDeferred] != 10 || bus.calls.Load() != before {
+		t.Fatalf("ronde 3: %v, %d agent-oproepen", counts, bus.calls.Load()-before)
 	}
 }
