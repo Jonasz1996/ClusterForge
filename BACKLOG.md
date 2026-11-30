@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 81 | /metrics: stand van de logboekketen (klopt, ongezegeld) | feature | M | Een scraper kan dan zelf alarmeren |
 | 82 | Wat moet ik doen: zegelen loopt achter | bug | M | Als het zegelen stilvalt, merkt niemand het tot de dagcontrole |
 | 83 | ClusterForge zelf: de traagste API-routes | feature | M | De histogram uit #297 is nu alleen voor een scraper zichtbaar |
 | 84 | /health: ook NATS | feature | M | Zonder NATS horen de agents niets, en /health zegt "ok" |
@@ -129,4 +128,5 @@ gaten in meldingen en bewaking.
 | 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | #308 |
 | 78 | Testmelding per kanaal | #309 |
 | 79 | Importsleutels tonen N× geremd | #310 |
-| 80 | Kop van de logboekketen in weekmelding en weekrapport | PR_NR |
+| 80 | Kop van de logboekketen in weekmelding en weekrapport | #311 |
+| 81 | Logboekketen in /metrics | PR_NR |

@@ -66,6 +66,9 @@ func TestSealAndVerify(t *testing.T) {
 	}
 	// Een late regel met een lager tijdstip wordt later toch gezegeld.
 	insert(old.Add(30*time.Minute), "node.late")
+	if n, oldest, err := s.Lag(ctx); err != nil || n != 1 || oldest == nil {
+		t.Fatalf("achterstand: %d %v %v", n, oldest, err)
+	}
 	if n, err := s.Seal(ctx); err != nil || n != 1 {
 		t.Fatalf("laat: %d %v", n, err)
 	}
