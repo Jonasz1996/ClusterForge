@@ -294,6 +294,11 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 			s.internalError(w, r, fmt.Errorf("API-token controleren: %w", err))
 			return
 		}
+		if !s.tokenLimiter.allow(t.ID.String()) {
+			w.Header().Set("Retry-After", "30")
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met dit token; probeer het straks opnieuw")
+			return
+		}
 		if err := s.q.TouchAPIToken(r.Context(), store.TouchAPITokenParams{ID: t.ID, LastUsedIp: ip}); err != nil {
 			s.log.Warn("API-token: laatste gebruik bijhouden", "err", err)
 		}
