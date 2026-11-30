@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -53,18 +52,7 @@ func (h pveHost) get(ctx context.Context, path string, params map[string]string)
 	if h.run != nil {
 		out, err = h.run(ctx, "pvesh", args...)
 	} else {
-		ctx, cancel := context.WithTimeout(ctx, 80*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "pvesh", args...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C")
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		out, err = cmd.Output()
-		if err != nil {
-			if msg := strings.TrimSpace(stderr.String()); msg != "" {
-				err = errors.New(lastLines(msg, 3))
-			}
-		}
+		out, err = statusErr(ctx, 80*time.Second, "pvesh", args...)
 	}
 	if err != nil {
 		return nil, err

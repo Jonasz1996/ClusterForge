@@ -427,6 +427,13 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
 	}
 
+	// Statuscommando's die in de kernel vastzitten (iscsiadm, zpool ...).
+	if hung, err := s.hungAttention(ctx); err == nil {
+		items = append(items, hung...)
+	} else {
+		s.log.Warn("hangende statuscommando's", "err", err)
+	}
+
 	if s.needs2FA(ctx, p) {
 		add("totp-off", amber, "Tweestapsverificatie staat uit voor je account", "Nodig voor acties op prod", "/instellingen#tweestap", 1)
 	}

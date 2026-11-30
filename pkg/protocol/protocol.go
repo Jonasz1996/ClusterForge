@@ -236,6 +236,26 @@ type Facts struct {
 	// AIVerslag beschrijft AI-verslag (Jonas' OPNsense-analyse) op deze
 	// machine; nil zonder.
 	AIVerslag *AIVFacts `json:"aiverslag,omitempty"`
+
+	// HungCommands zijn de statuscommando's van de agent die nu hangen
+	// (een proces in D-state, bv. iscsiadm bij een vastgelopen
+	// iSCSI-sessie). De agent start ze niet opnieuw zolang er een proces
+	// van over is. Een oudere agent laat het weg; een oudere server negeert
+	// het.
+	HungCommands []HungCommand `json:"hung_commands,omitempty"`
+}
+
+// HungCommand is één hangend statuscommando.
+type HungCommand struct {
+	// Command is het commando met zijn argumenten, ingekort.
+	Command string `json:"command"`
+	// Since is wanneer de hangende aanroep startte; nul voor processen die
+	// een vorige agent achterliet.
+	Since time.Time `json:"since,omitzero"`
+	// Processes is het aantal processen dat er nog van over is, Programs
+	// hun namen (bv. pvesh, iscsiadm).
+	Processes int      `json:"processes"`
+	Programs  []string `json:"programs,omitempty"`
 }
 
 // Tools zijn de gereedschappen die storingsinjectie nodig heeft: nft voor
@@ -742,6 +762,7 @@ func (f Facts) Stable() Facts {
 		out.Docker = &d
 	}
 	out.AptUpdatedAt = time.Time{}
+	out.HungCommands = nil
 	out.Seaweed = f.Seaweed.Stable()
 	out.Apps = StableApps(f.Apps)
 	return out

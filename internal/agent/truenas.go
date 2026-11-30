@@ -11,11 +11,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -128,18 +126,7 @@ func (h pveHost) trueNASGet(ctx context.Context, method string, args json.RawMes
 	if h.run != nil {
 		out, err = h.run(ctx, "midclt", argv...)
 	} else {
-		ctx, cancel := context.WithTimeout(ctx, 80*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "midclt", argv...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C")
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		out, err = cmd.Output()
-		if err != nil {
-			if msg := strings.TrimSpace(stderr.String()); msg != "" {
-				err = errors.New(lastLines(msg, 3))
-			}
-		}
+		out, err = statusErr(ctx, 80*time.Second, "midclt", argv...)
 	}
 	if err != nil {
 		return nil, err
