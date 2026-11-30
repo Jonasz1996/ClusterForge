@@ -6273,6 +6273,24 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /publish/cssthema/test:
+    post:
+      operationId: testPublishCssthema
+      summary: De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Uitkomst
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /publish/cssthema/sync:
     post:
       operationId: syncPublishCssthema

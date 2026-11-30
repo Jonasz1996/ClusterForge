@@ -830,3 +830,12 @@ export function useSyncCssthema() {
     onSuccess: done,
   });
 }
+
+export type CssthemaTest = { ok: boolean; version?: string; detail: string };
+
+export function useTestCssthema() {
+  return useMutation({
+    mutationFn: async (body: { url: string; api_key: string }) =>
+      unwrap(await api.POST("/publish/cssthema/test", { body: body as unknown as Body })) as unknown as CssthemaTest,
+  });
+}

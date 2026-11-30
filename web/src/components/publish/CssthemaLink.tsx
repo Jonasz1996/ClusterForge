@@ -7,6 +7,7 @@ import {
   useCssthema,
   useSaveCssthema,
   useSyncCssthema,
+  useTestCssthema,
   type CssthemaPage,
   type CssthemaView,
 } from "@/lib/publish";
@@ -64,6 +65,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   const [skip, setSkip] = useState(st.skip.join(", "));
   const save = useSaveCssthema();
   const sync = useSyncCssthema();
+  const test = useTestCssthema();
   const words = skip
     .split(",")
     .map((w) => w.trim())
@@ -112,7 +114,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
                 : "API-key"
             }
             htmlFor="ct-key"
-            hint="In cssthema: Beheer → API-keys → nieuwe key met scopes services:read en services:write. Begint met ct_."
+            hint="In cssthema: Beheer → API-keys → nieuwe key met alleen scope snapshots:push (kan enkel pagina's aanleveren). Begint met ct_."
           >
             <Input
               id="ct-key"
@@ -138,6 +140,13 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="secondary"
+              disabled={test.isPending || !url.trim()}
+              onClick={() => test.mutate({ url: url.trim(), api_key: key.trim() })}
+            >
+              {test.isPending ? "Testen…" : "Verbinding testen"}
+            </Button>
+            <Button
+              variant="secondary"
               disabled={!dirty || save.isPending}
               onClick={() =>
                 save.mutate(
@@ -161,6 +170,10 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             </Button>
           </div>
           {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+          {test.isError && <Alert>{(test.error as Error).message}</Alert>}
+          {test.data && (
+            <Alert kind={test.data.ok ? "success" : "error"}>{test.data.detail}</Alert>
+          )}
         </div>
       )}
       {v.waiting > 0 && (

@@ -24,6 +24,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,6 +43,8 @@ const (
 	cssthemaResend = 24 * time.Hour
 	// cssthemaPerRound is het meeste aantal pagina's per ronde.
 	cssthemaPerRound = 20
+	// cssthemaParallel: zoveel pagina's tegelijk.
+	cssthemaParallel = 4
 )
 
 var cssthemaAAD = []byte("publish:cssthema")
@@ -397,7 +400,10 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 	}
 	versions := s.nodeVersions(ctx)
 	now := s.Now()
-	done := 0
+	if len(only) == 0 && len(ov.Hosts) > 0 {
+		s.cleanCssthemaPages(ctx, ov.Hosts, pages)
+	}
+	var due []cssTarget
 	for _, t := range cssTargets(ov, nodes, st.Skip, only) {
 		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
 			// Template-app zonder image: de commit uit de facts.
@@ -410,13 +416,46 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 		if !force && !cssDue(t, p, ok, now) {
 			continue
 		}
-		if done >= cssthemaPerRound && !force {
+		if len(due) >= cssthemaPerRound && !force {
 			break
 		}
-		done++
-		s.cssthemaOne(ctx, st.URL, key, t, p, ok, force)
+		due = append(due, t)
 	}
-	return done, nil
+	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
+	// app, cssthema krijgt nooit meer dan een paar tegelijk.
+	sem := make(chan struct{}, cssthemaParallel)
+	var wg sync.WaitGroup
+	for _, t := range due {
+		p, ok := pages[t.HostID]
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			s.cssthemaOne(ctx, st.URL, key, t, p, ok, force)
+		}()
+	}
+	wg.Wait()
+	return len(due), nil
+}
+
+// cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan.
+func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, pages map[int]CssthemaPage) {
+	alive := map[int]bool{}
+	for _, h := range hosts {
+		alive[h.ID] = true
+	}
+	var gone []int32
+	for id := range pages {
+		if !alive[id] {
+			gone = append(gone, int32(id))
+		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+	if _, err := s.pool.Exec(ctx, `DELETE FROM publish_cssthema_pages WHERE host_id = ANY($1)`, gone); err != nil {
+		s.log.Warn("cssthema: oude hosts opruimen", "err", err)
+	}
 }
 
 func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget, prev CssthemaPage, hadPrev, force bool) {
@@ -450,6 +489,9 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget
 	pg := res.Page
 	p.sha = pg.SHA256
 	note := fmt.Sprintf("%d stylesheets, %d afbeeldingen/fonts", pg.Sheets, pg.Assets)
+	if pg.Shell {
+		note = "alleen een lege shell: de app bouwt de pagina met JavaScript op, dus de snapshot toont weinig; leg hem vast met vastleggen.py. " + note
+	}
 	if len(pg.Missing) > 0 {
 		note += fmt.Sprintf("; %d stylesheets niet mee (%s)", len(pg.Missing), strings.Join(pg.Missing[:min(3, len(pg.Missing))], ", "))
 	}
@@ -550,4 +592,91 @@ func unwrapURLErr(err error) error {
 		return ue.Err
 	}
 	return err
+}
+
+// CssthemaTest is de uitkomst van "Verbinding testen".
+type CssthemaTest struct {
+	OK      bool   `json:"ok"`
+	Version string `json:"version,omitempty"`
+	Detail  string `json:"detail"`
+}
+
+// TestCssthema probeert de koppeling zonder iets te veranderen: /api/v1/meta
+// (bereikbaar, versie) en een lege aanlevering (de key: 401 ongeldig, 403
+// geen scope, 422 = key in orde, alleen geen pagina).
+func (s *Service) TestCssthema(ctx context.Context, in CssthemaInput) (CssthemaTest, error) {
+	st, err := s.CssthemaSettings(ctx)
+	if err != nil {
+		return CssthemaTest{}, err
+	}
+	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(in.URL), "/"), "/api/v1")
+	if base == "" {
+		base = st.URL
+	}
+	if !cssthemaURLRe.MatchString(base) {
+		return CssthemaTest{}, invalid("%q is geen adres van cssthema (zoals http://192.168.114.154)", base)
+	}
+	key := strings.TrimSpace(in.APIKey)
+	if key == "" {
+		if key, err = s.cssthemaKey(st); err != nil {
+			return CssthemaTest{Detail: "Geen API-key: plak de key uit cssthema (Beheer → API-keys, scope snapshots:push)."}, nil
+		}
+	}
+	return testCssthema(ctx, base, key), nil
+}
+
+func testCssthema(ctx context.Context, base, key string) CssthemaTest {
+	c := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/meta", nil)
+	if err != nil {
+		return CssthemaTest{Detail: err.Error()}
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		return CssthemaTest{Detail: fmt.Sprintf("cssthema is niet bereikbaar op %s: %v", base, unwrapURLErr(err))}
+	}
+	var meta struct {
+		Version string `json:"version"`
+	}
+	data, _ := io.ReadAll(io.LimitReader(res.Body, 16<<10))
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK || json.Unmarshal(data, &meta) != nil {
+		return CssthemaTest{Detail: fmt.Sprintf("%s/api/v1/meta gaf http %d; is dit het adres van cssthema?", base, res.StatusCode)}
+	}
+	out := CssthemaTest{Version: meta.Version}
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	_ = mw.WriteField("hostname", "verbindingstest.invalid")
+	fw, _ := mw.CreateFormFile("file", "leeg.zip")
+	_, _ = fw.Write([]byte("geen zip"))
+	_ = mw.Close()
+	req, err = http.NewRequestWithContext(ctx, http.MethodPost, base+"/api/v1/agent-snapshots", &body)
+	if err != nil {
+		out.Detail = err.Error()
+		return out
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("User-Agent", "ClusterForge-cssthema/1")
+	res, err = c.Do(req)
+	if err != nil {
+		out.Detail = "aanleveren niet bereikbaar: " + unwrapURLErr(err).Error()
+		return out
+	}
+	_ = res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusUnprocessableEntity, http.StatusOK:
+		out.OK = true
+		out.Detail = "cssthema " + meta.Version + " bereikbaar en de key mag pagina's aanleveren."
+	case http.StatusUnauthorized:
+		out.Detail = "cssthema is bereikbaar, maar de key is ongeldig, ingetrokken of verlopen."
+	case http.StatusForbidden:
+		out.Detail = "Geweigerd: geef de key scope snapshots:push, en zet het IP van ClusterForge in TRUSTED_PROXIES van cssthema."
+	case http.StatusNotFound, http.StatusMethodNotAllowed:
+		out.Detail = "Deze cssthema kent /api/v1/agent-snapshots nog niet: werk cssthema bij."
+	default:
+		out.Detail = fmt.Sprintf("Onverwacht antwoord http %d bij het aanleveren.", res.StatusCode)
+	}
+	return out
 }

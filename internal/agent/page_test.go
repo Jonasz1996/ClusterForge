@@ -145,3 +145,17 @@ func TestRelPath(t *testing.T) {
 		}
 	}
 }
+
+func TestIsShell(t *testing.T) {
+	spa := `<html><head><title>Home Assistant</title><script src="/app.js"></script></head><body><home-assistant></home-assistant><noscript>JavaScript nodig</noscript><script>boot()</script></body></html>`
+	if !isShell([]byte(spa)) {
+		t.Error("SPA niet herkend")
+	}
+	page := `<html><head><script src="/x.js"></script></head><body><h1>Inloggen</h1><p>Welkom bij Nginx Proxy Manager, meld je aan om verder te gaan.</p></body></html>`
+	if isShell([]byte(page)) {
+		t.Error("gewone pagina als shell gezien")
+	}
+	if isShell([]byte(`<html><body></body></html>`)) {
+		t.Error("zonder script is het geen SPA")
+	}
+}

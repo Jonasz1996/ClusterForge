@@ -173,4 +173,49 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if pages[9].Status != CSSError || !strings.Contains(pages[9].Detail, "ingetrokken") {
 		t.Fatalf("%+v", pages[9])
 	}
+
+	// Een host die niet meer in NPM staat, verdwijnt uit de stand.
+	s.saveCssthemaPage(ctx, cssTarget{HostID: 99, Domain: "weg.jbogaert.be"}, CssthemaPage{Path: "/", Status: CSSSent}, true)
+	pages, _ = s.cssthemaPages(ctx)
+	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, pages)
+	pages, _ = s.cssthemaPages(ctx)
+	if _, ok := pages[99]; ok || len(pages) != 1 {
+		t.Fatalf("opruimen: %+v", pages)
+	}
+}
+
+func TestTestCssthema(t *testing.T) {
+	status := http.StatusUnprocessableEntity
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/meta":
+			_, _ = io.WriteString(w, `{"name":"cssthema","version":"1.0.0"}`)
+		case "/api/v1/agent-snapshots":
+			if r.Header.Get("Authorization") != "Bearer ct_goed" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			w.WriteHeader(status)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	if got := testCssthema(ctx, srv.URL, "ct_goed"); !got.OK || got.Version != "1.0.0" {
+		t.Fatalf("%+v", got)
+	}
+	if got := testCssthema(ctx, srv.URL, "ct_fout"); got.OK || !strings.Contains(got.Detail, "ongeldig") {
+		t.Fatalf("%+v", got)
+	}
+	status = http.StatusForbidden
+	if got := testCssthema(ctx, srv.URL, "ct_goed"); got.OK || !strings.Contains(got.Detail, "snapshots:push") {
+		t.Fatalf("%+v", got)
+	}
+	if got := testCssthema(ctx, srv.URL+"/niets", "ct_goed"); got.OK || !strings.Contains(got.Detail, "meta") {
+		t.Fatalf("%+v", got)
+	}
+	if got := testCssthema(ctx, "http://127.0.0.1:1", "ct_goed"); got.OK || !strings.Contains(got.Detail, "niet bereikbaar") {
+		t.Fatalf("%+v", got)
+	}
 }

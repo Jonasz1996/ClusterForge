@@ -287,3 +287,19 @@ func (s *Server) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	}
 	s.GetPublishCssthema(w, r)
 }
+
+func (s *Server) TestPublishCssthema(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	var in publish.CssthemaInput
+	if r.ContentLength != 0 && !decode(w, r, &in) {
+		return
+	}
+	out, err := s.publish.TestCssthema(r.Context(), in)
+	if err != nil {
+		s.publishError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
