@@ -108,3 +108,24 @@ func TestCssRetryWait(t *testing.T) {
 		t.Fatal("aan de beurt")
 	}
 }
+
+func TestPlainPublic(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"http://192.168.114.154":       false,
+		"http://10.0.0.5:8080":         false,
+		"http://127.0.0.1":             false,
+		"http://[fe80::1]":             false,
+		"http://cssthema":              false,
+		"http://cssthema.lan":          false,
+		"http://cssthema.home.arpa":    false,
+		"https://cssthema.jbogaert.be": false,
+		"http://cssthema.jbogaert.be":  true,
+		"http://81.82.83.84":           true,
+		"http://[2a02:1810::1]":        true,
+		"":                             false,
+	} {
+		if got := plainPublic(raw); got != want {
+			t.Errorf("%q: got %v, want %v", raw, got, want)
+		}
+	}
+}
