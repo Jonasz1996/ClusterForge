@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 143 | Prometheus: update-snapshots (en hoe oud) | bewaking | L | Oude snapshots remmen de schijf |
 | 144 | Weekrapport: logins vanaf nieuwe adressen | rapport | M | Naast de sleutels (#343) |
 | 145 | Dagoverzicht: mislukte logins | meldingen | M | Wat 's nachts geprobeerd werd |
 | 146 | Sessies: label bij een sessie vanaf een nieuw adres | web | L | Bouwt op #392 |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 139 | Prometheus dagen tot vol per schijf | #403 |
 | 140 | Prometheus schijfslijtage | #404 |
 | 141 | Prometheus agents met oudere versie | #405 |
-| 142 | Prometheus laatste geslaagde back-up | PR_NR |
+| 142 | Prometheus laatste geslaagde back-up | #406 |
+| 143 | Prometheus update-snapshots | PR_NR |

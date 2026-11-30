@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"math"
+	"sort"
 	"strconv"
 
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
@@ -216,5 +217,46 @@ func (s *Server) promBackups(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_backup_max_age_seconds", "gauge", "Hoe oud de nieuwste back-up hoogstens mag zijn (beleid van het cluster, standaard 30 uur).")
 	for _, it := range ov.Items {
 		m.line("clusterforge_backup_max_age_seconds", labels(it), float64(it.MaxAgeHours*3600))
+	}
+}
+
+// promUpdateSnapshots schrijft per node hoeveel snapshots van vóór een
+// update nog bestaan en wanneer de oudste genomen werd (backlog 143). Een
+// vergeten snapshot houdt schijfruimte vast op de Proxmox-host.
+func (s *Server) promUpdateSnapshots(ctx context.Context, m *promWriter) {
+	rows, err := s.q.ListUpdateSnapshots(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: update-snapshots", "err", err)
+		return
+	}
+	type agg struct {
+		n      int
+		oldest int64
+		l      map[string]string
+	}
+	per := map[string]*agg{}
+	var keys []string
+	for _, x := range rows {
+		a := per[x.Hostname]
+		if a == nil {
+			a = &agg{l: map[string]string{"node": x.Hostname, "cluster": x.ClusterName, "host": x.HostHostname}}
+			per[x.Hostname] = a
+			keys = append(keys, x.Hostname)
+		}
+		a.n++
+		if t := x.TakenAt.Unix(); a.oldest == 0 || t < a.oldest {
+			a.oldest = t
+		}
+	}
+	sort.Strings(keys)
+	m.help("clusterforge_update_snapshots_total", "gauge", "Snapshots van vóór een update die nog bestaan, samen.")
+	m.line("clusterforge_update_snapshots_total", nil, float64(len(rows)))
+	m.help("clusterforge_update_snapshots", "gauge", "Snapshots van vóór een update die nog bestaan, per node.")
+	for _, k := range keys {
+		m.line("clusterforge_update_snapshots", per[k].l, float64(per[k].n))
+	}
+	m.help("clusterforge_update_snapshot_oldest_timestamp_seconds", "gauge", "Tijdstip (unix) van de oudste nog bestaande update-snapshot per node.")
+	for _, k := range keys {
+		m.line("clusterforge_update_snapshot_oldest_timestamp_seconds", per[k].l, float64(per[k].oldest))
 	}
 }
