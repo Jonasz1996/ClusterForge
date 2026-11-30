@@ -53,6 +53,28 @@ export function nextText(next: { due: number; sample: string[]; at?: string }, n
   return `Volgende ronde: niets aan de beurt; de eerste pagina komt ${when} terug.`;
 }
 
+// pagesCsv maakt een CSV (puntkomma's, zoals Excel in België hem opent) van
+// de getoonde pagina's.
+export function pagesCsv(pages: CssthemaPage[]) {
+  const cell = (v: string | number | boolean | undefined) => {
+    // Een cel die met = + - @ begint ziet Excel als formule: ' ervoor.
+    const t = String(v ?? "").replace(/^[=+\-@]/, "'$&");
+    return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
+  const head = ["host", "pagina", "pad", "node", "app", "versie", "stand", "uitleg", "uit", "gecontroleerd", "verstuurd", "mislukt_sinds", "snapshot"];
+  const rows = pages.map((p) => [p.domain, p.page, p.path, p.node, p.app, p.version, p.status, p.detail, p.off ? "ja" : "", p.checked_at, p.sent_at, p.failing_since, p.snapshot_id]);
+  return [head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n") + "\r\n";
+}
+
+function downloadCsv(pages: CssthemaPage[]) {
+  const url = URL.createObjectURL(new Blob(["\ufeff" + pagesCsv(pages)], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cssthema-paginas-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // startText en parseStarts: startpaden als "plex.jbogaert.be=/web, …".
 function startText(m: Record<string, string> = {}) {
   return Object.entries(m)
@@ -452,6 +474,13 @@ function Pages({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => downloadCsv(shown)}
+          className="ml-auto rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400"
+        >
+          ⬇ CSV
+        </button>
       </div>
       <table className="w-full text-left text-xs">
         <thead className="text-slate-500">
