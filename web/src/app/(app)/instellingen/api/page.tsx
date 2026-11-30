@@ -411,6 +411,14 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_http_request_duration_seconds
+                {"{route,method,code}"}
+              </code>
+              : histogram van de API-aanvragen per route, sinds de start van de
+              server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

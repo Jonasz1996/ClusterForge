@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 67 | /metrics: duur van API-aanvragen per route | feature | M | Trage pagina's zien voor iemand klaagt |
 | 68 | Test: elke regel van Wat moet ik doen heeft een uitleg | tests | M | Nieuwe regels kwamen er de laatste rondes vaak zonder Uitleg bij |
 | 69 | Import-API (cfi_): rate limit per sleutel, zoals de API-tokens | security | M | Nu remt alleen een foute sleutel; een geldige kan onbeperkt sturen |
 | 70 | /api/v1/health ook met VictoriaMetrics (degraded als het weg is) | feature | M | De healthcheck van Docker/Keepalived ziet nu alleen de database |
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
 | 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | #295 |
 | 66 | openapi.yaml op /api/openapi.yaml, link in de API-gids | #296 |
+| 67 | Histogram per API-route in /metrics | PR_NR |
