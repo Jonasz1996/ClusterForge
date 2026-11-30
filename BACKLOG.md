@@ -57,7 +57,6 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 125 | Importsleutels: gekende adressen tonen en wissen | beveiliging | M | Zoals #359 voor API-tokens |
 | 126 | Importsleutels: gebruik per dag (14 dagen) in de lijst | web | M | Zoals #375 |
 | 127 | Aandacht: sleutel vanaf veel nieuwe adressen | beveiliging | H | 3 of meer nieuwe adressen in 24 u wijst op een gelekte sleutel |
 | 128 | Login vanaf een nieuw adres in het logboek | beveiliging | H | Een gestolen wachtwoord valt nu niet op |
@@ -198,3 +197,4 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 | 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | #385 |
 | 123 | Aandacht: /metrics niet meer gelezen | #386 |
 | 124 | API-gids: alle Prometheus-metrics op een rij | #387 |
+| 125 | Importsleutels: gekende adressen tonen en wissen | PR_NR |

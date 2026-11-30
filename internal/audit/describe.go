@@ -375,6 +375,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Importsleutel " + str(p, "name") + " gemaakt" + tokenDays(p)
 	case "security.import_token_rotated":
 		return "Importsleutel " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer" + tokenDays(p)
+	case "security.import_token_known_ips_cleared":
+		return "Gekende adressen van importsleutel " + str(p, "name") + " gewist (" + num(p["count"]) + ")"
 	case "security.import_token_new_ip":
 		if b, _ := p["first"].(bool); b {
 			return "Importsleutel " + str(p, "name") + " voor het eerst gebruikt, vanaf " + str(p, "ip")

@@ -50,4 +50,29 @@ func TestImportTokenNewIP(t *testing.T) {
 		AND payload->>'ip' = '10.9.9.9' AND payload->>'first' = 'false'`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("tweede adres: %d %v", n, err)
 	}
+
+	// Backlog 125: de lijst toont de adressen, en wissen maakt ze leeg.
+	var list struct {
+		Items []struct {
+			ID       string   `json:"id"`
+			KnownIPs []string `json:"known_ips"`
+		} `json:"items"`
+	}
+	c.do("GET", "/api/v1/security/import-tokens", nil, &list)
+	if len(list.Items) != 1 || len(list.Items[0].KnownIPs) != 2 {
+		t.Fatalf("lijst: %+v", list.Items)
+	}
+	if s := c.do("DELETE", "/api/v1/security/import-tokens/"+list.Items[0].ID+"/known-ips", nil, nil); s != http.StatusNoContent {
+		t.Fatalf("wissen: %d", s)
+	}
+	c.do("GET", "/api/v1/security/import-tokens", nil, &list)
+	if len(list.Items[0].KnownIPs) != 0 {
+		t.Fatalf("na wissen: %+v", list.Items)
+	}
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'security.import_token_known_ips_cleared' AND payload->>'count' = '2'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("logboek wissen: %d %v", n, err)
+	}
+	if s := c.do("DELETE", "/api/v1/security/import-tokens/00000000-0000-0000-0000-000000000001/known-ips", nil, nil); s != http.StatusNotFound {
+		t.Fatalf("onbekend: %d", s)
+	}
 }

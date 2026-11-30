@@ -7865,6 +7865,17 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /security/import-tokens/{tokenId}/known-ips:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: clearSecurityImportTokenKnownIps
+      summary: "De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)"
+      responses:
+        "204": { description: Gewist }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /security/scans/{scanId}:
     parameters:
       - { name: scanId, in: path, required: true, schema: { type: string, format: uuid } }

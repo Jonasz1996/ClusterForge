@@ -641,6 +641,8 @@ export type ImportToken = {
   limited_24h?: number;
   // Backlog 97: de rem.
   rate?: "normal" | "high";
+  // Backlog 125: adressen waarvandaan de sleutel al kwam, oudste eerst.
+  known_ips?: string[];
 };
 
 export function useImportTokens() {
@@ -676,6 +678,16 @@ export function useImportTokenRate() {
   return useMutation({
     mutationFn: async ({ id, rate, name }: { id: string; rate?: "normal" | "high"; name?: string }) =>
       unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate, name } })),
+    onSuccess: done,
+  });
+}
+
+// useClearImportTokenIps wist de gekende adressen van een sleutel (backlog 125).
+export function useClearImportTokenIps() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/security/import-tokens/{tokenId}/known-ips", { params: { path: { tokenId: id } } })),
     onSuccess: done,
   });
 }
