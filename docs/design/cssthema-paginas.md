@@ -96,6 +96,16 @@ volgende ronde. De stand staat per host en pagina (migratie 00186).
   (kolom `host_paths`, migratie 00191).
 - **Tijden** in de tabel staan als "5 min geleden"; de exacte tijd staat in de
   tooltip.
+- **Ongeldige regels** bij startpad en host-pagina's (geen `domein=pad`) staan in
+  het rood onder het veld; Bewaren is uit tot ze verbeterd zijn.
+- **Laatste ronde** en **Volgende ronde** boven de tabel: wanneer, hoe lang, de
+  tellers (kolommen `last_round_*`, migratie 00192), en welke pagina's nu aan de
+  beurt zijn of wanneer de eerste terugkomt (`next` in het antwoord).
+- **⬇ CSV** downloadt de pagina's die het filter toont (puntkomma's, UTF-8 met
+  BOM; een cel die met `=`, `+`, `-` of `@` begint krijgt een `'`).
+- **Oude agents**: hosts waarvan de dienst alleen op nodes onder protocol 58
+  draait, staan in een blauwe melding (`old_agents`), met de nodes om bij te
+  werken.
 
 ## Key en drukte
 
@@ -105,6 +115,9 @@ volgende ronde. De stand staat per host en pagina (migratie 00186).
   een key met alleen `snapshots:push`.
 - Weigert cssthema met 413 (pagina te groot) of 422 (ongeldige HTML), dan staat
   dat zo in de uitleg; 403 noemt de scope `snapshots:push`.
+- **Gewoon http buiten het LAN**: een adres als `http://cssthema.jbogaert.be`
+  stuurt de key onversleuteld; venster en Verbinding testen waarschuwen
+  (`plain_public`). Een LAN-adres of https geeft geen melding.
 - **Pauze**: antwoordt cssthema met 429 (met `Retry-After`), dan wacht de
   ronde tot die tijd voorbij is. Pagina's die daardoor niet gingen krijgen
   `uitgesteld`, geen fout.
@@ -157,5 +170,7 @@ Uitleg vanuit cssthema: `docs/ops/clusterforge-snapshots.md` in de cssthema-repo
 | 3 (30/11) | Resultaat van Nu ophalen, statusfilter, events bij falen en herstel, Opnieuw per pagina, startpad per host | #315, #318, #319, #322, #323 |
 | 4 (30/11) | Brede key herkennen, 413/422-uitleg, keuze van de pagina's als pure functie met test, activiteitencatalogus compleet | #330, #331, #332, #333 |
 | 5 (30/11) | Pauze bij 429, melding brede key, extra pagina's per host, relatieve tijden, deze docs | #339, #340, #342, #344 |
+| 6 (1/12) | Tests voor paden, ongeldige regels tonen, laatste en volgende ronde, CSV | #349, #351, #354, #357, #358 |
+| 7 (1/12) | Trager opnieuw bij blijvende fout, oude agents tonen, waarschuwing bij http, rondetest, deze docs | #362, #364, #365, #368 |
 
 De cssthema-kant staat in de CHANGELOG van Jonasz1996/cssthema (Unreleased).
