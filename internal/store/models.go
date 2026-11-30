@@ -2439,6 +2439,16 @@ type UpkeepRun struct {
 	Note      string
 }
 
+type UpkeepSafety struct {
+	ID         bool
+	Enabled    bool
+	CleanupPct int32
+	AlarmPct   int32
+	AlarmHours int32
+	UpdatedBy  *uuid.UUID
+	UpdatedAt  time.Time
+}
+
 type User struct {
 	ID                    uuid.UUID
 	Username              string
