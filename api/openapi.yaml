@@ -9932,6 +9932,16 @@ components:
               avg_ms: { type: number }
               p95_ms: { type: number, description: "Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s" }
               errors: { type: integer, description: Antwoorden met 5xx }
+        failing:
+          type: array
+          description: "Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst"
+          items:
+            type: object
+            required: [route, total, errors]
+            properties:
+              route: { type: string, description: "Methode en patroon, zoals GET /api/v1/clusters" }
+              total: { type: integer }
+              errors: { type: integer }
     AuditIntegrity:
       type: object
       required: [last]

@@ -35,3 +35,21 @@ func TestRouteErrorsAttention(t *testing.T) {
 		t.Fatal("zonder routestats")
 	}
 }
+
+// Backlog 109: /self/routes noemt de routes met fouten van het laatste uur.
+func TestSelfRoutesFailing(t *testing.T) {
+	e, c := adminClient(t)
+	e.api.routes.note("GET /api/v1/kapot", true, time.Now())
+	e.api.routes.note("GET /api/v1/kapot", false, time.Now())
+	var out struct {
+		Failing []struct {
+			Route  string `json:"route"`
+			Total  int    `json:"total"`
+			Errors int    `json:"errors"`
+		} `json:"failing"`
+	}
+	if s := c.do("GET", "/api/v1/self/routes", nil, &out); s != 200 || len(out.Failing) != 1 || out.Failing[0].Route != "GET /api/v1/kapot" ||
+		out.Failing[0].Errors != 1 || out.Failing[0].Total != 2 {
+		t.Fatalf("%d %+v", s, out)
+	}
+}

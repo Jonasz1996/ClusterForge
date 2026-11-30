@@ -26,7 +26,11 @@ export function SlowRoutesCard() {
   const q = useQuery({
     queryKey: ["self", "routes"],
     queryFn: () =>
-      call<{ since: string; routes: Route[] }>("GET", "/self/routes"),
+      call<{
+        since: string;
+        routes: Route[];
+        failing?: { route: string; total: number; errors: number }[];
+      }>("GET", "/self/routes"),
     refetchInterval: 60_000,
   });
   const d = q.data;
@@ -39,6 +43,32 @@ export function SlowRoutesCard() {
           aanvragen staan er niet bij. Een scraper leest hetzelfde als
           clusterforge_http_request_duration_seconds.
         </p>
+        {d && (d.failing ?? []).length > 0 && (
+          <div>
+            <h4 className="mb-1 font-medium">Serverfouten het laatste uur</h4>
+            <ul className="space-y-1">
+              {d.failing!.map((f) => (
+                <li key={f.route} className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    tone={
+                      f.errors >= 10 && f.errors * 5 >= f.total
+                        ? "red"
+                        : "amber"
+                    }
+                  >
+                    {`${f.errors} van ${f.total}`}
+                  </Badge>
+                  <code className="font-mono text-xs break-all">{f.route}</code>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-xs text-slate-500">
+              Rood is wat ook in Wat moet ik doen staat (minstens 10 fouten en
+              een vijfde van de aanvragen). Kijk in de log van de server naar
+              &quot;interne fout&quot; met dat pad.
+            </p>
+          </div>
+        )}
         {d && d.routes.length === 0 && (
           <p className="text-slate-500">Nog te weinig aanvragen.</p>
         )}

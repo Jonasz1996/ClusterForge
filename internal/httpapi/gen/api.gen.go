@@ -14714,6 +14714,14 @@ type SelfLocationInput struct {
 
 // SelfRoutes defines model for SelfRoutes.
 type SelfRoutes struct {
+	// Failing Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst
+	Failing *[]struct {
+		Errors int `json:"errors"`
+
+		// Route Methode en patroon, zoals GET /api/v1/clusters
+		Route string `json:"route"`
+		Total int    `json:"total"`
+	} `json:"failing,omitempty"`
 	Routes []struct {
 		AvgMs float32 `json:"avg_ms"`
 		Count int     `json:"count"`
