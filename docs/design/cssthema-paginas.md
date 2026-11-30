@@ -91,6 +91,23 @@ volgende ronde. De stand staat per host en pagina (migratie 00186).
 - **Opnieuw** haalt alleen die ene pagina op (`POST /publish/cssthema/sync`
   met `host_ids` en `page`); **Nu ophalen** toont daarna hoeveel pagina's
   verstuurd, ongewijzigd, overgeslagen of fout zijn (`round` in het antwoord).
+- **Extra pagina's voor één host**: `proxmox.jbogaert.be=/login` voegt een
+  pagina toe voor alleen die host, bovenop de extra paden voor alle hosts
+  (kolom `host_paths`, migratie 00191).
+- **Tijden** in de tabel staan als "5 min geleden"; de exacte tijd staat in de
+  tooltip.
+
+## Key en drukte
+
+- **Verbinding testen** kijkt ook of de key meer mag dan nodig: leest hij
+  `GET /api/v1/services`, dan is het een brede key en staat er een melding
+  (bij opslaan ook in de kolom `key_broad`, migratie 00190). Maak in cssthema
+  een key met alleen `snapshots:push`.
+- Weigert cssthema met 413 (pagina te groot) of 422 (ongeldige HTML), dan staat
+  dat zo in de uitleg; 403 noemt de scope `snapshots:push`.
+- **Pauze**: antwoordt cssthema met 429 (met `Retry-After`), dan wacht de
+  ronde tot die tijd voorbij is. Pagina's die daardoor niet gingen krijgen
+  `uitgesteld`, geen fout.
 
 ## Aandacht nodig
 
@@ -138,5 +155,7 @@ Uitleg vanuit cssthema: `docs/ops/clusterforge-snapshots.md` in de cssthema-repo
 | 1 (30/11) | Agent haalt de pagina op (protocol 58), verbinding testen, lege SPA herkennen, opruimen, 4 tegelijk, extra pagina's, Aandacht nodig, contracttest, troubleshooting | #191, #219, #222, #224, #226, #228 |
 | 2 (30/11) | Fout na 30 min opnieuw en 429, link naar cssthema, key_hint, host uitzetten, Mermaid-schema | #229, #230, #231, #233, #235 |
 | 3 (30/11) | Resultaat van Nu ophalen, statusfilter, events bij falen en herstel, Opnieuw per pagina, startpad per host | #315, #318, #319, #322, #323 |
+| 4 (30/11) | Brede key herkennen, 413/422-uitleg, keuze van de pagina's als pure functie met test, activiteitencatalogus compleet | #330, #331, #332, #333 |
+| 5 (30/11) | Pauze bij 429, melding brede key, extra pagina's per host, relatieve tijden, deze docs | #339, #340, #342, #344 |
 
 De cssthema-kant staat in de CHANGELOG van Jonasz1996/cssthema (Unreleased).
