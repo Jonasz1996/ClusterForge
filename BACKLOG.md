@@ -58,10 +58,28 @@ vervallen); 137 tot 148 zijn de nieuwe lijst. Ze ronden de logins af
 (adressen per gebruiker, cijfers) en brengen capaciteit, schijfslijtage,
 agents en back-ups naar Prometheus.
 
+Ronde 13 (1/12 nacht): punten 137 tot 148 zijn klaar (#401 tot #412); 149
+tot 160 zijn de nieuwe lijst. Ze brengen de laatste stukken bewaking naar
+Prometheus (beveiliging, updates, HAProxy, agents), laten vergeten
+update-snapshots opvallen en verhuizen vijf groepen routes naar de
+OpenAPI-beschrijving.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 149 | Prometheus: open beveiligingsbevindingen per ernst | bewaking | M | Beveiliging staat nog niet in /metrics; een alarm op een nieuwe kritieke bevinding kan nu niet. |
+| 150 | Prometheus: openstaande updates per node (veiligheid, herstart nodig) | bewaking | M | Het weekrapport telt ze, /metrics niet. |
+| 151 | Prometheus: HAProxy-backends per stand | bewaking | M | Wat moet ik doen kent ze al (haproxyAttention); per backend in /metrics maakt een alarm per database mogelijk. |
+| 152 | Prometheus: seconden sinds een agent zich meldde | bewaking | M | node_up zegt plat of niet; hoe lang al stil is nuttig voor een alarm met drempel. |
+| 153 | Wat moet ik doen: update-snapshot ouder dan 7 dagen | bewaking | M | Een vergeten snapshot houdt schijfruimte vast; nu valt hij nergens op. |
+| 154 | Weekrapport: update-snapshots die bleven staan | rapport | L | Zelfde reden, in het wekelijkse overzicht. |
+| 155 | Routes in openapi: vervangingen (replacements) | api | L | Vijf routes buiten de beschrijving. |
+| 156 | Routes in openapi: onderhoud (upkeep) | api | L | Vier routes buiten de beschrijving. |
+| 157 | Routes in openapi: resources | api | L | Vier routes buiten de beschrijving. |
+| 158 | Routes in openapi: thuisapps (home-apps) | api | L | Drie routes buiten de beschrijving. |
+| 159 | Routes in openapi: TrueNAS | api | L | Vier routes buiten de beschrijving. |
+| 160 | API-gids ronde 13 | docs | L | De nieuwe metrieken en een paar alarmen erbij. |
 
 ## Klaar
 
@@ -214,4 +232,4 @@ agents en back-ups naar Prometheus.
 | 145 | Dagoverzicht mislukte logins | #409 |
 | 146 | Sessies label nieuw adres | #410 |
 | 147 | Volgende routes openapi | #411 |
-| 148 | API-gids ronde 12 | PR_NR |
+| 148 | API-gids ronde 12 | #412 |
