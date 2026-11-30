@@ -17,7 +17,7 @@ sequenceDiagram
     participant CF as ClusterForge-server
     participant CT as cssthema
     loop elke 5 minuten (20 hosts, 4 tegelijk)
-        CF->>CF: hosts aan de beurt? (nieuw, nieuwe versie of node, fout > 30 min, anders 6 u)
+        CF->>CF: hosts aan de beurt? (nieuw, nieuwe versie of node, fout: wacht zo lang als ze al faalt, 30 min tot 6 u; anders 6 u)
         CF->>Agent: WebOpPage (poort, publieke Host, pad)
         Agent->>App: GET 127.0.0.1:poort, zonder Authentik
         App-->>Agent: HTML + gelinkte CSS, afbeeldingen, fonts
@@ -123,7 +123,7 @@ What Broke) één event `publish.cssthema_failed`; lukt ze weer, dan
 
 ## Problemen oplossen
 
-Een pagina met `fout` komt na een half uur opnieuw aan de beurt (anders elke zes uur).
+Een pagina met `fout` komt opnieuw aan de beurt na zo lang als ze al faalt: minstens een half uur, hoogstens zes uur (een app die even plat lag komt snel terug, een die al dagen weg is niet elk half uur).
 
 | Stand in het venster | Oorzaak | Oplossing |
 | --- | --- | --- |

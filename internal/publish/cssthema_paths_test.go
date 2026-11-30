@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // De randgevallen van de paden die je bij de cssthema-koppeling invult.
@@ -78,4 +79,32 @@ func TestCleanHostPaths(t *testing.T) {
 func isValidation(err error) bool {
 	var v ValidationError
 	return errors.As(err, &v)
+}
+
+func TestCssRetryWait(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	since := func(d time.Duration) *time.Time { at := now.Add(-d); return &at }
+	for _, c := range []struct {
+		failing *time.Time
+		want    time.Duration
+	}{
+		{nil, cssthemaRetry},
+		{since(5 * time.Minute), cssthemaRetry},
+		{since(2 * time.Hour), 2 * time.Hour},
+		{since(3 * 24 * time.Hour), cssthemaEvery},
+	} {
+		if got := cssRetryWait(CssthemaPage{FailingSince: c.failing}, now); got != c.want {
+			t.Errorf("%v: got %v, want %v", c.failing, got, c.want)
+		}
+	}
+	// Twee uur fout en een uur geleden geprobeerd: nog niet aan de beurt, na twee uur wel.
+	tg := cssTarget{Version: "1"}
+	p := CssthemaPage{Status: CSSError, Version: "1", FailingSince: since(2 * time.Hour), CheckedAt: since(time.Hour)}
+	if cssDue(tg, p, true, now) {
+		t.Fatal("te vroeg")
+	}
+	p.CheckedAt = since(2 * time.Hour)
+	if !cssDue(tg, p, true, now) {
+		t.Fatal("aan de beurt")
+	}
 }
