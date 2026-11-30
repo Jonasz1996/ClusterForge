@@ -823,6 +823,8 @@ func resolvedText(key string) string {
 		return "Een cluster dat plat lag, werkt weer."
 	case strings.HasPrefix(key, "guest:"):
 		return "Een VM of container die uit stond, draait weer."
+	case strings.HasPrefix(key, "ak-outpost:"):
+		return "Een Authentik-outpost meldt zich weer: inloggen via die outpost werkt."
 	}
 	return "Een storing is voorbij."
 }
@@ -904,6 +906,23 @@ func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Contex
 		out := make([]DownAlert, 0, len(items))
 		for _, it := range items {
 			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
+		}
+		return out, nil
+	}
+}
+
+// CombineDown voegt bronnen van Dienst plat samen (backlog 32: ook een
+// Authentik-outpost die zich niet meldt). Een fout van één bron stopt de
+// ronde: anders zou wat die bron meldde onterecht "Werkt weer" krijgen.
+func CombineDown(srcs ...func(ctx context.Context) ([]DownAlert, error)) func(ctx context.Context) ([]DownAlert, error) {
+	return func(ctx context.Context) ([]DownAlert, error) {
+		var out []DownAlert
+		for _, src := range srcs {
+			l, err := src(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, l...)
 		}
 		return out, nil
 	}

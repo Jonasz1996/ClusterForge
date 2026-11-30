@@ -289,7 +289,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         {check(
           "service_down",
           "Dienst plat",
-          "Kritiek, ook in de stille uren: een cluster ligt plat, of een VM of container die bij het opstarten hoort te starten staat al een kwartier uit. En een melding als het weer werkt.",
+          "Kritiek, ook in de stille uren: een cluster ligt plat, of een VM of container die bij het opstarten hoort te starten staat al een kwartier uit, of een Authentik-outpost meldt zich 10 minuten niet. En een melding als het weer werkt.",
         )}
         {check(
           "certificates",

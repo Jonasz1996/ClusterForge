@@ -87,6 +87,63 @@ func (s *Service) readAKHealth(ctx context.Context, st Settings, node nodeRow, o
 	return h
 }
 
+// DeadOutpost is een outpost met providers die zich niet meer meldt.
+type DeadOutpost struct {
+	PK       string
+	Name     string
+	LastSeen time.Time
+}
+
+func (d DeadOutpost) lastText() string {
+	if d.LastSeen.IsZero() {
+		return "nooit gemeld"
+	}
+	return "laatst gezien " + d.LastSeen.In(time.Local).Format("02/01 15:04")
+}
+
+// deadOutposts geeft de outposts met providers zonder teken van leven.
+func deadOutposts(ak AKRead, now time.Time) []DeadOutpost {
+	if ak.Health == nil {
+		return nil
+	}
+	var out []DeadOutpost
+	for _, o := range ak.Outposts {
+		list, read := ak.Health.Outposts[o.PK]
+		if len(o.Providers) == 0 || !read {
+			continue
+		}
+		d := DeadOutpost{PK: o.PK, Name: o.Name}
+		alive := false
+		for _, in := range list {
+			alive = alive || now.Sub(in.LastSeen) <= akOutpostStale
+			if in.LastSeen.After(d.LastSeen) {
+				d.LastSeen = in.LastSeen
+			}
+		}
+		if !alive {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// DeadOutposts geeft de outposts die zich niet meer melden, volgens de
+// laatste geslaagde lezing van Authentik (backlog 32: voor Dienst plat).
+// Was Authentik zelf niet te lezen, dan niets: daarvoor is er al een
+// regel, en een oude lezing zou een outpost onterecht dood verklaren.
+func (s *Service) DeadOutposts(ctx context.Context) ([]DeadOutpost, error) {
+	st, err := s.Settings(ctx)
+	if err != nil || !st.AuthentikLinked() {
+		return nil, err
+	}
+	var ak AKRead
+	at, msg, err := s.read(ctx, "authentik", &ak)
+	if err != nil || at.IsZero() || msg != "" {
+		return nil, err
+	}
+	return deadOutposts(ak, s.Now()), nil
+}
+
 // akHealthNotices maakt de meldingen voor Wat moet ik doen.
 func akHealthNotices(ak AKRead, now time.Time) []Notice {
 	if ak.Health == nil {
@@ -95,31 +152,14 @@ func akHealthNotices(ak AKRead, now time.Time) []Notice {
 	href := "/publicatie/authentik"
 	var dead, old, expired, soon []string
 	for _, o := range ak.Outposts {
-		if len(o.Providers) == 0 {
-			continue
-		}
-		list, read := ak.Health.Outposts[o.PK]
-		if !read {
-			continue
-		}
-		alive := false
-		for _, in := range list {
-			if now.Sub(in.LastSeen) <= akOutpostStale {
-				alive = true
-			}
-			if in.VersionOutdated && in.VersionShould != "" {
+		for _, in := range ak.Health.Outposts[o.PK] {
+			if len(o.Providers) > 0 && in.VersionOutdated && in.VersionShould != "" {
 				old = append(old, fmt.Sprintf("%s (%s, hoort %s)", o.Name, in.Version, in.VersionShould))
 			}
 		}
-		if !alive {
-			last := "nooit gemeld"
-			for _, in := range list {
-				if !in.LastSeen.IsZero() {
-					last = "laatst gezien " + in.LastSeen.In(time.Local).Format("02/01 15:04")
-				}
-			}
-			dead = append(dead, o.Name+" ("+last+")")
-		}
+	}
+	for _, d := range deadOutposts(ak, now) {
+		dead = append(dead, d.Name+" ("+d.lastText()+")")
 	}
 	for _, c := range ak.Health.Certs {
 		// Beheerde certificaten (zoals dat van de JWT's) vernieuwt Authentik

@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -494,5 +495,21 @@ func TestWeeklyDigest(t *testing.T) {
 	_ = s.Tick(ctx)
 	if got := h.take(); len(got) != 0 || calls != 1 {
 		t.Fatalf("tweede keer: %+v (%d)", got, calls)
+	}
+}
+
+func TestCombineDown(t *testing.T) {
+	a := func(context.Context) ([]DownAlert, error) { return []DownAlert{{Key: "cluster:x"}}, nil }
+	b := func(context.Context) ([]DownAlert, error) { return []DownAlert{{Key: "ak-outpost:1"}}, nil }
+	got, err := CombineDown(a, b)(context.Background())
+	if err != nil || len(got) != 2 || got[1].Key != "ak-outpost:1" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	bad := func(context.Context) ([]DownAlert, error) { return nil, errors.New("weg") }
+	if _, err := CombineDown(a, bad)(context.Background()); err == nil {
+		t.Fatal("fout verwacht")
+	}
+	if !strings.Contains(resolvedText("ak-outpost:1"), "Authentik-outpost") {
+		t.Fatal("tekst")
 	}
 }
