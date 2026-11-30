@@ -78,3 +78,23 @@ ls -1t /var/lib/clusterforge/cron/output/<id>/ | head
   op PostgreSQL. Staat de database in ClusterForge op groen, dan komt de mount
   vanzelf.
 - Het platform start pas op de node met het VIP, nadat de mount er is.
+
+## Het platform komt na een herstart van het cluster niet gezond op
+
+Zo hoort het te lopen (sinds de test van 30-11):
+
+1. `cf-platform` op de VIP-node wacht eerst tot de database verbindingen
+   aanneemt, hoogstens 5 min (`journalctl -u cf-platform`: "Wachten op de
+   database"). Lukt het niet, dan stopt hij met een fout en probeert systemd
+   het na 10 s opnieuw.
+2. Daarna start compose de app. `platform-ctl.sh status` toont **Start van de
+   app** (amber) zolang `/health` nog niet antwoordt.
+3. Stopt de container van de app (`docker ps -a`, `cf-platform-platform-1`
+   staat op Exited), of antwoordt `/health` 15 min na de start nog niet, dan
+   start check het platform op deze node opnieuw. Dat gebeurt hoogstens 2 keer.
+   Daarna geeft de node het VIP af en probeert een andere node het. Is de
+   database weg, dan telt dat niet mee en wacht hij gewoon.
+4. In de log: `journalctl -u keepalived | grep -i 'opnieuw starten'`.
+
+Komt hij ook dan niet op, kijk dan naar `docker logs cf-platform-platform-1`
+op de VIP-node: daar staat waarom de app stopt of blijft hangen.

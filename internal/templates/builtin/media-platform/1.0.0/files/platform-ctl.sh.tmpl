@@ -86,6 +86,20 @@ HASH=/run/cf-platform.hash
 HANGT=/run/cf-platform-mount.hangt
 HANG_KILL=/run/cf-platform-mount.gedood
 HANG_WACHT=60
+# Na een herstart van het cluster (test 30-11): de app kwam op de VIP-node
+# niet gezond op, en de waakhond hierboven telt pas na een eerste gezonde
+# /health. Up wacht daarom eerst hoogstens DB_WACHT s op de database (en
+# stopt anders met een fout; systemd probeert het na 10 s opnieuw). Up zet
+# de tijd van compose up in APP_START. Is de container van de app daarna
+# gestopt (na 60 s), of antwoordt /health START_WACHT s na compose up nog
+# niet (en is de database er wel), dan start check het platform hier
+# opnieuw, hoogstens START_POGINGEN keer; daarna geeft deze node het VIP af.
+# Een gezonde /health of het verlies van het VIP zet de teller terug.
+DB_WACHT=${DB_WACHT:-300}
+APP_START=/run/cf-platform-start
+POGINGEN=/run/cf-platform-startpogingen
+START_WACHT=900
+START_POGINGEN=2
 ENV=/etc/clusterforge/platform.env
 VIP='{{ .params.vip }}'
 CLUSTER='{{ .cluster.slug }}'
@@ -680,17 +694,72 @@ verfris() {
   if [ "$draaide" = 1 ] && has_vip && start_ok; then systemctl start --no-block cf-platform; fi
   echo "verfris: weed mount herstart"
 }
-# Antwoordt de database (het VIP van PostgreSQL) niet? Dan helpt het VIP
-# verhuizen niet: het platform hangt elders net zo. Zonder pg_isready: onbekend.
-db_weg() {
-  command -v pg_isready >/dev/null 2>&1 || return 1
+# db_vraag: pg_isready naar de database van het platform (het VIP van
+# PostgreSQL): 0 klaar, 1 weigert (start nog), 2 of 124 antwoordt niet, 127
+# geen pg_isready op deze node.
+db_vraag() {
+  command -v pg_isready >/dev/null 2>&1 || return 127
   url=$(env_get PLATFORM_DATABASE_URL)
   hostdb=${url#*://}; hostdb=${hostdb#*@}; host=${hostdb%%/*}
   port=${host##*:}; host=${host%:*}
   [ "$port" = "$host" ] && port=5432
   timeout 5 pg_isready -q -h "$host" -p "$port" -t 3 >/dev/null 2>&1
+}
+# Antwoordt de database niet? Dan helpt het VIP verhuizen niet: het platform
+# hangt elders net zo. Zonder pg_isready: onbekend.
+db_weg() {
+  db_vraag
   rc=$?
   [ "$rc" -eq 2 ] || [ "$rc" -eq 124 ]
+}
+# Neemt de database verbindingen aan? Zonder pg_isready: aannemen van wel.
+db_klaar() {
+  db_vraag
+  rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 127 ]
+}
+# Up: wachten tot de database verbindingen aanneemt (na een herstart van het
+# cluster kiest Patroni eerst een leider). Startte de app zonder, dan stopte
+# hij en bleef het platform zonder app staan.
+db_wachten() {
+  db_klaar && return 0
+  echo "Wachten op de database (hoogstens ${DB_WACHT} s)" >&2
+  tot=$(($(date +%s) + DB_WACHT))
+  while [ "$(date +%s)" -lt "$tot" ]; do
+    sleep 5
+    has_vip || { echo "Deze node verloor het VIP terwijl hij op de database wachtte." >&2; exit 3; }
+    db_klaar && { echo "De database is er." >&2; return 0; }
+  done
+  echo "De database neemt na ${DB_WACHT} s nog geen verbindingen aan: up stopt (systemd probeert het opnieuw)" >&2
+  return 1
+}
+# De container van de app is gestopt (60 s of langer na compose up).
+app_gestopt() {
+  b=$(cat "$APP_START" 2>/dev/null)
+  case "$b" in '' | *[!0-9]*) return 1 ;; esac
+  [ $(($(date +%s) - b)) -ge 60 ] || return 1
+  st=$(timeout 5 docker inspect -f '{{"{{"}}.State.Status{{"}}"}}' cf-platform-platform-1 2>/dev/null)
+  [ "$st" = exited ] || [ "$st" = dead ]
+}
+# app_herstart <reden>: het platform hier opnieuw starten, hoogstens
+# START_POGINGEN keer zonder gezonde /health; daarna 1 (VIP afgeven). Is de
+# database weg, dan telt het niet (up wacht op haar).
+app_herstart() {
+  n=$(cat "$POGINGEN" 2>/dev/null)
+  case "$n" in '' | *[!0-9]*) n=0 ;; esac
+  if db_weg; then
+    echo "$1, en de database antwoordt niet: het platform hier opnieuw starten (up wacht op de database)" >&2
+  elif [ "$n" -ge "$START_POGINGEN" ]; then
+    echo "$1; al $n keer opnieuw gestart zonder dat de app gezond werd: VIP afgeven" >&2
+    return 1
+  else
+    n=$((n + 1))
+    echo "$n" >"$POGINGEN"
+    echo "$1: het platform hier opnieuw starten (poging $n van $START_POGINGEN)" >&2
+  fi
+  rm -f "$APP_START"
+  systemctl restart --no-block cf-platform
+  return 0
 }
 # gezond: 1 als de app hier al GEZOND_WACHT s niet antwoordt (zie GEZOND).
 # Het bestand: <start van cf-platform> ok, of <start> fout <sinds epoch>.
@@ -698,12 +767,26 @@ gezond() {
   start=$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)
   if curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:80/health 2>/dev/null; then
     echo "$start ok" >"$GEZOND"
+    rm -f "$POGINGEN"
     return 0
   fi
-  [ -f "$GEZOND" ] || return 0
-  read -r s st sinds <"$GEZOND" || return 0
-  # Sinds deze start nog nooit gezond: het platform start nog.
-  [ "$s" = "$start" ] || return 0
+  if app_gestopt; then
+    app_herstart "De container van de app is gestopt"
+    return
+  fi
+  s=""; st=""; sinds=""
+  [ -f "$GEZOND" ] && read -r s st sinds <"$GEZOND"
+  # Sinds deze start nog nooit gezond: de app start nog (migraties), maar
+  # hoogstens START_WACHT s na compose up.
+  if [ "$s" != "$start" ]; then
+    b=$(cat "$APP_START" 2>/dev/null)
+    case "$b" in '' | *[!0-9]*) return 0 ;; esac
+    nu=$(date +%s)
+    [ $((nu - b)) -ge "$START_WACHT" ] || return 0
+    db_weg && return 0
+    app_herstart "De app antwoordt $((nu - b)) s na zijn start nog niet op /health"
+    return
+  fi
   nu=$(date +%s)
   if [ "$st" = ok ] || db_weg; then
     # Eerste fout, of de database zelf is weg: de klok (opnieuw) starten.
@@ -1175,6 +1258,16 @@ status() {
           chk waakhond "Waakhond van de app" 0 amber "/health faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s gaat het VIP naar een andere node" ;;
         esac
       fi
+      # De app start nog (nog nooit gezond sinds compose up), of check startte
+      # hem al opnieuw (zie APP_START).
+      gs=$(cut -d' ' -f1 "$GEZOND" 2>/dev/null)
+      if [ "$code" != 200 ] && [ "$gs" != "$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)" ] &&
+        b=$(cat "$APP_START" 2>/dev/null) && [ -n "$b" ]; then
+        case "$b" in *[!0-9]*) ;; *)
+          p=$(cat "$POGINGEN" 2>/dev/null)
+          chk start "Start van de app" 0 amber "/health antwoordt $(($(date +%s) - b)) s na de start nog niet${p:+ (al $p keer opnieuw gestart)}; na ${START_WACHT} s start check het platform opnieuw" ;;
+        esac
+      fi
       if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
         g=0; geo --check >/dev/null 2>&1 && g=1
         chk geo "Plaatsnamen (geo-bronnen)" "$g" amber "$([ "$g" = 1 ] && echo klaar || echo "ontbreken: platform-ctl.sh geo")"
@@ -1210,7 +1303,9 @@ case "${1:-}" in
     # Code 3 telt in cf-platform.service als gewoon gestopt (SuccessExitStatus),
     # zodat de unit niet op failed komt en deze node het VIP later nog kan nemen.
     has_vip || { echo "Deze node heeft het VIP $VIP niet: het platform start hier niet." >&2; exit 3; }
+    rm -f "$APP_START"
     gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; exit 1; }
+    db_wachten || exit 1
     mappen || exit 1
     if analyse_on; then analyse_dirs || exit 1; fi
     if arr_on; then arr_dirs || exit 1; fi
@@ -1227,6 +1322,7 @@ case "${1:-}" in
     fi
     fingerprint > "$HASH"
     limits_note
+    date +%s >"$APP_START"
     if arr_on; then
       # Eerst de app (op de voorgrond, zoals zonder mediabeheer); qBittorrent
       # en Prowlarr pas na arr-koppel.
@@ -1243,7 +1339,7 @@ case "${1:-}" in
   down)
     # Eerst arr_start van up laten ophouden; startte het qBittorrent en
     # Prowlarr net, dan wacht down daarop (het slot) en stopt ze daarna.
-    rm -f "$ARR_MAG"
+    rm -f "$ARR_MAG" "$APP_START"
     compose stop
     ( flock -w 60 9 || echo "Mediabeheer: het slot bleef bezet; toch stoppen" >&2
       arr_stop ) 9>"$ARR_LOCK"
@@ -1295,6 +1391,7 @@ case "${1:-}" in
     exit 0
     ;;
   backup)
+    rm -f "$POGINGEN"
     systemctl stop --no-block cf-platform
     exit 0
     ;;
