@@ -116,7 +116,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           <Field
             label={
               st.has_key
-                ? "API-key (leeg laten = de bewaarde houden)"
+                ? `API-key (leeg laten = de bewaarde ${st.key_hint ? `${st.key_hint}… ` : ""}houden)`
                 : "API-key"
             }
             htmlFor="ct-key"
