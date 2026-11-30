@@ -1079,9 +1079,14 @@ status() {
   [ -n "$mg" ] && val mount_rss "Geheugen van de mount (RSS)" "$(human "$mg")" "$mg"
   if cg=$(mount_cg); then
     gm=$(cat "$cg/memory.max" 2>/dev/null)
-    chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
+    [ -n "$gm" ] && chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
       "$([ "$gm" != max ] && echo "$(human "$gm"), eigen $(human "$(mount_anon)")" || echo "geen: MemoryMax werkt niet in deze CT (alleen de verfris van check)")"
   fi
+  # Diagnose van de mount: pprof hoort niet blijvend aan te staan.
+  if [ -f "$MOUNT_DEBUG" ]; then
+    chk mount_debug "Diagnose van de mount (pprof)" 0 amber "staat aan sinds $(date -r "$MOUNT_DEBUG" '+%F %T'); uit met platform-ctl.sh mount-debug uit"
+  fi
+  [ -f "$VERFRIS" ] && val verfris "Laatste verfris van de mount" "$(date -r "$VERFRIS" '+%F %T')"
   sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
   chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"
   vb=$(du -sb /srv/seaweedfs/volume 2>/dev/null | cut -f1)
@@ -1114,6 +1119,12 @@ status() {
       chk containers "Containers gezond" "$([ -z "$bad" ] && echo 1 || echo 0)" red "${bad:-alle containers gezond}"
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
       chk http "App antwoordt (/health)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
+      # De waakhond van check: hoelang /health al faalt (zie gezond).
+      if [ -f "$GEZOND" ] && read -r _ st sinds <"$GEZOND" && [ "$st" = fout ]; then
+        case "$sinds" in '' | *[!0-9]*) ;; *)
+          chk waakhond "Waakhond van de app" 0 amber "/health faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s gaat het VIP naar een andere node" ;;
+        esac
+      fi
       if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
         g=0; geo --check >/dev/null 2>&1 && g=1
         chk geo "Plaatsnamen (geo-bronnen)" "$g" amber "$([ "$g" = 1 ] && echo klaar || echo "ontbreken: platform-ctl.sh geo")"
