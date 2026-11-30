@@ -176,6 +176,15 @@ function WeekReportInner() {
               >
                 Afdrukken
               </Button>
+              {r && (
+                <a
+                  href={`/api/v1/week-report?format=csv&week=${week}`}
+                  download
+                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:border-brand-500 dark:border-slate-600 dark:text-slate-200 print:hidden"
+                >
+                  CSV
+                </a>
+              )}
             </>
           }
         />

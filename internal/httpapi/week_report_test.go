@@ -88,6 +88,12 @@ func TestWeekReportEndpoint(t *testing.T) {
 	if s, _, _ := c.get("/api/v1/week-report"); s != http.StatusOK {
 		t.Fatalf("vorige week: %d", s)
 	}
+	// Backlog 59: als CSV.
+	s, h, csvBody := c.get("/api/v1/week-report?format=csv&week=" + week)
+	if s != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(h.Get("Content-Disposition"), "weekrapport-") ||
+		!strings.HasPrefix(csvBody, "\ufeffonderdeel;naam;waarde;eenheid;toelichting\n") || !strings.Contains(csvBody, "beveiliging;nieuw;1;;") {
+		t.Fatalf("csv: %d %v\n%s", s, h, csvBody)
+	}
 }
 
 func TestWeeklySummary(t *testing.T) {
@@ -131,5 +137,16 @@ func TestWeekTotalsOf(t *testing.T) {
 	}
 	if weekTotalsOf(&weekReportOut{}).UptimeAvg != -1 {
 		t.Fatal("zonder clusters: -1")
+	}
+}
+
+func TestWeekReportCSVCells(t *testing.T) {
+	r := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
+		Uptime: []weekUptime{{Name: "=Web", Percent: 99.5}}}
+	got := string(weekReportCSV(r, time.UTC))
+	for _, want := range []string{"week;van;2026-11-23;;", "week;tot;2026-11-29;;", "uptime;'=Web;99,500;%;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("mist %q in\n%s", want, got)
+		}
 	}
 }

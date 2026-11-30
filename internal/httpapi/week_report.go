@@ -208,6 +208,13 @@ func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	if r.URL.Query().Get("format") == "csv" {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="weekrapport-`+from.Format("2006-01-02")+`.csv"`)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(weekReportCSV(rep, time.Local))
+		return
+	}
 	writeJSON(w, http.StatusOK, rep)
 }
 
