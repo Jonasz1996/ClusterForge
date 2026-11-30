@@ -9061,6 +9061,8 @@ export interface components {
             limited_24h?: number;
             /** @description Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20) */
             known_ips?: string[];
+            /** @description Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst) */
+            usage_14d?: number[];
         };
         ApiTokenRotate: {
             /** @description Nieuwe termijn in dagen; 0 = verloopt niet */

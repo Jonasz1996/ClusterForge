@@ -81,3 +81,32 @@ func (u *tokenUsage) totals() map[uuid.UUID]int64 {
 	}
 	return out
 }
+
+// usageDays is hoeveel dagen de tokenlijst toont (backlog 117).
+const usageDays = 14
+
+// tokenUsageDays geeft per token de aanvragen van de laatste days dagen,
+// oudste eerst en vandaag laatst. Wat nog niet weggeschreven is (hoogstens
+// een minuut), telt niet mee.
+func (s *Server) tokenUsageDays(ctx context.Context, days int) (map[uuid.UUID][]int64, error) {
+	rows, err := s.pool.Query(ctx, `SELECT token_id, (current_date - day)::int, requests FROM api_token_usage
+		WHERE day > current_date - $1::int AND day <= current_date`, days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]int64{}
+	for rows.Next() {
+		var id uuid.UUID
+		var ago int
+		var n int64
+		if err := rows.Scan(&id, &ago, &n); err != nil {
+			return nil, err
+		}
+		if out[id] == nil {
+			out[id] = make([]int64, days)
+		}
+		out[id][days-1-ago] = n
+	}
+	return out, rows.Err()
+}

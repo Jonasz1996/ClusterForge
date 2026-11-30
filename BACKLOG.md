@@ -52,8 +52,6 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 116 | Prometheus: 5xx per route | bewaking | M | De regel api-route-errors heeft geen tegenhanger voor externe bewaking |
-| 117 | API-tokens: gebruik per dag (14 dagen) in de lijst | web | M | Het gebruik staat nu alleen in het weekrapport |
 | 118 | Importsleutels: nieuw adres melden | beveiliging | M | API-tokens doen dat al (#337), importsleutels nog niet |
 | 119 | Importsleutels: gebruik per dag en in het weekrapport | bewaking | M | Gelijk met API-tokens (#343) |
 | 120 | Dagoverzicht: geremde sleutels en routefouten | meldingen | M | Wat 's nachts misging, staat nu niet in de dagmail |
@@ -180,4 +178,6 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 | 112 | Kaart Toezicht op sleutels | #369 |
 | 113 | Storingstest van drie stappen: venster van 5 s | #372 |
 | 114 | api_token_usage opruimen na 400 dagen | #373 |
-| 115 | Prometheus: status en mislukkingen per meldingskanaal | PR_NR |
+| 115 | Prometheus: status en mislukkingen per meldingskanaal | #374 |
+| 116 | Prometheus: 5xx per route (bestond al: `clusterforge_http_request_duration_seconds_count{code="5xx"}`) | vervalt |
+| 117 | API-tokens: gebruik per dag (14 dagen) in de lijst | PR_NR |

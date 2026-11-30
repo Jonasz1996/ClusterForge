@@ -9910,6 +9910,10 @@ components:
           type: array
           items: { type: string }
           description: "Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20)"
+        usage_14d:
+          type: array
+          items: { type: integer, format: int64 }
+          description: "Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst)"
     ApiTokenRotate:
       type: object
       required: [ttl_days]

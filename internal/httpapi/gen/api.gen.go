@@ -5435,6 +5435,9 @@ type ApiToken struct {
 
 	// Scopes Leeg = alle lees-routes; anders alleen de genoemde capabilities
 	Scopes []ApiTokenScopes `json:"scopes"`
+
+	// Usage14d Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst)
+	Usage14d *[]int64 `json:"usage_14d,omitempty"`
 }
 
 // ApiTokenRate Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
