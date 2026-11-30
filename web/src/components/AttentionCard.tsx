@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RestartService } from "@/components/RestartService";
 import { RunCommandAction } from "@/components/RunCommandAction";
 import { Modal } from "@/components/Modal";
@@ -77,6 +77,31 @@ export function AttentionCard() {
   const shown = tools ? items.filter((i) => attentionMatches(i, query)) : items;
   const now = shown.filter((i) => i.tone === "red");
   const later = shown.filter((i) => i.tone !== "red");
+  // Backlog 61: z zet de cursor in het zoekveld (/ is al Zoeken overal).
+  useEffect(() => {
+    if (!tools) return;
+    const onKey = (e: KeyboardEvent) => {
+      const typing =
+        e.target instanceof HTMLElement &&
+        (e.target.isContentEditable ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (
+        (e.key === "z" || e.key === "Z") &&
+        !typing &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        const el = document.getElementById("attention-search");
+        if (el) {
+          e.preventDefault();
+          el.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tools]);
   const pickGroup = (g: "tone" | "topic") => {
     setGroup(g);
     try {
@@ -138,6 +163,7 @@ export function AttentionCard() {
     >
       <div className="flex items-start gap-3">
         <span
+          role="img"
           aria-label={it.tone === "red" ? "ernstig" : "waarschuwing"}
           className={cx(
             "mt-1.5 size-2.5 shrink-0 rounded-full",
@@ -226,11 +252,20 @@ export function AttentionCard() {
       {tools && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Input
+            id="attention-search"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Zoeken in de lijst…"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                e.currentTarget.blur();
+              }
+            }}
+            placeholder="Zoeken in de lijst… (z)"
             aria-label="Zoeken in Wat moet ik doen"
+            aria-keyshortcuts="z"
+            aria-controls="attention-list"
             className="max-w-xs"
           />
           <Select
@@ -242,11 +277,9 @@ export function AttentionCard() {
             <option value="tone">Op dringendheid</option>
             <option value="topic">Op onderwerp</option>
           </Select>
-          {query && (
-            <span className="text-xs text-slate-500">
-              {shown.length} van {items.length}
-            </span>
-          )}
+          <span className="text-xs text-slate-500" aria-live="polite">
+            {query ? `${shown.length} van ${items.length}` : ""}
+          </span>
         </div>
       )}
       {tools && shown.length === 0 && (
@@ -254,35 +287,53 @@ export function AttentionCard() {
           Niets gevonden voor &quot;{query}&quot;.
         </p>
       )}
-      {tools && group === "topic" ? (
-        attentionByTopic(shown).map((g, i) => (
-          <section key={g.topic} className={i > 0 ? "mt-4" : ""}>
-            <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300">
-              {g.topic} ({g.items.length})
-            </h3>
-            <ul className="-mx-2 space-y-0.5">{g.items.map(row)}</ul>
-          </section>
-        ))
-      ) : (
-        <>
-          {now.length > 0 && (
-            <section>
-              <h3 className="mb-1 text-xs font-semibold tracking-wide text-red-700 uppercase dark:text-red-300">
-                Nu doen
+      <div id="attention-list">
+        {tools && group === "topic" ? (
+          attentionByTopic(shown).map((g, i) => (
+            <section
+              key={g.topic}
+              className={i > 0 ? "mt-4" : ""}
+              aria-labelledby={`attn-h-${i}`}
+            >
+              <h3
+                id={`attn-h-${i}`}
+                className="mb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase dark:text-slate-300"
+              >
+                {g.topic} ({g.items.length})
               </h3>
-              <ul className="-mx-2 space-y-0.5">{now.map(row)}</ul>
+              <ul className="-mx-2 space-y-0.5">{g.items.map(row)}</ul>
             </section>
-          )}
-          {later.length > 0 && (
-            <section className={now.length > 0 ? "mt-4" : ""}>
-              <h3 className="mb-1 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">
-                Mag even wachten
-              </h3>
-              <ul className="-mx-2 space-y-0.5">{later.map(row)}</ul>
-            </section>
-          )}
-        </>
-      )}
+          ))
+        ) : (
+          <>
+            {now.length > 0 && (
+              <section aria-labelledby="attn-h-now">
+                <h3
+                  id="attn-h-now"
+                  className="mb-1 text-xs font-semibold tracking-wide text-red-700 uppercase dark:text-red-300"
+                >
+                  Nu doen
+                </h3>
+                <ul className="-mx-2 space-y-0.5">{now.map(row)}</ul>
+              </section>
+            )}
+            {later.length > 0 && (
+              <section
+                className={now.length > 0 ? "mt-4" : ""}
+                aria-labelledby="attn-h-later"
+              >
+                <h3
+                  id="attn-h-later"
+                  className="mb-1 text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
+                >
+                  Mag even wachten
+                </h3>
+                <ul className="-mx-2 space-y-0.5">{later.map(row)}</ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
       {shown.length > 0 && (
         <div className="mt-3 print:hidden">
           <button

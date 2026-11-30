@@ -28,7 +28,6 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 61 | Wat moet ik doen: sneltoets / voor het zoekveld en betere aria | UX | L | Sneller met het toetsenbord |
 | 62 | PBS-datastore zonder geslaagde verify in 30 dagen in Wat moet ik doen | feature | M | Een back-up die nooit gecontroleerd is, is een gok |
 | 63 | /metrics: gezondheid van de server zelf (database, NATS, VictoriaMetrics) | feature | M | Een scraper ziet dan ook als ClusterForge zelf hapert |
 | 64 | Logboek: filter op "via Authentik" en op systeemacties | UX | L | Rolwissels en beëindigde sessies van Authentik terugvinden |
@@ -97,3 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 58 | Tokenlijst toont geremde aanvragen; scopes-bug opgelost | #287 |
 | 59 | Weekrapport als CSV | #288 |
 | 60 | Wat moet ik doen kopiëren als tekst | #289 |
+| 61 | Wat moet ik doen: sneltoets z, Esc en aria | PR_NR |
