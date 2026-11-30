@@ -9,6 +9,13 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
+// routeErrMin en routeErrShare: vanaf zoveel 5xx in het laatste uur, en dat
+// deel van de antwoorden, is een route in de fout.
+const (
+	routeErrMin   = 10
+	routeErrShare = 0.2
+)
+
 // routeErrorsAttention (backlog 100): een oranje regel als een API-route
 // het laatste uur vaak een serverfout (5xx) gaf: minstens 10 keer en een
 // vijfde van zijn antwoorden. Alleen deze server; na een herstart begint
@@ -17,7 +24,7 @@ func (s *Server) routeErrorsAttention(_ context.Context) []gen.AttentionItem {
 	if s.routes == nil {
 		return nil
 	}
-	bad := s.routes.failing(time.Now(), 10, 0.2)
+	bad := s.routes.failing(time.Now(), routeErrMin, routeErrShare)
 	if len(bad) == 0 {
 		return nil
 	}
