@@ -26,7 +26,7 @@ func TestStuckAttention(t *testing.T) {
 	var a struct {
 		Items []struct {
 			ID, Title, Detail, Tone string
-			Actions               []struct{ Kind, Label, Unit string } `json:"actions"`
+			Actions                 []struct{ Kind, Label, Unit string } `json:"actions"`
 		} `json:"items"`
 	}
 	c.do("GET", "/api/v1/attention", nil, &a)
