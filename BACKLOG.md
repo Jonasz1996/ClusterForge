@@ -31,4 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 6 | Zabbix: tab Opgelost (24 u / 7 d, met duur) | #223 |
 | 7 | Zabbix: meldingen vanaf een ernst, één per probleem plus opgelost | #225 |
 | 8 | Zabbix: Escaleren (bericht in Zabbix en melding op alle kanalen) | #227 |
-| 9 | Wat moet ik doen sneller: cache van 15 s, leeg na elke wijziging, traagste delen in het log | PR_NR |
+| 9 | Wat moet ik doen sneller: cache van 15 s, leeg na elke wijziging, traagste delen in het log | #232 |
