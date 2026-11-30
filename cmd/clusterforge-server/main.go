@@ -348,6 +348,8 @@ func serve() error {
 		}
 		return out, nil
 	}
+	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
+	ntf.Due = pvh.GameModeReminders
 	pub.Sync = crons
 	pub.Run = &noderun.Runner{Bus: bus}
 	// Fase 48: een losse installatie vervangen door een cluster en de oude

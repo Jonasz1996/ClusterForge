@@ -130,6 +130,9 @@ type Service struct {
 	// Certs geeft de certificaten die binnen een week verlopen; nil zet de
 	// ochtendmelding uit.
 	Certs func(ctx context.Context) ([]CertAlert, error)
+	// Due laat andere diensten bij elke ronde events schrijven voor wat nu
+	// vervalt (herinnering van de spelmodus); die gaan dan als melding mee.
+	Due func(ctx context.Context) error
 	// Down geeft wat nu plat ligt; nil zet die meldingen uit.
 	Down func(ctx context.Context) ([]DownAlert, error)
 	// Every is hoe vaak de lus kijkt.
@@ -319,6 +322,11 @@ func (s *Service) start(ctx context.Context) error {
 func (s *Service) Tick(ctx context.Context) error {
 	s.tick.Lock()
 	defer s.tick.Unlock()
+	if s.Due != nil {
+		if err := s.Due(ctx); err != nil {
+			s.log.Warn("herinneringen lezen mislukt", "err", err)
+		}
+	}
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return err
@@ -391,7 +399,7 @@ var FailureActions = []string{
 	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
-	"auto.stopped",
+	"auto.stopped", "game_mode.reminder",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -467,6 +475,18 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"no_entry"}
 		if r.Link != "" {
 			m.Link = r.Link + "/"
+		}
+		return m, true
+	}
+	if e.Action == "game_mode.reminder" {
+		// Testronde 30/11, punt 13: de tijd van de spelmodus is om.
+		host, _ := e.Payload["host"].(string)
+		ids, _ := e.Payload["vmids"].(string)
+		m.Title = "Spelmodus op " + host + " loopt nog"
+		m.Body = "De gekozen tijd is om; " + ids + " staan nog uit. Stop de spelmodus in ClusterForge om ze weer te starten."
+		m.Tags = []string{"video_game"}
+		if r.Link != "" {
+			m.Link = r.Link + "/proxmox/spelmodus"
 		}
 		return m, true
 	}

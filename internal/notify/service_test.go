@@ -252,3 +252,17 @@ func TestAutoStoppedMessage(t *testing.T) {
 		t.Fatal("auto.stopped ontbreekt in FailureActions")
 	}
 }
+
+// TestGameModeReminder: de herinnering van de spelmodus (testronde 30/11,
+// punt 13).
+func TestGameModeReminder(t *testing.T) {
+	s := &Service{}
+	m, ok := s.message(context.Background(), Rules{Failures: true, Link: "https://cf"}, audit.Entry{Action: "game_mode.reminder",
+		Payload: map[string]any{"host": "I9", "vmids": "101, 102"}}, nil)
+	if !ok || m.Title != "Spelmodus op I9 loopt nog" || !strings.Contains(m.Body, "101, 102 staan nog uit") || m.Link != "https://cf/proxmox/spelmodus" {
+		t.Fatalf("%v %+v", ok, m)
+	}
+	if !slices.Contains(FailureActions, "game_mode.reminder") {
+		t.Fatal("game_mode.reminder ontbreekt in FailureActions")
+	}
+}

@@ -329,6 +329,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Logboek geëxporteerd (%s regels)", num(p["count"]))
 	case "auto.stopped":
 		return fmt.Sprintf("%s op %s automatisch gestopt: %s", str(p, "label"), str(p, "name"), str(p, "reason"))
+	case "game_mode.started":
+		return fmt.Sprintf("Spelmodus op %s gestart voor %s uur: %s gaan uit", str(p, "host"), num(p["hours"]), str(p, "vmids"))
+	case "game_mode.ended":
+		if b, _ := p["started"].(bool); b {
+			return fmt.Sprintf("Spelmodus op %s gestopt; %s starten weer", str(p, "host"), str(p, "vmids"))
+		}
+		return fmt.Sprintf("Spelmodus op %s gestopt; de gasten blijven uit", str(p, "host"))
+	case "game_mode.reminder":
+		return fmt.Sprintf("Spelmodus op %s loopt nog; %s staan uit", str(p, "host"), str(p, "vmids"))
 	case "auto.resumed":
 		return fmt.Sprintf("%s op %s weer automatisch", str(p, "label"), str(p, "name"))
 	case "audit.archived":

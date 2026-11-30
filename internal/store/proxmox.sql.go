@@ -441,6 +441,9 @@ LEFT JOIN clusters cl ON cl.id = n.cluster_id
 WHERE r.type IN ('qemu', 'lxc') AND r.status = 'stopped' AND NOT r.template AND g.onboot
   AND r.status_since < $1::timestamptz
   AND (n.id IS NULL OR n.lifecycle = 'active')
+  -- Spelmodus: bewust uitgezet tot de spelmodus eindigt.
+  AND NOT EXISTS (SELECT 1 FROM game_modes gm WHERE gm.ended_at IS NULL AND gm.connection_id = r.connection_id
+                  AND gm.pve_node = r.pve_node AND r.vmid = ANY(gm.vmids))
 ORDER BY c.name, r.vmid
 `
 

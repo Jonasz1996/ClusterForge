@@ -1232,6 +1232,20 @@ type FirewallSetting struct {
 	UpdatedBy      *uuid.UUID
 }
 
+type GameMode struct {
+	ID           uuid.UUID
+	NodeID       uuid.UUID
+	ConnectionID *uuid.UUID
+	PveNode      string
+	Vmids        []int32
+	StartedAt    time.Time
+	StartedBy    *uuid.UUID
+	RemindAt     time.Time
+	RemindedAt   *time.Time
+	EndedAt      *time.Time
+	EndedBy      *uuid.UUID
+}
+
 type GitChange struct {
 	ID             uuid.UUID
 	RepoID         uuid.UUID

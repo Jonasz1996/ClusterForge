@@ -39,12 +39,37 @@ func TestList(t *testing.T) {
 	guest(105, "lxc", "stopped", true, old)         // node in onderhoud
 	exec(`INSERT INTO nodes (hostname, role, proxmox_id, pve_vmid, lifecycle) VALUES ('onderhoud', 'node', $1, 105, 'maintenance')`, conn)
 
+	// 106: in de spelmodus (testronde 30/11, punt 13) → telt niet; na het
+	// stoppen van de spelmodus wel.
+	guest(106, "lxc", "stopped", true, old)
+	var host uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('i9') RETURNING id`).Scan(&host); err != nil {
+		t.Fatal(err)
+	}
+	gm, err := q.InsertGameMode(ctx, store.InsertGameModeParams{NodeID: host, ConnectionID: &conn, PveNode: "i9", Vmids: []int32{106}, RemindAt: time.Now().Add(-time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	items, err := List(ctx, q, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(items) != 2 {
 		t.Fatalf("items: %+v", items)
+	}
+	// De herinnering komt één keer.
+	for i, want := range []int{1, 0} {
+		due, err := q.DueGameModes(ctx, time.Now())
+		if err != nil || len(due) != want {
+			t.Fatalf("ronde %d: %+v, %v", i, due, err)
+		}
+	}
+	if _, err := q.EndGameMode(ctx, store.EndGameModeParams{ID: gm.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := List(ctx, q, time.Now()); err != nil || len(items) != 3 {
+		t.Fatalf("na de spelmodus: %+v, %v", items, err)
 	}
 	if items[0].Kind != KindCluster || items[0].Title != "Cluster Media ligt plat" {
 		t.Fatalf("cluster: %+v", items[0])
