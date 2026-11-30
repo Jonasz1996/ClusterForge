@@ -146,6 +146,31 @@ func (s *Server) dailyAPI(ctx context.Context, now time.Time) []string {
 	} else {
 		s.log.WarnContext(ctx, "dagoverzicht: geremde sleutels", "err", err)
 	}
+	// Backlog 130: nieuwe adressen van sleutels en logins (zonder het
+	// eerste gebruik).
+	rows, err = s.pool.Query(ctx, `SELECT CASE action WHEN 'auth.login_new_ip' THEN 'login ' || coalesce(payload->>'username', '')
+			WHEN 'security.import_token_new_ip' THEN 'importsleutel ' || coalesce(payload->>'name', '')
+			ELSE 'token ' || coalesce(payload->>'name', '') END, count(*)::int
+		FROM events WHERE action IN ('auth.login_new_ip', 'api_token.new_ip', 'security.import_token_new_ip') AND ts >= $1
+			AND coalesce(payload->>'first', 'false') <> 'true'
+		GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 5`, now.Add(-24*time.Hour))
+	if err == nil {
+		var fresh []string
+		for rows.Next() {
+			var who string
+			var n int
+			if rows.Scan(&who, &n) != nil {
+				continue
+			}
+			fresh = append(fresh, fmt.Sprintf("%s (%d)", who, n))
+		}
+		rows.Close()
+		if len(fresh) > 0 {
+			out = append(out, "nieuwe adressen: "+names(fresh))
+		}
+	} else {
+		s.log.WarnContext(ctx, "dagoverzicht: nieuwe adressen", "err", err)
+	}
 	if s.routes != nil {
 		var failing []string
 		for _, f := range s.routes.failing(now, routeErrMin, routeErrShare) {

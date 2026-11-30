@@ -57,7 +57,6 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 130 | Dagoverzicht: nieuwe adressen van sleutels en logins | meldingen | M | Wat 's nachts nieuw was, in de dagmail |
 | 131 | Prometheus: open incidenten per ernst | bewaking | H | Incidenten zijn nu niet extern te bewaken |
 | 132 | Prometheus: mislukte taken van 24 uur | bewaking | M | Idem voor taken |
 | 133 | Prometheus: verloop per API-token en importsleutel | bewaking | M | Alarm voor een sleutel die verloopt |
@@ -197,4 +196,5 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 | 126 | Importsleutels: gebruik per dag (14 dagen) in de lijst | #390 |
 | 127 | Aandacht: sleutel vanaf veel nieuwe adressen | #391 |
 | 128 | Login vanaf een nieuw adres in het logboek | #392 |
-| 129 | Meldingen: login vanaf een nieuw adres naar je telefoon | PR_NR |
+| 129 | Meldingen: login vanaf een nieuw adres naar je telefoon | #393 |
+| 130 | Dagoverzicht: nieuwe adressen van sleutels en logins | PR_NR |
