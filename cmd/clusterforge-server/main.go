@@ -58,6 +58,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
+	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi"
 	"github.com/Jonasz1996/clusterforge/internal/incidents"
@@ -346,6 +347,8 @@ func serve() error {
 	capa := capacity.NewService(pool, log)
 	// Backlog 27: het logboek doorsturen naar syslog.
 	sfw := syslogfwd.NewService(pool, audit.NewService(q), ev, log)
+	// Backlog 30: de backends van HAProxy bewaken (alleen lezen).
+	hap := haproxymon.NewService(pool, &noderun.Runner{Bus: bus}, log)
 	pub.Sync = crons
 	pub.Run = &noderun.Runner{Bus: bus}
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
@@ -566,6 +569,7 @@ func serve() error {
 	goLoop(ctx, log, "diskwear", pvh.DiskWearLoop)
 	goLoop(ctx, log, "capacity", capa.Loop)
 	goLoop(ctx, log, "syslog", sfw.Loop)
+	goLoop(ctx, log, "haproxy", hap.Loop)
 	if git.Enabled() {
 		goLoop(ctx, log, "git", git.Run)
 	}
@@ -584,7 +588,7 @@ func serve() error {
 			Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 			Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 			GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-			Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+			Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 		}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
