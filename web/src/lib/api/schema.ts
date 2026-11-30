@@ -16959,6 +16959,16 @@ export interface components {
        * @enum {string}
        */
       min_level?: "all" | "warning" | "critical";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+       * @enum {string}
+       */
+      digests?: "auto" | "always" | "never";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+       * @enum {string}
+       */
+      reminders?: "auto" | "always" | "never";
     };
     CrowdSecNotify: {
       channels: components["schemas"]["CrowdSecNotifyChannel"][];
@@ -16984,6 +16994,16 @@ export interface components {
        * @enum {string}
        */
       min_level?: "all" | "warning" | "critical";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+       * @enum {string}
+       */
+      digests?: "auto" | "always" | "never";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+       * @enum {string}
+       */
+      reminders?: "auto" | "always" | "never";
     };
     NotifyRules: {
       /**

@@ -27,7 +27,11 @@ type Row = {
   target?: string;
   // Backlog 18: wat naar dit kanaal gaat.
   min_level: "all" | "warning" | "critical";
+  // Backlog 76: overzicht en herinneringen apart, auto volgt het niveau.
+  digests: Choice;
+  reminders: Choice;
 };
+type Choice = "auto" | "always" | "never";
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   {
@@ -60,6 +64,8 @@ const rowsOf = (n: NotifySettings): Row[] =>
     token: "",
     target: c.target,
     min_level: c.min_level ?? "all",
+    digests: c.digests ?? "auto",
+    reminders: c.reminders ?? "auto",
   }));
 
 export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
@@ -122,6 +128,8 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         url: x.url || undefined,
         token: x.token || undefined,
         min_level: x.min_level,
+        digests: x.digests,
+        reminders: x.reminders,
       })),
     });
   const check = (
@@ -239,6 +247,36 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   <option value="critical">Alleen kritiek</option>
                 </Select>
               </Field>
+              <Field label="Dag- en weekoverzicht" htmlFor={`nt-dig-${i}`}>
+                <Select
+                  id={`nt-dig-${i}`}
+                  className="w-full sm:w-40"
+                  value={x.digests}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    upd(i, { digests: e.target.value as Choice })
+                  }
+                >
+                  <option value="auto">Volgens &quot;Wat&quot;</option>
+                  <option value="always">Altijd</option>
+                  <option value="never">Nooit</option>
+                </Select>
+              </Field>
+              <Field label="Herinneringen" htmlFor={`nt-rem-${i}`}>
+                <Select
+                  id={`nt-rem-${i}`}
+                  className="w-full sm:w-40"
+                  value={x.reminders}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    upd(i, { reminders: e.target.value as Choice })
+                  }
+                >
+                  <option value="auto">Volgens &quot;Wat&quot;</option>
+                  <option value="always">Altijd</option>
+                  <option value="never">Nooit</option>
+                </Select>
+              </Field>
               {isAdmin && (
                 <Button
                   variant="ghost"
@@ -263,6 +301,8 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                     url: "",
                     token: "",
                     min_level: "all",
+                    digests: "auto",
+                    reminders: "auto",
                   },
                 ])
               }

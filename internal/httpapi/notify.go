@@ -66,6 +66,12 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		if c.MinLevel != nil {
 			ci.MinLevel = string(*c.MinLevel)
 		}
+		if c.Digests != nil {
+			ci.Digests = string(*c.Digests)
+		}
+		if c.Reminders != nil {
+			ci.Reminders = string(*c.Reminders)
+		}
 		chans = append(chans, ci)
 	}
 	var extra map[string]notify.Secret
@@ -162,7 +168,15 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		if c.MinLevel != "" {
 			lvl = gen.CrowdSecNotifyChannelMinLevel(c.MinLevel)
 		}
-		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl})
+		dig, rem := gen.CrowdSecNotifyChannelDigestsAuto, gen.CrowdSecNotifyChannelRemindersAuto
+		if c.Digests != "" {
+			dig = gen.CrowdSecNotifyChannelDigests(c.Digests)
+		}
+		if c.Reminders != "" {
+			rem = gen.CrowdSecNotifyChannelReminders(c.Reminders)
+		}
+		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
+			Digests: &dig, Reminders: &rem})
 	}
 	if s.crowdsec != nil {
 		if cs, err := s.crowdsec.Settings(r.Context()); err == nil {
