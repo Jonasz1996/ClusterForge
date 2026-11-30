@@ -240,7 +240,9 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           )}
           {test.isError && <Alert>{(test.error as Error).message}</Alert>}
           {test.data && (
-            <Alert kind={test.data.ok ? "success" : "error"}>{test.data.detail}</Alert>
+            <Alert kind={!test.data.ok ? "error" : test.data.broad ? "info" : "success"}>
+              {test.data.detail}
+            </Alert>
           )}
         </div>
       )}

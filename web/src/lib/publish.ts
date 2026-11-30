@@ -860,7 +860,7 @@ export function useSyncCssthema() {
   });
 }
 
-export type CssthemaTest = { ok: boolean; version?: string; detail: string };
+export type CssthemaTest = { ok: boolean; version?: string; detail: string; broad?: boolean };
 
 export function useTestCssthema() {
   return useMutation({
