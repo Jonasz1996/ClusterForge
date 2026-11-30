@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 51 | Test dat elke route een handler heeft | #279 |
 | 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
 | 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | #282 |
-| 54 | Metrics per cluster, VIP en certificaat | PR_NR |
+| 54 | Metrics per cluster, VIP en certificaat | #283 |
