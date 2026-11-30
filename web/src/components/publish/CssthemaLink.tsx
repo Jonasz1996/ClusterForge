@@ -201,12 +201,26 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           gebeurt in de volgende rondes (20 per ronde van vijf minuten).
         </p>
       )}
-      <Pages pages={v.pages} admin={admin && st.enabled} />
+      <Pages pages={v.pages} admin={admin && st.enabled} base={st.url} />
     </div>
   );
 }
 
-function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
+// cssthemaHref linkt naar Services in cssthema, gefilterd op deze host.
+function cssthemaHref(base: string, domain: string) {
+  const q = new URLSearchParams({ q: domain, filter: "clusterforge" });
+  return `${base}/services?${q}`;
+}
+
+function Pages({
+  pages,
+  admin,
+  base,
+}: {
+  pages: CssthemaPage[];
+  admin: boolean;
+  base: string;
+}) {
   const sync = useSyncCssthema();
   if (pages.length === 0) {
     return <p className="text-slate-500">Nog geen pagina&apos;s opgehaald.</p>;
@@ -232,7 +246,19 @@ function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
               className="border-t border-slate-100 align-top dark:border-slate-800"
             >
               <td className="py-1.5 pr-3 font-mono">
-                {p.domain}
+                {base && p.snapshot_id ? (
+                  <a
+                    href={cssthemaHref(base, p.domain)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sky-700 hover:underline dark:text-sky-400"
+                    title="Open deze dienst in cssthema"
+                  >
+                    {p.domain}
+                  </a>
+                ) : (
+                  p.domain
+                )}
                 <span className="text-slate-400">
                   {p.path !== "/" ? p.path : ""}
                 </span>
