@@ -130,6 +130,12 @@ met de hosts. Weigert cssthema de key (http 401/403), dan is de melding rood:
 dan komt niets meer door tot er een nieuwe key is. De link opent Publicatie
 met het cssthema-venster open (`/publicatie?cssthema=1`).
 
+Duurde de laatste ronde langer dan 10 minuten (en was die van het voorbije
+etmaal), dan staat er een oranje melding "De laatste ronde naar cssthema
+duurde N minuten": meestal een trage of hangende app of te veel extra paden.
+Zoek in de paginatabel (zoekveld boven de tabel: host, pad, node, status of
+foutmelding) welke pagina's het zijn.
+
 Begint een pagina te falen, dan staat in de activiteit (en de tijdlijn van
 What Broke) één event `publish.cssthema_failed`; lukt ze weer, dan
 `publish.cssthema_recovered`.
@@ -144,6 +150,7 @@ Een pagina met `fout` komt opnieuw aan de beurt na zo lang als ze al faalt: mins
 | `fout` · cssthema: http 403 | Scope ontbreekt, of de server staat niet in `TRUSTED_PROXIES` van cssthema | Scope nakijken; in cssthema `TRUSTED_PROXIES=192.168.0.0/16` |
 | `fout` · te veel pagina's (429) | cssthema laat hoogstens 600 pagina's per 5 minuten per key toe | Wacht; de volgende poging komt vanzelf |
 | `fout` · niet bereikbaar | Adres of firewall | `curl -s -o /dev/null -w '%{http_code}\n' http://192.168.114.154/api/v1/meta` vanaf deze server geeft `200` |
+| `fout` · cssthema stuurt door naar … | NPM of cssthema stuurt door (bijvoorbeeld http naar https); ClusterForge volgt dat nooit met de key | Het genoemde adres invullen bij de koppeling, **Verbinding testen** |
 | `fout` · agent op … | De agent haalde de pagina niet (dienst plat, verkeerde poort) | De dienst bij Publicatie en de node nakijken |
 | `overgeslagen` · stuurt door naar … | Login op een andere host (Authentik) | Die pagina met `vastleggen.py` vastleggen |
 | `overgeslagen` · deze app heeft geen /pad | Extra pagina bestaat niet bij die app | Niets; of het pad weghalen |
@@ -172,5 +179,6 @@ Uitleg vanuit cssthema: `docs/ops/clusterforge-snapshots.md` in de cssthema-repo
 | 5 (30/11) | Pauze bij 429, melding brede key, extra pagina's per host, relatieve tijden, deze docs | #339, #340, #342, #344 |
 | 6 (1/12) | Tests voor paden, ongeldige regels tonen, laatste en volgende ronde, CSV | #349, #351, #354, #357, #358 |
 | 7 (1/12) | Trager opnieuw bij blijvende fout, oude agents tonen, waarschuwing bij http, rondetest, deze docs | #362, #364, #365, #368 |
+| 8 (1/12) | Zoekveld boven de paginatabel, melding bij een trage ronde, geen doorverwijzing volgen met de key, test voor cssHostDomain, deze docs | #379, #380, #381, #382 |
 
 De cssthema-kant staat in de CHANGELOG van Jonasz1996/cssthema (Unreleased).
