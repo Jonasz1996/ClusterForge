@@ -784,6 +784,8 @@ export type CssthemaSettings = {
   skip: string[];
   // Paden naast de startpagina, zoals /login.
   extra_paths: string[];
+  // Proxy hosts (NPM-id) die uit staan.
+  skip_hosts: number[];
   updated_at?: string;
 };
 
@@ -791,6 +793,8 @@ export type CssthemaPage = {
   host_id: number;
   // start, of de naam van een extra pad (login, admin-settings).
   page: string;
+  // Deze host staat uit (wordt niet meer opgehaald).
+  off?: boolean;
   domain: string;
   node: string;
   app: string;
@@ -818,6 +822,7 @@ export type CssthemaInput = {
   clear_key?: boolean;
   skip: string[];
   extra_paths: string[];
+  skip_hosts?: number[];
 };
 
 export function useCssthema() {

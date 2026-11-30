@@ -9,6 +9,7 @@ import {
   useSyncCssthema,
   useTestCssthema,
   type CssthemaPage,
+  type CssthemaSettings,
   type CssthemaView,
 } from "@/lib/publish";
 
@@ -201,7 +202,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           gebeurt in de volgende rondes (20 per ronde van vijf minuten).
         </p>
       )}
-      <Pages pages={v.pages} admin={admin && st.enabled} base={st.url} />
+      <Pages pages={v.pages} admin={admin && st.enabled} base={st.url} settings={st} />
     </div>
   );
 }
@@ -216,12 +217,27 @@ function Pages({
   pages,
   admin,
   base,
+  settings,
 }: {
   pages: CssthemaPage[];
   admin: boolean;
   base: string;
+  settings: CssthemaSettings;
 }) {
   const sync = useSyncCssthema();
+  const save = useSaveCssthema();
+  // Een host aan of uit: de rest van de koppeling blijft zoals bewaard.
+  const toggle = (hostID: number, off: boolean) =>
+    save.mutate({
+      enabled: settings.enabled,
+      url: settings.url,
+      api_key: "",
+      skip: settings.skip,
+      extra_paths: settings.extra_paths,
+      skip_hosts: off
+        ? [...settings.skip_hosts, hostID]
+        : settings.skip_hosts.filter((id) => id !== hostID),
+    });
   if (pages.length === 0) {
     return <p className="text-slate-500">Nog geen pagina&apos;s opgehaald.</p>;
   }
@@ -271,9 +287,13 @@ function Pages({
               </td>
               <td className="py-1.5 pr-3">{p.node}</td>
               <td className="py-1.5 pr-3">
-                <Badge tone={tone[p.status as keyof typeof tone] ?? "slate"}>
-                  {p.status}
-                </Badge>
+                {p.off ? (
+                  <Badge tone="slate">uit</Badge>
+                ) : (
+                  <Badge tone={tone[p.status as keyof typeof tone] ?? "slate"}>
+                    {p.status}
+                  </Badge>
+                )}
                 {p.failing_since && (
                   <span className="ml-1 text-slate-500">
                     sinds {when(p.failing_since)}
@@ -291,14 +311,30 @@ function Pages({
               </td>
               <td className="py-1.5">
                 {admin && (
-                  <Button
-                    variant="secondary"
-                    disabled={sync.isPending}
-                    title="Alle pagina's van deze host opnieuw ophalen"
-                    onClick={() => sync.mutate([p.host_id])}
-                  >
-                    Opnieuw
-                  </Button>
+                  <div className="flex gap-1">
+                    {!p.off && (
+                      <Button
+                        variant="secondary"
+                        disabled={sync.isPending}
+                        title="Alle pagina's van deze host opnieuw ophalen"
+                        onClick={() => sync.mutate([p.host_id])}
+                      >
+                        Opnieuw
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      disabled={save.isPending}
+                      title={
+                        p.off
+                          ? "Deze host weer naar cssthema sturen"
+                          : "Deze host niet meer ophalen (de snapshot in cssthema blijft)"
+                      }
+                      onClick={() => toggle(p.host_id, !p.off)}
+                    >
+                      {p.off ? "Aanzetten" : "Uitzetten"}
+                    </Button>
+                  </div>
                 )}
               </td>
             </tr>
@@ -306,6 +342,7 @@ function Pages({
         </tbody>
       </table>
       {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
+      {save.isError && <Alert>{(save.error as Error).message}</Alert>}
     </div>
   );
 }

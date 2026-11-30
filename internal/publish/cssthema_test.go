@@ -40,7 +40,7 @@ func TestCssTargets(t *testing.T) {
 			{ID: 6, Domains: []string{"elders.jbogaert.be"}, Enabled: true},
 		},
 	}
-	got := cssTargets(ov, nodes, []string{"vault"}, nil)
+	got := cssTargets(ov, nodes, []string{"vault"}, nil, nil)
 	if len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}
@@ -48,7 +48,10 @@ func TestCssTargets(t *testing.T) {
 	if g.HostID != 1 || g.Domain != "nginx.jbogaert.be" || g.Node != "npm1" || g.Port != 81 || g.HTTPS || g.App != "nginx-proxy-manager" || g.Version != "2.12.3" {
 		t.Fatalf("%+v", g)
 	}
-	if len(cssTargets(ov, nodes, nil, []int{3})) != 1 {
+	if len(cssTargets(ov, nodes, []string{"vault"}, []int{1}, nil)) != 0 {
+		t.Fatal("host uit")
+	}
+	if len(cssTargets(ov, nodes, nil, nil, []int{3})) != 1 {
 		t.Fatal("only")
 	}
 	if a, v := appOf(ServiceRow{Unit: "cf-grafana.service"}); a != "grafana" || v != "" {
@@ -130,6 +133,14 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 	if st.URL != srv.URL || !st.HasKey || st.KeyHint != "ct_12345678" || len(st.Skip) != 1 || st.Skip[0] != "vault" {
 		t.Fatalf("%+v", st)
+	}
+	// Een host uitzetten; zonder SkipHosts blijft de bewaarde lijst.
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, SkipHosts: []int{7, 7, 8}}); err != nil ||
+		len(st.SkipHosts) != 2 {
+		t.Fatalf("%+v %v", st.SkipHosts, err)
+	}
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL}); err != nil || len(st.SkipHosts) != 2 {
+		t.Fatalf("%+v %v", st.SkipHosts, err)
 	}
 	key, err := s.cssthemaKey(st)
 	if err != nil || !strings.HasPrefix(key, "ct_12345678_") {
