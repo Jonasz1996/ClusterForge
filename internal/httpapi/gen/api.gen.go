@@ -5885,7 +5885,10 @@ type AuditIntegrityResult struct {
 		Action  *string                          `json:"action,omitempty"`
 		EventId int64                            `json:"event_id"`
 		Kind    AuditIntegrityResultProblemsKind `json:"kind"`
-		Seq     int64                            `json:"seq"`
+
+		// Month Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief
+		Month *string `json:"month,omitempty"`
+		Seq   int64   `json:"seq"`
 	} `json:"problems"`
 	Sealed int64 `json:"sealed"`
 

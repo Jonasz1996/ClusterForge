@@ -182,8 +182,12 @@ func TestVerifyArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds := map[string]int{}
+	month := old.Format("2006-01")
 	for _, p := range res.Problems {
 		kinds[p.Kind]++
+		if p.Month != month {
+			t.Fatalf("maand %q, wil %q", p.Month, month)
+		}
 	}
 	if kinds["archive_changed"] != 1 || kinds["archive_missing"] != 1 || len(res.Problems) != 2 || res.ArchiveVerified != 2 {
 		t.Fatalf("na knoeien: %+v", res)

@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 110 | Echtheid: bij een probleem in het archief de maand tonen | UX | L | Een regel-id zegt weinig als de regel niet meer in het logboek staat |
 | 111 | Dagoverzicht: de kop van de logboekketen, zoals de weekmelding | security | L | Elke dag een kop buiten ClusterForge maakt een herrekende keten sneller zichtbaar |
 | 112 | API-handleiding: tokengebruik, nieuwe adressen en de rem van importsleutels | docs | L | De handleiding loopt achter op ronde 8 |
 
@@ -163,4 +162,5 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 106 | known_ips in de lijst + wissen | #359 |
 | 107 | PATCH met name + knop hernoemen | #360 |
 | 108 | 10 routes uit de lijst van #317 | #361 |
-| 109 | failing in /self/routes + blok in de kaart | PR_NR |
+| 109 | failing in /self/routes + blok in de kaart | #363 |
+| 110 | Problem.month + tekst in Echtheid | PR_NR |

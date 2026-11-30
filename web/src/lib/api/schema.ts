@@ -9123,6 +9123,8 @@ export interface components {
                 /** @enum {string} */
                 kind: "changed" | "deleted" | "chain" | "archive_changed" | "archive_missing";
                 action?: string;
+                /** @description Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief */
+                month?: string;
             }[];
             /**
              * Format: int64
