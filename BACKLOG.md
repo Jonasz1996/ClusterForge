@@ -129,4 +129,4 @@ gaten in meldingen en bewaking.
 | 75 | Hashketen over het logboek (migratie 00203), Logboek → Echtheid | #305 |
 | 76 | Per kanaal: dag-/weekoverzicht en herinneringen altijd/nooit/volgens niveau | #306 |
 | 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | #308 |
-| 78 | Testmelding per kanaal | PR_NR |
+| 78 | Testmelding per kanaal | #309 |
