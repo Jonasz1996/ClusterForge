@@ -84,6 +84,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
+	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 	"github.com/Jonasz1996/clusterforge/internal/stacks"
 	"github.com/Jonasz1996/clusterforge/internal/status"
@@ -327,6 +328,19 @@ func serve() error {
 			if it.Status == certs.StatusExpired || it.Status == certs.StatusUrgent {
 				out = append(out, notify.CertAlert{Name: it.Name, Where: it.Where, Days: it.Days})
 			}
+		}
+		return out, nil
+	}
+	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
+	// ligt of een container met onboot=1 een kwartier uit staat.
+	ntf.Down = func(ctx context.Context) ([]notify.DownAlert, error) {
+		items, err := servicedown.List(ctx, store.New(pool), time.Now())
+		if err != nil {
+			return nil, err
+		}
+		out := make([]notify.DownAlert, 0, len(items))
+		for _, it := range items {
+			out = append(out, notify.DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
 		}
 		return out, nil
 	}

@@ -37,7 +37,24 @@ INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (connection_id, pve_id) DO UPDATE
 SET type = EXCLUDED.type, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, name = EXCLUDED.name,
-    status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at;
+    status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at,
+    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END;
+
+-- name: ListStoppedOnbootGuests :many
+-- VM's en containers die bij het opstarten van de host horen te starten
+-- (onboot=1) maar sinds before uit staan. Nodes in onderhoud of afbouw staan
+-- bewust uit en tellen niet.
+SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node, r.status_since,
+       n.id AS node_id, n.hostname AS node_hostname, cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env
+FROM proxmox_resources r
+JOIN proxmox_guest_config g ON g.connection_id = r.connection_id AND g.vmid = r.vmid
+JOIN proxmox_connections c ON c.id = r.connection_id
+LEFT JOIN nodes n ON n.proxmox_id = r.connection_id AND n.pve_vmid = r.vmid
+LEFT JOIN clusters cl ON cl.id = n.cluster_id
+WHERE r.type IN ('qemu', 'lxc') AND r.status = 'stopped' AND NOT r.template AND g.onboot
+  AND r.status_since < sqlc.arg('before')::timestamptz
+  AND (n.id IS NULL OR n.lifecycle = 'active')
+ORDER BY c.name, r.vmid;
 
 -- name: DeleteStaleProxmoxResources :exec
 DELETE FROM proxmox_resources WHERE connection_id = $1 AND synced_at < $2;

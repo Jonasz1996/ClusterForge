@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/resources"
+	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 )
 
@@ -92,6 +94,18 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	}
 	add("clusters-split", red, plural(len(split), "cluster heeft", "clusters hebben")+" split-brain (VIP op meer dan één node)", names(split), "/clusters", len(split))
 	add("clusters-down", red, plural(len(down), "cluster ligt", "clusters liggen")+" plat", names(down), "/clusters", len(down))
+	// VM's en containers met onboot=1 die al een kwartier uit staan
+	// (testronde 30/11: 10 containers op I9 stonden 26 uur uit).
+	if down, err := servicedown.List(ctx, s.q, time.Now()); err == nil {
+		var guests []string
+		for _, it := range down {
+			if it.Guest != nil {
+				guests = append(guests, it.Guest.Name+" ("+strconv.Itoa(it.Guest.VMID)+")")
+			}
+		}
+		add("guests-onboot-stopped", red, plural(len(guests), "VM of container staat", "VM's of containers staan")+" uit terwijl ze bij het opstarten horen te starten",
+			names(guests), "/proxmox/gasten", len(guests))
+	}
 	add("clusters-degraded", amber, plural(len(degraded), "cluster werkt", "clusters werken")+" met minder reserve", names(degraded), "/clusters", len(degraded))
 
 	var offline, drift []string

@@ -577,6 +577,23 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /service-down:
+    get:
+      operationId: getServiceDown
+      summary: Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ServiceDownItem" }
+        "401": { $ref: "#/components/responses/Error" }
   /users:
     get:
       operationId: listUsers
@@ -17408,6 +17425,7 @@ components:
         lab: { type: boolean, description: Ook incidenten in labclusters }
         failures: { type: boolean, description: Mislukte taken en acties }
         certificates: { type: boolean, description: "Elke ochtend om 9 uur: certificaten die binnen een week verlopen" }
+        service_down: { type: boolean, description: "Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan." }
         quiet_from: { type: integer, minimum: 0, maximum: 23 }
         quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
         link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
@@ -17439,6 +17457,28 @@ components:
       required: [keep_months]
       properties:
         keep_months: { type: integer, minimum: 0, maximum: 120 }
+    ServiceDownItem:
+      type: object
+      required: [key, kind, title, detail, href, lab]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [cluster, guest] }
+        title: { type: string }
+        detail: { type: string }
+        href: { type: string }
+        lab: { type: boolean }
+        since: { type: string, format: date-time }
+        guest: { $ref: "#/components/schemas/ServiceDownGuest" }
+    ServiceDownGuest:
+      type: object
+      required: [connection_id, connection, vmid, type, name, host]
+      properties:
+        connection_id: { type: string, format: uuid }
+        connection: { type: string }
+        vmid: { type: integer }
+        type: { type: string, description: qemu of lxc }
+        name: { type: string }
+        host: { type: string }
     NotifySettings:
       type: object
       required: [channels, rules, available, crowdsec_channels, failure_actions]

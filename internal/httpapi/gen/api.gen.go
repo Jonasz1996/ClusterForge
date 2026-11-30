@@ -3768,6 +3768,24 @@ func (e SelfLocationSource) Valid() bool {
 	}
 }
 
+// Defines values for ServiceDownItemKind.
+const (
+	ServiceDownItemKindCluster ServiceDownItemKind = "cluster"
+	ServiceDownItemKindGuest   ServiceDownItemKind = "guest"
+)
+
+// Valid indicates whether the value is a known member of the ServiceDownItemKind enum.
+func (e ServiceDownItemKind) Valid() bool {
+	switch e {
+	case ServiceDownItemKindCluster:
+		return true
+	case ServiceDownItemKindGuest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceImpact.
 const (
 	ServiceImpactDegraded ServiceImpact = "degraded"
@@ -12923,6 +12941,9 @@ type NotifyRules struct {
 
 	// Resolved Ook melden als een incident opgelost is
 	Resolved bool `json:"resolved"`
+
+	// ServiceDown Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan.
+	ServiceDown *bool `json:"service_down,omitempty"`
 }
 
 // NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft
@@ -14163,6 +14184,33 @@ type ServerInfo struct {
 	MetricsEnabled bool   `json:"metrics_enabled"`
 	Version        string `json:"version"`
 }
+
+// ServiceDownGuest defines model for ServiceDownGuest.
+type ServiceDownGuest struct {
+	Connection   string             `json:"connection"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Host         string             `json:"host"`
+	Name         string             `json:"name"`
+
+	// Type qemu of lxc
+	Type string `json:"type"`
+	Vmid int    `json:"vmid"`
+}
+
+// ServiceDownItem defines model for ServiceDownItem.
+type ServiceDownItem struct {
+	Detail string              `json:"detail"`
+	Guest  *ServiceDownGuest   `json:"guest,omitempty"`
+	Href   string              `json:"href"`
+	Key    string              `json:"key"`
+	Kind   ServiceDownItemKind `json:"kind"`
+	Lab    bool                `json:"lab"`
+	Since  *time.Time          `json:"since,omitempty"`
+	Title  string              `json:"title"`
+}
+
+// ServiceDownItemKind defines model for ServiceDownItem.Kind.
+type ServiceDownItemKind string
 
 // ServiceImpact Wat een afhankelijkheid doet; none zonder uitval
 type ServiceImpact string
@@ -18629,6 +18677,9 @@ type ServerInterface interface {
 	// SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 	// (PUT /self-location)
 	SetSelfLocation(w http.ResponseWriter, r *http.Request)
+	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
+	// (GET /service-down)
+	GetServiceDown(w http.ResponseWriter, r *http.Request)
 	// CreateService Een dienst aanmaken in een cluster, op een losse node of extern (admin)
 	// (POST /services)
 	CreateService(w http.ResponseWriter, r *http.Request)
@@ -21491,6 +21542,12 @@ func (_ Unimplemented) GetSelfLocation(w http.ResponseWriter, r *http.Request) {
 // SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 // (PUT /self-location)
 func (_ Unimplemented) SetSelfLocation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
+// (GET /service-down)
+func (_ Unimplemented) GetServiceDown(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34164,6 +34221,20 @@ func (siw *ServerInterfaceWrapper) SetSelfLocation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetServiceDown operation middleware
+func (siw *ServerInterfaceWrapper) GetServiceDown(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetServiceDown(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateService operation middleware
 func (siw *ServerInterfaceWrapper) CreateService(w http.ResponseWriter, r *http.Request) {
 
@@ -35454,6 +35525,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/archive/{month}", wrapper.DownloadAuditArchive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/service-down", wrapper.GetServiceDown)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users", wrapper.ListUsers)

@@ -161,6 +161,9 @@ func decorate(it *gen.AttentionItem) {
 	case "clusters-down", "clusters-split":
 		set(gen.AttentionItemImpactServiceDown)
 		acts = append(acts, link("Wat brak er?", "/incidenten"), link("Logs", "/logs"))
+	case "guests-onboot-stopped":
+		set(gen.AttentionItemImpactServiceDown)
+		acts = append(acts, link("Gasten", "/proxmox/gasten"))
 	case "clusters-degraded":
 		set(gen.AttentionItemImpactServiceOk)
 	case "agents-offline":

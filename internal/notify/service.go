@@ -52,6 +52,9 @@ type Rules struct {
 	// Certificates: elke ochtend om CertHour de certificaten die binnen
 	// een week verlopen of verlopen zijn.
 	Certificates bool `json:"certificates"`
+	// ServiceDown: een melding (kritiek) als een dienst plat ligt, en
+	// een als hij weer werkt.
+	ServiceDown bool `json:"service_down"`
 	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
 	// komt alleen wat kritiek is. Gelijk is uit.
 	QuietFrom int `json:"quiet_from"`
@@ -63,7 +66,7 @@ type Rules struct {
 
 // DefaultRules: incidenten vanaf hoog buiten lab, met opgelost, mislukte
 // acties en certificaten.
-var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: true, Certificates: true}
+var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: true, Certificates: true, ServiceDown: true}
 
 // CertHour is het uur (lokale tijd) van de certificatenmelding.
 const CertHour = 9
@@ -105,6 +108,13 @@ type CertAlert struct {
 	Days        int
 }
 
+// DownAlert is iets dat plat ligt, voor de melding "dienst plat".
+type DownAlert struct {
+	// Key is vast voor dezelfde storing.
+	Key, Title, Body, Path string
+	Lab                    bool
+}
+
 // Service stuurt de meldingen.
 type Service struct {
 	pool  *pgxpool.Pool
@@ -120,6 +130,8 @@ type Service struct {
 	// Certs geeft de certificaten die binnen een week verlopen; nil zet de
 	// ochtendmelding uit.
 	Certs func(ctx context.Context) ([]CertAlert, error)
+	// Down geeft wat nu plat ligt; nil zet die meldingen uit.
+	Down func(ctx context.Context) ([]DownAlert, error)
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
 
@@ -320,6 +332,11 @@ func (s *Service) Tick(ctx context.Context) error {
 	} else if ok {
 		msgs = append(msgs, m)
 	}
+	down, err := s.downMessages(ctx, st)
+	if err != nil {
+		return err
+	}
+	msgs = append(msgs, down...)
 	if len(msgs) == 0 || len(st.Channels) == 0 {
 		return nil
 	}
@@ -552,4 +569,79 @@ func (s *Service) certMessage(ctx context.Context, st Settings) (Message, bool, 
 		m.Link = st.Rules.Link + "/certificaten"
 	}
 	return m, true, nil
+}
+
+// downMessages vergelijkt wat nu plat ligt met wat al gemeld is: nieuw
+// geeft een kritieke melding, voorbij een melding "werkt weer". Wie de lijst
+// eerst verzet, stuurt (twee servers).
+func (s *Service) downMessages(ctx context.Context, st Settings) ([]Message, error) {
+	// Zonder kanalen of met de regel uit blijft de lijst staan: wie later een
+	// kanaal toevoegt, hoort meteen wat nu plat ligt.
+	if s.Down == nil || !st.Rules.ServiceDown || len(st.Channels) == 0 {
+		return nil, nil
+	}
+	list, err := s.Down(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Een nieuwe lijst: DeleteFunc zou de lijst van de aanroeper wijzigen.
+	var keep []DownAlert
+	for _, d := range list {
+		if d.Key != "" && (st.Rules.Lab || !d.Lab) {
+			keep = append(keep, d)
+		}
+	}
+	list = keep
+	var old []string
+	if err := s.pool.QueryRow(ctx, `SELECT down_sent FROM notify_settings WHERE id = 1`).Scan(&old); err != nil {
+		return nil, err
+	}
+	now := make([]string, 0, len(list))
+	for _, d := range list {
+		now = append(now, d.Key)
+	}
+	slices.Sort(now)
+	slices.Sort(old)
+	if slices.Equal(now, old) {
+		return nil, nil
+	}
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET down_sent = $1 WHERE id = 1 AND down_sent = $2`, now, old)
+	if err != nil || tag.RowsAffected() == 0 {
+		return nil, err
+	}
+	link := func(path string) string {
+		if st.Rules.Link == "" {
+			return ""
+		}
+		return st.Rules.Link + path
+	}
+	var out []Message
+	for _, d := range list {
+		if slices.Contains(old, d.Key) {
+			continue
+		}
+		out = append(out, Message{Title: "Dienst plat: " + d.Title, Body: d.Body, Level: "critical", Event: "service.down",
+			Tags: []string{"rotating_light"}, Link: link(d.Path), At: s.Now()})
+	}
+	if st.Rules.Resolved {
+		for _, k := range old {
+			if !slices.Contains(now, k) {
+				out = append(out, Message{Title: "Werkt weer", Body: resolvedText(k), Level: "info", Event: "service.up",
+					Tags: []string{"white_check_mark"}, Link: link("/"), At: s.Now()})
+			}
+		}
+	}
+	return out, nil
+}
+
+// resolvedText zegt in gewone taal wat weer werkt; de sleutel is alles wat
+// er nog van over is.
+func resolvedText(key string) string {
+	switch {
+	case strings.HasPrefix(key, "cluster:"):
+		return "Een cluster dat plat lag, werkt weer."
+	case strings.HasPrefix(key, "guest:"):
+		return "Een VM of container die uit stond, draait weer."
+	}
+	return "Een storing is voorbij."
 }

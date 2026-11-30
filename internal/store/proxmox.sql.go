@@ -172,7 +172,7 @@ func (q *Queries) GetProxmoxConnection(ctx context.Context, id uuid.UUID) (Proxm
 }
 
 const getProxmoxGuest = `-- name: GetProxmoxGuest :one
-SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at FROM proxmox_resources
+SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, status_since FROM proxmox_resources
 WHERE connection_id = $1 AND vmid = $2 AND type IN ('qemu', 'lxc')
 `
 
@@ -195,6 +195,7 @@ func (q *Queries) GetProxmoxGuest(ctx context.Context, arg GetProxmoxGuestParams
 		&i.Template,
 		&i.Data,
 		&i.SyncedAt,
+		&i.StatusSince,
 	)
 	return i, err
 }
@@ -286,7 +287,7 @@ func (q *Queries) ListProxmoxConnections(ctx context.Context) ([]ProxmoxConnecti
 }
 
 const listProxmoxResources = `-- name: ListProxmoxResources :many
-SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, n.id AS node_id, n.hostname AS node_hostname
+SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, r.status_since, n.id AS node_id, n.hostname AS node_hostname
 FROM proxmox_resources r
 LEFT JOIN nodes n ON n.proxmox_id = r.connection_id AND n.pve_vmid = r.vmid AND r.type IN ('qemu', 'lxc')
 WHERE r.connection_id = $1
@@ -319,8 +320,74 @@ func (q *Queries) ListProxmoxResources(ctx context.Context, connectionID uuid.UU
 			&i.ProxmoxResource.Template,
 			&i.ProxmoxResource.Data,
 			&i.ProxmoxResource.SyncedAt,
+			&i.ProxmoxResource.StatusSince,
 			&i.NodeID,
 			&i.NodeHostname,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoppedOnbootGuests = `-- name: ListStoppedOnbootGuests :many
+SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node, r.status_since,
+       n.id AS node_id, n.hostname AS node_hostname, cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env
+FROM proxmox_resources r
+JOIN proxmox_guest_config g ON g.connection_id = r.connection_id AND g.vmid = r.vmid
+JOIN proxmox_connections c ON c.id = r.connection_id
+LEFT JOIN nodes n ON n.proxmox_id = r.connection_id AND n.pve_vmid = r.vmid
+LEFT JOIN clusters cl ON cl.id = n.cluster_id
+WHERE r.type IN ('qemu', 'lxc') AND r.status = 'stopped' AND NOT r.template AND g.onboot
+  AND r.status_since < $1::timestamptz
+  AND (n.id IS NULL OR n.lifecycle = 'active')
+ORDER BY c.name, r.vmid
+`
+
+type ListStoppedOnbootGuestsRow struct {
+	ConnectionID   uuid.UUID
+	ConnectionName string
+	Vmid           *int32
+	Type           string
+	Name           string
+	PveNode        string
+	StatusSince    time.Time
+	NodeID         *uuid.UUID
+	NodeHostname   *string
+	ClusterID      *uuid.UUID
+	ClusterName    *string
+	ClusterEnv     NullEnvironment
+}
+
+// VM's en containers die bij het opstarten van de host horen te starten
+// (onboot=1) maar sinds before uit staan. Nodes in onderhoud of afbouw staan
+// bewust uit en tellen niet.
+func (q *Queries) ListStoppedOnbootGuests(ctx context.Context, before time.Time) ([]ListStoppedOnbootGuestsRow, error) {
+	rows, err := q.db.Query(ctx, listStoppedOnbootGuests, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStoppedOnbootGuestsRow{}
+	for rows.Next() {
+		var i ListStoppedOnbootGuestsRow
+		if err := rows.Scan(
+			&i.ConnectionID,
+			&i.ConnectionName,
+			&i.Vmid,
+			&i.Type,
+			&i.Name,
+			&i.PveNode,
+			&i.StatusSince,
+			&i.NodeID,
+			&i.NodeHostname,
+			&i.ClusterID,
+			&i.ClusterName,
+			&i.ClusterEnv,
 		); err != nil {
 			return nil, err
 		}
