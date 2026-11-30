@@ -17647,6 +17647,16 @@ components:
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
         digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
         reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
+        last: { $ref: "#/components/schemas/NotifyChannelLast" }
+    NotifyChannelLast:
+      type: object
+      description: Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+      required: [at, ok]
+      properties:
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        error: { type: string }
+        test: { type: boolean }
     CrowdSecNotify:
       type: object
       required: [channels, auto_block, new_alerts, alert_burst, node_problems, list_problems, manual_bans]

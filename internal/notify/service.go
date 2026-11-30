@@ -199,9 +199,37 @@ type Settings struct {
 	// Available: de server heeft een masterkey, dus kanalen kunnen bewaard
 	// worden.
 	Available bool
-	enc       []byte
-	keyID     string
-	cursor    int64
+	// Status (backlog 92): de laatste aflevering per kanaal-id.
+	Status map[string]ChannelStatus
+	enc    []byte
+	keyID  string
+	cursor int64
+}
+
+// ChannelStatus is de laatste aflevering naar een kanaal.
+type ChannelStatus struct {
+	At    time.Time `json:"at"`
+	OK    bool      `json:"ok"`
+	Error string    `json:"error,omitempty"`
+	Test  bool      `json:"test,omitempty"`
+}
+
+// send stuurt naar één kanaal en onthoudt hoe dat afliep.
+func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, test bool) error {
+	err := Send(ctx, s.HTTP, c.Kind, sec, m)
+	st := ChannelStatus{At: s.Now(), OK: err == nil, Test: test}
+	if err != nil {
+		st.Error = err.Error()
+		if len(st.Error) > 300 {
+			st.Error = st.Error[:300]
+		}
+	}
+	b, _ := json.Marshal(st)
+	if _, uerr := s.pool.Exec(ctx, `UPDATE notify_settings SET channel_status = channel_status || jsonb_build_object($1::text, $2::jsonb) WHERE id = 1`,
+		c.ID, b); uerr != nil {
+		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
+	}
+	return err
 }
 
 // CertAlert is een certificaat voor de ochtendmelding.
@@ -263,9 +291,9 @@ var aad = []byte("notify:channels")
 // Settings leest de meldingen.
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	var st Settings
-	var chans, rules []byte
-	err := s.pool.QueryRow(ctx, `SELECT channels, channels_enc, key_id, rules, cursor, updated_at, updated_by FROM notify_settings WHERE id = 1`).
-		Scan(&chans, &st.enc, &st.keyID, &rules, &st.cursor, &st.UpdatedAt, &st.UpdatedBy)
+	var chans, rules, status []byte
+	err := s.pool.QueryRow(ctx, `SELECT channels, channels_enc, key_id, rules, cursor, updated_at, updated_by, channel_status FROM notify_settings WHERE id = 1`).
+		Scan(&chans, &st.enc, &st.keyID, &rules, &st.cursor, &st.UpdatedAt, &st.UpdatedBy, &status)
 	if err != nil {
 		return st, err
 	}
@@ -277,6 +305,8 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if st.Channels == nil {
 		st.Channels = []Channel{}
 	}
+	st.Status = map[string]ChannelStatus{}
+	_ = json.Unmarshal(status, &st.Status)
 	st.Available = s.Box != nil
 	return st, nil
 }
@@ -422,7 +452,7 @@ func (s *Service) Test(ctx context.Context, channel string) (map[string]string, 
 		out[c.Name] = ""
 		m := Message{Title: "Testmelding van ClusterForge", Body: "Incidenten en andere meldingen van ClusterForge komen voortaan hier binnen.",
 			Level: "info", Event: "test", Tags: []string{"white_check_mark"}, Link: st.Rules.Link, At: s.Now()}
-		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+		if err := s.send(ctx, c, sec[c.ID], m, true); err != nil {
 			out[c.Name] = err.Error()
 		}
 	}
@@ -484,7 +514,7 @@ func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) 
 			continue
 		}
 		out[c.Name] = ""
-		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+		if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
 			out[c.Name] = err.Error()
 		}
 	}
@@ -589,7 +619,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			if !c.wants(m) {
 				continue
 			}
-			if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+			if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
 				s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
 			}
 		}

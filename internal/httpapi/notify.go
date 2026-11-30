@@ -177,8 +177,15 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		if c.Reminders != "" {
 			rem = gen.CrowdSecNotifyChannelReminders(c.Reminders)
 		}
-		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
-			Digests: &dig, Reminders: &rem})
+		ch := gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
+			Digests: &dig, Reminders: &rem}
+		if l, ok := st.Status[c.ID]; ok {
+			ch.Last = &gen.NotifyChannelLast{At: l.At, Ok: l.OK, Test: &l.Test}
+			if l.Error != "" {
+				ch.Last.Error = &l.Error
+			}
+		}
+		out.Channels = append(out.Channels, ch)
 	}
 	if s.crowdsec != nil {
 		if cs, err := s.crowdsec.Settings(r.Context()); err == nil {

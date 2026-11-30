@@ -8050,6 +8050,9 @@ type CrowdSecNotifyChannel struct {
 	Id      string                        `json:"id"`
 	Kind    CrowdSecNotifyChannelKind     `json:"kind"`
 
+	// Last Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+	Last *NotifyChannelLast `json:"last,omitempty"`
+
 	// MinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
 	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
 	Name     string                         `json:"name"`
@@ -13335,6 +13338,14 @@ type NodeRuntime struct {
 	CollectedAt nullable.Nullable[time.Time]       `json:"collected_at"`
 	Facts       nullable.Nullable[Facts]           `json:"facts"`
 	Heartbeat   nullable.Nullable[HeartbeatStatus] `json:"heartbeat"`
+}
+
+// NotifyChannelLast Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+type NotifyChannelLast struct {
+	At    time.Time `json:"at"`
+	Error *string   `json:"error,omitempty"`
+	Ok    bool      `json:"ok"`
+	Test  *bool     `json:"test,omitempty"`
 }
 
 // NotifyInput defines model for NotifyInput.
