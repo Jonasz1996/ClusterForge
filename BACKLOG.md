@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
 | 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | #282 |
 | 54 | Metrics per cluster, VIP en certificaat | #283 |
-| 55 | API-handleiding met metrics en rate limit | PR_NR |
+| 55 | API-handleiding met metrics en rate limit | #284 |
