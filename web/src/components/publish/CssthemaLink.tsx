@@ -439,6 +439,15 @@ function cssthemaHref(base: string, domain: string) {
   return `${base}/services?${q}`;
 }
 
+/** Zoekt (zonder hoofdletters) in host, pagina, pad, node, app, status en foutmelding. */
+function searchMatches(p: CssthemaPage, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [p.domain, p.page, p.path, p.node, p.app, p.status, p.detail].some((v) =>
+    (v ?? "").toLowerCase().includes(q),
+  );
+}
+
 function Pages({
   pages,
   admin,
@@ -455,7 +464,8 @@ function Pages({
   const [picked, setFilter] = useState<Filter>("alle");
   // Is de laatste fout opgelost, dan valt het filter terug op alle.
   const filter = pages.some((p) => matches(p, picked)) ? picked : "alle";
-  const shown = pages.filter((p) => matches(p, filter));
+  const [query, setQuery] = useState("");
+  const shown = pages.filter((p) => matches(p, filter) && searchMatches(p, query));
   // Een host aan of uit: de rest van de koppeling blijft zoals bewaard.
   const toggle = (hostID: number, off: boolean) =>
     save.mutate({
@@ -493,6 +503,14 @@ function Pages({
             </button>
           );
         })}
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Zoek op host, pad, node of status"
+          aria-label="Zoek in de pagina's"
+          className="ml-2 min-w-[12rem] flex-1 rounded border border-slate-200 bg-transparent px-2 py-0.5 text-xs dark:border-slate-700"
+        />
         <button
           type="button"
           onClick={() => downloadCsv(shown)}
@@ -599,6 +617,9 @@ function Pages({
           ))}
         </tbody>
       </table>
+      {shown.length === 0 && (
+        <p className="py-2 text-slate-500">Geen pagina&apos;s die passen bij deze zoekterm.</p>
+      )}
       {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
       {sync.data?.round && (
         <Alert kind={sync.data.round.fout ? "error" : "success"}>
