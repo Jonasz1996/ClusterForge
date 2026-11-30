@@ -69,7 +69,7 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		items = append(items, toAPIToken(store.ApiToken{
 			ID: t.ID, Name: t.Name, Prefix: t.Prefix, ClusterIds: t.ClusterIds, ExpiresAt: t.ExpiresAt,
 			CreatedAt: t.CreatedAt, CreatedBy: t.CreatedBy, LastUsedAt: t.LastUsedAt, LastUsedIp: t.LastUsedIp,
-			Scopes: t.Scopes, Rate: t.Rate,
+			Scopes: t.Scopes, Rate: t.Rate, KnownIps: t.KnownIps,
 		}, t.CreatedByName, names))
 		// Backlog 58: hoe vaak dit token de voorbije 24 uur geremd werd.
 		n := s.tokenLimited.count(t.ID, time.Now())
@@ -228,6 +228,10 @@ func toAPIToken(t store.ApiToken, by string, names map[uuid.UUID]string) gen.Api
 		Scopes:    scopes,
 		ExpiresAt: nullableOf(t.ExpiresAt), CreatedAt: t.CreatedAt, CreatedBy: by,
 		LastUsedAt: nullableOf(t.LastUsedAt), LastUsedIp: t.LastUsedIp,
+		KnownIps: &[]string{},
+	}
+	if len(t.KnownIps) > 0 {
+		out.KnownIps = &t.KnownIps
 	}
 	if t.Rate != "" {
 		rate := gen.ApiTokenRate(t.Rate)

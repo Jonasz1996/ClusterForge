@@ -1343,6 +1343,17 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /api-tokens/{tokenId}/known-ips:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: clearApiTokenKnownIps
+      summary: De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+      responses:
+        "204": { description: Gewist }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /api-tokens/{tokenId}/rotate:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -9706,6 +9717,10 @@ components:
         last_used_ip: { type: string }
         rate: { type: string, enum: [normal, high], description: "Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde" }
         limited_24h: { type: integer, description: "Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server" }
+        known_ips:
+          type: array
+          items: { type: string }
+          description: "Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20)"
     ApiTokenRotate:
       type: object
       required: [ttl_days]

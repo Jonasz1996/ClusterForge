@@ -22,6 +22,7 @@ import {
   useCreateApiToken,
   useDashboardPreview,
   useDeleteApiToken,
+  useClearKnownIps,
   useRotateApiToken,
   useUpdateApiToken,
   ttlOf,
@@ -168,6 +169,7 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
 function TokenList({ items }: { items: ApiToken[] }) {
   const remove = useDeleteApiToken();
   const rotate = useRotateApiToken();
+  const clearIps = useClearKnownIps();
   const [fresh, setFresh] = useState<{ name: string; token: string } | null>(
     null,
   );
@@ -223,6 +225,33 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   {ago(t.last_used_at, now)}
                   {t.last_used_ip && (
                     <span className="text-slate-500"> · {t.last_used_ip}</span>
+                  )}
+                  {(t.known_ips?.length ?? 0) > 1 && (
+                    <span className="block text-xs text-slate-500">
+                      <span
+                        title={`Gekende adressen (oudste eerst): ${(t.known_ips ?? []).join(", ")}`}
+                      >
+                        {t.known_ips!.length} adressen:{" "}
+                        {t.known_ips!.slice(-5).reverse().join(", ")}
+                        {t.known_ips!.length > 5 && " …"}
+                      </span>{" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        disabled={clearIps.isPending}
+                        onClick={async () => {
+                          if (
+                            await askConfirm(
+                              `De ${t.known_ips!.length} gekende adressen van "${t.name}" wissen? Het token blijft werken; het volgende gebruik staat weer als eerste gebruik in het logboek.`,
+                              { confirmLabel: "Wissen" },
+                            )
+                          )
+                            clearIps.mutate(t.id);
+                        }}
+                      >
+                        wissen
+                      </button>
+                    </span>
                   )}
                   {!!t.limited_24h && (
                     <span

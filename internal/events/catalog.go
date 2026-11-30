@@ -270,6 +270,7 @@ var Known = map[string]Spec{
 	"api_token.rotated":                 {CategorySecurity, "API-token voor dashboard vernieuwd"},
 	"api_token.updated":                 {CategorySecurity, "API-token voor dashboard gewijzigd"},
 	"api_token.new_ip":                  {CategorySecurity, "API-token gebruikt vanaf een nieuw adres"},
+	"api_token.known_ips_cleared":       {CategorySecurity, "Gekende adressen van een API-token gewist"},
 	"api_token.rate_limited":            {CategorySecurity, "API-token of importsleutel geremd (te veel aanvragen)"},
 	"node.facts_changed":                {CategoryAgents, "Facts van node gewijzigd"},
 	"node.cron_added":                   {CategoryCron, "Cronjob verschenen op node"},

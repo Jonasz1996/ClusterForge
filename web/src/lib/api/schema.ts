@@ -1244,6 +1244,25 @@ export interface paths {
         patch: operations["updateApiToken"];
         trace?: never;
     };
+    "/api-tokens/{tokenId}/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106) */
+        delete: operations["clearApiTokenKnownIps"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api-tokens/{tokenId}/rotate": {
         parameters: {
             query?: never;
@@ -8892,6 +8911,8 @@ export interface components {
             rate?: "normal" | "high";
             /** @description Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server */
             limited_24h?: number;
+            /** @description Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20) */
+            known_ips?: string[];
         };
         ApiTokenRotate: {
             /** @description Nieuwe termijn in dagen; 0 = verloopt niet */
@@ -20128,6 +20149,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearApiTokenKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
