@@ -36,6 +36,10 @@ var (
 	pageImportRe = regexp.MustCompile(`(?i)@import\s+(?:url\(\s*)?["']?([^"')\s;]+)["']?\s*\)?[^;]*;`)
 	pageURLRe    = regexp.MustCompile(`(?i)url\(\s*(?:"([^"]*)"|'([^']*)'|([^)'"\s]*))\s*\)`)
 	pageZipPath  = regexp.MustCompile(`[^A-Za-z0-9._~/-]`)
+	pageScriptRe = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script\s*>`)
+	pageStyleRe  = regexp.MustCompile(`(?is)<(style|noscript|template)\b[^>]*>.*?</(style|noscript|template)\s*>`)
+	pageTagRe    = regexp.MustCompile(`(?s)<[^>]*>`)
+	pageHeadRe   = regexp.MustCompile(`(?is)<head\b.*?</head\s*>`)
 )
 
 // pageAssetExt zijn de afbeeldingen en fonts die mee mogen.
@@ -176,6 +180,7 @@ func (f *pageFetcher) capture(ctx context.Context, start string) (*protocol.Page
 		return out, fmt.Errorf("%s gaf geen HTML", out.FinalPath)
 	}
 	out.Title = pageTitle(body)
+	out.Shell = isShell(body)
 	base := cur
 	if m := pageBaseRe.FindSubmatch(body); m != nil {
 		if b, err := cur.Parse(html.UnescapeString(string(m[1]))); err == nil {
@@ -361,4 +366,19 @@ func relPath(from, to string) string {
 		b = append(b, "..")
 	}
 	return strings.Join(append(b, parts[i:]...), "/")
+}
+
+// isShell: een single-page app zonder inhoud in de HTML (alleen een lege
+// <div id="root"> en scripts). Gemeten: minder dan 40 tekens zichtbare tekst
+// in de body en minstens één script.
+func isShell(body []byte) bool {
+	if !pageScriptRe.Match(body) {
+		return false
+	}
+	b := pageHeadRe.ReplaceAll(body, nil)
+	b = pageScriptRe.ReplaceAll(b, nil)
+	b = pageStyleRe.ReplaceAll(b, nil)
+	b = pageTagRe.ReplaceAll(b, []byte(" "))
+	text := strings.Join(strings.Fields(html.UnescapeString(string(b))), " ")
+	return len(text) < 40
 }

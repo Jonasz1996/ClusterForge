@@ -38,7 +38,7 @@ ClusterForge levert hem aan cssthema, en houdt hem bij na elke update.
 
 Publicatie → **Pagina's naar cssthema**: aanzetten, adres
 (`http://192.168.114.154`), de API-key uit cssthema (Beheer → API-keys,
-scopes `services:read` en `services:write`) en eventueel woorden in hosts die
+alleen scope `snapshots:push`) en eventueel woorden in hosts die
 niet mogen. De key staat versleuteld (`publish_cssthema`, aad
 `publish:cssthema`). Per host staat de stand in `publish_cssthema_pages`:
 verstuurd, ongewijzigd, overgeslagen of fout, met uitleg, en een knop

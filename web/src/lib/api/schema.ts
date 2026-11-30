@@ -5978,6 +5978,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/publish/cssthema/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde */
+        post: operations["testPublishCssthema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/publish/cssthema/sync": {
         parameters: {
             query?: never;
@@ -27232,6 +27249,33 @@ export interface operations {
         };
         responses: {
             /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testPublishCssthema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description Uitkomst */
             200: {
                 headers: {
                     [name: string]: unknown;

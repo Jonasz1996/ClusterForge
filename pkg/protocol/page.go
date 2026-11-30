@@ -61,6 +61,9 @@ type PageResult struct {
 	// fout); Skipped afbeeldingen en fonts die niet meer pasten.
 	Missing []string `json:"missing,omitempty"`
 	Skipped int      `json:"skipped,omitempty"`
+	// Shell: de HTML heeft bijna geen zichtbare tekst maar wel scripts: een
+	// single-page app die alles met JavaScript opbouwt.
+	Shell bool `json:"shell,omitempty"`
 	// OffHost: de app stuurde door naar een andere host (zoals de login
 	// van Authentik); dat adres, en geen pagina.
 	OffHost string `json:"off_host,omitempty"`

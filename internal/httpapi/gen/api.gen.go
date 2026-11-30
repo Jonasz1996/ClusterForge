@@ -17175,6 +17175,9 @@ type SavePublishCssthemaJSONRequestBody = PveObject
 // SyncPublishCssthemaJSONRequestBody defines body for SyncPublishCssthema for application/json ContentType.
 type SyncPublishCssthemaJSONRequestBody = PveObject
 
+// TestPublishCssthemaJSONRequestBody defines body for TestPublishCssthema for application/json ContentType.
+type TestPublishCssthemaJSONRequestBody = PveObject
+
 // SetPublishOwnerJSONRequestBody defines body for SetPublishOwner for application/json ContentType.
 type SetPublishOwnerJSONRequestBody = PveObject
 
@@ -18440,6 +18443,9 @@ type ServerInterface interface {
 	// SyncPublishCssthema De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle
 	// (POST /publish/cssthema/sync)
 	SyncPublishCssthema(w http.ResponseWriter, r *http.Request)
+	// TestPublishCssthema De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde
+	// (POST /publish/cssthema/test)
+	TestPublishCssthema(w http.ResponseWriter, r *http.Request)
 	// AcceptPublishDrift Een handmatige wijziging in NPM aanvaarden als de nieuwe gewenste toestand (admin)
 	// (POST /publish/hosts/{hostId}/accept)
 	AcceptPublishDrift(w http.ResponseWriter, r *http.Request, hostId int)
@@ -21071,6 +21077,12 @@ func (_ Unimplemented) SavePublishCssthema(w http.ResponseWriter, r *http.Reques
 // SyncPublishCssthema De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle
 // (POST /publish/cssthema/sync)
 func (_ Unimplemented) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestPublishCssthema De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde
+// (POST /publish/cssthema/test)
+func (_ Unimplemented) TestPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32497,6 +32509,20 @@ func (siw *ServerInterfaceWrapper) SyncPublishCssthema(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// TestPublishCssthema operation middleware
+func (siw *ServerInterfaceWrapper) TestPublishCssthema(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestPublishCssthema(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AcceptPublishDrift operation middleware
 func (siw *ServerInterfaceWrapper) AcceptPublishDrift(w http.ResponseWriter, r *http.Request) {
 
@@ -36560,6 +36586,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/publish/cssthema", wrapper.SavePublishCssthema)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/publish/cssthema/test", wrapper.TestPublishCssthema)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/publish/cssthema/sync", wrapper.SyncPublishCssthema)
