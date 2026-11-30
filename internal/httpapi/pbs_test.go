@@ -21,6 +21,8 @@ type pbsSim struct {
 	mu    sync.Mutex
 	calls []string
 	gcRan bool
+	// extra geeft een eigen antwoord voor een commando (testronde 30/11).
+	extra func(c string) (string, bool)
 }
 
 const pbsUPID = `UPID:pbs1:000012AB:0001A2B3:00000003:65F0A1B2:garbage_collection:store1:root@pam:`
@@ -30,6 +32,12 @@ func (p *pbsSim) cmd(_ context.Context, _ string, argv, _ []string, out io.Write
 	p.mu.Lock()
 	p.calls = append(p.calls, c)
 	p.mu.Unlock()
+	if p.extra != nil {
+		if res, ok := p.extra(c); ok {
+			_, _ = io.WriteString(out, res)
+			return 0, nil
+		}
+	}
 	switch {
 	case strings.HasPrefix(c, "dpkg-query"):
 		_, _ = io.WriteString(out, "4.0.14-1")

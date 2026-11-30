@@ -419,6 +419,8 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
 		api.With(s.requireSession).Get("/auto-brakes", s.listAutoBrakes)
 		api.With(s.requireSession).Post("/auto-brakes/resume", s.resumeAutoBrake)
+		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
+		api.With(s.requireSession).Post("/pbs-orphans/delete", s.pbsDeleteOrphans)
 		api.With(s.requireSession).Get("/week", s.getWeek)
 		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)

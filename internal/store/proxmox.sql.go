@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countProxmoxConnections = `-- name: CountProxmoxConnections :one
+SELECT count(*) FROM proxmox_connections
+`
+
+func (q *Queries) CountProxmoxConnections(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countProxmoxConnections)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countProxmoxResources = `-- name: CountProxmoxResources :many
 SELECT connection_id, type, count(*)::integer AS count
 FROM proxmox_resources
@@ -198,6 +209,32 @@ func (q *Queries) GetProxmoxGuest(ctx context.Context, arg GetProxmoxGuestParams
 		&i.StatusSince,
 	)
 	return i, err
+}
+
+const listGuestVMIDs = `-- name: ListGuestVMIDs :many
+SELECT DISTINCT vmid::int AS vmid FROM proxmox_resources WHERE type IN ('qemu', 'lxc') AND vmid IS NOT NULL
+`
+
+// Testronde 30/11, punt 8: de VMID's van alle gasten in alle gekoppelde
+// Proxmox-omgevingen, om verweesde back-ups te vinden.
+func (q *Queries) ListGuestVMIDs(ctx context.Context) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listGuestVMIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var vmid int32
+		if err := rows.Scan(&vmid); err != nil {
+			return nil, err
+		}
+		items = append(items, vmid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLinkedGuests = `-- name: ListLinkedGuests :many

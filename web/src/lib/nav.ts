@@ -490,6 +490,12 @@ export const navPlatforms: NavPlatform[] = [
               "pbs back-up dekking clusternode laatste back-up geverifieerd ontbreekt",
           },
           {
+            href: "/pbs/verweesd",
+            label: "Verweesd",
+            adminOnly: true,
+            keywords: "pbs verweesde back-ups opruimen gast bestaat niet meer vmid weg",
+          },
+          {
             href: "/pbs/taken",
             label: "Taken",
             keywords: "pbs task log upid back-up verify gc",

@@ -86,3 +86,11 @@ GROUP BY connection_id, type;
 
 -- name: GetNodeByGuest :one
 SELECT id, hostname, cluster_id FROM nodes WHERE proxmox_id = $1 AND pve_vmid = $2;
+
+-- name: ListGuestVMIDs :many
+-- Testronde 30/11, punt 8: de VMID's van alle gasten in alle gekoppelde
+-- Proxmox-omgevingen, om verweesde back-ups te vinden.
+SELECT DISTINCT vmid::int AS vmid FROM proxmox_resources WHERE type IN ('qemu', 'lxc') AND vmid IS NOT NULL;
+
+-- name: CountProxmoxConnections :one
+SELECT count(*) FROM proxmox_connections;
