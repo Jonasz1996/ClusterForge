@@ -55,3 +55,32 @@ func TestTokenUsageWeek(t *testing.T) {
 		t.Fatalf("andere week: %+v %v", out.API, err)
 	}
 }
+
+// Backlog 102: bij het stoppen wordt weggeschreven wat nog wacht.
+func TestTokenUsageFlush(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	id := uuid.New()
+	now := time.Now()
+	e.api.tokenUsage = newTokenUsage()
+	for i := range 4 {
+		if err := e.api.tokenUsage.hit(ctx, e.pool, id, now.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.api.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int64
+	if err := e.pool.QueryRow(ctx, `SELECT requests FROM api_token_usage WHERE token_id = $1`, id).Scan(&n); err != nil || n != 4 {
+		t.Fatalf("na flush: %d %v", n, err)
+	}
+	// Twee keer na elkaar: niets dubbel.
+	if err := e.api.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.pool.QueryRow(ctx, `SELECT requests FROM api_token_usage WHERE token_id = $1`, id).Scan(&n)
+	if n != 4 {
+		t.Fatalf("dubbel: %d", n)
+	}
+}

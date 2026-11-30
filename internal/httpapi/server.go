@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -313,6 +314,15 @@ type Deps struct {
 	// Box versleutelt geheimen in de database (CF_MASTER_KEY); mag nil zijn.
 	Box     *secrets.Box
 	Version string
+}
+
+// Flush schrijft weg wat de server nog in het geheugen telt (backlog 102);
+// main roept het op na het stoppen van de HTTP-server.
+func (s *Server) Flush(ctx context.Context) error {
+	if s.tokenUsage == nil {
+		return nil
+	}
+	return s.tokenUsage.flush(ctx, s.pool)
 }
 
 func New(d Deps) *Server {
