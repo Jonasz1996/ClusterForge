@@ -63,4 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | #263 |
 | 37 | Dagoverzicht en weekmelding meteen sturen, met bevestiging | #264 |
 | 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
-| 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | PR_NR |
+| 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | #266 |
