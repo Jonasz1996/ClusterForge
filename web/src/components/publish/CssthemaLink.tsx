@@ -73,15 +73,38 @@ function parseHosts(v: string) {
   return out;
 }
 
-function when(v?: string) {
-  return v
-    ? new Date(v).toLocaleString("nl-BE", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "–";
+function exact(v: string) {
+  return new Date(v).toLocaleString("nl-BE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+// ago geeft een tijd als "5 min geleden"; ouder dan een week wordt een datum.
+export function ago(v: string, now: number = Date.now()) {
+  const s = Math.round((now - Date.parse(v)) / 1000);
+  if (!Number.isFinite(s)) return "–";
+  if (s < 60) return "net";
+  if (s < 3600) return `${Math.floor(s / 60)} min geleden`;
+  if (s < 86400) return `${Math.floor(s / 3600)} u geleden`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d geleden`;
+  return new Date(v).toLocaleDateString("nl-BE", {
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
+
+function When({ v }: { v?: string }) {
+  if (!v) return <>–</>;
+  return (
+    <time dateTime={v} title={exact(v)}>
+      {ago(v)}
+    </time>
+  );
 }
 
 export function CssthemaLink({
@@ -426,7 +449,7 @@ function Pages({
                 )}
                 {p.failing_since && (
                   <span className="ml-1 text-slate-500">
-                    sinds {when(p.failing_since)}
+                    · begon <When v={p.failing_since} />
                   </span>
                 )}
                 {p.detail && (
@@ -434,10 +457,10 @@ function Pages({
                 )}
               </td>
               <td className="py-1.5 pr-3 whitespace-nowrap">
-                {when(p.checked_at)}
+                <When v={p.checked_at} />
               </td>
               <td className="py-1.5 pr-3 whitespace-nowrap">
-                {when(p.sent_at)}
+                <When v={p.sent_at} />
               </td>
               <td className="py-1.5">
                 {admin && (
