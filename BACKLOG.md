@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 46 | Rate limit per API-token | #274 |
 | 47 | Weekrapport vergelijkt met de week ervoor | #275 |
 | 48 | Zoeken en groeperen in Wat moet ik doen | #276 |
-| 49 | Dagoverzicht noemt wat het langst openstaat | PR_NR |
+| 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
