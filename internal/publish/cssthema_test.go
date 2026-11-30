@@ -231,6 +231,17 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 		t.Fatalf("events hersteld %d fout %d %v", back, failedNow, err)
 	}
 
+	// Te groot voor cssthema (nginx geeft HTML): uitleg met de grootte.
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		_, _ = io.WriteString(w, "<html><body>413 Request Entity Too Large</body></html>")
+	})
+	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
+	pages, _ = s.cssthemaPages(ctx)
+	if p := pages[k9]; p.Status != CSSError || !strings.Contains(p.Detail, "te groot") || strings.Contains(p.Detail, "<html>") {
+		t.Fatalf("413: %+v", p)
+	}
+
 	// Een host die niet meer in NPM staat, verdwijnt uit de stand.
 	s.saveCssthemaPage(ctx, cssTarget{HostID: 99, Domain: "weg.jbogaert.be"}, CssthemaPage{Path: "/", Status: CSSSent}, true)
 	s.saveCssthemaPage(ctx, tg, CssthemaPage{Page: "oud", Path: "/oud", Status: CSSSent}, true)
