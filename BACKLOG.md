@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 50 | Herinnering bij rode regel na X uur | #278 |
 | 51 | Test dat elke route een handler heeft | #279 |
 | 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
-| 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | PR_NR |
+| 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | #282 |
