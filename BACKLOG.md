@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 87 | API-gids: /health, openapi.yaml en de hashketen uitgelegd | docs | L | Nieuwe functies van ronde 6 staan nog niet in de gids |
 | 88 | Rem per API-token instelbaar (scraper mag meer) | feature | L | 2 per seconde is krap voor een scraper met veel doelen |
 
 ## Klaar
@@ -129,4 +128,5 @@ gaten in meldingen en bewaking.
 | 83 | Traagste API-routes bij ClusterForge zelf | #314 |
 | 84 | /health zegt of NATS werkt | #316 |
 | 85 | Test: route zonder beschrijving faalt (lijst van 78 mag alleen krimpen) | #317 |
-| 86 | Herinnering elke 24 uur herhalen (keuze) | PR_NR |
+| 86 | Herinnering elke 24 uur herhalen (keuze) | #320 |
+| 87 | API-gids: /health en hashketen; openapi.yaml-link hersteld | PR_NR |
