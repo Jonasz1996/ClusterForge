@@ -603,6 +603,194 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /notify/send-now:
+    post:
+      operationId: sendNotifyNow
+      summary: Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [daily, weekly] }
+      responses:
+        "200":
+          description: Per kanaal de fout, of leeg als het aankwam
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: object, additionalProperties: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /settings/syslog:
+    get:
+      operationId: getSyslog
+      summary: Logboek naar syslog, instellingen en stand (backlog 27)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyslogState" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putSyslog
+      summary: Logboek naar syslog instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyslogSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyslogState" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /settings/syslog/test:
+    post:
+      operationId: testSyslog
+      summary: Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyslogSettings" }
+      responses:
+        "200":
+          description: ok, of de fout als de server niet bereikbaar is
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /auth/login-blocks:
+    get:
+      operationId: listLoginBlocks
+      summary: Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginBlocks" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /auth/login-blocks/unblock:
+    post:
+      operationId: unblockLogin
+      summary: Een login-blokkade opheffen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string, description: Gebruikersnaam of adres }
+                by_ip: { type: boolean }
+      responses:
+        "200":
+          description: De blokkades die overblijven
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginBlocks" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /security/import-tokens/{tokenId}/rotate:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rotateSecurityImportToken
+      summary: Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days: { type: integer, minimum: 0, maximum: 730, description: "Nieuwe geldigheid vanaf nu; 0 = verloopt niet" }
+      responses:
+        "200":
+          description: Sleutel, geheim (één keer) en het importpad
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /attention/snoozes:
+    get:
+      operationId: listAttentionSnoozes
+      summary: Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AttentionSnooze" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: snoozeAttention
+      summary: Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+      description: Komt eerder terug als het aantal stijgt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, days, reason]
+              properties:
+                id: { type: string }
+                days: { type: integer, enum: [1, 7] }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "204": { description: Weggezet }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /attention/snoozes/{itemId}:
+    parameters:
+      - { name: itemId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unsnoozeAttention
+      summary: Een weggezette regel terugzetten (admin)
+      responses:
+        "204": { description: Teruggezet }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /audit/archive:
     get:
       operationId: getAuditArchive
@@ -18431,6 +18619,50 @@ components:
         archive: { type: string, description: Volume van de back-up }
         type: { type: string, enum: [qemu, lxc] }
         storage: { type: string, description: Storage voor de schijven van de test }
+    SyslogSettings:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        address: { type: string, description: "host:poort; zonder poort 514, met TLS 6514" }
+        tls: { type: boolean }
+        ca_pem: { type: string, description: Eigen CA voor TLS (PEM), leeg = de systeem-CA's }
+        facility: { type: integer, minimum: 0, maximum: 23 }
+    SyslogState:
+      allOf:
+        - { $ref: "#/components/schemas/SyslogSettings" }
+        - type: object
+          properties:
+            cursor: { type: integer, format: int64 }
+            sent_total: { type: integer, format: int64 }
+            last_sent_at: { type: string, format: date-time, nullable: true }
+            last_error: { type: string }
+            last_error_at: { type: string, format: date-time, nullable: true }
+            failing_since: { type: string, format: date-time, nullable: true }
+            behind: { type: integer, format: int64, description: Regels die nog niet verstuurd zijn }
+    LoginBlocks:
+      type: object
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [key, by_ip, until]
+            properties:
+              key: { type: string }
+              by_ip: { type: boolean }
+              until: { type: string, format: date-time }
+    AttentionSnooze:
+      type: object
+      required: [item_id, title, count, reason, until, created_by, created_at]
+      properties:
+        item_id: { type: string }
+        title: { type: string }
+        count: { type: integer }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
     SecurityObject:
       type: object
       description: Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security.

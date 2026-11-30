@@ -592,6 +592,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notify/send-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37) */
+        post: operations["sendNotifyNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/syslog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logboek naar syslog, instellingen en stand (backlog 27) */
+        get: operations["getSyslog"];
+        /** Logboek naar syslog instellen (admin) */
+        put: operations["putSyslog"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/syslog/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin) */
+        post: operations["testSyslog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lopende login-blokkades per gebruiker of adres (admin, backlog 29) */
+        get: operations["listLoginBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login-blocks/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een login-blokkade opheffen (admin) */
+        post: operations["unblockLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/import-tokens/{tokenId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16) */
+        post: operations["rotateSecurityImportToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attention/snoozes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regels van Wat moet ik doen die nu weggezet zijn (backlog 17) */
+        get: operations["listAttentionSnoozes"];
+        put?: never;
+        /**
+         * Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+         * @description Komt eerder terug als het aantal stijgt.
+         */
+        post: operations["snoozeAttention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attention/snoozes/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Een weggezette regel terugzetten (admin) */
+        delete: operations["unsnoozeAttention"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit/archive": {
         parameters: {
             query?: never;
@@ -17712,6 +17857,52 @@ export interface components {
             /** @description Storage voor de schijven van de test */
             storage: string;
         };
+        SyslogSettings: {
+            enabled?: boolean;
+            /** @description host:poort; zonder poort 514, met TLS 6514 */
+            address?: string;
+            tls?: boolean;
+            /** @description Eigen CA voor TLS (PEM) */
+            ca_pem?: string;
+            facility?: number;
+        };
+        SyslogState: components["schemas"]["SyslogSettings"] & {
+            /** Format: int64 */
+            cursor?: number;
+            /** Format: int64 */
+            sent_total?: number;
+            /** Format: date-time */
+            last_sent_at?: string | null;
+            last_error?: string;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            failing_since?: string | null;
+            /**
+             * Format: int64
+             * @description Regels die nog niet verstuurd zijn
+             */
+            behind?: number;
+        };
+        LoginBlocks: {
+            blocks: {
+                key: string;
+                by_ip: boolean;
+                /** Format: date-time */
+                until: string;
+            }[];
+        };
+        AttentionSnooze: {
+            item_id: string;
+            title: string;
+            count: number;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @description Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security. */
         SecurityObject: {
             [key: string]: unknown;
@@ -19008,6 +19199,286 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    sendNotifyNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "daily" | "weekly";
+                };
+            };
+        };
+        responses: {
+            /** @description Per kanaal de fout, of leeg als het aankwam */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyslogState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyslogSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyslogState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    testSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyslogSettings"];
+            };
+        };
+        responses: {
+            /** @description ok, of de fout als de server niet bereikbaar is */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        error?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listLoginBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginBlocks"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    unblockLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Gebruikersnaam of adres */
+                    key: string;
+                    by_ip?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description De blokkades die overblijven */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginBlocks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    rotateSecurityImportToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Nieuwe geldigheid vanaf nu; 0 = verloopt niet */
+                    days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Sleutel, geheim (één keer) en het importpad */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAttentionSnoozes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AttentionSnooze"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    snoozeAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    /** @enum {integer} */
+                    days: 1 | 7;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Weggezet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    unsnoozeAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Teruggezet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getAuditArchive: {

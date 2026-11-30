@@ -16,7 +16,7 @@ type loginBlockOut struct {
 	Until time.Time `json:"until"`
 }
 
-func (s *Server) listLoginBlocks(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListLoginBlocks(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
@@ -27,7 +27,7 @@ func (s *Server) listLoginBlocks(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"blocks": out})
 }
 
-func (s *Server) unblockLogin(w http.ResponseWriter, r *http.Request) {
+func (s *Server) UnblockLogin(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -48,5 +48,5 @@ func (s *Server) unblockLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.attnCache.clear()
-	s.listLoginBlocks(w, r)
+	s.ListLoginBlocks(w, r)
 }

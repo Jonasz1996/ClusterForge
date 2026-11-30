@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 108 | Tien routes uit de onbeschreven lijst naar openapi.yaml | docs | M | De lijst uit #317 hoort korter te worden |
 | 109 | Traagste routes: fouten van het laatste uur per route | UX | L | Bij de regel uit #347 wil je zien welke route en hoe erg |
 | 110 | Echtheid: bij een probleem in het archief de maand tonen | UX | L | Een regel-id zegt weinig als de regel niet meer in het logboek staat |
 | 111 | Dagoverzicht: de kop van de logboekketen, zoals de weekmelding | security | L | Elke dag een kop buiten ClusterForge maakt een herrekende keten sneller zichtbaar |
@@ -163,4 +162,5 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 104 | Regel api-token-limited (6 van 24 uur) | #355 |
 | 105 | Regel "sleutel verloopt" in het dagoverzicht | #356 |
 | 106 | known_ips in de lijst + wissen | #359 |
-| 107 | PATCH met name + knop hernoemen | PR_NR |
+| 107 | PATCH met name + knop hernoemen | #360 |
+| 108 | 10 routes uit de lijst van #317 | PR_NR |

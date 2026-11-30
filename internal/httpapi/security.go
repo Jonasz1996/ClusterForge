@@ -620,17 +620,12 @@ func (s *Server) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]any{"token": t})
 }
 
-// rotateImportToken (backlog 16): een nieuw geheim voor een bestaande
-// sleutel; het oude werkt meteen niet meer. Buiten de OpenAPI, zoals
-// /runbook-steps; de webinterface bevestigt eerst.
-func (s *Server) rotateImportToken(w http.ResponseWriter, r *http.Request) {
+// RotateSecurityImportToken (backlog 16): een nieuw geheim voor een
+// bestaande sleutel; het oude werkt meteen niet meer. De webinterface
+// bevestigt eerst.
+func (s *Server) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok || !s.securityReady(w) {
-		return
-	}
-	id, err := uuid.Parse(chi.URLParam(r, "tokenId"))
-	if err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "onbekende importsleutel")
 		return
 	}
 	var in struct {

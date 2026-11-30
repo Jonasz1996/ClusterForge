@@ -127,7 +127,7 @@ func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request, params gen.T
 
 // sendNotifyNow stuurt het dagoverzicht of de weekmelding meteen (backlog
 // 37); de webinterface vraagt eerst een bevestiging.
-func (s *Server) sendNotifyNow(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok || s.notifyOff(w) {
 		return
