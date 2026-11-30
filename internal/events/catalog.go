@@ -204,6 +204,7 @@ var Known = map[string]Spec{
 	"crowdsec.auto_blocked":          {CategorySecurity, "IP automatisch geblokkeerd op alle nodes"},
 	"crowdsec.auto_rules_changed":    {CategorySecurity, "Regels voor automatisch blokkeren gewijzigd"},
 	"crowdsec.notify_changed":        {CategorySecurity, "CrowdSec-meldingen gewijzigd"},
+	"notify.sent_now":        {CategorySecurity, "Dag- of weekoverzicht meteen gestuurd"},
 	"notify.settings_changed":        {CategorySecurity, "Meldingen van ClusterForge gewijzigd"},
 	"firewall.settings_changed":      {CategorySecurity, "Firewall-instellingen gewijzigd"},
 	"firewall.mode_changed":          {CategorySecurity, "Firewallbeheer van node gewijzigd"},

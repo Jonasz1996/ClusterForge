@@ -366,6 +366,69 @@ func (s *Service) Test(ctx context.Context) (map[string]string, error) {
 	return out, nil
 }
 
+// ErrNoSource: de bron van het dag- of weekoverzicht is (nog) niet gezet.
+var ErrNoSource = errors.New("dit overzicht is niet beschikbaar")
+
+// SendNow stuurt het dagoverzicht ("daily") of de weekmelding ("weekly")
+// meteen naar elk kanaal dat informatieve meldingen wil (backlog 37), ook
+// als de regel uit staat. Het geplande overzicht van vandaag blijft
+// gewoon komen. Geeft per kanaal de fout, of "slaat dit niveau over".
+func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) (map[string]string, error) {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(st.Channels) == 0 {
+		return nil, &FieldError{"voeg eerst een kanaal toe en bewaar"}
+	}
+	s.dailyMu.Lock()
+	daily, weekly := s.daily, s.weekly
+	s.dailyMu.Unlock()
+	var m Message
+	switch kind {
+	case "daily":
+		if daily == nil {
+			return nil, ErrNoSource
+		}
+		d, err := daily(ctx)
+		if err != nil {
+			return nil, err
+		}
+		m = dailyText(d, st.Rules.Link, s.Now())
+	case "weekly":
+		if weekly == nil {
+			return nil, ErrNoSource
+		}
+		w, err := weekly(ctx, s.Now())
+		if err != nil {
+			return nil, err
+		}
+		m = weeklyText(w, st.Rules.Link, s.Now())
+	default:
+		return nil, &FieldError{"kies daily of weekly"}
+	}
+	sec, err := s.secrets(st)
+	if err != nil {
+		return nil, &FieldError{err.Error()}
+	}
+	out := map[string]string{}
+	for _, c := range st.Channels {
+		if !c.wants(m) {
+			out[c.Name] = "slaat dit niveau over"
+			continue
+		}
+		out[c.Name] = ""
+		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+			out[c.Name] = err.Error()
+		}
+	}
+	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "notify", Action: "notify.sent_now",
+		Payload: map[string]any{"kind": kind, "channels": len(out)}}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // Loop kijkt elke Every naar nieuwe events en elke ochtend naar de
 // certificaten.
 func (s *Service) Loop(ctx context.Context) {

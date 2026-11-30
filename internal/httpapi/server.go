@@ -450,6 +450,8 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/auto-brakes/resume", s.resumeAutoBrake)
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
+		// Backlog 37: dag- of weekoverzicht meteen sturen.
+		api.With(s.requireSession).Post("/notify/send-now", s.sendNotifyNow)
 		api.With(s.requireSession).Get("/settings/syslog", s.getSyslog)
 		api.With(s.requireSession).Get("/auth/login-blocks", s.listLoginBlocks)
 		api.With(s.requireSession).Post("/auth/login-blocks/unblock", s.unblockLogin)

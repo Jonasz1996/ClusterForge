@@ -58,6 +58,7 @@ var classes = map[string]Class{
 	"crowdsec.list_added": ClassChange, "crowdsec.list_updated": ClassChange, "crowdsec.list_deleted": ClassChange,
 	"crowdsec.list_changed": ClassChange, "crowdsec.list_rolled_back": ClassChange, "crowdsec.list_fetched": ClassInfo,
 	"crowdsec.auto_blocked": ClassInfo, "crowdsec.auto_rules_changed": ClassChange, "crowdsec.notify_changed": ClassChange,
+	"notify.sent_now":        ClassInfo,
 	"notify.settings_changed":       ClassChange,
 	"crowdsec.console_disconnected": ClassChange, "crowdsec.console_off_changed": ClassChange,
 	"crowdsec.console_key_changed": ClassChange, "crowdsec.console_enrolled": ClassChange, "crowdsec.console_enroll_failed": ClassSymptom,

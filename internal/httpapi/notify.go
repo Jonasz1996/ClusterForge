@@ -117,6 +117,31 @@ func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, gen.CrowdSecNotifyTest{Results: res})
 }
 
+// sendNotifyNow stuurt het dagoverzicht of de weekmelding meteen (backlog
+// 37); de webinterface vraagt eerst een bevestiging.
+func (s *Server) sendNotifyNow(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || s.notifyOff(w) {
+		return
+	}
+	var in struct {
+		Kind string `json:"kind"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	res, err := s.notify.SendNow(r.Context(), events.User(p.User.ID), in.Kind)
+	if errors.Is(err, notify.ErrNoSource) {
+		writeError(w, http.StatusConflict, "unavailable", err.Error())
+		return
+	}
+	if err != nil {
+		s.notifyError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": res})
+}
+
 func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.Settings) {
 	out := gen.NotifySettings{
 		Channels: make([]gen.CrowdSecNotifyChannel, 0, len(st.Channels)), Available: st.Available, UpdatedAt: &st.UpdatedAt,

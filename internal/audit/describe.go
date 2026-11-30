@@ -641,6 +641,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Onderhoud in Zabbix gezet voor " + name + ", want de node is in onderhoud"
 	case "zabbix.maintenance_ended":
 		return "Onderhoud in Zabbix weggehaald voor " + name
+	case "notify.sent_now":
+		if str(p, "kind") == "weekly" {
+			return "Weekmelding meteen gestuurd"
+		}
+		return "Dagoverzicht meteen gestuurd"
 	case "zabbix.settings_changed":
 		if b, _ := p["maintenance_sync"].(bool); b {
 			return "Onderhoud doorzetten naar Zabbix aangezet"
