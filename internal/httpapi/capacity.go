@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
@@ -55,8 +56,8 @@ func (s *Server) capacityAttention(ctx context.Context) []gen.AttentionItem {
 		s.log.WarnContext(ctx, "capaciteit lezen", "err", err)
 		return nil
 	}
-	var soon, week, mem []string
-	memRed := false
+	var soon, week, mem, cpu []string
+	memRed, cpuRed := false, false
 	for _, it := range items {
 		if !it.Soon || it.DaysLeft == nil {
 			continue
@@ -65,6 +66,14 @@ func (s *Server) capacityAttention(ctx context.Context) []gen.AttentionItem {
 		if it.Kind == capacity.KindMemory {
 			mem = append(mem, line)
 			memRed = memRed || *it.DaysLeft <= 7
+			continue
+		}
+		if it.Kind == capacity.KindCPU {
+			if it.VCPUs != nil && it.Cores != nil && *it.Cores > 0 {
+				line = it.Label + " (" + capacity.DaysText(*it.DaysLeft) + ", " + strconv.Itoa(*it.VCPUs) + " vCPU op " + strconv.Itoa(*it.Cores) + " cores)"
+			}
+			cpu = append(cpu, line)
+			cpuRed = cpuRed || *it.DaysLeft <= 7
 			continue
 		}
 		if *it.DaysLeft <= 7 {
@@ -93,6 +102,17 @@ func (s *Server) capacityAttention(ctx context.Context) []gen.AttentionItem {
 			Detail: names(mem),
 			Help: ptr("Volgens de piek van elke dag zit het geheugen van deze host binnen de drempel op 90 %. Verhuis een VM of container naar een andere host, " +
 				"verklein het geheugen van gasten die het niet gebruiken, of beperk de ZFS-cache (zfs_arc_max).")})
+	}
+	if len(cpu) > 0 {
+		tone := gen.AttentionItemToneAmber
+		if cpuRed {
+			tone = gen.AttentionItemToneRed
+		}
+		out = append(out, gen.AttentionItem{Id: "capacity-cpu", Tone: tone, Count: len(cpu), Href: "/onderhoud/capaciteit#cpu",
+			Title:  plural(len(cpu), "Proxmox-host loopt", "Proxmox-hosts lopen") + " vol in CPU",
+			Detail: names(cpu),
+			Help: ptr("Volgens de piekbelasting van elke dag (gemiddeld over een kwartier) zit de CPU van deze host binnen de drempel op 90 %. " +
+				"Verhuis een drukke VM of container naar een andere host, of geef gasten die het niet nodig hebben minder vCPU's.")})
 	}
 	return out
 }

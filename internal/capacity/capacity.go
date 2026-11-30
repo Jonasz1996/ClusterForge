@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,7 +43,18 @@ const (
 	// KindMemory is het geheugen van een Proxmox-host (backlog 23): de
 	// piek van elke dag, want een host loopt vol op zijn drukste moment.
 	KindMemory = "memory"
+	// KindCPU is de processorbelasting van een Proxmox-host (backlog 34):
+	// de piek van elke dag in procent, bewaard als honderdsten van een
+	// procent tegenover CPUScale.
+	KindCPU = "cpu"
 )
+
+// CPUScale is de "grootte" van een CPU-meting: 100 % in honderdsten.
+const CPUScale = 10000
+
+// CPUFull is de belasting die als vol telt: daarboven wachten de gasten
+// op een vrije core (CPU-steal) en wordt alles traag.
+const CPUFull = 0.9
 
 // MemFull is het deel van het geheugen dat als vol telt: daarboven begint
 // de host te swappen of grijpt de OOM-killer in.
@@ -69,6 +81,10 @@ type Service struct {
 	// Mem leest de geheugentrend uit VictoriaMetrics; nil (of een fout):
 	// dan de bezetting van de laatste Proxmox-sync, als piek van de dag.
 	Mem MemPeaks
+	// CPU leest de piekbelasting per dag uit VictoriaMetrics (MemDay met
+	// Used in honderdsten van een procent en Total CPUScale); nil: de
+	// Proxmox-sync.
+	CPU MemPeaks
 }
 
 func NewService(pool *pgxpool.Pool, log *slog.Logger) *Service {
@@ -167,8 +183,8 @@ func (s *Service) Collect(ctx context.Context) error {
 		return err
 	}
 	day := s.Now().Format("2006-01-02")
-	if err := s.collectMemory(ctx); err != nil {
-		s.log.Warn("geheugen van de Proxmox-hosts meten mislukt", "err", err)
+	if err := s.collectHosts(ctx); err != nil {
+		s.log.Warn("geheugen en CPU van de Proxmox-hosts meten mislukt", "err", err)
 	}
 	for _, x := range all {
 		if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
@@ -183,11 +199,32 @@ func (s *Service) Collect(ctx context.Context) error {
 	return err
 }
 
-// collectMemory bewaart het geheugen van elke Proxmox-host (backlog 23).
-// Met een agent op de host komt de piek per dag uit VictoriaMetrics, ook
-// voor de dagen vóór deze functie bestond; anders de bezetting uit de
-// Proxmox-sync, waarvan per dag de hoogste blijft.
-func (s *Service) collectMemory(ctx context.Context) error {
+// hostKind beschrijft een meting per Proxmox-host: geheugen of CPU.
+type hostKind struct {
+	kind, what string
+	vm         MemPeaks
+	// used en size zijn SQL-uitdrukkingen op proxmox_resources r.
+	used, size string
+}
+
+// collectHosts bewaart geheugen (backlog 23) en CPU (backlog 34) van elke
+// Proxmox-host.
+func (s *Service) collectHosts(ctx context.Context) error {
+	for _, k := range []hostKind{
+		{KindMemory, "geheugentrend", s.Mem, "(r.data->>'mem')::float8", "(r.data->>'maxmem')::float8"},
+		{KindCPU, "CPU-trend", s.CPU, "coalesce((r.data->>'cpu')::float8, 0) * " + strconv.Itoa(CPUScale), strconv.Itoa(CPUScale) + "::float8"},
+	} {
+		if err := s.collectHost(ctx, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// collectHost: met een agent op de host komt de piek per dag uit
+// VictoriaMetrics, ook voor de dagen vóór deze functie bestond; anders de
+// bezetting uit de Proxmox-sync, waarvan per dag de hoogste blijft.
+func (s *Service) collectHost(ctx context.Context, k hostKind) error {
 	type host struct{ id, name, cluster string }
 	var hosts []host
 	rows, err := s.pool.Query(ctx, `SELECT n.id::text, n.hostname, coalesce(c.name, '')
@@ -210,14 +247,14 @@ func (s *Service) collectMemory(ctx context.Context) error {
 	}
 	now := s.Now()
 	viaVM := map[string]bool{} // hostnamen met een trend uit VictoriaMetrics
-	if s.Mem != nil && len(hosts) > 0 {
+	if k.vm != nil && len(hosts) > 0 {
 		ids := make([]string, len(hosts))
 		for i, h := range hosts {
 			ids[i] = h.id
 		}
-		peaks, err := s.Mem(ctx, ids, Window, now)
+		peaks, err := k.vm(ctx, ids, Window, now)
 		if err != nil {
-			s.log.Warn("geheugentrend uit VictoriaMetrics lezen mislukt; de Proxmox-sync wordt gebruikt", "err", err)
+			s.log.Warn(k.what+" uit VictoriaMetrics lezen mislukt; de Proxmox-sync wordt gebruikt", "err", err)
 		}
 		for _, h := range hosts {
 			days := peaks[h.id]
@@ -233,7 +270,7 @@ func (s *Service) collectMemory(ctx context.Context) error {
 					VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
 					ON CONFLICT (kind, key, day) DO UPDATE SET label = EXCLUDED.label, location = EXCLUDED.location, href = EXCLUDED.href,
 					used_bytes = EXCLUDED.used_bytes, size_bytes = EXCLUDED.size_bytes`,
-					KindMemory, h.id, d.Day.Format("2006-01-02"), h.name, memLocation(h.cluster), "/nodes/detail?id="+h.id, d.Used, d.Total); err != nil {
+					k.kind, h.id, d.Day.Format("2006-01-02"), h.name, memLocation(h.cluster), "/nodes/detail?id="+h.id, d.Used, d.Total); err != nil {
 					return err
 				}
 			}
@@ -241,7 +278,7 @@ func (s *Service) collectMemory(ctx context.Context) error {
 	}
 	// Zonder trend uit VictoriaMetrics: wat Proxmox nu meldt, de hoogste
 	// meting van de dag blijft staan.
-	rows, err = s.pool.Query(ctx, `SELECT r.connection_id::text, pc.name, r.pve_node, (r.data->>'mem')::float8, (r.data->>'maxmem')::float8
+	rows, err = s.pool.Query(ctx, `SELECT r.connection_id::text, pc.name, r.pve_node, `+k.used+`, `+k.size+`
 		FROM proxmox_resources r JOIN proxmox_connections pc ON pc.id = r.connection_id
 		WHERE r.type = 'node' AND coalesce(r.data->>'status', 'online') = 'online' AND coalesce(r.data->>'maxmem', '0')::float8 > 0`)
 	if err != nil {
@@ -273,7 +310,7 @@ func (s *Service) collectMemory(ctx context.Context) error {
 			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
 			ON CONFLICT (kind, key, day) DO UPDATE SET label = EXCLUDED.label, location = EXCLUDED.location, href = EXCLUDED.href,
 			used_bytes = greatest(capacity_history.used_bytes, EXCLUDED.used_bytes), size_bytes = EXCLUDED.size_bytes`,
-			KindMemory, "pve:"+p.conn+":"+p.node, day, p.node, p.connName+" · Proxmox-host", "/proxmox/datacenter", int64(p.used), int64(p.size)); err != nil {
+			k.kind, "pve:"+p.conn+":"+p.node, day, p.node, p.connName+" · Proxmox-host", "/proxmox/datacenter", int64(p.used), int64(p.size)); err != nil {
 			return err
 		}
 	}
@@ -313,6 +350,10 @@ type Item struct {
 	// Soon: vol binnen het gekozen aantal weken.
 	Soon   bool    `json:"soon"`
 	Points []Point `json:"points"`
+	// VCPUs en Cores (enkel bij KindCPU, backlog 34): de vCPU's van de
+	// draaiende gasten op de host tegenover zijn cores, uit de Proxmox-sync.
+	VCPUs *int `json:"vcpus,omitempty"`
+	Cores *int `json:"cores,omitempty"`
 }
 
 // Trend is de kleinste-kwadratenlijn door de metingen: groei per dag en
@@ -413,14 +454,20 @@ func (s *Service) List(ctx context.Context) ([]Item, int, error) {
 			it.Percent = 100 * float64(last.Used) / float64(last.Size)
 		}
 		full := 1.0
-		if it.Kind == KindMemory {
+		switch it.Kind {
+		case KindMemory:
 			full = MemFull
+		case KindCPU:
+			full = CPUFull
 		}
 		if perDay, left, ok := TrendTo(it.Points, full); ok {
 			w := perDay * 7
 			it.PerWeek, it.DaysLeft = &w, left
 			it.Soon = left != nil && *left <= float64(weeks*7)
 		}
+	}
+	if err := s.addVCPUs(ctx, out); err != nil {
+		return nil, 0, err
 	}
 	slices.SortStableFunc(out, func(a, b Item) int {
 		da, db := math.Inf(1), math.Inf(1)
@@ -487,4 +534,65 @@ func VMMemPeaks(peak DailyPeakFunc) MemPeaks {
 		}
 		return out, nil
 	}
+}
+
+// VMCPUPeaks maakt de CPU-trend uit VictoriaMetrics: de belasting over een
+// kwartier (zodat één korte uitschieter de trend niet maakt), de hoogste
+// van elke dag.
+func VMCPUPeaks(peak DailyPeakFunc) MemPeaks {
+	return func(ctx context.Context, nodeIDs []string, days int, now time.Time) (map[string][]MemDay, error) {
+		sel := `node_id=~"` + strings.Join(nodeIDs, "|") + `",mode="idle"`
+		load, err := peak(ctx, "100 * (1 - avg by (node_id) (rate(node_cpu_seconds_total{"+sel+"}[15m])))", "node_id", days, now)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string][]MemDay{}
+		for id, byDay := range load {
+			for d, v := range byDay {
+				out[id] = append(out[id], MemDay{Day: d, Used: int64(math.Round(min(max(v, 0), 100) * CPUScale / 100)), Total: CPUScale})
+			}
+			slices.SortFunc(out[id], func(a, b MemDay) int { return a.Day.Compare(b.Day) })
+		}
+		return out, nil
+	}
+}
+
+// addVCPUs zet bij elke CPU-meting hoeveel vCPU's de draaiende gasten op
+// die host hebben en hoeveel cores hij heeft (backlog 34).
+func (s *Service) addVCPUs(ctx context.Context, items []Item) error {
+	if !slices.ContainsFunc(items, func(it Item) bool { return it.Kind == KindCPU }) {
+		return nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT lower(n.pve_node), max((n.data->>'maxcpu')::float8::int),
+		coalesce((SELECT sum((g.data->>'maxcpu')::float8::int) FROM proxmox_resources g
+			WHERE g.connection_id = n.connection_id AND g.pve_node = n.pve_node AND g.type IN ('qemu', 'lxc')
+			AND g.data->>'status' = 'running' AND coalesce(g.data->>'template', '0') <> '1'), 0)
+		FROM proxmox_resources n WHERE n.type = 'node' AND coalesce(n.data->>'maxcpu', '0')::float8 > 0
+		GROUP BY n.connection_id, n.pve_node`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type cpu struct{ cores, vcpus int }
+	by := map[string]cpu{}
+	for rows.Next() {
+		var node string
+		var c cpu
+		if err := rows.Scan(&node, &c.cores, &c.vcpus); err != nil {
+			return err
+		}
+		by[node] = c
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := range items {
+		if items[i].Kind != KindCPU {
+			continue
+		}
+		if c, ok := by[strings.ToLower(items[i].Label)]; ok {
+			items[i].VCPUs, items[i].Cores = &c.vcpus, &c.cores
+		}
+	}
+	return nil
 }

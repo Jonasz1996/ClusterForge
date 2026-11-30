@@ -183,3 +183,66 @@ func TestVMMemPeaks(t *testing.T) {
 		t.Fatalf("query: %v", exprs)
 	}
 }
+
+func TestCPUCapacity(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	conn := "6a0f0a3e-0000-4000-8000-000000000001"
+	if _, err := pool.Exec(ctx, `INSERT INTO proxmox_connections (id, name, api_url, token_id, token_secret_enc, key_id) VALUES ($1, 'thuis', 'https://x', 't', '\x00', 'k')`, conn); err != nil {
+		t.Fatal(err)
+	}
+	// pve2: 8 cores, 30 % belast; gasten: 2 draaiend (4 + 8 vCPU), 1 uit, 1 template.
+	if _, err := pool.Exec(ctx, `INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, data, synced_at) VALUES
+		($1, 'node/pve2', 'node', 'pve2', '{"status":"online","mem":40,"maxmem":100,"cpu":0.3,"maxcpu":8}', now()),
+		($1, 'qemu/100', 'qemu', 'pve2', '{"status":"running","maxcpu":4}', now()),
+		($1, 'lxc/101', 'lxc', 'pve2', '{"status":"running","maxcpu":8}', now()),
+		($1, 'qemu/102', 'qemu', 'pve2', '{"status":"stopped","maxcpu":16}', now()),
+		($1, 'qemu/9000', 'qemu', 'pve2', '{"status":"running","template":1,"maxcpu":2}', now())`, conn); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Collect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Later op de dag minder belast: de piek blijft.
+	if _, err := pool.Exec(ctx, `UPDATE proxmox_resources SET data = data || '{"cpu":0.1}' WHERE pve_id = 'node/pve2'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Collect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := s.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cpu *Item
+	for i := range items {
+		if items[i].Kind == KindCPU {
+			cpu = &items[i]
+		}
+	}
+	if cpu == nil || cpu.Label != "pve2" || math.Abs(cpu.Percent-30) > 0.01 || cpu.VCPUs == nil || *cpu.VCPUs != 12 || *cpu.Cores != 8 {
+		t.Fatalf("cpu: %+v", cpu)
+	}
+}
+
+func TestVMCPUPeaks(t *testing.T) {
+	d1 := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
+	var expr string
+	f := VMCPUPeaks(func(_ context.Context, e, _ string, _ int, _ time.Time) (map[string]map[time.Time]float64, error) {
+		expr = e
+		return map[string]map[time.Time]float64{"a": {d1: 42.5, d1.AddDate(0, 0, 1): 120}}, nil
+	})
+	got, err := f(context.Background(), []string{"a"}, 60, d1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got["a"]) != 2 || got["a"][0].Used != 4250 || got["a"][1].Used != CPUScale || got["a"][0].Total != CPUScale {
+		t.Fatalf("pieken: %+v", got)
+	}
+	if !strings.Contains(expr, `mode="idle"`) || !strings.Contains(expr, "[15m]") {
+		t.Fatalf("query: %s", expr)
+	}
+}
