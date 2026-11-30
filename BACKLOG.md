@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 58 | Tokenlijst toont geremde aanvragen; scopes-bug opgelost | #287 |
 | 59 | Weekrapport als CSV | #288 |
 | 60 | Wat moet ik doen kopiëren als tekst | #289 |
-| 61 | Wat moet ik doen: sneltoets z, Esc en aria | PR_NR |
+| 61 | Wat moet ik doen: sneltoets z, Esc en aria | #290 |
