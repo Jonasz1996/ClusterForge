@@ -136,6 +136,8 @@ type Overview struct {
 	DeadNets []DeadNet `json:"dead_nets"`
 	// rawHosts zijn de hosts zoals NPM ze gaf (met de volledige Advanced).
 	rawHosts []NPMHost
+	// AKHealth: outposts en certificaten van Authentik (backlog 24).
+	AKHealth *AKHealthView `json:"ak_health,omitempty"`
 	// rawAK is wat ClusterForge laatst in Authentik las (fase 49).
 	rawAK AKRead
 }
@@ -328,6 +330,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 	ov.rawHosts = npm.Hosts
 	if akRead {
 		ov.rawAK = ak
+		ov.AKHealth = akHealthView(ak, s.Now())
 	}
 	ov.Apps = buildApps(npm, ak)
 	if th, err := s.Theme(ctx); err == nil {
@@ -857,7 +860,11 @@ func (s *Service) Notices(ctx context.Context) ([]Notice, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(ov.Notices, s.feedNotices(ctx)...), nil
+	out := ov.Notices
+	if ov.Authentik.Linked && ov.Authentik.Error == "" {
+		out = append(out, akHealthNotices(ov.rawAK, s.Now())...)
+	}
+	return append(out, s.feedNotices(ctx)...), nil
 }
 
 // revertFor zoekt voor hosts die een andere dienst tonen de laatste

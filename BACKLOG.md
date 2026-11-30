@@ -14,7 +14,6 @@ zijn de nieuwe lijst.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 24 | Authentik bewaken: outposts en certificaten die verlopen, via de Authentik-API, in Wat moet ik doen | SSO | M | Authentik is de voordeur; een verlopen certificaat of een dode outpost merk je nu pas bij het inloggen. |
 | 25 | Login-blokkades in de database, zodat een herstart of de tweede server van een HA-paar ze kent | security | L | Nu in het geheugen van één server. |
 | 26 | Weekrapport afdrukbaar (print-opmaak, één A4 per onderdeel) en maandag 8 u als melding met link | UX | L | Om het rapport te bewaren of door te sturen. |
 | 27 | Logboek doorsturen naar syslog (RFC 5424, TCP/TLS) voor een SIEM | integratie | L | Vergelijkbare tools sturen hun audit naar een centrale log. |
@@ -47,3 +46,4 @@ zijn de nieuwe lijst.
 | 21 | Wat moet ik doen: cache ook leeg na nieuwe gebeurtenissen (taak klaar, statuswissel van node of agent) | #247 |
 | 22 | HAProxy-statistiek zonder login: bevinding uit scan (ook /stats, poort 7000 zonder -sV) en pentestimport (http-title), met oplossing | #248 |
 | 23 | Capaciteit: geheugen per Proxmox-host (dagpiek uit VictoriaMetrics, anders uit de Proxmox-sync; vol bij 90 %) | #249 |
+| 24 | Authentik bewaken: outposts die zich niet melden, certificaten die verlopen en outposts op een andere versie, in Wat moet ik doen en op de pagina Authentik | PR_NR |

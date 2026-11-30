@@ -197,6 +197,12 @@ export type PublishOverview = {
   }[];
   npm: PublishReadState;
   authentik: PublishReadState;
+  // Backlog 24: outposts en certificaten van Authentik.
+  ak_health?: {
+    outposts: { name: string; alive: boolean; instances: number; last_seen?: string; version?: string; outdated: boolean }[];
+    certs: { name: string; expiry: string; state: "ok" | "binnenkort" | "verlopen"; managed: boolean }[];
+    error?: string;
+  };
   notices: {
     id: string;
     red: boolean;

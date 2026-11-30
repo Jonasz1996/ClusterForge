@@ -171,6 +171,11 @@ func (f *fakeAuthentik) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(404)
 	case p == "/api/v3/outposts/instances/" && r.Method == http.MethodGet:
 		write(200, page([]map[string]any{f.outpost}))
+	case strings.HasSuffix(p, "/health/") && strings.HasPrefix(p, "/api/v3/outposts/instances/"):
+		// Backlog 24: de outpost meldt zich net.
+		write(200, []map[string]any{{"uid": "x", "hostname": "authentik", "last_seen": time.Now().UTC().Format(time.RFC3339), "version": "2025.10.1"}})
+	case p == "/api/v3/crypto/certificatekeypairs/":
+		write(200, page([]map[string]any{{"pk": "c1", "name": "authentik Self-signed Certificate", "cert_expiry": time.Now().AddDate(1, 0, 0).UTC().Format(time.RFC3339), "managed": nil}}))
 	case strings.HasPrefix(p, "/api/v3/outposts/instances/") && r.Method == http.MethodPatch:
 		f.outpost["providers"] = body["providers"]
 		write(200, f.outpost)
