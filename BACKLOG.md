@@ -129,4 +129,4 @@ gaten in meldingen en bewaking.
 | 76 | Per kanaal: dag-/weekoverzicht en herinneringen altijd/nooit/volgens niveau | #306 |
 | 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | #308 |
 | 78 | Testmelding per kanaal | #309 |
-| 79 | Importsleutels tonen N× geremd | PR_NR |
+| 79 | Importsleutels tonen N× geremd | #310 |
