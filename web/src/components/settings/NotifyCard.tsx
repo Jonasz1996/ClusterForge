@@ -22,6 +22,8 @@ type Row = {
   url: string;
   token: string;
   target?: string;
+  // Backlog 18: wat naar dit kanaal gaat.
+  min_level: "all" | "warning" | "critical";
 };
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
@@ -54,6 +56,7 @@ const rowsOf = (n: NotifySettings): Row[] =>
     url: "",
     token: "",
     target: c.target,
+    min_level: c.min_level ?? "all",
   }));
 
 export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
@@ -97,6 +100,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         name: x.name || undefined,
         url: x.url || undefined,
         token: x.token || undefined,
+        min_level: x.min_level,
       })),
     });
   const check = (
@@ -192,6 +196,19 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   />
                 </Field>
               )}
+              <Field label="Wat" htmlFor={`nt-level-${i}`}>
+                <Select
+                  id={`nt-level-${i}`}
+                  className="w-full sm:w-44"
+                  value={x.min_level}
+                  disabled={!isAdmin}
+                  onChange={(e) => upd(i, { min_level: e.target.value as Row["min_level"] })}
+                >
+                  <option value="all">Alles</option>
+                  <option value="warning">Vanaf waarschuwing</option>
+                  <option value="critical">Alleen kritiek</option>
+                </Select>
+              </Field>
               {isAdmin && (
                 <Button
                   variant="ghost"
@@ -210,7 +227,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
               onClick={() =>
                 setRows([
                   ...rows,
-                  { kind: "ntfy", name: "", url: "", token: "" },
+                  { kind: "ntfy", name: "", url: "", token: "", min_level: "all" },
                 ])
               }
             >

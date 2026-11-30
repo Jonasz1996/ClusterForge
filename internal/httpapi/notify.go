@@ -63,6 +63,9 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		if c.Token != nil {
 			ci.Token = *c.Token
 		}
+		if c.MinLevel != nil {
+			ci.MinLevel = string(*c.MinLevel)
+		}
 		chans = append(chans, ci)
 	}
 	var extra map[string]notify.Secret
@@ -124,7 +127,11 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		},
 	}
 	for _, c := range st.Channels {
-		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target})
+		lvl := gen.CrowdSecNotifyChannelMinLevelAll
+		if c.MinLevel != "" {
+			lvl = gen.CrowdSecNotifyChannelMinLevel(c.MinLevel)
+		}
+		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl})
 	}
 	if s.crowdsec != nil {
 		if cs, err := s.crowdsec.Settings(r.Context()); err == nil {
