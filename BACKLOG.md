@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 35 | CI sneller: de tests van httpapi in twee of drie delen (shards) naast elkaar | devex | M | Die suite duurt 10 minuten en houdt elke PR op. |
 | 36 | Wat moet ik doen: per regel sinds wanneer ze openstaat | UX | M | Wat al dagen openstaat, verdient een andere aanpak dan wat net binnenkwam. |
 | 37 | Meldingen: knop "Nu sturen" voor het dagoverzicht en de weekmelding (met bevestiging), om te zien hoe ze eruitzien | UX | L | Nu zie je ze pas de volgende ochtend of maandag. |
 | 38 | Ongebruikte API-tokens en importsleutels (90 dagen niet gebruikt) in Wat moet ik doen, met intrekken | security | L | Een vergeten sleutel is een open deur. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 32 | Authentik-outpost die zich niet meldt ook als kritieke melding (Dienst plat), met Werkt weer | #259 |
 | 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |
 | 34 | CPU per Proxmox-host: piekbelasting per dag en vCPU's tegenover cores | #261 |
+| 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | PR_NR |
