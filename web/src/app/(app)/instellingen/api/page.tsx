@@ -253,7 +253,9 @@ export default function ApiGuidePage() {
             daarna twee per seconde; daarboven komt 429 met{" "}
             <code className="font-mono text-xs">Retry-After: 30</code> (wacht
             zoveel seconden). Dat geldt per token: een ander token heeft er geen
-            last van. Foute sleutels remmen het IP-adres, net als foute logins.
+            last van. Een importsleutel (cfi_) mag 30 aanvragen meteen en daarna
+            één per seconde. Foute sleutels remmen het IP-adres, net als foute
+            logins.
           </p>
         </div>
       </Card>

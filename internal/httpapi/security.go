@@ -653,6 +653,13 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 		writeError(w, http.StatusUnauthorized, "unauthenticated", "onbekende of ingetrokken importsleutel (Authorization: Bearer cfi_…)")
 		return t, false
 	}
+	// Backlog 69: een pentestsysteem dat in een lus blijft vragen, remt
+	// alleen zichzelf; andere sleutels en de GUI merken er niets van.
+	if s.importLimiter != nil && !s.importLimiter.allow(t.ID.String()) {
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met deze importsleutel; probeer het straks opnieuw")
+		return t, false
+	}
 	return t, true
 }
 

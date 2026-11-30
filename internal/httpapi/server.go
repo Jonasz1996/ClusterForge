@@ -158,6 +158,8 @@ type Server struct {
 	tokenLimiter *ipLimiter
 	// tokenLimited telt per token de geremde aanvragen (backlog 58).
 	tokenLimited *hourCounter
+	// importLimiter remt per importsleutel (cfi_, backlog 69).
+	importLimiter *ipLimiter
 	// routes meet per API-route de duur van de aanvragen (backlog 67).
 	routes *routeStats
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
@@ -369,6 +371,7 @@ func New(d Deps) *Server {
 		// 60 aanvragen direct, daarna twee per seconde per API-token.
 		tokenLimiter:   newIPLimiter(time.Second/2, 60),
 		tokenLimited:   newHourCounter(),
+		importLimiter:  newIPLimiter(time.Second, 30),
 		routes:         newRouteStats(),
 		loginTimeout:   20 * time.Second,
 		sessionTimeout: 10 * time.Second,
