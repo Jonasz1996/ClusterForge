@@ -429,6 +429,8 @@ func (s *Server) Handler() http.Handler {
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
+		api.With(s.requireSession).Get("/upkeep/safety", s.upkeepSafety)
+		api.With(s.requireSession).Put("/upkeep/safety", s.upkeepSetSafety)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
 		gen.HandlerWithOptions(s, gen.ChiServerOptions{

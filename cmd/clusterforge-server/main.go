@@ -264,7 +264,7 @@ func serve() error {
 	// Fase 46: automatisch onderhoud door de agents (schijf en databases),
 	// per cluster rolling met het clusterslot, via scripttaken.
 	upk := upkeep.NewService(pool, ev, runner, bus, log)
-	upk.Nodes, upk.Disk, upk.DB = upd.Overview, dsk.Full, dbs.Overview
+	upk.Nodes, upk.Disk, upk.DB = upd.Overview, dsk.Active, dbs.Overview
 	// Zabbix-agents: zabbix-agent2 met een eigen PSK per node, via runs en de Zabbix API.
 	zba := zabbixagent.NewService(pool, ev, runner, bus, log)
 	zbm := zabbixmon.NewService(pool, ev, zba, log)

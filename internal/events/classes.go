@@ -59,6 +59,7 @@ var classes = map[string]Class{
 	"node.software_updated": ClassChange, "node.software_update_failed": ClassInfo, "node.command_ran": ClassChange,
 	"disk.settings_updated": ClassChange, "resources.settings_updated": ClassChange, "resources.fix_started": ClassChange, "disk.cleaned": ClassChange,
 	"settings.upkeep_policy": ClassChange, "node.upkeep_done": ClassChange, "node.upkeep_failed": ClassInfo,
+	"settings.upkeep_safety": ClassChange, "node.disk_alarm": ClassSymptom,
 	"settings.update_policy": ClassChange, "cluster.update_policy": ClassChange, "cluster.auto_update_skipped": ClassInfo,
 	"cluster.secret_revealed":      ClassInfo,
 	"cluster.database_move_copied": ClassChange, "cluster.database_move_failed": ClassInfo, "cluster.database_moved": ClassChange,

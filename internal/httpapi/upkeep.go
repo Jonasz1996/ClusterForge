@@ -78,6 +78,42 @@ func (s *Server) upkeepHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"results": rows})
 }
 
+// upkeepSafety geeft het vangnet voor volle schijven.
+func (s *Server) upkeepSafety(w http.ResponseWriter, r *http.Request) {
+	if s.upkeep == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
+		return
+	}
+	st, err := s.upkeep.Safety(r.Context())
+	if err != nil {
+		s.upkeepError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) upkeepSetSafety(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if s.upkeep == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
+		return
+	}
+	var in upkeep.Safety
+	if !decode(w, r, &in) {
+		return
+	}
+	uid := p.User.ID
+	st, err := s.upkeep.SetSafety(r.Context(), events.User(uid), &uid, in)
+	if err != nil {
+		s.upkeepError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
 func (s *Server) upkeepSetPolicy(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {

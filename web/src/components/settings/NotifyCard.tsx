@@ -55,9 +55,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       from_crowdsec: fromCrowdsec,
       channels: rows.map((x) => ({ id: x.id, kind: x.kind, name: x.name || undefined, url: x.url || undefined, token: x.token || undefined })),
     });
-  const check = (k: "resolved" | "lab" | "failures" | "certificates", label: string, hint: string) => (
+  const check = (k: "resolved" | "lab" | "failures" | "certificates" | "disk", label: string, hint: string) => (
     <label className="flex items-start gap-2">
-      <input type="checkbox" className="mt-1" checked={r[k]} disabled={!isAdmin} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />
+      <input type="checkbox" className="mt-1" checked={r[k] ?? true} disabled={!isAdmin} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />
       <span>
         <span className="font-medium">{label}</span>
         <span className="block text-xs text-slate-500">{hint}</span>
@@ -148,6 +148,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         {check("resolved", "Ook als een incident opgelost is", "Zo weet je dat je niets meer hoeft te doen.")}
         {check("lab", "Ook incidenten in labclusters", "Standaard alleen test en prod.")}
         {check("failures", "Mislukte taken en acties", "Een uitrol, bijwerken, agentupdate, dump, GitOps-wijziging of onderhoud die mislukt.")}
+        {check("disk", "Schijf bijna vol", "Het vangnet van Onderhoud: boven de alarmdrempel (standaard 90 %), met de grootste groeier. Komt ook in de stille uren.")}
         {check("certificates", "Certificaten die bijna verlopen", "Elke ochtend om 9 uur, alleen als er een binnen een week verloopt (zie Certificaten).")}
         <label className="flex items-start gap-2">
           <input

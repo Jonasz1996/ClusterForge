@@ -157,6 +157,8 @@ var Known = map[string]Spec{
 	"settings.upkeep_policy":      {CategoryLifecycle, "Beleid voor automatisch onderhoud gewijzigd"},
 	"node.upkeep_done":            {CategoryLifecycle, "Onderhoud op node gedaan"},
 	"node.upkeep_failed":          {CategoryLifecycle, "Onderhoud op node deels mislukt"},
+	"settings.upkeep_safety":      {CategoryLifecycle, "Vangnet voor volle schijven gewijzigd"},
+	"node.disk_alarm":             {CategoryLifecycle, "Schijf bijna vol: alarm gestuurd"},
 	"cluster.update_policy":       {CategoryLifecycle, "Beleid voor automatisch bijwerken van cluster gewijzigd"},
 	"cluster.auto_update_skipped": {CategoryLifecycle, "Automatisch bijwerken overgeslagen"},
 	"node.command_ran":            {CategoryLifecycle, "Eigen commando gedraaid op node"},

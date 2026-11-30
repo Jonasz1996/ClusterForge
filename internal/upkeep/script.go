@@ -35,6 +35,13 @@ var titles = map[string]string{
 	"docker":       "Ongebruikte Docker-images wissen",
 	"docker_cache": "Docker-bouwcache wissen",
 	"docker_logs":  "Te grote containerlogs inkorten",
+	// Vanaf deze PR.
+	"journal_limit":   "Vaste grens voor het systeemlogboek (journald)",
+	"app_logs":        "Logbestanden van toepassingen roteren (nginx, FastAPI …)",
+	"nginx_cache":     "Oude bestanden in de nginx-cache wissen",
+	"docker_defaults": "Docker: grens op containerlogs en geen core dumps",
+	"docker_dangling": "Docker-images zonder naam (dangling) wissen",
+	"container_cores": "Crashbestanden in containers en app-mappen wissen",
 }
 
 // Title geeft de naam van een onderdeel.
@@ -63,6 +70,13 @@ item() { printf 'CFUPKEEP\titem\t%s\t%s\t%s\n' "$1" "$2" "$3"; }
 size() { printf 'CFUPKEEP\tsize\t%s\t%s\n' "$1" "$2"; }
 dbline() { printf 'CFUPKEEP\tdb\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5"; }
 step() { if [ "$MODE" = preview ]; then echo "Bekijken: $1"; else echo "Bezig: $1"; fi; }
+# safe: alleen gewone tekens in een pad dat in een configbestand komt.
+safe() { case "$1" in /*) ;; *) return 1 ;; esac; case "$1" in *[!A-Za-z0-9._/@+-]*) return 1 ;; esac; return 0; }
+# iscore: een ELF-bestand van het type core (e_type 4).
+iscore() { h=$(od -An -tx1 -N18 "$1" 2>/dev/null | tr -d ' \n'); [ "$(printf '%s' "$h" | cut -c1-8)" = 7f454c46 ] && [ "$(printf '%s' "$h" | cut -c33-36)" = 0400 ]; }
+# writeif schrijft bestand $1 met inhoud $2 als die verschilt; 0 = gewijzigd.
+writeif() { [ "$(cat "$1" 2>/dev/null)" = "$2" ] && return 1; mkdir -p "$(dirname "$1")" && printf '%s\n' "$2" > "$1.cf-tmp" && mv "$1.cf-tmp" "$1"; }
+MARK="# Beheerd door ClusterForge (Onderhoud). Wijzig dit in de webinterface, niet hier."
 printf 'CFUPKEEP\tused\tbefore\t%s\n' "$(used)"
 rc=0
 `
@@ -136,6 +150,7 @@ const dockerImagesPart = `step "Docker-images"
 if [ "$DOCKER" = 1 ]; then
   printf 'CFUPKEEP\tdsize\tdocker\t%s\n' "$(dockerdf Images)"
   if [ "$MODE" != preview ]; then
+    if docker image prune -f >/dev/null 2>&1; then item docker_dangling ok ""; else item docker_dangling fail "docker image prune gaf een fout"; fi
     if docker image prune -af --filter until=@IMGHOURS@h >/dev/null 2>&1; then item docker ok "images die geen container gebruikt en ouder dan @IMGDAYS@ dagen"; else item docker fail "docker image prune gaf een fout"; fi
   fi
 else
@@ -169,6 +184,281 @@ else
 fi
 `
 
+const journalLimitPart = `step "grens voor het systeemlogboek"
+if command -v journalctl >/dev/null 2>&1 && [ -d /etc/systemd ]; then
+  f=/etc/systemd/journald.conf.d/90-clusterforge.conf
+  want="$MARK
+[Journal]
+SystemMaxUse=@JOURNALMB@M"
+  if [ "$(cat "$f" 2>/dev/null)" = "$want" ]; then
+    item journal_limit ok "staat al op @JOURNALMB@ MB"
+  elif [ "$MODE" = preview ]; then
+    item journal_limit plan "SystemMaxUse=@JOURNALMB@M in $f"
+  elif writeif "$f" "$want"; then
+    systemctl restart systemd-journald >/dev/null 2>&1 || true
+    item journal_limit ok "SystemMaxUse=@JOURNALMB@M ingesteld"
+  else
+    item journal_limit fail "kon $f niet schrijven"
+  fi
+else
+  item journal_limit skip "geen journald op deze node"
+fi
+`
+
+// appLogsPart zoekt de logbestanden van de toepassingen op de node: nginx
+// zonder eigen logrotate-regel, en elk .log-bestand dat een dienst open
+// heeft (FastAPI/uvicorn, gunicorn, Node, Java …) en dat nog geen
+// logrotate-regel heeft. Processen in een container (een andere mount
+// namespace) tellen niet: hun logs gaan via Docker. Die bestanden krijgen
+// één vaste regel in /etc/logrotate.d/clusterforge-apps. Een bestand dat al
+// veel te groot is, wordt eerst ingekort tot zijn laatste regels, zodat het
+// roteren geen kopie van tientallen GB vraagt op een volle schijf.
+const appLogsPart = `step "logbestanden van toepassingen"
+if command -v logrotate >/dev/null 2>&1 && [ -d /etc/logrotate.d ]; then
+  rf=/etc/logrotate.d/clusterforge-apps
+  lst=$(mktemp)
+  covered() { grep -rqsF -- "$1" /etc/logrotate.conf $(ls /etc/logrotate.d/* 2>/dev/null | grep -v "^$rf$"); }
+  if [ -d /var/log/nginx ] && ! covered /var/log/nginx; then echo "/var/log/nginx/*.log" >> "$lst"; fi
+  myns=$(readlink /proc/self/ns/mnt 2>/dev/null)
+  for p in /proc/[0-9]*; do
+    [ "$(readlink "$p/ns/mnt" 2>/dev/null)" = "$myns" ] || continue
+    for fd in "$p"/fd/*; do
+      t=$(readlink "$fd" 2>/dev/null) || continue
+      case "$t" in *.log) ;; *) continue ;; esac
+      case "$t" in /var/lib/docker/*|/proc/*|/dev/*|/run/*|/sys/*|/tmp/*|/var/tmp/*|/var/log/journal/*) continue ;; esac
+      [ -f "$t" ] && safe "$t" || continue
+      d=${t%/*}
+      if [ "$d" = /var/log ]; then
+        covered "$t" || echo "$t" >> "$lst"
+      else
+        covered "$d" || echo "$d/*.log" >> "$lst"
+      fi
+    done
+  done
+  paths=$(sort -u "$lst"); rm -f "$lst"
+  n=$(printf '%s\n' "$paths" | grep -c . || true)
+  big=0
+  for g in $(printf '%s\n' "$paths"); do
+    for f in $g; do
+      [ -f "$f" ] || continue
+      sz=$(stat -c %s "$f" 2>/dev/null || echo 0)
+      [ "$sz" -gt $((@APPMB@ * 4 * 1048576)) ] || continue
+      big=$((big + 1))
+      printf 'CFUPKEEP\tsize\tapp_logs\t%s\n' "$((sz - @APPMB@ * 1048576))"
+      if [ "$MODE" != preview ]; then
+        tmp=$(mktemp) && tail -c @APPMB@M "$f" > "$tmp" && : > "$f" && cat "$tmp" >> "$f"; rm -f "$tmp"
+        echo "ingekort tot de laatste @APPMB@ MB: $f"
+      fi
+    done
+  done
+  if [ "$n" = 0 ]; then
+    item app_logs ok "geen logbestanden zonder logrotate-regel gevonden"
+  else
+    want="$MARK
+$paths
+{
+    daily
+    rotate @APPDAYS@
+    maxage @APPDAYS@
+    maxsize @APPMB@M
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+    su root root
+}"
+    if [ "$MODE" = preview ]; then
+      item app_logs plan "$n plaatsen krijgen een logrotate-regel: $(printf '%s' "$paths" | tr '\n' ' ')"
+    else
+      old=$(cat "$rf" 2>/dev/null || true)
+      writeif "$rf" "$want" || true
+      if logrotate -d "$rf" >/dev/null 2>&1; then
+        logrotate "$rf" >/dev/null 2>&1 || true
+        note="$n plaatsen: $(printf '%s' "$paths" | tr '\n' ' ')"
+        [ "$big" -gt 0 ] && note="$note; $big te grote bestanden ingekort"
+        item app_logs ok "$note"
+      else
+        if [ -n "$old" ]; then printf '%s\n' "$old" > "$rf"; else rm -f "$rf"; fi
+        item app_logs fail "logrotate keurt de regel niet goed; niets gewijzigd"
+      fi
+    fi
+  fi
+else
+  item app_logs skip "geen logrotate op deze node"
+fi
+`
+
+// nginxCachePart wist cachebestanden die NginxCacheDays oud zijn. nginx
+// haalt een gewiste pagina gewoon opnieuw op.
+const nginxCachePart = `step "nginx-cache"
+dirs=""
+if command -v nginx >/dev/null 2>&1; then
+  dirs=$(nginx -T 2>/dev/null | awk '$1 ~ /^(proxy|fastcgi|uwsgi|scgi)_cache_path$/ {gsub(";", "", $2); print $2}')
+fi
+[ -d /var/cache/nginx ] && dirs="$dirs /var/cache/nginx"
+found=0; tot=0
+for d in $(printf '%s\n' $dirs | sort -u); do
+  safe "$d" && [ -d "$d" ] || continue
+  case "$d" in /|/var|/var/cache|/data|/srv|/opt|/home|/root|/etc|/usr) continue ;; esac
+  found=1
+  b=$(find "$d" -xdev -type f -mtime +@NGXDAYS@ -printf '%s\n' 2>/dev/null | fsum); tot=$((tot + b))
+  [ "$MODE" != preview ] && find "$d" -xdev -type f -mtime +@NGXDAYS@ -delete 2>/dev/null
+done
+if [ "$found" = 0 ]; then
+  item nginx_cache skip "geen nginx-cache op deze node"
+else
+  size nginx_cache "$tot"
+  [ "$MODE" != preview ] && item nginx_cache ok "cachebestanden ouder dan @NGXDAYS@ dagen"
+fi
+`
+
+// containerCoresPart zoekt core dumps die een programma in zijn werkmap
+// schreef: in de schrijflaag van een container (docker system df telt die
+// als "Containers") of in een app-map op de node. Alleen echte core-bestanden
+// (ELF, type core) gaan weg.
+const containerCoresPart = `step "crashbestanden in containers en app-mappen"
+lst=$(mktemp)
+for base in /var/lib/docker/overlay2/*/diff /opt /srv /app /home /root; do
+  [ -d "$base" ] || continue
+  find "$base" -xdev -maxdepth 6 -type f \( -name core -o -name 'core.[0-9]*' \) -size +100k 2>/dev/null
+done | while IFS= read -r f; do iscore "$f" && printf '%s\n' "$f"; done > "$lst"
+n=$(grep -c . "$lst" || true)
+size container_cores "$(tr '\n' '\0' < "$lst" | xargs -0 -r stat -c %s 2>/dev/null | fsum)"
+if [ "$MODE" != preview ]; then
+  tr '\n' '\0' < "$lst" | xargs -0 -r rm -f
+  if [ "$n" -gt 0 ]; then
+    where=$(sed -n 's#^/var/lib/docker/overlay2/\([^/]*\)/diff/\(.*\)/[^/]*$#container-laag \1: /\2#p; t; s#/[^/]*$##p' "$lst" | sort | uniq -c | sort -rn | head -n 3 | awk '{c=$1; $1=""; printf "%s%s (%d)", (NR>1?", ":""), substr($0,2), c}')
+    item container_cores ok "$n core dumps gewist; meeste in $where"
+  else
+    item container_cores ok "geen core dumps gevonden"
+  fi
+fi
+rm -f "$lst"
+`
+
+// dockerDefaultsPart zet een grens op de containerlogs en zet core dumps
+// uit voor nieuwe containers (daemon.json), en meteen voor de lopende
+// (prlimit). Wat al in daemon.json staat, blijft staan. Docker zelf herstart
+// het script niet: dat zou de containers stoppen. De nieuwe standaard geldt
+// voor containers die (opnieuw) gemaakt worden, zoals bij een update of
+// docker compose up.
+const dockerDefaultsPart = `step "Docker-standaarden"
+if [ "$DOCKER" = 1 ]; then
+  dj=/etc/docker/daemon.json
+  PY=$(command -v python3 || true)
+  if [ -n "$PY" ]; then
+    tmp=$(mktemp)
+    ch=$("$PY" -I -c '
+import json, os, sys
+p, out, mb, files = sys.argv[1:5]
+d = {}
+if os.path.exists(p) and os.path.getsize(p) > 0:
+    d = json.load(open(p))
+ch = []
+if d.get("log-driver", "json-file") in ("json-file", "local"):
+    o = d.setdefault("log-opts", {})
+    if "max-size" not in o:
+        o["max-size"] = mb + "m"; ch.append("max-size " + mb + "m")
+    if "max-file" not in o:
+        o["max-file"] = files; ch.append("max-file " + files)
+u = d.setdefault("default-ulimits", {})
+if "core" not in u:
+    u["core"] = {"Name": "core", "Hard": 0, "Soft": 0}; ch.append("ulimit core 0")
+json.dump(d, open(out, "w"), indent=2); open(out, "a").write("\n")
+print(", ".join(ch))
+' "$dj" "$tmp" @DLOGMB@ @DLOGFILES@ 2>&1)
+    pyrc=$?
+    if [ "$pyrc" != 0 ]; then
+      item docker_defaults fail "$dj is geen geldige JSON; niets gewijzigd"
+    elif [ -z "$ch" ]; then
+      item docker_defaults ok "daemon.json heeft al een grens op de logs en ulimit core"
+    elif [ "$MODE" = preview ]; then
+      item docker_defaults plan "in daemon.json: $ch"
+    elif dockerd --validate --config-file "$tmp" >/dev/null 2>&1 || ! dockerd --help 2>/dev/null | grep -q -- --validate; then
+      [ -f "$dj" ] && cp -p "$dj" "$dj.cf-bak"
+      mkdir -p /etc/docker && cat "$tmp" > "$dj"
+      item docker_defaults ok "in daemon.json: $ch (geldt voor containers die opnieuw gemaakt worden; Docker zelf is niet herstart)"
+    else
+      item docker_defaults fail "dockerd keurt de nieuwe daemon.json niet goed; niets gewijzigd"
+    fi
+    rm -f "$tmp"
+  elif [ ! -s "$dj" ]; then
+    if [ "$MODE" = preview ]; then
+      item docker_defaults plan "nieuwe daemon.json met max-size @DLOGMB@m, max-file @DLOGFILES@ en ulimit core 0"
+    else
+      mkdir -p /etc/docker && printf '{\n  "log-driver": "json-file",\n  "log-opts": {"max-size": "@DLOGMB@m", "max-file": "@DLOGFILES@"},\n  "default-ulimits": {"core": {"Name": "core", "Hard": 0, "Soft": 0}}\n}\n' > "$dj"
+      item docker_defaults ok "nieuwe daemon.json (geldt voor containers die opnieuw gemaakt worden)"
+    fi
+  else
+    item docker_defaults skip "daemon.json bestaat al en python3 ontbreekt om ze veilig aan te vullen"
+  fi
+  if [ "$MODE" != preview ] && command -v prlimit >/dev/null 2>&1; then
+    n=0
+    for c in $(docker ps -q 2>/dev/null); do
+      for pid in $(docker top "$c" -eo pid 2>/dev/null | tail -n +2); do
+        prlimit --pid "$pid" --core=0:0 2>/dev/null && n=$((n + 1))
+      done
+    done
+    echo "ulimit core 0 gezet op $n processen in lopende containers"
+  fi
+else
+  item docker_defaults skip "geen Docker op deze node"
+fi
+`
+
+// mariadbBinlog zet de bewaartijd van de binlogs en wist oudere. Alleen
+// een kleinere waarde dan wat er al staat; het .cnf-bestand alleen met de
+// naam die deze server kent (anders start hij niet meer).
+const mariadbBinlog = `    lb=$(q "SELECT @@GLOBAL.log_bin")
+    if [ "$lb" = 1 ]; then
+      secs=$((@BINLOGDAYS@ * 86400))
+      bsize=$(q "SHOW BINARY LOGS" | awk '{s+=$2} END {print s+0}')
+      nb=$(q "SHOW BINARY LOGS" | grep -c . || true)
+      cur=$(q "SELECT @@GLOBAL.binlog_expire_logs_seconds" || true)
+      if [ "$MODE" = preview ]; then
+        dbline mariadb "$role" binlog "$nb" "binlogs: nu $bsize bytes in $nb bestanden; ouder dan @BINLOGDAYS@ dagen gaat weg"
+      else
+        cnfdir=""
+        for d in /etc/mysql/mariadb.conf.d /etc/mysql/conf.d /etc/my.cnf.d; do [ -d "$d" ] && { cnfdir=$d; break; }; done
+        set_=""
+        if [ -n "$cur" ]; then
+          if [ "$cur" = 0 ] || [ "$cur" -gt "$secs" ] 2>/dev/null; then q "SET GLOBAL binlog_expire_logs_seconds = $secs" >/dev/null && set_="binlog_expire_logs_seconds = $secs"; fi
+        else
+          ed=$(q "SELECT @@GLOBAL.expire_logs_days" | cut -d. -f1)
+          if [ "${ed:-0}" = 0 ] || [ "${ed:-0}" -gt @BINLOGDAYS@ ] 2>/dev/null; then q "SET GLOBAL expire_logs_days = @BINLOGDAYS@" >/dev/null && set_="expire_logs_days = @BINLOGDAYS@"; fi
+        fi
+        if [ -n "$set_" ] && [ -n "$cnfdir" ]; then
+          writeif "$cnfdir/90-clusterforge-binlog.cnf" "$MARK
+[mysqld]
+$set_" || true
+        fi
+        q "PURGE BINARY LOGS BEFORE NOW() - INTERVAL @BINLOGDAYS@ DAY" >/dev/null || echo "PURGE BINARY LOGS lukte niet"
+        after=$(q "SHOW BINARY LOGS" | awk '{s+=$2} END {print s+0}')
+        dbline mariadb "$role" binlog "$nb" "binlogs @BINLOGDAYS@ dagen bewaard; $((bsize - after)) bytes gewist"
+      fi
+    fi
+`
+
+// growthPart meet na de beurt de volste schijf, de grootste mappen erop en
+// de schrijflaag van elke container. Het vangnet vergelijkt twee metingen en
+// noemt de grootste groeier.
+const growthPart = `step "meten wat er groeit"
+fm=$(df -l -B1 --output=pcent,target -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | tail -n +2 | tr -d '%' | sort -rn | head -n 1)
+pct=$(printf '%s' "$fm" | awk '{print $1}'); mnt=$(printf '%s' "$fm" | awk '{print $2}')
+if [ -n "$mnt" ] && safe "$mnt"; then
+  printf 'CFUPKEEP\tpct\t%s\t%s\n' "$pct" "$mnt"
+  timeout 300 du -xb -d 3 "$mnt" 2>/dev/null | sort -rn | head -n 40 | while read -r b p; do
+    printf 'CFUPKEEP\tdir\t%s\t%s\n' "$b" "$p"
+  done
+fi
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  docker ps -a -s --format '{{.Names}}	{{.Size}}' 2>/dev/null | head -n 100 | while IFS="$TAB" read -r n z; do
+    printf 'CFUPKEEP\tctr\t%s\t%s\n' "$n" "$z"
+  done
+fi
+`
+
 // mariadbPart onderhoudt MariaDB of MySQL. ANALYZE en OPTIMIZE met
 // NO_WRITE_TO_BINLOG gaan niet naar de andere Galera-nodes: elke node doet
 // zijn eigen beurt, na elkaar. OPTIMIZE op Galera loopt met RSU: de node
@@ -193,7 +483,8 @@ if [ -n "$MY" ] && { pgrep -x mariadbd >/dev/null 2>&1 || pgrep -x mysqld >/dev/
         dbline mariadb galera skip 0 "Galera is niet volledig gezond (grootte $wsrep van $GALERA_EXPECT, staat $st, $cs): de database blijft ongemoeid"
       fi
     fi
-    if [ "$okdb" = 1 ]; then
+@BINLOG@
+    if [ "$okdb" = 1 ] && [ @DBWORK@ = 1 ]; then
       tables=$(q "SELECT table_schema, table_name FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND engine IN ('InnoDB','Aria','MyISAM') AND table_schema NOT IN ('mysql','information_schema','performance_schema','sys')")
       ntab=$(printf '%s\n' "$tables" | grep -c . || true)
 @ANALYZE@
@@ -343,6 +634,9 @@ func Script(p Policy, mode string, env NodeEnv) string {
 	if p.Journal {
 		b.WriteString(journalPart)
 	}
+	if p.JournalLimit {
+		b.WriteString(journalLimitPart)
+	}
 	if p.Apt {
 		b.WriteString(aptPart)
 	}
@@ -354,11 +648,18 @@ func Script(p Policy, mode string, env NodeEnv) string {
 	}
 	if p.Coredumps {
 		b.WriteString(coredumpsPart)
+		b.WriteString(containerCoresPart)
+	}
+	if p.AppLogs {
+		b.WriteString(appLogsPart)
+	}
+	if p.NginxCache {
+		b.WriteString(nginxCachePart)
 	}
 	if p.Tmp {
 		b.WriteString(tmpPart)
 	}
-	if p.DockerImages || p.DockerBuildCache {
+	if p.DockerImages || p.DockerBuildCache || p.DockerDefaults {
 		b.WriteString(dockerHead)
 	}
 	if p.DockerImages {
@@ -370,20 +671,35 @@ func Script(p Policy, mode string, env NodeEnv) string {
 	if p.DockerLogsMB > 0 {
 		b.WriteString(dockerLogsPart)
 	}
-	if p.DBAnalyze || p.DBOptimize {
+	if p.DockerDefaults {
+		b.WriteString(dockerDefaultsPart)
+	}
+	if p.dbAnything() {
 		my := mariadbPart
 		pg := postgresPart
-		an, opt, vac, rei := "", "", "", ""
+		an, opt, vac, rei, bin := "", "", "", "", ""
+		if p.BinlogDays > 0 {
+			bin = mariadbBinlog
+		}
 		if p.DBAnalyze {
 			an, vac = mariadbAnalyze, postgresVacuum
 		}
 		if p.DBOptimize {
 			opt, rei = mariadbOptimize, postgresReindex
 		}
-		my = strings.NewReplacer("@ANALYZE@\n", an, "@OPTIMIZE@\n", opt).Replace(my)
+		work := "0"
+		if p.DBAnalyze || p.DBOptimize {
+			work = "1"
+		}
+		my = strings.NewReplacer("@ANALYZE@\n", an, "@OPTIMIZE@\n", opt, "@BINLOG@\n", bin, "@DBWORK@", work).Replace(my)
 		pg = strings.NewReplacer("@VACUUM@\n", vac, "@REINDEX@\n", rei).Replace(pg)
 		b.WriteString(my)
-		b.WriteString(pg)
+		if p.DBAnalyze || p.DBOptimize {
+			b.WriteString(pg)
+		}
+	}
+	if mode != ModePreview {
+		b.WriteString(growthPart)
 	}
 	b.WriteString(footer)
 	m := mode
@@ -400,6 +716,8 @@ func Script(p Policy, mode string, env NodeEnv) string {
 		"@JOURNALMB@", itoa(p.JournalMB), "@OLDDAYS@", itoa(p.OldLogsDays), "@TMPDAYS@", itoa(p.TmpDays),
 		"@IMGHOURS@", itoa(p.DockerImageDays*24), "@IMGDAYS@", itoa(p.DockerImageDays), "@LOGSMB@", itoa(p.DockerLogsMB),
 		"@MINMB@", itoa(p.OptimizeMinMB), "@MINPCT@", itoa(p.OptimizeMinPct),
+		"@APPMB@", itoa(p.AppLogsMB), "@APPDAYS@", itoa(p.AppLogsDays), "@NGXDAYS@", itoa(p.NginxCacheDays),
+		"@DLOGMB@", itoa(p.DockerLogMaxMB), "@DLOGFILES@", itoa(p.DockerLogFiles), "@BINLOGDAYS@", itoa(p.BinlogDays),
 	).Replace(b.String())
 }
 

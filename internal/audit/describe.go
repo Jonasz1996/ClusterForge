@@ -533,6 +533,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.deployed":
 		return fmt.Sprintf("Cluster %s uitgerold uit %s %s met %s nodes", name, str(p, "template"), str(p, "version"), num(p["nodes"]))
+	case "node.disk_alarm":
+		if t := str(p, "summary"); t != "" {
+			return t
+		}
+		return "Schijf van " + name + " bijna vol"
 	case "node.created":
 		if str(p, "via") == "enrollment" {
 			return "Node " + name + " toegevoegd door aanmelding van de agent"

@@ -88,7 +88,7 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	uid := p.User.ID
 	st, err := s.notify.Update(r.Context(), events.User(p.User.ID), &uid, notify.Rules{
 		Incidents: string(ru.Incidents), Resolved: ru.Resolved, Lab: ru.Lab, Failures: ru.Failures, Certificates: ru.Certificates,
-		QuietFrom: ru.QuietFrom, QuietTo: ru.QuietTo, Link: ru.Link,
+		QuietFrom: ru.QuietFrom, QuietTo: ru.QuietTo, Link: ru.Link, Disk: ru.Disk == nil || *ru.Disk,
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -115,7 +115,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		FailureActions: notify.FailureActions,
 		Rules: gen.NotifyRules{
 			Incidents: gen.NotifyRulesIncidents(st.Rules.Incidents), Resolved: st.Rules.Resolved, Lab: st.Rules.Lab, Failures: st.Rules.Failures,
-			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link,
+			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link, Disk: &st.Rules.Disk,
 		},
 	}
 	for _, c := range st.Channels {

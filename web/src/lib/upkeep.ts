@@ -28,7 +28,28 @@ export type UpkeepPolicy = {
   optimize_min_pct: number;
   urgent: boolean;
   pause_seconds: number;
+  journal_limit: boolean;
+  app_logs: boolean;
+  app_logs_days: number;
+  app_logs_mb: number;
+  nginx_cache: boolean;
+  nginx_cache_days: number;
+  docker_defaults: boolean;
+  docker_log_max_mb: number;
+  docker_log_files: number;
+  binlog_days: number;
 };
+
+export type UpkeepSafety = {
+  enabled: boolean;
+  cleanup_pct: number;
+  alarm_pct: number;
+  alarm_hours: number;
+  updated_by?: string;
+  updated_at?: string;
+};
+
+export type UpkeepUsage = { name: string; bytes: number };
 
 export type UpkeepItem = { id: string; title: string; status: "ok" | "fail" | "skip" | "plan"; note?: string; bytes: number };
 export type UpkeepDB = { engine: string; role: string; action: string; count: number; note: string };
@@ -44,6 +65,10 @@ export type UpkeepResult = {
   tables: UpkeepTable[];
   order?: number;
   why?: string;
+  full_pct?: number;
+  full_mount?: string;
+  dirs?: UpkeepUsage[];
+  containers?: UpkeepUsage[];
 };
 
 export type UpkeepRow = {
@@ -130,6 +155,18 @@ export function useUpkeepHistory(filter: { node?: string; cluster?: string } = {
   });
 }
 
+export function useUpkeepSafety() {
+  return useQuery({ queryKey: ["upkeep-safety"], queryFn: () => call<UpkeepSafety>("GET", "/upkeep/safety") });
+}
+
+export function useSetUpkeepSafety() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: UpkeepSafety) => call<UpkeepSafety>("PUT", "/upkeep/safety", b),
+    onSuccess: (data) => qc.setQueryData(["upkeep-safety"], data),
+  });
+}
+
 export function useSetUpkeepPolicy() {
   const qc = useQueryClient();
   return useMutation({
@@ -168,10 +205,11 @@ export const engineNames: Record<string, string> = { mariadb: "MariaDB", postgre
 
 export function policyText(p: UpkeepPolicy) {
   if (!p.enabled) return "uit";
-  const disk = [p.journal, p.apt, p.logrotate, p.old_logs, p.coredumps, p.tmp].filter(Boolean).length;
+  const disk = [p.journal, p.apt, p.logrotate, p.old_logs, p.coredumps, p.tmp, p.app_logs, p.nginx_cache].filter(Boolean).length;
   const parts: string[] = [];
   if (disk) parts.push("logs en caches");
-  if (p.docker_images || p.docker_build_cache || p.docker_logs_mb > 0) parts.push("Docker");
+  if (p.docker_images || p.docker_build_cache || p.docker_logs_mb > 0 || p.docker_defaults) parts.push("Docker");
+  if (p.binlog_days > 0) parts.push(`binlogs ${p.binlog_days} dagen`);
   if (p.db_analyze || p.db_optimize) parts.push(p.db_optimize ? "databases (ook OPTIMIZE/REINDEX)" : "databases (ANALYZE/VACUUM)");
   return `${parts.join(", ") || "niets"} · ${p.window}${p.urgent ? " · meteen bij volle schijf" : ""}`;
 }

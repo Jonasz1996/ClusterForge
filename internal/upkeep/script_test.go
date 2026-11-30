@@ -23,7 +23,8 @@ func TestScriptSyntax(t *testing.T) {
 		for _, env := range []NodeEnv{{}, {GaleraExpect: 3, Degraded: true}} {
 			s := Script(full(), mode, env)
 			for _, ph := range []string{"@MODE@", "@DEGRADED@", "@GALERA@", "@JOURNALMB@", "@OLDDAYS@", "@TMPDAYS@", "@IMGHOURS@",
-				"@IMGDAYS@", "@LOGSMB@", "@MINMB@", "@MINPCT@", "@ANALYZE@", "@OPTIMIZE@", "@VACUUM@", "@REINDEX@"} {
+				"@IMGDAYS@", "@LOGSMB@", "@MINMB@", "@MINPCT@", "@ANALYZE@", "@OPTIMIZE@", "@VACUUM@", "@REINDEX@", "@BINLOG@", "@BINLOGDAYS@",
+				"@APPMB@", "@APPDAYS@", "@NGXDAYS@", "@DLOGMB@", "@DLOGFILES@"} {
 				if strings.Contains(s, ph) {
 					t.Fatalf("%s blijft staan in %s", ph, mode)
 				}
@@ -37,15 +38,15 @@ func TestScriptSyntax(t *testing.T) {
 			}
 		}
 	}
-	if s := Script(full(), ModeUrgent, NodeEnv{}); strings.Contains(s, "MariaDB") || strings.Contains(s, "VACUUM") {
-		t.Fatal("een spoedbeurt raakt geen databases")
+	if s := Script(full(), ModeUrgent, NodeEnv{}); strings.Contains(s, "ANALYZE") || strings.Contains(s, "VACUUM") || strings.Contains(s, "OPTIMIZE") {
+		t.Fatal("een spoedbeurt doet geen databasewerk, alleen oude binlogs wissen")
 	}
 	s := Script(full(), ModeRun, NodeEnv{GaleraExpect: 3})
 	if !strings.Contains(s, "OPTIMIZE NO_WRITE_TO_BINLOG TABLE \\`$s\\`.\\`$t\\`") || !strings.Contains(s, "wsrep_OSU_method='RSU'") ||
 		!strings.Contains(s, "GALERA_EXPECT=3") || !strings.Contains(s, "MODE=run") {
 		t.Fatal("OPTIMIZE zonder RSU, quotes of grootte")
 	}
-	if s := Script(Policy{Journal: true, JournalMB: 500}, ModeRun, NodeEnv{}); strings.Contains(s, "docker") || strings.Contains(s, "psql") {
+	if s := Script(Policy{Journal: true, JournalMB: 500}, ModePreview, NodeEnv{}); strings.Contains(s, "docker") || strings.Contains(s, "psql") {
 		t.Fatal("alleen wat aan staat hoort in het script")
 	}
 }

@@ -162,6 +162,8 @@ type Node struct {
 	Level      string
 	RunningJob *uuid.UUID
 	Scan       *Scan
+	// Ignored: de volste mount staat bij "Niet bewaken".
+	Ignored bool
 }
 
 const nodesSQL = `
@@ -197,6 +199,7 @@ func (s *Service) nodes(ctx context.Context, where string, args ...any) ([]Node,
 		}
 		n.Online = hb != nil && now.Sub(*hb) <= status.HeartbeatLate
 		n.Level = st.Level(n.Ratio, n.Mount)
+		n.Ignored = slices.Contains(st.IgnoreMounts, n.Mount)
 		if len(result) > 0 {
 			var sc Scan
 			if json.Unmarshal(result, &sc) == nil {
@@ -218,6 +221,12 @@ func (s *Service) Node(ctx context.Context, id uuid.UUID) (Node, error) {
 		return Node{}, ErrNotFound
 	}
 	return ns[0], nil
+}
+
+// Active geeft alle actieve nodes met hun bezetting, voor het vangnet van
+// het onderhoud; onderhoud en afbouwen tellen niet mee.
+func (s *Service) Active(ctx context.Context) ([]Node, error) {
+	return s.nodes(ctx, ` WHERE n.lifecycle = 'active'`)
 }
 
 // Full geeft de actieve nodes boven de waarschuwingsdrempel; onderhoud en
