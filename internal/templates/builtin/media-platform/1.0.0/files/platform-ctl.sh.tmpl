@@ -32,6 +32,10 @@
 #                                    op de Proxmox-host) en daarna terug
 #   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data
 #                                    (arr/ van uid 10001)
+#   platform-ctl.sh mount-debug aan|uit
+#                                    weed mount met pprof (alleen via 127.0.0.1) om
+#                                    de oorzaak van zijn geheugengroei te zien; geheugen
+#                                    toont dan wat de heap vasthoudt
 #   platform-ctl.sh verfris          weed mount (en het platform als het hier draait)
 #                                    netjes herstarten; check doet het zelf als de
 #                                    mount te veel geheugen gebruikt
@@ -544,6 +548,12 @@ mappen() {
 # opruimen voor de grens van systemd bereikt is. De drie opties van de
 # hotfix staan er altijd; -writeBufferSizeMB alleen als deze weed hem kent.
 MOUNT_CACHE=/var/cache/weed-mount
+# Diagnose van het geheugen van weed mount (mount-debug aan): pprof op deze
+# poort. weed mount luistert dan op alle adressen; een eigen nftables-tabel
+# laat alleen 127.0.0.1 en ::1 toe. Zonder die tabel geen pprof.
+MOUNT_DEBUG=/var/lib/cf-platform/mount-debug
+MOUNT_DEBUG_PORT=6061
+HEAP_LOG=/var/log/cf-platform-heap
 mount_start() {
   until curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:8888/; do sleep 5; done
   # Een back-up van deze CT loopt: pas daarna mounten.
@@ -559,6 +569,14 @@ mount_start() {
   case "$hulp" in *-writeBufferSizeMB*) set -- "$@" -writeBufferSizeMB=1024 ;; esac
   # De buffers van het lezen in het geheugen (standaard 256 MB, 4.47+).
   case "$hulp" in *-readerCacheSizeMB*) set -- "$@" -readerCacheSizeMB=128 ;; esac
+  if [ -f "$MOUNT_DEBUG" ]; then
+    if debug_firewall; then
+      set -- "$@" -debug -debug.port="$MOUNT_DEBUG_PORT"
+      echo "weed mount: pprof op 127.0.0.1:$MOUNT_DEBUG_PORT (mount-debug aan)"
+    else
+      echo "LET OP: mount-debug staat aan, maar de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet; weed mount start zonder pprof" >&2
+    fi
+  fi
   # Staat de grens van de unit (MemoryMax, MemorySwapMax) echt op deze
   # cgroup? In een CT zonder memory-controller doet systemd het stil niet.
   cg=$CGROUP$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
@@ -658,6 +676,65 @@ gezond() {
   echo "De app antwoordt al $((nu - sinds)) s niet op /health (de database wel): VIP afgeven" >&2
   return 1
 }
+# De poort van pprof alleen voor deze node zelf (loopback). Na een herstart
+# van de CT is de tabel weg; mount_start zet hem dan opnieuw.
+debug_firewall() {
+  command -v nft >/dev/null 2>&1 || return 1
+  nft -f - >/dev/null 2>&1 <<NFT
+table inet cf_weed_debug
+delete table inet cf_weed_debug
+table inet cf_weed_debug {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "lo" tcp dport $MOUNT_DEBUG_PORT drop
+  }
+}
+NFT
+}
+mount_debug() {
+  case "${1:-}" in
+    aan)
+      command -v nft >/dev/null 2>&1 || fail "nft ontbreekt (apt install nftables); zonder firewallregel zet ik pprof niet aan"
+      debug_firewall || fail "de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet"
+      mkdir -p "${MOUNT_DEBUG%/*}" && : >"$MOUNT_DEBUG"
+      say "mount-debug aan: weed mount en het platform herstarten"
+      verfris
+      ;;
+    uit)
+      rm -f "$MOUNT_DEBUG"
+      say "mount-debug uit: weed mount en het platform herstarten"
+      verfris
+      nft delete table inet cf_weed_debug >/dev/null 2>&1 || :
+      ;;
+    *) fail "gebruik: $0 mount-debug aan|uit" ;;
+  esac
+}
+# heap_top: wat de heap van weed mount nu vasthoudt, per functie van
+# SeaweedFS (de eerste regel van de stack in weed/), het grootste eerst. De
+# volledige profielen gaan naar $HEAP_LOG.
+heap_top() {
+  url=http://127.0.0.1:$MOUNT_DEBUG_PORT/debug/pprof
+  mkdir -p "$HEAP_LOG"
+  t=$(date +%Y%m%d-%H%M%S)
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.txt" "$url/heap?debug=1" 2>/dev/null ||
+    { echo "  pprof antwoordt niet (mount-debug aan, maar weed mount nog niet herstart?)"; rm -f "$HEAP_LOG/heap-$t.txt"; return 0; }
+  curl -fsS --max-time 30 -o "$HEAP_LOG/goroutine-$t.txt" "$url/goroutine?debug=1" 2>/dev/null || :
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.pb.gz" "$url/heap" 2>/dev/null || :
+  echo "  goroutines: $(sed -n 's/^goroutine profile: total //p' "$HEAP_LOG/goroutine-$t.txt" 2>/dev/null)"
+  echo "  heap in gebruik per functie (profielen in $HEAP_LOG/*-$t.*):"
+  awk '
+    /^[0-9]+: [0-9]+ \[/ { bytes = $2 + 0; fn = ""; inrec = 1; next }
+    inrec && /^#/ && fn == "" && /seaweedfs\/weed\// { fn = $3 }
+    inrec && /^$/ { if (bytes > 0) sum[fn == "" ? "(buiten weed)" : fn] += bytes; inrec = 0 }
+    END { for (f in sum) printf "%d %s\n", sum[f], f }
+  ' "$HEAP_LOG/heap-$t.txt" | sort -rn | head -n 15 |
+    while read -r b f; do printf '    %10s  %s\n' "$(human "$b")" "$f"; done
+  # Oude profielen weg: de laatste 50 houden.
+  # shellcheck disable=SC2012
+  ls -1t "$HEAP_LOG"/heap-*.txt 2>/dev/null | tail -n +51 | while read -r f; do
+    rm -f "$f" "${f%.txt}.pb.gz" "$HEAP_LOG/goroutine-${f##*/heap-}"
+  done
+}
 # Wat de mount aan geheugen gebruikt. RSS is het proces zelf (vooral de
 # heap van Go); de cgroup van de unit telt ook de cache van de bestanden
 # die hij schrijft en leest (file), en die geeft de kernel terug als het
@@ -675,6 +752,13 @@ geheugen() {
   fi
   du -sh "$MOUNT_CACHE/write" "$MOUNT_CACHE" 2>/dev/null | sed 's/^/  schijf: /'
   [ -f "$VERFRIS" ] && echo "  laatste verfris: $(date -r "$VERFRIS" '+%F %T')"
+  echo "  open bestanden: $(find "/proc/$pid/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l), draads: $(awk '/^Threads:/ { print $2 }' "/proc/$pid/status" 2>/dev/null)"
+  echo "  $(/usr/local/bin/weed version 2>/dev/null | head -n 1)"
+  if [ -f "$MOUNT_DEBUG" ]; then
+    heap_top
+  else
+    echo "  (de oorzaak per functie: platform-ctl.sh mount-debug aan, en geheugen opnieuw als hij gegroeid is)"
+  fi
   return 0
 }
 
@@ -1136,6 +1220,7 @@ case "${1:-}" in
   mount) mount_start ;;
   geheugen) geheugen ;;
   verfris) verfris ;;
+  mount-debug) shift; mount_debug "$@" ;;
   backup-pauze) shift; backup_pauze "$@" ;;
   backup-hervat) backup_hervat ;;
   mappen) mappen ;;
@@ -1145,7 +1230,7 @@ case "${1:-}" in
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|verfris|backup-pauze|backup-hervat|mappen" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen" >&2
     exit 2
     ;;
 esac
