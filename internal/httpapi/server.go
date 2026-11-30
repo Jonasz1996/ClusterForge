@@ -519,6 +519,7 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/openapi.yaml", s.openAPISpec)
 		api.With(s.requireSession).Get("/audit/integrity", s.auditIntegrity)
 		api.With(s.requireSession).Post("/audit/integrity", s.checkAuditIntegrity)
+		api.With(s.requireSession).Post("/api-tokens/{tokenId}/rotate", s.rotateAPIToken)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)

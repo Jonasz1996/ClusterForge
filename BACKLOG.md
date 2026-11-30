@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 77 | API-tokens (cfa_) vernieuwen: nieuw geheim, zelfde naam, scope en clusters | security | H | Importsleutels kunnen het al; een uitgelekt dashboardtoken nu vervangen kost drie stappen |
 | 78 | Meldingen: testmelding per kanaal | feature | M | De test gaat nu naar alle kanalen tegelijk |
 | 79 | Importsleutels: "N× geremd" in de lijst | feature | M | Sinds #299 remt elke cfi_-sleutel, maar dat zie je nergens |
 | 80 | Weekmelding met de kop van de logboekketen | security | M | De kop moet buiten ClusterForge bewaard worden om herrekenen te zien |
@@ -130,3 +129,4 @@ gaten in meldingen en bewaking.
 | 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | #304 |
 | 75 | Hashketen over het logboek (migratie 00203), Logboek → Echtheid | #305 |
 | 76 | Per kanaal: dag-/weekoverzicht en herinneringen altijd/nooit/volgens niveau | #306 |
+| 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | PR_NR |
