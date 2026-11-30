@@ -5169,6 +5169,27 @@ func (e GetSocParamsWindow) Valid() bool {
 	}
 }
 
+// Defines values for SetUpkeepPolicyJSONBodyMode.
+const (
+	SetUpkeepPolicyJSONBodyModeInherit SetUpkeepPolicyJSONBodyMode = "inherit"
+	SetUpkeepPolicyJSONBodyModeOff     SetUpkeepPolicyJSONBodyMode = "off"
+	SetUpkeepPolicyJSONBodyModeOwn     SetUpkeepPolicyJSONBodyMode = "own"
+)
+
+// Valid indicates whether the value is a known member of the SetUpkeepPolicyJSONBodyMode enum.
+func (e SetUpkeepPolicyJSONBodyMode) Valid() bool {
+	switch e {
+	case SetUpkeepPolicyJSONBodyModeInherit:
+		return true
+	case SetUpkeepPolicyJSONBodyModeOff:
+		return true
+	case SetUpkeepPolicyJSONBodyModeOwn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetZabbixEventsParamsWindow.
 const (
 	GetZabbixEventsParamsWindowN24h GetZabbixEventsParamsWindow = "24h"
@@ -16070,6 +16091,127 @@ type UpdateSnapshot struct {
 	Vmid int    `json:"vmid"`
 }
 
+// UpkeepOverview defines model for UpkeepOverview.
+type UpkeepOverview struct {
+	// Defaults Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Defaults UpkeepPolicy  `json:"defaults"`
+	Scopes   []UpkeepScope `json:"scopes"`
+	Timezone string        `json:"timezone"`
+}
+
+// UpkeepPolicy Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+type UpkeepPolicy struct {
+	Apt              *bool `json:"apt,omitempty"`
+	Coredumps        *bool `json:"coredumps,omitempty"`
+	DbAnalyze        *bool `json:"db_analyze,omitempty"`
+	DbOptimize       *bool `json:"db_optimize,omitempty"`
+	DockerBuildCache *bool `json:"docker_build_cache,omitempty"`
+	DockerImageDays  *int  `json:"docker_image_days,omitempty"`
+	DockerImages     *bool `json:"docker_images,omitempty"`
+	DockerLogsMb     *int  `json:"docker_logs_mb,omitempty"`
+	Enabled          *bool `json:"enabled,omitempty"`
+	Journal          *bool `json:"journal,omitempty"`
+	JournalMb        *int  `json:"journal_mb,omitempty"`
+	Logrotate        *bool `json:"logrotate,omitempty"`
+	OldLogs          *bool `json:"old_logs,omitempty"`
+	OldLogsDays      *int  `json:"old_logs_days,omitempty"`
+	OptimizeMinMb    *int  `json:"optimize_min_mb,omitempty"`
+	OptimizeMinPct   *int  `json:"optimize_min_pct,omitempty"`
+	PauseSeconds     *int  `json:"pause_seconds,omitempty"`
+	Tmp              *bool `json:"tmp,omitempty"`
+	TmpDays          *int  `json:"tmp_days,omitempty"`
+	Urgent           *bool `json:"urgent,omitempty"`
+
+	// Window Venster, zoals dagelijks 01:30-03:30
+	Window *string `json:"window,omitempty"`
+}
+
+// UpkeepResult defines model for UpkeepResult.
+type UpkeepResult struct {
+	Db []struct {
+		Action string `json:"action"`
+		Count  int    `json:"count"`
+		Engine string `json:"engine"`
+		Note   string `json:"note"`
+		Role   string `json:"role"`
+	} `json:"db"`
+	Freed int64 `json:"freed"`
+	Items []struct {
+		Bytes int64   `json:"bytes"`
+		Id    string  `json:"id"`
+		Note  *string `json:"note,omitempty"`
+
+		// Status ok, fail, skip of plan
+		Status string `json:"status"`
+		Title  string `json:"title"`
+	} `json:"items"`
+	Order   *int    `json:"order,omitempty"`
+	Skipped *string `json:"skipped,omitempty"`
+	Tables  []struct {
+		Engine string `json:"engine"`
+		Free   int64  `json:"free"`
+		Name   string `json:"name"`
+		Size   int64  `json:"size"`
+	} `json:"tables"`
+	UsedAfter  int64   `json:"used_after"`
+	UsedBefore int64   `json:"used_before"`
+	Why        *string `json:"why,omitempty"`
+}
+
+// UpkeepResultRow defines model for UpkeepResultRow.
+type UpkeepResultRow struct {
+	At        time.Time           `json:"at"`
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+	Freed     int64               `json:"freed"`
+	Hostname  string              `json:"hostname"`
+	Id        int64               `json:"id"`
+	JobId     openapi_types.UUID  `json:"job_id"`
+	Mode      string              `json:"mode"`
+	NodeId    openapi_types.UUID  `json:"node_id"`
+	Ok        bool                `json:"ok"`
+	Result    UpkeepResult        `json:"result"`
+}
+
+// UpkeepScope defines model for UpkeepScope.
+type UpkeepScope struct {
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+
+	// Effective Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Effective   UpkeepPolicy `json:"effective"`
+	Environment *string      `json:"environment,omitempty"`
+	Kind        string       `json:"kind"`
+	LastRun     *struct {
+		JobId     *openapi_types.UUID `json:"job_id,omitempty"`
+		Note      *string             `json:"note,omitempty"`
+		StartedAt time.Time           `json:"started_at"`
+	} `json:"last_run,omitempty"`
+	Mode      string     `json:"mode"`
+	Name      string     `json:"name"`
+	NextStart *time.Time `json:"next_start,omitempty"`
+	Nodes     []struct {
+		DbEngine     *string            `json:"db_engine,omitempty"`
+		DbRole       *string            `json:"db_role,omitempty"`
+		GaleraExpect *int               `json:"galera_expect,omitempty"`
+		Hostname     string             `json:"hostname"`
+		Last         *UpkeepResultRow   `json:"last,omitempty"`
+		Lifecycle    string             `json:"lifecycle"`
+		NodeId       openapi_types.UUID `json:"node_id"`
+		Online       bool               `json:"online"`
+		Order        int                `json:"order"`
+		Preview      *UpkeepResultRow   `json:"preview,omitempty"`
+		VipHolder    bool               `json:"vip_holder"`
+		Why          string             `json:"why"`
+	} `json:"nodes"`
+
+	// Own Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Own        *UpkeepPolicy       `json:"own,omitempty"`
+	RunningJob *openapi_types.UUID `json:"running_job,omitempty"`
+	Scope      string              `json:"scope"`
+	Slug       *string             `json:"slug,omitempty"`
+	UpdatedAt  *time.Time          `json:"updated_at,omitempty"`
+	UpdatedBy  *string             `json:"updated_by,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -17715,6 +17857,29 @@ type DeleteUpdateSnapshotsJSONBody struct {
 	Ids []openapi_types.UUID `json:"ids"`
 }
 
+// ListUpkeepHistoryParams defines parameters for ListUpkeepHistory.
+type ListUpkeepHistoryParams struct {
+	Node    *openapi_types.UUID `form:"node,omitempty" json:"node,omitempty"`
+	Cluster *openapi_types.UUID `form:"cluster,omitempty" json:"cluster,omitempty"`
+	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SetUpkeepPolicyJSONBody defines parameters for SetUpkeepPolicy.
+type SetUpkeepPolicyJSONBody struct {
+	Mode SetUpkeepPolicyJSONBodyMode `json:"mode"`
+
+	// Policy Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Policy *UpkeepPolicy `json:"policy,omitempty"`
+}
+
+// SetUpkeepPolicyJSONBodyMode defines parameters for SetUpkeepPolicy.
+type SetUpkeepPolicyJSONBodyMode string
+
+// StartUpkeepJSONBody defines parameters for StartUpkeep.
+type StartUpkeepJSONBody struct {
+	Preview *bool `json:"preview,omitempty"`
+}
+
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
 type GetZabbixEventsParams struct {
 	Window *GetZabbixEventsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -18380,6 +18545,12 @@ type SetEnvUpdatePolicyJSONRequestBody = UpdatePolicyInput
 
 // ResumeUpdateJSONRequestBody defines body for ResumeUpdate for application/json ContentType.
 type ResumeUpdateJSONRequestBody = UpdateResumeInput
+
+// SetUpkeepPolicyJSONRequestBody defines body for SetUpkeepPolicy for application/json ContentType.
+type SetUpkeepPolicyJSONRequestBody SetUpkeepPolicyJSONBody
+
+// StartUpkeepJSONRequestBody defines body for StartUpkeep for application/json ContentType.
+type StartUpkeepJSONRequestBody StartUpkeepJSONBody
 
 // UpdateVipJSONRequestBody defines body for UpdateVip for application/json ContentType.
 type UpdateVipJSONRequestBody = VipPatch
@@ -19955,6 +20126,18 @@ type ServerInterface interface {
 	// ResumeUpdate Een gestopte clusterupdate hervatten (admin, fase 47)
 	// (POST /updates/resume/{jobId})
 	ResumeUpdate(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// GetUpkeep Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+	// (GET /upkeep)
+	GetUpkeep(w http.ResponseWriter, r *http.Request)
+	// ListUpkeepHistory Wat het onderhoud per node deed, nieuwste eerst
+	// (GET /upkeep/history)
+	ListUpkeepHistory(w http.ResponseWriter, r *http.Request, params ListUpkeepHistoryParams)
+	// SetUpkeepPolicy Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+	// (PUT /upkeep/scopes/{scope})
+	SetUpkeepPolicy(w http.ResponseWriter, r *http.Request, scope string)
+	// StartUpkeep Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+	// (POST /upkeep/scopes/{scope}/start)
+	StartUpkeep(w http.ResponseWriter, r *http.Request, scope string)
 	// ListUsers Actieve gebruikers, voor bijvoorbeeld de keuze van owners
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
@@ -23126,6 +23309,30 @@ func (_ Unimplemented) GetUpdateResume(w http.ResponseWriter, r *http.Request, j
 // ResumeUpdate Een gestopte clusterupdate hervatten (admin, fase 47)
 // (POST /updates/resume/{jobId})
 func (_ Unimplemented) ResumeUpdate(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUpkeep Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+// (GET /upkeep)
+func (_ Unimplemented) GetUpkeep(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUpkeepHistory Wat het onderhoud per node deed, nieuwste eerst
+// (GET /upkeep/history)
+func (_ Unimplemented) ListUpkeepHistory(w http.ResponseWriter, r *http.Request, params ListUpkeepHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetUpkeepPolicy Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+// (PUT /upkeep/scopes/{scope})
+func (_ Unimplemented) SetUpkeepPolicy(w http.ResponseWriter, r *http.Request, scope string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartUpkeep Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+// (POST /upkeep/scopes/{scope}/start)
+func (_ Unimplemented) StartUpkeep(w http.ResponseWriter, r *http.Request, scope string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36955,6 +37162,131 @@ func (siw *ServerInterfaceWrapper) ResumeUpdate(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpkeep operation middleware
+func (siw *ServerInterfaceWrapper) GetUpkeep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpkeep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpkeepHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListUpkeepHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpkeepHistoryParams
+
+	// ------------- Optional query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpkeepHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetUpkeepPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetUpkeepPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetUpkeepPolicy(w, r, scope)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartUpkeep operation middleware
+func (siw *ServerInterfaceWrapper) StartUpkeep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartUpkeep(w, r, scope)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -37764,6 +38096,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/replacements/{id}/cleanup", wrapper.CleanupReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/upkeep", wrapper.GetUpkeep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/upkeep/history", wrapper.ListUpkeepHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/upkeep/scopes/{scope}", wrapper.SetUpkeepPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/upkeep/scopes/{scope}/start", wrapper.StartUpkeep)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

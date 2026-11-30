@@ -482,7 +482,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/deploy/network", s.deployNetwork)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/params/reveal", s.revealParam)
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/upkeep", s.upkeepOverview)
 		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
@@ -509,9 +508,6 @@ func (s *Server) Handler() http.Handler {
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
-		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
-		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
-		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
 		gen.HandlerWithOptions(s, gen.ChiServerOptions{
 			BaseRouter:  api,
 			Middlewares: []gen.MiddlewareFunc{s.requireSession},

@@ -889,6 +889,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/upkeep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes */
+        get: operations["getUpkeep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upkeep/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wat het onderhoud per node deed, nieuwste eerst */
+        get: operations["listUpkeepHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upkeep/scopes/{scope}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description standalone, env:<omgeving> of cluster:<id> */
+                scope: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug */
+        put: operations["setUpkeepPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/upkeep/scopes/{scope}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin) */
+        post: operations["startUpkeep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18431,6 +18504,130 @@ export interface components {
             /** @description De agent van de oude node is verbonden */
             old_online: boolean;
         };
+        /** @description Wat het onderhoud mag doen; Docker-volumes blijven altijd staan */
+        UpkeepPolicy: {
+            enabled?: boolean;
+            /** @description Venster, zoals dagelijks 01:30-03:30 */
+            window?: string;
+            journal?: boolean;
+            journal_mb?: number;
+            apt?: boolean;
+            logrotate?: boolean;
+            old_logs?: boolean;
+            old_logs_days?: number;
+            coredumps?: boolean;
+            tmp?: boolean;
+            tmp_days?: number;
+            docker_images?: boolean;
+            docker_image_days?: number;
+            docker_build_cache?: boolean;
+            docker_logs_mb?: number;
+            db_analyze?: boolean;
+            db_optimize?: boolean;
+            optimize_min_mb?: number;
+            optimize_min_pct?: number;
+            urgent?: boolean;
+            pause_seconds?: number;
+        };
+        UpkeepResult: {
+            skipped?: string;
+            /** Format: int64 */
+            used_before: number;
+            /** Format: int64 */
+            used_after: number;
+            /** Format: int64 */
+            freed: number;
+            items: {
+                id: string;
+                title: string;
+                /** @description ok, fail, skip of plan */
+                status: string;
+                note?: string;
+                /** Format: int64 */
+                bytes: number;
+            }[];
+            db: {
+                engine: string;
+                role: string;
+                action: string;
+                count: number;
+                note: string;
+            }[];
+            tables: {
+                engine: string;
+                name: string;
+                /** Format: int64 */
+                free: number;
+                /** Format: int64 */
+                size: number;
+            }[];
+            order?: number;
+            why?: string;
+        };
+        UpkeepResultRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            job_id: string;
+            /** Format: uuid */
+            node_id: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            hostname: string;
+            mode: string;
+            /** Format: date-time */
+            at: string;
+            ok: boolean;
+            /** Format: int64 */
+            freed: number;
+            result: components["schemas"]["UpkeepResult"];
+        };
+        UpkeepScope: {
+            scope: string;
+            kind: string;
+            name: string;
+            slug?: string;
+            environment?: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            mode: string;
+            own?: components["schemas"]["UpkeepPolicy"];
+            effective: components["schemas"]["UpkeepPolicy"];
+            updated_by?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: date-time */
+            next_start?: string;
+            last_run?: {
+                /** Format: date-time */
+                started_at: string;
+                /** Format: uuid */
+                job_id?: string;
+                note?: string;
+            };
+            /** Format: uuid */
+            running_job?: string;
+            nodes: {
+                /** Format: uuid */
+                node_id: string;
+                hostname: string;
+                online: boolean;
+                lifecycle: string;
+                vip_holder: boolean;
+                db_engine?: string;
+                db_role?: string;
+                galera_expect?: number;
+                order: number;
+                why: string;
+                last?: components["schemas"]["UpkeepResultRow"];
+                preview?: components["schemas"]["UpkeepResultRow"];
+            }[];
+        };
+        UpkeepOverview: {
+            timezone: string;
+            defaults: components["schemas"]["UpkeepPolicy"];
+            scopes: components["schemas"]["UpkeepScope"][];
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -20307,6 +20504,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getUpkeep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpkeepOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listUpkeepHistory: {
+        parameters: {
+            query?: {
+                node?: string;
+                cluster?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["UpkeepResultRow"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setUpkeepPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description standalone, env:<omgeving> of cluster:<id> */
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "inherit" | "own" | "off";
+                    policy?: components["schemas"]["UpkeepPolicy"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpkeepOverview"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    startUpkeep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    preview?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        job_id: string;
+                    };
                 };
             };
             400: components["responses"]["Error"];

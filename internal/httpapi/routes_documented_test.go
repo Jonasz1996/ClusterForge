@@ -100,8 +100,6 @@ var undocumentedRoutes = []string{
 	"GET /truenas",
 	"GET /truenas/{}/api",
 	"GET /truenas/{}/overview",
-	"GET /upkeep",
-	"GET /upkeep/history",
 	"GET /vip-advice",
 	"GET /week",
 	"GET /week-report",
@@ -118,9 +116,7 @@ var undocumentedRoutes = []string{
 	"POST /self/move",
 	"POST /self/update",
 	"POST /truenas/{}/call",
-	"POST /upkeep/scopes/{}/start",
 	"POST /zabbix-problem/escalate",
 	"PUT /nodes/{}/pentest",
 	"PUT /resources/settings",
-	"PUT /upkeep/scopes/{}",
 }

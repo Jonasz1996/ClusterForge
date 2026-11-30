@@ -979,6 +979,97 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /upkeep:
+    get:
+      operationId: getUpkeep
+      summary: Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpkeepOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /upkeep/history:
+    get:
+      operationId: listUpkeepHistory
+      summary: Wat het onderhoud per node deed, nieuwste eerst
+      parameters:
+        - { name: node, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cluster, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: "#/components/schemas/UpkeepResultRow" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /upkeep/scopes/{scope}:
+    parameters:
+      - { name: scope, in: path, required: true, schema: { type: string }, description: "standalone, env:<omgeving> of cluster:<id>" }
+    put:
+      operationId: setUpkeepPolicy
+      summary: Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [inherit, own, "off"] }
+                policy: { $ref: "#/components/schemas/UpkeepPolicy" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpkeepOverview" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /upkeep/scopes/{scope}/start:
+    parameters:
+      - { name: scope, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: startUpkeep
+      summary: Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preview: { type: boolean }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -19282,6 +19373,138 @@ components:
         due: { type: boolean }
         guest: { type: boolean, description: De oude node is een Proxmox-gast (vzdump vooraf) }
         old_online: { type: boolean, description: De agent van de oude node is verbonden }
+    UpkeepPolicy:
+      type: object
+      description: Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+      properties:
+        enabled: { type: boolean }
+        window: { type: string, description: "Venster, zoals dagelijks 01:30-03:30" }
+        journal: { type: boolean }
+        journal_mb: { type: integer }
+        apt: { type: boolean }
+        logrotate: { type: boolean }
+        old_logs: { type: boolean }
+        old_logs_days: { type: integer }
+        coredumps: { type: boolean }
+        tmp: { type: boolean }
+        tmp_days: { type: integer }
+        docker_images: { type: boolean }
+        docker_image_days: { type: integer }
+        docker_build_cache: { type: boolean }
+        docker_logs_mb: { type: integer }
+        db_analyze: { type: boolean }
+        db_optimize: { type: boolean }
+        optimize_min_mb: { type: integer }
+        optimize_min_pct: { type: integer }
+        urgent: { type: boolean }
+        pause_seconds: { type: integer }
+    UpkeepResult:
+      type: object
+      required: [used_before, used_after, freed, items, db, tables]
+      properties:
+        skipped: { type: string }
+        used_before: { type: integer, format: int64 }
+        used_after: { type: integer, format: int64 }
+        freed: { type: integer, format: int64 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, status, bytes]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              status: { type: string, description: "ok, fail, skip of plan" }
+              note: { type: string }
+              bytes: { type: integer, format: int64 }
+        db:
+          type: array
+          items:
+            type: object
+            required: [engine, role, action, count, note]
+            properties:
+              engine: { type: string }
+              role: { type: string }
+              action: { type: string }
+              count: { type: integer }
+              note: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [engine, name, free, size]
+            properties:
+              engine: { type: string }
+              name: { type: string }
+              free: { type: integer, format: int64 }
+              size: { type: integer, format: int64 }
+        order: { type: integer }
+        why: { type: string }
+    UpkeepResultRow:
+      type: object
+      required: [id, job_id, node_id, hostname, mode, at, ok, freed, result]
+      properties:
+        id: { type: integer, format: int64 }
+        job_id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        hostname: { type: string }
+        mode: { type: string }
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        freed: { type: integer, format: int64 }
+        result: { $ref: "#/components/schemas/UpkeepResult" }
+    UpkeepScope:
+      type: object
+      required: [scope, kind, name, mode, effective, nodes]
+      properties:
+        scope: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        environment: { type: string }
+        cluster_id: { type: string, format: uuid }
+        mode: { type: string }
+        own: { $ref: "#/components/schemas/UpkeepPolicy" }
+        effective: { $ref: "#/components/schemas/UpkeepPolicy" }
+        updated_by: { type: string }
+        updated_at: { type: string, format: date-time }
+        next_start: { type: string, format: date-time }
+        last_run:
+          type: object
+          required: [started_at]
+          properties:
+            started_at: { type: string, format: date-time }
+            job_id: { type: string, format: uuid }
+            note: { type: string }
+        running_job: { type: string, format: uuid }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node_id, hostname, online, lifecycle, vip_holder, order, why]
+            properties:
+              node_id: { type: string, format: uuid }
+              hostname: { type: string }
+              online: { type: boolean }
+              lifecycle: { type: string }
+              vip_holder: { type: boolean }
+              db_engine: { type: string }
+              db_role: { type: string }
+              galera_expect: { type: integer }
+              order: { type: integer }
+              why: { type: string }
+              last: { $ref: "#/components/schemas/UpkeepResultRow" }
+              preview: { $ref: "#/components/schemas/UpkeepResultRow" }
+    UpkeepOverview:
+      type: object
+      required: [timezone, defaults, scopes]
+      properties:
+        timezone: { type: string }
+        defaults: { $ref: "#/components/schemas/UpkeepPolicy" }
+        scopes:
+          type: array
+          items: { $ref: "#/components/schemas/UpkeepScope" }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

@@ -68,7 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 156 | Routes in openapi: onderhoud (upkeep) | api | L | Vier routes buiten de beschrijving. |
 | 157 | Routes in openapi: resources | api | L | Vier routes buiten de beschrijving. |
 | 158 | Routes in openapi: thuisapps (home-apps) | api | L | Drie routes buiten de beschrijving. |
 | 159 | Routes in openapi: TrueNAS | api | L | Vier routes buiten de beschrijving. |
@@ -232,4 +231,5 @@ OpenAPI-beschrijving.
 | 152 | Prometheus seconden sinds een agent zich meldde | #417 |
 | 153 | Wat moet ik doen: oude update-snapshots (bestond al: regel update-snapshots, ouder dan twee weken) | vervalt |
 | 154 | Weekrapport update-snapshots die bleven staan | #418 |
-| 155 | Routes in openapi: vervangingen | PR_NR |
+| 155 | Routes in openapi: vervangingen | #419 |
+| 156 | Routes in openapi: onderhoud | PR_NR |
