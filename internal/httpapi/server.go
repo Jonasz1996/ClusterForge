@@ -476,11 +476,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/self/update", s.selfUpdate)
 		api.With(s.requireSession).Post("/self/move", s.selfMove)
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/replacements", s.listReplacements)
-		api.With(s.requireSession).Post("/replacements", s.createReplacement)
-		api.With(s.requireSession).Put("/replacements/{id}", s.keepReplacement)
-		api.With(s.requireSession).Post("/replacements/{id}/hosts", s.moveReplacementHosts)
-		api.With(s.requireSession).Post("/replacements/{id}/cleanup", s.cleanupReplacement)
 		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
 		api.With(s.requireSession).Get("/deploy/failed/{id}", s.getFailedDeploy)
 		api.With(s.requireSession).Post("/deploy/failed/{id}/cleanup", s.cleanupFailedDeploy)

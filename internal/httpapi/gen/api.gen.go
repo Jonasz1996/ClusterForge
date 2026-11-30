@@ -14387,6 +14387,34 @@ type RemediationStepChoice struct {
 	Step string `json:"step"`
 }
 
+// Replacement defines model for Replacement.
+type Replacement struct {
+	CleanupJob  *openapi_types.UUID `json:"cleanup_job,omitempty"`
+	ClusterId   openapi_types.UUID  `json:"cluster_id"`
+	ClusterName string              `json:"cluster_name"`
+	CreatedAt   time.Time           `json:"created_at"`
+	Due         bool                `json:"due"`
+
+	// DueAt Vanaf dan stelt ClusterForge voor op te ruimen
+	DueAt time.Time `json:"due_at"`
+
+	// Guest De oude node is een Proxmox-gast (vzdump vooraf)
+	Guest       bool                `json:"guest"`
+	Id          openapi_types.UUID  `json:"id"`
+	JobId       *openapi_types.UUID `json:"job_id,omitempty"`
+	KeepDays    int                 `json:"keep_days"`
+	Note        *string             `json:"note,omitempty"`
+	OldAddress  string              `json:"old_address"`
+	OldHostname *string             `json:"old_hostname,omitempty"`
+	OldNodeId   *openapi_types.UUID `json:"old_node_id,omitempty"`
+
+	// OldOnline De agent van de oude node is verbonden
+	OldOnline bool    `json:"old_online"`
+	Reason    string  `json:"reason"`
+	State     string  `json:"state"`
+	Vip       *string `json:"vip,omitempty"`
+}
+
 // ResetPasswordRequest defines model for ResetPasswordRequest.
 type ResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
@@ -17584,6 +17612,39 @@ type GetPveApiParams struct {
 	Params *string `form:"params,omitempty" json:"params,omitempty"`
 }
 
+// ListReplacementsParams defines parameters for ListReplacements.
+type ListReplacementsParams struct {
+	// Cluster Alleen die van dit cluster
+	Cluster *openapi_types.UUID `form:"cluster,omitempty" json:"cluster,omitempty"`
+}
+
+// CreateReplacementJSONBody defines parameters for CreateReplacement.
+type CreateReplacementJSONBody struct {
+	ClusterId  openapi_types.UUID  `json:"cluster_id"`
+	KeepDays   *int                `json:"keep_days,omitempty"`
+	OldAddress *string             `json:"old_address,omitempty"`
+	OldNodeId  *openapi_types.UUID `json:"old_node_id,omitempty"`
+
+	// Takeover true: overnamescript draaien (antwoord 202 met de taak); false: alleen vastleggen
+	Takeover *bool `json:"takeover,omitempty"`
+}
+
+// KeepReplacementJSONBody defines parameters for KeepReplacement.
+type KeepReplacementJSONBody struct {
+	// Keep true: niet voorstellen om op te ruimen
+	Keep     *bool `json:"keep,omitempty"`
+	KeepDays *int  `json:"keep_days,omitempty"`
+}
+
+// CleanupReplacementJSONBody defines parameters for CleanupReplacement.
+type CleanupReplacementJSONBody struct {
+	// Confirm De naam of het adres van de oude installatie
+	Confirm string `json:"confirm"`
+
+	// Storage Proxmox-storage voor de vzdump vooraf
+	Storage *string `json:"storage,omitempty"`
+}
+
 // GetRecoveryReportParams defines parameters for GetRecoveryReport.
 type GetRecoveryReportParams struct {
 	// Month JJJJ-MM; zonder is het deze maand
@@ -18214,6 +18275,15 @@ type SaveRecipeJSONRequestBody = RecipeSource
 
 // CheckRecipeJSONRequestBody defines body for CheckRecipe for application/json ContentType.
 type CheckRecipeJSONRequestBody = RecipeSource
+
+// CreateReplacementJSONRequestBody defines body for CreateReplacement for application/json ContentType.
+type CreateReplacementJSONRequestBody CreateReplacementJSONBody
+
+// KeepReplacementJSONRequestBody defines body for KeepReplacement for application/json ContentType.
+type KeepReplacementJSONRequestBody KeepReplacementJSONBody
+
+// CleanupReplacementJSONRequestBody defines body for CleanupReplacement for application/json ContentType.
+type CleanupReplacementJSONRequestBody CleanupReplacementJSONBody
 
 // AcceptRiskFindingJSONRequestBody defines body for AcceptRiskFinding for application/json ContentType.
 type AcceptRiskFindingJSONRequestBody = RiskAcceptanceInput
@@ -19636,6 +19706,21 @@ type ServerInterface interface {
 	// GetRecipeVersion Eén versie van een recept, met wat ze per node doet
 	// (GET /recipes/{recipeName}/versions/{recipeVersion})
 	GetRecipeVersion(w http.ResponseWriter, r *http.Request, recipeName string, recipeVersion string)
+	// ListReplacements Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+	// (GET /replacements)
+	ListReplacements(w http.ResponseWriter, r *http.Request, params ListReplacementsParams)
+	// CreateReplacement Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+	// (POST /replacements)
+	CreateReplacement(w http.ResponseWriter, r *http.Request)
+	// KeepReplacement Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+	// (PUT /replacements/{id})
+	KeepReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CleanupReplacement De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+	// (POST /replacements/{id}/cleanup)
+	CleanupReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// MoveReplacementHosts De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+	// (POST /replacements/{id}/hosts)
+	MoveReplacementHosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetRecoveryReport Het rapport Herstelbaarheid van een maand
 	// (GET /reports/recovery)
 	GetRecoveryReport(w http.ResponseWriter, r *http.Request, params GetRecoveryReportParams)
@@ -22543,6 +22628,36 @@ func (_ Unimplemented) DeleteRecipeVersion(w http.ResponseWriter, r *http.Reques
 // GetRecipeVersion Eén versie van een recept, met wat ze per node doet
 // (GET /recipes/{recipeName}/versions/{recipeVersion})
 func (_ Unimplemented) GetRecipeVersion(w http.ResponseWriter, r *http.Request, recipeName string, recipeVersion string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListReplacements Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+// (GET /replacements)
+func (_ Unimplemented) ListReplacements(w http.ResponseWriter, r *http.Request, params ListReplacementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateReplacement Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+// (POST /replacements)
+func (_ Unimplemented) CreateReplacement(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepReplacement Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+// (PUT /replacements/{id})
+func (_ Unimplemented) KeepReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CleanupReplacement De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+// (POST /replacements/{id}/cleanup)
+func (_ Unimplemented) CleanupReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveReplacementHosts De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+// (POST /replacements/{id}/hosts)
+func (_ Unimplemented) MoveReplacementHosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35055,6 +35170,131 @@ func (siw *ServerInterfaceWrapper) GetRecipeVersion(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListReplacements operation middleware
+func (siw *ServerInterfaceWrapper) ListReplacements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReplacementsParams
+
+	// ------------- Optional query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReplacements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReplacement operation middleware
+func (siw *ServerInterfaceWrapper) CreateReplacement(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReplacement(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepReplacement operation middleware
+func (siw *ServerInterfaceWrapper) KeepReplacement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepReplacement(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanupReplacement operation middleware
+func (siw *ServerInterfaceWrapper) CleanupReplacement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanupReplacement(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveReplacementHosts operation middleware
+func (siw *ServerInterfaceWrapper) MoveReplacementHosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveReplacementHosts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRecoveryReport operation middleware
 func (siw *ServerInterfaceWrapper) GetRecoveryReport(w http.ResponseWriter, r *http.Request) {
 
@@ -37509,6 +37749,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/backup-plan", wrapper.GetBackupPlan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/replacements", wrapper.ListReplacements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements", wrapper.CreateReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/replacements/{id}", wrapper.KeepReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements/{id}/hosts", wrapper.MoveReplacementHosts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements/{id}/cleanup", wrapper.CleanupReplacement)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

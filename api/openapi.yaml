@@ -849,6 +849,136 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BackupPlan" }
         "401": { $ref: "#/components/responses/Error" }
+  /replacements:
+    get:
+      operationId: listReplacements
+      summary: Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+      parameters:
+        - { name: cluster, in: query, required: false, schema: { type: string, format: uuid }, description: Alleen die van dit cluster }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Replacement" }
+                  default_keep_days: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createReplacement
+      summary: Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cluster_id]
+              properties:
+                cluster_id: { type: string, format: uuid }
+                old_node_id: { type: string, format: uuid }
+                old_address: { type: string }
+                keep_days: { type: integer }
+                takeover: { type: boolean, description: "true: overnamescript draaien (antwoord 202 met de taak); false: alleen vastleggen" }
+      responses:
+        "200":
+          description: Vastgelegd
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [replacement]
+                properties:
+                  replacement: { $ref: "#/components/schemas/Replacement" }
+        "202":
+          description: Overname gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job]
+                properties:
+                  job: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /replacements/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: keepReplacement
+      summary: Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                keep_days: { type: integer }
+                keep: { type: boolean, description: "true: niet voorstellen om op te ruimen" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Replacement" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /replacements/{id}/hosts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: moveReplacementHosts
+      summary: De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /replacements/{id}/cleanup:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cleanupReplacement
+      summary: De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: De naam of het adres van de oude installatie, als bevestiging }
+                storage: { type: string, description: Proxmox-storage voor de vzdump vooraf }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -19130,6 +19260,28 @@ components:
                     vmid: { type: integer }
                     pve_node: { type: string }
         window_minutes: { type: integer }
+    Replacement:
+      type: object
+      required: [id, cluster_id, cluster_name, old_address, reason, keep_days, state, created_at, due_at, due, guest, old_online]
+      properties:
+        id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        old_node_id: { type: string, format: uuid }
+        old_hostname: { type: string }
+        old_address: { type: string }
+        vip: { type: string }
+        reason: { type: string }
+        keep_days: { type: integer }
+        state: { type: string }
+        job_id: { type: string, format: uuid }
+        cleanup_job: { type: string, format: uuid }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+        due_at: { type: string, format: date-time, description: Vanaf dan stelt ClusterForge voor op te ruimen }
+        due: { type: boolean }
+        guest: { type: boolean, description: De oude node is een Proxmox-gast (vzdump vooraf) }
+        old_online: { type: boolean, description: De agent van de oude node is verbonden }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

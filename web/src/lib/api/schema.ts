@@ -814,6 +814,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/replacements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden */
+        get: operations["listReplacements"];
+        put?: never;
+        /** Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin) */
+        post: operations["createReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/replacements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin) */
+        put: operations["keepReplacement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/replacements/{id}/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak) */
+        post: operations["moveReplacementHosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/replacements/{id}/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump */
+        post: operations["cleanupReplacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18324,6 +18399,38 @@ export interface components {
             }[];
             window_minutes: number;
         };
+        Replacement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cluster_id: string;
+            cluster_name: string;
+            /** Format: uuid */
+            old_node_id?: string;
+            old_hostname?: string;
+            old_address: string;
+            vip?: string;
+            reason: string;
+            keep_days: number;
+            state: string;
+            /** Format: uuid */
+            job_id?: string;
+            /** Format: uuid */
+            cleanup_job?: string;
+            note?: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Vanaf dan stelt ClusterForge voor op te ruimen
+             */
+            due_at: string;
+            due: boolean;
+            /** @description De oude node is een Proxmox-gast (vzdump vooraf) */
+            guest: boolean;
+            /** @description De agent van de oude node is verbonden */
+            old_online: boolean;
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -20031,6 +20138,182 @@ export interface operations {
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    listReplacements: {
+        parameters: {
+            query?: {
+                /** @description Alleen die van dit cluster */
+                cluster?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Replacement"][];
+                        default_keep_days?: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    createReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    cluster_id: string;
+                    /** Format: uuid */
+                    old_node_id?: string;
+                    old_address?: string;
+                    keep_days?: number;
+                    /** @description true: overnamescript draaien (antwoord 202 met de taak); false: alleen vastleggen */
+                    takeover?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Vastgelegd */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        replacement: components["schemas"]["Replacement"];
+                    };
+                };
+            };
+            /** @description Overname gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job: components["schemas"]["Job"];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    keepReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    keep_days?: number;
+                    /** @description true: niet voorstellen om op te ruimen */
+                    keep?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Replacement"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    moveReplacementHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cleanupReplacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description De naam of het adres van de oude installatie */
+                    confirm: string;
+                    /** @description Proxmox-storage voor de vzdump vooraf */
+                    storage?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listUpdateSnapshots: {
