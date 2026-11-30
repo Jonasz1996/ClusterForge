@@ -61,6 +61,10 @@ func TestCluster(t *testing.T) {
 	node := func(id uuid.UUID, host string, st Status, addrs ...string) ClusterNode {
 		return ClusterNode{ID: id, Hostname: host, Counts: true, Result: Result{Status: st, Reason: "r-" + host}, Addresses: addrs}
 	}
+	ka := func(n ClusterNode, vips ...string) ClusterNode {
+		n.KeepalivedVIPs = append([]string{}, vips...)
+		return n
+	}
 	tests := []struct {
 		name    string
 		nodes   []ClusterNode
@@ -77,6 +81,14 @@ func TestCluster(t *testing.T) {
 		{"één node down", []ClusterNode{node(a, "web01", Healthy, "10.0.0.10"), node(b, "web02", Down)}, []ClusterVIP{vip},
 			Result{Degraded, "web02: r-web02"}, 1},
 		{"VIP zonder eigenaar", []ClusterNode{node(a, "web01", Healthy), node(b, "web02", Healthy)}, []ClusterVIP{vip},
+			Result{Down, "VIP 10.0.0.10 heeft geen eigenaar"}, 0},
+		// Testronde 30/11, punt 6: een oud VIP dat in geen keepalived meer
+		// staat, legt het cluster niet plat.
+		{"oud VIP in geen keepalived", []ClusterNode{ka(node(a, "web01", Healthy), "10.0.0.20"), ka(node(b, "web02", Healthy), "10.0.0.20")}, []ClusterVIP{vip},
+			Result{Degraded, "VIP 10.0.0.10 staat op geen enkele node in keepalived (oud VIP? verwijder het bij het cluster)"}, 0},
+		{"VIP in keepalived maar nergens actief", []ClusterNode{ka(node(a, "web01", Healthy), "10.0.0.10"), ka(node(b, "web02", Healthy))}, []ClusterVIP{vip},
+			Result{Down, "VIP 10.0.0.10 heeft geen eigenaar"}, 0},
+		{"één node meldt geen keepalived", []ClusterNode{ka(node(a, "web01", Healthy)), node(b, "web02", Healthy)}, []ClusterVIP{vip},
 			Result{Down, "VIP 10.0.0.10 heeft geen eigenaar"}, 0},
 		{"alles down", []ClusterNode{node(a, "web01", Down), node(b, "web02", Down)}, []ClusterVIP{vip},
 			Result{Down, "alle nodes zijn down"}, 0},

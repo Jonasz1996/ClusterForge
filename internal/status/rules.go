@@ -148,6 +148,31 @@ type ClusterNode struct {
 	Addresses []string
 	// HeartbeatAge is de leeftijd van de heartbeat waar Addresses uit komen.
 	HeartbeatAge time.Duration
+	// KeepalivedVIPs zijn de adressen in virtual_ipaddress van de
+	// keepalived-configuratie op de node; nil als de agent geen keepalived
+	// meldt.
+	KeepalivedVIPs []string
+}
+
+// staleVIP: een VIP zonder eigenaar dat op geen enkele node in keepalived
+// staat, terwijl elke actieve node met een agent zijn keepalived-
+// configuratie meldt. Dat is een oud VIP in ClusterForge, geen storing
+// (testronde 30/11, punt 6: media-cluster met .144).
+func staleVIP(nodes []ClusterNode, address string) bool {
+	known := false
+	for _, n := range nodes {
+		if !n.Counts || n.Result.Status == Unknown {
+			continue
+		}
+		if n.KeepalivedVIPs == nil {
+			return false
+		}
+		known = true
+		if slices.Contains(n.KeepalivedVIPs, address) {
+			return false
+		}
+	}
+	return known
 }
 
 type ClusterVIP struct {
@@ -237,7 +262,7 @@ func ClusterWith(nodes []ClusterNode, vips []ClusterVIP, holders map[uuid.UUID][
 		return res
 	}
 
-	var splits, orphans []string
+	var splits, orphans, stale []string
 	for _, v := range vips {
 		h := res.Holders[v.ID]
 		switch {
@@ -248,6 +273,8 @@ func ClusterWith(nodes []ClusterNode, vips []ClusterVIP, holders map[uuid.UUID][
 			}
 			slices.Sort(names)
 			splits = append(splits, fmt.Sprintf("VIP %s op %s", v.Address, strings.Join(names, " en ")))
+		case len(h) == 0 && staleVIP(nodes, v.Address):
+			stale = append(stale, "VIP "+v.Address+" staat op geen enkele node in keepalived (oud VIP? verwijder het bij het cluster)")
 		case len(h) == 0:
 			orphans = append(orphans, "VIP "+v.Address+" heeft geen eigenaar")
 		}
@@ -260,7 +287,7 @@ func ClusterWith(nodes []ClusterNode, vips []ClusterVIP, holders map[uuid.UUID][
 	case len(orphans) > 0:
 		res.Result = Result{Down, strings.Join(orphans, "; ")}
 	default:
-		var problems []string
+		problems := slices.Clone(stale)
 		for _, n := range monitored {
 			if n.Result.Status != Healthy {
 				problems = append(problems, n.Hostname+": "+n.Result.Reason)

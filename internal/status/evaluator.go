@@ -176,6 +176,11 @@ func (e *Evaluator) evaluate(ctx context.Context, now time.Time) error {
 			if n.HasAgent && age >= 0 && age <= HeartbeatDown && n.VmStatus != "stopped" {
 				cn.Addresses = n.Addresses
 			}
+			// Een node met keepalived meldt zijn VIP's als lijst (ook leeg).
+			if f := n.KeepalivedVips; len(f) > 0 && string(f) != "null" {
+				cn.KeepalivedVIPs = []string{}
+				_ = json.Unmarshal(f, &cn.KeepalivedVIPs)
+			}
 			perCluster[*n.ClusterID] = append(perCluster[*n.ClusterID], cn)
 		}
 		vipsPerCluster := map[uuid.UUID][]store.ListAllVIPsRow{}

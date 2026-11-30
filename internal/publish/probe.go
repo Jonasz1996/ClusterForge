@@ -81,10 +81,15 @@ func (s *Service) ProbeTargets(ctx context.Context, st Settings) {
 		}
 	}
 	for _, h := range ov.Hosts {
-		if !h.Enabled || h.ServiceKey != "" || h.ForwardHost == "" {
+		if !h.Enabled || h.ForwardHost == "" {
 			continue
 		}
+		// Testronde 30/11, punt 6: ook bekende doelen, om te zien of ze de
+		// pagina van een andere host tonen.
 		want[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)] = true
+		if h.ServiceKey != "" {
+			continue
+		}
 		if h.guess != nil {
 			want[targetURL(h.guess.Scheme, h.guess.Host, h.guess.Port)] = true
 		}
