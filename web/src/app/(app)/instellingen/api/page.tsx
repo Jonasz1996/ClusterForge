@@ -580,6 +580,31 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_incidents_open{"{severity}"}
+              </code>
+              : open incidenten per ernst (low, high, critical), zonder
+              failovertests.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_jobs{"{status}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_jobs_finished_24h{"{status}"}
+              </code>
+              : taken die wachten of lopen, en wat de voorbije 24 uur mislukte
+              of lukte.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_api_token_expiry_seconds{"{token,kind}"}
+              </code>
+              : seconden tot een API-token of importsleutel verloopt (negatief
+              als verlopen); zonder vervaldatum staat hij er niet in.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -640,6 +665,12 @@ export default function ApiGuidePage() {
 - alert: ClusterForgeRouteFouten
   expr: sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1
   for: 15m
+- alert: ClusterForgeKritiekIncident
+  expr: clusterforge_incidents_open{severity="critical"} > 0
+- alert: ClusterForgeTakenMislukt
+  expr: clusterforge_jobs_finished_24h{status="failed"} > 0
+- alert: ClusterForgeSleutelVerloopt
+  expr: clusterforge_api_token_expiry_seconds < 7 * 86400
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
 - alert: ClusterForgeWeg
