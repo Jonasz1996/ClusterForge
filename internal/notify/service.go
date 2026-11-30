@@ -494,25 +494,31 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if m, ok, err := s.certMessage(ctx, st); err != nil {
-		return err
-	} else if ok {
-		msgs = append(msgs, m)
-	}
-	if m, ok, err := s.dailyMessage(ctx, st); err != nil {
-		s.log.Warn("dagoverzicht maken mislukt", "err", err)
-	} else if ok {
-		msgs = append(msgs, m)
-	}
-	if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
-		s.log.Warn("weekrapport-melding maken mislukt", "err", err)
-	} else if ok {
-		msgs = append(msgs, m)
-	}
-	if m, ok, err := s.remindMessage(ctx, st); err != nil {
-		s.log.Warn("herinnering maken mislukt", "err", err)
-	} else if ok {
-		msgs = append(msgs, m)
+	// De dagelijkse meldingen en de herinnering zetten bij het maken meteen
+	// een merkteken (verstuurd vandaag, herinnerd). In de stille uren worden
+	// ze niet gestuurd, dus maken we ze dan ook niet: anders gaan ze
+	// verloren. Na de stille uren komen ze alsnog (backlog 65).
+	if !s.quiet(st.Rules) {
+		if m, ok, err := s.certMessage(ctx, st); err != nil {
+			return err
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
+			s.log.Warn("dagoverzicht maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
+			s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.remindMessage(ctx, st); err != nil {
+			s.log.Warn("herinnering maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
 	}
 	down, err := s.downMessages(ctx, st)
 	if err != nil {

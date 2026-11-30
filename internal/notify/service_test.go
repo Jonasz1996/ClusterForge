@@ -433,6 +433,21 @@ func TestDailyDigest(t *testing.T) {
 	if got := h.take(); len(got) != 1 {
 		t.Fatalf("volgende dag: %+v", got)
 	}
+	// Backlog 65: in de stille uren wacht het dagoverzicht tot erna.
+	rules.QuietFrom, rules.QuietTo = 6, 10
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	at = time.Date(2026, 12, 4, 8, 30, 0, 0, time.UTC)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("stille uren: %+v", got)
+	}
+	at = time.Date(2026, 12, 4, 10, 1, 0, 0, time.UTC)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 1 {
+		t.Fatalf("na de stille uren: %+v", got)
+	}
 	if m := dailyText(Daily{}, "", at); m.Title != "Dagoverzicht ClusterForge: alles in orde" {
 		t.Fatalf("alles in orde: %+v", m)
 	}
