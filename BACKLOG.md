@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 59 | Weekrapport als CSV | #288 |
 | 60 | Wat moet ik doen kopiëren als tekst | #289 |
 | 61 | Wat moet ik doen: sneltoets z, Esc en aria | #290 |
-| 62 | PBS-datastore zonder geslaagde verify in 30 dagen | PR_NR |
+| 62 | PBS-datastore zonder geslaagde verify in 30 dagen | #291 |
