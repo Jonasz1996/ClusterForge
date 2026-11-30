@@ -217,6 +217,11 @@ docker compose up -d --build
 
 Geef de nieuwe LXC hetzelfde IP-adres (of zet `CF_NATS_ADVERTISE` en de DNS-naam goed): de agents verbinden met het adres en het certificaat dat ze bij hun aanmelding kregen, en melden zich dan vanzelf weer.
 
+### Meldingen en het archief van het logboek
+
+- **Meldingen** (Instellingen → Meldingen): zet hier ntfy, Discord, Slack, Telegram of een webhook. Dan komen incidenten, mislukte acties en elke ochtend om 9 uur de certificaten die binnen een week verlopen naar je telefoon, ook als de webinterface dicht is. Met "Testmelding sturen" zie je per kanaal of het aankomt. Kanalen van de CrowdSec-meldingen neem je over met "Kanalen van CrowdSec overnemen".
+- **Archief van het logboek** (Logboek → Archief): standaard blijft alles in het logboek. Kies je een bewaartermijn (12 tot 120 maanden), dan gaan oudere maanden gecomprimeerd naar het archief. Dat archief staat in dezelfde database, dus het zit in de dump hierboven en in de back-up van de LXC. Per maand te downloaden als `.ndjson.gz` met een sha256 om na te kijken (`sha256sum`). Wat in het archief zit, telt niet meer mee voor rapporten en "Wat is er stuk".
+
 ### Ander adres voor de agents
 
 Krijgt ClusterForge een ander IP-adres, of wijzen agents nog naar een naam achter een reverse proxy, zet ze dan om vanuit de GUI: **Instellingen → Adres voor agents**. Daar staat het adres waarop de nodes de server bereiken (standaard het interne adres uit `CF_NATS_ADVERTISE` met poort 8080, niet de naam achter de proxy) en per agent het adres uit zijn `agent.json`. "Alle afwijkende agents omzetten" stuurt elke agent (vanaf protocol 47) het nieuwe adres: de agent test eerst NATS en `/api/v1/health` op het nieuwe adres, bewaart zijn oude `agent.json` als `agent.json.prev` en herstart. Bereikt hij de server niet binnen 2 minuten, dan zet de timer `cf-agent-reconfig-rollback` het oude `agent.json` terug. Per cluster gaat dat één node tegelijk; prod vraagt een code van tweestapsverificatie. Laat de oude server bereikbaar tot alle agents omgezet zijn. Het installcommando bij "Agent installeren" gebruikt hetzelfde adres.
@@ -343,6 +348,8 @@ Toont de loginpagina beter een ander commando (bv. via ssh), zet dan `CF_RESET_C
 | Uitrol blijft wachten op de QEMU guest agent | De VM start niet goed, of de golden image heeft geen qemu-guest-agent; maak hem opnieuw met het script en `--replace` |
 | "cf-agent meldt zich niet aan" | De VM bereikt ClusterForge of poort 4222 niet; log in via de console van Proxmox en kijk met `journalctl -u cf-agent` |
 | Controle "geeft nog geen 200" | Nginx draait niet of het VIP is niet bereikbaar vanaf de LXC; kijk op de node naar `systemctl status nginx keepalived` en klik daarna op Opnieuw proberen |
+| Een pagina blijft wit of reageert niet na een update; in de console (F12) staat "Refused to execute inline script … Content Security Policy" | Een reverse proxy zet zelf een `Content-Security-Policy` of past de HTML aan; laat de proxy de header en de pagina's van ClusterForge ongemoeid |
+| Meldingen komen niet aan | Instellingen → Meldingen → "Testmelding sturen" toont per kanaal de fout; ntfy en webhooks moeten vanaf de LXC bereikbaar zijn |
 | Logs bekijken | `docker compose logs -f server` |
 
 ### Inloggen blijft hangen
