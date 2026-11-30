@@ -57,3 +57,40 @@ func (s *Server) unusedTokenAttention(ctx context.Context) []gen.AttentionItem {
 	}
 	return out
 }
+
+// apiTokenExpiryAttention (backlog 71): API-tokens (cfa_) die binnen twee
+// weken verlopen, of de laatste week verliepen. Daarna toont een dashboard
+// of scraper niets meer, vaak zonder dat iemand het merkt.
+func (s *Server) apiTokenExpiryAttention(ctx context.Context) []gen.AttentionItem {
+	rows, err := s.pool.Query(ctx, `SELECT name, expires_at FROM api_tokens
+		WHERE expires_at IS NOT NULL AND expires_at < now() + interval '14 days' AND expires_at > now() - interval '7 days'
+		ORDER BY expires_at`)
+	if err != nil {
+		s.log.WarnContext(ctx, "verlopende API-tokens lezen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	now := time.Now()
+	var list []string
+	for rows.Next() {
+		var name string
+		var exp time.Time
+		if err := rows.Scan(&name, &exp); err != nil {
+			s.log.WarnContext(ctx, "verlopende API-tokens lezen", "err", err)
+			return nil
+		}
+		if exp.Before(now) {
+			list = append(list, name+" (verlopen op "+exp.Local().Format("2/1")+")")
+		} else {
+			list = append(list, name+" (tot "+exp.Local().Format("2/1")+")")
+		}
+	}
+	if len(list) == 0 {
+		return nil
+	}
+	return []gen.AttentionItem{{Id: "api-tokens-expiring", Tone: gen.AttentionItemToneAmber, Count: len(list), Href: "/instellingen#dashboard-api",
+		Title:  plural(len(list), "API-token verloopt (bijna)", "API-tokens verlopen (bijna)"),
+		Detail: names(list),
+		Help: ptr("Na de vervaldatum weigert ClusterForge het token, en het dashboard of de scraper die het gebruikt, krijgt niets meer. " +
+			"Maak bij Instellingen een nieuw token met dezelfde scope, zet het in de homepage of de scraper, en trek daarna het oude in.")}}
+}
