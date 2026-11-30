@@ -45,6 +45,7 @@ var classes = map[string]Class{
 	"crowdsec.removed": ClassChange, "crowdsec.ban_added": ClassInfo, "crowdsec.ban_removed": ClassInfo, "crowdsec.ban_shared": ClassInfo,
 	"firewall.settings_changed": ClassChange, "firewall.mode_changed": ClassChange, "firewall.applied": ClassChange,
 	"firewall.apply_failed": ClassSymptom, "firewall.rolled_back": ClassSymptom, "firewall.disabled": ClassChange,
+	"auto.stopped": ClassSymptom, "auto.resumed": ClassChange,
 	"firewall.rule_added": ClassChange, "firewall.rule_removed": ClassChange,
 	"security.scope_saved": ClassChange, "security.scope_deleted": ClassChange, "security.finding_accepted": ClassChange,
 	"security.finding_reopened": ClassChange, "security.kev_found": ClassSymptom,

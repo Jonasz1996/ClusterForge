@@ -391,6 +391,7 @@ var FailureActions = []string{
 	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
+	"auto.stopped",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -454,6 +455,20 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 	m := Message{Body: e.Summary, At: e.Ts, Level: "warning", Event: e.Action}
 	if r.Link != "" {
 		m.Link = r.Link + "/logboek"
+	}
+	if e.Action == "auto.stopped" {
+		// Testronde 30/11, punt 2: één melding als een automatische actie
+		// stopt, in plaats van een melding per mislukte poging.
+		label, _ := e.Payload["label"].(string)
+		name, _ := e.Payload["name"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		m.Title = "Automatisch gestopt: " + label + " op " + name
+		m.Body = reason + ". ClusterForge probeert het niet meer vanzelf tot je het weer aanzet op het overzicht."
+		m.Tags = []string{"no_entry"}
+		if r.Link != "" {
+			m.Link = r.Link + "/"
+		}
+		return m, true
 	}
 	if !strings.HasPrefix(e.Action, "incident.") {
 		m.Title = "Mislukt"

@@ -287,6 +287,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	// Certificaten (module 18): verlopen of binnen een week, buiten wat
 	// Let's Encrypt zelf vernieuwt.
 	s.certAttention(ctx, add)
+	s.brakeAttention(ctx, add)
 
 	// Zabbix-monitoring (fase 33): API, proxy, HA, problemen die niemand
 	// bevestigt en nodes die Zabbix niet ziet.
