@@ -9,6 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 )
 
@@ -60,5 +63,44 @@ func TestProblemDetail(t *testing.T) {
 	}
 	if _, err := s.ProblemDetail(context.Background(), "9"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("onbekend: %v", err)
+	}
+}
+
+// TestEscalate: een bericht in Zabbix (geen bevestiging) en een event per
+// node van het probleem.
+func TestEscalate(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var nodeID uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('db1') RETURNING id`).Scan(&nodeID); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	f := &paramFake{fn: func(m string, p map[string]any) string {
+		if m == "event.acknowledge" {
+			got = p
+			return `{"eventids":["801"]}`
+		}
+		return `[]`
+	}}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	s := NewService(pool, events.NewWriter(store.New(pool), nil), nil, nil)
+	s.Client = func(context.Context) (API, string, error) {
+		return &zabbixagent.Client{URL: srv.URL, Token: "t"}, srv.URL, nil
+	}
+	p := Problem{EventID: "801", Name: "Disk full", Severity: 4, Hosts: []HostRef{{Name: "db1", Node: &NodeLink{NodeID: nodeID, Hostname: "db1"}}}}
+	if err := s.Escalate(ctx, events.System(), "jonas", p, strings.Repeat("x", 501)); err == nil {
+		t.Fatal("te lange toelichting aanvaard")
+	}
+	if err := s.Escalate(ctx, events.System(), "jonas", p, " kan iemand kijken? "); err != nil {
+		t.Fatal(err)
+	}
+	if got["action"].(float64) != ackMessage || got["message"] != "Geëscaleerd via ClusterForge door jonas: kan iemand kijken?" {
+		t.Fatalf("parameters: %v", got)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = 'zabbix.problem_escalated' AND subject_id = $1`, nodeID.String()).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("events: %d %v", n, err)
 	}
 }

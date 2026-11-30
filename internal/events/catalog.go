@@ -393,6 +393,7 @@ var Known = map[string]Spec{
 	"zabbix.problem_started":      {CategoryStatus, "Probleem in Zabbix"},
 	"zabbix.problem_resolved":     {CategoryStatus, "Probleem in Zabbix opgelost"},
 	"zabbix.problem_acknowledged": {CategoryStatus, "Probleem in Zabbix bevestigd"},
+	"zabbix.problem_escalated":    {CategoryStatus, "Probleem in Zabbix geëscaleerd"},
 	"zabbix.maintenance_started":  {CategoryLifecycle, "Onderhoud in Zabbix gezet"},
 	"zabbix.maintenance_ended":    {CategoryLifecycle, "Onderhoud in Zabbix weggehaald"},
 	"cluster.status_changed":      {CategoryStatus, "Status van cluster gewijzigd"},

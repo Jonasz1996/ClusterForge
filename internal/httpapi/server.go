@@ -430,6 +430,7 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/update-snapshots", s.listUpdateSnapshots)
 		api.With(s.requireSession).Get("/capacity", s.getCapacity)
 		api.With(s.requireSession).Get("/zabbix-problem", s.zabbixProblem)
+		api.With(s.requireSession).Post("/zabbix-problem/escalate", s.zabbixEscalate)
 		api.With(s.requireSession).Put("/capacity/settings", s.setCapacitySettings)
 		api.With(s.requireSession).Post("/update-snapshots/delete", s.deleteUpdateSnapshots)
 		api.With(s.requireSession).Get("/game-modes", s.gameModes)

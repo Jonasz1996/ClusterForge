@@ -115,7 +115,7 @@ var classes = map[string]Class{
 	"zabbix.host_linked": ClassInfo, "zabbix.host_unlinked": ClassInfo,
 	"zabbix.dashboard_created": ClassInfo, "zabbix.dashboard_updated": ClassInfo, "zabbix.dashboard_deleted": ClassInfo,
 	"zabbix.problem_started": ClassSymptom, "zabbix.problem_resolved": ClassInfo,
-	"zabbix.problem_acknowledged": ClassInfo,
+	"zabbix.problem_acknowledged": ClassInfo, "zabbix.problem_escalated": ClassInfo,
 	"zabbix.maintenance_started":  ClassChange, "zabbix.maintenance_ended": ClassChange, "zabbix.settings_changed": ClassChange,
 	"proxmox.host_offline": ClassChange, "proxmox.host_online": ClassInfo,
 	"proxmox.self_location_set": ClassInfo, "proxmox.self_location_cleared": ClassInfo,
