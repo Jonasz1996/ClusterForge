@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
@@ -47,19 +48,30 @@ func (s *Server) checkAuditIntegrity(w http.ResponseWriter, r *http.Request) {
 
 // auditIntegrityAttention: een rode regel als de laatste controle iets
 // vond. Een verwijderde of gewijzigde regel gebeurt niet per ongeluk.
-func (s *Server) auditIntegrityAttention(context.Context) []gen.AttentionItem {
+func (s *Server) auditIntegrityAttention(ctx context.Context) []gen.AttentionItem {
 	if s.seal == nil {
 		return nil
 	}
+	var out []gen.AttentionItem
+	// Backlog 82: het zegelen loopt achter. Een regel wacht normaal hoogstens
+	// anderhalve minuut; een uur betekent dat het zegelen stilvalt.
+	if n, oldest, err := s.seal.Lag(ctx); err == nil && n > 0 && oldest != nil && time.Since(*oldest) > time.Hour {
+		out = append(out, gen.AttentionItem{Id: "audit-seal-lag", Tone: gen.AttentionItemToneAmber, Count: int(n), Href: "/logboek",
+			Title:  plural(int(n), "regel in het logboek wacht", "regels in het logboek wachten") + " al meer dan een uur op een zegel",
+			Detail: "de oudste sinds " + oldest.Local().Format("2/1 15:04"),
+			Help: ptr("ClusterForge zegelt het logboek elke minuut; zolang dat stilligt, valt een wijziging aan die regels niet op. " +
+				"Kijk in de log van de server naar 'logboek zegelen mislukt' (vaak de database) en herstart de server als het blijft hangen. " +
+				"Daarna zegelt hij alles in één keer bij.")})
+	}
 	res := s.seal.Last()
 	if res == nil || len(res.Problems) == 0 {
-		return nil
+		return out
 	}
 	n := len(res.Problems) + int(res.More)
-	return []gen.AttentionItem{{Id: "audit-integrity", Tone: gen.AttentionItemToneRed, Count: n, Href: "/logboek",
+	return append(out, gen.AttentionItem{Id: "audit-integrity", Tone: gen.AttentionItemToneRed, Count: n, Href: "/logboek",
 		Title:  plural(n, "regel in het logboek is", "regels in het logboek zijn") + " gewijzigd of verwijderd",
 		Detail: fmt.Sprintf("hashketen nagekeken op %s", res.CheckedAt.Local().Format("2/1 15:04")),
 		Help: ptr("Het logboek is append-only; zo'n wijziging kan alleen iemand met beheerrechten op de database, die de beveiliging bewust " +
 			"omzeilde. Open Logboek → Echtheid: daar staat welke regels. Bewaar een back-up van de database van nu, kijk na wie toegang heeft " +
-			"tot de database-server, en vergelijk met een oudere back-up wat er stond.")}}
+			"tot de database-server, en vergelijk met een oudere back-up wat er stond.")})
 }
