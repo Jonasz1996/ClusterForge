@@ -15072,6 +15072,8 @@ export interface components {
             reboot?: boolean;
             /** @description De VIP-houder eerst failoveren naar een bijgewerkte node (standaard aan) */
             failover?: boolean;
+            /** @description Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit) */
+            snapshot?: boolean;
             /** @description De slug van het prodcluster */
             confirm?: string;
             /**
@@ -15168,6 +15170,8 @@ export interface components {
             docker: boolean;
             docker_prune: boolean;
             reboot: boolean;
+            /** @description Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt */
+            snapshot?: boolean;
             /** @description Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00" */
             window: string;
         };

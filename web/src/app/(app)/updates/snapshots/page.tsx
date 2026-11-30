@@ -1,0 +1,163 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
+import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
+import { useMe } from "@/lib/auth";
+import { formatWhen } from "@/lib/docs";
+import { call } from "@/lib/replace";
+
+// Update-snapshots (backlog 3): wat het update-venster vóór een update in
+// Proxmox vastlegde. ClusterForge verwijdert ze nooit vanzelf; hier ruim je
+// ze op, na bevestiging.
+
+type Snap = {
+  id: string;
+  node_id: string;
+  hostname: string;
+  cluster: string;
+  host: string;
+  type: string;
+  vmid: number;
+  name: string;
+  job_id: string | null;
+  taken_at: string;
+  rolled_back_at: string | null;
+};
+
+const linkClass = "text-brand-600 hover:underline dark:text-sky-300";
+const OLD_DAYS = 14;
+
+export default function UpdateSnapshotsPage() {
+  const admin = useMe().data?.user.role === "admin";
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["update-snapshots"], queryFn: () => call<{ snapshots: Snap[] }>("GET", "/update-snapshots") });
+  const [sel, setSel] = useState<string[]>([]);
+  const del = useMutation({
+    mutationFn: (ids: string[]) => call<{ job_ids: string[]; failed: string[] }>("POST", "/update-snapshots/delete", { ids }),
+    onSuccess: () => {
+      setSel([]);
+      void qc.invalidateQueries({ queryKey: ["update-snapshots"] });
+    },
+  });
+  const list = q.data?.snapshots ?? [];
+  const old = list.filter((s) => q.dataUpdatedAt - new Date(s.taken_at).getTime() > OLD_DAYS * 86_400_000);
+  const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
+
+  const remove = async (ids: string[]) => {
+    const picked = list.filter((s) => ids.includes(s.id));
+    const ok = await askConfirm(`${picked.length === 1 ? "Deze snapshot" : `Deze ${picked.length} snapshots`} verwijderen in Proxmox?`, {
+      danger: true,
+      confirmLabel: "Verwijderen",
+      what: (
+        <ul className="list-disc pl-5">
+          {picked.map((s) => (
+            <li key={s.id}>
+              {s.hostname} ({s.vmid}): {s.name}
+            </li>
+          ))}
+        </ul>
+      ),
+      undo: "Een verwijderde snapshot kun je niet terughalen; daarna kun je die update niet meer terugdraaien.",
+    });
+    if (ok) del.mutate(ids);
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Update-snapshots"
+        description="De snapshots die het update-venster in Proxmox nam vóór een update. ClusterForge verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in, dus ruim ze op als de update goed is."
+      />
+      {del.data && (
+        <Alert kind={del.data.failed.length > 0 ? "error" : "success"}>
+          {del.data.job_ids.length > 0 && <>Verwijderen gestart ({del.data.job_ids.length} {del.data.job_ids.length === 1 ? "taak" : "taken"}). </>}
+          {del.data.failed.length > 0 && <>Niet gelukt: {del.data.failed.join("; ")}</>}
+        </Alert>
+      )}
+      {del.error && <Alert>{del.error instanceof Error ? del.error.message : "Verwijderen mislukte"}</Alert>}
+      <QueryState q={q}>
+        {list.length === 0 ? (
+          <Empty>
+            Er staan geen update-snapshots. Zet ze aan bij <Link href="/updates" className={linkClass}>Updates → Automatisch</Link> of vink
+            &quot;Eerst een snapshot&quot; aan bij Bijwerken.
+          </Empty>
+        ) : (
+          <Card
+            title={`${list.length} ${list.length === 1 ? "snapshot" : "snapshots"}${old.length > 0 ? `, ${old.length} ouder dan ${OLD_DAYS} dagen` : ""}`}
+          >
+            {admin && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                <Button variant="danger" disabled={sel.length === 0 || del.isPending} onClick={() => void remove(sel)}>
+                  Gekozen verwijderen…
+                </Button>
+                {old.length > 0 && (
+                  <Button variant="secondary" disabled={del.isPending} onClick={() => setSel(old.map((s) => s.id))}>
+                    Kies alles ouder dan {OLD_DAYS} dagen
+                  </Button>
+                )}
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead className="border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    {admin && <th className={thClass} aria-label="Kiezen" />}
+                    <th className={thClass}>Node</th>
+                    <th className={thClass}>Gast</th>
+                    <th className={thClass}>Snapshot</th>
+                    <th className={thClass}>Genomen</th>
+                    <th className={thClass}>Stand</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {list.map((s) => (
+                    <tr key={s.id}>
+                      {admin && (
+                        <td className={tdClass}>
+                          <input type="checkbox" aria-label={`${s.name} kiezen`} checked={sel.includes(s.id)} onChange={() => toggle(s.id)} />
+                        </td>
+                      )}
+                      <td className={tdClass}>
+                        <Link href={`/nodes/detail?id=${s.node_id}`} className={linkClass}>
+                          {s.hostname}
+                        </Link>
+                        {s.cluster && <span className="block text-xs text-slate-500">{s.cluster}</span>}
+                      </td>
+                      <td className={tdClass}>
+                        {s.type === "lxc" ? "CT" : "VM"} {s.vmid}
+                        <span className="block text-xs text-slate-500">op {s.host}</span>
+                      </td>
+                      <td className={`${tdClass} font-mono text-xs`}>{s.name}</td>
+                      <td className={tdClass}>
+                        {s.job_id ? (
+                          <Link href={`/taken/detail?id=${s.job_id}`} className={linkClass}>
+                            {formatWhen(s.taken_at)}
+                          </Link>
+                        ) : (
+                          formatWhen(s.taken_at)
+                        )}
+                      </td>
+                      <td className={tdClass}>
+                        {s.rolled_back_at ? (
+                          <Badge tone="amber">teruggedraaid {formatWhen(s.rolled_back_at)}</Badge>
+                        ) : old.includes(s) ? (
+                          <Badge tone="amber">oud</Badge>
+                        ) : (
+                          <Badge tone="slate">bewaard</Badge>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+      </QueryState>
+    </div>
+  );
+}

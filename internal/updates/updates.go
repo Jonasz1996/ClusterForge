@@ -89,6 +89,9 @@ type Service struct {
 	Containers func(ctx context.Context, nodeID uuid.UUID) (map[string]string, error)
 	// ContainerPoll is hoe vaak dat gevraagd wordt; nul is vijf seconden.
 	ContainerPoll time.Duration
+	// Snaps neemt en herstelt snapshots (backlog 3). Mag nil zijn; een
+	// update met snapshot faalt dan voor ze begint.
+	Snaps Snapshotter
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus Commander) *Service {
@@ -235,6 +238,9 @@ type Request struct {
 	NoFailover bool
 	// Auto: gestart door automatisch bijwerken.
 	Auto bool
+	// Snapshot neemt voor elke node een Proxmox-snapshot en draait bij een
+	// fout terug (backlog 3).
+	Snapshot bool
 	// StartFrom hervat een clusterupdate vanaf deze node (fase 47): de
 	// nodes ervoor in de volgorde zijn al bijgewerkt. Alleen met ClusterID.
 	StartFrom *uuid.UUID
@@ -330,6 +336,7 @@ type params struct {
 	Reboot     bool      `json:"reboot,omitempty"`
 	NoFailover bool      `json:"no_failover,omitempty"`
 	Auto       bool      `json:"auto,omitempty"`
+	Snapshot   bool      `json:"snapshot,omitempty"`
 }
 
 type jobNode struct {
@@ -370,7 +377,7 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, req Request, no
 	}
 	what := whatText(req.Apt, req.Docker)
 	for _, g := range groups {
-		p := params{Apt: req.Apt, Docker: req.Docker, Reboot: req.Reboot, NoFailover: req.NoFailover, Auto: req.Auto}
+		p := params{Apt: req.Apt, Docker: req.Docker, Reboot: req.Reboot, NoFailover: req.NoFailover, Auto: req.Auto, Snapshot: req.Snapshot}
 		for _, n := range g.nodes {
 			jn := jobNode{ID: n.NodeID, Hostname: n.Hostname, VIPHolder: n.VIPHolder, HasDatabase: n.HasDatabase, Smart: n.Smart}
 			if req.Docker != nil && len(req.Docker.Skip) > 0 {
@@ -448,132 +455,148 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if n.VIPHolder {
 			name += " (VIP-houder)"
 		}
-		// De state van een stap uit deze poging; een stap uit een eerdere
-		// poging wordt overgeslagen en komt uit j.Done.
-		var fs failState
-		if n.VIPHolder && failover {
-			if err := s.failoverStep(ctx, j, name, n, p.Nodes[:i], &fs); err != nil {
-				return stop(ctx, err, n)
-			}
+		snap, err := s.snapshotStep(ctx, j, p, i, name, n)
+		if err != nil {
+			return stop(ctx, err, n)
 		}
-		prepStep := name + ": voorbereiden"
-		var pr prep
-		j.Done(prepStep, &pr)
-		if err := j.Step(ctx, prepStep, func(ctx context.Context, st *jobs.Step) error {
-			var err error
-			pr, err = s.prepare(ctx, st, n)
+		if err := s.updateNode(ctx, j, p, i, name, n, failover); err != nil {
+			if snap.OK && ctx.Err() == nil {
+				s.rollbackStep(ctx, j, name, n, snap)
+			}
+			return stop(ctx, err, n)
+		}
+	}
+	return nil
+}
+
+// updateNode werkt één node bij. Een fout geeft de beller terug, die met
+// een snapshot eerst terugdraait.
+func (s *Service) updateNode(ctx context.Context, j *jobs.Job, p params, i int, name string, n jobNode, failover bool) error {
+	// De state van een stap uit deze poging; een stap uit een eerdere
+	// poging wordt overgeslagen en komt uit j.Done.
+	var fs failState
+	if n.VIPHolder && failover {
+		if err := s.failoverStep(ctx, j, name, n, p.Nodes[:i], &fs); err != nil {
+			return err
+		}
+	}
+	prepStep := name + ": voorbereiden"
+	var pr prep
+	j.Done(prepStep, &pr)
+	if err := j.Step(ctx, prepStep, func(ctx context.Context, st *jobs.Step) error {
+		var err error
+		pr, err = s.prepare(ctx, st, n)
+		return err
+	}); err != nil {
+		return err
+	}
+	var aptRes protocol.RunStatus
+	aptDone := false
+	if p.Apt != nil {
+		spec := protocol.RunSpec{
+			ID: runID(j, i, "apt"), Kind: protocol.RunApt, Title: "Pakketten bijwerken op " + n.Hostname,
+			TimeoutSeconds: int((time.Hour).Seconds()),
+			Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart},
+		}
+		if n.HasDatabase {
+			spec.Apt.Hold = DatabasePackages
+		}
+		if err := j.Step(ctx, name+": pakketten (apt)", func(ctx context.Context, st *jobs.Step) error {
+			if n.HasDatabase {
+				st.Logf("dit cluster heeft een database: de databasepakketten blijven staan; werk die bij met Bijwerken op de databasekaart")
+			}
+			res, err := s.runOne(ctx, j, st, n, spec)
+			if err != nil && runLost(res) {
+				// Bijvoorbeeld een upgrade van systemd of een herstart
+				// midden in dpkg: de volgende run maakt dpkg eerst af
+				// (dpkg --configure -a) en gaat verder.
+				st.Logf("de run op %s viel weg; ClusterForge wacht op de agent en hervat de update (dpkg --configure -a eerst)", n.Hostname)
+				_ = st.Flush(ctx)
+				if werr := s.waitAgent(ctx, n); werr != nil {
+					return fmt.Errorf("%w; %w", err, werr)
+				}
+				again := spec
+				again.ID = spec.ID + "-hervat"
+				res, err = s.runOne(ctx, j, st, n, again)
+			}
+			aptRes, aptDone = res, true
 			return err
 		}); err != nil {
-			return stop(ctx, err, n)
+			return err
 		}
-		var aptRes protocol.RunStatus
-		aptDone := false
-		if p.Apt != nil {
-			spec := protocol.RunSpec{
-				ID: runID(j, i, "apt"), Kind: protocol.RunApt, Title: "Pakketten bijwerken op " + n.Hostname,
-				TimeoutSeconds: int((time.Hour).Seconds()),
-				Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart},
-			}
-			if n.HasDatabase {
-				spec.Apt.Hold = DatabasePackages
-			}
-			if err := j.Step(ctx, name+": pakketten (apt)", func(ctx context.Context, st *jobs.Step) error {
-				if n.HasDatabase {
-					st.Logf("dit cluster heeft een database: de databasepakketten blijven staan; werk die bij met Bijwerken op de databasekaart")
-				}
-				res, err := s.runOne(ctx, j, st, n, spec)
-				if err != nil && runLost(res) {
-					// Bijvoorbeeld een upgrade van systemd of een herstart
-					// midden in dpkg: de volgende run maakt dpkg eerst af
-					// (dpkg --configure -a) en gaat verder.
-					st.Logf("de run op %s viel weg; ClusterForge wacht op de agent en hervat de update (dpkg --configure -a eerst)", n.Hostname)
-					_ = st.Flush(ctx)
-					if werr := s.waitAgent(ctx, n); werr != nil {
-						return fmt.Errorf("%w; %w", err, werr)
-					}
-					again := spec
-					again.ID = spec.ID + "-hervat"
-					res, err = s.runOne(ctx, j, st, n, again)
-				}
-				aptRes, aptDone = res, true
-				return err
-			}); err != nil {
-				return stop(ctx, err, n)
-			}
-		}
-		if p.Docker != nil && n.SkipDocker {
-			if err := j.Step(ctx, name+": Docker overgeslagen", func(ctx context.Context, st *jobs.Step) error {
-				st.Logf("de gekozen Compose-projecten worden deze keer overgeslagen: %s", strings.Join(p.Docker.Skip, ", "))
-				return nil
-			}); err != nil {
-				return stop(ctx, err, n)
-			}
-		}
-		if p.Docker != nil && !n.SkipDocker {
-			projects := p.Docker.Projects
-			if len(n.Projects) > 0 {
-				projects = n.Projects
-			}
-			spec := protocol.RunSpec{
-				ID: runID(j, i, "docker"), Kind: protocol.RunDocker, Title: "Docker bijwerken op " + n.Hostname,
-				TimeoutSeconds: int((time.Hour).Seconds()),
-				Docker:         &protocol.DockerRun{Projects: projects, Prune: p.Docker.Prune},
-			}
-			if n.Smart {
-				d := spec.Docker
-				d.Smart, d.Always, d.HealthSeconds, d.NoRollback, d.Tags, d.Edit = true, p.Docker.Always, p.Docker.HealthSeconds, p.Docker.NoRollback, p.Docker.Tags, p.Docker.Edit
-			}
-			if err := j.Step(ctx, name+": Docker", func(ctx context.Context, st *jobs.Step) error {
-				res, err := s.runOne(ctx, j, st, n, spec)
-				s.saveReports(ctx, j, n, res.Docker)
-				if err != nil && onlyUnchanged(res.Docker) {
-					// Eén project kon zijn images niet halen, maar er
-					// veranderde niets: de rest van het cluster gaat door.
-					for _, d := range res.Docker {
-						if d.Unchanged {
-							st.Logf("let op: %s op %s niet bijgewerkt: %s", d.Project, n.Hostname, d.Problem)
-						}
-					}
-					return nil
-				}
-				if err != nil && p.Auto && s.Assist != nil {
-					for _, d := range res.Docker {
-						if d.Result == protocol.DockerFailed || d.Result == protocol.DockerRolledBack {
-							s.Assist(context.WithoutCancel(ctx), n.ID, j.ID, d)
-						}
-					}
-				}
-				return err
-			}); err != nil {
-				return stop(ctx, err, n)
-			}
-		}
-		if p.Reboot {
-			aptStep := name + ": pakketten (apt)"
-			if err := j.Step(ctx, name+": herstarten als het nodig is", func(ctx context.Context, st *jobs.Step) error {
-				res, ok := aptRes, aptDone
-				if !ok {
-					res, ok = noderun.Result(j, aptStep)
-				}
-				if !ok || !res.RebootRequired {
-					st.Logf("%s vraagt geen herstart", n.Hostname)
-					return nil
-				}
-				return s.reboot(ctx, st, n)
-			}); err != nil {
-				return stop(ctx, err, n)
-			}
-		}
-		if n.VIPHolder && failover {
-			if err := s.rejoinStep(ctx, j, name, n, fs); err != nil {
-				return stop(ctx, err, n)
-			}
-		}
-		if err := j.Step(ctx, name+": gezond terug", func(ctx context.Context, st *jobs.Step) error {
-			return s.settle(ctx, st, n, pr)
+	}
+	if p.Docker != nil && n.SkipDocker {
+		if err := j.Step(ctx, name+": Docker overgeslagen", func(ctx context.Context, st *jobs.Step) error {
+			st.Logf("de gekozen Compose-projecten worden deze keer overgeslagen: %s", strings.Join(p.Docker.Skip, ", "))
+			return nil
 		}); err != nil {
-			return stop(ctx, err, n)
+			return err
 		}
+	}
+	if p.Docker != nil && !n.SkipDocker {
+		projects := p.Docker.Projects
+		if len(n.Projects) > 0 {
+			projects = n.Projects
+		}
+		spec := protocol.RunSpec{
+			ID: runID(j, i, "docker"), Kind: protocol.RunDocker, Title: "Docker bijwerken op " + n.Hostname,
+			TimeoutSeconds: int((time.Hour).Seconds()),
+			Docker:         &protocol.DockerRun{Projects: projects, Prune: p.Docker.Prune},
+		}
+		if n.Smart {
+			d := spec.Docker
+			d.Smart, d.Always, d.HealthSeconds, d.NoRollback, d.Tags, d.Edit = true, p.Docker.Always, p.Docker.HealthSeconds, p.Docker.NoRollback, p.Docker.Tags, p.Docker.Edit
+		}
+		if err := j.Step(ctx, name+": Docker", func(ctx context.Context, st *jobs.Step) error {
+			res, err := s.runOne(ctx, j, st, n, spec)
+			s.saveReports(ctx, j, n, res.Docker)
+			if err != nil && onlyUnchanged(res.Docker) {
+				// Eén project kon zijn images niet halen, maar er
+				// veranderde niets: de rest van het cluster gaat door.
+				for _, d := range res.Docker {
+					if d.Unchanged {
+						st.Logf("let op: %s op %s niet bijgewerkt: %s", d.Project, n.Hostname, d.Problem)
+					}
+				}
+				return nil
+			}
+			if err != nil && p.Auto && s.Assist != nil {
+				for _, d := range res.Docker {
+					if d.Result == protocol.DockerFailed || d.Result == protocol.DockerRolledBack {
+						s.Assist(context.WithoutCancel(ctx), n.ID, j.ID, d)
+					}
+				}
+			}
+			return err
+		}); err != nil {
+			return err
+		}
+	}
+	if p.Reboot {
+		aptStep := name + ": pakketten (apt)"
+		if err := j.Step(ctx, name+": herstarten als het nodig is", func(ctx context.Context, st *jobs.Step) error {
+			res, ok := aptRes, aptDone
+			if !ok {
+				res, ok = noderun.Result(j, aptStep)
+			}
+			if !ok || !res.RebootRequired {
+				st.Logf("%s vraagt geen herstart", n.Hostname)
+				return nil
+			}
+			return s.reboot(ctx, st, n)
+		}); err != nil {
+			return err
+		}
+	}
+	if n.VIPHolder && failover {
+		if err := s.rejoinStep(ctx, j, name, n, fs); err != nil {
+			return err
+		}
+	}
+	if err := j.Step(ctx, name+": gezond terug", func(ctx context.Context, st *jobs.Step) error {
+		return s.settle(ctx, st, n, pr)
+	}); err != nil {
+		return err
 	}
 	return nil
 }

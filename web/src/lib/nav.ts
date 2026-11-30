@@ -234,6 +234,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/updates", label: "Updates" },
           {
+            href: "/updates/snapshots",
+            label: "Snapshots",
+            keywords: "snapshot terugdraaien rollback update-venster opruimen",
+          },
+          {
             href: "/certificaten",
             label: "Certificaten",
             keywords: "certificaat ssl tls https vervaldatum verlopen letsencrypt acme npm",
