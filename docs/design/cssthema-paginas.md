@@ -54,6 +54,14 @@ pad niet heeft (http 4xx) of terugstuurt naar de startpagina geeft
 `overgeslagen`, geen fout. Een pad uit de lijst halen ruimt de rijen op bij de
 volgende ronde. De stand staat per host en pagina (migratie 00186).
 
+## Aandacht nodig
+
+Geeft een pagina een dag lang `fout` (kolom `failing_since`, migratie 00187),
+dan staat in Aandacht nodig "N pagina's geraken al een dag niet in cssthema"
+met de hosts. Weigert cssthema de key (http 401/403), dan is de melding rood:
+dan komt niets meer door tot er een nieuwe key is. De link opent Publicatie
+met het cssthema-venster open (`/publicatie?cssthema=1`).
+
 ## Grenzen
 
 - Single-page apps (Home Assistant, Portainer) geven alleen hun lege shell:

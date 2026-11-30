@@ -806,7 +806,8 @@ func (s *Service) Notices(ctx context.Context) ([]Notice, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(ov.Notices, s.feedNotices(ctx)...), nil
+	out := append(ov.Notices, s.feedNotices(ctx)...)
+	return append(out, s.cssthemaNotices(ctx)...), nil
 }
 
 // revertFor zoekt voor hosts die een andere dienst tonen de laatste

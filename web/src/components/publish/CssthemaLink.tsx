@@ -248,6 +248,11 @@ function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
                 <Badge tone={tone[p.status as keyof typeof tone] ?? "slate"}>
                   {p.status}
                 </Badge>
+                {p.failing_since && (
+                  <span className="ml-1 text-slate-500">
+                    sinds {when(p.failing_since)}
+                  </span>
+                )}
                 {p.detail && (
                   <div className="mt-1 max-w-md text-slate-500">{p.detail}</div>
                 )}

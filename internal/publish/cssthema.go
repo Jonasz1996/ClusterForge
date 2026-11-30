@@ -47,6 +47,8 @@ const (
 	cssthemaParallel = 4
 	// cssthemaMaxExtra: zoveel extra paden per host (naast de startpagina).
 	cssthemaMaxExtra = 5
+	// cssthemaAlarm: zo lang mag een pagina falen voor er een melding komt.
+	cssthemaAlarm = 24 * time.Hour
 	// cssthemaStart is de naam van de startpagina in cssthema.
 	cssthemaStart = "start"
 )
@@ -103,7 +105,9 @@ type CssthemaPage struct {
 	SnapshotID string     `json:"snapshot_id,omitempty"`
 	CheckedAt  *time.Time `json:"checked_at,omitempty"`
 	SentAt     *time.Time `json:"sent_at,omitempty"`
-	sha        string
+	// FailingSince: sinds wanneer de pagina een fout geeft.
+	FailingSince *time.Time `json:"failing_since,omitempty"`
+	sha          string
 }
 
 // CssthemaView is wat de webinterface toont.
@@ -326,7 +330,7 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 }
 
 func (s *Service) cssthemaPages(ctx context.Context) (map[cssKey]CssthemaPage, error) {
-	rows, err := s.pool.Query(ctx, `SELECT host_id, page, domain, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at
+	rows, err := s.pool.Query(ctx, `SELECT host_id, page, domain, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at, failing_since
 		FROM publish_cssthema_pages`)
 	if err != nil {
 		return nil, err
@@ -336,7 +340,7 @@ func (s *Service) cssthemaPages(ctx context.Context) (map[cssKey]CssthemaPage, e
 	for rows.Next() {
 		var p CssthemaPage
 		if err := rows.Scan(&p.HostID, &p.Page, &p.Domain, &p.Node, &p.App, &p.Version, &p.Path, &p.Status, &p.Detail, &p.SnapshotID, &p.sha,
-			&p.CheckedAt, &p.SentAt); err != nil {
+			&p.CheckedAt, &p.SentAt, &p.FailingSince); err != nil {
 			return nil, err
 		}
 		out[cssKey{p.HostID, p.Page}] = p
@@ -353,12 +357,13 @@ func (s *Service) saveCssthemaPage(ctx context.Context, t cssTarget, p CssthemaP
 		nodeID = &t.NodeID
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema_pages
-		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at, page)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END, $13)
+		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at, page, failing_since)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END, $13, CASE WHEN $8 = 'fout' THEN now() END)
 		ON CONFLICT (host_id, page) DO UPDATE SET domain = $2, node_id = $3, node = $4, app = $5, version = $6, path = $7, status = $8,
 			detail = $9, snapshot_id = CASE WHEN $10 = '' THEN publish_cssthema_pages.snapshot_id ELSE $10 END,
 			sha256 = CASE WHEN $11 = '' THEN publish_cssthema_pages.sha256 ELSE $11 END, checked_at = now(),
-			sent_at = CASE WHEN $12 THEN now() ELSE publish_cssthema_pages.sent_at END`,
+			sent_at = CASE WHEN $12 THEN now() ELSE publish_cssthema_pages.sent_at END,
+			failing_since = CASE WHEN $8 = 'fout' THEN coalesce(publish_cssthema_pages.failing_since, now()) END`,
 		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent, p.Page); err != nil {
 		s.log.Warn("cssthema: stand bewaren", "host", t.Domain, "err", err)
 	}
@@ -801,4 +806,47 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 		out.Detail = fmt.Sprintf("Onverwacht antwoord http %d bij het aanleveren.", res.StatusCode)
 	}
 	return out
+}
+
+// cssthemaNotices: pagina's die al een dag niet in cssthema geraken. Weigert
+// cssthema de key (401/403), dan is het rood: dan komt niets meer door.
+func (s *Service) cssthemaNotices(ctx context.Context) []Notice {
+	st, err := s.CssthemaSettings(ctx)
+	if err != nil || !st.Enabled {
+		return nil
+	}
+	pages, err := s.cssthemaPages(ctx)
+	if err != nil {
+		return nil
+	}
+	return cssthemaNoticesFor(pages, s.Now())
+}
+
+func cssthemaNoticesFor(pages map[cssKey]CssthemaPage, now time.Time) []Notice {
+	var names, refused []string
+	for _, p := range pages {
+		if p.Status != CSSError || p.FailingSince == nil || now.Sub(*p.FailingSince) < cssthemaAlarm {
+			continue
+		}
+		name := p.Domain
+		if p.Page != "" && p.Page != cssthemaStart {
+			name += " (" + p.Page + ")"
+		}
+		names = append(names, name)
+		if strings.Contains(p.Detail, "cssthema: http 401") || strings.Contains(p.Detail, "cssthema: http 403") {
+			refused = append(refused, name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	slices.Sort(names)
+	href := "/publicatie?cssthema=1"
+	if len(refused) > 0 {
+		return []Notice{{ID: "publish-cssthema-refused", Red: true, Title: "cssthema weigert de pagina's van ClusterForge al een dag",
+			Detail: "de API-key is ingetrokken of mist scope snapshots:push; maak een nieuwe in cssthema (Beheer → API-keys)",
+			Href:   href, Count: len(refused)}}
+	}
+	return []Notice{{ID: "publish-cssthema-failing", Title: fmt.Sprintf("%d pagina's geraken al een dag niet in cssthema", len(names)),
+		Names: names, Href: href, Count: len(names)}}
 }
