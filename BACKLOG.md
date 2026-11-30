@@ -19,10 +19,27 @@ Ronde 4 (30/11 nacht): punten 29 tot 40 zijn klaar (#256 tot #267); 41 tot
 52 zijn de nieuwe lijst. Ze gaan over Jonas' eigen opstelling (Patroni en
 Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
+Ronde 5 (30/11 nacht): punten 41 tot 52 zijn klaar (#269 tot #280); 53 tot
+64 zijn de nieuwe lijst. Ze vullen gaten die de vorige rondes zichtbaar
+maakten: certificaten zitten nog niet in Wat moet ik doen, /metrics kan
+meer, en de nieuwe API-functies staan nog niet in de handleiding.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 53 | Certificaten die binnen 14 dagen verlopen in Wat moet ik doen | feature | H | Nu alleen een melding om 9 uur; wie die mist, ziet het pas als het misgaat |
+| 54 | /metrics: status en VIP-eigenaar per cluster, verloop van certificaten | feature | M | Een scraper kan dan per cluster alarmeren |
+| 55 | API-handleiding: metrics, scopes en rate limit | docs | M | #273 en #274 staan nog niet in de handleiding |
+| 56 | Dagoverzicht: wat binnen een week vol zit en certificaten die verlopen | feature | M | Het dagoverzicht is het eerste wat Jonas leest |
+| 57 | Test: elke migratie heeft een Down en de nummers lopen op zonder dubbels | tests | M | Twee threads die tegelijk een migratie maken, botsen anders pas bij de uitrol |
+| 58 | Tokenlijst: geweigerde aanvragen (429) per token, laatste 24 uur | UX | L | Zien welk dashboard te vaak vraagt |
+| 59 | Weekrapport als CSV downloaden | feature | L | Om in een spreadsheet bij te houden |
+| 60 | Wat moet ik doen: "Kopieer als tekst" voor een ticket of chat | UX | L | Snel doorgeven wat er openstaat |
+| 61 | Wat moet ik doen: sneltoets / voor het zoekveld en betere aria | UX | L | Sneller met het toetsenbord |
+| 62 | PBS-datastore zonder geslaagde verify in 30 dagen in Wat moet ik doen | feature | M | Een back-up die nooit gecontroleerd is, is een gok |
+| 63 | /metrics: gezondheid van de server zelf (database, NATS, VictoriaMetrics) | feature | M | Een scraper ziet dan ook als ClusterForge zelf hapert |
+| 64 | Logboek: filter op "via Authentik" en op systeemacties | UX | L | Rolwissels en beëindigde sessies van Authentik terugvinden |
 
 ## Klaar
 
