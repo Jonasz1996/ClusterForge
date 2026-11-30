@@ -68,7 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 149 | Prometheus: open beveiligingsbevindingen per ernst | bewaking | M | Beveiliging staat nog niet in /metrics; een alarm op een nieuwe kritieke bevinding kan nu niet. |
 | 150 | Prometheus: openstaande updates per node (veiligheid, herstart nodig) | bewaking | M | Het weekrapport telt ze, /metrics niet. |
 | 151 | Prometheus: HAProxy-backends per stand | bewaking | M | Wat moet ik doen kent ze al (haproxyAttention); per backend in /metrics maakt een alarm per database mogelijk. |
 | 152 | Prometheus: seconden sinds een agent zich meldde | bewaking | M | node_up zegt plat of niet; hoe lang al stil is nuttig voor een alarm met drempel. |
@@ -233,3 +232,4 @@ OpenAPI-beschrijving.
 | 146 | Sessies label nieuw adres | #410 |
 | 147 | Volgende routes openapi | #411 |
 | 148 | API-gids ronde 12 | #412 |
+| 149 | Prometheus open beveiligingsbevindingen | PR_NR |
