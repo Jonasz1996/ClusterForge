@@ -44,6 +44,16 @@ niet mogen. De key staat versleuteld (`publish_cssthema`, aad
 verstuurd, ongewijzigd, overgeslagen of fout, met uitleg, en een knop
 Opnieuw.
 
+## Extra pagina's
+
+Naast de startpagina kan elke host ook andere paden naar cssthema sturen,
+zoals `/login` of `/settings` (veld "Extra pagina's per host", hoogstens vijf,
+voor alle hosts samen). In cssthema heet de pagina naar het pad (`/login` →
+`login`, `/admin/settings` → `admin-settings`), naast `start`. Een app die het
+pad niet heeft (http 4xx) of terugstuurt naar de startpagina geeft
+`overgeslagen`, geen fout. Een pad uit de lijst halen ruimt de rijen op bij de
+volgende ronde. De stand staat per host en pagina (migratie 00186).
+
 ## Grenzen
 
 - Single-page apps (Home Assistant, Portainer) geven alleen hun lege shell:
