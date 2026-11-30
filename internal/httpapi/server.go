@@ -492,10 +492,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/week", s.getWeek)
 		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
-		api.With(s.requireSession).Get("/resources", s.resourcesList)
-		api.With(s.requireSession).Post("/resources/apply", s.resourcesApply)
-		api.With(s.requireSession).Get("/resources/settings", s.resourcesSettingsGet)
-		api.With(s.requireSession).Put("/resources/settings", s.resourcesSettingsPut)
 		api.With(s.requireSession).Get("/nodes/{nodeId}/pentest", s.pentestGet)
 		api.With(s.requireSession).Put("/nodes/{nodeId}/pentest", s.pentestSet)
 		// Pentest-inventaris voor de orchestrator, achter een los alleen-lezen

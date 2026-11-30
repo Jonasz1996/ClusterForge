@@ -4835,16 +4835,16 @@ func (e AuditActorType) Valid() bool {
 
 // Defines values for SnoozeAttentionJSONBodyDays.
 const (
-	N1 SnoozeAttentionJSONBodyDays = 1
-	N7 SnoozeAttentionJSONBodyDays = 7
+	SnoozeAttentionJSONBodyDaysN1 SnoozeAttentionJSONBodyDays = 1
+	SnoozeAttentionJSONBodyDaysN7 SnoozeAttentionJSONBodyDays = 7
 )
 
 // Valid indicates whether the value is a known member of the SnoozeAttentionJSONBodyDays enum.
 func (e SnoozeAttentionJSONBodyDays) Valid() bool {
 	switch e {
-	case N1:
+	case SnoozeAttentionJSONBodyDaysN1:
 		return true
-	case N7:
+	case SnoozeAttentionJSONBodyDaysN7:
 		return true
 	default:
 		return false
@@ -5100,6 +5100,21 @@ func (e GetPublishTrafficParamsWindow) Valid() bool {
 	case GetPublishTrafficParamsWindowN24h:
 		return true
 	case GetPublishTrafficParamsWindowN7d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListResourceProposalsParamsFresh.
+const (
+	ListResourceProposalsParamsFreshN1 ListResourceProposalsParamsFresh = "1"
+)
+
+// Valid indicates whether the value is a known member of the ListResourceProposalsParamsFresh enum.
+func (e ListResourceProposalsParamsFresh) Valid() bool {
+	switch e {
+	case ListResourceProposalsParamsFreshN1:
 		return true
 	default:
 		return false
@@ -14441,6 +14456,57 @@ type ResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
 }
 
+// ResourceProposal defines model for ResourceProposal.
+type ResourceProposal struct {
+	Detail      *string `json:"detail,omitempty"`
+	Environment string  `json:"environment"`
+	Fix         *struct {
+		Container  *string             `json:"container,omitempty"`
+		DockerNode *openapi_types.UUID `json:"docker_node,omitempty"`
+		HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+		Label      string              `json:"label"`
+
+		// Pve De actie op de Proxmox-host
+		Pve *map[string]interface{} `json:"pve,omitempty"`
+
+		// Undo Hoe je het terugdraait
+		Undo string `json:"undo"`
+	} `json:"fix,omitempty"`
+	Href *string `json:"href,omitempty"`
+	Id   string  `json:"id"`
+
+	// Kind disk, swap, memory, cpu, restarts, dependency of tip
+	Kind  string `json:"kind"`
+	Level string `json:"level"`
+
+	// NoFix Waarom er geen knop is
+	NoFix  *string            `json:"no_fix,omitempty"`
+	Node   string             `json:"node"`
+	NodeId openapi_types.UUID `json:"node_id"`
+	Title  string             `json:"title"`
+}
+
+// ResourceSettings Drempels per omgeving (lab, test, prod)
+type ResourceSettings map[string]ResourceThresholds
+
+// ResourceThresholds defines model for ResourceThresholds.
+type ResourceThresholds struct {
+	// DiskDays Of als ze volgens de trend binnen zoveel dagen vol is
+	DiskDays int `json:"disk_days"`
+
+	// DiskPct Een schijf vanaf zoveel procent krijgt een voorstel
+	DiskPct int `json:"disk_pct"`
+
+	// LoadRatio Gemiddelde load15 gedeeld door het aantal kernen
+	LoadRatio float32 `json:"load_ratio"`
+
+	// MemPct Geheugengebruik (p95 over zeven dagen)
+	MemPct int `json:"mem_pct"`
+
+	// SwapPct Gemiddeld swapgebruik over zeven dagen
+	SwapPct int `json:"swap_pct"`
+}
+
 // RiskAcceptance defines model for RiskAcceptance.
 type RiskAcceptance struct {
 	At        time.Time                    `json:"at"`
@@ -17793,6 +17859,20 @@ type GetRecoveryReportParams struct {
 	Month *string `form:"month,omitempty" json:"month,omitempty"`
 }
 
+// ListResourceProposalsParams defines parameters for ListResourceProposals.
+type ListResourceProposalsParams struct {
+	// Fresh 1: opnieuw berekenen in plaats van de cache van een paar minuten
+	Fresh *ListResourceProposalsParamsFresh `form:"fresh,omitempty" json:"fresh,omitempty"`
+}
+
+// ListResourceProposalsParamsFresh defines parameters for ListResourceProposals.
+type ListResourceProposalsParamsFresh string
+
+// ApplyResourceProposalJSONBody defines parameters for ApplyResourceProposal.
+type ApplyResourceProposalJSONBody struct {
+	Id string `json:"id"`
+}
+
 // GetRiskHistoryParams defines parameters for GetRiskHistory.
 type GetRiskHistoryParams struct {
 	// Cluster Een cluster; zonder is het het geheel
@@ -18449,6 +18529,12 @@ type KeepReplacementJSONRequestBody KeepReplacementJSONBody
 
 // CleanupReplacementJSONRequestBody defines body for CleanupReplacement for application/json ContentType.
 type CleanupReplacementJSONRequestBody CleanupReplacementJSONBody
+
+// ApplyResourceProposalJSONRequestBody defines body for ApplyResourceProposal for application/json ContentType.
+type ApplyResourceProposalJSONRequestBody ApplyResourceProposalJSONBody
+
+// SetResourceSettingsJSONRequestBody defines body for SetResourceSettings for application/json ContentType.
+type SetResourceSettingsJSONRequestBody = ResourceSettings
 
 // AcceptRiskFindingJSONRequestBody defines body for AcceptRiskFinding for application/json ContentType.
 type AcceptRiskFindingJSONRequestBody = RiskAcceptanceInput
@@ -19895,6 +19981,18 @@ type ServerInterface interface {
 	// GetRecoveryReport Het rapport Herstelbaarheid van een maand
 	// (GET /reports/recovery)
 	GetRecoveryReport(w http.ResponseWriter, r *http.Request, params GetRecoveryReportParams)
+	// ListResourceProposals Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+	// (GET /resources)
+	ListResourceProposals(w http.ResponseWriter, r *http.Request, params ListResourceProposalsParams)
+	// ApplyResourceProposal De oplossing van één voorstel uitvoeren als taak met log (admin)
+	// (POST /resources/apply)
+	ApplyResourceProposal(w http.ResponseWriter, r *http.Request)
+	// GetResourceSettings De drempels van de voorstellen per omgeving (lab, test, prod)
+	// (GET /resources/settings)
+	GetResourceSettings(w http.ResponseWriter, r *http.Request)
+	// SetResourceSettings De drempels per omgeving instellen (admin)
+	// (PUT /resources/settings)
+	SetResourceSettings(w http.ResponseWriter, r *http.Request)
 	// GetRisk De health score van het geheel, de kaart Platform en alle bevindingen
 	// (GET /risk)
 	GetRisk(w http.ResponseWriter, r *http.Request)
@@ -22847,6 +22945,30 @@ func (_ Unimplemented) MoveReplacementHosts(w http.ResponseWriter, r *http.Reque
 // GetRecoveryReport Het rapport Herstelbaarheid van een maand
 // (GET /reports/recovery)
 func (_ Unimplemented) GetRecoveryReport(w http.ResponseWriter, r *http.Request, params GetRecoveryReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListResourceProposals Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+// (GET /resources)
+func (_ Unimplemented) ListResourceProposals(w http.ResponseWriter, r *http.Request, params ListResourceProposalsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyResourceProposal De oplossing van één voorstel uitvoeren als taak met log (admin)
+// (POST /resources/apply)
+func (_ Unimplemented) ApplyResourceProposal(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetResourceSettings De drempels van de voorstellen per omgeving (lab, test, prod)
+// (GET /resources/settings)
+func (_ Unimplemented) GetResourceSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetResourceSettings De drempels per omgeving instellen (admin)
+// (PUT /resources/settings)
+func (_ Unimplemented) SetResourceSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35535,6 +35657,81 @@ func (siw *ServerInterfaceWrapper) GetRecoveryReport(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListResourceProposals operation middleware
+func (siw *ServerInterfaceWrapper) ListResourceProposals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListResourceProposalsParams
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fresh", r.URL.Query(), &params.Fresh, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListResourceProposals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyResourceProposal operation middleware
+func (siw *ServerInterfaceWrapper) ApplyResourceProposal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyResourceProposal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetResourceSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetResourceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetResourceSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetResourceSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetResourceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetResourceSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRisk operation middleware
 func (siw *ServerInterfaceWrapper) GetRisk(w http.ResponseWriter, r *http.Request) {
 
@@ -38108,6 +38305,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/upkeep/scopes/{scope}/start", wrapper.StartUpkeep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/resources/apply", wrapper.ApplyResourceProposal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resources/settings", wrapper.GetResourceSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/resources/settings", wrapper.SetResourceSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

@@ -962,6 +962,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27) */
+        get: operations["listResourceProposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resources/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De oplossing van één voorstel uitvoeren als taak met log (admin) */
+        post: operations["applyResourceProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/resources/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De drempels van de voorstellen per omgeving (lab, test, prod) */
+        get: operations["getResourceSettings"];
+        /** De drempels per omgeving instellen (admin) */
+        put: operations["setResourceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18628,6 +18680,51 @@ export interface components {
             defaults: components["schemas"]["UpkeepPolicy"];
             scopes: components["schemas"]["UpkeepScope"][];
         };
+        ResourceThresholds: {
+            /** @description Een schijf vanaf zoveel procent krijgt een voorstel */
+            disk_pct: number;
+            /** @description Of als ze volgens de trend binnen zoveel dagen vol is */
+            disk_days: number;
+            /** @description Gemiddeld swapgebruik over zeven dagen */
+            swap_pct: number;
+            /** @description Geheugengebruik (p95 over zeven dagen) */
+            mem_pct: number;
+            /** @description Gemiddelde load15 gedeeld door het aantal kernen */
+            load_ratio: number;
+        };
+        /** @description Drempels per omgeving (lab, test, prod) */
+        ResourceSettings: {
+            [key: string]: components["schemas"]["ResourceThresholds"];
+        };
+        ResourceProposal: {
+            id: string;
+            /** @description disk, swap, memory, cpu, restarts, dependency of tip */
+            kind: string;
+            level: string;
+            /** Format: uuid */
+            node_id: string;
+            node: string;
+            environment: string;
+            title: string;
+            detail?: string;
+            href?: string;
+            fix?: {
+                label: string;
+                /** @description Hoe je het terugdraait */
+                undo: string;
+                /** Format: uuid */
+                host_node_id?: string;
+                /** @description De actie op de Proxmox-host */
+                pve?: {
+                    [key: string]: unknown;
+                };
+                /** Format: uuid */
+                docker_node?: string;
+                container?: string;
+            };
+            /** @description Waarom er geen knop is */
+            no_fix?: string;
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -20634,6 +20731,113 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listResourceProposals: {
+        parameters: {
+            query?: {
+                /** @description 1: opnieuw berekenen in plaats van de cache van een paar minuten */
+                fresh?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ResourceProposal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    applyResourceProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getResourceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setResourceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResourceSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listUpdateSnapshots: {

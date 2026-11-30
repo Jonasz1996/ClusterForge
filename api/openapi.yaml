@@ -1070,6 +1070,80 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /resources:
+    get:
+      operationId: listResourceProposals
+      summary: Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+      parameters:
+        - { name: fresh, in: query, required: false, schema: { type: string, enum: ["1"] }, description: "1: opnieuw berekenen in plaats van de cache van een paar minuten" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ResourceProposal" }
+        "401": { $ref: "#/components/responses/Error" }
+  /resources/apply:
+    post:
+      operationId: applyResourceProposal
+      summary: De oplossing van één voorstel uitvoeren als taak met log (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /resources/settings:
+    get:
+      operationId: getResourceSettings
+      summary: De drempels van de voorstellen per omgeving (lab, test, prod)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setResourceSettings
+      summary: De drempels per omgeving instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -19505,6 +19579,43 @@ components:
         scopes:
           type: array
           items: { $ref: "#/components/schemas/UpkeepScope" }
+    ResourceThresholds:
+      type: object
+      required: [disk_pct, disk_days, swap_pct, mem_pct, load_ratio]
+      properties:
+        disk_pct: { type: integer, description: Een schijf vanaf zoveel procent krijgt een voorstel }
+        disk_days: { type: integer, description: Of als ze volgens de trend binnen zoveel dagen vol is }
+        swap_pct: { type: integer, description: Gemiddeld swapgebruik over zeven dagen }
+        mem_pct: { type: integer, description: Geheugengebruik (p95 over zeven dagen) }
+        load_ratio: { type: number, description: Gemiddelde load15 gedeeld door het aantal kernen }
+    ResourceSettings:
+      type: object
+      description: Drempels per omgeving (lab, test, prod)
+      additionalProperties: { $ref: "#/components/schemas/ResourceThresholds" }
+    ResourceProposal:
+      type: object
+      required: [id, kind, level, node_id, node, environment, title]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: "disk, swap, memory, cpu, restarts, dependency of tip" }
+        level: { type: string }
+        node_id: { type: string, format: uuid }
+        node: { type: string }
+        environment: { type: string }
+        title: { type: string }
+        detail: { type: string }
+        href: { type: string }
+        fix:
+          type: object
+          required: [label, undo]
+          properties:
+            label: { type: string }
+            undo: { type: string, description: Hoe je het terugdraait }
+            host_node_id: { type: string, format: uuid }
+            pve: { type: object, additionalProperties: true, description: De actie op de Proxmox-host }
+            docker_node: { type: string, format: uuid }
+            container: { type: string }
+        no_fix: { type: string, description: Waarom er geen knop is }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

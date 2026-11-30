@@ -68,7 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 157 | Routes in openapi: resources | api | L | Vier routes buiten de beschrijving. |
 | 158 | Routes in openapi: thuisapps (home-apps) | api | L | Drie routes buiten de beschrijving. |
 | 159 | Routes in openapi: TrueNAS | api | L | Vier routes buiten de beschrijving. |
 | 160 | API-gids ronde 13 | docs | L | De nieuwe metrieken en een paar alarmen erbij. |
@@ -232,4 +231,5 @@ OpenAPI-beschrijving.
 | 153 | Wat moet ik doen: oude update-snapshots (bestond al: regel update-snapshots, ouder dan twee weken) | vervalt |
 | 154 | Weekrapport update-snapshots die bleven staan | #418 |
 | 155 | Routes in openapi: vervangingen | #419 |
-| 156 | Routes in openapi: onderhoud | PR_NR |
+| 156 | Routes in openapi: onderhoud | #420 |
+| 157 | Routes in openapi: resources | PR_NR |
