@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
 | 50 | Herinnering bij rode regel na X uur | #278 |
 | 51 | Test dat elke route een handler heeft | #279 |
-| 52 | Authentik-groepen: weigering beëindigt open sessies | PR_NR |
+| 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
