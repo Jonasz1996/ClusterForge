@@ -4083,6 +4083,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
+         * @description De servercertificaten die de agents op de nodes vinden, de
+         *     certificaten in Nginx Proxy Manager (zoals laatst gelezen) en die van
+         *     de Proxmox-koppelingen. Leest alleen wat bewaard is.
+         */
+        get: operations["getCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates": {
         parameters: {
             query?: never;
@@ -11294,6 +11316,57 @@ export interface components {
             queued_until?: string;
             /** @description De samenvatting 'In het kort' van de assistent; null zonder */
             summary: components["schemas"]["DocSummaryMeta"] | null;
+        };
+        CertificateOverview: {
+            items: components["schemas"]["CertificateItem"][];
+            counts: {
+                expired: number;
+                urgent: number;
+                soon: number;
+                ok: number;
+                unknown: number;
+            };
+        };
+        CertificateItem: {
+            /** @enum {string} */
+            source: "node" | "npm" | "proxmox";
+            name: string;
+            dns_names: string[];
+            issuer: string;
+            /** @description Het bestand op de node; leeg bij NPM en Proxmox */
+            path: string;
+            /** @description De node */
+            where: string;
+            /** Format: uuid */
+            node_id?: string;
+            cluster?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+                environment: string;
+            };
+            /** Format: date-time */
+            not_after?: string;
+            /**
+             * @description verlopen, binnen 7 dagen, binnen 30 dagen, in orde, of geen vervaldatum bekend
+             * @enum {string}
+             */
+            status: "expired" | "urgent" | "soon" | "ok" | "unknown";
+            /** @description Hele dagen nog geldig; negatief als verlopen */
+            days: number;
+            self_signed: boolean;
+            /** @description Van Let's Encrypt */
+            lets_encrypt: boolean;
+            /** @description De proxy hosts die dit NPM-certificaat gebruiken */
+            used_by: string[];
+            /**
+             * Format: date-time
+             * @description Wanneer ClusterForge het laatst las
+             */
+            seen_at?: string;
+            /** @description De pagina in ClusterForge waar je het beheert */
+            link: string;
         };
         DocSummaryMeta: {
             /** Format: date-time */
@@ -23818,6 +23891,27 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De lijst met tellers per status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listUpdates: {

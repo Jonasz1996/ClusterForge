@@ -4348,6 +4348,21 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /certificates:
+    get:
+      operationId: getCertificates
+      summary: Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
+      description: |
+        De servercertificaten die de agents op de nodes vinden, de
+        certificaten in Nginx Proxy Manager (zoals laatst gelezen) en die van
+        de Proxmox-koppelingen. Leest alleen wat bewaard is.
+      responses:
+        "200":
+          description: De lijst met tellers per status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CertificateOverview" }
+        "401": { $ref: "#/components/responses/Error" }
   /updates:
     get:
       operationId: listUpdates
@@ -11920,6 +11935,47 @@ components:
           allOf: [{ $ref: "#/components/schemas/DocSummaryMeta" }]
           nullable: true
           description: De samenvatting 'In het kort' van de assistent; null zonder
+    CertificateOverview:
+      type: object
+      required: [items, counts]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CertificateItem" } }
+        counts:
+          type: object
+          required: [expired, urgent, soon, ok, unknown]
+          properties:
+            expired: { type: integer }
+            urgent: { type: integer }
+            soon: { type: integer }
+            ok: { type: integer }
+            unknown: { type: integer }
+    CertificateItem:
+      type: object
+      required: [source, name, dns_names, issuer, path, where, status, days, self_signed, lets_encrypt, used_by, link]
+      properties:
+        source: { type: string, enum: [node, npm, proxmox] }
+        name: { type: string }
+        dns_names: { type: array, items: { type: string } }
+        issuer: { type: string }
+        path: { type: string, description: Het bestand op de node; leeg bij NPM en Proxmox }
+        where: { type: string, description: De node, de NPM-node of de Proxmox-koppeling }
+        node_id: { type: string, format: uuid }
+        cluster:
+          type: object
+          required: [id, name, slug, environment]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            slug: { type: string }
+            environment: { type: string }
+        not_after: { type: string, format: date-time }
+        status: { type: string, enum: [expired, urgent, soon, ok, unknown], description: "verlopen, binnen 7 dagen, binnen 30 dagen, in orde, of geen vervaldatum bekend" }
+        days: { type: integer, description: Hele dagen nog geldig; negatief als verlopen }
+        self_signed: { type: boolean }
+        lets_encrypt: { type: boolean, description: Van Let's Encrypt, dus normaal vernieuwt het zichzelf }
+        used_by: { type: array, items: { type: string }, description: De proxy hosts die dit NPM-certificaat gebruiken }
+        seen_at: { type: string, format: date-time, description: Wanneer ClusterForge het laatst las }
+        link: { type: string, description: De pagina in ClusterForge waar je het beheert }
     DocSummaryMeta:
       type: object
       required: [at, model, by]
