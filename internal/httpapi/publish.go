@@ -281,11 +281,21 @@ func (s *Server) SyncPublishCssthema(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 && !decode(w, r, &in) {
 		return
 	}
-	if _, err := s.publish.SyncCssthema(r.Context(), true, in.HostIDs); err != nil {
+	round, err := s.publish.SyncCssthema(r.Context(), true, in.HostIDs)
+	if err != nil {
 		s.publishError(w, err)
 		return
 	}
-	s.GetPublishCssthema(w, r)
+	v, err := s.publish.CssthemaOverview(r.Context())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if round == nil {
+		round = map[string]int{}
+	}
+	v.Round = round
+	writeJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) TestPublishCssthema(w http.ResponseWriter, r *http.Request) {

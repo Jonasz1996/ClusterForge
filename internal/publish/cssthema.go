@@ -128,6 +128,8 @@ type CssthemaView struct {
 	Pages    []CssthemaPage   `json:"pages"`
 	// Waiting zijn hosts met een dienst op een node die nog niet gedaan zijn.
 	Waiting int `json:"waiting"`
+	// Round telt na "Nu ophalen" de pagina's per stand (verstuurd, fout…).
+	Round map[string]int `json:"round,omitempty"`
 }
 
 // cssKey is één pagina van één host.
@@ -525,33 +527,33 @@ func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
 }
 
 // SyncCssthema haalt de pagina's op die aan de beurt zijn (force: alle, of
-// alleen only) en levert ze aan cssthema.
-func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int, error) {
+// alleen only) en levert ze aan cssthema. Geeft het aantal pagina's per stand.
+func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (map[string]int, error) {
 	st, err := s.CssthemaSettings(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	if !st.Enabled {
 		if force {
-			return 0, invalid("de koppeling met cssthema staat uit")
+			return nil, invalid("de koppeling met cssthema staat uit")
 		}
-		return 0, nil
+		return nil, nil
 	}
 	key, err := s.cssthemaKey(st)
 	if err != nil {
-		return 0, invalid("de API-key van cssthema is niet te lezen (%v); plak hem opnieuw", err)
+		return nil, invalid("de API-key van cssthema is niet te lezen (%v); plak hem opnieuw", err)
 	}
 	ov, err := s.Overview(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	nodes, err := s.nodes(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	pages, err := s.cssthemaPages(ctx)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	versions := s.nodeVersions(ctx)
 	now := s.Now()
@@ -582,17 +584,22 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 	// app, cssthema krijgt nooit meer dan een paar tegelijk.
 	sem := make(chan struct{}, cssthemaParallel)
 	var wg sync.WaitGroup
+	var mu sync.Mutex
+	counts := map[string]int{}
 	for _, j := range due {
 		p, ok := pages[cssKey{j.t.HostID, j.page}]
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
+			status := s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
+			mu.Lock()
+			counts[status]++
+			mu.Unlock()
 		}()
 	}
 	wg.Wait()
-	return len(due), nil
+	return counts, nil
 }
 
 // cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan
@@ -623,9 +630,11 @@ func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, extr
 	}
 }
 
-func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, prev CssthemaPage, hadPrev, force bool) {
+// cssthemaOne doet één pagina en geeft de stand waarin ze eindigde.
+func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, prev CssthemaPage, hadPrev, force bool) (status string) {
 	t := j.t
 	p := CssthemaPage{Page: j.page, Path: j.path}
+	defer func() { status = p.Status }()
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	res, err := s.bus.Web(cctx, t.NodeID, protocol.WebRequest{
@@ -691,6 +700,7 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, p
 	}
 	p.Detail = note
 	s.saveCssthemaPage(ctx, t, p, true)
+	return
 }
 
 type cssthemaResult struct {

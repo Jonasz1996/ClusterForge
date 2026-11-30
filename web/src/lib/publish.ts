@@ -813,6 +813,8 @@ export type CssthemaView = {
   settings: CssthemaSettings;
   pages: CssthemaPage[];
   waiting: number;
+  // Alleen na "Nu ophalen": het aantal pagina's per stand.
+  round?: Record<string, number>;
 };
 
 export type CssthemaInput = {
