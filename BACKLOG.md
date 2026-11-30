@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 75 | Logboek: hashketen zodat achteraf wijzigen opvalt | security | M | Het logboek is bewijs; nu ziet niemand een aangepaste rij |
 | 76 | Meldingen: per kanaal kiezen of het dagoverzicht en herinneringen erheen gaan | feature | L | Telegram wil misschien alleen kritiek, mail het overzicht |
 
 ## Klaar
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 72 | clusterforge_node_up{node,cluster,lifecycle,status} | #302 |
 | 73 | Weekrapport telt wegzettingen en herinneringen | #303 |
 | 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | #304 |
+| 75 | Hashketen over het logboek (migratie 00203), Logboek → Echtheid | PR_NR |

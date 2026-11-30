@@ -37,6 +37,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/drift"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
@@ -130,6 +131,7 @@ type Server struct {
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
 	archive      *eventarchive.Service
+	seal         *eventseal.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	zabbixAgents *zabbixagent.Service
@@ -263,6 +265,8 @@ type Deps struct {
 	Notify *notify.Service
 	// Archive archiveert oude maanden van het logboek; nil zet het uit.
 	Archive *eventarchive.Service
+	// Seal legt de hashketen over het logboek (backlog 75); nil zet het uit.
+	Seal *eventseal.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
 	Disk *diskwatch.Service
 	// Upkeep: automatisch onderhoud door de agents (fase 46).
@@ -345,6 +349,7 @@ func New(d Deps) *Server {
 		crowdsec:     d.CrowdSec,
 		notify:       d.Notify,
 		archive:      d.Archive,
+		seal:         d.Seal,
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		zabbixAgents: d.ZabbixAgents,
@@ -512,6 +517,8 @@ func (s *Server) Handler() http.Handler {
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		api.With(s.requireSession).Get("/openapi.yaml", s.openAPISpec)
+		api.With(s.requireSession).Get("/audit/integrity", s.auditIntegrity)
+		api.With(s.requireSession).Post("/audit/integrity", s.checkAuditIntegrity)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
