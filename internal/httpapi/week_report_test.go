@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -65,5 +66,23 @@ func TestWeekReportEndpoint(t *testing.T) {
 	}
 	if s, _, _ := c.get("/api/v1/week-report"); s != http.StatusOK {
 		t.Fatalf("vorige week: %d", s)
+	}
+}
+
+func TestWeeklySummary(t *testing.T) {
+	rep := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.Local),
+		Uptime:  []weekUptime{{Name: "Web", Percent: 100}, {Name: "Media", Percent: 99.5, Outages: 1, DownSeconds: 3000}},
+		Updates: weekUpdatesOut{Succeeded: 12, Failed: []weekLine{{Title: "x"}}, PendingNodes: 2, PendingTotal: 9, PendingSecurity: 3},
+		Backups: weekBackupsOut{Made: 40, VerifyPass: 5},
+	}
+	w := weeklySummary(rep)
+	want := []string{
+		"Uptime: 1 van 2 clusters met uitval (Media 99.50 %).",
+		"Updates: 12 gelukt, 1 mislukt; nu 2 nodes met 9 updates (3 beveiliging).",
+		"Back-ups: 40 gemaakt; controles 5 goed, 0 waarschuwing, 0 mislukt.",
+		"Schijven: geen boven 75 %.",
+	}
+	if w.Week != "2026-11-23" || !w.Problems || strings.Join(w.Lines, "|") != strings.Join(want, "|") {
+		t.Fatalf("%+v", w)
 	}
 }

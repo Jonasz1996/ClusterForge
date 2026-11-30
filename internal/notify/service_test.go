@@ -436,3 +436,63 @@ func TestDailyDigest(t *testing.T) {
 		t.Fatalf("alles in orde: %+v", m)
 	}
 }
+
+// Backlog 26: op maandag om 8 uur één melding met de link naar het
+// weekrapport; niet op andere dagen en niet twee keer.
+func TestWeeklyDigest(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hook{}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, srv.Client()
+	at := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC) // zondag
+	s.Now = func() time.Time { return at }
+	calls := 0
+	s.SetWeekly(func(context.Context, time.Time) (Weekly, error) {
+		calls++
+		return Weekly{Week: "2026-11-30", Lines: []string{"Uptime: alle 3 clusters zonder uitval."}}, nil
+	})
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rules := DefaultRules
+	rules.Link, rules.Weekly = "https://cf", true
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 || calls != 0 {
+		t.Fatalf("zondag: %+v", got)
+	}
+	at = time.Date(2026, 12, 7, 7, 59, 0, 0, time.UTC) // maandag
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("voor 8 uur: %+v", got)
+	}
+	at = at.Add(2 * time.Minute)
+	_ = s.Tick(ctx)
+	got := h.take()
+	if len(got) != 1 || got[0]["title"] != "Weekrapport ClusterForge: rustige week" {
+		t.Fatalf("maandag 8 uur: %+v", got)
+	}
+	body, _ := got[0]["body"].(string)
+	if body == "" {
+		body, _ = got[0]["message"].(string)
+	}
+	if !strings.Contains(body, "Uptime: alle 3 clusters") || !strings.Contains(body, "https://cf/rapporten/week?week=2026-11-30") {
+		t.Fatalf("tekst:\n%s", body)
+	}
+	at = at.Add(3 * time.Hour)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 || calls != 1 {
+		t.Fatalf("tweede keer: %+v (%d)", got, calls)
+	}
+}

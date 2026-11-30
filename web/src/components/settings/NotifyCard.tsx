@@ -104,7 +104,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       })),
     });
   const check = (
-    k: "resolved" | "lab" | "failures" | "certificates" | "service_down" | "daily",
+    k: "resolved" | "lab" | "failures" | "certificates" | "service_down" | "daily" | "weekly",
     label: string,
     hint: string,
   ) => (
@@ -112,7 +112,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       <input
         type="checkbox"
         className="mt-1"
-        checked={r[k] ?? k !== "daily"}
+        checked={r[k] ?? (k !== "daily" && k !== "weekly")}
         disabled={!isAdmin}
         onChange={(e) => setR({ ...r, [k]: e.target.checked })}
       />
@@ -300,6 +300,11 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           "daily",
           "Dagoverzicht om 8 uur",
           "Eén melding per ochtend: wat nu plat ligt, uitval en mislukte taken van de voorbije 24 uur, en de eerste vijf regels van Wat moet ik doen. Gaat niet naar kanalen met Alleen kritiek.",
+        )}
+        {check(
+          "weekly",
+          "Weekrapport op maandag om 8 uur",
+          "Uptime, updates, back-ups en schijven van de voorbije week in vier regels, met de link naar het afdrukbare rapport (vul hieronder het adres van ClusterForge in). Gaat niet naar kanalen met Alleen kritiek.",
         )}
         <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
           <Select

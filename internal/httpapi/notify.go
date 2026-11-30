@@ -96,6 +96,7 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		ServiceDown: ru.ServiceDown == nil || *ru.ServiceDown,
 		ZabbixFrom:  zabbixFrom(ru.ZabbixFrom),
 		Daily:       ru.Daily != nil && *ru.Daily,
+		Weekly:      ru.Weekly != nil && *ru.Weekly,
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -126,6 +127,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 			ServiceDown: &st.Rules.ServiceDown,
 			ZabbixFrom:  &st.Rules.ZabbixFrom,
 			Daily:       &st.Rules.Daily,
+			Weekly:      &st.Rules.Weekly,
 		},
 	}
 	for _, c := range st.Channels {

@@ -95,7 +95,7 @@ function WeekReportInner() {
       <div className="print:hidden">
         <PageHeader
           title="Weekrapport"
-          description="Hoe de week verliep: uptime per cluster, updates, back-ups en schijven op één pagina. Afdrukken als PDF gaat via de browser."
+          description="Hoe de week verliep: uptime per cluster, updates, back-ups en schijven. Afdrukken (of bewaren als PDF via de browser) zet elk onderdeel op een eigen A4. Elke maandag om 8 uur kan er een melding met de link komen (Instellingen → Meldingen)."
           actions={
             <>
               <Select aria-label="Week" value={shown} onChange={(e) => router.replace(`${pathname}?week=${e.target.value}`)} className="w-64">
@@ -117,24 +117,47 @@ function WeekReportInner() {
   );
 }
 
+// Backlog 26: afgedrukt staat elk onderdeel op een eigen A4, met bovenaan
+// welke week het is, zodat één blad op zichzelf te bewaren of door te
+// sturen is.
+function PrintHead({ r, part }: { r: WeekReport; part: number }) {
+  const to = new Date(new Date(r.to).getTime() - 1);
+  return (
+    <p className="mb-3 hidden text-xs text-slate-500 print:block">
+      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())} · blad {part} van 4
+    </p>
+  );
+}
+
 function Report({ r }: { r: WeekReport }) {
   const to = new Date(new Date(r.to).getTime() - 1);
   return (
-    <article className="space-y-6">
-      <header>
-        <h2 className="text-xl font-semibold tracking-tight">
-          Week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())}
-        </h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {r.complete ? "Volledige week." : "De week loopt nog: de cijfers gaan tot nu."} Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse back-ups en schijven zijn de stand van nu.
-        </p>
-      </header>
-      <UptimeCard r={r} />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <UpdatesCard r={r} />
-        <BackupsCard r={r} />
+    <article className="space-y-6 print:space-y-0">
+      <section className="space-y-6">
+        <header>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())}
+          </h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            {r.complete ? "Volledige week." : "De week loopt nog: de cijfers gaan tot nu."} Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse back-ups en schijven zijn de stand van nu.
+          </p>
+        </header>
+        <UptimeCard r={r} />
+      </section>
+      <div className="grid gap-6 lg:grid-cols-2 print:block">
+        <section className="print:break-before-page">
+          <PrintHead r={r} part={2} />
+          <UpdatesCard r={r} />
+        </section>
+        <section className="print:break-before-page">
+          <PrintHead r={r} part={3} />
+          <BackupsCard r={r} />
+        </section>
       </div>
-      <DisksCard r={r} />
+      <section className="print:break-before-page">
+        <PrintHead r={r} part={4} />
+        <DisksCard r={r} />
+      </section>
     </article>
   );
 }
