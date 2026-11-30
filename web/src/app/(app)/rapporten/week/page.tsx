@@ -82,6 +82,8 @@ type WeekReport = {
   capacity_weeks?: number;
   // Backlog 73: wegzettingen en herinneringen in Wat moet ik doen.
   attention?: { snoozed: number; reminded: number; lines: Line[] };
+  // Backlog 80: kop van de hashketen over het logboek.
+  chain?: { head: string; seq: number };
   security?: {
     new: number;
     critical: number;
@@ -627,6 +629,14 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
         openstaat. Wordt dezelfde regel vaak weggezet, kijk dan of hij echt iets
         zegt.
       </p>
+      {r.chain?.head && (
+        <p className="mt-2 text-xs break-all text-slate-500">
+          Kop van de logboekketen na zegel {r.chain.seq}:{" "}
+          <code className="font-mono">{r.chain.head}</code>. Bewaar het
+          afgedrukte rapport of de weekmelding: zo valt een herrekend logboek
+          later op.
+        </p>
+      )}
     </Card>
   );
 }

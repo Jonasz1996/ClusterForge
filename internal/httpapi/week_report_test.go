@@ -68,6 +68,10 @@ func TestWeekReportEndpoint(t *testing.T) {
 		('system', 'attention', 'remind', 'attention.reminded', '{"count":2,"hours":4}')`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 80: de kop van de logboekketen.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO event_seals (event_id, digest, hash) VALUES (1, '\x00', '\xabcd')`); err != nil {
+		t.Fatal(err)
+	}
 	week := time.Now().Format("2006-01-02")
 	s, _, body := c.get("/api/v1/week-report?week=" + week)
 	if s != http.StatusOK {
@@ -87,6 +91,9 @@ func TestWeekReportEndpoint(t *testing.T) {
 	if cmp := out.Compare; cmp == nil || cmp.This.SecurityNew != 1 || cmp.This.SecurityResolved != 1 || cmp.Previous.SecurityNew != 0 ||
 		cmp.Previous.UptimeAvg != -1 || cmp.This.UptimeAvg <= 0 {
 		t.Fatalf("vergelijking: %+v", out.Compare)
+	}
+	if out.Chain.Head != "abcd" || out.Chain.Seq == 0 {
+		t.Fatalf("keten: %+v", out.Chain)
 	}
 	if a := out.Attention; a.Snoozed != 1 || a.Reminded != 2 || len(a.Lines) != 1 || a.Lines[0].Title != "Afwijking op web1" || a.Lines[0].Detail != "bewust" {
 		t.Fatalf("aandacht: %+v", a)
