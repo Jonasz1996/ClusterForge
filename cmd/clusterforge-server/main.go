@@ -579,6 +579,19 @@ func serve() error {
 	goLoop(ctx, log, "mailrelay", mrl.Watch)
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
 	goLoop(ctx, log, "diskwear", pvh.DiskWearLoop)
+	// Backlog 43: de datastores van de Proxmox Backup Servers.
+	capa.PBS = func(ctx context.Context) ([]capacity.ExtStore, error) {
+		list, err := pbsSvc.Usage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]capacity.ExtStore, 0, len(list))
+		for _, u := range list {
+			out = append(out, capacity.ExtStore{Key: u.Server.NodeID.String() + ":" + u.Store, Label: u.Store,
+				Location: u.Server.Hostname + " · Backup Server", Href: "/pbs", Used: u.Used, Size: u.Total, Days: u.Days})
+		}
+		return out, nil
+	}
 	goLoop(ctx, log, "capacity", capa.Loop)
 	goLoop(ctx, log, "syslog", sfw.Loop)
 	goLoop(ctx, log, "haproxy", hap.Loop)

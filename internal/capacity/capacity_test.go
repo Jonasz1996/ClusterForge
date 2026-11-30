@@ -246,3 +246,33 @@ func TestVMCPUPeaks(t *testing.T) {
 		t.Fatalf("query: %s", expr)
 	}
 }
+
+func TestPBSCapacity(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	s := NewService(pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	tib := int64(1) << 40
+	today := now.Truncate(24 * time.Hour)
+	// Tien dagen geschiedenis: elke dag 1 % meer, vandaag 60 %.
+	days := map[time.Time]float64{}
+	for i := 1; i <= 10; i++ {
+		days[today.AddDate(0, 0, -i)] = 0.60 - float64(i)*0.01
+	}
+	days[today] = 0.10 // vandaag uit de geschiedenis telt niet: de meting wel
+	s.PBS = func(context.Context) ([]ExtStore, error) {
+		return []ExtStore{{Key: "n1:store1", Label: "store1", Location: "pbs1 · Backup Server", Href: "/pbs", Used: tib * 60 / 100, Size: tib, Days: days}}, nil
+	}
+	if err := s.Collect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := s.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].Kind != KindPBS || len(items[0].Points) != 11 || math.Abs(items[0].Percent-60) > 0.01 ||
+		items[0].DaysLeft == nil || math.Abs(*items[0].DaysLeft-40) > 0.5 {
+		t.Fatalf("%+v", items)
+	}
+}
