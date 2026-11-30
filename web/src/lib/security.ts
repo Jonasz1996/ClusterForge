@@ -643,6 +643,8 @@ export type ImportToken = {
   rate?: "normal" | "high";
   // Backlog 125: adressen waarvandaan de sleutel al kwam, oudste eerst.
   known_ips?: string[];
+  // Backlog 126: aanvragen per dag van 14 dagen, oudste eerst.
+  usage_14d?: number[];
 };
 
 export function useImportTokens() {

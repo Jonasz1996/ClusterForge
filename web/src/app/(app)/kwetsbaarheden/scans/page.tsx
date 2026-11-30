@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
+import { UsageBars } from "@/components/settings/ApiTokensCard";
 import { Modal } from "@/components/Modal";
 import { Tabs } from "@/components/Tabs";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
@@ -707,6 +708,7 @@ function AutoImport() {
                     <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
                   </span>
                 )}
+                <UsageBars days={t.usage_14d} />
                 {t.rate === "high" && <Badge tone="slate">ruime rem</Badge>}
                 {(t.known_ips?.length ?? 0) > 1 && (
                   <span className="text-xs text-slate-500" title={`Gekende adressen (oudste eerst): ${t.known_ips!.join(", ")}`}>

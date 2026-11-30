@@ -44,6 +44,9 @@ type ImportToken struct {
 	// KnownIPs (backlog 118, 125): adressen waarvandaan de sleutel al kwam,
 	// oudste eerst, hoogstens 20.
 	KnownIPs []string `json:"known_ips"`
+	// Usage14d (backlog 126): aanvragen per dag van de laatste 14 dagen,
+	// oudste eerst; de API vult het in.
+	Usage14d []int64 `json:"usage_14d,omitempty"`
 }
 
 // MaxImportTokenDays is de langste geldigheid die je kunt kiezen.

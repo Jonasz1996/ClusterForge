@@ -748,7 +748,7 @@ function scrapeYaml(origin: string, token: string) {
 
 // UsageBars toont de aanvragen per dag van de laatste 14 dagen (backlog
 // 117), oudste links en vandaag rechts.
-function UsageBars({ days }: { days?: number[] }) {
+export function UsageBars({ days }: { days?: number[] }) {
   const total = (days ?? []).reduce((a, b) => a + b, 0);
   if (!days || total === 0) return null;
   const max = Math.max(...days);
