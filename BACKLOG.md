@@ -31,4 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 5 | Zabbix: probleemdetail met geschiedenis en wat ClusterForge ervoor veranderde | #221 |
 | 6 | Zabbix: tab Opgelost (24 u / 7 d, met duur) | #223 |
 | 7 | Zabbix: meldingen vanaf een ernst, één per probleem plus opgelost | #225 |
-| 8 | Zabbix: Escaleren (bericht in Zabbix en melding op alle kanalen) | PR_NR |
+| 8 | Zabbix: Escaleren (bericht in Zabbix en melding op alle kanalen) | #227 |
