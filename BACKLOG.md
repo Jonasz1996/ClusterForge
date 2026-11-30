@@ -43,10 +43,27 @@ tot 112 zijn de nieuwe lijst. Ze maken af wat ronde 8 opende: de status
 per meldingskanaal en het tokengebruik ook laten waarschuwen, het laatste
 gat bij het tellen dichten, en de handleiding bijwerken.
 
+Ronde 10 (30/11 nacht): punten 101 tot 112 zijn klaar (#350 tot #369);
+113 tot 124 zijn de nieuwe lijst. Ze houden de stapel groen, ruimen het
+nieuwe tokengebruik op tijd op, brengen meldingskanalen en routefouten
+naar Prometheus en geven importsleutels wat API-tokens al hebben.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 113 | Storingstest van drie stappen: venster van 5 s (ook bovenaan de stapel) | test | H | Werd rood onder -race in CI (#203) |
+| 114 | api_token_usage opruimen na 400 dagen | onderhoud | H | De tabel groeit elke dag en wordt nooit kleiner |
+| 115 | Prometheus: status en mislukkingen per meldingskanaal | bewaking | H | Een kanaal dat faalt, zie je nu alleen in ClusterForge zelf |
+| 116 | Prometheus: 5xx per route | bewaking | M | De regel api-route-errors heeft geen tegenhanger voor externe bewaking |
+| 117 | API-tokens: gebruik per dag (14 dagen) in de lijst | web | M | Het gebruik staat nu alleen in het weekrapport |
+| 118 | Importsleutels: nieuw adres melden | beveiliging | M | API-tokens doen dat al (#337), importsleutels nog niet |
+| 119 | Importsleutels: gebruik per dag en in het weekrapport | bewaking | M | Gelijk met API-tokens (#343) |
+| 120 | Dagoverzicht: geremde sleutels en routefouten | meldingen | M | Wat 's nachts misging, staat nu niet in de dagmail |
+| 121 | Volgende 10 routes in openapi.yaml | docs | M | De ratchet undocumentedRoutes moet verder krimpen |
+| 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | bewaking | M | Je ziet niet of Prometheus nog schraapt |
+| 123 | Aandacht: /metrics niet meer gelezen | bewaking | L | Bouwt op 122: eerst wel, nu 30 min niet |
+| 124 | API-gids: alle Prometheus-metrics op een rij | docs | L | De lijst in de gids loopt achter |
 
 ## Klaar
 
@@ -163,4 +180,4 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 109 | failing in /self/routes + blok in de kaart | #363 |
 | 110 | Problem.month + tekst in Echtheid | #366 |
 | 111 | Ketenkop in het dagoverzicht | #367 |
-| 112 | Kaart Toezicht op sleutels | PR_NR |
+| 112 | Kaart Toezicht op sleutels | #369 |
