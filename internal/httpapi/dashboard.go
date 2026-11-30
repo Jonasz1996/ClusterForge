@@ -299,7 +299,11 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 			return
 		}
 		if !s.tokenLimiter.allow(t.ID.String()) {
-			s.tokenLimited.add(t.ID, time.Now())
+			if s.tokenLimited.add(t.ID, time.Now()) {
+				// Backlog 74: hoogstens één keer per uur per token in het logboek.
+				_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "api_token", SubjectID: t.ID.String(),
+					Action: "api_token.rate_limited", Payload: map[string]any{"name": t.Name, "ip": ip, "kind": "api"}})
+			}
 			w.Header().Set("Retry-After", "30")
 			writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met dit token; probeer het straks opnieuw")
 			return
