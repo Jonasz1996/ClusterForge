@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 )
 
 // Backlog 122: /self/routes zegt wanneer /metrics het laatst gelezen werd.
@@ -28,5 +31,22 @@ func TestMetricsRead(t *testing.T) {
 	}
 	if s := c.do("GET", "/api/v1/self/routes", nil, &out); s != http.StatusOK || out.MetricsRead == nil || out.MetricsRead.Token != "prometheus" || out.MetricsRead.At == "" {
 		t.Fatalf("na: %d %+v", s, out.MetricsRead)
+	}
+}
+
+// Backlog 123: eerst gelezen, dan een half uur niet meer.
+func TestMetricsStaleAttention(t *testing.T) {
+	s := &Server{}
+	if items := s.metricsStaleAttention(context.Background()); items != nil {
+		t.Fatalf("nooit gelezen: %+v", items)
+	}
+	s.metricsRead.note("prometheus", time.Now().Add(-10*time.Minute))
+	if items := s.metricsStaleAttention(context.Background()); items != nil {
+		t.Fatalf("recent: %+v", items)
+	}
+	s.metricsRead.note("prometheus", time.Now().Add(-31*time.Minute))
+	items := s.metricsStaleAttention(context.Background())
+	if len(items) != 1 || items[0].Id != "metrics-stale" || !strings.Contains(items[0].Detail, "prometheus") || items[0].Help == nil {
+		t.Fatalf("oud: %+v", items)
 	}
 }

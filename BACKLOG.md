@@ -52,7 +52,6 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 123 | Aandacht: /metrics niet meer gelezen | bewaking | L | Bouwt op 122: eerst wel, nu 30 min niet |
 | 124 | API-gids: alle Prometheus-metrics op een rij | docs | L | De lijst in de gids loopt achter |
 
 ## Klaar
@@ -180,4 +179,5 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 | 119 | Importsleutels: gebruik per dag en in het weekrapport | #377 |
 | 120 | Dagoverzicht: geremde sleutels en routefouten | #378 |
 | 121 | Zes routes in openapi.yaml (capaciteit, slijtage, remmen, spelmodus) | #384 |
-| 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | PR_NR |
+| 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | #385 |
+| 123 | Aandacht: /metrics niet meer gelezen | PR_NR |
