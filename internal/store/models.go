@@ -526,6 +526,23 @@ type Blueprint struct {
 	CreatedBy    *uuid.UUID
 }
 
+type CapacityHistory struct {
+	Kind      string
+	Key       string
+	Day       pgtype.Date
+	Label     string
+	Location  string
+	Href      string
+	UsedBytes int64
+	SizeBytes int64
+}
+
+type CapacitySetting struct {
+	ID        bool
+	FullWeeks int32
+	UpdatedAt time.Time
+}
+
 type Cluster struct {
 	ID               uuid.UUID
 	Slug             string
