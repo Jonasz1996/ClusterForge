@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 63 | Metrics van de server zelf (database, VictoriaMetrics, proces) | #292 |
 | 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
 | 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | #295 |
-| 66 | openapi.yaml op /api/openapi.yaml, link in de API-gids | PR_NR |
+| 66 | openapi.yaml op /api/openapi.yaml, link in de API-gids | #296 |
