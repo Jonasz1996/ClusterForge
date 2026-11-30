@@ -31,4 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 7 | Zabbix: meldingen vanaf een ernst, één per probleem plus opgelost | #225 |
 | 8 | Zabbix: Escaleren (bericht in Zabbix en melding op alle kanalen) | #227 |
 | 9 | Wat moet ik doen sneller: cache van 15 s, leeg na elke wijziging, traagste delen in het log | #232 |
-| 10 | Uitloggen ook bij Authentik (end_session_endpoint, aan/uit in de instellingen) | PR_NR |
+| 10 | Uitloggen ook bij Authentik (end_session_endpoint, aan/uit in de instellingen) | #234 |
