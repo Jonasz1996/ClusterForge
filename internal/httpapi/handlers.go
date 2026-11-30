@@ -30,6 +30,14 @@ func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	if err := s.pool.Ping(ctx); err != nil {
 		h.Status, h.Database, status = gen.HealthStatusDegraded, gen.HealthDatabaseUnreachable, http.StatusServiceUnavailable
 	}
+	// Backlog 84: de ingebouwde NATS-server en de eigen verbinding.
+	h.Nats = gen.HealthNatsOff
+	if b, ok := s.bus.(interface{ Healthy() bool }); ok && s.bus != nil {
+		h.Nats = gen.HealthNatsOk
+		if !b.Healthy() {
+			h.Status, h.Nats = gen.HealthStatusDegraded, gen.HealthNatsUnreachable
+		}
+	}
 	if err, ok := <-vm; ok {
 		h.Metrics = gen.HealthMetricsOk
 		if err != nil {

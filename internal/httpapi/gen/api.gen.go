@@ -2472,6 +2472,27 @@ func (e HealthMetrics) Valid() bool {
 	}
 }
 
+// Defines values for HealthNats.
+const (
+	HealthNatsOff         HealthNats = "off"
+	HealthNatsOk          HealthNats = "ok"
+	HealthNatsUnreachable HealthNats = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the HealthNats enum.
+func (e HealthNats) Valid() bool {
+	switch e {
+	case HealthNatsOff:
+		return true
+	case HealthNatsOk:
+		return true
+	case HealthNatsUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusDegraded HealthStatus = "degraded"
@@ -11032,8 +11053,11 @@ type Health struct {
 
 	// Metrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
 	Metrics HealthMetrics `json:"metrics"`
-	Status  HealthStatus  `json:"status"`
-	Version string        `json:"version"`
+
+	// Nats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+	Nats    HealthNats   `json:"nats"`
+	Status  HealthStatus `json:"status"`
+	Version string       `json:"version"`
 }
 
 // HealthDatabase defines model for Health.Database.
@@ -11041,6 +11065,9 @@ type HealthDatabase string
 
 // HealthMetrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
 type HealthMetrics string
+
+// HealthNats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+type HealthNats string
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string

@@ -166,6 +166,12 @@ func Start(ctx context.Context, listen string, pool *pgxpool.Pool, ev *events.Wr
 // Fingerprint is de sha256 van het TLS-certificaat; agents pinnen die.
 func (b *Bus) Fingerprint() string { return b.fingerprint }
 
+// Healthy zegt of de ingebouwde NATS-server draait en de eigen verbinding
+// van de server open is (backlog 84). Zonder die twee horen de agents niets.
+func (b *Bus) Healthy() bool {
+	return b != nil && b.ns != nil && b.ns.Running() && b.nc != nil && b.nc.IsConnected()
+}
+
 // Port is de poort waarop NATS werkelijk luistert.
 func (b *Bus) Port() int {
 	if a, ok := b.ns.Addr().(*net.TCPAddr); ok {

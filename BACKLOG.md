@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 84 | /health: ook NATS | feature | M | Zonder NATS horen de agents niets, en /health zegt "ok" |
 | 85 | Test: elke route staat in openapi.yaml of op een korte uitzonderingslijst | test | M | #279 kijkt alleen de andere richting na |
 | 86 | Herinnering herhalen zolang een regel rood blijft (keuze) | feature | L | Nu komt er per regel maar één herinnering |
 | 87 | API-gids: /health, openapi.yaml en de hashketen uitgelegd | docs | L | Nieuwe functies van ronde 6 staan nog niet in de gids |
@@ -129,4 +128,5 @@ gaten in meldingen en bewaking.
 | 80 | Kop van de logboekketen in weekmelding en weekrapport | #311 |
 | 81 | Logboekketen in /metrics | #312 |
 | 82 | Oranje regel als zegelen een uur achterloopt | #313 |
-| 83 | Traagste API-routes bij ClusterForge zelf | PR_NR |
+| 83 | Traagste API-routes bij ClusterForge zelf | #314 |
+| 84 | /health zegt of NATS werkt | PR_NR |
