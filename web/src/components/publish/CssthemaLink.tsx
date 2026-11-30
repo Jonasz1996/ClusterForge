@@ -37,6 +37,22 @@ export function roundText(round: Record<string, number>) {
     : "Klaar: geen pagina's om op te halen.";
 }
 
+// nextText zegt wat de volgende automatische ronde (elke vijf minuten) doet.
+export function nextText(next: { due: number; sample: string[]; at?: string }, now = Date.now()) {
+  if (next.due > 0) {
+    const more = next.due > next.sample.length ? ", …" : "";
+    const round = next.due >= 20 ? " (20 per ronde)" : "";
+    return `Volgende ronde: ${next.due} pagina's aan de beurt${round}: ${next.sample.join(", ")}${more}.`;
+  }
+  if (!next.at) return "Volgende ronde: niets aan de beurt.";
+  const at = Date.parse(next.at);
+  const when =
+    at <= now
+      ? "nu"
+      : `om ${new Date(at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}`;
+  return `Volgende ronde: niets aan de beurt; de eerste pagina komt ${when} terug.`;
+}
+
 // startText en parseStarts: startpaden als "plex.jbogaert.be=/web, …".
 function startText(m: Record<string, string> = {}) {
   return Object.entries(m)
@@ -343,6 +359,11 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           Laatste ronde <When v={v.last_round.at} />, duurde{" "}
           {(v.last_round.ms / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s.{" "}
           {roundText(v.last_round.counts).replace(/^Klaar: /, "")}
+        </p>
+      )}
+      {v.next && (
+        <p className="text-xs text-slate-500" data-testid="cssthema-next">
+          {nextText(v.next)}
         </p>
       )}
       {v.waiting > 0 && (

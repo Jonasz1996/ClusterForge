@@ -823,6 +823,8 @@ export type CssthemaView = {
   round?: Record<string, number>;
   // De laatste ronde die iets deed (ook de automatische).
   last_round?: { at: string; ms: number; counts: Record<string, number> };
+  // Wat de volgende automatische ronde doet (alleen als de koppeling aan staat).
+  next?: { due: number; sample: string[]; at?: string };
 };
 
 export type CssthemaInput = {
