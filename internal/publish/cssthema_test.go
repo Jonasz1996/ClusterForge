@@ -197,6 +197,12 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 		t.Fatalf("%+v", pages[k9])
 	}
 
+	// Begint te falen: één event, ook als de fout blijft.
+	var failed int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = 'publish.cssthema_failed' AND subject_id = 'nginx.jbogaert.be'`).Scan(&failed); err != nil || failed != 1 {
+		t.Fatalf("failed-events %d %v", failed, err)
+	}
+
 	// Te veel pagina's van deze key: uitleg met de wachttijd.
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "120")
@@ -207,6 +213,14 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	pages, _ = s.cssthemaPages(ctx)
 	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "over 120 s opnieuw") {
 		t.Fatalf("%+v", pages[k9])
+	}
+
+	// Weer gelukt: een event dat het hersteld is.
+	s.saveCssthemaPage(ctx, tg, CssthemaPage{Path: "/login", Status: CSSSent}, true)
+	var back, failedNow int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FILTER (WHERE action = 'publish.cssthema_recovered'), count(*) FILTER (WHERE action = 'publish.cssthema_failed')
+		FROM events WHERE subject_id = 'nginx.jbogaert.be'`).Scan(&back, &failedNow); err != nil || back != 1 || failedNow != 1 {
+		t.Fatalf("events hersteld %d fout %d %v", back, failedNow, err)
 	}
 
 	// Een host die niet meer in NPM staat, verdwijnt uit de stand.

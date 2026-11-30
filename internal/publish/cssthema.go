@@ -404,16 +404,40 @@ func (s *Service) saveCssthemaPage(ctx context.Context, t cssTarget, p CssthemaP
 	if t.NodeID != uuid.Nil {
 		nodeID = &t.NodeID
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema_pages
+	// was: de pagina gaf al een fout vóór deze ronde (de CTE ziet de oude rij).
+	var was bool
+	if err := s.pool.QueryRow(ctx, `WITH old AS (SELECT failing_since FROM publish_cssthema_pages WHERE host_id = $1 AND page = $13)
+		INSERT INTO publish_cssthema_pages
 		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at, page, failing_since)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END, $13, CASE WHEN $8 = 'fout' THEN now() END)
 		ON CONFLICT (host_id, page) DO UPDATE SET domain = $2, node_id = $3, node = $4, app = $5, version = $6, path = $7, status = $8,
 			detail = $9, snapshot_id = CASE WHEN $10 = '' THEN publish_cssthema_pages.snapshot_id ELSE $10 END,
 			sha256 = CASE WHEN $11 = '' THEN publish_cssthema_pages.sha256 ELSE $11 END, checked_at = now(),
 			sent_at = CASE WHEN $12 THEN now() ELSE publish_cssthema_pages.sent_at END,
-			failing_since = CASE WHEN $8 = 'fout' THEN coalesce(publish_cssthema_pages.failing_since, now()) END`,
-		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent, p.Page); err != nil {
+			failing_since = CASE WHEN $8 = 'fout' THEN coalesce(publish_cssthema_pages.failing_since, now()) END
+		RETURNING coalesce((SELECT failing_since IS NOT NULL FROM old), false)`,
+		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent, p.Page).Scan(&was); err != nil {
 		s.log.Warn("cssthema: stand bewaren", "host", t.Domain, "err", err)
+		return
+	}
+	s.cssthemaTurned(ctx, t, p, was)
+}
+
+// cssthemaTurned schrijft een event als een pagina begint te falen of weer
+// lukt, zodat het in de activiteit en de tijdlijn van What Broke staat.
+func (s *Service) cssthemaTurned(ctx context.Context, t cssTarget, p CssthemaPage, was bool) {
+	now := p.Status == CSSError
+	if s.ev == nil || now == was {
+		return
+	}
+	e := events.Event{Actor: events.System(), SubjectType: "publish", SubjectID: t.Domain,
+		Action: "publish.cssthema_recovered", Payload: map[string]any{"host": t.Domain, "page": p.Page, "status": p.Status}}
+	if now {
+		e.Action = "publish.cssthema_failed"
+		e.Payload["detail"] = clip(p.Detail, 200)
+	}
+	if err := s.ev.Write(ctx, nil, e); err != nil {
+		s.log.Warn("event schrijven mislukt", "action", e.Action, "err", err)
 	}
 }
 
