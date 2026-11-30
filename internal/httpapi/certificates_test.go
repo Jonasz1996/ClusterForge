@@ -43,8 +43,9 @@ func TestCertificates(t *testing.T) {
 		t.Fatalf("item: %+v %v", it, ov.Counts)
 	}
 
-	// In "Wat moet ik doen": Let's Encrypt binnen een week niet (vernieuwt
-	// zichzelf), een eigen certificaat wel, een verlopen altijd.
+	// In "Wat moet ik doen": Let's Encrypt binnen een week als eigen regel
+	// (vernieuwen loopt vast, backlog 53), een eigen certificaat als
+	// "verloopt", een verlopen altijd.
 	attn := func() map[string]string {
 		var a struct {
 			Items []struct{ ID, Detail string } `json:"items"`
@@ -56,8 +57,8 @@ func TestCertificates(t *testing.T) {
 		}
 		return out
 	}
-	if got := attn(); got["certs-urgent"] != "" || got["certs-expired"] != "" {
-		t.Fatalf("Let's Encrypt hoort niet in aandacht: %v", got)
+	if got := attn(); got["certs-urgent"] != "" || got["certs-expired"] != "" || got["certs-renew-stuck"] != "web.example.be (web-01)" {
+		t.Fatalf("Let's Encrypt binnen een week: %v", got)
 	}
 	past := time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)
 	facts = `{"certificates":[{"path":"/a.pem","subject":"eigen.example.be","dns_names":["eigen.example.be"],"issuer":"Eigen CA","not_after":"` + after + `"},` +
@@ -66,7 +67,7 @@ func TestCertificates(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := attn()
-	if got["certs-urgent"] != "eigen.example.be (web-01)" || got["certs-expired"] != "oud.example.be (web-01)" {
+	if got["certs-urgent"] != "eigen.example.be (web-01)" || got["certs-expired"] != "oud.example.be (web-01)" || got["certs-renew-stuck"] != "" {
 		t.Fatalf("aandacht: %v", got)
 	}
 }

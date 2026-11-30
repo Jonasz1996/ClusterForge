@@ -28,7 +28,6 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 53 | Certificaten die binnen 14 dagen verlopen in Wat moet ik doen | feature | H | Nu alleen een melding om 9 uur; wie die mist, ziet het pas als het misgaat |
 | 54 | /metrics: status en VIP-eigenaar per cluster, verloop van certificaten | feature | M | Een scraper kan dan per cluster alarmeren |
 | 55 | API-handleiding: metrics, scopes en rate limit | docs | M | #273 en #274 staan nog niet in de handleiding |
 | 56 | Dagoverzicht: wat binnen een week vol zit en certificaten die verlopen | feature | M | Het dagoverzicht is het eerste wat Jonas leest |
@@ -97,3 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 50 | Herinnering bij rode regel na X uur | #278 |
 | 51 | Test dat elke route een handler heeft | #279 |
 | 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
+| 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | PR_NR |
