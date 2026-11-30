@@ -96,4 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 57 | Tests voor de migraties, met rondrit | #286 |
 | 58 | Tokenlijst toont geremde aanvragen; scopes-bug opgelost | #287 |
 | 59 | Weekrapport als CSV | #288 |
-| 60 | Wat moet ik doen kopiëren als tekst | PR_NR |
+| 60 | Wat moet ik doen kopiëren als tekst | #289 |
