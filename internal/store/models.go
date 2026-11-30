@@ -1925,13 +1925,14 @@ type PublishConnection struct {
 }
 
 type PublishCssthema struct {
-	ID        bool
-	Enabled   bool
-	Url       string
-	ApiKey    []byte
-	ApiKeyKey string
-	Skip      []string
-	UpdatedAt time.Time
+	ID         bool
+	Enabled    bool
+	Url        string
+	ApiKey     []byte
+	ApiKeyKey  string
+	Skip       []string
+	UpdatedAt  time.Time
+	ExtraPaths []string
 }
 
 type PublishCssthemaPage struct {
@@ -1948,6 +1949,7 @@ type PublishCssthemaPage struct {
 	Sha256     string
 	CheckedAt  *time.Time
 	SentAt     *time.Time
+	Page       string
 }
 
 type PublishDisabled struct {

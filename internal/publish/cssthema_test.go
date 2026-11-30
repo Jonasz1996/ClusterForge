@@ -131,7 +131,8 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 
 	tg := cssTarget{HostID: 9, Domain: "nginx.jbogaert.be", NodeID: uuid.Nil, Node: "npm1", Port: 81, App: "nginx-proxy-manager", Version: "2.12.3"}
-	s.cssthemaOne(ctx, st.URL, key, tg, CssthemaPage{}, false, false)
+	job := cssJob{t: tg, page: cssthemaStart, path: "/"}
+	s.cssthemaOne(ctx, st.URL, key, job, CssthemaPage{}, false, false)
 	if got.auth != "Bearer "+key || got.host != "nginx.jbogaert.be" || got.app != "nginx-proxy-manager" || got.path != "/login" || got.zip != "ZIP" {
 		t.Fatalf("%+v", got)
 	}
@@ -139,27 +140,28 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := pages[9]
+	k9 := cssKey{9, cssthemaStart}
+	p := pages[k9]
 	if p.Status != CSSSent || p.SnapshotID != "s-1" || p.sha != "abc" || p.SentAt == nil || p.Path != "/login" {
 		t.Fatalf("%+v", p)
 	}
 
 	// Zelfde controlesom: niets naar cssthema.
-	s.cssthemaOne(ctx, st.URL, key, tg, p, true, false)
+	s.cssthemaOne(ctx, st.URL, key, job, p, true, false)
 	if calls != 1 {
 		t.Fatalf("calls %d", calls)
 	}
 	pages, _ = s.cssthemaPages(ctx)
-	if pages[9].Status != CSSUnchanged || pages[9].SnapshotID != "s-1" {
-		t.Fatalf("%+v", pages[9])
+	if pages[k9].Status != CSSUnchanged || pages[k9].SnapshotID != "s-1" {
+		t.Fatalf("%+v", pages[k9])
 	}
 
 	// Doorverwijzing naar Authentik: overgeslagen, met uitleg.
 	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 302, OffHost: "https://auth.jbogaert.be/flows/"}}
-	s.cssthemaOne(ctx, st.URL, key, tg, pages[9], true, true)
+	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
 	pages, _ = s.cssthemaPages(ctx)
-	if pages[9].Status != CSSSkipped || !strings.Contains(pages[9].Detail, "auth.jbogaert.be") || pages[9].sha != "abc" {
-		t.Fatalf("%+v", pages[9])
+	if pages[k9].Status != CSSSkipped || !strings.Contains(pages[k9].Detail, "auth.jbogaert.be") || pages[k9].sha != "abc" {
+		t.Fatalf("%+v", pages[k9])
 	}
 
 	// Een ingetrokken key: duidelijke fout.
@@ -168,19 +170,63 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 		_, _ = io.WriteString(w, `{"title":"Ongeldige API-key","detail":"De key bestaat niet."}`)
 	})
 	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 200, Zip: []byte("ZIP"), SHA256: "def"}}
-	s.cssthemaOne(ctx, st.URL, key, tg, pages[9], true, true)
+	s.cssthemaOne(ctx, st.URL, key, job, pages[k9], true, true)
 	pages, _ = s.cssthemaPages(ctx)
-	if pages[9].Status != CSSError || !strings.Contains(pages[9].Detail, "ingetrokken") {
-		t.Fatalf("%+v", pages[9])
+	if pages[k9].Status != CSSError || !strings.Contains(pages[k9].Detail, "ingetrokken") {
+		t.Fatalf("%+v", pages[k9])
 	}
 
 	// Een host die niet meer in NPM staat, verdwijnt uit de stand.
 	s.saveCssthemaPage(ctx, cssTarget{HostID: 99, Domain: "weg.jbogaert.be"}, CssthemaPage{Path: "/", Status: CSSSent}, true)
+	s.saveCssthemaPage(ctx, tg, CssthemaPage{Page: "oud", Path: "/oud", Status: CSSSent}, true)
 	pages, _ = s.cssthemaPages(ctx)
-	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, pages)
+	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, nil, pages)
 	pages, _ = s.cssthemaPages(ctx)
-	if _, ok := pages[99]; ok || len(pages) != 1 {
+	if _, ok := pages[cssKey{99, cssthemaStart}]; ok || len(pages) != 1 {
 		t.Fatalf("opruimen: %+v", pages)
+	}
+
+	// Een extra pagina: eigen rij naast de start, met de naam uit het pad.
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.path = r.FormValue("page")
+		_, _ = io.WriteString(w, `{"snapshot_id":"s-2","unchanged":false}`)
+	})
+	bus.res = protocol.WebResponse{Page: &protocol.PageResult{Status: 200, FinalPath: "/login", Zip: []byte("ZIP"), SHA256: "ghi"}}
+	login := cssJob{t: tg, page: cssPageName("/login"), path: "/login"}
+	s.cssthemaOne(ctx, st.URL, key, login, CssthemaPage{}, false, false)
+	pages, _ = s.cssthemaPages(ctx)
+	if got.path != "login" || pages[cssKey{9, "login"}].Status != CSSSent || len(pages) != 2 {
+		t.Fatalf("extra: %q %+v", got.path, pages)
+	}
+	// Een extra pad dat de app niet heeft: overgeslagen, geen fout.
+	bus.res = protocol.WebResponse{Error: "de app gaf http 404 op /beheer", Page: &protocol.PageResult{Status: 404, FinalPath: "/beheer"}}
+	s.cssthemaOne(ctx, st.URL, key, cssJob{t: tg, page: "beheer", path: "/beheer"}, CssthemaPage{}, false, false)
+	pages, _ = s.cssthemaPages(ctx)
+	if p := pages[cssKey{9, "beheer"}]; p.Status != CSSSkipped || !strings.Contains(p.Detail, "http 404") {
+		t.Fatalf("404: %+v", p)
+	}
+}
+
+func TestCssthemaExtraPaths(t *testing.T) {
+	got, err := cleanExtraPaths([]string{" /login ", "admin/settings", "", "/LOGIN"})
+	if err != nil || len(got) != 2 || got[0] != "/login" || got[1] != "/admin/settings" {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, bad := range []string{"/", "/a?b=1", "/a#b", "/../etc", "/a b"} {
+		if _, err := cleanExtraPaths([]string{bad}); err == nil {
+			t.Errorf("%q aanvaard", bad)
+		}
+	}
+	if _, err := cleanExtraPaths([]string{"/a", "/b", "/c", "/d", "/e", "/f"}); err == nil {
+		t.Error("meer dan 5 aanvaard")
+	}
+	for in, want := range map[string]string{"/login": "login", "/admin/Settings": "admin-settings", "/start": "pagina-start"} {
+		if n := cssPageName(in); n != want {
+			t.Errorf("%s → %s, wil %s", in, n, want)
+		}
+	}
+	if p := cssPages([]string{"/login"}); len(p) != 2 || p[0][0] != "start" || p[1] != [2]string{"login", "/login"} {
+		t.Errorf("%v", p)
 	}
 }
 

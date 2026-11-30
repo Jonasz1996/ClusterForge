@@ -63,6 +63,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   const [url, setUrl] = useState(st.url || "http://192.168.114.154");
   const [key, setKey] = useState("");
   const [skip, setSkip] = useState(st.skip.join(", "));
+  const [extra, setExtra] = useState(st.extra_paths.join(", "));
   const save = useSaveCssthema();
   const sync = useSyncCssthema();
   const test = useTestCssthema();
@@ -70,11 +71,16 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
     .split(",")
     .map((w) => w.trim())
     .filter(Boolean);
+  const paths = extra
+    .split(",")
+    .map((w) => w.trim())
+    .filter(Boolean);
   const dirty =
     enabled !== st.enabled ||
     url !== st.url ||
     key !== "" ||
-    words.join(",") !== st.skip.join(",");
+    words.join(",") !== st.skip.join(",") ||
+    paths.join(",") !== st.extra_paths.join(",");
 
   return (
     <div className="space-y-4 text-sm">
@@ -135,6 +141,18 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               onChange={(e) => setSkip(e.target.value)}
             />
           </Field>
+          <Field
+            label="Extra pagina's per host (paden, komma's)"
+            htmlFor="ct-extra"
+            hint="Naast de startpagina, hoogstens vijf. Een app zonder dat pad slaat het over."
+          >
+            <Input
+              id="ct-extra"
+              value={extra}
+              placeholder="/login, /settings"
+              onChange={(e) => setExtra(e.target.value)}
+            />
+          </Field>
           {save.isError && <Alert>{(save.error as Error).message}</Alert>}
           {save.isSuccess && !dirty && <Alert kind="success">Bewaard.</Alert>}
           <div className="flex flex-wrap justify-end gap-2">
@@ -155,6 +173,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
                     url: url.trim(),
                     api_key: key.trim(),
                     skip: words,
+                    extra_paths: paths,
                   },
                   { onSuccess: () => setKey("") },
                 )
@@ -209,7 +228,7 @@ function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
         <tbody>
           {pages.map((p) => (
             <tr
-              key={p.host_id}
+              key={`${p.host_id}:${p.page}`}
               className="border-t border-slate-100 align-top dark:border-slate-800"
             >
               <td className="py-1.5 pr-3 font-mono">
@@ -244,6 +263,7 @@ function Pages({ pages, admin }: { pages: CssthemaPage[]; admin: boolean }) {
                   <Button
                     variant="secondary"
                     disabled={sync.isPending}
+                    title="Alle pagina's van deze host opnieuw ophalen"
                     onClick={() => sync.mutate([p.host_id])}
                   >
                     Opnieuw

@@ -45,6 +45,10 @@ const (
 	cssthemaPerRound = 20
 	// cssthemaParallel: zoveel pagina's tegelijk.
 	cssthemaParallel = 4
+	// cssthemaMaxExtra: zoveel extra paden per host (naast de startpagina).
+	cssthemaMaxExtra = 5
+	// cssthemaStart is de naam van de startpagina in cssthema.
+	cssthemaStart = "start"
 )
 
 var cssthemaAAD = []byte("publish:cssthema")
@@ -63,8 +67,11 @@ type CssthemaSettings struct {
 	URL     string `json:"url"`
 	HasKey  bool   `json:"has_key"`
 	// Skip zijn woorden in de host: die pagina's niet.
-	Skip      []string   `json:"skip"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	Skip []string `json:"skip"`
+	// ExtraPaths zijn paden die naast de startpagina ook naar cssthema gaan
+	// (zoals /login); een host waar het pad niet bestaat slaat het over.
+	ExtraPaths []string   `json:"extra_paths"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
 
 	keyEnc []byte
 	keyID  string
@@ -77,11 +84,15 @@ type CssthemaInput struct {
 	APIKey   string   `json:"api_key"`
 	ClearKey bool     `json:"clear_key"`
 	Skip     []string `json:"skip"`
+	// ExtraPaths: nil houdt de bewaarde.
+	ExtraPaths []string `json:"extra_paths"`
 }
 
 // CssthemaPage is de stand van één host.
 type CssthemaPage struct {
-	HostID     int        `json:"host_id"`
+	HostID int `json:"host_id"`
+	// Page is de naam in cssthema: start, of afgeleid van het extra pad.
+	Page       string     `json:"page"`
 	Domain     string     `json:"domain"`
 	Node       string     `json:"node"`
 	App        string     `json:"app"`
@@ -103,6 +114,46 @@ type CssthemaView struct {
 	Waiting int `json:"waiting"`
 }
 
+// cssKey is één pagina van één host.
+type cssKey struct {
+	Host int
+	Page string
+}
+
+// cssJob is één pagina die deze ronde opgehaald wordt.
+type cssJob struct {
+	t    cssTarget
+	page string
+	path string
+}
+
+var (
+	cssPathRe     = regexp.MustCompile(`^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]{0,99}$`)
+	cssPageNameRe = regexp.MustCompile(`[^a-z0-9]+`)
+)
+
+// cssPageName maakt van een pad de naam van de pagina in cssthema
+// (/admin/settings → admin-settings), zoals cssthema ze zelf normaliseert.
+func cssPageName(path string) string {
+	n := strings.Trim(cssPageNameRe.ReplaceAllString(strings.ToLower(path), "-"), "-")
+	if len(n) > 60 {
+		n = strings.TrimRight(n[:60], "-")
+	}
+	if n == "" || n == cssthemaStart {
+		return "pagina-" + n
+	}
+	return n
+}
+
+// cssPages zijn de pagina's per host: de start en de extra paden.
+func cssPages(extra []string) [][2]string {
+	out := [][2]string{{cssthemaStart, "/"}}
+	for _, p := range extra {
+		out = append(out, [2]string{cssPageName(p), p})
+	}
+	return out
+}
+
 // cssTarget is een host met de dienst erachter.
 type cssTarget struct {
 	HostID  int
@@ -119,10 +170,10 @@ var cssthemaURLRe = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$`
 
 // CssthemaSettings leest de koppeling.
 func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error) {
-	st := CssthemaSettings{Skip: []string{}}
+	st := CssthemaSettings{Skip: []string{}, ExtraPaths: []string{}}
 	var at time.Time
-	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, updated_at FROM publish_cssthema`).
-		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &at)
+	err := s.pool.QueryRow(ctx, `SELECT enabled, url, api_key, api_key_key, skip, extra_paths, updated_at FROM publish_cssthema`).
+		Scan(&st.Enabled, &st.URL, &st.keyEnc, &st.keyID, &st.Skip, &st.ExtraPaths, &at)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return st, nil
@@ -133,6 +184,9 @@ func (s *Service) CssthemaSettings(ctx context.Context) (CssthemaSettings, error
 	st.HasKey = len(st.keyEnc) > 0
 	if st.Skip == nil {
 		st.Skip = []string{}
+	}
+	if st.ExtraPaths == nil {
+		st.ExtraPaths = []string{}
 	}
 	return st, nil
 }
@@ -161,6 +215,12 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if err != nil {
 		return CssthemaSettings{}, err
 	}
+	extra := old.ExtraPaths
+	if in.ExtraPaths != nil {
+		if extra, err = cleanExtraPaths(in.ExtraPaths); err != nil {
+			return CssthemaSettings{}, err
+		}
+	}
 	enc, keyID := old.keyEnc, old.keyID
 	switch {
 	case key != "":
@@ -174,10 +234,10 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if in.Enabled && len(enc) == 0 {
 		return CssthemaSettings{}, invalid("plak de API-key van cssthema (scopes services:read en services:write)")
 	}
-	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, updated_at)
-		VALUES (true, $1, $2, $3, $4, $5, now())
-		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, updated_at = now()`,
-		in.Enabled, in.URL, enc, keyID, skip); err != nil {
+	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema (id, enabled, url, api_key, api_key_key, skip, extra_paths, updated_at)
+		VALUES (true, $1, $2, $3, $4, $5, $6, now())
+		ON CONFLICT (id) DO UPDATE SET enabled = $1, url = $2, api_key = $3, api_key_key = $4, skip = $5, extra_paths = $6, updated_at = now()`,
+		in.Enabled, in.URL, enc, keyID, skip, extra); err != nil {
 		return CssthemaSettings{}, err
 	}
 	s.event(ctx, actor, "publish.cssthema_saved", map[string]any{"enabled": in.Enabled, "url": in.URL, "key_changed": key != "" || in.ClearKey})
@@ -185,6 +245,33 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 		s.Kick()
 	}
 	return s.CssthemaSettings(ctx)
+}
+
+// cleanExtraPaths controleert de extra paden: beginnen met /, geen query of
+// fragment, niet de startpagina, hoogstens cssthemaMaxExtra.
+func cleanExtraPaths(in []string) ([]string, error) {
+	out := []string{}
+	names := map[string]bool{}
+	for _, p := range in {
+		if p = strings.TrimSpace(p); p == "" {
+			continue
+		}
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p
+		}
+		if p == "/" || !cssPathRe.MatchString(p) || strings.Contains(p, "..") {
+			return nil, invalid("%q is geen geldig pad (zoals /login, zonder ? of #)", p)
+		}
+		if names[cssPageName(p)] {
+			continue
+		}
+		names[cssPageName(p)] = true
+		out = append(out, p)
+	}
+	if len(out) > cssthemaMaxExtra {
+		return nil, invalid("hoogstens %d extra pagina's per host", cssthemaMaxExtra)
+	}
+	return out, nil
 }
 
 func (s *Service) cssthemaKey(st CssthemaSettings) (string, error) {
@@ -215,11 +302,22 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	for _, p := range pages {
 		v.Pages = append(v.Pages, p)
 	}
-	slices.SortFunc(v.Pages, func(a, b CssthemaPage) int { return strings.Compare(a.Domain, b.Domain) })
+	slices.SortFunc(v.Pages, func(a, b CssthemaPage) int {
+		if c := strings.Compare(a.Domain, b.Domain); c != 0 {
+			return c
+		}
+		if (a.Page == cssthemaStart) != (b.Page == cssthemaStart) {
+			if a.Page == cssthemaStart {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Page, b.Page)
+	})
 	if ov, err := s.Overview(ctx); err == nil {
 		nodes, _ := s.nodes(ctx)
 		for _, t := range cssTargets(ov, nodes, st.Skip, nil) {
-			if _, ok := pages[t.HostID]; !ok {
+			if _, ok := pages[cssKey{t.HostID, cssthemaStart}]; !ok {
 				v.Waiting++
 			}
 		}
@@ -227,38 +325,41 @@ func (s *Service) CssthemaOverview(ctx context.Context) (*CssthemaView, error) {
 	return v, nil
 }
 
-func (s *Service) cssthemaPages(ctx context.Context) (map[int]CssthemaPage, error) {
-	rows, err := s.pool.Query(ctx, `SELECT host_id, domain, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at
+func (s *Service) cssthemaPages(ctx context.Context) (map[cssKey]CssthemaPage, error) {
+	rows, err := s.pool.Query(ctx, `SELECT host_id, page, domain, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at
 		FROM publish_cssthema_pages`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[int]CssthemaPage{}
+	out := map[cssKey]CssthemaPage{}
 	for rows.Next() {
 		var p CssthemaPage
-		if err := rows.Scan(&p.HostID, &p.Domain, &p.Node, &p.App, &p.Version, &p.Path, &p.Status, &p.Detail, &p.SnapshotID, &p.sha,
+		if err := rows.Scan(&p.HostID, &p.Page, &p.Domain, &p.Node, &p.App, &p.Version, &p.Path, &p.Status, &p.Detail, &p.SnapshotID, &p.sha,
 			&p.CheckedAt, &p.SentAt); err != nil {
 			return nil, err
 		}
-		out[p.HostID] = p
+		out[cssKey{p.HostID, p.Page}] = p
 	}
 	return out, rows.Err()
 }
 
 func (s *Service) saveCssthemaPage(ctx context.Context, t cssTarget, p CssthemaPage, sent bool) {
+	if p.Page == "" {
+		p.Page = cssthemaStart
+	}
 	var nodeID *uuid.UUID
 	if t.NodeID != uuid.Nil {
 		nodeID = &t.NodeID
 	}
 	if _, err := s.pool.Exec(ctx, `INSERT INTO publish_cssthema_pages
-		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END)
-		ON CONFLICT (host_id) DO UPDATE SET domain = $2, node_id = $3, node = $4, app = $5, version = $6, path = $7, status = $8,
+		(host_id, domain, node_id, node, app, version, path, status, detail, snapshot_id, sha256, checked_at, sent_at, page)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now(), CASE WHEN $12 THEN now() END, $13)
+		ON CONFLICT (host_id, page) DO UPDATE SET domain = $2, node_id = $3, node = $4, app = $5, version = $6, path = $7, status = $8,
 			detail = $9, snapshot_id = CASE WHEN $10 = '' THEN publish_cssthema_pages.snapshot_id ELSE $10 END,
 			sha256 = CASE WHEN $11 = '' THEN publish_cssthema_pages.sha256 ELSE $11 END, checked_at = now(),
 			sent_at = CASE WHEN $12 THEN now() ELSE publish_cssthema_pages.sent_at END`,
-		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent); err != nil {
+		t.HostID, t.Domain, nodeID, t.Node, t.App, t.Version, p.Path, p.Status, clip(p.Detail, 500), p.SnapshotID, p.sha, sent, p.Page); err != nil {
 		s.log.Warn("cssthema: stand bewaren", "host", t.Domain, "err", err)
 	}
 }
@@ -401,9 +502,9 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 	versions := s.nodeVersions(ctx)
 	now := s.Now()
 	if len(only) == 0 && len(ov.Hosts) > 0 {
-		s.cleanCssthemaPages(ctx, ov.Hosts, pages)
+		s.cleanCssthemaPages(ctx, ov.Hosts, st.ExtraPaths, pages)
 	}
-	var due []cssTarget
+	var due []cssJob
 	for _, t := range cssTargets(ov, nodes, st.Skip, only) {
 		if a, ok := versions[t.NodeID]; ok && t.Version == "" && a.Version != "" {
 			// Template-app zonder image: de commit uit de facts.
@@ -412,59 +513,70 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int) (int
 			}
 			t.Version = clip(a.Version, 40)
 		}
-		p, ok := pages[t.HostID]
-		if !force && !cssDue(t, p, ok, now) {
-			continue
+		for _, pg := range cssPages(st.ExtraPaths) {
+			p, ok := pages[cssKey{t.HostID, pg[0]}]
+			if !force && !cssDue(t, p, ok, now) {
+				continue
+			}
+			if len(due) >= cssthemaPerRound && !force {
+				break
+			}
+			due = append(due, cssJob{t: t, page: pg[0], path: pg[1]})
 		}
-		if len(due) >= cssthemaPerRound && !force {
-			break
-		}
-		due = append(due, t)
 	}
 	// Hoogstens cssthemaParallel tegelijk: elke agent werkt voor zijn eigen
 	// app, cssthema krijgt nooit meer dan een paar tegelijk.
 	sem := make(chan struct{}, cssthemaParallel)
 	var wg sync.WaitGroup
-	for _, t := range due {
-		p, ok := pages[t.HostID]
+	for _, j := range due {
+		p, ok := pages[cssKey{j.t.HostID, j.page}]
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			s.cssthemaOne(ctx, st.URL, key, t, p, ok, force)
+			s.cssthemaOne(ctx, st.URL, key, j, p, ok, force)
 		}()
 	}
 	wg.Wait()
 	return len(due), nil
 }
 
-// cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan.
-func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, pages map[int]CssthemaPage) {
+// cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan
+// en van extra pagina's die niet meer ingesteld zijn.
+func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, extra []string, pages map[cssKey]CssthemaPage) {
 	alive := map[int]bool{}
 	for _, h := range hosts {
 		alive[h.ID] = true
 	}
-	var gone []int32
-	for id := range pages {
-		if !alive[id] {
-			gone = append(gone, int32(id))
+	wanted := map[string]bool{}
+	for _, pg := range cssPages(extra) {
+		wanted[pg[0]] = true
+	}
+	var hostIDs []int32
+	var names []string
+	for k := range pages {
+		if !alive[k.Host] || !wanted[k.Page] {
+			hostIDs = append(hostIDs, int32(k.Host))
+			names = append(names, k.Page)
 		}
 	}
-	if len(gone) == 0 {
+	if len(hostIDs) == 0 {
 		return
 	}
-	if _, err := s.pool.Exec(ctx, `DELETE FROM publish_cssthema_pages WHERE host_id = ANY($1)`, gone); err != nil {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM publish_cssthema_pages p USING unnest($1::int[], $2::text[]) AS g(host_id, page)
+		WHERE p.host_id = g.host_id AND p.page = g.page`, hostIDs, names); err != nil {
 		s.log.Warn("cssthema: oude hosts opruimen", "err", err)
 	}
 }
 
-func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget, prev CssthemaPage, hadPrev, force bool) {
-	p := CssthemaPage{Path: "/"}
+func (s *Service) cssthemaOne(ctx context.Context, base, key string, j cssJob, prev CssthemaPage, hadPrev, force bool) {
+	t := j.t
+	p := CssthemaPage{Page: j.page, Path: j.path}
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	res, err := s.bus.Web(cctx, t.NodeID, protocol.WebRequest{
 		ID: uuid.NewString(), Deadline: time.Now().Add(callTimeout), Op: protocol.WebOpPage,
-		Page: &protocol.WebPage{Port: t.Port, HTTPS: t.HTTPS, Host: t.Domain, Path: "/"},
+		Page: &protocol.WebPage{Port: t.Port, HTTPS: t.HTTPS, Host: t.Domain, Path: j.path},
 	})
 	if err == nil && res.Error != "" {
 		err = errors.New(res.Error)
@@ -472,7 +584,17 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget
 	if res.Page != nil && res.Page.FinalPath != "" {
 		p.Path = res.Page.FinalPath
 	}
+	extra := j.page != cssthemaStart
 	switch {
+	case extra && res.Page != nil && res.Page.Status >= 400:
+		// Een extra pad dat deze app niet heeft: geen fout.
+		p.Status, p.Detail = CSSSkipped, fmt.Sprintf("deze app heeft geen %s (http %d)", j.path, res.Page.Status)
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
+	case extra && err == nil && res.Page != nil && res.Page.FinalPath == "/":
+		p.Status, p.Detail = CSSSkipped, j.path+" stuurt door naar de startpagina"
+		s.saveCssthemaPage(ctx, t, p, false)
+		return
 	case err != nil:
 		p.Status, p.Detail = CSSError, "agent op "+t.Node+": "+err.Error()
 		s.saveCssthemaPage(ctx, t, p, false)
@@ -501,7 +623,7 @@ func (s *Service) cssthemaOne(ctx context.Context, base, key string, t cssTarget
 		s.saveCssthemaPage(ctx, t, p, false)
 		return
 	}
-	out, err := pushCssthema(ctx, base, key, t, pg)
+	out, err := pushCssthema(ctx, base, key, t, j.page, pg)
 	if err != nil {
 		p.Status, p.Detail = CSSError, "cssthema: "+err.Error()
 		p.sha = ""
@@ -523,10 +645,10 @@ type cssthemaResult struct {
 }
 
 // pushCssthema stuurt één pagina naar cssthema.
-func pushCssthema(ctx context.Context, base, key string, t cssTarget, pg *protocol.PageResult) (cssthemaResult, error) {
+func pushCssthema(ctx context.Context, base, key string, t cssTarget, page string, pg *protocol.PageResult) (cssthemaResult, error) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
-	for k, v := range map[string]string{"hostname": t.Domain, "page": "start", "app": t.App, "app_version": t.Version,
+	for k, v := range map[string]string{"hostname": t.Domain, "page": page, "app": t.App, "app_version": t.Version,
 		"node": t.Node, "path": pg.FinalPath} {
 		if v != "" {
 			_ = mw.WriteField(k, v)

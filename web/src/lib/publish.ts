@@ -780,11 +780,15 @@ export type CssthemaSettings = {
   url: string;
   has_key: boolean;
   skip: string[];
+  // Paden naast de startpagina, zoals /login.
+  extra_paths: string[];
   updated_at?: string;
 };
 
 export type CssthemaPage = {
   host_id: number;
+  // start, of de naam van een extra pad (login, admin-settings).
+  page: string;
   domain: string;
   node: string;
   app: string;
@@ -803,7 +807,14 @@ export type CssthemaView = {
   waiting: number;
 };
 
-export type CssthemaInput = { enabled: boolean; url: string; api_key: string; clear_key?: boolean; skip: string[] };
+export type CssthemaInput = {
+  enabled: boolean;
+  url: string;
+  api_key: string;
+  clear_key?: boolean;
+  skip: string[];
+  extra_paths: string[];
+};
 
 export function useCssthema() {
   return useQuery({
