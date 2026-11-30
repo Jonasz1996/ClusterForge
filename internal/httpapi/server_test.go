@@ -41,6 +41,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
@@ -299,6 +300,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	csec := crowdsec.NewService(pool, ev, runner, bus, log)
 	csec.Box = box
 	ntf := notify.NewService(pool, ev, log)
+	arch := eventarchive.NewService(pool, ev, log)
 	ntf.Box = box
 	fw := firewall.NewService(pool, ev, runner, bus, log)
 	csec.Run.Poll = 20 * time.Millisecond
@@ -328,7 +330,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api := New(Deps{
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
-		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
+		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)

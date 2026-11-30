@@ -1118,6 +1118,24 @@ type Event struct {
 	JobRef      *string
 }
 
+type EventsArchive struct {
+	Month     pgtype.Date
+	FirstID   int64
+	LastID    int64
+	Rows      int32
+	Bytes     int32
+	Sha256    string
+	Data      []byte
+	CreatedAt time.Time
+}
+
+type EventsArchiveSetting struct {
+	ID         int32
+	KeepMonths int32
+	UpdatedAt  time.Time
+	UpdatedBy  *uuid.UUID
+}
+
 type FailoverTest struct {
 	ID                 uuid.UUID
 	ClusterID          uuid.UUID

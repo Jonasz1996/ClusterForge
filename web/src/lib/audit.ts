@@ -1,6 +1,12 @@
 "use client";
 
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -21,14 +27,22 @@ export type AuditFilter = {
 };
 
 const clean = (f: AuditFilter) =>
-  Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== "")) as AuditFilter;
+  Object.fromEntries(
+    Object.entries(f).filter(([, v]) => v !== undefined && v !== ""),
+  ) as AuditFilter;
 
 export function useAudit(filter: AuditFilter, enabled = true) {
   const f = clean(filter);
   return useInfiniteQuery({
     queryKey: ["audit", f],
     queryFn: async ({ pageParam }) =>
-      unwrap(await api.GET("/audit", { params: { query: { ...f, before: pageParam ?? undefined, limit: 50 } } })),
+      unwrap(
+        await api.GET("/audit", {
+          params: {
+            query: { ...f, before: pageParam ?? undefined, limit: 50 },
+          },
+        }),
+      ),
     initialPageParam: null as number | null,
     getNextPageParam: (last) => last.next_before,
     placeholderData: keepPreviousData,
@@ -37,11 +51,17 @@ export function useAudit(filter: AuditFilter, enabled = true) {
 }
 
 // useAuditRecent geeft de laatste regels voor een kaart, zonder paginering.
-export function useAuditRecent(filter: AuditFilter, limit: number, enabled = true) {
+export function useAuditRecent(
+  filter: AuditFilter,
+  limit: number,
+  enabled = true,
+) {
   const f = clean(filter);
   return useQuery({
     queryKey: ["audit", "recent", f, limit],
-    queryFn: async () => unwrap(await api.GET("/audit", { params: { query: { ...f, limit } } })).items,
+    queryFn: async () =>
+      unwrap(await api.GET("/audit", { params: { query: { ...f, limit } } }))
+        .items,
     enabled,
   });
 }
@@ -56,7 +76,9 @@ export function useAuditInfo(enabled = true) {
 
 // auditQuery zet filters om naar een querystring voor een link of de export.
 export function auditQuery(filter: AuditFilter) {
-  return new URLSearchParams(clean(filter) as Record<string, string>).toString();
+  return new URLSearchParams(
+    clean(filter) as Record<string, string>,
+  ).toString();
 }
 
 export const exportUrl = (filter: AuditFilter) => {
@@ -66,7 +88,8 @@ export const exportUrl = (filter: AuditFilter) => {
 
 // who zegt wie iets deed, ook als het systeem het namens iemand deed.
 export function who(e: AuditEntry) {
-  if (e.actor.type === "system" && e.on_behalf_of) return `systeem namens ${e.on_behalf_of.name}`;
+  if (e.actor.type === "system" && e.on_behalf_of)
+    return `systeem namens ${e.on_behalf_of.name}`;
   return e.actor.name;
 }
 
@@ -83,11 +106,15 @@ export function subjectHref(e: AuditEntry): string | null {
     case "proxmox":
       return "/proxmox";
     case "vip":
-      return e.cluster && !e.cluster.deleted ? `/clusters/detail?id=${e.cluster.id}` : null;
+      return e.cluster && !e.cluster.deleted
+        ? `/clusters/detail?id=${e.cluster.id}`
+        : null;
     case "agent":
       return e.node && !e.node.deleted ? `/nodes/detail?id=${e.node.id}` : null;
     case "failover_test":
-      return e.cluster && !e.cluster.deleted ? `/clusters/detail?id=${e.cluster.id}` : null;
+      return e.cluster && !e.cluster.deleted
+        ? `/clusters/detail?id=${e.cluster.id}`
+        : null;
     case "test_run":
       return `/tests/detail?id=${e.subject.id}`;
     case "incident":
@@ -103,3 +130,26 @@ export const auditTimeFmt = new Intl.DateTimeFormat("nl-BE", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+export type AuditArchive = components["schemas"]["AuditArchive"];
+
+const archiveKey = ["audit", "archive"] as const;
+
+export function useAuditArchive(enabled = true) {
+  return useQuery({
+    queryKey: archiveKey,
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/audit/archive")),
+  });
+}
+
+export function useSetAuditArchive() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (keep_months: number) =>
+      unwrap(await api.PUT("/audit/archive", { body: { keep_months } })),
+    onSuccess: (data) => qc.setQueryData(archiveKey, data),
+  });
+}
+
+export const archiveUrl = (month: string) => `/api/v1/audit/archive/${month}`;

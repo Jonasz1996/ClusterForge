@@ -528,6 +528,55 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /audit/archive:
+    get:
+      operationId: getAuditArchive
+      summary: Bewaartermijn van het logboek en de gearchiveerde maanden (alleen admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditArchive" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateAuditArchive
+      summary: Bewaartermijn van het logboek zetten (alleen admin)
+      description: |
+        0 zet het archiveren uit. Anders gaan maanden ouder dan de termijn
+        gecomprimeerd naar het archief (in dezelfde database) en uit het
+        logboek. De database houdt zelf altijd minstens 12 maanden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuditArchiveInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditArchive" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /audit/archive/{month}:
+    get:
+      operationId: downloadAuditArchive
+      summary: Eén gearchiveerde maand als gzip met één event per regel (alleen admin)
+      parameters:
+        - { name: month, in: path, required: true, schema: { type: string, pattern: "^[0-9]{4}-[0-9]{2}$" }, description: "Maand als JJJJ-MM" }
+      responses:
+        "200":
+          description: Bijlage (gzip, NDJSON)
+          content:
+            application/gzip:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /users:
     get:
       operationId: listUsers
@@ -17362,6 +17411,34 @@ components:
         quiet_from: { type: integer, minimum: 0, maximum: 23 }
         quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
         link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
+    AuditArchive:
+      type: object
+      required: [keep_months, min_months, max_months, events, months]
+      properties:
+        keep_months: { type: integer, description: "0 = uit" }
+        min_months: { type: integer }
+        max_months: { type: integer }
+        events: { type: integer, format: int64, description: Regels nu in het logboek }
+        oldest: { type: string, format: date-time, description: Oudste regel in het logboek }
+        months:
+          type: array
+          items: { $ref: "#/components/schemas/AuditArchiveMonth" }
+    AuditArchiveMonth:
+      type: object
+      required: [month, first_id, last_id, rows, bytes, sha256, created_at]
+      properties:
+        month: { type: string, description: JJJJ-MM }
+        first_id: { type: integer, format: int64 }
+        last_id: { type: integer, format: int64 }
+        rows: { type: integer }
+        bytes: { type: integer }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }
+    AuditArchiveInput:
+      type: object
+      required: [keep_months]
+      properties:
+        keep_months: { type: integer, minimum: 0, maximum: 120 }
     NotifySettings:
       type: object
       required: [channels, rules, available, crowdsec_channels, failure_actions]

@@ -34,6 +34,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
@@ -122,6 +123,7 @@ type Server struct {
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
+	archive      *eventarchive.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	zabbixAgents *zabbixagent.Service
@@ -238,6 +240,8 @@ type Deps struct {
 	CrowdSec *crowdsec.Service
 	// Notify stuurt de meldingen van ClusterForge; nil zet ze uit.
 	Notify *notify.Service
+	// Archive archiveert oude maanden van het logboek; nil zet het uit.
+	Archive *eventarchive.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
 	Disk *diskwatch.Service
 	// Upkeep: automatisch onderhoud door de agents (fase 46).
@@ -312,6 +316,7 @@ func New(d Deps) *Server {
 		commands:     d.Commands,
 		crowdsec:     d.CrowdSec,
 		notify:       d.Notify,
+		archive:      d.Archive,
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		zabbixAgents: d.ZabbixAgents,
