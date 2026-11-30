@@ -13,7 +13,9 @@
 #   platform-ctl.sh status [--stil]  de stand op deze node (ook voor ClusterForge)
 #   platform-ctl.sh modellen [--check]
 #                                    de modellen van gezichten en zoeken op beeld
-#   platform-ctl.sh geo [--check]    de bronnen van de plaatsnamen (gedeelde data)
+#   platform-ctl.sh geo [--check|--snel]
+#                                    de bronnen van de plaatsnamen (gedeelde data);
+#                                    --snel kijkt alleen de grootte na
 #   platform-ctl.sh replicatie [--check]
 #                                    bestaande volumes (zonder collectie) naar de
 #                                    replicatie van ClusterForge
@@ -74,6 +76,17 @@ VERFRIS=/run/cf-platform-verfris
 VERFRIS_MB=1536
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
+# De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
+# SeaweedFS. Zit een volume vast (een volumeserver die niet antwoordt), dan
+# blijft dat lezen voor altijd hangen en startte het platform niet. Up kijkt
+# daarom alleen de grootte na (metadata van de filer, hoogstens GEO_SNEL s)
+# en doet de sha256, en zo nodig opnieuw ophalen, op de achtergrond, hoogstens
+# GEO_ACHTERGROND s. De uitkomst ("klaar|vast|fout <tijd>") staat in GEO_STAND,
+# wat die run zei in GEO_LOG; status leest die in plaats van zelf de mount.
+GEO_SNEL=${GEO_SNEL:-20}
+GEO_ACHTERGROND=${GEO_ACHTERGROND:-900}
+GEO_STAND=/var/lib/cf-platform/geo-stand
+GEO_LOG=/var/lib/cf-platform/geo-controle.log
 ENV=/etc/clusterforge/platform.env
 VIP='{{ .params.vip }}'
 CLUSTER='{{ .cluster.slug }}'
@@ -346,6 +359,11 @@ geo() {
   [ -d "$DATA/geo" ] || as_app mkdir -m 0750 "$DATA/geo" || return 1
   missing=0
   echo "$list" | { while read -r name size sha url; do
+      if [ "${1:-}" = --snel ]; then
+        p=$DATA/geo/$name
+        [ ! -L "$p" ] && [ -f "$p" ] && [ "$(stat -c %s -- "$p")" = "$size" ] || missing=1
+        continue
+      fi
       ok "$DATA/geo/$name" "$size" "$sha" && continue
       missing=1
       [ "${1:-}" = --check ] && continue
@@ -361,7 +379,23 @@ geo() {
       fi
       rm -f "$tmp"
     done
-    [ "${1:-}" != --check ] || [ "$missing" = 0 ]; }
+    case ${1:-} in --check | --snel) [ "$missing" = 0 ] ;; esac; }
+}
+# geo_achtergrond: de volledige controle (sha256) en zo nodig opnieuw ophalen,
+# los van up, met een grens. Het platform draait intussen al.
+geo_achtergrond() {
+  mkdir -p "${GEO_STAND%/*}" || return 0
+  (
+    rc=0
+    timeout -k 10 "$GEO_ACHTERGROND" "$0" geo </dev/null >"$GEO_LOG" 2>&1 || rc=$?
+    case $rc in
+      0) st=klaar ;;
+      124 | 137) st=vast
+        echo "Plaatsnamen: de controle duurde langer dan $GEO_ACHTERGROND s en is gestopt (zit een volume van SeaweedFS vast?)" >>"$GEO_LOG" ;;
+      *) st=fout ;;
+    esac
+    echo "$st $(date +%s)" >"$GEO_STAND.tmp" && mv -f "$GEO_STAND.tmp" "$GEO_STAND"
+  ) </dev/null >/dev/null 2>&1 &
 }
 
 # --- modellen van de analyse ------------------------------------------------
@@ -759,7 +793,7 @@ arr_dirs() {
   [ -L "$ARR_TORRENTS" ] && fail "$ARR_TORRENTS is een symlink"
   mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS" && chmod 0750 "$ARR_TORRENTS" || return 1
   # Het mountpunt in de importmap, van het platform (uid 10001), niet van root.
-  [ -d "$DATA/import/torrents" ] || as_app mkdir -p "$DATA/import/torrents"
+  fuse test -d "$DATA/import/torrents" || fuse setpriv --reuid=10001 --regid=10001 --clear-groups mkdir -p "$DATA/import/torrents"
 }
 # Zodra de app antwoordt: arr-koppel zet de gebruiker van qBittorrent en de
 # sleutel van Prowlarr in hun config en in de app (vóór hun eerste start),
@@ -1031,8 +1065,19 @@ status() {
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
       chk http "App antwoordt (/health)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
       if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
-        g=0; geo --check >/dev/null 2>&1 && g=1
-        chk geo "Plaatsnamen (geo-bronnen)" "$g" amber "$([ "$g" = 1 ] && echo klaar || echo "ontbreken: platform-ctl.sh geo")"
+        # Niet zelf de sha256 op de mount (die hangt bij een vast volume):
+        # de grootte (hoogstens GEO_SNEL s) en de uitkomst van de controle
+        # op de achtergrond van up.
+        st=; read -r st _ <"$GEO_STAND" 2>/dev/null || st=
+        rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+        case $rc:$st in
+          0:klaar) chk geo "Plaatsnamen (geo-bronnen)" 1 amber klaar ;;
+          0:vast) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "de controle liep vast (een volume van SeaweedFS?); zie $GEO_LOG" ;;
+          0:fout) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet in orde; zie $GEO_LOG, dan platform-ctl.sh geo" ;;
+          0:*) chk geo "Plaatsnamen (geo-bronnen)" 1 amber "aanwezig (de controle loopt nog of is nog niet gedaan)" ;;
+          124:* | 137:*) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet te lezen binnen $GEO_SNEL s (de mount hangt?)" ;;
+          *) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "ontbreken: platform-ctl.sh geo" ;;
+        esac
       fi
       if analyse_on; then
         h=$(docker inspect -f '{{"{{"}}.State.Health.Status{{"}}"}}' cf-platform-analyse-1 2>/dev/null)
@@ -1069,8 +1114,18 @@ case "${1:-}" in
     mappen || exit 1
     if analyse_on; then analyse_dirs || exit 1; fi
     if arr_on; then arr_dirs || exit 1; fi
-    # Plaatsnamen: niet fataal; zonder bronnen werkt de rest gewoon.
-    geo --check >/dev/null 2>&1 || timeout 300 "$0" geo || true
+    # Plaatsnamen: niet fataal; zonder bronnen werkt de rest gewoon. Hier
+    # alleen de grootte (zie GEO_SNEL); de sha256 op de achtergrond. Ontbreken
+    # ze (de eerste start), dan eerst ophalen, hoogstens vijf minuten.
+    if [ "$(env_get PLAATSEN)" != uit ]; then
+      rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+      case $rc in
+        0) ;;
+        124 | 137) echo "Let op: de plaatsnamen op $DATA/geo zijn niet te lezen binnen $GEO_SNEL s (de mount of een volume van SeaweedFS hangt?); het platform start zonder die controle" >&2 ;;
+        *) timeout -k 5 300 "$0" geo </dev/null || true ;;
+      esac
+      geo_achtergrond
+    fi
     # De regels per map van SeaweedFS (kopieën per bibliotheek), vóór de
     # eerste ronde van het platform: niet fataal, en hoogstens drie minuten.
     # Lukt het niet, dan start het platform zonder te verhuizen: een kopie
