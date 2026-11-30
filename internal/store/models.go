@@ -1934,6 +1934,7 @@ type PublishCssthema struct {
 	UpdatedAt  time.Time
 	ExtraPaths []string
 	SkipHosts  []int32
+	StartPaths []byte
 }
 
 type PublishCssthemaPage struct {

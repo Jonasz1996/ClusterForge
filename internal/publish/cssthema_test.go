@@ -142,6 +142,14 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL}); err != nil || len(st.SkipHosts) != 2 {
 		t.Fatalf("%+v %v", st.SkipHosts, err)
 	}
+	// Startpad per domein; zonder StartPaths blijft het bewaarde.
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, StartPaths: map[string]string{"plex.jbogaert.be": "/web"}}); err != nil ||
+		st.StartPaths["plex.jbogaert.be"] != "/web" {
+		t.Fatalf("%+v %v", st.StartPaths, err)
+	}
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL}); err != nil || len(st.StartPaths) != 1 {
+		t.Fatalf("%+v %v", st.StartPaths, err)
+	}
 	key, err := s.cssthemaKey(st)
 	if err != nil || !strings.HasPrefix(key, "ct_12345678_") {
 		t.Fatalf("key %q %v", key, err)
@@ -253,6 +261,18 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	pages, _ = s.cssthemaPages(ctx)
 	if p := pages[cssKey{9, "beheer"}]; p.Status != CSSSkipped || !strings.Contains(p.Detail, "http 404") {
 		t.Fatalf("404: %+v", p)
+	}
+}
+
+func TestCssthemaStartPaths(t *testing.T) {
+	got, err := cleanStartPaths(map[string]string{" Plex.Jbogaert.be ": "web", "weg.jbogaert.be": "/", "leeg.jbogaert.be": ""})
+	if err != nil || len(got) != 1 || got["plex.jbogaert.be"] != "/web" {
+		t.Fatalf("%v %v", got, err)
+	}
+	for _, bad := range []map[string]string{{"plex": "/web?x=1"}, {"plex": "/../etc"}, {"pl ex": "/web"}} {
+		if _, err := cleanStartPaths(bad); err == nil {
+			t.Errorf("%v aanvaard", bad)
+		}
 	}
 }
 

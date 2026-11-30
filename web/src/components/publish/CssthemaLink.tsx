@@ -37,6 +37,23 @@ export function roundText(round: Record<string, number>) {
     : "Klaar: geen pagina's om op te halen.";
 }
 
+// startText en parseStarts: startpaden als "plex.jbogaert.be=/web, …".
+function startText(m: Record<string, string> = {}) {
+  return Object.entries(m)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([d, p]) => `${d}=${p}`)
+    .join(", ");
+}
+
+function parseStarts(v: string) {
+  const out: Record<string, string> = {};
+  for (const part of v.split(",")) {
+    const [d, p] = part.split("=").map((x) => x?.trim() ?? "");
+    if (d && p) out[d.toLowerCase()] = p.startsWith("/") ? p : `/${p}`;
+  }
+  return out;
+}
+
 function when(v?: string) {
   return v
     ? new Date(v).toLocaleString("nl-BE", {
@@ -76,6 +93,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   const [key, setKey] = useState("");
   const [skip, setSkip] = useState(st.skip.join(", "));
   const [extra, setExtra] = useState(st.extra_paths.join(", "));
+  const [starts, setStarts] = useState(startText(st.start_paths));
   const save = useSaveCssthema();
   const sync = useSyncCssthema();
   const test = useTestCssthema();
@@ -92,7 +110,8 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
     url !== st.url ||
     key !== "" ||
     words.join(",") !== st.skip.join(",") ||
-    paths.join(",") !== st.extra_paths.join(",");
+    paths.join(",") !== st.extra_paths.join(",") ||
+    startText(parseStarts(starts)) !== startText(st.start_paths);
 
   return (
     <div className="space-y-4 text-sm">
@@ -165,6 +184,18 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               onChange={(e) => setExtra(e.target.value)}
             />
           </Field>
+          <Field
+            label="Startpad per host (domein=pad, komma's)"
+            htmlFor="ct-starts"
+            hint="Voor een app die niet op / staat, zoals Plex op /web. Andere hosts beginnen op /."
+          >
+            <Input
+              id="ct-starts"
+              value={starts}
+              placeholder="plex.jbogaert.be=/web"
+              onChange={(e) => setStarts(e.target.value)}
+            />
+          </Field>
           {save.isError && <Alert>{(save.error as Error).message}</Alert>}
           {save.isSuccess && !dirty && <Alert kind="success">Bewaard.</Alert>}
           <div className="flex flex-wrap justify-end gap-2">
@@ -186,6 +217,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
                     api_key: key.trim(),
                     skip: words,
                     extra_paths: paths,
+                    start_paths: parseStarts(starts),
                   },
                   { onSuccess: () => setKey("") },
                 )
