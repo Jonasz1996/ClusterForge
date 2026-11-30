@@ -611,6 +611,8 @@ function AutoImport() {
   const [name, setName] = useState("pentest-orchestrator");
   const [days, setDays] = useState(365);
   const [rate, setRateChoice] = useState<"normal" | "high">("normal");
+  // Backlog 107: hernoemen zonder nieuw geheim.
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const path = create.data?.path ?? list.data?.path ?? "/api/import/v1/nmap";
   const secret = rotate.data?.secret ?? create.data?.secret;
@@ -667,7 +669,32 @@ function AutoImport() {
           <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
             {list.data.items.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-2 py-1">
-                <span className="font-medium">{t.name}</span>
+                {renaming?.id === t.id ? (
+                  <form
+                    className="flex items-center gap-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setRate.mutate({ id: t.id, name: renaming.name }, { onSuccess: () => setRenaming(null) });
+                    }}
+                  >
+                    <Input
+                      aria-label="Nieuwe naam"
+                      className="h-7 w-48 text-xs"
+                      maxLength={60}
+                      value={renaming.name}
+                      onChange={(e) => setRenaming({ id: t.id, name: e.target.value })}
+                      autoFocus
+                    />
+                    <button type="submit" className="text-brand-600 underline" disabled={setRate.isPending || !renaming.name.trim()}>
+                      bewaren
+                    </button>
+                    <button type="button" className="underline" onClick={() => setRenaming(null)}>
+                      annuleren
+                    </button>
+                  </form>
+                ) : (
+                  <span className="font-medium">{t.name}</span>
+                )}
                 <span className="text-slate-500">
                   {t.imports} imports
                   {t.last_used_at ? `, laatst ${new Date(t.last_used_at).toLocaleString("nl-BE")} vanaf ${t.last_used_ip}` : ", nog niet gebruikt"}
@@ -726,6 +753,16 @@ function AutoImport() {
                 >
                   {t.rate === "high" ? "normale rem" : "ruime rem"}
                 </button>
+                {renaming?.id !== t.id && (
+                  <button
+                    type="button"
+                    className="text-brand-600 underline"
+                    title="Alleen de naam verandert; het geheim blijft."
+                    onClick={() => setRenaming({ id: t.id, name: t.name })}
+                  >
+                    hernoemen
+                  </button>
+                )}
                 <button
                   type="button"
                   className="text-red-600 underline"

@@ -17238,7 +17238,8 @@ type ListSecurityFindingsParamsStatus string
 
 // UpdateSecurityImportTokenJSONBody defines parameters for UpdateSecurityImportToken.
 type UpdateSecurityImportTokenJSONBody struct {
-	Rate UpdateSecurityImportTokenJSONBodyRate `json:"rate"`
+	Name *string                                `json:"name,omitempty"`
+	Rate *UpdateSecurityImportTokenJSONBodyRate `json:"rate,omitempty"`
 }
 
 // UpdateSecurityImportTokenJSONBodyRate defines parameters for UpdateSecurityImportToken.
@@ -19223,7 +19224,7 @@ type ServerInterface interface {
 	// RevokeSecurityImportToken Importsleutel intrekken (admin)
 	// (DELETE /security/import-tokens/{tokenId})
 	RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
-	// UpdateSecurityImportToken Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97)
+	// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
 	// (PATCH /security/import-tokens/{tokenId})
 	UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// GetOidcSettings Instellingen van inloggen via Authentik (admin)
@@ -22064,7 +22065,7 @@ func (_ Unimplemented) RevokeSecurityImportToken(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateSecurityImportToken Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97)
+// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
 // (PATCH /security/import-tokens/{tokenId})
 func (_ Unimplemented) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)

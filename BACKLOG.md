@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 107 | Importsleutel hernoemen zonder nieuw geheim | UX | M | Zoals API-tokens (#329); nu kan alleen de rem veranderen |
 | 108 | Tien routes uit de onbeschreven lijst naar openapi.yaml | docs | M | De lijst uit #317 hoort korter te worden |
 | 109 | Traagste routes: fouten van het laatste uur per route | UX | L | Bij de regel uit #347 wil je zien welke route en hoe erg |
 | 110 | Echtheid: bij een probleem in het archief de maand tonen | UX | L | Een regel-id zegt weinig als de regel niet meer in het logboek staat |
@@ -163,4 +162,5 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 103 | Counter api_token_requests_total | #353 |
 | 104 | Regel api-token-limited (6 van 24 uur) | #355 |
 | 105 | Regel "sleutel verloopt" in het dagoverzicht | #356 |
-| 106 | known_ips in de lijst + wissen | PR_NR |
+| 106 | known_ips in de lijst + wissen | #359 |
+| 107 | PATCH met name + knop hernoemen | PR_NR |
