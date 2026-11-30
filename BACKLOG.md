@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 86 | Herinnering herhalen zolang een regel rood blijft (keuze) | feature | L | Nu komt er per regel maar één herinnering |
 | 87 | API-gids: /health, openapi.yaml en de hashketen uitgelegd | docs | L | Nieuwe functies van ronde 6 staan nog niet in de gids |
 | 88 | Rem per API-token instelbaar (scraper mag meer) | feature | L | 2 per seconde is krap voor een scraper met veel doelen |
 
@@ -129,4 +128,5 @@ gaten in meldingen en bewaking.
 | 82 | Oranje regel als zegelen een uur achterloopt | #313 |
 | 83 | Traagste API-routes bij ClusterForge zelf | #314 |
 | 84 | /health zegt of NATS werkt | #316 |
-| 85 | Test: route zonder beschrijving faalt (lijst van 78 mag alleen krimpen) | PR_NR |
+| 85 | Test: route zonder beschrijving faalt (lijst van 78 mag alleen krimpen) | #317 |
+| 86 | Herinnering elke 24 uur herhalen (keuze) | PR_NR |

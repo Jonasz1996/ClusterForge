@@ -410,6 +410,22 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
             dan komt er één herinnering (waarschuwing). Wat je wegzet, telt
             niet.
           </span>
+          {!!r.remind_red && (
+            <label className="mt-2 flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={!!r.remind_repeat}
+                disabled={!isAdmin}
+                onChange={(e) =>
+                  setR({ ...r, remind_repeat: e.target.checked })
+                }
+              />
+              <span className="text-xs">
+                Elke 24 uur opnieuw zolang de regel rood blijft
+              </span>
+            </label>
+          )}
         </Field>
         <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
           <Select

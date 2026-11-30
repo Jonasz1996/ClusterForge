@@ -69,6 +69,9 @@ type Rules struct {
 	// RemindRed (backlog 50): staat een rode regel van Wat moet ik doen
 	// zoveel uur onafgebroken open, dan één herinnering; 0 is uit.
 	RemindRed int `json:"remind_red"`
+	// RemindRepeat (backlog 86): de herinnering elke 24 uur opnieuw zolang
+	// de regel rood blijft, in plaats van één keer.
+	RemindRepeat bool `json:"remind_repeat"`
 	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
 	// komt alleen wat kritiek is. Gelijk is uit.
 	QuietFrom int `json:"quiet_from"`
@@ -243,7 +246,7 @@ type Service struct {
 	weekly  func(ctx context.Context, now time.Time) (Weekly, error)
 	// remind geeft de rode regels die al after openstaan en nog geen
 	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
-	remind func(ctx context.Context, after time.Duration) ([]string, error)
+	remind func(ctx context.Context, after time.Duration, repeat bool) ([]string, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -1113,7 +1116,7 @@ func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool,
 var RemindRedHours = []int{0, 2, 4, 8, 24}
 
 // SetRemind zet de bron van de herinneringen (backlog 50).
-func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration) ([]string, error)) {
+func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration, repeat bool) ([]string, error)) {
 	s.dailyMu.Lock()
 	s.remind = f
 	s.dailyMu.Unlock()
@@ -1129,7 +1132,7 @@ func (s *Service) remindMessage(ctx context.Context, st Settings) (Message, bool
 	if st.Rules.RemindRed <= 0 || src == nil || len(st.Channels) == 0 {
 		return Message{}, false, nil
 	}
-	titles, err := src(ctx, time.Duration(st.Rules.RemindRed)*time.Hour)
+	titles, err := src(ctx, time.Duration(st.Rules.RemindRed)*time.Hour, st.Rules.RemindRepeat)
 	if err != nil || len(titles) == 0 {
 		return Message{}, false, err
 	}

@@ -13201,6 +13201,9 @@ type NotifyRules struct {
 	// RemindRed Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit.
 	RemindRed *int `json:"remind_red,omitempty"`
 
+	// RemindRepeat Backlog 86: de herinnering elke 24 uur opnieuw zolang de regel rood blijft
+	RemindRepeat *bool `json:"remind_repeat,omitempty"`
+
 	// Resolved Ook melden als een incident opgelost is
 	Resolved bool `json:"resolved"`
 
