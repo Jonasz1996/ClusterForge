@@ -89,6 +89,8 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	st, err := s.notify.Update(r.Context(), events.User(p.User.ID), &uid, notify.Rules{
 		Incidents: string(ru.Incidents), Resolved: ru.Resolved, Lab: ru.Lab, Failures: ru.Failures, Certificates: ru.Certificates,
 		QuietFrom: ru.QuietFrom, QuietTo: ru.QuietTo, Link: ru.Link,
+		// Zonder waarde (oudere webinterface) blijft "dienst plat" aan.
+		ServiceDown: ru.ServiceDown == nil || *ru.ServiceDown,
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -116,6 +118,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		Rules: gen.NotifyRules{
 			Incidents: gen.NotifyRulesIncidents(st.Rules.Incidents), Resolved: st.Rules.Resolved, Lab: st.Rules.Lab, Failures: st.Rules.Failures,
 			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link,
+			ServiceDown: &st.Rules.ServiceDown,
 		},
 	}
 	for _, c := range st.Channels {

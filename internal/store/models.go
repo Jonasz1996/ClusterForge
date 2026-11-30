@@ -1638,6 +1638,7 @@ type NotifySetting struct {
 	CertsSentOn pgtype.Date
 	UpdatedAt   time.Time
 	UpdatedBy   *uuid.UUID
+	DownSent    []string
 }
 
 type ObservedConnection struct {
@@ -1836,6 +1837,7 @@ type ProxmoxResource struct {
 	Template     bool
 	Data         []byte
 	SyncedAt     time.Time
+	StatusSince  time.Time
 }
 
 type ProxmoxTask struct {

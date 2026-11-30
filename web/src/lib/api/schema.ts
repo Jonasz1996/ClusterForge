@@ -557,6 +557,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/service-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan) */
+        get: operations["getServiceDown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -16690,6 +16707,8 @@ export interface components {
             failures: boolean;
             /** @description Elke ochtend om 9 uur: certificaten die binnen een week verlopen */
             certificates: boolean;
+            /** @description Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan. */
+            service_down?: boolean;
             quiet_from: number;
             /** @description Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. */
             quiet_to: number;
@@ -16728,6 +16747,28 @@ export interface components {
         };
         AuditArchiveInput: {
             keep_months: number;
+        };
+        ServiceDownItem: {
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "guest";
+            title: string;
+            detail: string;
+            href: string;
+            lab: boolean;
+            /** Format: date-time */
+            since?: string;
+            guest?: components["schemas"]["ServiceDownGuest"];
+        };
+        ServiceDownGuest: {
+            /** Format: uuid */
+            connection_id: string;
+            connection: string;
+            vmid: number;
+            /** @description qemu of lxc */
+            type: string;
+            name: string;
+            host: string;
         };
         NotifySettings: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];
@@ -18586,6 +18627,29 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getServiceDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ServiceDownItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listUsers: {

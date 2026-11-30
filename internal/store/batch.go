@@ -298,7 +298,8 @@ INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (connection_id, pve_id) DO UPDATE
 SET type = EXCLUDED.type, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, name = EXCLUDED.name,
-    status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at
+    status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at,
+    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END
 `
 
 type UpsertProxmoxResourceBatchResults struct {

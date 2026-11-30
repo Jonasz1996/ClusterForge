@@ -184,3 +184,55 @@ func TestSendNtfy(t *testing.T) {
 		t.Errorf("target: %s", Target("ntfy", "https://ntfy.sh/geheimtopic"))
 	}
 }
+
+// TestNotifyDown: wat plat ligt, geeft één kritieke melding, ook in de
+// stille uren; opnieuw kijken geeft niets; voorbij geeft "werkt weer";
+// lab alleen met de regel Lab.
+func TestNotifyDown(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hook{}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, srv.Client()
+	s.Now = func() time.Time { return time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC) }
+	down := []DownAlert{{Key: "cluster:1", Title: "Cluster Media ligt plat", Path: "/clusters"}, {Key: "cluster:2", Title: "Proef", Lab: true}}
+	s.Down = func(context.Context) ([]DownAlert, error) { return down, nil }
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rules := DefaultRules
+	rules.QuietFrom, rules.QuietTo = 22, 7
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", Name: "test", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := h.take()
+	if len(got) != 1 || !strings.Contains(got[0]["title"].(string), "Dienst plat: Cluster Media ligt plat") {
+		t.Fatalf("melding: %+v", got)
+	}
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("tweede keer: %+v", got)
+	}
+	// Voorbij, buiten de stille uren: "werkt weer".
+	s.Now = func() time.Time { return time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC) }
+	down = down[1:]
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 1 || got[0]["title"] != "Werkt weer" {
+		t.Fatalf("voorbij: %+v", got)
+	}
+}
