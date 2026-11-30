@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 70 | /health zegt of VictoriaMetrics antwoordt (degraded, blijft 200) | #300 |
 | 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | #301 |
 | 72 | clusterforge_node_up{node,cluster,lifecycle,status} | #302 |
-| 73 | Weekrapport telt wegzettingen en herinneringen | PR_NR |
+| 73 | Weekrapport telt wegzettingen en herinneringen | #303 |
