@@ -183,7 +183,7 @@ func (q *Queries) GetProxmoxConnection(ctx context.Context, id uuid.UUID) (Proxm
 }
 
 const getProxmoxGuest = `-- name: GetProxmoxGuest :one
-SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, status_since FROM proxmox_resources
+SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, status_since, lock_since FROM proxmox_resources
 WHERE connection_id = $1 AND vmid = $2 AND type IN ('qemu', 'lxc')
 `
 
@@ -207,6 +207,7 @@ func (q *Queries) GetProxmoxGuest(ctx context.Context, arg GetProxmoxGuestParams
 		&i.Data,
 		&i.SyncedAt,
 		&i.StatusSince,
+		&i.LockSince,
 	)
 	return i, err
 }
@@ -230,6 +231,63 @@ func (q *Queries) ListGuestVMIDs(ctx context.Context) ([]int32, error) {
 			return nil, err
 		}
 		items = append(items, vmid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHangingLocks = `-- name: ListHangingLocks :many
+SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node,
+       (r.data->>'lock')::text AS lock, r.lock_since::timestamptz AS lock_since
+FROM proxmox_resources r
+JOIN proxmox_connections c ON c.id = r.connection_id
+WHERE r.type IN ('qemu', 'lxc') AND r.lock_since IS NOT NULL
+  AND r.lock_since < CASE WHEN r.data->>'lock' = 'backup' THEN $1::timestamptz ELSE $2::timestamptz END
+ORDER BY r.lock_since, c.name, r.vmid
+`
+
+type ListHangingLocksParams struct {
+	BeforeBackup time.Time
+	BeforeOther  time.Time
+}
+
+type ListHangingLocksRow struct {
+	ConnectionID   uuid.UUID
+	ConnectionName string
+	Vmid           *int32
+	Type           string
+	Name           string
+	PveNode        string
+	Lock           string
+	LockSince      time.Time
+}
+
+// VM's en containers die al lang een slot hebben: een back-uplock sinds
+// before_backup, een ander slot sinds before_other.
+func (q *Queries) ListHangingLocks(ctx context.Context, arg ListHangingLocksParams) ([]ListHangingLocksRow, error) {
+	rows, err := q.db.Query(ctx, listHangingLocks, arg.BeforeBackup, arg.BeforeOther)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHangingLocksRow{}
+	for rows.Next() {
+		var i ListHangingLocksRow
+		if err := rows.Scan(
+			&i.ConnectionID,
+			&i.ConnectionName,
+			&i.Vmid,
+			&i.Type,
+			&i.Name,
+			&i.PveNode,
+			&i.Lock,
+			&i.LockSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -324,7 +382,7 @@ func (q *Queries) ListProxmoxConnections(ctx context.Context) ([]ProxmoxConnecti
 }
 
 const listProxmoxResources = `-- name: ListProxmoxResources :many
-SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, r.status_since, n.id AS node_id, n.hostname AS node_hostname
+SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, r.status_since, r.lock_since, n.id AS node_id, n.hostname AS node_hostname
 FROM proxmox_resources r
 LEFT JOIN nodes n ON n.proxmox_id = r.connection_id AND n.pve_vmid = r.vmid AND r.type IN ('qemu', 'lxc')
 WHERE r.connection_id = $1
@@ -358,6 +416,7 @@ func (q *Queries) ListProxmoxResources(ctx context.Context, connectionID uuid.UU
 			&i.ProxmoxResource.Data,
 			&i.ProxmoxResource.SyncedAt,
 			&i.ProxmoxResource.StatusSince,
+			&i.ProxmoxResource.LockSince,
 			&i.NodeID,
 			&i.NodeHostname,
 		); err != nil {

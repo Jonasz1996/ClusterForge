@@ -1847,6 +1847,7 @@ type ProxmoxResource struct {
 	Data         []byte
 	SyncedAt     time.Time
 	StatusSince  time.Time
+	LockSince    *time.Time
 }
 
 type ProxmoxTask struct {

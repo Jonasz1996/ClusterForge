@@ -294,12 +294,17 @@ func (b *UpsertProxmoxBackupBatchResults) Close() error {
 }
 
 const upsertProxmoxResource = `-- name: UpsertProxmoxResource :batchexec
-INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, lock_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN coalesce($9::jsonb->>'lock', '') = '' THEN NULL ELSE $10::timestamptz END)
 ON CONFLICT (connection_id, pve_id) DO UPDATE
 SET type = EXCLUDED.type, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, name = EXCLUDED.name,
     status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at,
-    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END
+    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END,
+    -- Hetzelfde slot houdt zijn begintijd; een ander slot begint opnieuw.
+    lock_since = CASE
+        WHEN coalesce(EXCLUDED.data->>'lock', '') = '' THEN NULL
+        WHEN coalesce(proxmox_resources.data->>'lock', '') = EXCLUDED.data->>'lock' AND proxmox_resources.lock_since IS NOT NULL THEN proxmox_resources.lock_since
+        ELSE EXCLUDED.synced_at END
 `
 
 type UpsertProxmoxResourceBatchResults struct {

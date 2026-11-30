@@ -118,7 +118,8 @@ export type PveAction =
   | "destroy"
   | "create_ct"
   | "template"
-  | "bootstrap";
+  | "bootstrap"
+  | "unlock";
 
 export type PveRun = {
   action: PveAction;
