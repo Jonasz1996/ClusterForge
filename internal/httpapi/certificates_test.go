@@ -42,6 +42,33 @@ func TestCertificates(t *testing.T) {
 		!it.LetsEncrypt || it.Cluster == nil || it.Cluster.Slug != "web" || it.Link != "/nodes/detail?id="+nodeID || ov.Counts["urgent"] != 1 {
 		t.Fatalf("item: %+v %v", it, ov.Counts)
 	}
+
+	// In "Wat moet ik doen": Let's Encrypt binnen een week niet (vernieuwt
+	// zichzelf), een eigen certificaat wel, een verlopen altijd.
+	attn := func() map[string]string {
+		var a struct {
+			Items []struct{ ID, Detail string } `json:"items"`
+		}
+		c.do("GET", "/api/v1/attention", nil, &a)
+		out := map[string]string{}
+		for _, i := range a.Items {
+			out[i.ID] = i.Detail
+		}
+		return out
+	}
+	if got := attn(); got["certs-urgent"] != "" || got["certs-expired"] != "" {
+		t.Fatalf("Let's Encrypt hoort niet in aandacht: %v", got)
+	}
+	past := time.Now().Add(-48 * time.Hour).UTC().Format(time.RFC3339)
+	facts = `{"certificates":[{"path":"/a.pem","subject":"eigen.example.be","dns_names":["eigen.example.be"],"issuer":"Eigen CA","not_after":"` + after + `"},` +
+		`{"path":"/b.pem","subject":"oud.example.be","dns_names":["oud.example.be"],"issuer":"R11","not_after":"` + past + `"}]}`
+	if _, err := e.pool.Exec(ctx, `UPDATE node_facts SET facts = $2 WHERE node_id = $1`, nodeID, facts); err != nil {
+		t.Fatal(err)
+	}
+	got := attn()
+	if got["certs-urgent"] != "eigen.example.be (web-01)" || got["certs-expired"] != "oud.example.be (web-01)" {
+		t.Fatalf("aandacht: %v", got)
+	}
 }
 
 // TestProbeCertificates: zonder gekoppelde NPM zegt de controle waarom ze
