@@ -694,7 +694,31 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met deze importsleutel; probeer het straks opnieuw")
 		return t, false
 	}
+	s.importNewIP(r.Context(), t, ip)
 	return t, true
+}
+
+// importNewIP zet ip bij de gekende adressen van de sleutel (hoogstens 20,
+// de oudste valt eraf). Is het nieuw, dan komt er één regel in het
+// logboek (backlog 118), zoals bij API-tokens.
+func (s *Server) importNewIP(ctx context.Context, t security.ImportToken, ip string) {
+	if ip == "" {
+		return
+	}
+	var known int
+	err := s.pool.QueryRow(ctx, `UPDATE security_import_tokens
+		SET known_ips = (array_append(known_ips, $2::text))[greatest(1, cardinality(known_ips) - 18):]
+		WHERE id = $1 AND NOT ($2::text = ANY(known_ips))
+		RETURNING cardinality(known_ips)`, t.ID, ip).Scan(&known)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		s.log.WarnContext(ctx, "importsleutel: adres bijhouden", "err", err)
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "import_token", SubjectID: t.ID.String(),
+		Action: "security.import_token_new_ip", Payload: map[string]any{"name": t.Name, "ip": ip, "first": known == 1}})
 }
 
 // importRuns geeft de laatste ingelezen rapporten (?limit=, standaard 20).

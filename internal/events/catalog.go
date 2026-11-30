@@ -85,6 +85,7 @@ var Known = map[string]Spec{
 	"attention.reminded":            {CategorySecurity, "Herinnering gestuurd: rode regel staat lang open"},
 	"security.import_token_rotated": {CategorySecurity, "Importsleutel (cfi_) vernieuwd"},
 	"security.import_token_updated": {CategorySecurity, "Importsleutel (cfi_) gewijzigd (naam of rem)"},
+	"security.import_token_new_ip":  {CategorySecurity, "Importsleutel (cfi_) gebruikt vanaf een nieuw adres"},
 	"security.import_token_revoked": {CategorySecurity, "Importsleutel (cfi_) ingetrokken"},
 	"user.created":                  {CategorySecurity, "Gebruiker aangemaakt"},
 	"user.reset":                    {CategorySecurity, "Account gereset via de CLI (tijdelijk wachtwoord, TOTP uit)"},
