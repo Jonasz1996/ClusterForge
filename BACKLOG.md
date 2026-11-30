@@ -112,4 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 71 | API-tokens die binnen 14 dagen verlopen in Wat moet ik doen | #301 |
 | 72 | clusterforge_node_up{node,cluster,lifecycle,status} | #302 |
 | 73 | Weekrapport telt wegzettingen en herinneringen | #303 |
-| 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | PR_NR |
+| 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | #304 |
