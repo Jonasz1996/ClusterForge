@@ -303,10 +303,17 @@ func TestTestCssthema(t *testing.T) {
 	status := http.StatusUnprocessableEntity
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case "/api/v1/services":
+			// Alleen ct_breed mag meer dan aanleveren.
+			if r.Header.Get("Authorization") != "Bearer ct_breed" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_, _ = io.WriteString(w, `[]`)
 		case "/api/v1/meta":
 			_, _ = io.WriteString(w, `{"name":"cssthema","version":"1.0.0"}`)
 		case "/api/v1/agent-snapshots":
-			if r.Header.Get("Authorization") != "Bearer ct_goed" {
+			if a := r.Header.Get("Authorization"); a != "Bearer ct_goed" && a != "Bearer ct_breed" {
 				w.WriteHeader(http.StatusUnauthorized)
 				return
 			}
@@ -317,8 +324,11 @@ func TestTestCssthema(t *testing.T) {
 	}))
 	defer srv.Close()
 	ctx := context.Background()
-	if got := testCssthema(ctx, srv.URL, "ct_goed"); !got.OK || got.Version != "1.0.0" {
+	if got := testCssthema(ctx, srv.URL, "ct_goed"); !got.OK || got.Version != "1.0.0" || got.Broad {
 		t.Fatalf("%+v", got)
+	}
+	if got := testCssthema(ctx, srv.URL, "ct_breed"); !got.OK || !got.Broad || !strings.Contains(got.Detail, "alleen scope snapshots:push") {
+		t.Fatalf("breed: %+v", got)
 	}
 	if got := testCssthema(ctx, srv.URL, "ct_fout"); got.OK || !strings.Contains(got.Detail, "ongeldig") {
 		t.Fatalf("%+v", got)

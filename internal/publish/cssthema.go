@@ -860,6 +860,26 @@ type CssthemaTest struct {
 	OK      bool   `json:"ok"`
 	Version string `json:"version,omitempty"`
 	Detail  string `json:"detail"`
+	// Broad: de key werkt, maar mag meer dan pagina's aanleveren.
+	Broad bool `json:"broad,omitempty"`
+}
+
+// keyReadsServices kijkt of de key meer mag dan aanleveren: een key met alleen
+// snapshots:push krijgt op GET /api/v1/services een 403.
+func keyReadsServices(ctx context.Context, c *http.Client, base, key string) bool {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/v1/services", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("User-Agent", "ClusterForge-cssthema/1")
+	res, err := c.Do(req)
+	if err != nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 1<<20))
+	_ = res.Body.Close()
+	return res.StatusCode == http.StatusOK
 }
 
 // TestCssthema probeert de koppeling zonder iets te veranderen: /api/v1/meta
@@ -930,6 +950,10 @@ func testCssthema(ctx context.Context, base, key string) CssthemaTest {
 	case http.StatusUnprocessableEntity, http.StatusOK:
 		out.OK = true
 		out.Detail = "cssthema " + meta.Version + " bereikbaar en de key mag pagina's aanleveren."
+		if keyReadsServices(ctx, c, base, key) {
+			out.Broad = true
+			out.Detail += " Maar de key mag ook meer (de diensten lezen): maak in cssthema een key met alleen scope snapshots:push en trek deze in, zodat een gelekte key niets anders kan."
+		}
 	case http.StatusUnauthorized:
 		out.Detail = "cssthema is bereikbaar, maar de key is ongeldig, ingetrokken of verlopen."
 	case http.StatusForbidden:
