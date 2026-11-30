@@ -339,6 +339,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return fmt.Sprintf("Inloggen met wachtwoord vanaf %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"]))
 		}
 		return fmt.Sprintf("Inloggen met wachtwoord voor %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"])) + vanaf(e)
+	case "auth.login_unblocked":
+		if str(p, "kind") == "ip" {
+			return "Blokkade van inloggen vanaf " + str(p, "key") + " met de hand opgeheven"
+		}
+		return "Blokkade van inloggen voor " + str(p, "key") + " met de hand opgeheven"
 	case "audit.throttled":
 		return fmt.Sprintf("%s keer '%s' niet apart vastgelegd: te veel binnen %s seconden",
 			num(p["omitted"]), events.Lookup(str(p, "action")).Label, num(p["seconds"]))

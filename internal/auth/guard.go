@@ -153,6 +153,12 @@ func (g *loginGuard) prune(now time.Time) {
 	}
 }
 
+func (g *loginGuard) clear(_ context.Context, key string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.entries, key)
+}
+
 func (g *loginGuard) active(_ context.Context, now time.Time) []Block {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -172,6 +178,27 @@ type guardBackend interface {
 	fail(ctx context.Context, now time.Time, username, ip string) []Block
 	success(ctx context.Context, username string)
 	active(ctx context.Context, now time.Time) []Block
+	// clear wist de teller en de blokkade van één sleutel (backlog 29).
+	clear(ctx context.Context, key string)
+}
+
+// Unblock heft een blokkade met de hand op (backlog 29): de teller en de
+// blokkade van die gebruikersnaam of dat adres zijn weg. Het komt in het
+// logboek met wie het deed.
+func (s *Service) Unblock(ctx context.Context, actor events.Actor, key string, byIP bool) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return errors.New("geen gebruikersnaam of adres")
+	}
+	k, kind := userKey(key), "user"
+	if byIP {
+		k, kind = ipKey(key), "ip"
+	}
+	s.guard.clear(ctx, k)
+	return s.ev.Write(ctx, nil, events.Event{
+		Actor: actor, SubjectType: "auth", SubjectID: "login", Action: "auth.login_unblocked",
+		Payload: map[string]any{"kind": kind, "key": key},
+	})
 }
 
 // LoginBlocks geeft de blokkades die nu lopen.

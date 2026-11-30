@@ -204,11 +204,13 @@ func (s *Server) loginBlockAttention(ctx context.Context) []gen.AttentionItem {
 		}
 	}
 	help := "Na te veel mislukte inlogpogingen blokkeert ClusterForge inloggen met wachtwoord een tijd, per gebruikersnaam (15 minuten) of per adres (een uur). " +
-		"Inloggen via Authentik blijft werken. Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
+		"Inloggen via Authentik blijft werken. Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec. " +
+		"Was het een vergissing, hef de blokkade dan op bij Instellingen → Login-blokkades."
 	return []gen.AttentionItem{{
-		Id: "login-blocked", Tone: gen.AttentionItemToneAmber, Count: len(blocks), Href: "/logboek",
-		Title:  plural(len(blocks), "blokkade", "blokkades") + " van inloggen na mislukte pogingen",
-		Detail: names(parts), Help: &help,
+		Id: "login-blocked", Tone: gen.AttentionItemToneAmber, Count: len(blocks), Href: "/instellingen#login-blokkades",
+		Actions: &[]gen.AttentionAction{{Kind: gen.Link, Label: "Opheffen…", Href: ptr("/instellingen#login-blokkades")}, {Kind: gen.Link, Label: "Logboek", Href: ptr("/logboek")}},
+		Title:   plural(len(blocks), "blokkade", "blokkades") + " van inloggen na mislukte pogingen",
+		Detail:  names(parts), Help: &help,
 	}}
 }
 

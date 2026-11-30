@@ -446,6 +446,8 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		api.With(s.requireSession).Get("/settings/syslog", s.getSyslog)
+		api.With(s.requireSession).Get("/auth/login-blocks", s.listLoginBlocks)
+		api.With(s.requireSession).Post("/auth/login-blocks/unblock", s.unblockLogin)
 		api.With(s.requireSession).Put("/settings/syslog", s.putSyslog)
 		api.With(s.requireSession).Post("/settings/syslog/test", s.testSyslog)
 		api.With(s.requireSession).Post("/security/import-tokens/{tokenId}/rotate", s.rotateImportToken)

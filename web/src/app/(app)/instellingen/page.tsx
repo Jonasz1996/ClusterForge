@@ -20,6 +20,7 @@ import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
 import { NotifyCard } from "@/components/settings/NotifyCard";
 import { SyslogCard } from "@/components/settings/SyslogCard";
+import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 
@@ -27,6 +28,7 @@ const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
   { id: "prod-2fa", label: "Prodacties" },
   { id: "authentik", label: "Inloggen via Authentik" },
+  { id: "login-blokkades", label: "Login-blokkades" },
   { id: "wachtwoord", label: "Wachtwoord" },
   { id: "sessies", label: "Sessies" },
   { id: "weergave", label: "Weergave" },
@@ -73,6 +75,13 @@ export default function SettingsPage() {
           <Tile wide>
             <div id="authentik" className="scroll-mt-20">
               <OidcSettingsCard />
+            </div>
+          </Tile>
+        )}
+        {isAdmin && (
+          <Tile>
+            <div id="login-blokkades" className="scroll-mt-20">
+              <LoginBlocksCard />
             </div>
           </Tile>
         )}

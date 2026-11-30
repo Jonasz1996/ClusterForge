@@ -85,4 +85,26 @@ func TestLoginBlocked(t *testing.T) {
 	} else if _, ok := auth.IsLoginBlocked(err); !ok {
 		t.Fatalf("blokkade verwacht: %v", err)
 	}
+
+	// Backlog 29: een beheerder heft de blokkade met de hand op; daarna
+	// komt jonas meteen binnen, en het staat in het logboek.
+	var lb struct {
+		Blocks []struct {
+			Key  string `json:"key"`
+			ByIP bool   `json:"by_ip"`
+		} `json:"blocks"`
+	}
+	if st := a.do("GET", "/api/v1/auth/login-blocks", nil, &lb); st != 200 || len(lb.Blocks) != 1 || lb.Blocks[0].Key != "jonas" {
+		t.Fatalf("blokkades: %d %+v", st, lb)
+	}
+	if st := a.do("POST", "/api/v1/auth/login-blocks/unblock", map[string]any{"key": "jonas"}, &lb); st != 200 || len(lb.Blocks) != 0 {
+		t.Fatalf("opheffen: %d %+v", st, lb)
+	}
+	if st, _, er := e.client().login("jonas", "een-lang-wachtwoord", ""); st != 200 {
+		t.Fatalf("na opheffen: %d %+v", st, er)
+	}
+	_ = e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'auth.login_unblocked' AND payload->>'key' = 'jonas'`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("logboek opheffen: %d", n)
+	}
 }

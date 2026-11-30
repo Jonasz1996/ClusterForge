@@ -78,6 +78,7 @@ var Known = map[string]Spec{
 	"auth.totp_setup_started":       {CategorySecurity, "Instellen van tweestapsverificatie gestart"},
 	"auth.rate_limited":             {CategorySecurity, "Loginlimiet bereikt"},
 	"auth.login_blocked":            {CategorySecurity, "Inloggen tijdelijk geblokkeerd na mislukte pogingen"},
+	"auth.login_unblocked":          {CategorySecurity, "Blokkade van inloggen opgeheven"},
 	"security.import_token_created": {CategorySecurity, "Importsleutel (cfi_) gemaakt"},
 	"attention.snoozed":             {CategorySecurity, "Regel van Wat moet ik doen weggezet"},
 	"attention.unsnoozed":           {CategorySecurity, "Weggezette regel teruggezet"},
