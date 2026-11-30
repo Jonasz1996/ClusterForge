@@ -82,6 +82,7 @@ var Known = map[string]Spec{
 	"security.import_token_created": {CategorySecurity, "Importsleutel (cfi_) gemaakt"},
 	"attention.snoozed":             {CategorySecurity, "Regel van Wat moet ik doen weggezet"},
 	"attention.unsnoozed":           {CategorySecurity, "Weggezette regel teruggezet"},
+	"attention.reminded":            {CategorySecurity, "Herinnering gestuurd: rode regel staat lang open"},
 	"security.import_token_rotated": {CategorySecurity, "Importsleutel (cfi_) vernieuwd"},
 	"security.import_token_revoked": {CategorySecurity, "Importsleutel (cfi_) ingetrokken"},
 	"user.created":                  {CategorySecurity, "Gebruiker aangemaakt"},
