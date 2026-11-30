@@ -69,3 +69,35 @@ func withLabel(l map[string]string, k, v string) map[string]string {
 	out[k] = v
 	return out
 }
+
+// promHAProxy schrijft wat de HAProxy-bewaking zag (backlog 151): per
+// server met een probleem een regel met zijn status, per backend die
+// helemaal plat ligt een regel, en hoeveel nodes gelezen werden. Alleen
+// problemen worden bewaard; een gezonde server staat er dus niet in.
+func (s *Server) promHAProxy(m *promWriter) {
+	if s.haproxy == nil {
+		return
+	}
+	n, at := s.haproxy.Watched()
+	m.help("clusterforge_haproxy_nodes", "gauge", "Nodes waarop HAProxy gelezen werd.")
+	m.line("clusterforge_haproxy_nodes", nil, float64(n))
+	if !at.IsZero() {
+		m.help("clusterforge_haproxy_checked_timestamp_seconds", "gauge", "Wanneer HAProxy laatst gelezen werd (unix).")
+		m.line("clusterforge_haproxy_checked_timestamp_seconds", nil, float64(at.Unix()))
+	}
+	probs := s.haproxy.Problems()
+	m.help("clusterforge_haproxy_server_problem", "gauge", "1 per HAProxy-server die niet UP is, met zijn status (DOWN, MAINT, ...) en de laatste check.")
+	for _, p := range probs {
+		m.line("clusterforge_haproxy_server_problem", map[string]string{"node": p.Hostname, "backend": p.Backend, "server": p.Server,
+			"status": p.Status, "check": p.Check}, 1)
+	}
+	m.help("clusterforge_haproxy_backend_down", "gauge", "1 per HAProxy-backend zonder enige server UP.")
+	seen := map[[2]string]bool{}
+	for _, p := range probs {
+		k := [2]string{p.Hostname, p.Backend}
+		if p.BackendDown && !seen[k] {
+			seen[k] = true
+			m.line("clusterforge_haproxy_backend_down", map[string]string{"node": p.Hostname, "backend": p.Backend}, 1)
+		}
+	}
+}

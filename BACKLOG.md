@@ -68,7 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 151 | Prometheus: HAProxy-backends per stand | bewaking | M | Wat moet ik doen kent ze al (haproxyAttention); per backend in /metrics maakt een alarm per database mogelijk. |
 | 152 | Prometheus: seconden sinds een agent zich meldde | bewaking | M | node_up zegt plat of niet; hoe lang al stil is nuttig voor een alarm met drempel. |
 | 153 | Wat moet ik doen: update-snapshot ouder dan 7 dagen | bewaking | M | Een vergeten snapshot houdt schijfruimte vast; nu valt hij nergens op. |
 | 154 | Weekrapport: update-snapshots die bleven staan | rapport | L | Zelfde reden, in het wekelijkse overzicht. |
@@ -232,4 +231,5 @@ OpenAPI-beschrijving.
 | 147 | Volgende routes openapi | #411 |
 | 148 | API-gids ronde 12 | #412 |
 | 149 | Prometheus open beveiligingsbevindingen | #414 |
-| 150 | Prometheus openstaande updates per node | PR_NR |
+| 150 | Prometheus openstaande updates per node | #415 |
+| 151 | Prometheus HAProxy-backends per stand | PR_NR |
