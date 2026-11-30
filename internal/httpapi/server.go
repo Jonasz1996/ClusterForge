@@ -504,6 +504,7 @@ func (s *Server) Handler() http.Handler {
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
+		api.With(s.requireSession).Get("/openapi.yaml", s.openAPISpec)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
