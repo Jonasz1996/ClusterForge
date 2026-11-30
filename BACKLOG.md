@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 47 | Weekrapport vergelijkt met de week ervoor | #275 |
 | 48 | Zoeken en groeperen in Wat moet ik doen | #276 |
 | 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
-| 50 | Herinnering bij rode regel na X uur | PR_NR |
+| 50 | Herinnering bij rode regel na X uur | #278 |
