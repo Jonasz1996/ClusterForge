@@ -54,6 +54,8 @@ const (
 	cssthemaRetry = 30 * time.Minute
 	// cssthemaAlarm: zo lang mag een pagina falen voor er een melding komt.
 	cssthemaAlarm = 24 * time.Hour
+	// cssthemaSlowRound: duurt een ronde langer, dan komt er een melding.
+	cssthemaSlowRound = 10 * time.Minute
 	// cssthemaStart is de naam van de startpagina in cssthema.
 	cssthemaStart = "start"
 )
@@ -1288,10 +1290,26 @@ func (s *Service) cssthemaNotices(ctx context.Context) []Notice {
 		return nil
 	}
 	out := cssthemaNoticesFor(pages, s.Now())
+	if n, ok := slowRoundNotice(s.cssthemaLastRound(ctx), s.Now()); ok {
+		out = append(out, n)
+	}
 	if st.KeyBroad {
 		out = append(out, broadKeyNotice(st.KeyHint))
 	}
 	return out
+}
+
+// slowRoundNotice: de laatste ronde (van het voorbije etmaal) duurde langer dan
+// cssthemaSlowRound. Meestal een trage of hangende app, of te veel extra paden.
+func slowRoundNotice(r *CssthemaRound, now time.Time) (Notice, bool) {
+	if r == nil || time.Duration(r.Ms)*time.Millisecond <= cssthemaSlowRound || now.Sub(r.At) > cssthemaAlarm {
+		return Notice{}, false
+	}
+	return Notice{ID: "publish-cssthema-slow",
+		Title: fmt.Sprintf("De laatste ronde naar cssthema duurde %d minuten", r.Ms/60000),
+		Detail: "een app antwoordt traag of er staan veel extra paden; kijk in de paginatabel welke pagina's lang duren " +
+			"en zet hosts die je niet thematiseert uit",
+		Href: "/publicatie?cssthema=1", Count: 1}, true
 }
 
 // broadKeyNotice: de bewaarde key mag meer dan aanleveren; lekt hij uit

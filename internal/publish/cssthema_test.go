@@ -383,6 +383,30 @@ func TestBroadKeyNotice(t *testing.T) {
 	}
 }
 
+func TestSlowRoundNotice(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name string
+		r    *CssthemaRound
+		want bool
+	}{
+		{"geen ronde", nil, false},
+		{"snel", &CssthemaRound{At: now.Add(-time.Hour), Ms: 90_000}, false},
+		{"precies tien minuten", &CssthemaRound{At: now.Add(-time.Hour), Ms: 600_000}, false},
+		{"traag", &CssthemaRound{At: now.Add(-time.Hour), Ms: 754_000}, true},
+		{"traag maar oud", &CssthemaRound{At: now.Add(-25 * time.Hour), Ms: 754_000}, false},
+	}
+	for _, c := range cases {
+		n, ok := slowRoundNotice(c.r, now)
+		if ok != c.want {
+			t.Errorf("%s: ok=%v, wil %v", c.name, ok, c.want)
+		}
+		if ok && (n.ID != "publish-cssthema-slow" || !strings.Contains(n.Title, "12 minuten") || n.Red) {
+			t.Errorf("%s: %+v", c.name, n)
+		}
+	}
+}
+
 func TestTestCssthema(t *testing.T) {
 	status := http.StatusUnprocessableEntity
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
