@@ -63,4 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 32 | Authentik-outpost die zich niet meldt ook als kritieke melding (Dienst plat), met Werkt weer | #259 |
 | 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |
 | 34 | CPU per Proxmox-host: piekbelasting per dag en vCPU's tegenover cores | #261 |
-| 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | PR_NR |
+| 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | #262 |
