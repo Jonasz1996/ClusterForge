@@ -115,11 +115,11 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	}
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls++
 		if r.URL.Path != "/api/v1/agent-snapshots" {
 			http.NotFound(w, r)
 			return
 		}
+		calls++
 		got.auth = r.Header.Get("Authorization")
 		got.host, got.app, got.path = r.FormValue("hostname"), r.FormValue("app"), r.FormValue("path")
 		if f, _, err := r.FormFile("file"); err == nil {
@@ -133,8 +133,28 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.URL != srv.URL || !st.HasKey || st.KeyHint != "ct_12345678" || len(st.Skip) != 1 || st.Skip[0] != "vault" {
+	if st.URL != srv.URL || !st.HasKey || st.KeyHint != "ct_12345678" || len(st.Skip) != 1 || st.Skip[0] != "vault" || st.KeyBroad {
 		t.Fatalf("%+v", st)
+	}
+	// Een key die ook de diensten mag lezen: melding in Aandacht nodig.
+	pushOnly := srv.Config.Handler
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/services" {
+			_, _ = io.WriteString(w, "[]")
+			return
+		}
+		pushOnly.ServeHTTP(w, r)
+	})
+	broadKey := "ct_breed000_" + strings.Repeat("y", 40)
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, APIKey: broadKey, Skip: []string{"vault"}}); err != nil || !st.KeyBroad {
+		t.Fatalf("breed: %+v %v", st, err)
+	}
+	if ns := s.cssthemaNotices(ctx); len(ns) != 1 || ns[0].ID != "publish-cssthema-broad-key" {
+		t.Fatalf("melding: %+v", ns)
+	}
+	srv.Config.Handler = pushOnly
+	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, APIKey: "ct_12345678_" + strings.Repeat("x", 40), Skip: []string{"vault"}}); err != nil || st.KeyBroad {
+		t.Fatalf("smal: %+v %v", st, err)
 	}
 	// Een host uitzetten; zonder SkipHosts blijft de bewaarde lijst.
 	if st, err = s.SaveCssthema(ctx, events.System(), CssthemaInput{Enabled: true, URL: srv.URL, SkipHosts: []int{7, 7, 8}}); err != nil ||
@@ -314,6 +334,13 @@ func TestCssthemaExtraPaths(t *testing.T) {
 	}
 	if p := cssPages([]string{"/login"}); len(p) != 2 || p[0][0] != "start" || p[1] != [2]string{"login", "/login"} {
 		t.Errorf("%v", p)
+	}
+}
+
+func TestBroadKeyNotice(t *testing.T) {
+	n := broadKeyNotice("ct_12345678")
+	if n.Red || !strings.Contains(n.Detail, "ct_12345678") || n.Href != "/publicatie?cssthema=1" {
+		t.Fatalf("%+v", n)
 	}
 }
 

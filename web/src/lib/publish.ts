@@ -781,6 +781,8 @@ export type CssthemaSettings = {
   has_key: boolean;
   // ct_<prefix> van de bewaarde key, zoals cssthema hem toont.
   key_hint?: string;
+  // Bij het bewaren bleek de key meer te mogen dan pagina's aanleveren.
+  key_broad?: boolean;
   skip: string[];
   // Paden naast de startpagina, zoals /login.
   extra_paths: string[];

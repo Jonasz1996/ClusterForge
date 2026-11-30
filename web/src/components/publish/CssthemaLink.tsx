@@ -196,6 +196,12 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               onChange={(e) => setStarts(e.target.value)}
             />
           </Field>
+          {st.key_broad && (
+            <Alert kind="info">
+              De bewaarde key mag meer dan pagina&apos;s aanleveren. Maak in cssthema een key met
+              alleen scope snapshots:push, plak die hier en trek de oude in.
+            </Alert>
+          )}
           {save.isError && <Alert>{(save.error as Error).message}</Alert>}
           {save.isSuccess && !dirty && <Alert kind="success">Bewaard.</Alert>}
           <div className="flex flex-wrap justify-end gap-2">
