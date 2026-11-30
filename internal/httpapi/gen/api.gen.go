@@ -13035,6 +13035,9 @@ type NotifyRules struct {
 	// QuietTo Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is.
 	QuietTo int `json:"quiet_to"`
 
+	// RemindRed Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit.
+	RemindRed *int `json:"remind_red,omitempty"`
+
 	// Resolved Ook melden als een incident opgelost is
 	Resolved bool `json:"resolved"`
 

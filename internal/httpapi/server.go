@@ -397,6 +397,8 @@ func New(d Deps) *Server {
 		d.Notify.SetDaily(s.dailyDigest)
 		// Backlog 26: de weekmelding leest het weekrapport.
 		d.Notify.SetWeekly(s.weeklyDigest)
+		// Backlog 50: herinnering als iets rood blijft.
+		d.Notify.SetRemind(s.attentionRemind)
 	}
 	return s
 }

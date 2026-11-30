@@ -86,11 +86,20 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
   // Backlog 37: dag- of weekoverzicht meteen sturen, na bevestiging.
   const now = useMutation({
     mutationFn: (kind: "daily" | "weekly") =>
-      call<{ results: Record<string, string> }>("POST", "/notify/send-now", { kind }).then((d) => d.results),
+      call<{ results: Record<string, string> }>("POST", "/notify/send-now", {
+        kind,
+      }).then((d) => d.results),
   });
   const sendNow = async (kind: "daily" | "weekly") => {
-    const what = kind === "daily" ? "het dagoverzicht" : "de weekmelding (vorige week)";
-    if (await askConfirm(`Nu ${what} sturen naar elk kanaal? Het geplande overzicht komt daarnaast gewoon.`, { confirmLabel: "Sturen" })) now.mutate(kind);
+    const what =
+      kind === "daily" ? "het dagoverzicht" : "de weekmelding (vorige week)";
+    if (
+      await askConfirm(
+        `Nu ${what} sturen naar elk kanaal? Het geplande overzicht komt daarnaast gewoon.`,
+        { confirmLabel: "Sturen" },
+      )
+    )
+      now.mutate(kind);
   };
   const [rows, setRows] = useState<Row[]>(rowsOf(n));
   const [r, setR] = useState<NotifyRules>({
@@ -116,7 +125,14 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       })),
     });
   const check = (
-    k: "resolved" | "lab" | "failures" | "certificates" | "service_down" | "daily" | "weekly",
+    k:
+      | "resolved"
+      | "lab"
+      | "failures"
+      | "certificates"
+      | "service_down"
+      | "daily"
+      | "weekly",
     label: string,
     hint: string,
   ) => (
@@ -214,7 +230,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   className="w-full sm:w-44"
                   value={x.min_level}
                   disabled={!isAdmin}
-                  onChange={(e) => upd(i, { min_level: e.target.value as Row["min_level"] })}
+                  onChange={(e) =>
+                    upd(i, { min_level: e.target.value as Row["min_level"] })
+                  }
                 >
                   <option value="all">Alles</option>
                   <option value="warning">Vanaf waarschuwing</option>
@@ -239,7 +257,13 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
               onClick={() =>
                 setRows([
                   ...rows,
-                  { kind: "ntfy", name: "", url: "", token: "", min_level: "all" },
+                  {
+                    kind: "ntfy",
+                    name: "",
+                    url: "",
+                    token: "",
+                    min_level: "all",
+                  },
                 ])
               }
             >
@@ -318,12 +342,33 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           "Weekrapport op maandag om 8 uur",
           "Uptime, updates, back-ups en schijven van de voorbije week in het kort (en wat vol loopt of nieuw is in de beveiliging), met de link naar het afdrukbare rapport (vul hieronder het adres van ClusterForge in). Gaat niet naar kanalen met Alleen kritiek.",
         )}
+        <Field label="Herinnering als iets rood blijft" htmlFor="nt-remind">
+          <Select
+            id="nt-remind"
+            value={String(r.remind_red ?? 0)}
+            disabled={!isAdmin}
+            onChange={(e) => setR({ ...r, remind_red: Number(e.target.value) })}
+          >
+            <option value="0">Geen</option>
+            <option value="2">Na 2 uur</option>
+            <option value="4">Na 4 uur</option>
+            <option value="8">Na 8 uur</option>
+            <option value="24">Na een dag</option>
+          </Select>
+          <span className="mt-1 block text-xs text-slate-500">
+            Staat een rode regel van Wat moet ik doen zo lang onafgebroken open,
+            dan komt er één herinnering (waarschuwing). Wat je wegzet, telt
+            niet.
+          </span>
+        </Field>
         <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
           <Select
             id="nt-zbx"
             value={String(r.zabbix_from ?? 0)}
             disabled={!isAdmin}
-            onChange={(e) => setR({ ...r, zabbix_from: Number(e.target.value) })}
+            onChange={(e) =>
+              setR({ ...r, zabbix_from: Number(e.target.value) })
+            }
           >
             <option value="0">Geen</option>
             <option value="5">Alleen ramp</option>
@@ -331,7 +376,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
             <option value="3">Vanaf gemiddeld</option>
           </Select>
           <span className="mt-1 block text-xs text-slate-500">
-            Eén melding per probleem op een ClusterForge-node, en met &quot;Ook als … opgelost&quot; een als het opgelost is. Labclusters alleen met de keuze hierboven.
+            Eén melding per probleem op een ClusterForge-node, en met &quot;Ook
+            als … opgelost&quot; een als het opgelost is. Labclusters alleen met
+            de keuze hierboven.
           </span>
         </Field>
         <label className="flex items-start gap-2">
@@ -429,7 +476,15 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       )}
       {now.isError && <Alert>{errText(now.error)}</Alert>}
       {now.data && (
-        <Alert kind={Object.values(now.data).every((v) => !v || v === "slaat dit niveau over") ? "success" : "error"}>
+        <Alert
+          kind={
+            Object.values(now.data).every(
+              (v) => !v || v === "slaat dit niveau over",
+            )
+              ? "success"
+              : "error"
+          }
+        >
           {Object.entries(now.data).map(([name, e]) => (
             <span key={name} className="block">
               {name}: {e || "aangekomen"}
@@ -449,10 +504,18 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           >
             Testmelding sturen
           </Button>
-          <Button variant="secondary" disabled={now.isPending || n.channels.length === 0} onClick={() => void sendNow("daily")}>
+          <Button
+            variant="secondary"
+            disabled={now.isPending || n.channels.length === 0}
+            onClick={() => void sendNow("daily")}
+          >
             Dagoverzicht nu sturen…
           </Button>
-          <Button variant="secondary" disabled={now.isPending || n.channels.length === 0} onClick={() => void sendNow("weekly")}>
+          <Button
+            variant="secondary"
+            disabled={now.isPending || n.channels.length === 0}
+            onClick={() => void sendNow("weekly")}
+          >
             Weekmelding nu sturen…
           </Button>
         </div>

@@ -95,6 +95,7 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		// Zonder waarde (oudere webinterface) blijft "dienst plat" aan.
 		ServiceDown: ru.ServiceDown == nil || *ru.ServiceDown,
 		ZabbixFrom:  zabbixFrom(ru.ZabbixFrom),
+		RemindRed:   zabbixFrom(ru.RemindRed),
 		Daily:       ru.Daily != nil && *ru.Daily,
 		Weekly:      ru.Weekly != nil && *ru.Weekly,
 	}, chans, extra)
@@ -151,6 +152,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link,
 			ServiceDown: &st.Rules.ServiceDown,
 			ZabbixFrom:  &st.Rules.ZabbixFrom,
+			RemindRed:   &st.Rules.RemindRed,
 			Daily:       &st.Rules.Daily,
 			Weekly:      &st.Rules.Weekly,
 		},
@@ -171,6 +173,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 }
 
 // zabbixFrom: zonder waarde (oudere webinterface) blijft het uit.
+// zabbixFrom leest een optioneel getal; zonder waarde 0 (uit).
 func zabbixFrom(v *int) int {
 	if v == nil {
 		return 0
