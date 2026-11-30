@@ -467,6 +467,15 @@ type AssistantSetting struct {
 	AutoAnalyze      bool
 }
 
+type AutoBrake struct {
+	Kind       string
+	TargetID   uuid.UUID
+	TargetName string
+	Reason     string
+	JobID      *uuid.UUID
+	StoppedAt  time.Time
+}
+
 type BackupPolicy struct {
 	ClusterID     uuid.UUID
 	MaxAgeHours   int32

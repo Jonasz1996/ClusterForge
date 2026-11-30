@@ -200,6 +200,8 @@ var Known = map[string]Spec{
 	"firewall.mode_changed":          {CategorySecurity, "Firewallbeheer van node gewijzigd"},
 	"firewall.applied":               {CategorySecurity, "Firewallregels toegepast op node"},
 	"firewall.apply_failed":          {CategorySecurity, "Firewallregels toepassen mislukt"},
+	"auto.stopped":                   {CategoryJobs, "Automatische actie gestopt na herhaalde pogingen"},
+	"auto.resumed":                   {CategoryJobs, "Automatische actie weer aangezet"},
 	"firewall.rolled_back":           {CategorySecurity, "Firewallregels teruggedraaid"},
 	"firewall.disabled":              {CategorySecurity, "ufw uitgeschakeld op node"},
 	"firewall.rule_added":            {CategorySecurity, "Eigen firewallregel toegevoegd"},

@@ -327,6 +327,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Gebruiker %s aangemaakt als %s", name, or(roles[str(p, "role")], str(p, "role")))
 	case "audit.exported":
 		return fmt.Sprintf("Logboek geëxporteerd (%s regels)", num(p["count"]))
+	case "auto.stopped":
+		return fmt.Sprintf("%s op %s automatisch gestopt: %s", str(p, "label"), str(p, "name"), str(p, "reason"))
+	case "auto.resumed":
+		return fmt.Sprintf("%s op %s weer automatisch", str(p, "label"), str(p, "name"))
 	case "audit.archived":
 		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
 	case "audit.archive_changed":

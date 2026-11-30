@@ -35,6 +35,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/aiverslag"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
@@ -259,7 +260,9 @@ func serve() error {
 	upd := updates.NewService(pool, ev, runner, bus)
 	cmds := commands.NewService(pool, ev, runner, bus, upd)
 	// Fase 14: CrowdSec op de nodes, via agentprotocol 28 en runs.
+	brake := autobrake.New(pool, ev)
 	csec := crowdsec.NewService(pool, ev, runner, bus, log)
+	csec.Brake = brake
 	csec.Box = box
 	// Fase 41: schijfbewaking en veilig opruimen, via scripttaken.
 	dsk := diskwatch.NewService(pool, ev, runner, bus, log)
@@ -279,6 +282,7 @@ func serve() error {
 	lgs := logs.NewService(pool, ev, bus, log)
 	// Fase 16: ufw op de nodes, via agentprotocol 30.
 	fw := firewall.NewService(pool, ev, runner, bus, log)
+	fw.Brake = brake
 	// Fase 25: het beveiligingsoverzicht (SOC) over CrowdSec, de firewall
 	// en de logins heen; elk kwartier een momentopname voor de trend.
 	socs := soc.NewService(pool, log)

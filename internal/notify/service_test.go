@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -234,5 +236,19 @@ func TestNotifyDown(t *testing.T) {
 	}
 	if got := h.take(); len(got) != 1 || got[0]["title"] != "Werkt weer" {
 		t.Fatalf("voorbij: %+v", got)
+	}
+}
+
+// TestAutoStoppedMessage: een gestopte automatische actie geeft één
+// duidelijke melding (testronde 30/11, punt 2).
+func TestAutoStoppedMessage(t *testing.T) {
+	s := &Service{}
+	m, ok := s.message(context.Background(), Rules{Failures: true, Link: "https://cf"}, audit.Entry{Action: "auto.stopped",
+		Payload: map[string]any{"label": "Firewall toepassen", "name": "pikaosz4", "reason": "3 keer op rij mislukt"}}, nil)
+	if !ok || m.Title != "Automatisch gestopt: Firewall toepassen op pikaosz4" || !strings.HasPrefix(m.Body, "3 keer op rij mislukt.") || m.Link != "https://cf/" {
+		t.Fatalf("%v %+v", ok, m)
+	}
+	if !slices.Contains(FailureActions, "auto.stopped") {
+		t.Fatal("auto.stopped ontbreekt in FailureActions")
 	}
 }
