@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 2 | Wekelijks rapport: uptime, updates, back-ups en schijven van de voorbije week op één afdrukbare pagina (naast "Deze week" uit #175 en de maandrapporten) | feature | H | Idee van Jonas (30/11). |
 | 3 | Update-venster voor CT's: in een venster automatisch bijwerken met een Proxmox-snapshot vooraf en terugdraaien als de controle na de update faalt; snapshots worden nooit vanzelf verwijderd, opruimen gaat via een knop | feature | H | Idee van Jonas (30/11); het bestaande venster werkt alleen per cluster en zonder snapshot. |
 | 4 | Capaciteitsplanning: trend per node en per schijf/opslag, waarschuwen wanneer die binnen X weken vol zit (X instelbaar) | feature | H | Idee van Jonas (30/11). |
 | 5 | Zabbix: probleemdetail met geschiedenis (bevestigingen, berichten, wie en wanneer) en wat ClusterForge vlak ervoor veranderde | feature | H | Gap 2 uit de Zabbix-gap-analyse: een helpdesker ziet niet wat een collega al deed. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | # | Punt | PR |
 |---|---|---|
 | 1 | Draaiboek: herstelknoppen met bevestiging | #216 |
+| 2 | Wekelijks rapport: uptime, updates, back-ups en schijven | #217 |

@@ -95,6 +95,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/rapporten", label: "Rapporten" },
           {
+            href: "/rapporten/week",
+            label: "Weekrapport",
+            keywords: "week wekelijks uptime beschikbaarheid updates back-ups schijven",
+          },
+          {
             href: "/risico",
             label: "Risico",
             keywords: "spof single point of failure",

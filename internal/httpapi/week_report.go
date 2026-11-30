@@ -1,0 +1,427 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/pvehost"
+)
+
+// Wekelijks rapport (backlog 2, idee van Jonas): uptime, updates, back-ups
+// en schijven van één week (maandag tot maandag) op één afdrukbare pagina.
+// "Deze week" op de startpagina is een werklijst van wat openstaat; dit
+// rapport zegt in cijfers hoe de week verliep. Alleen lezen.
+
+type weekUptime struct {
+	ClusterID uuid.UUID `json:"cluster_id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	Env       string    `json:"env"`
+	// Percent is de tijd dat het cluster niet plat lag, in procent.
+	Percent         float64 `json:"percent"`
+	DownSeconds     int64   `json:"down_seconds"`
+	DegradedSeconds int64   `json:"degraded_seconds"`
+	Outages         int     `json:"outages"`
+	Status          string  `json:"status"`
+}
+
+type weekUpdatesOut struct {
+	Succeeded int        `json:"succeeded"`
+	Failed    []weekLine `json:"failed"`
+	// Nu nog klaar om te installeren.
+	PendingNodes    int      `json:"pending_nodes"`
+	PendingTotal    int      `json:"pending_total"`
+	PendingSecurity int      `json:"pending_security"`
+	Reboot          []string `json:"reboot"`
+}
+
+type weekBackupsOut struct {
+	// Made is het aantal back-ups in Proxmox met een tijd in de week.
+	Made      int   `json:"made"`
+	MadeBytes int64 `json:"made_bytes"`
+	// Controles en herstelrepetities in de week.
+	VerifyPass    int        `json:"verify_pass"`
+	VerifyWarning int        `json:"verify_warning"`
+	VerifyFailed  int        `json:"verify_failed"`
+	Fresh         int        `json:"fresh"`
+	Problems      []weekLine `json:"problems"`
+}
+
+type weekDisk struct {
+	Kind    string  `json:"kind"` // node, storage, ssd
+	Name    string  `json:"name"`
+	Where   string  `json:"where,omitempty"`
+	Percent float64 `json:"percent"`
+	Detail  string  `json:"detail,omitempty"`
+	Href    string  `json:"href,omitempty"`
+}
+
+type weekReportOut struct {
+	From        time.Time      `json:"from"`
+	To          time.Time      `json:"to"`
+	Complete    bool           `json:"complete"`
+	GeneratedAt time.Time      `json:"generated_at"`
+	Uptime      []weekUptime   `json:"uptime"`
+	Updates     weekUpdatesOut `json:"updates"`
+	Backups     weekBackupsOut `json:"backups"`
+	Disks       []weekDisk     `json:"disks"`
+	// Weeks zijn de maandagen van de laatste 12 weken, nieuwste eerst.
+	Weeks []string `json:"weeks"`
+}
+
+// weekDiskShow is vanaf welke bezetting een schijf in het rapport komt.
+const weekDiskShow = 0.75
+
+// weekBounds geeft de week (maandag 0:00 tot maandag 0:00, lokale tijd)
+// waarin day valt. Leeg: de vorige volledige week.
+func weekBounds(day string, now time.Time, loc *time.Location) (time.Time, time.Time, error) {
+	t := now.In(loc).AddDate(0, 0, -7)
+	if day != "" {
+		var err error
+		if t, err = time.ParseInLocation("2006-01-02", day, loc); err != nil {
+			return time.Time{}, time.Time{}, err
+		}
+	}
+	off := (int(t.Weekday()) + 6) % 7 // maandag = 0
+	from := time.Date(t.Year(), t.Month(), t.Day()-off, 0, 0, 0, 0, loc)
+	return from, from.AddDate(0, 0, 7), nil
+}
+
+// statusChange is een cluster.status_changed uit het logboek.
+type statusChange struct {
+	At       time.Time
+	From, To string
+}
+
+// clusterUptime telt hoe lang een cluster plat en verminderd was tussen
+// from en to. start is de status bij from; changes staan op tijd.
+func clusterUptime(from, to time.Time, start string, changes []statusChange) (down, degraded time.Duration, outages int) {
+	cur, at := start, from
+	if cur == "down" {
+		outages++
+	}
+	flush := func(until time.Time) {
+		if !until.After(at) {
+			return
+		}
+		switch cur {
+		case "down":
+			down += until.Sub(at)
+		case "degraded", "split_brain":
+			degraded += until.Sub(at)
+		}
+		at = until
+	}
+	for _, c := range changes {
+		if c.At.Before(from) || !c.At.Before(to) {
+			continue
+		}
+		flush(c.At)
+		if c.To == "down" && cur != "down" {
+			outages++
+		}
+		cur = c.To
+	}
+	flush(to)
+	return down, degraded, outages
+}
+
+func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
+	from, to, err := weekBounds(r.URL.Query().Get("week"), time.Now(), time.Local)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", "week is een datum als 2026-11-23")
+		return
+	}
+	rep, err := s.weekReport(r.Context(), from, to, time.Now())
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, rep)
+}
+
+func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekReportOut, error) {
+	end := to
+	if now.Before(end) {
+		end = now
+	}
+	out := weekReportOut{From: from, To: to, Complete: !now.Before(to), GeneratedAt: now,
+		Uptime: []weekUptime{}, Disks: []weekDisk{}, Weeks: []string{}}
+	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
+	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
+	for i := 0; i < 12; i++ {
+		out.Weeks = append(out.Weeks, cur.AddDate(0, 0, -7*i).Format("2006-01-02"))
+	}
+	if !end.After(from) {
+		return out, nil
+	}
+	if err := s.weekReportUptime(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportUpdates(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportBackups(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportDisks(ctx, &out); err != nil {
+		return out, err
+	}
+	return out, nil
+}
+
+func (s *Server) weekReportUptime(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.slug, c.environment::text, c.status,
+		(SELECT e.payload->>'to' FROM events e WHERE e.action = 'cluster.status_changed' AND e.cluster_id = c.id AND e.ts < $1 ORDER BY e.ts DESC LIMIT 1)
+		FROM clusters c WHERE c.created_at < $2 ORDER BY c.name`, from, end)
+	if err != nil {
+		return err
+	}
+	type cl struct {
+		weekUptime
+		before *string
+	}
+	var cls []cl
+	for rows.Next() {
+		var c cl
+		if err := rows.Scan(&c.ClusterID, &c.Name, &c.Slug, &c.Env, &c.Status, &c.before); err != nil {
+			rows.Close()
+			return err
+		}
+		cls = append(cls, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	ev, err := s.pool.Query(ctx, `SELECT cluster_id, ts, coalesce(payload->>'from', ''), coalesce(payload->>'to', '')
+		FROM events WHERE action = 'cluster.status_changed' AND cluster_id IS NOT NULL AND ts >= $1 AND ts < $2 ORDER BY ts`, from, end)
+	if err != nil {
+		return err
+	}
+	changes := map[uuid.UUID][]statusChange{}
+	for ev.Next() {
+		var id uuid.UUID
+		var c statusChange
+		if err := ev.Scan(&id, &c.At, &c.From, &c.To); err != nil {
+			ev.Close()
+			return err
+		}
+		changes[id] = append(changes[id], c)
+	}
+	ev.Close()
+	if err := ev.Err(); err != nil {
+		return err
+	}
+	span := end.Sub(from)
+	for _, c := range cls {
+		ch := changes[c.ClusterID]
+		// De status bij het begin: de laatste wissel ervoor, anders waar de
+		// eerste wissel in de week van vertrok, anders de status van nu.
+		start := c.Status
+		switch {
+		case c.before != nil:
+			start = *c.before
+		case len(ch) > 0:
+			start = ch[0].From
+		}
+		down, degraded, n := clusterUptime(from, end, start, ch)
+		u := c.weekUptime
+		u.DownSeconds, u.DegradedSeconds, u.Outages = int64(down.Seconds()), int64(degraded.Seconds()), n
+		u.Percent = 100 * (1 - down.Seconds()/span.Seconds())
+		out.Uptime = append(out.Uptime, u)
+	}
+	// Het slechtste eerst, dan op naam.
+	slices.SortStableFunc(out.Uptime, func(a, b weekUptime) int {
+		switch {
+		case a.Percent < b.Percent:
+			return -1
+		case a.Percent > b.Percent:
+			return 1
+		}
+		return int(b.DegradedSeconds - a.DegradedSeconds)
+	})
+	return nil
+}
+
+func (s *Server) weekReportUpdates(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	jobs, err := s.weekJobs(ctx, from, weekUpdateKinds, false)
+	if err != nil {
+		return err
+	}
+	for _, j := range jobs {
+		if !j.At.Before(end) {
+			continue
+		}
+		if j.Status == "failed" {
+			at := j.At
+			out.Updates.Failed = append(out.Updates.Failed, weekLine{Tone: "red", Title: j.Title,
+				Detail: strings.Trim(j.where()+" · "+firstLine(j.Error), " ·"), Href: j.href(), At: &at})
+			continue
+		}
+		out.Updates.Succeeded++
+	}
+	if s.updates == nil {
+		return nil
+	}
+	nodes, err := s.updates.Overview(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range nodes {
+		if u := n.Upgrades; u != nil && u.Total > 0 {
+			out.Updates.PendingNodes++
+			out.Updates.PendingTotal += u.Total
+			out.Updates.PendingSecurity += u.Security
+		}
+		if n.RebootRequired {
+			out.Updates.Reboot = append(out.Updates.Reboot, n.Hostname)
+		}
+	}
+	slices.Sort(out.Updates.Reboot)
+	return nil
+}
+
+func (s *Server) weekReportBackups(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	if err := s.pool.QueryRow(ctx, `SELECT count(*), coalesce(sum(size_bytes), 0)::bigint FROM proxmox_backups WHERE ctime >= $1 AND ctime < $2`,
+		from, end).Scan(&out.Backups.Made, &out.Backups.MadeBytes); err != nil {
+		return err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(r.result, ''), r.summary, coalesce(nullif(r.hostname, ''), c.name, ''), r.kind, coalesce(r.finished_at, r.created_at)
+		FROM test_runs r LEFT JOIN clusters c ON c.id = r.cluster_id
+		WHERE r.kind IN ('backup.verify', 'dr.rehearsal') AND r.result IS NOT NULL AND r.result NOT IN ('canceled', 'skipped')
+		AND coalesce(r.finished_at, r.created_at) >= $1 AND coalesce(r.finished_at, r.created_at) < $2
+		ORDER BY coalesce(r.finished_at, r.created_at) DESC LIMIT 500`, from, end)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var result, summary, host, kind string
+		var at time.Time
+		if err := rows.Scan(&result, &summary, &host, &kind, &at); err != nil {
+			rows.Close()
+			return err
+		}
+		what := "Back-upcontrole"
+		if kind == "dr.rehearsal" {
+			what = "Herstelrepetitie"
+		}
+		switch result {
+		case "pass":
+			out.Backups.VerifyPass++
+		case "warning":
+			out.Backups.VerifyWarning++
+		default:
+			out.Backups.VerifyFailed++
+			out.Backups.Problems = append(out.Backups.Problems, weekLine{Tone: "red", Title: what + " mislukt: " + host, Detail: firstLine(summary), Href: "/back-ups", At: &at})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if s.backups == nil {
+		return nil
+	}
+	ov, err := s.backups.Overview(ctx)
+	if err != nil {
+		return err
+	}
+	for _, it := range ov.Items {
+		name := it.Name
+		if it.Node != nil {
+			name = it.Node.Name
+		} else if it.Label != "" {
+			name = it.Label
+		}
+		if name == "" {
+			name = fmt.Sprintf("VM %d", it.VMID)
+		}
+		switch it.Freshness {
+		case backups.OK:
+			out.Backups.Fresh++
+		case backups.Missing:
+			out.Backups.Problems = append(out.Backups.Problems, weekLine{Tone: "red", Title: name + ": geen back-up", Detail: it.Reason, Href: "/back-ups"})
+		case backups.Stale:
+			out.Backups.Problems = append(out.Backups.Problems, weekLine{Tone: "red", Title: name + ": back-up te oud", Detail: it.Reason, Href: "/back-ups"})
+		}
+	}
+	return nil
+}
+
+func (s *Server) weekReportDisks(ctx context.Context, out *weekReportOut) error {
+	// Nodes: het volste bestandssysteem dat de agent meldt.
+	rows, err := s.pool.Query(ctx, `SELECT n.id, n.hostname, coalesce(c.name, ''), st.disk_used_ratio, st.disk_used_mount
+		FROM node_status st JOIN nodes n ON n.id = st.node_id LEFT JOIN clusters c ON c.id = n.cluster_id
+		WHERE st.disk_used_ratio >= $1 ORDER BY st.disk_used_ratio DESC LIMIT 50`, weekDiskShow)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id uuid.UUID
+		var host, cluster, mount string
+		var ratio float64
+		if err := rows.Scan(&id, &host, &cluster, &ratio, &mount); err != nil {
+			rows.Close()
+			return err
+		}
+		out.Disks = append(out.Disks, weekDisk{Kind: "node", Name: host, Where: cluster, Percent: 100 * ratio, Detail: mount, Href: "/nodes/detail?id=" + id.String()})
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// Proxmox-storages uit de laatste sync.
+	rows, err = s.pool.Query(ctx, `SELECT r.name, r.pve_node, (r.data->>'disk')::float8, (r.data->>'maxdisk')::float8
+		FROM proxmox_resources r
+		WHERE r.type = 'storage' AND coalesce(r.data->>'maxdisk', '0')::float8 > 0
+		AND (r.data->>'disk')::float8 / (r.data->>'maxdisk')::float8 >= $1
+		ORDER BY (r.data->>'disk')::float8 / (r.data->>'maxdisk')::float8 DESC LIMIT 50`, weekDiskShow)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var name, node string
+		var used, total float64
+		if err := rows.Scan(&name, &node, &used, &total); err != nil {
+			rows.Close()
+			return err
+		}
+		out.Disks = append(out.Disks, weekDisk{Kind: "storage", Name: name, Where: node, Percent: 100 * used / total,
+			Detail: fmt.Sprintf("%.0f van %.0f GiB", used/(1<<30), total/(1<<30)), Href: "/proxmox"})
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// SSD's met slijtage vanaf 50 % of een SMART-fout.
+	rows, err = s.pool.Query(ctx, `SELECT n.hostname, w.devpath, w.model, coalesce(w.used_pct, 0), w.health
+		FROM disk_wear w JOIN nodes n ON n.id = w.node_id
+		WHERE coalesce(w.used_pct, 0) >= 50 OR w.health <> ''
+		ORDER BY coalesce(w.used_pct, 0) DESC LIMIT 50`)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var node, dev, model, health string
+		var used int
+		if err := rows.Scan(&node, &dev, &model, &used, &health); err != nil {
+			rows.Close()
+			return err
+		}
+		if used < 50 && pvehost.DiskHealthy(health) {
+			continue
+		}
+		detail := strings.TrimSpace(model + " · SMART " + health)
+		out.Disks = append(out.Disks, weekDisk{Kind: "ssd", Name: dev, Where: node, Percent: float64(used), Detail: detail, Href: "/proxmox/slijtage"})
+	}
+	rows.Close()
+	return rows.Err()
+}
