@@ -338,6 +338,11 @@ export const navGroups: NavGroup[] = [
             label: "Proxmox-koppeling",
             keywords: "pve proxmox token api koppeling",
           },
+          {
+            href: "/instellingen/api",
+            label: "API-handleiding",
+            keywords: "api import cfi cfa token sleutel dashboard pentest curl python powershell voorbeelden",
+          },
         ],
       },
       {

@@ -50,7 +50,11 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
           <Link href="/kwetsbaarheden/scans" className="text-brand-600 hover:underline dark:text-brand-500">
             Kwetsbaarheden → Scans
           </Link>
-          , onder Automatisch importeren: met een vervaldatum, vernieuwen en intrekken.
+          , onder Automatisch importeren: met een vervaldatum, vernieuwen en intrekken. Voorbeelden in curl, Python, PowerShell en Go staan in de{" "}
+          <Link href="/instellingen/api" className="text-brand-600 hover:underline dark:text-brand-500">
+            API-handleiding
+          </Link>
+          .
         </p>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[14rem_1fr]">
           <dt className="text-slate-500">Eén cluster</dt>
