@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"encoding/csv"
 	"bufio"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"io"
 	"net/http"
