@@ -86,6 +86,8 @@ var Known = map[string]Spec{
 	"user.totp_reset":       {CategorySecurity, "Tweestapsverificatie van gebruiker gewist"},
 	"user.sessions_revoked": {CategorySecurity, "Sessies van gebruiker beëindigd"},
 	"audit.exported":        {CategorySecurity, "Logboek geëxporteerd"},
+	"audit.archived":        {CategorySecurity, "Oude maand van het logboek gearchiveerd"},
+	"audit.archive_changed": {CategorySecurity, "Bewaartermijn van het logboek gewijzigd"},
 	"audit.throttled":       {CategorySecurity, "Meldingen gedrosseld"},
 
 	"cluster.created":                  {CategoryInventory, "Cluster aangemaakt"},

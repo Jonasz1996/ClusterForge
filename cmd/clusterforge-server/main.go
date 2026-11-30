@@ -50,6 +50,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
@@ -313,6 +314,8 @@ func serve() error {
 	// Meldingen van ClusterForge zelf: incidenten, mislukte acties en
 	// certificaten naar ntfy, Discord, Slack, Telegram of een webhook.
 	ntf := notify.NewService(pool, ev, log)
+	// Archief van het logboek: oude maanden gecomprimeerd, standaard uit.
+	arch := eventarchive.NewService(pool, ev, log)
 	ntf.Box = box
 	ntf.Certs = func(ctx context.Context) ([]notify.CertAlert, error) {
 		src, err := certs.Read(ctx, store.New(pool), pub)
@@ -528,6 +531,7 @@ func serve() error {
 	goLoop(ctx, log, "opnauto", opnSvc.AutoLoop)
 	goLoop(ctx, log, "publish", pub.Loop)
 	goLoop(ctx, log, "notify", ntf.Loop)
+	goLoop(ctx, log, "eventarchive", arch.Loop)
 	goLoop(ctx, log, "publish-feeds", pub.FeedLoop)
 	goLoop(ctx, log, "zabbixmon", zbm.Loop)
 	goLoop(ctx, log, "firewall", fw.Loop)
@@ -555,7 +559,7 @@ func serve() error {
 			Config: cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 			Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 			GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-			Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+			Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 		}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,

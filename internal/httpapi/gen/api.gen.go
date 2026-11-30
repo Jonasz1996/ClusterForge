@@ -5342,6 +5342,39 @@ type AttentionItemImpact string
 // AttentionItemTone defines model for AttentionItem.Tone.
 type AttentionItemTone string
 
+// AuditArchive defines model for AuditArchive.
+type AuditArchive struct {
+	// Events Regels nu in het logboek
+	Events int64 `json:"events"`
+
+	// KeepMonths 0 = uit
+	KeepMonths int                 `json:"keep_months"`
+	MaxMonths  int                 `json:"max_months"`
+	MinMonths  int                 `json:"min_months"`
+	Months     []AuditArchiveMonth `json:"months"`
+
+	// Oldest Oudste regel in het logboek
+	Oldest *time.Time `json:"oldest,omitempty"`
+}
+
+// AuditArchiveInput defines model for AuditArchiveInput.
+type AuditArchiveInput struct {
+	KeepMonths int `json:"keep_months"`
+}
+
+// AuditArchiveMonth defines model for AuditArchiveMonth.
+type AuditArchiveMonth struct {
+	Bytes     int       `json:"bytes"`
+	CreatedAt time.Time `json:"created_at"`
+	FirstId   int64     `json:"first_id"`
+	LastId    int64     `json:"last_id"`
+
+	// Month JJJJ-MM
+	Month  string `json:"month"`
+	Rows   int    `json:"rows"`
+	Sha256 string `json:"sha256"`
+}
+
 // AuditChange Eén gewijzigd veld; een lege waarde betekent geen waarde.
 type AuditChange struct {
 	Field string `json:"field"`
@@ -16671,6 +16704,9 @@ type SaveAssistantSettingsJSONRequestBody = AssistantSettingsInput
 // TestAssistantKeyJSONRequestBody defines body for TestAssistantKey for application/json ContentType.
 type TestAssistantKeyJSONRequestBody = AssistantKeyTest
 
+// UpdateAuditArchiveJSONRequestBody defines body for UpdateAuditArchive for application/json ContentType.
+type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -17318,6 +17354,15 @@ type ServerInterface interface {
 	// ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
+	// GetAuditArchive Bewaartermijn van het logboek en de gearchiveerde maanden (alleen admin)
+	// (GET /audit/archive)
+	GetAuditArchive(w http.ResponseWriter, r *http.Request)
+	// UpdateAuditArchive Bewaartermijn van het logboek zetten (alleen admin)
+	// (PUT /audit/archive)
+	UpdateAuditArchive(w http.ResponseWriter, r *http.Request)
+	// DownloadAuditArchive Eén gearchiveerde maand als gzip met één event per regel (alleen admin)
+	// (GET /audit/archive/{month})
+	DownloadAuditArchive(w http.ResponseWriter, r *http.Request, month string)
 	// ExportAudit Het logboek als NDJSON, met dezelfde filters (alleen admin)
 	// (GET /audit/export)
 	ExportAudit(w http.ResponseWriter, r *http.Request, params ExportAuditParams)
@@ -18896,6 +18941,24 @@ func (_ Unimplemented) GetAttention(w http.ResponseWriter, r *http.Request) {
 // ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 // (GET /audit)
 func (_ Unimplemented) ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuditArchive Bewaartermijn van het logboek en de gearchiveerde maanden (alleen admin)
+// (GET /audit/archive)
+func (_ Unimplemented) GetAuditArchive(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAuditArchive Bewaartermijn van het logboek zetten (alleen admin)
+// (PUT /audit/archive)
+func (_ Unimplemented) UpdateAuditArchive(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadAuditArchive Eén gearchiveerde maand als gzip met één event per regel (alleen admin)
+// (GET /audit/archive/{month})
+func (_ Unimplemented) DownloadAuditArchive(w http.ResponseWriter, r *http.Request, month string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22333,6 +22396,60 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditArchive operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditArchive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditArchive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAuditArchive operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAuditArchive(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAuditArchive(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadAuditArchive operation middleware
+func (siw *ServerInterfaceWrapper) DownloadAuditArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "month" -------------
+	var month string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "month", chi.URLParam(r, "month"), &month, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadAuditArchive(w, r, month)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35328,6 +35445,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/export", wrapper.ExportAudit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/archive", wrapper.GetAuditArchive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/audit/archive", wrapper.UpdateAuditArchive)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/archive/{month}", wrapper.DownloadAuditArchive)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users", wrapper.ListUsers)

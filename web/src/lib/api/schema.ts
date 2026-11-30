@@ -517,6 +517,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bewaartermijn van het logboek en de gearchiveerde maanden (alleen admin) */
+        get: operations["getAuditArchive"];
+        /**
+         * Bewaartermijn van het logboek zetten (alleen admin)
+         * @description 0 zet het archiveren uit. Anders gaan maanden ouder dan de termijn
+         *     gecomprimeerd naar het archief (in dezelfde database) en uit het
+         *     logboek. De database houdt zelf altijd minstens 12 maanden.
+         */
+        put: operations["updateAuditArchive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/archive/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eén gearchiveerde maand als gzip met één event per regel (alleen admin) */
+        get: operations["downloadAuditArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users": {
         parameters: {
             query?: never;
@@ -16656,6 +16696,39 @@ export interface components {
             /** @description Het adres van ClusterForge voor de link in een melding; leeg zonder link */
             link: string;
         };
+        AuditArchive: {
+            /** @description 0 = uit */
+            keep_months: number;
+            min_months: number;
+            max_months: number;
+            /**
+             * Format: int64
+             * @description Regels nu in het logboek
+             */
+            events: number;
+            /**
+             * Format: date-time
+             * @description Oudste regel in het logboek
+             */
+            oldest?: string;
+            months: components["schemas"]["AuditArchiveMonth"][];
+        };
+        AuditArchiveMonth: {
+            /** @description JJJJ-MM */
+            month: string;
+            /** Format: int64 */
+            first_id: number;
+            /** Format: int64 */
+            last_id: number;
+            rows: number;
+            bytes: number;
+            sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AuditArchiveInput: {
+            keep_months: number;
+        };
         NotifySettings: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];
             rules: components["schemas"]["NotifyRules"];
@@ -18437,6 +18510,82 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditArchive"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditArchiveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditArchive"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    downloadAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Maand als JJJJ-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bijlage (gzip, NDJSON) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/gzip": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listUsers: {
