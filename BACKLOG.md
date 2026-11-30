@@ -79,4 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 44 | Controles van Wat moet ik doen parallel | #272 |
 | 45 | Metrics in Prometheus-formaat met token | #273 |
 | 46 | Rate limit per API-token | #274 |
-| 47 | Weekrapport vergelijkt met de week ervoor | PR_NR |
+| 47 | Weekrapport vergelijkt met de week ervoor | #275 |
