@@ -55,7 +55,11 @@ paths:
       operationId: logout
       summary: Uitloggen
       responses:
-        "204": { description: Uitgelogd }
+        "200":
+          description: Uitgelogd
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogoutResult" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /auth/me:
@@ -12414,7 +12418,7 @@ components:
         button_label: { type: string }
     OidcSettings:
       type: object
-      required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, can_store_secret, updated_at]
+      required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, logout_at_provider, can_store_secret, updated_at]
       properties:
         enabled: { type: boolean }
         issuer: { type: string, description: "Bv. https://auth.voorbeeld.be/application/o/clusterforge/" }
@@ -12428,6 +12432,7 @@ components:
         auto_create: { type: boolean, description: Onbekende Authentik-gebruikers krijgen meteen een account }
         link_by_username: { type: boolean, description: Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld }
         trust_mfa: { type: boolean, description: "Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token" }
+        logout_at_provider: { type: boolean, description: "Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)" }
         can_store_secret: { type: boolean, description: CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) }
         updated_at: { type: string, format: date-time, nullable: true }
     OidcSettingsInput:
@@ -12446,8 +12451,15 @@ components:
         auto_create: { type: boolean }
         link_by_username: { type: boolean }
         trust_mfa: { type: boolean }
+        logout_at_provider: { type: boolean, description: Leeg = ongewijzigd laten }
         password: { type: string, description: Ter bevestiging (zonder tweestapsverificatie) }
         totp_code: { type: string, description: Ter bevestiging (met tweestapsverificatie) }
+    LogoutResult:
+      type: object
+      properties:
+        end_session_url:
+          type: string
+          description: "Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen"
     OidcTestResult:
       type: object
       required: [ok, message]

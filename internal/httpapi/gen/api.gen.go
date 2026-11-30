@@ -12303,6 +12303,12 @@ type LoginRequest struct {
 	Username string  `json:"username"`
 }
 
+// LogoutResult defines model for LogoutResult.
+type LogoutResult struct {
+	// EndSessionUrl Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen
+	EndSessionUrl *string `json:"end_session_url,omitempty"`
+}
+
 // ManagedCronJob defines model for ManagedCronJob.
 type ManagedCronJob struct {
 	Alert              bool               `json:"alert"`
@@ -13005,6 +13011,9 @@ type OidcSettings struct {
 	// LinkByUsername Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld
 	LinkByUsername bool `json:"link_by_username"`
 
+	// LogoutAtProvider Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)
+	LogoutAtProvider bool `json:"logout_at_provider"`
+
 	// RedirectUrl Leeg = afgeleid van het adres waarmee je ClusterForge opent
 	RedirectUrl string `json:"redirect_url"`
 
@@ -13031,6 +13040,9 @@ type OidcSettingsInput struct {
 	Enabled        bool    `json:"enabled"`
 	Issuer         string  `json:"issuer"`
 	LinkByUsername bool    `json:"link_by_username"`
+
+	// LogoutAtProvider Leeg = ongewijzigd laten
+	LogoutAtProvider *bool `json:"logout_at_provider,omitempty"`
 
 	// Password Ter bevestiging (zonder tweestapsverificatie)
 	Password    *string `json:"password,omitempty"`

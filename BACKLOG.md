@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 10 | Uitloggen ook bij Authentik (RP-initiated logout via end_session_endpoint) | SSO | M | Nu blijft de Authentik-sessie open na uitloggen in ClusterForge. |
 | 11 | SMART en SSD-slijtage ook voor gewone nodes (agent leest smartctl, niet alleen Proxmox-hosts) | feature | M | Punt 15 dekt alleen Proxmox-hosts; databaseservers en Docker-hosts hebben ook SSD's. |
 | 12 | Draaiboek: hoofdstukken voor spelmodus, slot vrijgeven, slijtage, back-up spreiden, vastzittende processen en Dienst plat | docs | M | Nieuwe functies van de testronde staan nog niet in het draaiboek. |
 | 13 | Login beschermen: blokkeren na herhaalde mislukte pogingen per gebruiker en per IP, zichtbaar in het logboek | security | M | Controleren wat er is en aanvullen. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 7 | Zabbix: meldingen vanaf een ernst, één per probleem plus opgelost | #225 |
 | 8 | Zabbix: Escaleren (bericht in Zabbix en melding op alle kanalen) | #227 |
 | 9 | Wat moet ik doen sneller: cache van 15 s, leeg na elke wijziging, traagste delen in het log | #232 |
+| 10 | Uitloggen ook bij Authentik (end_session_endpoint, aan/uit in de instellingen) | PR_NR |

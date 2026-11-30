@@ -556,7 +556,7 @@ func TestLoginLogoutFlow(t *testing.T) {
 		t.Fatalf("logout zonder csrf: %d %s", s, er.Code)
 	}
 	c.csrf = csrf
-	if s := c.do("POST", "/api/v1/auth/logout", nil, nil); s != 204 {
+	if s := c.do("POST", "/api/v1/auth/logout", nil, nil); s != 200 {
 		t.Fatalf("logout: %d", s)
 	}
 	if s := c.do("GET", "/api/v1/auth/me", nil, nil); s != 401 {

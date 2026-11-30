@@ -73,7 +73,13 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearSessionCookie(w)
-	w.WriteHeader(http.StatusNoContent)
+	var out gen.LogoutResult
+	if p.AuthMethod == auth.MethodOIDC {
+		if u := s.endSessionURL(r.Context()); u != "" {
+			out.EndSessionUrl = &u
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
