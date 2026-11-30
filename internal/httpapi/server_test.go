@@ -55,6 +55,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/live"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
@@ -296,6 +297,9 @@ func newTestEnv(t *testing.T) *testEnv {
 	cmds := commands.NewService(pool, ev, runner, bus, upd)
 	cmds.Run.Poll = 20 * time.Millisecond
 	csec := crowdsec.NewService(pool, ev, runner, bus, log)
+	csec.Box = box
+	ntf := notify.NewService(pool, ev, log)
+	ntf.Box = box
 	fw := firewall.NewService(pool, ev, runner, bus, log)
 	csec.Run.Poll = 20 * time.Millisecond
 	dsk := diskwatch.NewService(pool, ev, runner, bus, log)
@@ -324,7 +328,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api := New(Deps{
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
-		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
+		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)

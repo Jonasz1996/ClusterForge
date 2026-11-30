@@ -5372,6 +5372,51 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /notify:
+    get:
+      operationId: getNotify
+      summary: Meldingen van ClusterForge (incidenten, mislukte acties, certificaten) en hun kanalen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifySettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateNotify
+      summary: Meldingen en kanalen bewaren (admin)
+      description: |
+        Adressen en tokens worden versleuteld bewaard en nooit teruggegeven;
+        leeg bij een bestaand kanaal houdt ze. Met from_crowdsec komen de
+        kanalen van de CrowdSec-meldingen erbij, met hun geheim.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotifyInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifySettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /notify/test:
+    post:
+      operationId: testNotify
+      summary: Testmelding naar alle kanalen (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CrowdSecNotifyTest" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /crowdsec/notify:
     put:
       operationId: updateCrowdSecNotify
@@ -17270,6 +17315,35 @@ components:
         name: { type: string }
         url: { type: string, description: "Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }
+    NotifyRules:
+      type: object
+      required: [incidents, resolved, lab, failures, certificates, quiet_from, quiet_to, link]
+      properties:
+        incidents: { type: string, enum: ["off", critical, high, all], description: Laagste ernst van een incident dat een melding geeft }
+        resolved: { type: boolean, description: Ook melden als een incident opgelost is }
+        lab: { type: boolean, description: Ook incidenten in labclusters }
+        failures: { type: boolean, description: Mislukte taken en acties }
+        certificates: { type: boolean, description: "Elke ochtend om 9 uur: certificaten die binnen een week verlopen" }
+        quiet_from: { type: integer, minimum: 0, maximum: 23 }
+        quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
+        link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
+    NotifySettings:
+      type: object
+      required: [channels, rules, available, crowdsec_channels, failure_actions]
+      properties:
+        channels: { type: array, items: { $ref: "#/components/schemas/CrowdSecNotifyChannel" } }
+        rules: { $ref: "#/components/schemas/NotifyRules" }
+        available: { type: boolean, description: De server heeft een masterkey en kan kanalen bewaren }
+        crowdsec_channels: { type: integer, description: Hoeveel kanalen de CrowdSec-meldingen hebben, om over te nemen }
+        failure_actions: { type: array, items: { type: string }, description: De mislukte acties die een melding geven }
+        updated_at: { type: string, format: date-time }
+    NotifyInput:
+      type: object
+      required: [channels, rules]
+      properties:
+        channels: { type: array, items: { $ref: "#/components/schemas/CrowdSecNotifyChannelInput" } }
+        rules: { $ref: "#/components/schemas/NotifyRules" }
+        from_crowdsec: { type: boolean, description: De kanalen van CrowdSec erbij nemen }
     CrowdSecNotifyInput:
       type: object
       required: [channels, auto_block, new_alerts, alert_burst, node_problems, list_problems, manual_bans]

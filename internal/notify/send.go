@@ -1,0 +1,189 @@
+// Package notify stuurt meldingen naar ntfy, Discord, Slack, Telegram of
+// een eigen webhook. CrowdSec (fase 47) en de algemene meldingen van
+// ClusterForge gebruiken dezelfde verzender.
+package notify
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Kinds zijn de soorten kanalen.
+var Kinds = []string{"ntfy", "discord", "slack", "telegram", "webhook"}
+
+// Secret is het geheime deel van een kanaal: het adres (bij Telegram het
+// chat-id) en een token.
+type Secret struct {
+	URL   string `json:"url"`
+	Token string `json:"token,omitempty"`
+}
+
+// Message is één melding.
+type Message struct {
+	Title, Body string
+	// Level is info, warning of critical.
+	Level string
+	// Event gaat mee in de JSON van een eigen webhook ("crowdsec",
+	// "incident" …).
+	Event string
+	// Tags zijn de ntfy-tags (emoji-namen); leeg geeft geen.
+	Tags []string
+	// Link opent ClusterForge op de juiste plek; leeg zonder.
+	Link string
+	At   time.Time
+}
+
+// FieldError is een fout in wat de gebruiker invulde.
+type FieldError struct{ Msg string }
+
+func (e *FieldError) Error() string { return e.Msg }
+
+// Check controleert een kanaal.
+func Check(kind string, sec Secret) error {
+	switch kind {
+	case "ntfy", "discord", "slack", "webhook":
+		u, err := url.Parse(sec.URL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			return &FieldError{"geef een http(s)-adres voor het kanaal " + kind}
+		}
+		if kind == "ntfy" && strings.Trim(u.Path, "/") == "" {
+			return &FieldError{"geef het adres met het topic, zoals https://ntfy.sh/mijn-topic"}
+		}
+	case "telegram":
+		if sec.URL == "" || sec.Token == "" {
+			return &FieldError{"Telegram heeft een chat-id en een bot-token nodig"}
+		}
+	default:
+		return &FieldError{fmt.Sprintf("onbekend kanaal %q (ntfy, discord, slack, telegram of webhook)", kind)}
+	}
+	return nil
+}
+
+// Target is wat de webinterface van een kanaal mag tonen: de host en
+// hoogstens het begin van het ntfy-topic (dat is het geheim), of het
+// chat-id.
+func Target(kind, raw string) string {
+	if kind == "telegram" {
+		return "chat " + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "?"
+	}
+	p := u.Path
+	switch kind {
+	case "discord", "slack":
+		p = ""
+	case "ntfy":
+		if len(p) > 4 {
+			p = p[:4] + "…"
+		}
+	}
+	return u.Host + p
+}
+
+// Send stuurt één melding naar één kanaal. Een token komt nooit in de
+// foutmelding.
+func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m Message) error {
+	body := m.Body
+	if len(body) > 1800 {
+		body = body[:1800] + "…"
+	}
+	if m.At.IsZero() {
+		m.At = time.Now()
+	}
+	var u string
+	var payload any
+	headers := map[string]string{}
+	switch kind {
+	case "ntfy":
+		pu, err := url.Parse(sec.URL)
+		if err != nil {
+			return err
+		}
+		topic := strings.Trim(pu.Path, "/")
+		pu.Path = "/"
+		u = pu.String()
+		prio := 3
+		switch m.Level {
+		case "warning":
+			prio = 4
+		case "critical":
+			prio = 5
+		}
+		p := map[string]any{"topic": topic, "title": m.Title, "message": body, "priority": prio}
+		if len(m.Tags) > 0 {
+			p["tags"] = m.Tags
+		}
+		if m.Link != "" {
+			p["click"] = m.Link
+		}
+		payload = p
+		if sec.Token != "" {
+			headers["Authorization"] = "Bearer " + sec.Token
+		}
+	case "discord":
+		u, payload = sec.URL, map[string]any{"content": "**" + m.Title + "**\n" + body + linkLine(m.Link)}
+	case "slack":
+		u, payload = sec.URL, map[string]any{"text": "*" + m.Title + "*\n" + body + linkLine(m.Link)}
+	case "telegram":
+		u = "https://api.telegram.org/bot" + sec.Token + "/sendMessage"
+		payload = map[string]any{"chat_id": sec.URL, "text": m.Title + "\n" + body + linkLine(m.Link)}
+	default:
+		p := map[string]any{"source": "clusterforge", "event": m.Event, "title": m.Title, "message": body, "level": m.Level, "at": m.At.UTC()}
+		if m.Link != "" {
+			p["link"] = m.Link
+		}
+		u, payload = sec.URL, p
+		if sec.Token != "" {
+			headers["Authorization"] = "Bearer " + sec.Token
+		}
+	}
+	b, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
+	if err != nil {
+		return errors.New("ongeldig adres")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "ClusterForge")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	if client == nil {
+		client = &http.Client{Timeout: 30 * time.Second}
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		msg := err.Error()
+		if sec.Token != "" {
+			msg = strings.ReplaceAll(msg, sec.Token, "…")
+		}
+		return errors.New(msg)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func linkLine(link string) string {
+	if link == "" {
+		return ""
+	}
+	return "\n" + link
+}

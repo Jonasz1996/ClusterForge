@@ -1,0 +1,186 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
+)
+
+type hook struct {
+	mu  sync.Mutex
+	got []map[string]any
+}
+
+func (h *hook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	b, _ := io.ReadAll(r.Body)
+	var m map[string]any
+	_ = json.Unmarshal(b, &m)
+	h.mu.Lock()
+	h.got = append(h.got, m)
+	h.mu.Unlock()
+}
+
+func (h *hook) take() []map[string]any {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := h.got
+	h.got = nil
+	return out
+}
+
+// TestNotify: na een start komt het oude logboek niet; daarna geeft een
+// incident op prod een melding, lab en lage ernst niet, een mislukte taak
+// wel; stille uren laten alleen kritiek door; certificaten één keer per dag.
+func TestNotify(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hook{}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	clock := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, srv.Client()
+	s.Now = func() time.Time { return clock }
+	var certCalls int
+	s.Certs = func(context.Context) ([]CertAlert, error) {
+		certCalls++
+		return []CertAlert{{Name: "web.example.be", Where: "web-01", Days: -1}, {Name: "npm", Where: "npm-01", Days: 3}}, nil
+	}
+
+	write := func(action string, cluster *uuid.UUID, p map[string]any) {
+		t.Helper()
+		if err := ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "incident", SubjectID: uuid.NewString(), ClusterID: cluster, Action: action, Payload: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("job.failed", nil, map[string]any{"name": "oud"})
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Update(ctx, events.System(), nil, Rules{Incidents: "elk"}, nil, nil); err == nil {
+		t.Fatal("ongeldige drempel aanvaard")
+	}
+	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", URL: "ftp://x"}}, nil); err == nil {
+		t.Fatal("ongeldig adres aanvaard")
+	}
+	rules := DefaultRules
+	rules.Link = "https://cf.example.be/"
+	st, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", Name: "test", URL: srv.URL, Token: "geheim"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Channels) != 1 || strings.Contains(st.Channels[0].Target, "geheim") || st.Rules.Link != "https://cf.example.be" {
+		t.Fatalf("instellingen: %+v", st)
+	}
+	// Opnieuw bewaren zonder adres houdt het geheim.
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{ID: st.Channels[0].ID, Kind: "webhook", Name: "test"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	var prod, lab uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('web', 'Web', 'generic', 'prod') RETURNING id`).Scan(&prod); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('proef', 'Proef', 'generic', 'lab') RETURNING id`).Scan(&lab); err != nil {
+		t.Fatal(err)
+	}
+	write("incident.opened", &prod, map[string]any{"number": 7, "title": "Web ligt plat", "severity": "critical"})
+	write("incident.opened", &lab, map[string]any{"number": 8, "title": "Proef ligt plat", "severity": "critical"})
+	write("incident.opened", &prod, map[string]any{"number": 9, "title": "Iets kleins", "severity": "low"})
+	write("job.failed", &prod, map[string]any{"name": "uitrol"})
+	write("cluster.updated", &prod, map[string]any{"name": "Web"})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := h.take()
+	if len(got) != 2 {
+		t.Fatalf("meldingen: %d %+v", len(got), got)
+	}
+	if got[0]["title"] != "Incident #7 (kritiek): Web ligt plat" || got[0]["level"] != "critical" || !strings.HasPrefix(got[0]["link"].(string), "https://cf.example.be/incidenten/detail?id=") {
+		t.Errorf("incident: %+v", got[0])
+	}
+	if got[1]["title"] != "Mislukt: Web" || got[1]["event"] != "job.failed" {
+		t.Errorf("mislukt: %+v", got[1])
+	}
+	// Niets nieuws: niets opnieuw.
+	if err := s.Tick(ctx); err != nil || len(h.take()) != 0 {
+		t.Fatalf("tweede ronde: %v", err)
+	}
+
+	// Stille uren (22-9): alleen kritiek.
+	rules.QuietFrom, rules.QuietTo = 22, 9
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{ID: st.Channels[0].ID, Kind: "webhook", Name: "test"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	write("incident.escalated", &prod, map[string]any{"number": 7, "title": "Web", "severity": "high", "from": "low"})
+	write("incident.resolved", &prod, map[string]any{"number": 7, "title": "Web", "severity": "critical", "duration_seconds": 60})
+	write("incident.opened", &prod, map[string]any{"number": 10, "title": "DB weg", "severity": "critical"})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 1 || got[0]["title"] != "Incident #10 (kritiek): DB weg" {
+		t.Fatalf("stille uren: %+v", got)
+	}
+	if certCalls != 0 {
+		t.Fatal("certificaten voor 9 uur gestuurd")
+	}
+
+	// Om 9 uur: de certificaten, één keer per dag.
+	clock = clock.Add(90 * time.Minute)
+	for range 2 {
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got = h.take()
+	if len(got) != 1 || got[0]["title"] != "2 certificaten verlopen binnen een week" || got[0]["level"] != "critical" ||
+		!strings.Contains(got[0]["message"].(string), "web.example.be op web-01: verlopen") || certCalls != 1 {
+		t.Fatalf("certificaten: %d %+v", certCalls, got)
+	}
+
+	// Test stuurt naar elk kanaal.
+	res, err := s.Test(ctx)
+	if err != nil || len(res) != 1 || res["test"] != "" || len(h.take()) != 1 {
+		t.Fatalf("test: %v %v", res, err)
+	}
+}
+
+func TestSendNtfy(t *testing.T) {
+	var got map[string]any
+	var auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&got)
+	}))
+	defer srv.Close()
+	err := Send(context.Background(), srv.Client(), "ntfy", Secret{URL: srv.URL + "/mijn-topic", Token: "tk"},
+		Message{Title: "T", Body: "B", Level: "critical", Tags: []string{"x"}, Link: "https://cf/x"})
+	if err != nil || got["topic"] != "mijn-topic" || got["priority"] != float64(5) || got["click"] != "https://cf/x" || auth != "Bearer tk" {
+		t.Fatalf("ntfy: %v %+v %s", err, got, auth)
+	}
+	if Target("ntfy", "https://ntfy.sh/geheimtopic") != "ntfy.sh/geh…" {
+		t.Errorf("target: %s", Target("ntfy", "https://ntfy.sh/geheimtopic"))
+	}
+}

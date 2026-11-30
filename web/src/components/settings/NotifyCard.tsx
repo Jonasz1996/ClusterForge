@@ -1,0 +1,205 @@
+"use client";
+
+import { useState } from "react";
+import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
+import { ApiError } from "@/lib/api/client";
+import { useNotify, useSetNotify, useTestNotify, type NotifyRules, type NotifySettings } from "@/lib/notify";
+
+// Instellingen → Meldingen: wat er misgaat komt naar je telefoon (ntfy,
+// Telegram …), ook als ClusterForge niet open staat.
+
+type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook";
+type Row = { id?: string; kind: Kind; name: string; url: string; token: string; target?: string };
+
+const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
+  { k: "ntfy", label: "ntfy", url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)", token: "Toegangstoken (optioneel)" },
+  { k: "telegram", label: "Telegram", url: "Chat-id", token: "Bot-token" },
+  { k: "discord", label: "Discord", url: "Webhook-URL van het kanaal" },
+  { k: "slack", label: "Slack", url: "Incoming-webhook-URL" },
+  { k: "webhook", label: "Eigen webhook (JSON)", url: "http(s)-adres", token: "Bearer-token (optioneel)" },
+];
+
+function errText(e: unknown) {
+  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+}
+
+const rowsOf = (n: NotifySettings): Row[] => n.channels.map((c) => ({ id: c.id, kind: c.kind, name: c.name, url: "", token: "", target: c.target }));
+
+export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
+  const q = useNotify();
+  return (
+    <Card title="Meldingen">
+      <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
+        ClusterForge stuurt zelf een melding als er een incident begint of erger wordt, als een taak of update mislukt, en elke ochtend om 9 uur als een
+        certificaat binnen een week verloopt. Zo weet je het ook zonder de webinterface open te hebben.
+      </p>
+      {q.isError && <Alert>Kon de meldingen niet laden.</Alert>}
+      {q.data && <Form key={JSON.stringify(q.data)} n={q.data} isAdmin={isAdmin} />}
+    </Card>
+  );
+}
+
+function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
+  const save = useSetNotify();
+  const test = useTestNotify();
+  const [rows, setRows] = useState<Row[]>(rowsOf(n));
+  const [r, setR] = useState<NotifyRules>({
+    ...n.rules,
+    link: n.rules.link || (typeof window !== "undefined" ? window.location.origin : ""),
+  });
+  const quiet = r.quiet_from !== r.quiet_to;
+  const upd = (i: number, p: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const submit = (fromCrowdsec = false) =>
+    save.mutate({
+      rules: r,
+      from_crowdsec: fromCrowdsec,
+      channels: rows.map((x) => ({ id: x.id, kind: x.kind, name: x.name || undefined, url: x.url || undefined, token: x.token || undefined })),
+    });
+  const check = (k: "resolved" | "lab" | "failures" | "certificates", label: string, hint: string) => (
+    <label className="flex items-start gap-2">
+      <input type="checkbox" className="mt-1" checked={r[k]} disabled={!isAdmin} onChange={(e) => setR({ ...r, [k]: e.target.checked })} />
+      <span>
+        <span className="font-medium">{label}</span>
+        <span className="block text-xs text-slate-500">{hint}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <div className="space-y-4 text-sm">
+      {!n.available && <Alert>De server heeft geen masterkey (CF_MASTER_KEY), dus hij kan kanalen niet bewaren.</Alert>}
+      <div className="space-y-2">
+        <h3 className="font-medium">Kanalen</h3>
+        <p className="text-xs text-slate-500">Adressen en tokens staan versleuteld en zijn hier niet meer te lezen; laat ze leeg om ze te houden.</p>
+        {rows.map((x, i) => {
+          const k = kinds.find((y) => y.k === x.kind)!;
+          return (
+            <div key={x.id ?? `nieuw-${i}`} className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700">
+              <Field label="Soort" htmlFor={`nt-kind-${i}`}>
+                <Select id={`nt-kind-${i}`} value={x.kind} disabled={!isAdmin || Boolean(x.id)} onChange={(e) => upd(i, { kind: e.target.value as Kind })}>
+                  {kinds.map((y) => (
+                    <option key={y.k} value={y.k}>
+                      {y.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Naam" htmlFor={`nt-name-${i}`}>
+                <Input id={`nt-name-${i}`} className="w-32" value={x.name} disabled={!isAdmin} onChange={(e) => upd(i, { name: e.target.value })} />
+              </Field>
+              <Field label={x.kind === "telegram" ? "Chat-id" : "Adres"} htmlFor={`nt-url-${i}`}>
+                <Input
+                  id={`nt-url-${i}`}
+                  className="w-full sm:w-72"
+                  type="password"
+                  autoComplete="off"
+                  placeholder={x.target ? `ingesteld: ${x.target}` : k.url}
+                  value={x.url}
+                  disabled={!isAdmin}
+                  onChange={(e) => upd(i, { url: e.target.value })}
+                />
+              </Field>
+              {k.token && (
+                <Field label={k.token} htmlFor={`nt-token-${i}`}>
+                  <Input
+                    id={`nt-token-${i}`}
+                    className="w-full sm:w-48"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={x.id ? "leeg = houden" : ""}
+                    value={x.token}
+                    disabled={!isAdmin}
+                    onChange={(e) => upd(i, { token: e.target.value })}
+                  />
+                </Field>
+              )}
+              {isAdmin && (
+                <Button variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                  Weghalen
+                </Button>
+              )}
+            </div>
+          );
+        })}
+        {isAdmin && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setRows([...rows, { kind: "ntfy", name: "", url: "", token: "" }])}>
+              Kanaal toevoegen
+            </Button>
+            {n.crowdsec_channels > 0 && !rows.some((x) => x.id?.startsWith("cs-")) && (
+              <Button variant="secondary" disabled={save.isPending} onClick={() => submit(true)}>
+                Kanalen van CrowdSec overnemen ({n.crowdsec_channels})
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+        <h3 className="font-medium">Wanneer</h3>
+        <Field label="Incidenten" htmlFor="nt-inc" hint="Een incident is een storing die ClusterForge zelf ziet: cluster of node plat, dienst gefaald, test mislukt.">
+          <Select id="nt-inc" value={r.incidents} disabled={!isAdmin} onChange={(e) => setR({ ...r, incidents: e.target.value as NotifyRules["incidents"] })}>
+            <option value="critical">Alleen kritiek</option>
+            <option value="high">Hoog en kritiek</option>
+            <option value="all">Alle incidenten</option>
+            <option value="off">Geen</option>
+          </Select>
+        </Field>
+        {check("resolved", "Ook als een incident opgelost is", "Zo weet je dat je niets meer hoeft te doen.")}
+        {check("lab", "Ook incidenten in labclusters", "Standaard alleen test en prod.")}
+        {check("failures", "Mislukte taken en acties", "Een uitrol, bijwerken, agentupdate, dump, GitOps-wijziging of onderhoud die mislukt.")}
+        {check("certificates", "Certificaten die bijna verlopen", "Elke ochtend om 9 uur, alleen als er een binnen een week verloopt (zie Certificaten).")}
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={quiet}
+            disabled={!isAdmin}
+            onChange={(e) => setR({ ...r, quiet_from: e.target.checked ? 22 : 0, quiet_to: e.target.checked ? 7 : 0 })}
+          />
+          <span>
+            <span className="font-medium">Stille uren</span>
+            <span className="block text-xs text-slate-500">Dan komt alleen wat kritiek is.</span>
+          </span>
+        </label>
+        {quiet && (
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            van
+            <Input type="number" min={0} max={23} className="w-20" value={r.quiet_from} disabled={!isAdmin}
+              onChange={(e) => setR({ ...r, quiet_from: Math.min(23, Math.max(0, Math.round(Number(e.target.value) || 0))) })} aria-label="Stil vanaf" />
+            tot
+            <Input type="number" min={0} max={23} className="w-20" value={r.quiet_to} disabled={!isAdmin}
+              onChange={(e) => setR({ ...r, quiet_to: Math.min(23, Math.max(0, Math.round(Number(e.target.value) || 0))) })} aria-label="Stil tot" />
+            uur
+          </div>
+        )}
+        <Field label="Adres van ClusterForge" htmlFor="nt-link" hint="Voor de link in een melding, die meteen het incident of de taak opent. Leeg is zonder link.">
+          <Input id="nt-link" value={r.link} disabled={!isAdmin} onChange={(e) => setR({ ...r, link: e.target.value })} placeholder="https://clusterforge.voorbeeld.be" />
+        </Field>
+      </div>
+
+      {save.isError && <Alert>{errText(save.error)}</Alert>}
+      {save.isSuccess && <Alert kind="success">Bewaard.</Alert>}
+      {test.isError && <Alert>{errText(test.error)}</Alert>}
+      {test.data && (
+        <Alert kind={Object.values(test.data).every((v) => !v) ? "success" : "error"}>
+          {Object.entries(test.data).map(([name, e]) => (
+            <span key={name} className="block">
+              {name}: {e || "aangekomen"}
+            </span>
+          ))}
+        </Alert>
+      )}
+      {isAdmin && (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={save.isPending} onClick={() => submit()}>
+            Bewaren
+          </Button>
+          <Button variant="secondary" disabled={test.isPending || n.channels.length === 0} onClick={() => test.mutate()}>
+            Testmelding sturen
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

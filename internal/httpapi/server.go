@@ -50,6 +50,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
@@ -120,6 +121,7 @@ type Server struct {
 	mailrelay    *mailrelay.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
+	notify       *notify.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	zabbixAgents *zabbixagent.Service
@@ -234,6 +236,8 @@ type Deps struct {
 	Commands *commands.Service
 	// CrowdSec beheert CrowdSec op de nodes (fase 14).
 	CrowdSec *crowdsec.Service
+	// Notify stuurt de meldingen van ClusterForge; nil zet ze uit.
+	Notify *notify.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
 	Disk *diskwatch.Service
 	// Upkeep: automatisch onderhoud door de agents (fase 46).
@@ -307,6 +311,7 @@ func New(d Deps) *Server {
 		updates:      d.Updates,
 		commands:     d.Commands,
 		crowdsec:     d.CrowdSec,
+		notify:       d.Notify,
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		zabbixAgents: d.ZabbixAgents,
