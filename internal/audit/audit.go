@@ -301,3 +301,37 @@ func (s *Service) names(ctx context.Context) (names, error) {
 	}
 	return n, nil
 }
+
+// After geeft de regels met een id na after, oudste eerst, hoogstens limit
+// en alleen van voor until (backlog 27: doorsturen naar syslog). Een id
+// dat nog in een open transactie zit, kan later opduiken dan een hoger id;
+// daarom laat de aanroeper until een paar seconden achter de klok lopen.
+func (s *Service) After(ctx context.Context, after int64, until time.Time, limit int) ([]Entry, error) {
+	// Over een gat in de ids (teruggedraaide transacties) heen springen.
+	next, err := s.q.NextEventID(ctx, store.NextEventIDParams{After: after, Until: until})
+	if err != nil || next == 0 {
+		return nil, err
+	}
+	if next-1 > after {
+		after = next - 1
+	}
+	before := after + int64(limit) + 1
+	rows, err := s.q.ListAudit(ctx, store.ListAuditParams{BeforeID: &before, ToTs: &until, Lim: int32(limit)})
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.names(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Entry, 0, len(rows))
+	for i := len(rows) - 1; i >= 0; i-- {
+		if rows[i].ID > after {
+			out = append(out, describe(rows[i], n))
+		}
+	}
+	return out, nil
+}
+
+// MaxID is het hoogste id in het logboek.
+func (s *Service) MaxID(ctx context.Context) (int64, error) { return s.q.MaxEventID(ctx) }

@@ -71,6 +71,8 @@ var Known = map[string]Spec{
 	"auth.totp_disabled":            {CategorySecurity, "Tweestapsverificatie uitgezet"},
 	"security.prod_2fa_changed":     {CategorySecurity, "Tweestapsverificatie voor prodacties aan- of uitgezet"},
 	"security.oidc_changed":         {CategorySecurity, "Inloggen via Authentik ingesteld"},
+	"audit.syslog_updated":          {CategorySecurity, "Doorsturen van het logboek naar syslog ingesteld"},
+	"audit.syslog_test":             {CategorySecurity, "Testbericht naar syslog"},
 	"auth.reauth":                   {CategorySecurity, "Opnieuw bevestigd via Authentik"},
 	"auth.reauth_failed":            {CategorySecurity, "Bevestiging met wachtwoord of code mislukt"},
 	"auth.totp_setup_started":       {CategorySecurity, "Instellen van tweestapsverificatie gestart"},
