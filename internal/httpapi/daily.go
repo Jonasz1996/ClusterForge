@@ -103,7 +103,43 @@ func (s *Server) dailyWeek(ctx context.Context, now time.Time) []string {
 	} else {
 		s.log.WarnContext(ctx, "dagoverzicht: certificaten", "err", err)
 	}
+	// Backlog 105: API-tokens en importsleutels die binnen een week
+	// verlopen (en nog niet verlopen zijn).
+	if soon, err := s.tokensExpiringWithin(ctx, now, 7*24*time.Hour); err == nil {
+		if len(soon) > 0 {
+			out = append(out, "sleutel verloopt: "+names(soon))
+		}
+	} else {
+		s.log.WarnContext(ctx, "dagoverzicht: sleutels", "err", err)
+	}
 	return out
+}
+
+// tokensExpiringWithin: API-tokens en importsleutels die tussen nu en
+// now+d verlopen, als "naam (over 3 dagen)", eerst verlopend eerst.
+func (s *Server) tokensExpiringWithin(ctx context.Context, now time.Time, d time.Duration) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT name, 'token', expires_at FROM api_tokens WHERE expires_at > $1 AND expires_at <= $2
+		UNION ALL SELECT name, 'importsleutel', expires_at FROM security_import_tokens WHERE expires_at > $1 AND expires_at <= $2
+		ORDER BY 3, 1`, now, now.Add(d))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name, kind string
+		var at time.Time
+		if err := rows.Scan(&name, &kind, &at); err != nil {
+			return nil, err
+		}
+		days := int(at.Sub(now).Hours() / 24)
+		when := "binnen een dag"
+		if days >= 1 {
+			when = "over " + plural(days, "dag", "dagen")
+		}
+		out = append(out, kind+" "+name+" ("+when+")")
+	}
+	return out, rows.Err()
 }
 
 // dailyOldestOf kiest de regels die al minstens dailyOldAfter openstaan,
