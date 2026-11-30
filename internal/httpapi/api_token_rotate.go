@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -16,14 +15,9 @@ import (
 // rotateAPIToken geeft een API-token (cfa_) een nieuw geheim met dezelfde
 // naam, scope en clusters (backlog 77). Het oude geheim werkt meteen niet
 // meer; ttl_days zet een nieuwe termijn (0 = verloopt niet).
-func (s *Server) rotateAPIToken(w http.ResponseWriter, r *http.Request) {
+func (s *Server) RotateApiToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
-		return
-	}
-	id, err := uuid.Parse(chi.URLParam(r, "tokenId"))
-	if err != nil {
-		writeError(w, http.StatusNotFound, "not_found", "API-token niet gevonden")
 		return
 	}
 	var in struct {

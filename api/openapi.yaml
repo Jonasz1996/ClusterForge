@@ -31,6 +31,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /openapi.yaml:
+    get:
+      operationId: getOpenApiSpec
+      summary: Deze beschrijving zelf, van de draaiende versie (backlog 66)
+      parameters:
+        - { name: download, in: query, required: false, schema: { type: string }, description: "Gezet: als bijlage clusterforge-openapi.yaml" }
+      responses:
+        "200":
+          description: OpenAPI 3 in YAML
+          content:
+            application/yaml:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /self/routes:
+    get:
+      operationId: getSelfRoutes
+      summary: De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SelfRoutes" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /auth/login:
     post:
       operationId: login
@@ -537,6 +562,31 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /audit/integrity:
+    get:
+      operationId: getAuditIntegrity
+      summary: De laatste controle van de hashketen over het logboek (admin, backlog 75)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditIntegrity" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: checkAuditIntegrity
+      summary: Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditIntegrity" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /audit/archive:
     get:
       operationId: getAuditArchive
@@ -1255,6 +1305,27 @@ paths:
       summary: API-token intrekken (admin)
       responses:
         "204": { description: Verwijderd }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api-tokens/{tokenId}/rotate:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rotateApiToken
+      summary: Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenRotate" }
+      responses:
+        "200":
+          description: Het nieuwe geheim, één keer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewApiToken" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -9578,6 +9649,56 @@ components:
         last_used_ip: { type: string }
         rate: { type: string, enum: [normal, high], description: "Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde" }
         limited_24h: { type: integer, description: "Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server" }
+    ApiTokenRotate:
+      type: object
+      required: [ttl_days]
+      properties:
+        ttl_days: { type: integer, minimum: 0, maximum: 3650, description: "Nieuwe termijn in dagen; 0 = verloopt niet" }
+    SelfRoutes:
+      type: object
+      required: [since, routes]
+      properties:
+        since: { type: string, format: date-time }
+        routes:
+          type: array
+          items:
+            type: object
+            required: [method, route, count, avg_ms, p95_ms, errors]
+            properties:
+              method: { type: string }
+              route: { type: string, description: "Het patroon, zoals /api/v1/clusters/{id}" }
+              count: { type: integer }
+              avg_ms: { type: number }
+              p95_ms: { type: number, description: "Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s" }
+              errors: { type: integer, description: Antwoorden met 5xx }
+    AuditIntegrity:
+      type: object
+      required: [last]
+      properties:
+        last:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AuditIntegrityResult" }]
+    AuditIntegrityResult:
+      type: object
+      required: [checked_at, sealed, archived, unsealed, head, head_seq, problems, more]
+      properties:
+        checked_at: { type: string, format: date-time }
+        sealed: { type: integer, format: int64 }
+        archived: { type: integer, format: int64, description: Gezegelde regels die met het archief uit het logboek gingen }
+        unsealed: { type: integer, format: int64, description: Regels ouder dan vijf minuten zonder zegel }
+        head: { type: string, description: De kop van de keten (hex) }
+        head_seq: { type: integer, format: int64 }
+        problems:
+          type: array
+          items:
+            type: object
+            required: [event_id, seq, kind]
+            properties:
+              event_id: { type: integer, format: int64 }
+              seq: { type: integer, format: int64 }
+              kind: { type: string, enum: [changed, deleted, chain] }
+              action: { type: string }
+        more: { type: integer, format: int64, description: Meer problemen dan er in problems staan }
     ApiTokenInput:
       type: object
       required: [name]
