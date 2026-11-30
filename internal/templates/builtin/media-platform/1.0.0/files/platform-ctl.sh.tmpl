@@ -714,7 +714,7 @@ mount_debug() {
 # volledige profielen gaan naar $HEAP_LOG.
 heap_top() {
   url=http://127.0.0.1:$MOUNT_DEBUG_PORT/debug/pprof
-  mkdir -p -m 0700 "$HEAP_LOG"
+  mkdir -p "$HEAP_LOG" && chmod 0700 "$HEAP_LOG"
   t=$(date +%Y%m%d-%H%M%S)
   curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.txt" "$url/heap?debug=1" 2>/dev/null ||
     { echo "  pprof antwoordt niet (mount-debug aan, maar weed mount nog niet herstart?)"; rm -f "$HEAP_LOG/heap-$t.txt"; return 0; }
