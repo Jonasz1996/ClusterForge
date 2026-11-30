@@ -9191,6 +9191,12 @@ export interface components {
                 total: number;
                 errors: number;
             }[];
+            /** @description Backlog 122: wanneer /metrics het laatst gelezen werd en met welk token; ontbreekt als dat sinds de start van deze server niet gebeurde */
+            metrics_read?: {
+                /** Format: date-time */
+                at: string;
+                token: string;
+            };
         };
         AuditIntegrity: {
             last: components["schemas"]["AuditIntegrityResult"] | null;

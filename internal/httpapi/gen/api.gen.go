@@ -14825,6 +14825,12 @@ type SelfRoutes struct {
 		Route string `json:"route"`
 		Total int    `json:"total"`
 	} `json:"failing,omitempty"`
+
+	// MetricsRead Backlog 122: wanneer /metrics het laatst gelezen werd en met welk token; ontbreekt als dat sinds de start van deze server niet gebeurde
+	MetricsRead *struct {
+		At    time.Time `json:"at"`
+		Token string    `json:"token"`
+	} `json:"metrics_read,omitempty"`
 	Routes []struct {
 		AvgMs float32 `json:"avg_ms"`
 		Count int     `json:"count"`

@@ -269,5 +269,10 @@ func (s *Server) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
 	for _, f := range s.routes.failing(time.Now(), 1, 0) {
 		failing = append(failing, map[string]any{"route": f.Route, "total": f.Total, "errors": f.Errors})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"since": processStart, "routes": s.routes.slowest(10, 5), "failing": failing})
+	out := map[string]any{"since": processStart, "routes": s.routes.slowest(10, 5), "failing": failing}
+	// Backlog 122: wanneer een scraper /metrics het laatst las.
+	if m := s.metricsRead.get(); m != nil {
+		out["metrics_read"] = map[string]any{"at": m.At, "token": m.Token}
+	}
+	writeJSON(w, http.StatusOK, out)
 }

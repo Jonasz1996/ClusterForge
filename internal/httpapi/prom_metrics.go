@@ -31,6 +31,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	s.metricsRead.note(t.Name, time.Now())
 	clusters, err := s.q.ListClusters(ctx)
 	if err != nil {
 		s.internalError(w, r, err)

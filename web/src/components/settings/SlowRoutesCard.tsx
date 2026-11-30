@@ -30,6 +30,7 @@ export function SlowRoutesCard() {
         since: string;
         routes: Route[];
         failing?: { route: string; total: number; errors: number }[];
+        metrics_read?: { at: string; token: string };
       }>("GET", "/self/routes"),
     refetchInterval: 60_000,
   });
@@ -43,6 +44,13 @@ export function SlowRoutesCard() {
           aanvragen staan er niet bij. Een scraper leest hetzelfde als
           clusterforge_http_request_duration_seconds.
         </p>
+        {d && (
+          <p className="text-xs text-slate-500">
+            {d.metrics_read
+              ? `/metrics laatst gelezen ${formatWhen(d.metrics_read.at)} met token "${d.metrics_read.token}".`
+              : "/metrics werd sinds de start van deze server nog niet gelezen."}
+          </p>
+        )}
         {d && (d.failing ?? []).length > 0 && (
           <div>
             <h4 className="mb-1 font-medium">Serverfouten het laatste uur</h4>
