@@ -675,7 +675,7 @@ func cssDue(t cssTarget, p CssthemaPage, ok bool, now time.Time) bool {
 	case p.Version != t.Version || p.Node != t.Node:
 		return true
 	case p.Status == CSSError:
-		return now.Sub(*p.CheckedAt) >= cssthemaRetry
+		return now.Sub(*p.CheckedAt) >= cssRetryWait(p, now)
 	default:
 		return now.Sub(*p.CheckedAt) >= cssthemaEvery
 	}
@@ -715,6 +715,17 @@ func cssDueJobs(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, 
 	return due
 }
 
+// cssRetryWait: hoe lang een foute pagina wacht voor een nieuwe poging. Zo
+// lang als ze al faalt, minstens cssthemaRetry en hoogstens cssthemaEvery:
+// een app die even plat lag komt snel terug, een die al dagen weg is kost
+// niet elk half uur een poging.
+func cssRetryWait(p CssthemaPage, now time.Time) time.Duration {
+	if p.FailingSince == nil {
+		return cssthemaRetry
+	}
+	return min(max(now.Sub(*p.FailingSince), cssthemaRetry), cssthemaEvery)
+}
+
 // cssNext beschrijft de volgende ronde: de pagina's die cssDueJobs nu zou
 // kiezen, of anders wanneer de eerste weer aan de beurt is.
 func cssNext(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, pages map[cssKey]CssthemaPage,
@@ -742,7 +753,7 @@ func cssNext(targets []cssTarget, versions map[uuid.UUID]protocol.AppStatus, pag
 			}
 			wait := cssthemaEvery
 			if p.Status == CSSError {
-				wait = cssthemaRetry
+				wait = cssRetryWait(p, now)
 			}
 			at := p.CheckedAt.Add(wait)
 			if n.At == nil || at.Before(*n.At) {
