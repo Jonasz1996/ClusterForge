@@ -14540,6 +14540,30 @@ export interface components {
                 not_after: string;
             }[];
             seaweed?: components["schemas"]["SeaweedFacts"];
+            stuck?: components["schemas"]["StuckFacts"];
+        };
+        /** @description Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol. */
+        StuckFacts: {
+            /** Format: date-time */
+            at: string;
+            more?: number;
+            processes?: {
+                pid: number;
+                comm: string;
+                wchan?: string;
+                unit?: string;
+                container?: string;
+                /** Format: date-time */
+                since: string;
+            }[];
+            mounts?: {
+                path: string;
+                fstype: string;
+                unit?: string;
+                container?: string;
+                /** Format: date-time */
+                since: string;
+            }[];
         };
         /** @description SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in. */
         SeaweedFacts: {

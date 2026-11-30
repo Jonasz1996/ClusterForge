@@ -123,6 +123,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	add("agents-offline", red, plural(len(offline), "agent antwoordt", "agents antwoorden")+" niet", names(offline), "/nodes", len(offline))
 	add("drift", amber, plural(len(drift), "node wijkt", "nodes wijken")+" af van de gewenste staat", names(drift), "/clusters", len(drift))
 	items = append(items, causes...)
+	items = append(items, s.stuckAttention(ctx)...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {

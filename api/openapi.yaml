@@ -15314,6 +15314,38 @@ components:
               not_after: { type: string, format: date-time }
         seaweed:
           $ref: '#/components/schemas/SeaweedFacts'
+        stuck:
+          $ref: '#/components/schemas/StuckFacts'
+    StuckFacts:
+      type: object
+      description: Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+      required: [at]
+      properties:
+        at: { type: string, format: date-time }
+        more: { type: integer }
+        processes:
+          type: array
+          items:
+            type: object
+            required: [pid, comm, since]
+            properties:
+              pid: { type: integer }
+              comm: { type: string }
+              wchan: { type: string }
+              unit: { type: string }
+              container: { type: string }
+              since: { type: string, format: date-time }
+        mounts:
+          type: array
+          items:
+            type: object
+            required: [path, fstype, since]
+            properties:
+              path: { type: string }
+              fstype: { type: string }
+              unit: { type: string }
+              container: { type: string }
+              since: { type: string, format: date-time }
     SeaweedFacts:
       type: object
       description: SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.

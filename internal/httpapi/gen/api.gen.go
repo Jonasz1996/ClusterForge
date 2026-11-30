@@ -10011,7 +10011,10 @@ type Facts struct {
 		Enabled string `json:"enabled"`
 		Name    string `json:"name"`
 	}] `json:"services"`
-	SwapBytes int64 `json:"swap_bytes"`
+
+	// Stuck Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+	Stuck     *StuckFacts `json:"stuck,omitempty"`
+	SwapBytes int64       `json:"swap_bytes"`
 	Upgrades  nullable.Nullable[struct {
 		Packages nullable.Nullable[[]string] `json:"packages"`
 		Security int                         `json:"security"`
@@ -14758,6 +14761,27 @@ type StackUpdateInputPlacement string
 // Status Berekend uit heartbeats, metrics en VIP's (zie internal/status).
 // unknown betekent: geen agent of nog geen gegevens.
 type Status string
+
+// StuckFacts Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+type StuckFacts struct {
+	At     time.Time `json:"at"`
+	More   *int      `json:"more,omitempty"`
+	Mounts *[]struct {
+		Container *string   `json:"container,omitempty"`
+		Fstype    string    `json:"fstype"`
+		Path      string    `json:"path"`
+		Since     time.Time `json:"since"`
+		Unit      *string   `json:"unit,omitempty"`
+	} `json:"mounts,omitempty"`
+	Processes *[]struct {
+		Comm      string    `json:"comm"`
+		Container *string   `json:"container,omitempty"`
+		Pid       int       `json:"pid"`
+		Since     time.Time `json:"since"`
+		Unit      *string   `json:"unit,omitempty"`
+		Wchan     *string   `json:"wchan,omitempty"`
+	} `json:"processes,omitempty"`
+}
 
 // Template defines model for Template.
 type Template struct {
