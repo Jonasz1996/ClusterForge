@@ -435,4 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 290 | Authentik wacht na nieuw image op ready | #566 |
 | 291 | Toepassen toont de back-up vooraf per recept | #567 |
 | 292 | Authentik terugzetten met commando's over alle nodes | #568 |
-| 293 | Accounts: Authentik gekoppeld + ontkoppelen door beheerder | PR_NR |
+| 293 | Accounts: Authentik gekoppeld + ontkoppelen door beheerder | #569 |
