@@ -55,12 +55,18 @@ func (s *Server) capacityAttention(ctx context.Context) []gen.AttentionItem {
 		s.log.WarnContext(ctx, "capaciteit lezen", "err", err)
 		return nil
 	}
-	var soon, week []string
+	var soon, week, mem []string
+	memRed := false
 	for _, it := range items {
 		if !it.Soon || it.DaysLeft == nil {
 			continue
 		}
 		line := it.Label + " (" + capacity.DaysText(*it.DaysLeft) + ")"
+		if it.Kind == capacity.KindMemory {
+			mem = append(mem, line)
+			memRed = memRed || *it.DaysLeft <= 7
+			continue
+		}
 		if *it.DaysLeft <= 7 {
 			week = append(week, line)
 		} else {
@@ -76,6 +82,17 @@ func (s *Server) capacityAttention(ctx context.Context) []gen.AttentionItem {
 	if len(soon) > 0 {
 		out = append(out, gen.AttentionItem{Id: "capacity", Tone: gen.AttentionItemToneAmber, Count: len(soon), Href: "/onderhoud/capaciteit",
 			Title: plural(len(soon), "schijf zit", "schijven zitten") + " binnen " + plural(weeks, "week", "weken") + " vol", Detail: names(soon), Help: help})
+	}
+	if len(mem) > 0 {
+		tone := gen.AttentionItemToneAmber
+		if memRed {
+			tone = gen.AttentionItemToneRed
+		}
+		out = append(out, gen.AttentionItem{Id: "capacity-memory", Tone: tone, Count: len(mem), Href: "/onderhoud/capaciteit",
+			Title:  plural(len(mem), "Proxmox-host loopt", "Proxmox-hosts lopen") + " vol in geheugen",
+			Detail: names(mem),
+			Help: ptr("Volgens de piek van elke dag zit het geheugen van deze host binnen de drempel op 90 %. Verhuis een VM of container naar een andere host, " +
+				"verklein het geheugen van gasten die het niet gebruiken, of beperk de ZFS-cache (zfs_arc_max).")})
 	}
 	return out
 }

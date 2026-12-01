@@ -361,6 +361,10 @@ func serve() error {
 	// Een database verhuizen begint bij een server onder Databases.
 	cmps.Overview = dbs.Overview
 	memory := metrics.NewClient(cfg.VictoriaMetricsURL)
+	if memory.Enabled() {
+		// Backlog 23: geheugentrend van de Proxmox-hosts.
+		capa.Mem = capacity.VMMemPeaks(memory.DailyPeak)
+	}
 	cmps.Memory = func(ctx context.Context) (map[uuid.UUID]float64, error) { return memory.MemoryP95(ctx, time.Now()) }
 	runner.OnFinished(components.Kind, func(context.Context, store.Job) { dbs.Kick() })
 	// Onderhoud en herstarten van een node met een database: eerst

@@ -10,11 +10,12 @@ import { useMe } from "@/lib/auth";
 import { call } from "@/lib/replace";
 
 // Capaciteitsplanning (backlog 4): per schijf de groei en wanneer hij vol
-// zit, met een drempel in weken voor het overzicht.
+// zit, met een drempel in weken voor het overzicht. Backlog 23: ook het
+// geheugen van de Proxmox-hosts (piek per dag, vol bij 90 %).
 
 type Point = { day: string; used_bytes: number; size_bytes: number };
 type Item = {
-  kind: "node" | "storage";
+  kind: "node" | "storage" | "memory";
   key: string;
   label: string;
   location: string;
@@ -62,6 +63,55 @@ function Spark({ points }: { points: Point[] }) {
   );
 }
 
+function ItemsTable({ items, memory }: { items: Item[]; memory: boolean }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className={tableClass}>
+        <thead className="border-b border-slate-200 dark:border-slate-800">
+          <tr>
+            <th className={thClass}>{memory ? "Host" : "Schijf"}</th>
+            <th className={thClass}>Waar</th>
+            <th className={thClass}>Bezet</th>
+            <th className={thClass}>Groei per week</th>
+            <th className={thClass}>Vol</th>
+            <th className={thClass}>Trend</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {items.map((it) => (
+            <tr key={`${it.kind}:${it.key}`}>
+              <td className={tdClass}>
+                <Link href={it.href} className={linkClass}>
+                  {it.label}
+                </Link>
+                <span className="block text-xs text-slate-500">{it.kind === "node" ? "bestandssysteem" : it.kind === "memory" ? "geheugen" : "Proxmox-opslag"}</span>
+              </td>
+              <td className={tdClass}>{it.location}</td>
+              <td className={tdClass}>
+                <Badge tone={it.percent >= 90 ? "red" : it.percent >= 80 ? "amber" : "slate"}>{Math.round(it.percent)} %</Badge>
+                <span className="block text-xs text-slate-500">
+                  {size(it.used_bytes)} van {size(it.size_bytes)}
+                </span>
+              </td>
+              <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-400">nog te weinig metingen</span> : size(it.per_week_bytes)}</td>
+              <td className={tdClass}>
+                {it.days_left === null ? (
+                  <span className="text-slate-400">{it.per_week_bytes === null ? "–" : "groeit niet"}</span>
+                ) : (
+                  <Badge tone={it.days_left <= 7 ? "red" : it.soon ? "amber" : "slate"}>{daysText(it.days_left)}</Badge>
+                )}
+              </td>
+              <td className={tdClass}>
+                <Spark points={it.points} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function CapacityPage() {
   const admin = useMe().data?.user.role === "admin";
   const qc = useQueryClient();
@@ -77,7 +127,9 @@ export default function CapacityPage() {
   });
   const data = q.data;
   const shown = weeks ?? String(data?.weeks ?? "");
-  const soon = data?.items.filter((i) => i.soon) ?? [];
+  const disks = data?.items.filter((i) => i.kind !== "memory") ?? [];
+  const mem = data?.items.filter((i) => i.kind === "memory") ?? [];
+  const soon = disks.filter((i) => i.soon);
 
   const submit = async () => {
     const w = Number(shown);
@@ -88,7 +140,7 @@ export default function CapacityPage() {
     <div className="space-y-6">
       <PageHeader
         title="Capaciteit"
-        description="Per schijf hoe snel hij groeit en wanneer hij vol zit, volgens de trend van de laatste weken. ClusterForge meet elk uur de bestandssystemen van de nodes en de Proxmox-opslag; na vijf dagen metingen komt er een voorspelling."
+        description="Per schijf hoe snel hij groeit en wanneer hij vol zit, volgens de trend van de laatste weken. ClusterForge meet elk uur de bestandssystemen van de nodes, de Proxmox-opslag en het geheugen van de Proxmox-hosts; na vijf dagen metingen komt er een voorspelling."
       />
       <QueryState q={q}>
         {data && (
@@ -134,52 +186,22 @@ export default function CapacityPage() {
             {data.items.length === 0 ? (
               <Empty>Nog geen metingen. De eerste komt een minuut na het starten van de server, daarna elk uur.</Empty>
             ) : (
-              <Card title="Schijven">
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead className="border-b border-slate-200 dark:border-slate-800">
-                      <tr>
-                        <th className={thClass}>Schijf</th>
-                        <th className={thClass}>Waar</th>
-                        <th className={thClass}>Bezet</th>
-                        <th className={thClass}>Groei per week</th>
-                        <th className={thClass}>Vol</th>
-                        <th className={thClass}>Trend</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {data.items.map((it) => (
-                        <tr key={`${it.kind}:${it.key}`}>
-                          <td className={tdClass}>
-                            <Link href={it.href} className={linkClass}>
-                              {it.label}
-                            </Link>
-                            <span className="block text-xs text-slate-500">{it.kind === "node" ? "bestandssysteem" : "Proxmox-opslag"}</span>
-                          </td>
-                          <td className={tdClass}>{it.location}</td>
-                          <td className={tdClass}>
-                            <Badge tone={it.percent >= 90 ? "red" : it.percent >= 80 ? "amber" : "slate"}>{Math.round(it.percent)} %</Badge>
-                            <span className="block text-xs text-slate-500">
-                              {size(it.used_bytes)} van {size(it.size_bytes)}
-                            </span>
-                          </td>
-                          <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-400">nog te weinig metingen</span> : size(it.per_week_bytes)}</td>
-                          <td className={tdClass}>
-                            {it.days_left === null ? (
-                              <span className="text-slate-400">{it.per_week_bytes === null ? "–" : "groeit niet"}</span>
-                            ) : (
-                              <Badge tone={it.days_left <= 7 ? "red" : it.soon ? "amber" : "slate"}>{daysText(it.days_left)}</Badge>
-                            )}
-                          </td>
-                          <td className={tdClass}>
-                            <Spark points={it.points} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+              <>
+                {disks.length > 0 && (
+                  <Card title="Schijven">
+                    <ItemsTable items={disks} memory={false} />
+                  </Card>
+                )}
+                {mem.length > 0 && (
+                  <Card title="Geheugen van de Proxmox-hosts">
+                    <p className="mb-2 text-xs text-slate-500">
+                      De hoogste bezetting van elke dag; vol is 90 %, daarboven begint de host te swappen of grijpt de OOM-killer in. Met een agent op de host komt de trend uit
+                      VictoriaMetrics, anders uit de Proxmox-sync.
+                    </p>
+                    <ItemsTable items={mem} memory />
+                  </Card>
+                )}
+              </>
             )}
           </>
         )}

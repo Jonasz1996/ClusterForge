@@ -287,3 +287,48 @@ func align(raw []rawSeries, legend string, start time.Time, step time.Duration, 
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Label < out[j].Label })
 	return out
 }
+
+// DailyPeak geeft per waarde van label by de hoogste waarde van expr per
+// dag (max_over_time over een dag), voor de laatste days dagen tot now.
+// Elke tijd is het begin van de dag in UTC (capaciteitsplanning, backlog 23).
+func (c *Client) DailyPeak(ctx context.Context, expr, by string, days int, now time.Time) (map[string]map[time.Time]float64, error) {
+	if !c.Enabled() {
+		return nil, ErrDisabled
+	}
+	day := 24 * time.Hour
+	// Het punt op het einde van dag d bevat het maximum van die dag.
+	end := now.UTC().Truncate(day).Add(day)
+	start := end.Add(-time.Duration(days) * day)
+	q := "max by (" + by + ") (max_over_time((" + expr + ")[1d]))"
+	raw, err := c.queryRange(ctx, q, start, end, day)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]map[time.Time]float64{}
+	for _, r := range raw {
+		k := r.Metric[by]
+		if k == "" {
+			continue
+		}
+		m := out[k]
+		if m == nil {
+			m = map[time.Time]float64{}
+			out[k] = m
+		}
+		for _, p := range r.Values {
+			ts, ok := p[0].(float64)
+			str, ok2 := p[1].(string)
+			if !ok || !ok2 {
+				continue
+			}
+			v, err := strconv.ParseFloat(str, 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				continue
+			}
+			// Het punt om 00:00 is de piek van de dag ervoor; de laatste
+			// (morgen 00:00) is die van vandaag tot nu.
+			m[time.Unix(int64(ts), 0).UTC().Add(-day)] = v
+		}
+	}
+	return out, nil
+}
