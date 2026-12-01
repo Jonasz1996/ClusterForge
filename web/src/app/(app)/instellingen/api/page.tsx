@@ -803,7 +803,7 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_kube_api_ok{(cluster, env)}
+                clusterforge_kube_api_ok{"{cluster,env}"}
               </code>
               : 1 als de Kubernetes-API bij de laatste samenvatting antwoordde.
             </li>
@@ -815,7 +815,7 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_kube_pods{state}
+                clusterforge_kube_pods{"{state}"}
               </code>
               : pods die draaien (running), wachten (pending) of aandacht vragen
               (problem: blijven herstarten, image niet te halen).
