@@ -21,6 +21,8 @@ import {
   useCreateApiToken,
   useDashboardPreview,
   useDeleteApiToken,
+  useRotateApiToken,
+  ttlOf,
   type ApiToken,
   type DashboardCluster,
 } from "@/lib/apitokens";
@@ -163,6 +165,10 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
 
 function TokenList({ items }: { items: ApiToken[] }) {
   const remove = useDeleteApiToken();
+  const rotate = useRotateApiToken();
+  const [fresh, setFresh] = useState<{ name: string; token: string } | null>(
+    null,
+  );
   const [now] = useState(() => Date.now());
   if (items.length === 0)
     return <p className="text-slate-500">Nog geen tokens.</p>;
@@ -219,7 +225,30 @@ function TokenList({ items }: { items: ApiToken[] }) {
                     </span>
                   )}
                 </td>
-                <td className="py-2 text-right">
+                <td className="space-x-1 py-2 text-right whitespace-nowrap">
+                  <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
+                    disabled={rotate.isPending}
+                    onClick={async () => {
+                      const days = ttlOf(t);
+                      if (
+                        await askConfirm(
+                          `Token "${t.name}" vernieuwen? Je krijgt een nieuw geheim met dezelfde scope en clusters${days ? `, ${days} dagen geldig` : ""}. Het oude werkt meteen niet meer: zet het nieuwe in het dashboard of de scraper.`,
+                          { confirmLabel: "Vernieuwen" },
+                        )
+                      )
+                        rotate.mutate(
+                          { id: t.id, ttl_days: days },
+                          {
+                            onSuccess: (d) =>
+                              setFresh({ name: t.name, token: d.token }),
+                          },
+                        );
+                    }}
+                  >
+                    Vernieuwen
+                  </Button>
                   <Button
                     variant="secondary-danger"
                     className="px-2 py-1 text-xs"
@@ -241,6 +270,25 @@ function TokenList({ items }: { items: ApiToken[] }) {
           })}
         </tbody>
       </table>
+      {rotate.error && (
+        <Alert>
+          {rotate.error instanceof Error
+            ? rotate.error.message
+            : "Vernieuwen mislukte"}
+        </Alert>
+      )}
+      {fresh && (
+        <div className="mt-3 space-y-2">
+          <p>
+            Nieuw geheim voor <strong>{fresh.name}</strong>. Je ziet het maar
+            één keer; het oude werkt niet meer.
+          </p>
+          <CopyBlock text={fresh.token} />
+          <Button variant="secondary" onClick={() => setFresh(null)}>
+            Klaar
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

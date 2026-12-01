@@ -92,5 +92,5 @@ func (s *Server) apiTokenExpiryAttention(ctx context.Context) []gen.AttentionIte
 		Title:  plural(len(list), "API-token verloopt (bijna)", "API-tokens verlopen (bijna)"),
 		Detail: names(list),
 		Help: ptr("Na de vervaldatum weigert ClusterForge het token, en het dashboard of de scraper die het gebruikt, krijgt niets meer. " +
-			"Maak bij Instellingen een nieuw token met dezelfde scope, zet het in de homepage of de scraper, en trek daarna het oude in.")}}
+			"Kies Vernieuwen bij het token (Instellingen → Dashboard-API): je krijgt een nieuw geheim met dezelfde scope en een nieuwe termijn. Zet het daarna in de homepage of de scraper.")}}
 }
