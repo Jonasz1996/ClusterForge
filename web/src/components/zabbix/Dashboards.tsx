@@ -449,7 +449,7 @@ export function useAutoRefresh(seconds: number) {
     if (!seconds) return;
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      for (const k of ["zabbix-overview", "zabbix-metrics", "zabbix-events", "zabbix-series", "zabbix-latest"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["zabbix-overview", "zabbix-metrics", "zabbix-events", "zabbix-series", "zabbix-latest", "zabbix-by-key"]) void qc.invalidateQueries({ queryKey: [k] });
     }, seconds * 1000);
     return () => clearInterval(t);
   }, [seconds, qc]);

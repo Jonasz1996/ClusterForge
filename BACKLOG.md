@@ -102,8 +102,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 210 | Zabbix-dashboards: sjabloon "Databases" (Galera en Patroni) | zabbix | M | Jonas' databasecluster in één oogopslag. |
-| 211 | Zabbix-dashboards: niet verversen als het tabblad verborgen is | zabbix | L | Minder last voor Zabbix en de server. |
 | 212 | Data-export: tabel `attention` (Wat moet ik doen nu) | data | M | Hoeveel open punten, hoe lang al, ook in Power BI. |
 | 213 | Data-export: tabel `capacity` (dagen tot vol per node) | data | M | Capaciteit plannen in Excel. |
 | 214 | Data-export: kolommen kiezen met `columns=` | data | L | Kleinere antwoorden voor een script. |
@@ -327,3 +325,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 207 | Zabbix: van een host naar zijn dashboard | #480 |
 | 208 | API-gids ronde 17 | #481 |
 | 209 | Zabbix-dashboards: problemen van de gekozen host | #482 |
+| 210 | Zabbix-dashboards: sjabloon Databases | uitgesteld: eerst nakijken welke Galera- en Patroni-templates (en dus keys) Jonas' Zabbix gebruikt; een sjabloon met verkeerde keys toont niets |
+| 211 | Zabbix-dashboards: tabellen verversen mee (verborgen tabblad pauzeerde al) | PR_NR |
