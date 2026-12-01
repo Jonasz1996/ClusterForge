@@ -27,6 +27,13 @@ func TestNotifyNoiseMute(t *testing.T) {
 	if s := viewer.do("GET", "/api/v1/notify/noise", nil, &n); s != http.StatusOK || n.Days != 7 || len(n.Outcomes) != 6 || len(n.Muted) != 0 {
 		t.Fatalf("ruis: %d %+v", s, n)
 	}
+	// Backlog 222: periode 1, 7 of 30 dagen.
+	if s := viewer.do("GET", "/api/v1/notify/noise?days=30", nil, &n); s != http.StatusOK || n.Days != 30 {
+		t.Fatalf("ruis 30 dagen: %d %+v", s, n)
+	}
+	if s := viewer.do("GET", "/api/v1/notify/noise?days=3", nil, nil); s != http.StatusBadRequest {
+		t.Fatalf("ruis 3 dagen: %d", s)
+	}
 	if s := viewer.do("POST", "/api/v1/notify/mute", map[string]any{"event": "job.failed", "mute": true}, nil); s != http.StatusForbidden {
 		t.Fatalf("kijker dempt: %d", s)
 	}
