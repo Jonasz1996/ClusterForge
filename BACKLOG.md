@@ -360,4 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 229 | Grafana: voorbeelddashboard om te importeren | #501 |
 | 230 | Zabbix-dashboards: grafiek als CSV | #502 |
 | 231 | API-gids: alarmen per groep | #503 |
-| 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | PR_NR |
+| 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | #505 |
