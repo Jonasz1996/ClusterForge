@@ -377,6 +377,9 @@ type params struct {
 	RestoreTest *RestoreTest `json:"restore_test,omitempty"`
 	// HostUpdate is een ronde host-updates (fase 26 M4).
 	HostUpdate *HostUpdate `json:"host_update,omitempty"`
+	// SnapRollback is een update-snapshot die met de hand terug gaat
+	// (backlog 270).
+	SnapRollback *uuid.UUID `json:"snap_rollback,omitempty"`
 }
 
 // Start zet een actie in de wachtrij.
@@ -562,6 +565,11 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	}
 	if p.HostUpdate != nil {
 		return s.runHostUpdate(ctx, j, p)
+	}
+	if p.SnapRollback != nil {
+		return j.Step(ctx, j.Title, func(ctx context.Context, st *jobs.Step) error {
+			return UpdateSnapshots{S: s}.Rollback(ctx, st, *p.SnapRollback)
+		})
 	}
 	if err := s.openSealed(&p); err != nil {
 		return err

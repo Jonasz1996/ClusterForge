@@ -1891,6 +1891,22 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/UpdateSnapshot" }
         "401": { $ref: "#/components/responses/Error" }
+  /update-snapshots/{id}/rollback:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rollbackUpdateSnapshot
+      summary: "Backlog 270: de gast met de hand terugzetten naar deze snapshot en starten; de snapshot blijft staan (admin, taak, met bevestiging in het scherm)"
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /update-snapshots/delete:
     post:
       operationId: deleteUpdateSnapshots

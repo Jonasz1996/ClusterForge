@@ -85,6 +85,20 @@ func (s *Server) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"job_ids": jobIDs(started), "failed": failed})
 }
 
+// RollbackUpdateSnapshot zet de gast terug naar de snapshot (backlog 270).
+func (s *Server) RollbackUpdateSnapshot(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	j, err := s.pvehosts.StartSnapshotRollback(r.Context(), events.User(p.User.ID), id)
+	if err != nil {
+		s.pveHostError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
+}
+
 // updateSnapshotAttention: update-snapshots ouder dan twee weken.
 func (s *Server) updateSnapshotAttention(ctx context.Context) []gen.AttentionItem {
 	rows, err := s.q.ListUpdateSnapshots(ctx)
