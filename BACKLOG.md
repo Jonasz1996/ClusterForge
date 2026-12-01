@@ -97,8 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 203 | OpenAPI: `/data` en `/data/{set}` beschrijven | api | M | Nu staan ze nog in de lijst met onbeschreven routes. |
-| 204 | Handleiding Power BI: voorbeeld van een maandrapport | docs | L | Van tabel naar rapport in een paar stappen. |
 | 205 | Zabbix-dashboards: paneel "status" met drempels (groen, oranje, rood) | zabbix | M | Zoals een stat-paneel in Grafana. |
 | 206 | Zabbix-dashboards: exporteren en importeren als JSON | zabbix | M | Een dashboard bewaren of kopiëren. |
 | 207 | Zabbix: van een host meteen naar het dashboard "Eén host" | zabbix | L | De hostkeuze staat al in de URL. |
@@ -310,3 +308,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 200 | Wat moet ik doen: melding te vaak | #475 |
 | 201 | Stille uren per kanaal | #476 |
 | 202 | Data-export: meldingen per dag | #477 |
+| 203 | OpenAPI: /data beschrijven | vervallen: de OpenAPI beschrijft de routes met een sessie; tokenroutes zoals /metrics en /pentest/nodes staan in de API-gids en docs/powerbi.md |
+| 204 | Handleiding Power BI: maandrapport | PR_NR |

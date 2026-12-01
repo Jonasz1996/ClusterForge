@@ -55,6 +55,38 @@ Handige eerste rapporten:
 - Waar het verkeer naartoe gaat: `flows_hourly`, som van `count` per `src_name` en `dst_name` (een Sankey-visual werkt goed), gefilterd op `action`.
 - Wat het vaakst misloopt: `jobs_daily` met `status = failed`, per `kind`.
 
+## Voorbeeld: een maandrapport
+
+Een rapport van één pagina dat elke maand hetzelfde toont: hoe beschikbaar alles was, wat er misging en hoeveel ruis de meldingen hadden.
+
+1. Laad `uptime_daily`, `incidents`, `jobs_daily` en `notify_daily` zoals hierboven, met `from` op de eerste van vorige maand. Zet `day` en `started_at` op het type datum.
+2. Maak een datumtabel (**Modelleren → Nieuwe tabel**):
+
+   ```
+   Datum = CALENDAR(DATE(2026, 1, 1), TODAY())
+   ```
+
+   en koppel `Datum[Date]` aan `uptime_daily[day]`, `jobs_daily[day]`, `notify_daily[day]` en `incidents[started_at]` (als datum).
+3. Maatregelen (**Nieuwe meting**):
+
+   ```
+   Uptime % = AVERAGE(uptime_daily[uptime_percent])
+   Keren plat = SUM(uptime_daily[outages])
+   Mislukte taken = CALCULATE(SUM(jobs_daily[count]), jobs_daily[status] = "failed")
+   Meldingen los = CALCULATE(SUM(notify_daily[count]), notify_daily[outcome] = "sent")
+   Meldingen tegengehouden = CALCULATE(SUM(notify_daily[count]), notify_daily[outcome] IN {"repeat", "muted", "limited", "quiet"})
+   ```
+
+4. De pagina:
+   - een **slicer** op `Datum[Date]` met **Relatief datumfilter: vorige 1 maand**;
+   - vier **kaarten**: Uptime %, Keren plat, Mislukte taken, Meldingen tegengehouden;
+   - een **tabel** met `uptime_daily[cluster]` en Uptime %, oplopend gesorteerd, zodat het slechtste cluster bovenaan staat;
+   - een **gestapeld kolomdiagram** van `notify_daily[count]` per week, met `outcome` als legenda: zo zie je of het bundelen en dempen de ruis echt kleiner maakt;
+   - de lijst `incidents` met `title`, `clusters` en `duration_minutes`.
+5. Publiceer naar de Power BI-service en plan een vernieuwing (dagelijks is genoeg). De service bereikt `192.168.113.153` alleen via een **on-premises data gateway** in je netwerk.
+
+Kloppen de kolomnamen niet met deze voorbeelden, kijk dan bij `GET /api/v1/data`: daar staat per tabel de exacte lijst.
+
 ## Excel
 
 **Gegevens → Gegevens ophalen → Uit andere bronnen → Lege query** en dezelfde query als hierboven. Of in één keer als CSV:
