@@ -12215,6 +12215,19 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WeekLine" }
           description: "Wijzigingen aan accounts in de week (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste eerst, met wie het deed (backlog 337, max. 30)"
+        db_stuck:
+          type: array
+          description: "Per cluster hoe vaak een MariaDB vastzat en wat het zelfherstel deed in de week, de meeste eerst (backlog 361)"
+          items:
+            type: object
+            required: [cluster, detected, killed, restarted, alarms, upgrades_failed]
+            properties:
+              cluster: { type: string }
+              detected: { type: integer }
+              killed: { type: integer }
+              restarted: { type: integer }
+              alarms: { type: integer }
+              upgrades_failed: { type: integer }
         zabbix:
           type: object
           required: [started, resolved, longest]

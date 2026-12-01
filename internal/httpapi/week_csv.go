@@ -134,6 +134,10 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("accounts", l.Title, 1, "", l.Detail+" "+at)
 	}
+	for _, d := range r.DBStuck {
+		row("db_stuck", "vastgelopen MariaDB op "+d.Cluster, d.Detected, "keer",
+			fmt.Sprintf("%d afgebroken, %d herstart, %d alarm, %d upgrade mislukt", d.Killed, d.Restarted, d.Alarms, d.UpgradesFailed))
+	}
 	if n := len(r.AdminsNo2FA); n > 0 {
 		row("2fa", "beheerders zonder", n, "", strings.Join(r.AdminsNo2FA, ", "))
 	}

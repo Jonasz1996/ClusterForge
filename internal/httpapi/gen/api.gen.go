@@ -17759,8 +17759,18 @@ type WeekReport struct {
 	} `json:"compare,omitempty"`
 
 	// Complete false: de week loopt nog
-	Complete bool       `json:"complete"`
-	Disks    []WeekDisk `json:"disks"`
+	Complete bool `json:"complete"`
+
+	// DbStuck Per cluster hoe vaak een MariaDB vastzat en wat het zelfherstel deed in de week, de meeste eerst (backlog 361)
+	DbStuck *[]struct {
+		Alarms         int    `json:"alarms"`
+		Cluster        string `json:"cluster"`
+		Detected       int    `json:"detected"`
+		Killed         int    `json:"killed"`
+		Restarted      int    `json:"restarted"`
+		UpgradesFailed int    `json:"upgrades_failed"`
+	} `json:"db_stuck,omitempty"`
+	Disks []WeekDisk `json:"disks"`
 
 	// FailoverTests Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
 	FailoverTests []WeekLastTest `json:"failover_tests"`

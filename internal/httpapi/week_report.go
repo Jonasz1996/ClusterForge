@@ -140,6 +140,18 @@ type weekReportOut struct {
 	// (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste
 	// eerst, met wie het deed.
 	Accounts []weekLine `json:"accounts"`
+	// DBStuck (backlog 361): per cluster hoe vaak een MariaDB vastzat en wat
+	// het zelfherstel deed in de week, de meeste eerst.
+	DBStuck []weekDBStuck `json:"db_stuck"`
+}
+
+type weekDBStuck struct {
+	Cluster        string `json:"cluster"`
+	Detected       int    `json:"detected"`
+	Killed         int    `json:"killed"`
+	Restarted      int    `json:"restarted"`
+	Alarms         int    `json:"alarms"`
+	UpgradesFailed int    `json:"upgrades_failed"`
 }
 
 type weekRollouts struct {
@@ -387,6 +399,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.BreakGlass = []weekLine{}
 	out.BreakGlassUntested = []string{}
 	out.Accounts = []weekLine{}
+	out.DBStuck = []weekDBStuck{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -443,6 +456,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAccounts(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportDBStuck(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -1157,4 +1173,31 @@ func (s *Server) weekReportAccounts(ctx context.Context, from, end time.Time, ou
 		out.Accounts = append(out.Accounts, weekLine{Tone: "grey", Title: e.Summary, Detail: detail, Href: "/logboek?category=security", At: &at})
 	}
 	return nil
+}
+
+// weekReportDBStuck (backlog 361): het zelfherstel van MariaDB per cluster
+// in de week.
+func (s *Server) weekReportDBStuck(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(c.name, ''),
+			count(*) FILTER (WHERE e.action = 'cluster.database_stuck')::int,
+			count(*) FILTER (WHERE e.action = 'cluster.database_stuck_killed')::int,
+			count(*) FILTER (WHERE e.action = 'cluster.database_stuck_restarted')::int,
+			count(*) FILTER (WHERE e.action = 'cluster.database_stuck_alarm')::int,
+			count(*) FILTER (WHERE e.action = 'cluster.database_upgrade_failed')::int
+		FROM events e LEFT JOIN clusters c ON c.id = e.cluster_id
+		WHERE e.action IN ('cluster.database_stuck', 'cluster.database_stuck_killed', 'cluster.database_stuck_restarted',
+			'cluster.database_stuck_alarm', 'cluster.database_upgrade_failed') AND e.ts >= $1 AND e.ts < $2
+		GROUP BY 1 ORDER BY 2 DESC, 5 DESC, 1`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d weekDBStuck
+		if err := rows.Scan(&d.Cluster, &d.Detected, &d.Killed, &d.Restarted, &d.Alarms, &d.UpgradesFailed); err != nil {
+			return err
+		}
+		out.DBStuck = append(out.DBStuck, d)
+	}
+	return rows.Err()
 }
