@@ -249,6 +249,9 @@ type NoiseSource struct {
 	// Until (backlog 199): tot wanneer een soort gedempt is; nil is voor
 	// altijd.
 	Until *time.Time `json:"until,omitempty"`
+	// Since (backlog 238): sinds wanneer gedempt; ontbreekt bij een
+	// demping van voor deze versie.
+	Since *time.Time `json:"since,omitempty"`
 	// Example is de titel van de laatste.
 	Example string    `json:"example"`
 	Last    time.Time `json:"last"`
@@ -368,6 +371,9 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 		if until, ok := st.Rules.MutedUntil[ev]; ok {
 			src.Until = &until
 		}
+		if since, ok := st.Rules.MutedSince[ev]; ok {
+			src.Since = &since
+		}
 		out.Muted = append(out.Muted, *src)
 	}
 	return out, nil
@@ -443,6 +449,12 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 	if !mute && !has {
 		return nil
 	}
+	since := map[string]time.Time{}
+	for k, v := range r.MutedSince {
+		if slices.Contains(r.Muted, k) && k != event {
+			since[k] = v
+		}
+	}
 	r.Muted = slices.DeleteFunc(r.Muted, func(e string) bool { return e == event })
 	delete(until, event)
 	if mute {
@@ -450,11 +462,13 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 			return &FieldError{"hoogstens 50 gedempte soorten"}
 		}
 		r.Muted = append(r.Muted, event)
+		since[event] = s.Now().UTC().Truncate(time.Second)
 		if hours > 0 {
 			until[event] = s.Now().Add(time.Duration(hours) * time.Hour).UTC().Truncate(time.Second)
 		}
 	}
 	r.MutedUntil = until
+	r.MutedSince = since
 	if r.Muted == nil {
 		r.Muted = []string{}
 	}

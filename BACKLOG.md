@@ -112,7 +112,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 238 | Wat moet ik doen: een gedempte titel die al 30 dagen gedempt is, terug voorstellen | meldingen | L | Vergeten dempingen opruimen. |
 | 239 | Grafana-dashboard: paneel Meldingsruis per titel (notify_titles) | docs | L | Ook in Grafana zien wie lawaai maakt. |
 | 240 | Grafana-dashboard: paneel Logins (logins_daily) | docs | L | Mislukte logins naast de rest. |
 | 241 | Prometheus: hoe lang een /data-aanvraag duurt per tabel | metrics | L | Trage tabellen vinden voor ze Power BI laten haperen. |
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 235 | Data: incidents met notitie over de oorzaak | #508 |
 | 236 | Meldingen: per cluster dempen | #509 |
 | 237 | Ruis: link naar het logboek per soort | #510 |
+| 238 | Wat moet ik doen: al 30 dagen gedempt | PR_NR |

@@ -20055,6 +20055,7 @@ components:
         muted: { type: boolean }
         mutable: { type: boolean, description: "Mag gedempt worden (dienst plat en overzichten niet)" }
         until: { type: string, format: date-time, description: "Tot wanneer gedempt; ontbreekt bij voor altijd" }
+        since: { type: string, format: date-time, description: "Sinds wanneer gedempt; ontbreekt bij een demping van voor deze versie" }
         example: { type: string, description: De titel van de laatste }
         last: { type: string, format: date-time }
         titles:
