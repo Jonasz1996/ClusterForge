@@ -43,6 +43,19 @@ func (s *Server) attentionSince(ctx context.Context, items []gen.AttentionItem) 
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	// Backlog 267: per dag en kleur het hoogste en het laatste aantal.
+	count := map[string]int{string(gen.AttentionItemToneRed): 0, string(gen.AttentionItemToneAmber): 0}
+	for _, it := range items {
+		count[string(it.Tone)]++
+	}
+	day := time.Now().Format("2006-01-02")
+	for tone, n := range count {
+		if _, err := tx.Exec(ctx, `INSERT INTO attention_daily (day, tone, max_count, last_count) VALUES ($1::date, $2, $3, $3)
+			ON CONFLICT (day, tone) DO UPDATE SET max_count = greatest(attention_daily.max_count, EXCLUDED.max_count),
+				last_count = EXCLUDED.last_count, updated_at = now()`, day, tone, n); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}

@@ -142,6 +142,10 @@ const dataSetGuide: [string, string][] = [
     "open en aanvaarde beveiligingsbevindingen met ernst en dagen open.",
   ],
   [
+    "attention_daily",
+    "Wat moet ik doen per dag en kleur: het hoogste en het laatste aantal regels.",
+  ],
+  [
     "agents",
     "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
   ],
