@@ -57,6 +57,7 @@ Een kijker kan niets wijzigen aan clusters, nodes of instellingen: elke andere w
 | **Beheerder… / Alleen-lezen…** | de rol wijzigen; niet je eigen rol en nooit de laatste beheerder |
 | **Herstellen…** | wachtwoord of authenticator kwijt: tijdelijk wachtwoord (1 uur), 2FA opnieuw instellen, sessies afgemeld |
 | **Uitschakelen… / Inschakelen…** | aanmelden blokkeren of weer toelaten; alles blijft bewaard |
+| **Notitie…** | korte notitie bij het account (wie, waarvoor, waar het wachtwoord van break-glass offline ligt); geen wachtwoorden zelf |
 | **Break-glass…** | dit account wordt de noodweg (zie hieronder) |
 | **Ontkoppelen…** | de Authentik-koppeling van een ander account losmaken; het lokale wachtwoord en de 2FA blijven, opnieuw koppelen doet de gebruiker zelf |
 

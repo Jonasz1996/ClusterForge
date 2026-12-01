@@ -485,6 +485,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts/{userId}/note": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * De notitie van een account zetten (admin)
+     * @description Backlog 346. Waarvoor het account is en van wie; geen wachtwoorden of geheimen. Hoogstens 500 tekens.
+     */
+    put: operations["setAccountNote"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -14144,6 +14164,8 @@ export interface components {
       authentik_linked: boolean;
       /** @description Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld */
       break_glass: boolean;
+      /** @description Backlog 346: waarvoor dit account is en van wie (max. 500 tekens) */
+      note: string;
       /**
        * Format: date-time
        * @description Backlog 335: een tijdelijk wachtwoord (na aanmaken of herstel) dat nog niet gebruikt is, en tot wanneer het werkt; null als er geen openstaat
@@ -21884,6 +21906,36 @@ export interface operations {
       404: components["responses"]["Error"];
       409: components["responses"]["Error"];
       429: components["responses"]["Error"];
+    };
+  };
+  setAccountNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          note: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Bewaard */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   oidcCallback: {

@@ -2687,6 +2687,7 @@ type User struct {
 	OidcSubject           *string
 	KnownIps              []string
 	BreakGlass            bool
+	Note                  string
 }
 
 type Vip struct {

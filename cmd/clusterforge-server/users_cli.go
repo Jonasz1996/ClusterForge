@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -53,7 +54,7 @@ func userList() error {
 		return err
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "GEBRUIKER\tROL\t2FA\tSOORT\tAUTHENTIK\tSTAAT\tLAATSTE LOGIN")
+	_, _ = fmt.Fprintln(w, "GEBRUIKER\tROL\t2FA\tSOORT\tAUTHENTIK\tSTAAT\tLAATSTE LOGIN\tNOTITIE")
 	yes := func(b bool, y, n string) string {
 		if b {
 			return y
@@ -65,8 +66,12 @@ func userList() error {
 		if r.LastLogin.After(time.Unix(0, 0)) {
 			last = r.LastLogin.Local().Format("2006-01-02 15:04")
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Username, r.Role, yes(r.Totp, "ja", "nee"),
-			yes(r.BreakGlass, "break-glass", "gewoon"), yes(r.Linked, "gekoppeld", "-"), yes(r.Disabled, "uitgeschakeld", "actief"), last)
+		note := strings.ReplaceAll(r.Note, "\n", " ")
+		if r := []rune(note); len(r) > 40 {
+			note = string(r[:39]) + "…"
+		}
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Username, r.Role, yes(r.Totp, "ja", "nee"),
+			yes(r.BreakGlass, "break-glass", "gewoon"), yes(r.Linked, "gekoppeld", "-"), yes(r.Disabled, "uitgeschakeld", "actief"), last, note)
 	}
 	return w.Flush()
 }

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -847,7 +848,7 @@ func (s *Server) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.pool.Query(r.Context(), `
 SELECT u.id, u.username, u.role::text, u.totp_enabled_at IS NOT NULL, u.oidc_subject IS NOT NULL, u.disabled_at IS NOT NULL, u.created_at,
-	l.ts, coalesce(l.method, ''), u.break_glass,
+	l.ts, coalesce(l.method, ''), u.break_glass, u.note,
 	CASE WHEN u.must_change_password AND u.temp_password_used_at IS NULL THEN u.temp_password_expires_at END
 FROM users u
 LEFT JOIN LATERAL (SELECT e.ts, e.payload->>'method' AS method FROM events e
@@ -864,7 +865,7 @@ ORDER BY u.disabled_at IS NOT NULL, lower(u.username)`)
 		var role string
 		var last, tempUntil *time.Time
 		var method string
-		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method, &a.BreakGlass, &tempUntil); err != nil {
+		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method, &a.BreakGlass, &a.Note, &tempUntil); err != nil {
 			s.internalError(w, r, err)
 			return
 		}
@@ -1219,4 +1220,45 @@ func (s *Server) ResetAccount(w http.ResponseWriter, r *http.Request, userID uui
 	writeJSON(w, http.StatusOK, map[string]any{
 		"username": res.User.Username, "temp_password": res.TempPassword, "expires_at": res.ExpiresAt.UTC(), "sessions": res.Sessions,
 	})
+}
+
+// SetAccountNote (backlog 346): de notitie van een account.
+func (s *Server) SetAccountNote(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.SetAccountNoteJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	note := strings.TrimSpace(in.Note)
+	if utf8.RuneCountInString(note) > 500 {
+		writeError(w, http.StatusBadRequest, "validation", "de notitie is langer dan 500 tekens")
+		return
+	}
+	ctx := r.Context()
+	var username, old string
+	err := s.pool.QueryRow(ctx, `SELECT username, note FROM users WHERE id = $1`, userID).Scan(&username, &old)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if old == note {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE users SET note = $2, updated_at = now() WHERE id = $1`, userID, note); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "user.note_changed", Payload: map[string]any{"username": username},
+	})
+	w.WriteHeader(http.StatusNoContent)
 }

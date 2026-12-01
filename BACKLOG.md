@@ -163,13 +163,12 @@ Authentik begeleiden, accounts verder beheren en Toepassen meten in tijd.
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass, 00222 Authentik koppelen in de instellingen, 00221 snapshot vóór Toepassen per cluster, 00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
+hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per account, 00223 break-glass, 00222 Authentik koppelen in de instellingen, 00221 snapshot vóór Toepassen per cluster, 00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 346 | Accounts: notitie per account (waarvoor, van wie), ook in user list | web | M | Over een jaar nog weten waarom een account bestaat. |
 | 347 | Accounts: de sessies van een ander account bekijken en afmelden (beheerder, bevestiging) | web | M | Een verdachte sessie stoppen zonder het account uit te schakelen. |
 | 348 | Instellingen: de kaart Accounts alleen voor beheerders, een kijker ziet uitleg in plaats van een fout | web | M | Nu krijgt een kijker "laden mislukte". |
 | 349 | CLI: user create met rol en tijdelijk wachtwoord (naast admin create) | cli | L | Een tweede account zonder webinterface. |
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 343 | API-gids ronde 27 en lijst ronde 28 | #620 |
 | 344 | Docs: stappenplan SSO-migratie | #621 |
 | 345 | Accounts: nog te koppelen | #622 |
+| 346 | Notitie per account (migratie 00224) | #623 |
