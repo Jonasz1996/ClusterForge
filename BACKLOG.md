@@ -97,8 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 205 | Zabbix-dashboards: paneel "status" met drempels (groen, oranje, rood) | zabbix | M | Zoals een stat-paneel in Grafana. |
-| 206 | Zabbix-dashboards: exporteren en importeren als JSON | zabbix | M | Een dashboard bewaren of kopiëren. |
 | 207 | Zabbix: van een host meteen naar het dashboard "Eén host" | zabbix | L | De hostkeuze staat al in de URL. |
 | 208 | API-gids: metrieken en alarmen van ronde 17 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -310,3 +308,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 202 | Data-export: meldingen per dag | #477 |
 | 203 | OpenAPI: /data beschrijven | vervallen: de OpenAPI beschrijft de routes met een sessie; tokenroutes zoals /metrics en /pentest/nodes staan in de API-gids en docs/powerbi.md |
 | 204 | Handleiding Power BI: maandrapport | #478 |
+| 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | PR_NR |
+| 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |

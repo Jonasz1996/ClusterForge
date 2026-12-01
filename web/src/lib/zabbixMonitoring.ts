@@ -374,6 +374,7 @@ export function boardInput(v: unknown): ZabbixDashboardInput {
         hostid: str(p.hostid),
         text: str(p.text),
         ...(str(p.type) === "table" ? { limit: num(p.limit, 10), order: str(p.order) === "asc" ? "asc" : "desc" } : {}),
+        ...(p.below === true ? { below: true } : {}),
       };
     }),
   };

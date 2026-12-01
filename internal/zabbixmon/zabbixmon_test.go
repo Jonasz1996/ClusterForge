@@ -926,3 +926,26 @@ func TestBoardTablePanel(t *testing.T) {
 		t.Error("key met een regeleinde moet weigeren")
 	}
 }
+
+// Backlog 205: grenzen naar beneden (vrije ruimte), en rood voorbij oranje.
+func TestBoardBelow(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	stat := func(p Panel) error {
+		p.Type, p.Items = PanelStat, []BoardItem{{ItemID: "7"}}
+		in := BoardInput{Name: "x", Panels: []Panel{p}}
+		return in.Normalize()
+	}
+	if err := stat(Panel{Warn: f(20), Crit: f(10), Below: true}); err != nil {
+		t.Errorf("lager is slechter: %v", err)
+	}
+	if err := stat(Panel{Warn: f(10), Crit: f(20), Below: true}); err == nil {
+		t.Error("rood boven oranje bij lager is slechter aanvaard")
+	}
+	if err := stat(Panel{Warn: f(90), Crit: f(80)}); err == nil {
+		t.Error("rood onder oranje aanvaard")
+	}
+	in := BoardInput{Name: "x", Panels: []Panel{{Type: PanelStat, Items: []BoardItem{{ItemID: "7"}}, Below: true}}}
+	if err := in.Normalize(); err != nil || in.Panels[0].Below {
+		t.Errorf("zonder grenzen blijft below niet: %v %+v", err, in.Panels[0])
+	}
+}

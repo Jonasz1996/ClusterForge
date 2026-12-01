@@ -92,8 +92,10 @@ function numberOf(it: ZabbixLatestItem | undefined) {
 
 function tone(v: number | null, p: ZabbixPanel): "red" | "amber" | "green" | null {
   if (v == null || (p.warn == null && p.crit == null)) return null;
-  if (p.crit != null && v >= p.crit) return "red";
-  if (p.warn != null && v >= p.warn) return "amber";
+  // Backlog 205: bij "lager is slechter" gelden de grenzen naar beneden.
+  const past = (limit: number) => (p.below ? v <= limit : v >= limit);
+  if (p.crit != null && past(p.crit)) return "red";
+  if (p.warn != null && past(p.warn)) return "amber";
   return "green";
 }
 
@@ -582,6 +584,10 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
 
         {(type === "stat" || type === "gauge" || type === "table") && (
           <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex items-center gap-2 text-sm sm:col-span-3">
+              <input type="checkbox" checked={!!p.below} onChange={(e) => set({ below: e.target.checked })} />
+              Lager is slechter (zoals vrije ruimte): kleur vanaf de grens en lager
+            </label>
             <Field label="Oranje vanaf" htmlFor="panel-warn" hint="Leeg: geen kleur.">
               <Input id="panel-warn" inputMode="decimal" defaultValue={p.warn ?? ""} onChange={(e) => set({ warn: num(e.target.value) })} />
             </Field>
