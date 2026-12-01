@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 45 | /metrics van ClusterForge zelf (Prometheus-formaat, met token) | integratie | M | Zabbix of VictoriaMetrics kan ClusterForge zelf bewaken |
 | 46 | API-tokens: limiet per token (verzoeken per minuut) | security | M | Een uitgelekt token kan nu onbeperkt vragen |
 | 47 | Weekrapport: vergelijking met de week ervoor | UX | M | Beter of slechter dan vorige week zie je nu niet |
 | 48 | Wat moet ik doen: zoekveld en groeperen per soort | UX | L | Bij veel regels zoek je lang |
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 42 | VIP dat vaak wisselt in Wat moet ik doen en als melding | #270 |
 | 43 | PBS-datastores in Capaciteit, met de geschiedenis van PBS zelf | #271 |
 | 44 | Controles van Wat moet ik doen parallel | #272 |
+| 45 | Metrics in Prometheus-formaat met token | #273 |

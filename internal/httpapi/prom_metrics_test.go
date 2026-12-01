@@ -1,0 +1,70 @@
+package httpapi
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// TestPromMetrics: /api/v1/metrics alleen met de scope 'metrics' en voor
+// alle clusters; het antwoord is het Prometheus-tekstformaat.
+func TestPromMetrics(t *testing.T) {
+	_, c := adminClient(t)
+	mint := func(body map[string]any) string {
+		var tok struct {
+			Token string `json:"token"`
+		}
+		if s := c.do("POST", "/api/v1/api-tokens", body, &tok); s != http.StatusCreated || tok.Token == "" {
+			t.Fatalf("token (%v): %d", body, s)
+		}
+		return tok.Token
+	}
+	metricsTok := mint(map[string]any{"name": "scraper", "scopes": []string{"metrics"}})
+	plainTok := mint(map[string]any{"name": "homepage"})
+	dashTok := mint(map[string]any{"name": "dash", "scopes": []string{"dashboard"}})
+	if s := c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "prom1", "primary_ip": "192.168.77.41"}, nil); s != http.StatusCreated {
+		t.Fatalf("node: %d", s)
+	}
+	get := func(auth string) (int, string, string) {
+		req, _ := http.NewRequest("GET", c.base+"/api/v1/metrics", nil)
+		if auth != "" {
+			req.Header.Set("Authorization", "Bearer "+auth)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, resp.Header.Get("Content-Type"), string(b)
+	}
+	s, ct, body := get(metricsTok)
+	if s != http.StatusOK || !strings.HasPrefix(ct, "text/plain; version=0.0.4") {
+		t.Fatalf("metrics: %d %s %s", s, ct, body)
+	}
+	for _, want := range []string{
+		"# TYPE clusterforge_nodes gauge",
+		`clusterforge_nodes{lifecycle="active",status="unknown"} 1`,
+		`clusterforge_attention_items{tone="red"} `,
+		"clusterforge_build_info{version=",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("mist %q in:\n%s", want, body)
+		}
+	}
+	for name, tok := range map[string]string{"ongescoped": plainTok, "dashboard": dashTok} {
+		if s, _, _ := get(tok); s != http.StatusForbidden {
+			t.Errorf("%s: %d, wil 403", name, s)
+		}
+	}
+	if s, _, _ := get(""); s != http.StatusUnauthorized {
+		t.Errorf("zonder token: %d", s)
+	}
+}
+
+func TestPromEscape(t *testing.T) {
+	if got := promEscape("a\"b\\c\nd"); got != `a\"b\\c\nd` {
+		t.Fatalf("%s", got)
+	}
+}
