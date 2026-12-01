@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -128,4 +129,40 @@ func (s *Server) promLoginBlocks(ctx context.Context, m *promWriter) {
 	}
 	m.help("clusterforge_login_blocked_24h", "gauge", "Nieuwe blokkades van inloggen de voorbije 24 uur.")
 	m.line("clusterforge_login_blocked_24h", nil, float64(n))
+}
+
+// promBackupVerify schrijft per cluster de laatste afgeronde
+// herstelrepetitie (backlog 165): wanneer en of ze slaagde. Een cluster
+// waar nooit een repetitie liep, staat er niet in.
+func (s *Server) promBackupVerify(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (r.cluster_id) c.name, r.result, r.finished_at
+		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
+		WHERE r.kind = $1 AND r.finished_at IS NOT NULL AND r.result IN ('pass', 'warning', 'fail', 'error')
+		ORDER BY r.cluster_id, r.finished_at DESC`, backups.KindVerify)
+	if err != nil {
+		return
+	}
+	defer rows.Close()
+	type last struct {
+		cluster, result string
+		at              time.Time
+	}
+	var all []last
+	for rows.Next() {
+		var l last
+		if rows.Scan(&l.cluster, &l.result, &l.at) == nil {
+			all = append(all, l)
+		}
+	}
+	if rows.Err() != nil || len(all) == 0 {
+		return
+	}
+	m.help("clusterforge_backup_verify_ok", "gauge", "1 als de laatste herstelrepetitie van het cluster slaagde (ook met waarschuwing).")
+	for _, l := range all {
+		m.line("clusterforge_backup_verify_ok", map[string]string{"cluster": l.cluster, "result": l.result}, boolGauge(l.result == "pass" || l.result == "warning"))
+	}
+	m.help("clusterforge_backup_verify_last_timestamp_seconds", "gauge", "Einde van de laatste herstelrepetitie van het cluster.")
+	for _, l := range all {
+		m.line("clusterforge_backup_verify_last_timestamp_seconds", map[string]string{"cluster": l.cluster}, float64(l.at.Unix()))
+	}
 }

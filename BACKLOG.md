@@ -74,7 +74,6 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 165 | Prometheus: laatste back-upcontrole per node | bewaking | M | De herstelrepetitie is de echte test van een back-up; de uitkomst hoort in /metrics. |
 | 166 | Dagoverzicht: nieuwe kritieke en hoge bevindingen | rapport | M | Het dagoverzicht zegt niets over beveiliging. |
 | 167 | Routes in openapi: weekrapport | api | L | Twee routes buiten de beschrijving. |
 | 168 | Routes in openapi: Zabbix-probleem en automatische wijzigingen | api | L | Drie routes buiten de beschrijving. |
@@ -250,4 +249,5 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 | 161 | Prometheus databaseclusters | #428 |
 | 162 | Prometheus VIP-wissels per cluster | #429 |
 | 163 | Prometheus syslog-doorsturen dat faalt | #430 |
-| 164 | Prometheus loginblokkades | PR_NR |
+| 164 | Prometheus loginblokkades | #431 |
+| 165 | Prometheus herstelrepetitie per cluster | PR_NR |

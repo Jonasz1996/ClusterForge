@@ -58,3 +58,25 @@ func TestPromLoginBlocks(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 165: de laatste herstelrepetitie per cluster in Prometheus.
+func TestPromBackupVerify(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('media', 'Media', 'generic', 'prod') RETURNING id`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
+		('backup.verify', $1, '{}', 'pass', now() - interval '8 days', now() - interval '8 days'),
+		('backup.verify', $1, '{}', 'fail', now() - interval '1 day', now() - interval '1 day'),
+		('backup.verify', $1, '{}', NULL, now(), NULL)`, cid); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promBackupVerify(ctx, m)
+	out := m.b.String()
+	if !strings.Contains(out, `clusterforge_backup_verify_ok{cluster="Media",result="fail"} 0`) || strings.Count(out, "clusterforge_backup_verify_last_timestamp_seconds{") != 1 {
+		t.Fatalf("%s", out)
+	}
+}
