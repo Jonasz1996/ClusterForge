@@ -47,7 +47,6 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 105 | Dagoverzicht: API-tokens en importsleutels die binnen een week verlopen | meldingen | M | Nu alleen in Wat moet ik doen; de ochtendmelding zegt het niet |
 | 106 | Tokenlijst: de gekende adressen tonen (laatste 5) en met bevestiging wissen | UX | M | #337 onthoudt ze, maar je ziet ze nergens |
 | 107 | Importsleutel hernoemen zonder nieuw geheim | UX | M | Zoals API-tokens (#329); nu kan alleen de rem veranderen |
 | 108 | Tien routes uit de onbeschreven lijst naar openapi.yaml | docs | M | De lijst uit #317 hoort korter te worden |
@@ -163,4 +162,5 @@ gat bij het tellen dichten, en de handleiding bijwerken.
 | 101 | Regel notify-channel-failing na 3 fouten | #350 |
 | 102 | Server.Flush na Shutdown | #352 |
 | 103 | Counter api_token_requests_total | #353 |
-| 104 | Regel api-token-limited (6 van 24 uur) | PR_NR |
+| 104 | Regel api-token-limited (6 van 24 uur) | #355 |
+| 105 | Regel "sleutel verloopt" in het dagoverzicht | PR_NR |
