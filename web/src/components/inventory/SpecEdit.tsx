@@ -269,6 +269,7 @@ function PlanStep({
       <PlanNewNodes plan={pl} kind="update" />
       <PlanOrder plan={pl} />
       <LastFailedApply clusterId={cluster.id} />
+      <LastApplyDuration clusterId={cluster.id} />
       {p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />}
       <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
         <p className="font-medium">Back-up van de app vooraf</p>
@@ -363,6 +364,46 @@ function LastFailedApply({ clusterId }: { clusterId: string }) {
       .
     </Alert>
   );
+}
+
+// LastApplyDuration (backlog 351): hoe lang de vorige geslaagde Toepassen
+// op dit cluster duurde, in totaal en per node, als verwachte duur.
+function LastApplyDuration({ clusterId }: { clusterId: string }) {
+  const last = useQuery({
+    queryKey: ["jobs", "last-apply-ok", clusterId],
+    queryFn: async () =>
+      unwrap(await api.GET("/jobs", { params: { query: { cluster_id: clusterId, kind: "cluster.apply", status: "succeeded", limit: 1 } } }))
+        .items[0] ?? null,
+  });
+  const job = last.data?.started_at && last.data.finished_at ? last.data : null;
+  const detail = useQuery({
+    queryKey: ["jobs", job?.id],
+    enabled: !!job,
+    queryFn: async () => unwrap(await api.GET("/jobs/{jobId}", { params: { path: { jobId: job!.id } } })),
+  });
+  if (!job?.started_at || !job.finished_at) return null;
+  const total = new Date(job.finished_at).getTime() - new Date(job.started_at).getTime();
+  const nodes = (detail.data?.steps ?? [])
+    .filter((x) => x.name.startsWith("Toepassen op ") && x.started_at && x.finished_at)
+    .map((x) => ({
+      name: x.name.replace(/^Toepassen op /, ""),
+      ms: new Date(x.finished_at!).getTime() - new Date(x.started_at!).getTime(),
+    }));
+  return (
+    <p className="text-sm text-slate-600 dark:text-slate-400">
+      De vorige Toepassen ({new Date(job.finished_at).toLocaleDateString("nl-BE")}) duurde {duration(total)}
+      {nodes.length > 0 ? `: ${nodes.map((n) => `${n.name} ${duration(n.ms)}`).join(", ")}` : ""}. Reken op ongeveer evenveel.
+    </p>
+  );
+}
+
+// duration: "45 s", "3 min 20 s", "1 u 5 min".
+function duration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return s % 60 ? `${m} min ${s % 60} s` : `${m} min`;
+  return `${Math.floor(m / 60)} u ${m % 60} min`;
 }
 
 function SnapshotToggle({ clusterId, on }: { clusterId: string; on: boolean }) {
