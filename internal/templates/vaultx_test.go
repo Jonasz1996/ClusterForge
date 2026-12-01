@@ -513,6 +513,29 @@ func TestVaultXOvernemen(t *testing.T) {
 		t.Fatalf("backup: %v\n%s", err, out)
 	}
 
+	// Jonas 1/12: back-up vóór een nieuwe versie, en terugzetten.
+	if out, err := n.run("voor-update"); err != nil || !strings.Contains(out, "back-up klaar") {
+		t.Fatalf("voor-update: %v\n%s", err, out)
+	}
+	if out, err := n.run("backups"); err != nil || !strings.Contains(out, "-voor-update  commit "+commit) {
+		t.Errorf("backups: %v\n%s", err, out)
+	}
+	if _, err := doel.Exec(ctx, "DELETE FROM vault_ciphers"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "v2 1111111111111111111111111111111111111111\n"})
+	if out, err := n.run("terugzetten"); err == nil || !strings.Contains(out, "Zet eerst Versie van VaultX op "+commit) {
+		t.Fatalf("terugzetten met andere code: %v\n%s", err, out)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "main " + commit + "\n"})
+	if out, err := n.run("terugzetten"); err != nil || !strings.Contains(out, "Teruggezet") {
+		t.Fatalf("terugzetten: %v\n%s", err, out)
+	}
+	var ciphers int
+	if err := doel.QueryRow(ctx, "SELECT count(*) FROM vault_ciphers").Scan(&ciphers); err != nil || ciphers != 200 {
+		t.Errorf("vault_ciphers na terugzetten: %d %v", ciphers, err)
+	}
+
 	// Terugweg: dump van het cluster, markering weg, oude VaultX aan.
 	out, err = n.run("terug", "192.0.2.157")
 	if err != nil || !strings.Contains(out, "Terug op 192.0.2.157") {

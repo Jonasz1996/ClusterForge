@@ -50,8 +50,9 @@ params:
   - name: version
     type: string
     label: Versie van VaultX
-    help: Een commit, tag of branch van github.com/Jonasz1996/vaultx. Neem je een bestaande VaultX over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt VaultX op elke node opnieuw en herstart het.
+    help: Een commit, tag of branch van github.com/Jonasz1996/vaultx. Neem je een bestaande VaultX over, geef dan zijn commit (git -C /opt/vaultx rev-parse HEAD op de oude node; vaultx-ctl.sh bron-info toont hem). Een andere waarde bouwt VaultX bij Toepassen op elke node opnieuw en herstart het, één node tegelijk; elke node maakt eerst een back-up van de database en bouwt niet als die mislukt. Terugdraaien gaat met Versie op de vorige commit, Toepassen, en dan het commando Back-up van vóór de update terugzetten.
     default: main
+    rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
   - name: nieuw
     type: bool
@@ -248,10 +249,14 @@ runbook:
     database (Patroni) heeft een eigen VIP dat de primary volgt. VaultX start
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
-    Naast de dumps van de database: de nachtelijke back-up (cf-vaultx-backup) op de node met het VIP van de database.
+    Naast de dumps van de database: de nachtelijke back-up (cf-vaultx-backup) op de node met het VIP van de database. Een nieuwe Versie van VaultX maakt op elke node eerst een back-up (vaultx-…-voor-update in /var/backups/cf-vaultx). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten en VaultX herstarten op elke node.
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u cf-vaultx -n 200 --no-pager", on: all }
+    - { title: "Back-ups op deze node", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh backups", on: all }
+    - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh voor-update", on: vip }
+    - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit)", run: "/usr/local/lib/clusterforge/vaultx-ctl.sh terugzetten", on: vip }
+    - { title: "VaultX herstarten", run: "systemctl try-restart cf-vaultx", on: all }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-
