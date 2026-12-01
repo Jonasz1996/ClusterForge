@@ -95,8 +95,6 @@ var undocumentedRoutes = []string{
 	"GET /self",
 	"GET /self/metrics-import",
 	"GET /vip-advice",
-	"GET /week",
-	"GET /week-report",
 	"GET /zabbix-problem",
 	"POST /aiverslag/{}/call",
 	"POST /aiverslag/{}/install",

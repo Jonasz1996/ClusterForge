@@ -74,7 +74,6 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 167 | Routes in openapi: weekrapport | api | L | Twee routes buiten de beschrijving. |
 | 168 | Routes in openapi: Zabbix-probleem en automatische wijzigingen | api | L | Drie routes buiten de beschrijving. |
 | 169 | Routes in openapi: mislukte deploys en deploynetwerk | api | L | Drie routes buiten de beschrijving. |
 | 170 | Routes in openapi: mailrelay en parameters tonen | api | L | Drie routes buiten de beschrijving. |
@@ -250,4 +249,5 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 | 163 | Prometheus syslog-doorsturen dat faalt | #430 |
 | 164 | Prometheus loginblokkades | #431 |
 | 165 | Prometheus herstelrepetitie per cluster | #432 |
-| 166 | Dagoverzicht nieuwe bevindingen | PR_NR |
+| 166 | Dagoverzicht nieuwe bevindingen | #433 |
+| 167 | OpenAPI week en weekrapport | PR_NR |

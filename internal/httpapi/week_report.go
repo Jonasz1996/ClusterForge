@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 )
 
@@ -245,8 +246,12 @@ func clusterUptime(from, to time.Time, start string, changes []statusChange) (do
 	return down, degraded, outages
 }
 
-func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
-	from, to, err := weekBounds(r.URL.Query().Get("week"), time.Now(), time.Local)
+func (s *Server) GetWeekReport(w http.ResponseWriter, r *http.Request, params gen.GetWeekReportParams) {
+	day := ""
+	if params.Week != nil {
+		day = params.Week.Format("2006-01-02")
+	}
+	from, to, err := weekBounds(day, time.Now(), time.Local)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "week is een datum als 2026-11-23")
 		return
@@ -256,7 +261,7 @@ func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if r.URL.Query().Get("format") == "csv" {
+	if params.Format != nil && *params.Format == gen.GetWeekReportParamsFormatCsv {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="weekrapport-`+from.Format("2006-01-02")+`.csv"`)
 		w.WriteHeader(http.StatusOK)

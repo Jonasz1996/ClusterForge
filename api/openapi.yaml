@@ -1070,6 +1070,34 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /week:
+    get:
+      operationId: getWeek
+      summary: Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeekOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+  /week-report:
+    get:
+      operationId: getWeekReport
+      summary: Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date }, description: "Een dag in de week (maandag tot zondag, lokale tijd); leeg: de vorige volledige week" }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [csv] }, description: "csv: als bestand weekrapport-<maandag>.csv" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeekReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10486,6 +10514,162 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    WeekLine:
+      type: object
+      required: [tone, title]
+      properties:
+        tone: { type: string, enum: [red, amber, green, grey, snoozed], description: "red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)" }
+        title: { type: string }
+        detail: { type: string }
+        href: { type: string }
+        at: { type: string, format: date-time }
+    WeekSection:
+      type: object
+      required: [key, title, items, open]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+        open: { type: integer, description: Rode en oranje regels, wat nog iets van je vraagt }
+    WeekOverview:
+      type: object
+      required: [since, generated_at, sections]
+      properties:
+        since: { type: string, format: date-time }
+        generated_at: { type: string, format: date-time }
+        sections: { type: array, items: { $ref: "#/components/schemas/WeekSection" } }
+    WeekUptime:
+      type: object
+      required: [cluster_id, name, slug, env, percent, down_seconds, degraded_seconds, outages, status]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        env: { type: string }
+        percent: { type: number, description: Tijd dat het cluster niet plat lag, in procent }
+        down_seconds: { type: integer, format: int64 }
+        degraded_seconds: { type: integer, format: int64 }
+        outages: { type: integer }
+        status: { type: string }
+    WeekDisk:
+      type: object
+      required: [kind, name, percent]
+      properties:
+        kind: { type: string, enum: [node, storage, ssd] }
+        name: { type: string }
+        where: { type: string }
+        percent: { type: number }
+        detail: { type: string }
+        href: { type: string }
+    WeekCapacity:
+      type: object
+      required: [kind, label, location, href, percent, days_left]
+      properties:
+        kind: { type: string }
+        label: { type: string }
+        location: { type: string }
+        href: { type: string }
+        percent: { type: number }
+        days_left: { type: number }
+    WeekLogin:
+      type: object
+      required: [username, logins, failed, new_ips, ips]
+      properties:
+        username: { type: string }
+        logins: { type: integer }
+        failed: { type: integer }
+        new_ips: { type: integer, description: Logins vanaf een nog onbekend adres, de eerste niet meegeteld }
+        ips: { type: array, items: { type: string }, description: Die nieuwe adressen, hoogstens 5 }
+    WeekAPIToken:
+      type: object
+      required: [name, kind, requests, new_ips, limited_hours, revoked]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [api, import] }
+        requests: { type: integer, format: int64 }
+        new_ips: { type: integer }
+        limited_hours: { type: integer }
+        revoked: { type: boolean }
+    WeekTotals:
+      type: object
+      required: [uptime_avg, outages, down_seconds, updates_ok, updates_failed, backups_made, verify_failed, security_new, security_resolved]
+      properties:
+        uptime_avg: { type: number, description: "Gemiddelde van de clusters; -1 zonder clusters" }
+        outages: { type: integer }
+        down_seconds: { type: integer, format: int64 }
+        updates_ok: { type: integer }
+        updates_failed: { type: integer }
+        backups_made: { type: integer }
+        verify_failed: { type: integer }
+        security_new: { type: integer }
+        security_resolved: { type: integer }
+    WeekReport:
+      type: object
+      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        complete: { type: boolean, description: "false: de week loopt nog" }
+        generated_at: { type: string, format: date-time }
+        uptime: { type: array, items: { $ref: "#/components/schemas/WeekUptime" } }
+        updates:
+          type: object
+          required: [succeeded, failed, pending_nodes, pending_total, pending_security, reboot, snapshots, snapshots_old]
+          properties:
+            succeeded: { type: integer }
+            failed: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+            pending_nodes: { type: integer }
+            pending_total: { type: integer }
+            pending_security: { type: integer }
+            reboot: { type: array, items: { type: string } }
+            snapshots: { type: integer, description: Update-snapshots die nu nog bestaan }
+            snapshots_old: { type: integer, description: Daarvan ouder dan de grens van Wat moet ik doen }
+        backups:
+          type: object
+          required: [made, made_bytes, verify_pass, verify_warning, verify_failed, fresh, problems]
+          properties:
+            made: { type: integer }
+            made_bytes: { type: integer, format: int64 }
+            verify_pass: { type: integer }
+            verify_warning: { type: integer }
+            verify_failed: { type: integer }
+            fresh: { type: integer }
+            problems: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+        disks: { type: array, items: { $ref: "#/components/schemas/WeekDisk" } }
+        capacity: { type: array, items: { $ref: "#/components/schemas/WeekCapacity" } }
+        capacity_weeks: { type: integer }
+        security:
+          type: object
+          required: [new, critical, high, resolved, open, top]
+          properties:
+            new: { type: integer }
+            critical: { type: integer }
+            high: { type: integer }
+            resolved: { type: integer }
+            open: { type: integer, description: Nu nog open }
+            top: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De ernstigste nieuwe, hoogstens tien }
+        weeks: { type: array, items: { type: string, format: date }, description: De maandagen van de laatste 12 weken, nieuwste eerst }
+        compare:
+          type: object
+          required: [this, previous]
+          properties:
+            this: { $ref: "#/components/schemas/WeekTotals" }
+            previous: { $ref: "#/components/schemas/WeekTotals" }
+        attention:
+          type: object
+          required: [snoozed, reminded, lines]
+          properties:
+            snoozed: { type: integer }
+            reminded: { type: integer }
+            lines: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+        chain:
+          type: object
+          required: [head, seq]
+          properties:
+            head: { type: string }
+            seq: { type: integer, format: int64 }
+        api: { type: array, items: { $ref: "#/components/schemas/WeekAPIToken" } }
+        logins: { type: array, items: { $ref: "#/components/schemas/WeekLogin" } }
     LogNode:
       type: object
       required: [id, hostname, cluster_id, cluster_name, primary_ip, protocol, online, supported, holds_vip]

@@ -4349,19 +4349,19 @@ func (e SocState) Valid() bool {
 
 // Defines values for SpecRevisionSource.
 const (
-	Api SpecRevisionSource = "api"
-	Git SpecRevisionSource = "git"
-	Ui  SpecRevisionSource = "ui"
+	SpecRevisionSourceApi SpecRevisionSource = "api"
+	SpecRevisionSourceGit SpecRevisionSource = "git"
+	SpecRevisionSourceUi  SpecRevisionSource = "ui"
 )
 
 // Valid indicates whether the value is a known member of the SpecRevisionSource enum.
 func (e SpecRevisionSource) Valid() bool {
 	switch e {
-	case Api:
+	case SpecRevisionSourceApi:
 		return true
-	case Git:
+	case SpecRevisionSourceGit:
 		return true
-	case Ui:
+	case SpecRevisionSourceUi:
 		return true
 	default:
 		return false
@@ -4788,6 +4788,72 @@ func (e VmAction) Valid() bool {
 	}
 }
 
+// Defines values for WeekAPITokenKind.
+const (
+	WeekAPITokenKindApi    WeekAPITokenKind = "api"
+	WeekAPITokenKindImport WeekAPITokenKind = "import"
+)
+
+// Valid indicates whether the value is a known member of the WeekAPITokenKind enum.
+func (e WeekAPITokenKind) Valid() bool {
+	switch e {
+	case WeekAPITokenKindApi:
+		return true
+	case WeekAPITokenKindImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekDiskKind.
+const (
+	WeekDiskKindNode    WeekDiskKind = "node"
+	WeekDiskKindSsd     WeekDiskKind = "ssd"
+	WeekDiskKindStorage WeekDiskKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the WeekDiskKind enum.
+func (e WeekDiskKind) Valid() bool {
+	switch e {
+	case WeekDiskKindNode:
+		return true
+	case WeekDiskKindSsd:
+		return true
+	case WeekDiskKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekLineTone.
+const (
+	WeekLineToneAmber   WeekLineTone = "amber"
+	WeekLineToneGreen   WeekLineTone = "green"
+	WeekLineToneGrey    WeekLineTone = "grey"
+	WeekLineToneRed     WeekLineTone = "red"
+	WeekLineToneSnoozed WeekLineTone = "snoozed"
+)
+
+// Valid indicates whether the value is a known member of the WeekLineTone enum.
+func (e WeekLineTone) Valid() bool {
+	switch e {
+	case WeekLineToneAmber:
+		return true
+	case WeekLineToneGreen:
+		return true
+	case WeekLineToneGrey:
+		return true
+	case WeekLineToneRed:
+		return true
+	case WeekLineToneSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ZabbixAgentNodesInputAction.
 const (
 	ZabbixAgentNodesInputActionApply    ZabbixAgentNodesInputAction = "apply"
@@ -4874,16 +4940,16 @@ func (e ListAuditParamsActorType) Valid() bool {
 
 // Defines values for ExportAuditParamsFormat.
 const (
-	Csv    ExportAuditParamsFormat = "csv"
-	Ndjson ExportAuditParamsFormat = "ndjson"
+	ExportAuditParamsFormatCsv    ExportAuditParamsFormat = "csv"
+	ExportAuditParamsFormatNdjson ExportAuditParamsFormat = "ndjson"
 )
 
 // Valid indicates whether the value is a known member of the ExportAuditParamsFormat enum.
 func (e ExportAuditParamsFormat) Valid() bool {
 	switch e {
-	case Csv:
+	case ExportAuditParamsFormatCsv:
 		return true
-	case Ndjson:
+	case ExportAuditParamsFormatNdjson:
 		return true
 	default:
 		return false
@@ -5238,6 +5304,21 @@ func (e SetUpkeepPolicyJSONBodyMode) Valid() bool {
 	case SetUpkeepPolicyJSONBodyModeOff:
 		return true
 	case SetUpkeepPolicyJSONBodyModeOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetWeekReportParamsFormat.
+const (
+	GetWeekReportParamsFormatCsv GetWeekReportParamsFormat = "csv"
+)
+
+// Valid indicates whether the value is a known member of the GetWeekReportParamsFormat enum.
+func (e GetWeekReportParamsFormat) Valid() bool {
+	switch e {
+	case GetWeekReportParamsFormatCsv:
 		return true
 	default:
 		return false
@@ -16525,6 +16606,183 @@ type VmActionInput struct {
 	Vmstate *bool `json:"vmstate,omitempty"`
 }
 
+// WeekAPIToken defines model for WeekAPIToken.
+type WeekAPIToken struct {
+	Kind         WeekAPITokenKind `json:"kind"`
+	LimitedHours int              `json:"limited_hours"`
+	Name         string           `json:"name"`
+	NewIps       int              `json:"new_ips"`
+	Requests     int64            `json:"requests"`
+	Revoked      bool             `json:"revoked"`
+}
+
+// WeekAPITokenKind defines model for WeekAPIToken.Kind.
+type WeekAPITokenKind string
+
+// WeekCapacity defines model for WeekCapacity.
+type WeekCapacity struct {
+	DaysLeft float32 `json:"days_left"`
+	Href     string  `json:"href"`
+	Kind     string  `json:"kind"`
+	Label    string  `json:"label"`
+	Location string  `json:"location"`
+	Percent  float32 `json:"percent"`
+}
+
+// WeekDisk defines model for WeekDisk.
+type WeekDisk struct {
+	Detail  *string      `json:"detail,omitempty"`
+	Href    *string      `json:"href,omitempty"`
+	Kind    WeekDiskKind `json:"kind"`
+	Name    string       `json:"name"`
+	Percent float32      `json:"percent"`
+	Where   *string      `json:"where,omitempty"`
+}
+
+// WeekDiskKind defines model for WeekDisk.Kind.
+type WeekDiskKind string
+
+// WeekLine defines model for WeekLine.
+type WeekLine struct {
+	At     *time.Time `json:"at,omitempty"`
+	Detail *string    `json:"detail,omitempty"`
+	Href   *string    `json:"href,omitempty"`
+	Title  string     `json:"title"`
+
+	// Tone red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)
+	Tone WeekLineTone `json:"tone"`
+}
+
+// WeekLineTone red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)
+type WeekLineTone string
+
+// WeekLogin defines model for WeekLogin.
+type WeekLogin struct {
+	Failed int `json:"failed"`
+
+	// Ips Die nieuwe adressen
+	Ips    []string `json:"ips"`
+	Logins int      `json:"logins"`
+
+	// NewIps Logins vanaf een nog onbekend adres
+	NewIps   int    `json:"new_ips"`
+	Username string `json:"username"`
+}
+
+// WeekOverview defines model for WeekOverview.
+type WeekOverview struct {
+	GeneratedAt time.Time     `json:"generated_at"`
+	Sections    []WeekSection `json:"sections"`
+	Since       time.Time     `json:"since"`
+}
+
+// WeekReport defines model for WeekReport.
+type WeekReport struct {
+	Api       []WeekAPIToken `json:"api"`
+	Attention struct {
+		Lines    []WeekLine `json:"lines"`
+		Reminded int        `json:"reminded"`
+		Snoozed  int        `json:"snoozed"`
+	} `json:"attention"`
+	Backups struct {
+		Fresh         int        `json:"fresh"`
+		Made          int        `json:"made"`
+		MadeBytes     int64      `json:"made_bytes"`
+		Problems      []WeekLine `json:"problems"`
+		VerifyFailed  int        `json:"verify_failed"`
+		VerifyPass    int        `json:"verify_pass"`
+		VerifyWarning int        `json:"verify_warning"`
+	} `json:"backups"`
+	Capacity      []WeekCapacity `json:"capacity"`
+	CapacityWeeks int            `json:"capacity_weeks"`
+	Chain         struct {
+		Head string `json:"head"`
+		Seq  int64  `json:"seq"`
+	} `json:"chain"`
+	Compare *struct {
+		Previous WeekTotals `json:"previous"`
+		This     WeekTotals `json:"this"`
+	} `json:"compare,omitempty"`
+
+	// Complete false: de week loopt nog
+	Complete    bool        `json:"complete"`
+	Disks       []WeekDisk  `json:"disks"`
+	From        time.Time   `json:"from"`
+	GeneratedAt time.Time   `json:"generated_at"`
+	Logins      []WeekLogin `json:"logins"`
+	Security    struct {
+		Critical int `json:"critical"`
+		High     int `json:"high"`
+		New      int `json:"new"`
+
+		// Open Nu nog open
+		Open     int `json:"open"`
+		Resolved int `json:"resolved"`
+
+		// Top De ernstigste nieuwe
+		Top []WeekLine `json:"top"`
+	} `json:"security"`
+	To      time.Time `json:"to"`
+	Updates struct {
+		Failed          []WeekLine `json:"failed"`
+		PendingNodes    int        `json:"pending_nodes"`
+		PendingSecurity int        `json:"pending_security"`
+		PendingTotal    int        `json:"pending_total"`
+		Reboot          []string   `json:"reboot"`
+
+		// Snapshots Update-snapshots die nu nog bestaan
+		Snapshots int `json:"snapshots"`
+
+		// SnapshotsOld Daarvan ouder dan de grens van Wat moet ik doen
+		SnapshotsOld int `json:"snapshots_old"`
+		Succeeded    int `json:"succeeded"`
+	} `json:"updates"`
+	Uptime []WeekUptime `json:"uptime"`
+
+	// Weeks De maandagen van de laatste 12 weken
+	Weeks []openapi_types.Date `json:"weeks"`
+}
+
+// WeekSection defines model for WeekSection.
+type WeekSection struct {
+	Items []WeekLine `json:"items"`
+	Key   string     `json:"key"`
+
+	// Open Rode en oranje regels
+	Open  int    `json:"open"`
+	Title string `json:"title"`
+}
+
+// WeekTotals defines model for WeekTotals.
+type WeekTotals struct {
+	BackupsMade      int   `json:"backups_made"`
+	DownSeconds      int64 `json:"down_seconds"`
+	Outages          int   `json:"outages"`
+	SecurityNew      int   `json:"security_new"`
+	SecurityResolved int   `json:"security_resolved"`
+	UpdatesFailed    int   `json:"updates_failed"`
+	UpdatesOk        int   `json:"updates_ok"`
+
+	// UptimeAvg Gemiddelde van de clusters; -1 zonder clusters
+	UptimeAvg    float32 `json:"uptime_avg"`
+	VerifyFailed int     `json:"verify_failed"`
+}
+
+// WeekUptime defines model for WeekUptime.
+type WeekUptime struct {
+	ClusterId       openapi_types.UUID `json:"cluster_id"`
+	DegradedSeconds int64              `json:"degraded_seconds"`
+	DownSeconds     int64              `json:"down_seconds"`
+	Env             string             `json:"env"`
+	Name            string             `json:"name"`
+	Outages         int                `json:"outages"`
+
+	// Percent Tijd dat het cluster niet plat lag
+	Percent float32 `json:"percent"`
+	Slug    string  `json:"slug"`
+	Status  string  `json:"status"`
+}
+
 // ZabbixAckInput defines model for ZabbixAckInput.
 type ZabbixAckInput struct {
 	Close bool `json:"close"`
@@ -18148,6 +18406,18 @@ type SetUpkeepPolicyJSONBodyMode string
 type StartUpkeepJSONBody struct {
 	Preview *bool `json:"preview,omitempty"`
 }
+
+// GetWeekReportParams defines parameters for GetWeekReport.
+type GetWeekReportParams struct {
+	// Week Een dag in de week (maandag tot zondag, lokale tijd); leeg: de vorige volledige week
+	Week *openapi_types.Date `form:"week,omitempty" json:"week,omitempty"`
+
+	// Format csv: als bestand weekrapport-<maandag>.csv
+	Format *GetWeekReportParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetWeekReportParamsFormat defines parameters for GetWeekReport.
+type GetWeekReportParamsFormat string
 
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
 type GetZabbixEventsParams struct {
@@ -20464,6 +20734,12 @@ type ServerInterface interface {
 	// UpdateVip VIP wijzigen (admin)
 	// (PATCH /vips/{vipId})
 	UpdateVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID)
+	// GetWeek Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+	// (GET /week)
+	GetWeek(w http.ResponseWriter, r *http.Request)
+	// GetWeekReport Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+	// (GET /week-report)
+	GetWeekReport(w http.ResponseWriter, r *http.Request, params GetWeekReportParams)
 	// GetZabbixAgents Zabbix-agents op alle nodes
 	// (GET /zabbix-agents)
 	GetZabbixAgents(w http.ResponseWriter, r *http.Request)
@@ -23734,6 +24010,18 @@ func (_ Unimplemented) DeleteVip(w http.ResponseWriter, r *http.Request, vipId o
 // UpdateVip VIP wijzigen (admin)
 // (PATCH /vips/{vipId})
 func (_ Unimplemented) UpdateVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWeek Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+// (GET /week)
+func (_ Unimplemented) GetWeek(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWeekReport Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+// (GET /week-report)
+func (_ Unimplemented) GetWeekReport(w http.ResponseWriter, r *http.Request, params GetWeekReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37974,6 +38262,66 @@ func (siw *ServerInterfaceWrapper) UpdateVip(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetWeek operation middleware
+func (siw *ServerInterfaceWrapper) GetWeek(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWeek(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWeekReport operation middleware
+func (siw *ServerInterfaceWrapper) GetWeekReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWeekReportParams
+
+	// ------------- Optional query parameter "week" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "week", r.URL.Query(), &params.Week, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "week"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWeekReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetZabbixAgents operation middleware
 func (siw *ServerInterfaceWrapper) GetZabbixAgents(w http.ResponseWriter, r *http.Request) {
 
@@ -38729,6 +39077,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/upkeep/scopes/{scope}/start", wrapper.StartUpkeep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/week", wrapper.GetWeek)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/week-report", wrapper.GetWeekReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)
