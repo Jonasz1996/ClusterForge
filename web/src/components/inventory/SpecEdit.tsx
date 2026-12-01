@@ -8,7 +8,7 @@ import { ProdConfirm, prodConfirmed, useProdTotp } from "@/components/ProdConfir
 import { fieldId, ParamInput, paramHint } from "@/components/inventory/ParamInput";
 import { Alert, Button, Label, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
-import { useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
+import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
 
 export type SpecCluster = { id: string; name: string; slug: string; environment: string };
@@ -263,6 +263,7 @@ function PlanStep({
       <PlanFields plan={pl} />
       <PlanNewNodes plan={pl} kind="update" />
       <PlanOrder plan={pl} />
+      {p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />}
       {prod && <ProdConfirm slug={cluster.slug} value={confirm} onChange={setConfirm} />}
       {err && (
         <Alert>
@@ -316,6 +317,32 @@ function PlanStep({
           {apply.isPending ? "Toepassen…" : pl.new_nodes.length > 0 ? "Toepassen en nodes maken" : "Toepassen"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+// SnapshotToggle: de snapshot vóór Toepassen, per cluster (backlog 278).
+function SnapshotToggle({ clusterId, on }: { clusterId: string; on: boolean }) {
+  const set = useApplySnapshot(clusterId);
+  const value = set.isPending && set.variables !== undefined ? set.variables : on;
+  return (
+    <div className="text-sm">
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={value}
+          disabled={set.isPending}
+          onChange={(e) => set.mutate(e.target.checked)}
+        />
+        <span>
+          Eerst een snapshot van elke node die verandert (Proxmox; terugzetten bij Updates → Snapshots).
+          <span className="block text-slate-500">
+            Geldt voor dit cluster, ook bij een volgende keer. Zet het uit bij een opslag of bind mounts zonder snapshots.
+          </span>
+        </span>
+      </label>
+      {set.error && <p className="text-red-700 dark:text-red-400">{sentence(set.error.message)}</p>}
     </div>
   );
 }

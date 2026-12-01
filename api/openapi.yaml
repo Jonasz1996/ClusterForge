@@ -3794,6 +3794,39 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/apply-snapshot:
+    parameters:
+      - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setClusterApplySnapshot
+      summary: Snapshot vóór Toepassen aan- of uitzetten op één cluster (admin)
+      description: |
+        Aan (standaard) neemt Toepassen eerst een snapshot van de Proxmox-gast van elke node die verandert (Updates →
+        Snapshots). Uit voor een opslag of bind mounts zonder snapshots; recepten met een eigen back-up vóór een nieuwe
+        versie maken die nog altijd.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled]
+                properties:
+                  enabled: { type: boolean }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /clusters/{clusterId}/backup-policy:
     parameters:
       - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -19380,6 +19413,7 @@ components:
         hash: { type: string, description: Toepassen vraagt hem terug; zo gebeurt wat je zag }
         needs_confirmation: { type: boolean, description: "Het cluster is prod: toepassen vraagt de slug" }
         full_apply: { type: boolean, description: Een eerdere revisie is niet op alle nodes toegepast, dus de taak past alle stappen opnieuw toe }
+        snapshot: { type: boolean, description: "Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot)" }
         blocked: { type: string, description: "Waarom toepassen nu niet kan; leeg als het kan" }
         blocked_code:
           type: string

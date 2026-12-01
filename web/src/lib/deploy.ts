@@ -106,6 +106,17 @@ export function useSpecPlan(clusterId: string, edit: SpecEditInput | null) {
   });
 }
 
+// useApplySnapshot zet de snapshot vóór Toepassen van één cluster aan of uit
+// (backlog 278).
+export function useApplySnapshot(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (enabled: boolean) =>
+      unwrap(await api.PUT("/clusters/{clusterId}/apply-snapshot", { params: { path: { clusterId } }, body: { enabled } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["spec-plan", clusterId] }),
+  });
+}
+
 // useApplySpec past een geplande wijziging toe: een nieuwe revisie en, als
 // er op de nodes iets verandert, een taak.
 export function useApplySpec(clusterId: string) {

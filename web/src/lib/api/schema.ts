@@ -3320,6 +3320,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/clusters/{clusterId}/apply-snapshot": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Snapshot vóór Toepassen aan- of uitzetten op één cluster (admin)
+     * @description Aan (standaard) neemt Toepassen eerst een snapshot van de Proxmox-gast van elke node die verandert (Updates →
+     *     Snapshots). Uit voor een opslag of bind mounts zonder snapshots; recepten met een eigen back-up vóór een nieuwe
+     *     versie maken die nog altijd.
+     */
+    put: operations["setClusterApplySnapshot"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/clusters/{clusterId}/backup-policy": {
     parameters: {
       query?: never;
@@ -18527,6 +18551,8 @@ export interface components {
       needs_confirmation: boolean;
       /** @description Een eerdere revisie is niet op alle nodes toegepast */
       full_apply: boolean;
+      /** @description Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot) */
+      snapshot?: boolean;
       /** @description Waarom toepassen nu niet kan; leeg als het kan */
       blocked: string;
       /** @description render_failed, membership of dhcp_growth; leeg als toepassen kan */
@@ -26524,6 +26550,40 @@ export interface operations {
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
       409: components["responses"]["Error"];
+    };
+  };
+  setClusterApplySnapshot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          enabled: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            enabled: boolean;
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   getBackupPolicy: {

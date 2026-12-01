@@ -58,9 +58,41 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 		s.internalError(w, r, err)
 		return
 	}
+	snap := true
+	if err := s.pool.QueryRow(r.Context(), `SELECT apply_snapshot FROM clusters WHERE id = $1`, id).Scan(&snap); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, gen.SpecEditPlan{
 		Plan: plan, Hash: ep.Hash, NeedsConfirmation: ep.Prod, FullApply: ep.All, Blocked: ep.Blocked, BlockedCode: ep.BlockedCode,
+		Snapshot: &snap,
 	})
+}
+
+// SetClusterApplySnapshot zet de snapshot vóór Toepassen aan of uit
+// (backlog 278).
+func (s *Server) SetClusterApplySnapshot(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.SetClusterApplySnapshotJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	tag, err := s.pool.Exec(ctx, `UPDATE clusters SET apply_snapshot = $2 WHERE id = $1`, id, in.Enabled)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeError(w, http.StatusNotFound, "not_found", "cluster niet gevonden")
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{Actor: events.User(p.User.ID), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
+		Action: "cluster.apply_snapshot_set", Payload: map[string]any{"enabled": in.Enabled}})
+	writeJSON(w, http.StatusOK, map[string]bool{"enabled": in.Enabled})
 }
 
 func (s *Server) ApplyClusterSpec(w http.ResponseWriter, r *http.Request, id uuid.UUID) {

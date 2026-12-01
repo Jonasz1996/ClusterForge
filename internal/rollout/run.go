@@ -81,7 +81,7 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 			name += " (VIP-eigenaar)"
 		}
 		if p.Mode == ModeChange {
-			if err := s.snapshotBefore(ctx, j, n); err != nil {
+			if err := s.snapshotBefore(ctx, j, p.ClusterID, n); err != nil {
 				return err
 			}
 		}

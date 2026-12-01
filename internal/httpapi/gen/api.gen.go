@@ -16334,6 +16334,9 @@ type SpecEditPlan struct {
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
 	NeedsConfirmation bool    `json:"needs_confirmation"`
 	Plan              GitPlan `json:"plan"`
+
+	// Snapshot Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot)
+	Snapshot *bool `json:"snapshot,omitempty"`
 }
 
 // SpecHistory defines model for SpecHistory.
@@ -18501,6 +18504,11 @@ type SetClusterAgentUpgradeAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// SetClusterApplySnapshotJSONBody defines parameters for SetClusterApplySnapshot.
+type SetClusterApplySnapshotJSONBody struct {
+	Enabled bool `json:"enabled"`
+}
+
 // ListClusterChangesParams defines parameters for ListClusterChanges.
 type ListClusterChangesParams struct {
 	// From Vanaf dit tijdstip; standaard 7 dagen geleden
@@ -19585,6 +19593,9 @@ type UpdateClusterJSONRequestBody = ClusterPatch
 // SetClusterAgentUpgradeAutoJSONRequestBody defines body for SetClusterAgentUpgradeAuto for application/json ContentType.
 type SetClusterAgentUpgradeAutoJSONRequestBody SetClusterAgentUpgradeAutoJSONBody
 
+// SetClusterApplySnapshotJSONRequestBody defines body for SetClusterApplySnapshot for application/json ContentType.
+type SetClusterApplySnapshotJSONRequestBody SetClusterApplySnapshotJSONBody
+
 // UpdateBackupPolicyJSONRequestBody defines body for UpdateBackupPolicy for application/json ContentType.
 type UpdateBackupPolicyJSONRequestBody = BackupPolicyInput
 
@@ -20466,6 +20477,9 @@ type ServerInterface interface {
 	// SetClusterAgentUpgradeAuto Agents vanzelf bijwerken op één cluster aan- of uitzetten (admin)
 	// (PUT /clusters/{clusterId}/agent-upgrade-auto)
 	SetClusterAgentUpgradeAuto(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// SetClusterApplySnapshot Snapshot vóór Toepassen aan- of uitzetten op één cluster (admin)
+	// (PUT /clusters/{clusterId}/apply-snapshot)
+	SetClusterApplySnapshot(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// GetClusterApps De stand van de apps van de template per node, en de opslag van SeaweedFS (fase 29)
 	// (GET /clusters/{clusterId}/apps)
 	GetClusterApps(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -22500,6 +22514,12 @@ func (_ Unimplemented) UpdateCluster(w http.ResponseWriter, r *http.Request, clu
 // SetClusterAgentUpgradeAuto Agents vanzelf bijwerken op één cluster aan- of uitzetten (admin)
 // (PUT /clusters/{clusterId}/agent-upgrade-auto)
 func (_ Unimplemented) SetClusterAgentUpgradeAuto(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetClusterApplySnapshot Snapshot vóór Toepassen aan- of uitzetten op één cluster (admin)
+// (PUT /clusters/{clusterId}/apply-snapshot)
+func (_ Unimplemented) SetClusterApplySnapshot(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27387,6 +27407,32 @@ func (siw *ServerInterfaceWrapper) SetClusterAgentUpgradeAuto(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetClusterAgentUpgradeAuto(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetClusterApplySnapshot operation middleware
+func (siw *ServerInterfaceWrapper) SetClusterApplySnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetClusterApplySnapshot(w, r, clusterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41733,6 +41779,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/spec", wrapper.ApplyClusterSpec)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/clusters/{clusterId}/apply-snapshot", wrapper.SetClusterApplySnapshot)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/clusters/{clusterId}/backup-policy", wrapper.GetBackupPolicy)
