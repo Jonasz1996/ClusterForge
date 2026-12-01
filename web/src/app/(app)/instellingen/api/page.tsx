@@ -973,6 +973,18 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_notify_muted{"{event}"}
+              </code>
+              : 1 per soort melding die nu gedempt is (Instellingen → Meldingen → Ruis). Kritieke meldingen komen toch.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_notify_muted_until_timestamp_seconds{"{event}"}
+              </code>
+              : tot wanneer een soort tijdelijk gedempt is (Unix-tijd); ontbreekt als ze voor altijd gedempt is.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
