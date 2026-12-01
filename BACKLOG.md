@@ -418,4 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 281 | Prometheus: mislukte snapshots vóór Toepassen | #560 |
 | 282 | Grafana: Wat moet ik doen per dag | #561 |
 | 283 | Grafana: VIP-wissels | #561 |
-| 284 | Docs: recepten bijwerken en terugdraaien | PR_NR |
+| 284 | Docs: recepten bijwerken en terugdraaien | #562 |
