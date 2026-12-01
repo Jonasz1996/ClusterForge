@@ -112,11 +112,11 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	s.writeNotify(w, r, st)
 }
 
-func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request) {
+func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request, params gen.TestNotifyParams) {
 	if _, ok := requireAdmin(w, r); !ok || s.notifyOff(w) {
 		return
 	}
-	res, err := s.notify.Test(r.Context())
+	res, err := s.notify.Test(r.Context(), deref(params.Channel))
 	if err != nil {
 		s.notifyError(w, r, err)
 		return

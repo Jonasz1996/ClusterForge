@@ -5499,7 +5499,9 @@ paths:
   /notify/test:
     post:
       operationId: testNotify
-      summary: Testmelding naar alle kanalen (admin)
+      summary: Testmelding naar alle kanalen, of met channel naar één (admin)
+      parameters:
+        - { name: channel, in: query, required: false, schema: { type: string }, description: "Id van één kanaal (backlog 78)" }
       responses:
         "200":
           description: OK

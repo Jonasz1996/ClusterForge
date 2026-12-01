@@ -277,6 +277,16 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   <option value="never">Nooit</option>
                 </Select>
               </Field>
+              {isAdmin && x.id && (
+                <Button
+                  variant="secondary"
+                  disabled={test.isPending}
+                  title="Stuurt een testmelding naar alleen dit kanaal, zoals het bewaard is"
+                  onClick={() => test.mutate(x.id)}
+                >
+                  Test
+                </Button>
+              )}
               {isAdmin && (
                 <Button
                   variant="ghost"
@@ -540,7 +550,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           <Button
             variant="secondary"
             disabled={test.isPending || n.channels.length === 0}
-            onClick={() => test.mutate()}
+            onClick={() => test.mutate(undefined)}
           >
             Testmelding sturen
           </Button>
