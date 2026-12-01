@@ -279,7 +279,16 @@ function seriesCsv(ts: number[], series: { label: string; values: (number | null
 }
 
 function downloadSeriesCsv(title: string, ts: number[], series: { label: string; values: (number | null)[] }[]) {
-  const url = URL.createObjectURL(new Blob([seriesCsv(ts, series)], { type: "text/csv;charset=utf-8" }));
+  saveCsv(title, seriesCsv(ts, series));
+}
+
+// downloadCsv: rijen met cellen die al als CSV klaarstaan (tekst via csvCell).
+function downloadCsv(title: string, head: string[], rows: string[][]) {
+  saveCsv(title, [head.map(csvCell).join(","), ...rows.map((r) => r.join(","))].join("\r\n") + "\r\n");
+}
+
+function saveCsv(title: string, body: string) {
+  const url = URL.createObjectURL(new Blob([body], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = `zabbix-${slugify(title)}.csv`;
@@ -348,6 +357,22 @@ function TableBody({ p, names }: { p: ZabbixPanel; names: Map<string, string> })
           );
         })}
       </ul>
+      {/* Backlog 242: de tabel als CSV, zoals de grafiek. */}
+      <p className="mt-1 text-right text-[11px] text-slate-500">
+        <button
+          type="button"
+          className="underline hover:text-slate-700 dark:hover:text-slate-300"
+          onClick={() =>
+            downloadCsv(
+              p.title || key,
+              ["host", "key", "value", "units"],
+              q.data!.map((it, n) => [csvCell(names.get(it.hostid) ?? it.host_name), csvCell(key), String(values[n]), csvCell(it.units)]),
+            )
+          }
+        >
+          CSV
+        </button>
+      </p>
     </div>
   );
 }
