@@ -177,7 +177,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 363 | CLI: db selfheal (stand per cluster tonen en zetten) | cli | L | De noodweg zonder GUI. |
 | 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
 | 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
 | 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |
@@ -548,3 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 360 | Data db_stuck | #638 |
 | 361 | Weekrapport: vastgelopen MariaDB per cluster | #639 |
 | 362 | Grafana: vastgelopen MariaDB | #640 |
+| 363 | CLI db selfheal | PR_NR |

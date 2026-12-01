@@ -145,6 +145,11 @@ func run(args []string) error {
 			return userBreakGlass(args[2:])
 		}
 		return usage()
+	case "db":
+		if len(args) < 2 || args[1] != "selfheal" {
+			return usage()
+		}
+		return dbSelfHeal(args[2:])
 	case "version":
 		fmt.Println(version)
 		return nil
@@ -154,7 +159,7 @@ func run(args []string) error {
 }
 
 func usage() error {
-	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|healthcheck|version>`)
+	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|version>`)
 }
 
 func newLogger(level string) *slog.Logger {

@@ -170,3 +170,46 @@ func (s *Service) upgradingAny() bool {
 	defer s.stuck.mu.Unlock()
 	return len(s.stuck.upgrading) > 0
 }
+
+// Backlog 363: de CLI toont de clusters met MariaDB en zet de stand, met
+// via=cli in het logboek.
+func TestSelfHealCLI(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var cid uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('zabbix', 'Zabbix', 'generic', 'prod') RETURNING id`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	seedNode(t, pool, "zdb1", &cid, protocol.StuckSince, time.Second, "", "mariadb")
+	seedNode(t, pool, "zdb2", &cid, protocol.StuckSince, time.Second, "", "mariadb")
+	if _, err := pool.Exec(ctx, `INSERT INTO db_servers (node_id, engine, running, synced_at) SELECT id, 'mariadb', true, now() FROM nodes`); err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := NewService(pool, nil, log)
+	s.Events = events.NewWriter(store.New(pool), log)
+	rows, err := s.SelfHealList(ctx)
+	if err != nil || len(rows) != 1 || rows[0].Slug != "zabbix" || rows[0].Nodes != 2 || rows[0].Mode != SelfHealAuto {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	if _, err := s.ClusterBySlug(ctx, "bestaat-niet"); err == nil {
+		t.Fatal("onbekend cluster aanvaard")
+	}
+	id, err := s.ClusterBySlug(ctx, "ZABBIX")
+	if err != nil || id != cid {
+		t.Fatalf("op naam: %v %v", id, err)
+	}
+	if err := s.SetSelfHealMode(ctx, events.System(), id, "soms"); err == nil {
+		t.Fatal("onbekende stand aanvaard")
+	}
+	if err := s.SetSelfHealMode(ctx, events.System(), id, SelfHealNotify); err != nil {
+		t.Fatal(err)
+	}
+	var via string
+	if err := pool.QueryRow(ctx, `SELECT payload->>'via' FROM events WHERE action = 'cluster.db_selfheal_changed'`).Scan(&via); err != nil || via != "cli" {
+		t.Fatalf("logboek: %q %v", via, err)
+	}
+	if rows, _ := s.SelfHealList(ctx); rows[0].Mode != SelfHealNotify {
+		t.Fatalf("%+v", rows)
+	}
+}

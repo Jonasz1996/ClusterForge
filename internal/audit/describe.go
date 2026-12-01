@@ -527,7 +527,7 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	case "cluster.database_upgrade_failed":
 		return fmt.Sprintf("mariadb-upgrade mislukt op %s", str(p, "hostname")) + colon(str(p, "error"))
 	case "cluster.db_selfheal_changed":
-		return fmt.Sprintf("Vastgelopen MariaDB herstellen op cluster %s: %s", name, selfHealWord(str(p, "mode")))
+		return fmt.Sprintf("Vastgelopen MariaDB herstellen op cluster %s: %s", name, selfHealWord(str(p, "mode"))) + via(p)
 	case "cluster.database_node_back":
 		return fmt.Sprintf("%s doet weer mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name)
 	case "cluster.database_restarted":
