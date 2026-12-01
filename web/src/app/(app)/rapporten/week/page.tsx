@@ -117,6 +117,16 @@ type WeekReport = {
   }[];
   // Backlog 188: per cluster de laatste failovertest.
   failover_tests?: LastTest[];
+  // Backlog 298: Toepassen en de snapshots vooraf.
+  rollouts?: {
+    total: number;
+    succeeded: number;
+    failed: number;
+    clusters: number;
+    snapshots: number;
+    snapshot_failed: number;
+    lines: Line[];
+  };
   // Backlog 187: Zabbix-problemen van de week.
   zabbix?: {
     started: Record<string, number>;
@@ -313,6 +323,12 @@ function Report({ r }: { r: WeekReport }) {
             r.zabbix.resolved > 0) && (
             <div className="mt-6">
               <ZabbixWeekCard z={r.zabbix} />
+            </div>
+          )}
+        {r.rollouts &&
+          (r.rollouts.total > 0 || r.rollouts.snapshot_failed > 0) && (
+            <div className="mt-6">
+              <RolloutsWeekCard ro={r.rollouts} />
             </div>
           )}
         <div className="mt-6">
@@ -744,6 +760,39 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
           later op.
         </p>
       )}
+    </Card>
+  );
+}
+
+// RolloutsWeekCard: hoe vaak Toepassen liep, hoe het afliep en de
+// snapshots vooraf (backlog 298).
+function RolloutsWeekCard({
+  ro,
+}: {
+  ro: NonNullable<WeekReport["rollouts"]>;
+}) {
+  return (
+    <Card title="Toepassen">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Keer" value={ro.total} />
+        <Stat
+          label="Mislukt"
+          value={ro.failed}
+          tone={ro.failed > 0 ? "red" : undefined}
+        />
+        <Stat label="Snapshots vooraf" value={ro.snapshots} />
+        <Stat
+          label="Snapshots mislukt"
+          value={ro.snapshot_failed}
+          tone={ro.snapshot_failed > 0 ? "amber" : undefined}
+        />
+      </div>
+      <Lines items={ro.lines} />
+      <p className="mt-3 text-xs text-slate-500">
+        {ro.succeeded} gelukt op {ro.clusters}{" "}
+        {ro.clusters === 1 ? "cluster" : "clusters"}. Snapshots bekijk en
+        zet je terug bij Updates → Snapshots.
+      </p>
     </Card>
   );
 }

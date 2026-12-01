@@ -17566,7 +17566,25 @@ type WeekReport struct {
 		} `json:"top"`
 		Total int `json:"total"`
 	} `json:"login_blocks"`
-	Logins   []WeekLogin `json:"logins"`
+	Logins []WeekLogin `json:"logins"`
+
+	// Rollouts De keren Toepassen in de week (backlog 298)
+	Rollouts *struct {
+		// Clusters Aantal verschillende clusters
+		Clusters int `json:"clusters"`
+		Failed   int `json:"failed"`
+
+		// Lines De mislukte Toepassen
+		Lines []WeekLine `json:"lines"`
+
+		// SnapshotFailed Mislukte snapshots vóór Toepassen (cluster.apply_snapshot_failed)
+		SnapshotFailed int `json:"snapshot_failed"`
+
+		// Snapshots Snapshots die ClusterForge in de week nam (vóór Toepassen of een update)
+		Snapshots int `json:"snapshots"`
+		Succeeded int `json:"succeeded"`
+		Total     int `json:"total"`
+	} `json:"rollouts,omitempty"`
 	Security struct {
 		Critical int `json:"critical"`
 		High     int `json:"high"`

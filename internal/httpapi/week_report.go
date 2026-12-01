@@ -123,6 +123,20 @@ type weekReportOut struct {
 	// FailoverTests (backlog 188): per cluster de laatste failovertest,
 	// zoals Backups.Clusters.
 	FailoverTests []weekVerifyCluster `json:"failover_tests"`
+	// Rollouts (backlog 298): de keren Toepassen in de week, met de
+	// snapshots vooraf en de mislukte snapshots.
+	Rollouts weekRollouts `json:"rollouts"`
+}
+
+type weekRollouts struct {
+	Total          int `json:"total"`
+	Succeeded      int `json:"succeeded"`
+	Failed         int `json:"failed"`
+	Clusters       int `json:"clusters"`
+	Snapshots      int `json:"snapshots"`
+	SnapshotFailed int `json:"snapshot_failed"`
+	// Lines: de mislukte Toepassen, de nieuwste eerst (max. 10).
+	Lines []weekLine `json:"lines"`
 }
 
 type weekZabbix struct {
@@ -333,6 +347,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Backups.Clusters = []weekVerifyCluster{}
 	out.Zabbix = weekZabbix{Started: map[string]int{}, Longest: []weekLine{}}
 	out.FailoverTests = []weekVerifyCluster{}
+	out.Rollouts.Lines = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -377,6 +392,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportLogins(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportRollouts(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -933,4 +951,37 @@ func (s *Server) weekReportZabbix(ctx context.Context, from, end time.Time, out 
 			Detail: "duurde " + dailyDuration(time.Duration(r.dur)*time.Second), Href: "/monitoring", At: &at})
 	}
 	return nil
+}
+
+// weekReportRollouts (backlog 298): hoe vaak Toepassen liep in de week, hoe
+// het afliep, de snapshots vooraf en de snapshots die mislukten.
+func (s *Server) weekReportRollouts(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	ro := &out.Rollouts
+	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int,
+			count(*) FILTER (WHERE status = 'succeeded')::int,
+			count(*) FILTER (WHERE status = 'failed')::int,
+			count(DISTINCT cluster_id)::int,
+			(SELECT count(*) FROM update_snapshots WHERE taken_at >= $1 AND taken_at < $2)::int,
+			(SELECT count(*) FROM events WHERE action = 'cluster.apply_snapshot_failed' AND ts >= $1 AND ts < $2)::int
+		FROM jobs WHERE kind = 'cluster.apply' AND created_at >= $1 AND created_at < $2`, from, end).Scan(
+		&ro.Total, &ro.Succeeded, &ro.Failed, &ro.Clusters, &ro.Snapshots, &ro.SnapshotFailed); err != nil {
+		return err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(c.name, j.params->>'cluster', j.title), left(coalesce(j.error, ''), 160), coalesce(j.finished_at, j.created_at), j.id::text
+		FROM jobs j LEFT JOIN clusters c ON c.id = j.cluster_id
+		WHERE j.kind = 'cluster.apply' AND j.status = 'failed' AND j.created_at >= $1 AND j.created_at < $2
+		ORDER BY j.created_at DESC LIMIT 10`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var title, detail, id string
+		var at time.Time
+		if err := rows.Scan(&title, &detail, &at, &id); err != nil {
+			return err
+		}
+		ro.Lines = append(ro.Lines, weekLine{Tone: "red", Title: "Toepassen op " + title + " mislukte", Detail: detail, Href: "/taken/detail?id=" + id, At: &at})
+	}
+	return rows.Err()
 }
