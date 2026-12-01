@@ -104,6 +104,18 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"outcome":"ok"`) || !strings.Contains(body, `"outcome":"failed","reason":"bad_password","user":""}`) || strings.Contains(body, "10.9.9.9") {
 		t.Errorf("logins_daily: %s", body)
 	}
+	// Backlog 354: wijzigingen en logins per account, met wie het deed.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, actor_id, subject_type, subject_id, action, payload)
+		SELECT 'user', u.id::text, 'user', u.id::text, 'auth.password_changed', '{"ip": "10.8.8.8"}' FROM users u ORDER BY u.created_at LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/account_events?columns=account,action,by", tok.Token)
+	if !strings.Contains(body, `"action":"auth.password_changed"`) || strings.Contains(body, "10.8.8.8") || strings.Contains(body, `"account":"onbekend"`) {
+		t.Errorf("account_events: %s", body)
+	}
+	if !strings.Contains(body, `"action":"auth.login","by":"`) {
+		t.Errorf("account_events zonder login: %s", body)
+	}
 	// Backlog 235: de notitie bij een incident en wie ze schreef.
 	var incID string
 	if err := e.pool.QueryRow(ctx, `INSERT INTO incidents (title, severity, status, started_at, detected_at, note)

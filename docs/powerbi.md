@@ -29,6 +29,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `rollouts` | Toepassen (`cluster.apply`) die in de periode begon: cluster, template, `version`, `revision`, `mode`, wie, uitkomst, `nodes`, `snapshots`, duur, fout en bij een mislukte `failed_step` en `failed_node` (waar de uitrol stopte) | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
 | `logins_daily` | dag, gebruiker en uitkomst van de logins (`ok`, `failed`), met manier of reden; geen adressen | periode |
+| `account_events` | elke wijziging en login van een account: tijd, account, soort (`action`), door wie (`by`: gebruiker, `system` of `agent`) en manier van aanmelden; geen adressen | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
 | `notify_channels` | dag en meldingskanaal: afleveringen gelukt, mislukt en tests | periode (30 dagen bewaard) |
 | `muted` | wat nu gedempt is (soort, titel of cluster), sinds, tot wanneer en hoeveel er de laatste 24 uur tegengehouden werd | nu |
