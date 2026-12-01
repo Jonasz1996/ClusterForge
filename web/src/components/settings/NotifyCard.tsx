@@ -833,8 +833,12 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
                       <ul className="ml-4 list-disc">
                         {s.titles?.map((t) => (
                           <li key={t.title}>
-                            {t.title} ({t.count}×)
-                            {/* Backlog 221: alleen deze titel dempen. */}
+                            {t.title} ({t.count}×, laatst{" "}
+                            {new Date(t.last).toLocaleString("nl-BE", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                            ){/* Backlog 221: alleen deze titel dempen. */}
                             {isAdmin && s.mutable && !s.muted && (
                               <button
                                 type="button"
