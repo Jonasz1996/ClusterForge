@@ -40,13 +40,13 @@ http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:da
 
 ## Klaar dashboard importeren
 
-[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag en de certificaten die het eerst verlopen.
+[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag, de certificaten die het eerst verlopen en de agents met hun versie.
 
 1. **Dashboards → New → Import**, en upload het bestand (of plak de inhoud).
 2. Kies bij **Infinity** de bron van stap 2.
 3. Bovenaan staat de variabele **ClusterForge** met het adres; pas die aan als jouw server elders staat (en zet hetzelfde adres bij **Allowed hosts**).
 
-Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doen, Vol binnen en de certificaten tonen altijd de stand nu.
+Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doen, Vol binnen, de certificaten en de agents tonen altijd de stand nu.
 
 ## Handige panelen
 
