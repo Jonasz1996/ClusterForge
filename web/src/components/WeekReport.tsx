@@ -111,7 +111,10 @@ export function WeekReport() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        Sinds {fmt(q.data.since)}. Rood moet je doen, oranje bekijken, groen is gelukt. {done}/{sections.length} blokken afgevinkt.
+        Sinds {fmt(q.data.since)}. Rood moet je doen, oranje bekijken, groen is gelukt. {done}/{sections.length} blokken afgevinkt.{" "}
+        <Link href="/rapporten/week" className="text-brand-600 hover:underline dark:text-sky-300">
+          Weekrapport in cijfers
+        </Link>
       </p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {sections.map((s) => (

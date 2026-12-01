@@ -1,0 +1,69 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+)
+
+func TestWeekBounds(t *testing.T) {
+	loc := time.UTC
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, loc) // maandag
+	from, to, err := weekBounds("", now, loc)
+	if err != nil || from != time.Date(2026, 11, 23, 0, 0, 0, 0, loc) || to != time.Date(2026, 11, 30, 0, 0, 0, 0, loc) {
+		t.Fatalf("vorige week: %v %v %v", from, to, err)
+	}
+	from, _, _ = weekBounds("2026-11-29", now, loc) // zondag
+	if from != time.Date(2026, 11, 23, 0, 0, 0, 0, loc) {
+		t.Fatalf("zondag: %v", from)
+	}
+	if _, _, err := weekBounds("gisteren", now, loc); err == nil {
+		t.Fatal("ongeldige datum aanvaard")
+	}
+}
+
+func TestClusterUptime(t *testing.T) {
+	from := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 0, 7)
+	h := func(n int) time.Time { return from.Add(time.Duration(n) * time.Hour) }
+	down, degraded, n := clusterUptime(from, to, "healthy", []statusChange{
+		{At: h(-5), From: "healthy", To: "down"}, // ervoor: telt niet
+		{At: h(10), From: "healthy", To: "down"},
+		{At: h(12), From: "down", To: "degraded"},
+		{At: h(13), From: "degraded", To: "healthy"},
+		{At: h(20), From: "healthy", To: "down"},
+		{At: h(21), From: "down", To: "down"},
+		{At: h(22), From: "down", To: "healthy"},
+	})
+	if down != 4*time.Hour || degraded != time.Hour || n != 2 {
+		t.Fatalf("down %v degraded %v outages %d", down, degraded, n)
+	}
+	down, _, n = clusterUptime(from, to, "down", nil)
+	if down != 7*24*time.Hour || n != 1 {
+		t.Fatalf("de hele week plat: %v %d", down, n)
+	}
+}
+
+func TestWeekReportEndpoint(t *testing.T) {
+	e, c := adminClient(t)
+	_, _, _, _, _ = deployWebPVE(t, e, c)
+	if s, _, _ := c.get("/api/v1/week-report?week=nope"); s != http.StatusBadRequest {
+		t.Fatalf("ongeldig: %d", s)
+	}
+	week := time.Now().Format("2006-01-02")
+	s, _, body := c.get("/api/v1/week-report?week=" + week)
+	if s != http.StatusOK {
+		t.Fatalf("rapport: %d %s", s, body)
+	}
+	var out weekReportOut
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Complete || len(out.Weeks) != 12 || len(out.Uptime) != 1 || out.Uptime[0].Percent <= 0 {
+		t.Fatalf("rapport: %+v", out)
+	}
+	if s, _, _ := c.get("/api/v1/week-report"); s != http.StatusOK {
+		t.Fatalf("vorige week: %d", s)
+	}
+}

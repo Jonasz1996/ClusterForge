@@ -1,0 +1,307 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { EnvBadge, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { Badge, Button, Card, PageHeader, Select } from "@/components/ui";
+import { formatWhen } from "@/lib/docs";
+import { call } from "@/lib/replace";
+import { duration } from "@/lib/verify";
+
+// Wekelijks rapport (backlog 2): uptime, updates, back-ups en schijven van
+// één week op één afdrukbare pagina. "Deze week" op de startpagina is de
+// werklijst; dit is het verslag in cijfers.
+
+type Line = { tone: string; title: string; detail?: string; href?: string; at?: string };
+type Uptime = {
+  cluster_id: string;
+  name: string;
+  slug: string;
+  env: string;
+  percent: number;
+  down_seconds: number;
+  degraded_seconds: number;
+  outages: number;
+  status: string;
+};
+type Disk = { kind: "node" | "storage" | "ssd"; name: string; where?: string; percent: number; detail?: string; href?: string };
+type WeekReport = {
+  from: string;
+  to: string;
+  complete: boolean;
+  generated_at: string;
+  uptime: Uptime[];
+  updates: {
+    succeeded: number;
+    failed: Line[];
+    pending_nodes: number;
+    pending_total: number;
+    pending_security: number;
+    reboot: string[];
+  };
+  backups: {
+    made: number;
+    made_bytes: number;
+    verify_pass: number;
+    verify_warning: number;
+    verify_failed: number;
+    fresh: number;
+    problems: Line[];
+  };
+  disks: Disk[];
+  weeks: string[];
+};
+
+const linkClass = "text-brand-600 hover:underline dark:text-sky-300 print:text-inherit print:no-underline";
+
+function dayLabel(iso: string) {
+  return new Date(iso).toLocaleDateString("nl-BE", { day: "numeric", month: "long" });
+}
+
+function weekLabel(monday: string) {
+  const d = new Date(`${monday}T12:00:00`);
+  const end = new Date(d);
+  end.setDate(d.getDate() + 6);
+  return `${d.toLocaleDateString("nl-BE", { day: "numeric", month: "short" })} – ${end.toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" })}`;
+}
+
+function gib(bytes: number) {
+  return bytes >= 1 << 40 ? `${(bytes / (1 << 40)).toFixed(1)} TiB` : `${Math.round(bytes / (1 << 30))} GiB`;
+}
+
+export default function WeekReportPage() {
+  return (
+    <Suspense>
+      <WeekReportInner />
+    </Suspense>
+  );
+}
+
+function WeekReportInner() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const week = params.get("week") ?? "";
+  const q = useQuery({
+    queryKey: ["week-report", week],
+    queryFn: () => call<WeekReport>("GET", `/week-report${week ? `?week=${week}` : ""}`),
+  });
+  const r = q.data;
+  const shown = r ? r.from.slice(0, 10) : week;
+  return (
+    <div className="space-y-6">
+      <div className="print:hidden">
+        <PageHeader
+          title="Weekrapport"
+          description="Hoe de week verliep: uptime per cluster, updates, back-ups en schijven op één pagina. Afdrukken als PDF gaat via de browser."
+          actions={
+            <>
+              <Select aria-label="Week" value={shown} onChange={(e) => router.replace(`${pathname}?week=${e.target.value}`)} className="w-64">
+                {(r?.weeks ?? []).map((w) => (
+                  <option key={w} value={w}>
+                    {weekLabel(w)}
+                  </option>
+                ))}
+              </Select>
+              <Button variant="secondary" onClick={() => window.print()} disabled={!r}>
+                Afdrukken
+              </Button>
+            </>
+          }
+        />
+      </div>
+      <QueryState q={q}>{r && <Report r={r} />}</QueryState>
+    </div>
+  );
+}
+
+function Report({ r }: { r: WeekReport }) {
+  const to = new Date(new Date(r.to).getTime() - 1);
+  return (
+    <article className="space-y-6">
+      <header>
+        <h2 className="text-xl font-semibold tracking-tight">
+          Week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {r.complete ? "Volledige week." : "De week loopt nog: de cijfers gaan tot nu."} Berekend op {formatWhen(r.generated_at)}. Openstaande updates, verse back-ups en schijven zijn de stand van nu.
+        </p>
+      </header>
+      <UptimeCard r={r} />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <UpdatesCard r={r} />
+        <BackupsCard r={r} />
+      </div>
+      <DisksCard r={r} />
+    </article>
+  );
+}
+
+function pctTone(p: number) {
+  return p >= 99.9 ? "green" : p >= 99 ? "amber" : "red";
+}
+
+function UptimeCard({ r }: { r: WeekReport }) {
+  return (
+    <Card title="Uptime per cluster">
+      {r.uptime.length === 0 ? (
+        <p className="text-sm text-slate-500">Er waren nog geen clusters.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <thead className="border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className={thClass}>Cluster</th>
+                <th className={thClass}>Uptime</th>
+                <th className={thClass}>Plat</th>
+                <th className={thClass}>Verminderd</th>
+                <th className={thClass}>Keren plat</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {r.uptime.map((u) => (
+                <tr key={u.cluster_id}>
+                  <td className={tdClass}>
+                    <Link href={`/clusters/detail?id=${u.cluster_id}`} className={linkClass}>
+                      {u.name}
+                    </Link>{" "}
+                    <EnvBadge env={u.env} />
+                  </td>
+                  <td className={tdClass}>
+                    <Badge tone={pctTone(u.percent)}>{u.percent >= 99.995 ? "100" : u.percent.toFixed(2)} %</Badge>
+                  </td>
+                  <td className={tdClass}>{u.down_seconds > 0 ? duration(u.down_seconds) : "–"}</td>
+                  <td className={tdClass}>{u.degraded_seconds > 0 ? duration(u.degraded_seconds) : "–"}</td>
+                  <td className={tdClass}>{u.outages || "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-xs text-slate-500">Uptime is de tijd dat het cluster niet plat lag, volgens de statusberekening van ClusterForge. Verminderd telt niet als plat.</p>
+    </Card>
+  );
+}
+
+function Lines({ items }: { items: Line[] }) {
+  if (items.length === 0) return null;
+  return (
+    <ul className="mt-3 space-y-1 text-sm">
+      {items.map((l, i) => (
+        <li key={i}>
+          <Badge tone={l.tone === "red" ? "red" : "amber"}>{l.tone === "red" ? "fout" : "let op"}</Badge>{" "}
+          {l.href ? (
+            <Link href={l.href} className={linkClass}>
+              {l.title}
+            </Link>
+          ) : (
+            l.title
+          )}
+          {l.detail && <span className="block text-xs text-slate-500">{l.detail}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string | number; tone?: "green" | "amber" | "red" }) {
+  const color = tone === "red" ? "text-red-700 dark:text-red-300" : tone === "amber" ? "text-amber-700 dark:text-amber-300" : "";
+  return (
+    <div>
+      <p className="text-xs text-slate-500">{label}</p>
+      <p className={`text-lg font-semibold ${color}`}>{value}</p>
+    </div>
+  );
+}
+
+function UpdatesCard({ r }: { r: WeekReport }) {
+  const u = r.updates;
+  return (
+    <Card title="Updates">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Gelukt" value={u.succeeded} />
+        <Stat label="Mislukt" value={u.failed.length} tone={u.failed.length > 0 ? "red" : undefined} />
+        <Stat label="Nog klaar (nodes)" value={u.pending_nodes} />
+        <Stat label="Beveiliging" value={u.pending_security} tone={u.pending_security > 0 ? "amber" : undefined} />
+      </div>
+      {u.reboot.length > 0 && <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>}
+      <Lines items={u.failed} />
+      <p className="mt-3 text-xs print:hidden">
+        <Link href="/updates" className={linkClass}>
+          Naar Updates
+        </Link>
+      </p>
+    </Card>
+  );
+}
+
+function BackupsCard({ r }: { r: WeekReport }) {
+  const b = r.backups;
+  const verified = b.verify_pass + b.verify_warning + b.verify_failed;
+  return (
+    <Card title="Back-ups">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Gemaakt" value={b.made} />
+        <Stat label="Grootte" value={gib(b.made_bytes)} />
+        <Stat label="Controles geslaagd" value={verified ? `${b.verify_pass} van ${verified}` : "geen"} tone={b.verify_failed > 0 ? "red" : undefined} />
+        <Stat label="VM's met verse back-up" value={b.fresh} />
+      </div>
+      <Lines items={b.problems} />
+      <p className="mt-3 text-xs print:hidden">
+        <Link href="/back-ups" className={linkClass}>
+          Naar Back-ups
+        </Link>
+      </p>
+    </Card>
+  );
+}
+
+const diskKinds: Record<Disk["kind"], string> = { node: "Node", storage: "Proxmox-opslag", ssd: "SSD-slijtage" };
+
+function DisksCard({ r }: { r: WeekReport }) {
+  return (
+    <Card title="Schijven">
+      {r.disks.length === 0 ? (
+        <p className="text-sm text-slate-500">Geen schijf boven 75 % en geen SSD met veel slijtage of een SMART-fout.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <thead className="border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className={thClass}>Soort</th>
+                <th className={thClass}>Naam</th>
+                <th className={thClass}>Waar</th>
+                <th className={thClass}>Bezet of versleten</th>
+                <th className={thClass}>Details</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {r.disks.map((d, i) => (
+                <tr key={i}>
+                  <td className={tdClass}>{diskKinds[d.kind]}</td>
+                  <td className={tdClass}>
+                    {d.href ? (
+                      <Link href={d.href} className={linkClass}>
+                        {d.name}
+                      </Link>
+                    ) : (
+                      d.name
+                    )}
+                  </td>
+                  <td className={tdClass}>{d.where}</td>
+                  <td className={tdClass}>
+                    <Badge tone={d.percent >= 90 ? "red" : d.percent >= 80 ? "amber" : "slate"}>{Math.round(d.percent)} %</Badge>
+                  </td>
+                  <td className={`${tdClass} text-xs text-slate-500`}>{d.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
