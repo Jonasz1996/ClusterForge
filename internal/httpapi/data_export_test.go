@@ -76,6 +76,15 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"name":"Schijf vol"`) || !strings.Contains(body, `"severity":4`) || !strings.Contains(body, `"resolved_at":null`) {
 		t.Errorf("zabbix_problems: %s", body)
 	}
+	// Backlog 202: meldingen per dag en uitkomst.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_log (event, level, title, key, outcome) VALUES
+		('job.failed', 'warning', 't', 'k', 'repeat'), ('job.failed', 'warning', 't', 'k', 'repeat'), ('job.failed', 'warning', 't', 'k', 'sent')`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/notify_daily", tok.Token)
+	if !strings.Contains(body, `{"count":2,"day":"`) || !strings.Contains(body, `"event":"job.failed","level":"warning","outcome":"repeat"}`) {
+		t.Errorf("notify_daily: %s", body)
+	}
 	for _, q := range []string{"/data/clusters?format=xml", "/data/incidents?from=gisteren", "/data/incidents?from=2026-01-02&to=2026-01-01", "/data/incidents?from=2020-01-01&to=2026-01-01"} {
 		if s, _ := getBody(t, c.base+"/api/v1"+q, tok.Token); s != http.StatusBadRequest {
 			t.Errorf("%s: %d, 400 verwacht", q, s)

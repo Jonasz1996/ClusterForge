@@ -106,6 +106,7 @@ const dataSetGuide: [string, string][] = [
   ],
   ["jobs_daily", "taken per dag, soort en uitkomst, met de gemiddelde duur."],
   ["events_daily", "regels in het logboek per dag en soort."],
+  ["notify_daily", "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden)."],
   ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
   [
     "tests",

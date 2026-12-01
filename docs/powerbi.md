@@ -18,6 +18,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `incidents` | incident dat in de periode begon, met duur en wat geraakt was | periode |
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
+| `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
 | `backups` | bewaakte VM, met de nieuwste back-up en of die vers is | nu |
 | `tests` | back-upcontrole, failovertest, rampoefening of herstelrepetitie | periode |
 | `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur | periode |

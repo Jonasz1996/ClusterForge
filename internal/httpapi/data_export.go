@@ -86,6 +86,13 @@ var dataSets = []dataSet{
 			FROM events WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2 ORDER BY 1, 2`,
 	},
 	{
+		// Backlog 202: de ruis van de meldingen (Jonas 1/12, punt 3).
+		Name: "notify_daily", Description: "Meldingen per dag, soort en uitkomst: los gestuurd, gebundeld of tegengehouden (herhaling, gedempt, grens, stille uren).", Timed: true,
+		Columns: []string{"day", "event", "level", "outcome", "count"},
+		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, event, level, outcome, count(*)::bigint
+			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
+	},
+	{
 		Name: "backups", Description: "Per bewaakte VM de nieuwste back-up en of die vers is.",
 		Columns: []string{"cluster", "node", "proxmox", "vmid", "freshness", "latest_backup_at", "changed_at"},
 		sql: `SELECT coalesce(c.name, ''), coalesce(n.hostname, w.label, ''), pc.name, b.vmid, b.freshness, b.latest_backup_at, b.changed_at
