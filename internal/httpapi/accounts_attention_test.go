@@ -28,3 +28,46 @@ func TestAdminNo2FAAttention(t *testing.T) {
 		t.Fatalf("%+v", items)
 	}
 }
+
+// Backlog 328: break-glass bewaken.
+func TestBreakGlassAttention(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	ids := func() string {
+		var s []string
+		for _, it := range e.api.breakGlassAttention(ctx) {
+			s = append(s, it.Id)
+		}
+		return strings.Join(s, ",")
+	}
+	if got := ids(); got != "" {
+		t.Fatalf("zonder Authentik: %q", got)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO oidc_settings (enabled) VALUES (true) ON CONFLICT (id) DO UPDATE SET enabled = true`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "break-glass-missing" {
+		t.Fatalf("geen account: %q", got)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO users (username, password_hash, role, break_glass, created_at) VALUES ('nood', 'x', 'admin', true, now() - interval '100 days')`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "break-glass-no-2fa,break-glass-untested" {
+		t.Fatalf("zonder 2FA en oud: %q", got)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE users SET totp_enabled_at = now() WHERE username = 'nood'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload)
+		SELECT 'system', 'user', id::text, 'auth.break_glass_login', '{}' FROM users WHERE username = 'nood'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); got != "" {
+		t.Fatalf("getest met 2FA: %q", got)
+	}
+	m := &promWriter{}
+	e.api.promAccounts(ctx, m)
+	if out := m.b.String(); !strings.Contains(out, `clusterforge_accounts{kind="break_glass"} 1`) || !strings.Contains(out, `clusterforge_accounts{kind="break_glass_untested"} 0`) {
+		t.Fatalf("metriek:\n%s", out)
+	}
+}
