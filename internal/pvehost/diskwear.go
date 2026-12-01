@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
@@ -70,6 +71,18 @@ func (d pveDisk) usedPct() *int32 {
 	return &v
 }
 
+// wearDisk is één schijf met zijn SMART-uitslag, van Proxmox of van
+// smartctl op een gewone node.
+type wearDisk struct {
+	DevPath, Model, Serial, Type, Health string
+	Size                                 int64
+	Used                                 *int32
+}
+
+func (d pveDisk) wear() wearDisk {
+	return wearDisk{DevPath: d.DevPath, Model: d.Model, Serial: d.Serial, Type: d.Type, Health: d.Health, Size: d.Size, Used: d.usedPct()}
+}
+
 // DiskWearLoop leest de schijven nu en daarna elke DiskWearEvery.
 func (s *Service) DiskWearLoop(ctx context.Context) {
 	select {
@@ -106,21 +119,27 @@ func (s *Service) CollectDiskWear(ctx context.Context) error {
 			s.log.Warn("schijven lezen mislukt", "host", h.Hostname, "err", err)
 			continue
 		}
-		if err := s.storeDiskWear(ctx, h, disks, time.Now()); err != nil {
+		wd := make([]wearDisk, 0, len(disks))
+		for _, d := range disks {
+			wd = append(wd, d.wear())
+		}
+		if err := s.storeDiskWear(ctx, h.NodeID, h.Hostname, wd, time.Now()); err != nil {
 			return err
 		}
 	}
-	return nil
+	// Backlog 11: ook de gewone nodes, via smartctl.
+	return s.CollectNodeSmart(ctx)
 }
 
-func (s *Service) storeDiskWear(ctx context.Context, h Host, disks []pveDisk, now time.Time) error {
+func (s *Service) storeDiskWear(ctx context.Context, nodeID uuid.UUID, hostname string, disks []wearDisk, now time.Time) error {
+	h := Host{NodeID: nodeID, Hostname: hostname}
 	day := pgtype.Date{Time: time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC), Valid: true}
 	for _, d := range disks {
 		key := strings.TrimSpace(d.Serial)
 		if key == "" {
 			key = d.DevPath
 		}
-		used := d.usedPct()
+		used := d.Used
 		prev, err := s.q.UpsertDiskWear(ctx, store.UpsertDiskWearParams{NodeID: h.NodeID, DiskKey: key, Devpath: d.DevPath, Model: strings.TrimSpace(d.Model),
 			Serial: strings.TrimSpace(d.Serial), DiskType: d.Type, SizeBytes: d.Size, Health: d.Health, UsedPct: used, ReadAt: now})
 		if err != nil {

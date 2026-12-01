@@ -37,6 +37,14 @@ func TestWearBits(t *testing.T) {
 	}
 }
 
+func wears(d []pveDisk) []wearDisk {
+	out := make([]wearDisk, 0, len(d))
+	for _, x := range d {
+		out = append(out, x.wear())
+	}
+	return out
+}
+
 // TestStoreDiskWear: één melding per drempel per schijf, en één bij een
 // SMART-fout; een verdwenen schijf gaat weg (testronde 30/11, punt 15).
 func TestStoreDiskWear(t *testing.T) {
@@ -72,7 +80,7 @@ func TestStoreDiskWear(t *testing.T) {
 		{`15`, "FAILED", 2, 1}, // 85% → 80, SMART-fout
 		{`15`, "FAILED", 2, 1}, // niets nieuws
 	} {
-		if err := s.storeDiskWear(ctx, h, disk(step.wear, step.health), now.Add(time.Duration(i)*time.Hour)); err != nil {
+		if err := s.storeDiskWear(ctx, h.NodeID, h.Hostname, wears(disk(step.wear, step.health)), now.Add(time.Duration(i)*time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		if count("disk.wear_high") != step.high || count("disk.smart_failed") != step.smart {
@@ -84,7 +92,7 @@ func TestStoreDiskWear(t *testing.T) {
 		t.Fatalf("rijen: %+v %v", rows, err)
 	}
 	// De HDD is weg.
-	if err := s.storeDiskWear(ctx, h, disk(`15`, "FAILED")[:1], now.Add(10*time.Hour)); err != nil {
+	if err := s.storeDiskWear(ctx, h.NodeID, h.Hostname, wears(disk(`15`, "FAILED")[:1]), now.Add(10*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if rows, _ := q.ListDiskWear(ctx); len(rows) != 1 {
