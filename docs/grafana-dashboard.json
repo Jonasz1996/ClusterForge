@@ -1068,6 +1068,138 @@
           }
         ]
       }
+    },
+    {
+      "id": 12,
+      "title": "Agents",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_INFINITY}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 49,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Elke agent uit agents met zijn versie en toestand tegenover de agent die de server aanbiedt, gesorteerd op toestand: groen is bij, oranje moet bijgewerkt worden, rood mislukte.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_INFINITY}"
+          },
+          "type": "csv",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "${cf}/api/v1/data/agents?format=csv&columns=node,cluster,version,online,last_seen_at,state",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "node",
+              "text": "node",
+              "type": "string"
+            },
+            {
+              "selector": "cluster",
+              "text": "cluster",
+              "type": "string"
+            },
+            {
+              "selector": "version",
+              "text": "version",
+              "type": "string"
+            },
+            {
+              "selector": "online",
+              "text": "online",
+              "type": "string"
+            },
+            {
+              "selector": "last_seen_at",
+              "text": "last_seen_at",
+              "type": "timestamp"
+            },
+            {
+              "selector": "state",
+              "text": "state",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "state"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "state"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "current": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "newer": {
+                        "color": "blue",
+                        "index": 1
+                      },
+                      "outdated": {
+                        "color": "orange",
+                        "index": 2
+                      },
+                      "failed": {
+                        "color": "red",
+                        "index": 3
+                      },
+                      "manual": {
+                        "color": "purple",
+                        "index": 4
+                      },
+                      "unknown": {
+                        "color": "text",
+                        "index": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

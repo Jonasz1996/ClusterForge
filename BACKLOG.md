@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 261 | Grafana-dashboard: paneel Agents die bijgewerkt moeten worden (agents) | docs | L | Achterblijvers zien. |
 | 262 | Meldingen: bij een kanaal de laatste 5 afleveringen tonen (uit notify_deliveries) | meldingen | L | Zien wanneer een kanaal begon te falen. |
 | 263 | Prometheus: afleveringen per kanaal in 24 uur, gelukt en mislukt | metrics | L | Een kanaal dat half werkt opmerken. |
 | 264 | Ruis: de tabel als CSV | meldingen | L | De cijfers verder bekijken. |
@@ -394,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 258 | Data: tabel `updates` | #532 |
 | 259 | Data: tabel `findings` | #533 |
 | 260 | Grafana-paneel Certificaten | #534 |
+| 261 | Grafana-paneel Agents | PR_NR |
