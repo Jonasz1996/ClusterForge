@@ -23,6 +23,8 @@
 #   authentik-ctl.sh voor-update | backups
 #                                  dump van de database vóór een nieuw image / de
 #                                  dumps van vóór een update
+#   authentik-ctl.sh stoppen | starten | terugzetten [dump]
+#                                  de database terug naar een dump van vóór een update
 #   authentik-ctl.sh unchanged | restart-if-changed
 #
 # De database krijgt een markering (commentaar op de database) met een
@@ -140,6 +142,60 @@ voor_update() {
   ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | sort -r | tail -n +"$((VOOR_KEEP + 1))" | while read -r old; do rm -f "$old" "${old%.dump}.versie"; done
   echo "back-up klaar: $f"
 }
+# terugzetten [dump] (backlog 292): de database van het cluster terug naar
+# een dump van vóór een update. Authentik moet eerst op ALLE nodes stoppen
+# (commando "Authentik stoppen (alle nodes)"): een andere node die nog
+# draait, zou de halve database zien. Eerst gaat de stand van nu in een dump
+# (…-voor-terugzetten); dan in één transactie het schema leeg en de dump
+# erin, dus bij een fout blijft alles zoals het was. De markering onthoudt
+# de versie van de dump: starten weigert tot het recept op die versie staat.
+terugzetten() {
+  if [ -n "${1:-}" ]; then
+    case "$1" in /*) d=$1 ;; *) d=$VOOR/${1%.dump}.dump ;; esac
+  else
+    # shellcheck disable=SC2012
+    d=$(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | grep -v -- '-voor-terugzetten\.dump$' | sort -r | head -n 1)
+  fi
+  [ -n "$d" ] && [ -s "$d" ] || fail "geen dump gevonden in $VOOR (backups toont ze)"
+  systemctl is-active --quiet cf-authentik && fail "Authentik draait hier nog; voer eerst het commando Authentik stoppen (alle nodes) uit"
+  meta=$(db_meta) || fail "de database antwoordt niet"
+  [ -n "$(metafield "$meta" ready)" ] || fail "de database is nog niet in gebruik; niets om terug te zetten"
+  andere=$(pg -c "SELECT coalesce(client_addr::text, 'lokaal') || ' ' || coalesce(nullif(application_name, ''), '?') FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()") ||
+    fail "pg_stat_activity lezen"
+  if [ -n "$andere" ]; then
+    echo "$andere" | sed 's/^/  verbonden: /' >&2
+    fail "er zijn nog $(echo "$andere" | wc -l) verbindingen met de database; draait Authentik nog op een andere node? Voer eerst het commando Authentik stoppen (alle nodes) uit"
+  fi
+  oud=$(sed -n 's/ *->.*//p' "${d%.dump}.versie" 2>/dev/null)
+  [ "$oud" = "?" ] && oud=
+  pg_restore --list "$d" > /dev/null 2>&1 || fail "$d is geen leesbare dump"
+  say "Stand van nu bewaren"
+  mkdir -p "$VOOR" && chmod 0700 "$VOOR"
+  nu=$VOOR/authentik-$(date +%Y%m%d-%H%M%S)-voor-terugzetten.dump
+  (umask 077 && pgdump > "$nu.part") && [ -s "$nu.part" ] && mv "$nu.part" "$nu" || { rm -f "$nu.part"; fail "dump van de stand van nu mislukte; er is niets veranderd"; }
+  echo "$VERSION (vóór terugzetten)" > "${nu%.dump}.versie"
+  echo "  $nu"
+  say "Terugzetten: $(basename "$d")"
+  { echo "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"; pg_restore --no-owner --no-privileges -f - "$d"; } | pg --single-transaction -f - > /dev/null ||
+    fail "terugzetten mislukte; de database is ongewijzigd (stand van nu ook in $nu)"
+  db_mark "$(echo "$meta" | tr ' ' '\n' | grep -v '^terug=' | tr '\n' ' ' | sed 's/ *$//')${oud:+ terug=$oud}" || fail "markering bijwerken"
+  echo "Teruggezet: $(basename "$d")."
+  if [ -n "$oud" ] && [ "$oud" != "$VERSION" ]; then
+    echo "Zet nu Versie van Authentik op $oud (Wijzigen, Toepassen) en voer daarna Authentik starten (alle nodes) uit."
+  else
+    echo "Voer nu Authentik starten (alle nodes) uit."
+  fi
+}
+# starten na terugzetten: alleen op de versie van de dump.
+starten() {
+  if meta=$(db_meta 2>/dev/null); then
+    terug=$(metafield "$meta" terug)
+    [ -z "$terug" ] || [ "$terug" = "$VERSION" ] ||
+      fail "de database is teruggezet naar Authentik $terug, het recept staat op $VERSION; zet eerst Versie op $terug (Wijzigen, Toepassen)"
+  fi
+  systemctl start cf-authentik || fail "systemctl start cf-authentik"
+  echo "cf-authentik gestart"
+}
 # backups toont de dumps van vóór een update, de nieuwste eerst.
 backups() {
   # shellcheck disable=SC2012
@@ -178,6 +234,11 @@ fingerprint() {
 
 up() {
   meta=$(db_meta) || fail "de database op $(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env") antwoordt niet (nog niet uitgerold, of Patroni zonder primary); cf-authentik probeert het over 15 s opnieuw"
+  # Teruggezet naar een oudere versie (backlog 292): een nieuwer image zou
+  # de database meteen weer migreren.
+  terug=$(metafield "$meta" terug)
+  [ -z "$terug" ] || [ "$terug" = "$VERSION" ] ||
+    fail "de database is teruggezet naar Authentik $terug, het recept staat op $VERSION; zet Versie op $terug (Wijzigen, Toepassen)"
   if [ -n "$(metafield "$meta" ready)" ]; then
     want=$(metafield "$meta" key)
     if [ "$want" != "$(keyhash)" ]; then
@@ -513,7 +574,15 @@ case "${1:-}" in
     echo "Vrijgegeven met de sleutel $(keyhash); Authentik start op de nodes met dezelfde sleutel."
     ;;
   pull)
-    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then voor_update; fi
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+      voor_update
+      # Een nieuwe versie na een terugzetting: de vergrendeling op de oude
+      # versie (terugzetten, backlog 292) vervalt.
+      if meta=$(db_meta 2>/dev/null) && [ -n "$(metafield "$meta" terug)" ] && [ "$(metafield "$meta" terug)" != "$VERSION" ]; then
+        db_mark "$(echo "$meta" | tr ' ' '\n' | grep -v '^terug=' | tr '\n' ' ' | sed 's/ *$//')" || fail "markering bijwerken"
+        echo "Vergrendeling op Authentik $(metafield "$meta" terug) opgeheven: $VERSION is een nieuwe versie."
+      fi
+    fi
     docker pull "$IMAGE" && docker pull "$REDIS_IMAGE" || exit 1
     mkdir -p "$STATE" && echo "$VERSION" > "$STATE/versie"
     ;;
@@ -536,6 +605,18 @@ case "${1:-}" in
   draait-versie)
     draait_versie
     ;;
+  stoppen)
+    systemctl stop cf-authentik || exit 1
+    rm -f "$HASH"
+    echo "cf-authentik gestopt op $(hostname)"
+    ;;
+  starten)
+    starten
+    ;;
+  terugzetten)
+    shift
+    terugzetten "$@"
+    ;;
   restart-if-changed)
     actief=0
     systemctl is-active --quiet cf-authentik && actief=1
@@ -543,7 +624,7 @@ case "${1:-}" in
     [ $actief = 0 ] || draait_versie
     ;;
   *)
-    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed|draait-versie" >&2
+    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed|draait-versie|stoppen|starten|terugzetten [dump]" >&2
     exit 2
     ;;
 esac

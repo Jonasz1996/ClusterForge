@@ -25,7 +25,7 @@ Een versie verandert dus nooit meer alleen de regel `VERSION` in het script: de 
 | cssthema | dump van de database, de eigen bestanden en de commit; zonder back-up wordt er niet gebouwd | `/var/backups/cf-cssthema/cssthema-…-voor-update` | commando **Back-up van vóór de update terugzetten** (VIP-node) |
 | VaultX | dump van de database, `.env` en de commit; zonder back-up wordt er niet gebouwd | `/var/backups/cf-vaultx/vaultx-…-voor-update.dump` | commando **Back-up van vóór de update terugzetten** (VIP-node) |
 | Homepage | dump van de database, met de commit en de versie van TimescaleDB; zonder back-up wordt er niet gebouwd | `/var/backups/homepage/cf-voor-update/homepage-….dump` (de laatste 10) | commando **Back-up van vóór de update terugzetten**, op de node met de primary van de database |
-| Authentik | dump van de database voor het nieuwe image gehaald wordt (de migraties gaan maar één kant op); zonder dump blijft het oude image | `/var/lib/cf-authentik/voor-update/authentik-….dump` (de laatste 10) | met de hand, zie hieronder |
+| Authentik | dump van de database voor het nieuwe image gehaald wordt (de migraties gaan maar één kant op); zonder dump blijft het oude image | `/var/lib/cf-authentik/voor-update/authentik-….dump` (de laatste 10) | **Authentik stoppen (alle nodes)**, dan **Back-up van vóór de update terugzetten**, zie hieronder |
 | Mediaplatform | niets vanzelf: de versie (`platform_ref`) verandert niets op de nodes | eigen back-up van het platform | commando **Platform bijwerken** / het draaiboek van het platform |
 | Zabbix, generiek (image) | geen app-back-up; wel de snapshot vooraf | Proxmox | **Updates → Snapshots** |
 
@@ -57,12 +57,14 @@ Een snapshot zet één node terug. Een gedeelde database (Patroni, Galera) gaat 
 
 ### Authentik
 
-Authentik heeft geen commando om terug te zetten, want alle nodes draaien tegelijk tegen één database. Met de hand:
+Alle nodes draaien tegelijk tegen één database, dus eerst stoppen ze allemaal. Met de commando's van het draaiboek:
 
-1. Stop `cf-authentik` op alle nodes.
-2. Zet **Versie** terug op het vorige image en kies **Toepassen**.
-3. Zet de dump terug met `pg_restore --clean --if-exists --no-owner -d <database> /var/lib/cf-authentik/voor-update/authentik-….dump` (de gegevens staan in `/etc/cf-authentik/authentik.env`).
-4. Start `cf-authentik` weer, eerst op de VIP-node.
+1. **Authentik stoppen (alle nodes, vóór terugzetten)**.
+2. **Back-up van vóór de update terugzetten**: de nieuwste dump van vóór een update. Het weigert zolang Authentik ergens nog draait of met de database verbonden is. De stand van nu gaat eerst in een dump `…-voor-terugzetten`; het terugzetten zelf gebeurt in één transactie, dus bij een fout verandert er niets.
+3. Zet **Versie** terug op de versie die het commando noemt en kies **Toepassen**. Zolang het recept op een nieuwere versie staat, start Authentik niet op de teruggezette database (anders migreert hij meteen weer).
+4. **Authentik starten (alle nodes, na terugzetten)**.
+
+Kies je later weer een nieuwere versie, dan maakt de update eerst een nieuwe dump en vervalt de vergrendeling.
 
 ### Een snapshot
 

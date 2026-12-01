@@ -220,18 +220,23 @@ runbook:
     Alles van Authentik staat in de database; zie de dumps hieronder. Vóór
     een nieuw image maakt elke node een dump in
     /var/lib/cf-authentik/voor-update (de laatste 10), want de migraties van
-    een nieuwe versie gaan maar één kant op. Terugdraaien gaat met de hand
-    (cf-authentik op alle nodes stoppen, de oude versie in het recept zetten,
-    pg_restore --clean van de dump). Media,
+    een nieuwe versie gaan maar één kant op. Terugdraaien: commando Authentik
+    stoppen (alle nodes), dan Back-up van vóór de update terugzetten (de
+    stand van nu gaat eerst in een dump …-voor-terugzetten), Versie terug op
+    de versie van de dump en Toepassen, en Authentik starten (alle nodes).
+    Een nieuwere versie start niet op een teruggezette database. Media,
     sjablonen en certificaten staan in /opt/cf-authentik/files en gaan met
     de sync Authentik-media naar de andere nodes.
   pre_update: >-
-    Eerst een dump van de database in /var/lib/cf-authentik/voor-update voor het nieuwe image gehaald wordt; zonder dump blijft het oude image. Terugzetten gaat nog met de hand (draaiboek, docs/recepten-bijwerken.md).
+    Eerst een dump van de database in /var/lib/cf-authentik/voor-update voor het nieuwe image gehaald wordt; zonder dump blijft het oude image. Terug: commando Back-up van vóór de update terugzetten, na Authentik stoppen (alle nodes).
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/authentik-ctl.sh status", on: all }
     - { title: "Logboek van Authentik", run: "journalctl -u cf-authentik -n 200 --no-pager", on: all }
     - { title: "Back-ups van vóór een update", run: "/usr/local/lib/clusterforge/authentik-ctl.sh backups", on: all }
     - { title: "Nu een back-up van de database maken", run: "/usr/local/lib/clusterforge/authentik-ctl.sh voor-update", on: vip }
+    - { title: "Authentik stoppen (alle nodes, vóór terugzetten)", run: "/usr/local/lib/clusterforge/authentik-ctl.sh stoppen", on: all }
+    - { title: "Back-up van vóór de update terugzetten (eerst Authentik stoppen op alle nodes)", run: "/usr/local/lib/clusterforge/authentik-ctl.sh terugzetten" }
+    - { title: "Authentik starten (alle nodes, na terugzetten)", run: "/usr/local/lib/clusterforge/authentik-ctl.sh starten", on: all }
   alarms:
     - alarm: "Authentik start niet: markering of sleutel klopt niet"
       do: >-
