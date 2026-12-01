@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ArchiveButton } from "@/components/audit/ArchiveButton";
+import { IntegrityButton } from "@/components/audit/IntegrityButton";
 import { AuditList } from "@/components/audit/AuditList";
 import {
   Alert,
@@ -159,6 +160,7 @@ function LogboekInner() {
         actions={
           <div className="flex gap-2">
             <ArchiveButton />
+            {isAdmin && <IntegrityButton />}
             <a
               href={exportUrl(filter, "csv")}
               title="Voor Excel of LibreOffice, met dezelfde filters"
