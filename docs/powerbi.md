@@ -1,6 +1,6 @@
 # Data in Power BI of Excel
 
-`/metrics` geeft de stand van ClusterForge nu, voor Prometheus ([Prometheus koppelen](prometheus.md)). Voor inzicht over langere tijd, zoals uptime per maand, welke taken het vaakst mislukken of welk verkeer de firewall blokkeert, geeft `/api/v1/data` de geschiedenis als tabellen. Power BI, Excel (Power Query) of een eigen script lezen ze rechtstreeks.
+`/metrics` geeft de stand van ClusterForge nu, voor Prometheus ([Prometheus koppelen](prometheus.md)). Voor inzicht over langere tijd, zoals uptime per maand, welke taken het vaakst mislukken of welk verkeer de firewall blokkeert, geeft `/api/v1/data` de geschiedenis als tabellen. Power BI, Excel (Power Query), Grafana ([ClusterForge in Grafana](grafana.md)) of een eigen script lezen ze rechtstreeks.
 
 ## Token
 

@@ -1,0 +1,63 @@
+# ClusterForge in Grafana
+
+Er zijn twee manieren om ClusterForge in Grafana te zien. Ze vullen elkaar aan:
+
+| Wat | Hoe | Voor |
+| --- | --- | --- |
+| De stand nu, als tijdreeks | Prometheus of VictoriaMetrics leest `/api/v1/metrics` ([Prometheus koppelen](prometheus.md)) | grafieken over tijd, alarmen |
+| De geschiedenis als tabellen | Grafana leest `/api/v1/data` rechtstreeks met de **Infinity**-plugin | uptime per dag, incidenten, taken, meldingen, capaciteit, flows |
+
+De tweede manier heeft geen extra database nodig: Grafana vraagt de tabellen op wanneer een paneel ze toont.
+
+## 1. Token
+
+Gebruik hetzelfde token als voor Prometheus: **Instellingen → API-tokens**, met **Metrics en data (Prometheus, Power BI)**. Het geldt voor alle clusters en kan alleen lezen.
+
+## 2. De Infinity-plugin
+
+1. Installeer de plugin **Infinity** (`yesoreyeram-infinity-datasource`), bijvoorbeeld met `grafana-cli plugins install yesoreyeram-infinity-datasource`, en herstart Grafana.
+2. **Connections → Data sources → Add data source → Infinity**.
+3. Bij **Authentication**: kies **Bearer token** en plak het token (`cfa_…`).
+4. Bij **Allowed hosts**: `http://192.168.113.153:8080` (het adres van ClusterForge). Infinity stuurt het token alleen naar deze hosts.
+5. **Save & test**.
+
+## 3. Een paneel
+
+In een nieuw paneel, met Infinity als bron:
+
+- **Type**: CSV (of JSON), **Parser**: Backend.
+- **Source**: URL, **Method**: GET.
+- **URL**: bijvoorbeeld `http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&columns=day,cluster,uptime_percent`.
+- Bij **Columns**: zet `day` op type *Timestamp* (formaat `2006-01-02`) en `uptime_percent` op *Number*.
+
+Om de periode van het dashboard te volgen, gebruik je de variabelen van Grafana in de URL:
+
+```
+http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:date:iso}&to=${__to:date:iso}
+```
+
+`from` en `to` nemen een RFC 3339-tijd; ClusterForge geeft hoogstens 400 dagen per aanvraag.
+
+## Handige panelen
+
+| Paneel | Tabel en kolommen | Visual |
+| --- | --- | --- |
+| Uptime per cluster | `uptime_daily`: `day`, `cluster`, `uptime_percent` | Time series, gegroepeerd op `cluster` |
+| Incidenten | `incidents`: `number`, `title`, `severity`, `started_at`, `duration_minutes` | Table |
+| Mislukte taken | `jobs_daily`: `day`, `kind`, `status`, `count`, gefilterd op `status = failed` | Bar chart |
+| Meldingsruis | `notify_daily`: `day`, `outcome`, `count` | Stacked bar chart per `outcome` |
+| Vol binnen | `capacity`: `name`, `location`, `percent`, `days_left`, gesorteerd op `days_left` | Table met kleur op `percent` |
+| Wat moet ik doen | `attention`: `tone`, `title`, `count`, `since` | Table |
+| Verkeer door de firewall | `flows_hourly`: `src_name`, `dst_name`, `count` | Table of een Sankey-plugin |
+
+Welke kolommen een tabel precies heeft, geeft `GET /api/v1/data`.
+
+## Problemen
+
+| Wat je ziet | Wat het meestal is |
+| --- | --- |
+| `401` | Token verkeerd, verlopen of ingetrokken. |
+| `403` | Het token heeft niet de scope metrics, of geldt maar voor een deel van de clusters. |
+| `400` met "onbekende kolom" | De naam in `columns=` bestaat niet; de fout noemt de juiste namen. |
+| Infinity weigert de URL | De host staat niet bij **Allowed hosts** van de bron. |
+| Lege tabel | Er was niets in de periode, of het onderdeel (OPNsense, Zabbix) is niet ingesteld. |

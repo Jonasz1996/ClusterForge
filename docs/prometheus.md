@@ -65,6 +65,8 @@ Alertmanager zelf instellen valt buiten ClusterForge. Wil je geen Alertmanager, 
 
 ## 5. Grafana
 
+Wil je ook de geschiedenis als tabellen (uptime per dag, incidenten, meldingen, capaciteit) zonder extra database, zie [ClusterForge in Grafana](grafana.md).
+
 Voeg Prometheus (of VictoriaMetrics) toe als databron en maak panelen op de `clusterforge_…`-metrieken. Handige eerste panelen:
 
 - `clusterforge_clusters` per `status`: hoeveel clusters gezond, verminderd of plat zijn.
