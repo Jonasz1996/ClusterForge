@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 254 | Zabbix-dashboards: probleempaneel als CSV | zabbix | L | Zoals grafiek en tabel. |
 | 255 | Docs: wat er in de meldingsinstellingen staat, in één pagina (docs/meldingen.md) | docs | M | Bundelen, dempen en stille uren uitgelegd. |
 | 256 | API-gids: metrieken, tabellen en alarmen van ronde 21 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 251 | Grafana-dashboard: afleveringen per kanaal | #525 |
 | 252 | Grafana-dashboard: back-ups per dag | #526 |
 | 253 | Ruis: laatste tijdstip per titel | #527 |
+| 254 | Zabbix-dashboards: probleempaneel als CSV | #528 |

@@ -405,6 +405,29 @@ function ProblemsBody({ p, o }: { p: ZabbixPanel; o: ZabbixOverview }) {
           <ProblemRow key={x.eventid} p={x} base={o.frontend_url} now={now} />
         ))}
       </ul>
+      {/* Backlog 254: de open problemen als CSV, zoals grafiek en tabel. */}
+      <p className="mt-1 text-right text-[11px] text-slate-500">
+        <button
+          type="button"
+          className="underline hover:text-slate-700 dark:hover:text-slate-300"
+          onClick={() =>
+            downloadCsv(
+              p.title || "problemen",
+              ["since", "severity", "name", "hosts", "acknowledged", "opdata"],
+              list.map((x) => [
+                x.since,
+                csvCell(severityLabel[x.severity] ?? String(x.severity)),
+                csvCell(x.name),
+                csvCell(x.hosts.map((h) => h.name).join(", ")),
+                String(x.acknowledged),
+                csvCell(x.opdata),
+              ]),
+            )
+          }
+        >
+          CSV
+        </button>
+      </p>
     </div>
   );
 }
