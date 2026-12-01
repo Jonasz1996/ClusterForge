@@ -32,6 +32,12 @@ func TestPromNotify(t *testing.T) {
 		`{"`+a+`": {"at": "2026-12-01T08:00:00Z", "ok": false, "error": "404", "fails": 4}, "`+b+`": {"at": "2026-12-01T08:00:00Z", "ok": true}}`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 263: afleveringen in 24 uur; een test en een oude tellen niet.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_deliveries (ts, channel_id, channel, kind, ok, test) VALUES
+		(now(), $1, 'gsm', 'webhook', true, false), (now(), $1, 'gsm', 'webhook', false, false), (now(), $1, 'gsm', 'webhook', false, false),
+		(now(), $1, 'gsm', 'webhook', false, true), (now() - interval '2 days', $1, 'gsm', 'webhook', false, false)`, a); err != nil {
+		t.Fatal(err)
+	}
 	// Backlog 197: uitkomsten van de laatste 24 uur; een oude telt niet.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels) VALUES
 		(now(), 'job.failed', 'warning', 'a', 'k1', 'sent', 1), (now(), 'job.failed', 'warning', 'a', 'k1', 'repeat', 0),
@@ -66,6 +72,9 @@ func TestPromNotify(t *testing.T) {
 		`clusterforge_notify_channel_failures{channel="gsm",kind="webhook"} 4`,
 		`clusterforge_notify_channel_failures{channel="mail",kind="webhook"} 0`,
 		`clusterforge_notify_channel_last_timestamp_seconds{channel="gsm",kind="webhook"} 1.796112e+09`,
+		`clusterforge_notify_deliveries_24h{channel="gsm",kind="webhook",result="ok"} 1`,
+		`clusterforge_notify_deliveries_24h{channel="gsm",kind="webhook",result="failed"} 2`,
+		`clusterforge_notify_deliveries_24h{channel="mail",kind="webhook",result="failed"} 0`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)

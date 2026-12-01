@@ -34,6 +34,13 @@ export const promAlerts: PromAlert[] = [
     summary: "Meldingskanaal {{ $labels.channel }} levert niets meer af.",
   },
   {
+    alert: "ClusterForgeMeldingskanaalHapert",
+    expr: 'clusterforge_notify_deliveries_24h{result="failed"} >= 3',
+    severity: "warning",
+    summary:
+      "Meldingskanaal {{ $labels.channel }} faalde {{ $value }} keer in 24 uur.",
+  },
+  {
     alert: "ClusterForgeRouteFouten",
     expr: 'sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1',
     for: "15m",

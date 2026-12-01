@@ -1128,6 +1128,14 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_notify_deliveries_24h{"{channel,kind,result}"}
+              </code>
+              : afleveringen naar een meldingskanaal de laatste 24 uur (zonder
+              tests), result ok of failed. Toont een kanaal dat af en toe
+              hapert.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
