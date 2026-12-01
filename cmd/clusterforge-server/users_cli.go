@@ -1,0 +1,98 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"text/tabwriter"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/config"
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// cliStore opent de database zoals de andere CLI-commando's.
+func cliStore(ctx context.Context) (*store.Queries, *auth.Service, func(), error) {
+	cfg, err := config.FromEnv()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	log := newLogger(cfg.LogLevel)
+	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := store.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		return nil, nil, nil, err
+	}
+	q := store.New(pool)
+	authSvc, err := auth.NewService(q, events.NewWriter(q, log), cfg.SessionTTL)
+	if err != nil {
+		pool.Close()
+		return nil, nil, nil, err
+	}
+	return q, authSvc, pool.Close, nil
+}
+
+// userList (backlog 338) toont alle accounts: rol, 2FA, break-glass,
+// Authentik, uitgeschakeld en de laatste login. Ook als de webinterface niet
+// bereikbaar is.
+func userList() error {
+	ctx := context.Background()
+	q, _, done, err := cliStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+	rows, err := q.ListUsersOverview(ctx)
+	if err != nil {
+		return err
+	}
+	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
+	_, _ = fmt.Fprintln(w, "GEBRUIKER\tROL\t2FA\tSOORT\tAUTHENTIK\tSTAAT\tLAATSTE LOGIN")
+	yes := func(b bool, y, n string) string {
+		if b {
+			return y
+		}
+		return n
+	}
+	for _, r := range rows {
+		last := "nooit"
+		if r.LastLogin.After(time.Unix(0, 0)) {
+			last = r.LastLogin.Local().Format("2006-01-02 15:04")
+		}
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Username, r.Role, yes(r.Totp, "ja", "nee"),
+			yes(r.BreakGlass, "break-glass", "gewoon"), yes(r.Linked, "gekoppeld", "-"), yes(r.Disabled, "uitgeschakeld", "actief"), last)
+	}
+	return w.Flush()
+}
+
+// userBreakGlass (backlog 338): `user break-glass <naam> aan|uit`.
+func userBreakGlass(args []string) error {
+	if len(args) != 2 || (args[1] != "aan" && args[1] != "uit") {
+		return errors.New("gebruik: clusterforge-server user break-glass <naam> aan|uit")
+	}
+	ctx := context.Background()
+	_, authSvc, done, err := cliStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+	u, err := authSvc.SetBreakGlassByCLI(ctx, args[0], args[1] == "aan")
+	if errors.Is(err, auth.ErrUnknownUser) {
+		return fmt.Errorf("gebruiker %q bestaat niet (clusterforge-server user list)", args[0])
+	}
+	if err != nil {
+		return err
+	}
+	if u.BreakGlass {
+		fmt.Printf("%s is nu het break-glass-account: altijd beheerder, nooit aan Authentik gekoppeld; elke login geeft een kritieke melding.\n", u.Username)
+	} else {
+		fmt.Printf("%s is geen break-glass-account meer.\n", u.Username)
+	}
+	return nil
+}

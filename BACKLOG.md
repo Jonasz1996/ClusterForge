@@ -161,7 +161,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 338 | CLI: user list (rol, 2FA, break-glass, laatste login) en user break-glass als noodweg zonder GUI | cli | M | Herstel als de webinterface niet bereikbaar is. |
 | 339 | Data: tabel users krijgt break_glass, last_login_at en temp_password_open | data | L | Power BI en Excel zien dezelfde accounts als de GUI. |
 | 340 | Grafana: paneel break-glass-logins en accounts zonder login | grafana | L | De noodweg zichtbaar in het dashboard. |
 | 341 | Docs: rollen (wat een kijker wel en niet kan) als tabel in docs/aanmelden.md | docs | L | Weten welke rol je iemand geeft. |
@@ -508,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 335 | Accounts: openstaande tijdelijke wachtwoorden | #612 |
 | 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen | #613 |
 | 337 | Weekrapport: accountwijzigingen | #614 |
+| 338 | CLI: user list en user break-glass | #615 |

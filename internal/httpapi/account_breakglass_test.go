@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -62,5 +64,40 @@ func TestSetAccountBreakGlass(t *testing.T) {
 	}
 	if s := c.do("PUT", url, map[string]any{"break_glass": false, "password": "een-lang-wachtwoord"}, &er); s != http.StatusNoContent {
 		t.Fatalf("break-glass uit: %d %+v", s, er)
+	}
+}
+
+// Backlog 338: break-glass zetten en de lijst via de CLI (de functies
+// achter `clusterforge-server user break-glass` en `user list`).
+func TestBreakGlassCLI(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	e.createUser("kijk", "een-lang-wachtwoord", store.UserRoleViewer)
+	e.createUser("nood", "een-lang-wachtwoord", store.UserRoleAdmin)
+	if _, err := e.auth.SetBreakGlassByCLI(ctx, "kijk", true); err == nil || !strings.Contains(err.Error(), "geen beheerder") {
+		t.Fatalf("kijker: %v", err)
+	}
+	if _, err := e.auth.SetBreakGlassByCLI(ctx, "bestaatniet", true); err == nil {
+		t.Fatal("onbekende gebruiker")
+	}
+	if u, err := e.auth.SetBreakGlassByCLI(ctx, "Nood", true); err != nil || !u.BreakGlass {
+		t.Fatalf("aan: %+v %v", u, err)
+	}
+	rows, err := e.api.q.ListUsersOverview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range rows {
+		if r.Username == "nood" {
+			found = r.BreakGlass && r.LastLogin.Before(time.Unix(1, 0))
+		}
+	}
+	if !found {
+		t.Fatalf("lijst: %+v", rows)
+	}
+	var via string
+	if err := e.pool.QueryRow(ctx, `SELECT payload->>'via' FROM events WHERE action = 'user.break_glass_changed'`).Scan(&via); err != nil || via != "cli" {
+		t.Fatalf("logboek: %q %v", via, err)
 	}
 }

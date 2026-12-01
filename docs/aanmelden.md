@@ -64,6 +64,14 @@ Instellen:
 
 Gebruiken als Authentik plat ligt: open de loginpagina, kies **Lokaal inloggen (noodweg)** en meld aan met `nood`, wachtwoord en code. De kritieke melding die volgt, is verwacht. Zet daarna Authentik recht; je gewone lokale account werkt intussen ook gewoon.
 
+Zonder webinterface, op de server in `/opt/clusterforge/deploy`:
+
+```sh
+docker compose exec server clusterforge-server user list                    # rol, 2FA, break-glass, Authentik, laatste login
+docker compose exec server clusterforge-server user break-glass nood aan    # of uit
+docker compose exec -it server clusterforge-server user reset -gebruiker nood   # tijdelijk wachtwoord, 2FA opnieuw
+```
+
 Testen: meld elke drie maanden eens aan met het account. **Wat moet ik doen** toont een punt als Authentik aan staat en er geen break-glass-account is, als het geen 2FA heeft, of als er 90 dagen niet mee aangemeld is.
 
 ## Gevoelige acties met Authentik
