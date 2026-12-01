@@ -93,6 +93,9 @@ type Service struct {
 	// PVE zet bij een template met autostart onboot aan op de Proxmox-gast
 	// van elke node. Zonder PVE gebeurt dat niet.
 	PVE *pvehost.Service
+	// Snaps neemt vóór Toepassen op een bestaande node een snapshot van zijn
+	// gast (backlog 270). Zonder Snaps gebeurt dat niet.
+	Snaps Snapshotter
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, bus deploy.Commander,

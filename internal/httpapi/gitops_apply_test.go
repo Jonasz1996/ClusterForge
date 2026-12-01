@@ -2,15 +2,20 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Jonasz1996/clusterforge/internal/gitops/ghfake"
+	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -302,12 +307,21 @@ func TestGitOpsApply(t *testing.T) {
 	if ch := detail(revertID); !ch.FullApply || ch.Plan.BaseRevision != 4 || len(ch.Plan.Nodes) != 2 {
 		t.Fatalf("revert: %+v", ch)
 	}
+	// Backlog 270: vóór Toepassen op elke node een snapshot; een mislukte
+	// houdt Toepassen niet tegen.
+	snaps := &applySnaps{failSecond: true}
+	e.ro.Snaps = snaps
+	defer func() { e.ro.Snaps = nil }()
 	if s := c.do("POST", "/api/v1/gitops/changes/"+revertID+"/approve", map[string]any{"confirm": "web"}, &dec); s != http.StatusAccepted || dec.Job == nil {
 		t.Fatalf("revert goedkeuren: %d %+v", s, dec)
 	}
 	j = waitJob(t, c, dec.Job.ID)
-	if j.Status != "succeeded" || len(j.Steps) != 2 || j.Steps[0].Name != "Toepassen op web-02" || j.Steps[1].Name != "Toepassen op web-01 (VIP-eigenaar)" {
+	if j.Status != "succeeded" || len(j.Steps) != 4 || j.Steps[0].Name != "Snapshot van web-02 vooraf" || j.Steps[1].Name != "Toepassen op web-02" ||
+		j.Steps[2].Name != "Snapshot van web-01 vooraf" || j.Steps[3].Name != "Toepassen op web-01 (VIP-eigenaar)" {
 		t.Fatalf("revert-taak: %+v", j)
+	}
+	if n := snaps.count(); n != 2 {
+		t.Fatalf("snapshots: %d", n)
 	}
 	for _, p := range []string{index01, index02} {
 		if !strings.Contains(read(p), "<h1>Website</h1>") {
@@ -349,4 +363,27 @@ func TestGitOpsApply(t *testing.T) {
 			t.Errorf("%s: %d rijen met het wachtwoord (%v)", table, n, err)
 		}
 	}
+}
+
+// applySnaps neemt nep-snapshots; met failSecond mislukt de tweede.
+type applySnaps struct {
+	mu         sync.Mutex
+	failSecond bool
+	nodes      []uuid.UUID
+}
+
+func (f *applySnaps) Take(_ context.Context, _ noderun.Log, nodeID, _ uuid.UUID, _ string) (uuid.UUID, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nodes = append(f.nodes, nodeID)
+	if len(f.nodes) == 2 && f.failSecond {
+		return uuid.Nil, true, errors.New("opslag kan geen snapshots")
+	}
+	return uuid.New(), true, nil
+}
+
+func (f *applySnaps) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.nodes)
 }
