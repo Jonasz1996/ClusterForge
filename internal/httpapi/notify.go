@@ -105,6 +105,7 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		RemindRepeat: ru.RemindRepeat != nil && *ru.RemindRepeat,
 		Daily:        ru.Daily != nil && *ru.Daily,
 		Weekly:       ru.Weekly != nil && *ru.Weekly,
+		Bundle:       bundleRule(ru.Bundle),
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -151,6 +152,10 @@ func (s *Server) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.Settings) {
+	muted := st.Rules.Muted
+	if muted == nil {
+		muted = []string{}
+	}
 	out := gen.NotifySettings{
 		Channels: make([]gen.CrowdSecNotifyChannel, 0, len(st.Channels)), Available: st.Available, UpdatedAt: &st.UpdatedAt,
 		FailureActions: notify.FailureActions,
@@ -163,7 +168,12 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 			RemindRepeat: &st.Rules.RemindRepeat,
 			Daily:        &st.Rules.Daily,
 			Weekly:       &st.Rules.Weekly,
+			Bundle:       ptr(gen.NotifyRulesBundleOn),
+			Muted:        &muted,
 		},
+	}
+	if st.Rules.Bundle == "off" {
+		out.Rules.Bundle = ptr(gen.NotifyRulesBundleOff)
 	}
 	for _, c := range st.Channels {
 		lvl := gen.CrowdSecNotifyChannelMinLevelAll
@@ -202,4 +212,46 @@ func zabbixFrom(v *int) int {
 		return 0
 	}
 	return *v
+}
+
+func bundleRule(b *gen.NotifyRulesBundle) string {
+	if b != nil && *b == gen.NotifyRulesBundleOff {
+		return "off"
+	}
+	return ""
+}
+
+// GetNotifyNoise geeft wat de meldingen de laatste 7 dagen deden (Jonas
+// 1/12, punt 3).
+func (s *Server) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
+	if s.notifyOff(w) {
+		return
+	}
+	n, err := s.notify.Noise(r.Context(), 7)
+	if err != nil {
+		s.notifyError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, n)
+}
+
+// MuteNotify dempt een soort melding of zet ze weer aan; de webinterface
+// vraagt eerst een bevestiging.
+func (s *Server) MuteNotify(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || s.notifyOff(w) {
+		return
+	}
+	var in struct {
+		Event string `json:"event"`
+		Mute  bool   `json:"mute"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.notify.SetMuted(r.Context(), events.User(p.User.ID), in.Event, in.Mute); err != nil {
+		s.notifyError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

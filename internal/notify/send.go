@@ -131,12 +131,14 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 			headers["Authorization"] = "Bearer " + sec.Token
 		}
 	case "discord":
-		u, payload = sec.URL, map[string]any{"content": "**" + m.Title + "**\n" + body + linkLine(m.Link)}
+		u, payload = sec.URL, map[string]any{"content": mark(m) + "**" + m.Title + "**\n" + body + linkLine(m.Link)}
 	case "slack":
-		u, payload = sec.URL, map[string]any{"text": "*" + m.Title + "*\n" + body + linkLine(m.Link)}
+		u, payload = sec.URL, map[string]any{"text": mark(m) + "*" + m.Title + "*\n" + body + linkLine(m.Link)}
 	case "telegram":
 		u = "https://api.telegram.org/bot" + sec.Token + "/sendMessage"
-		payload = map[string]any{"chat_id": sec.URL, "text": m.Title + "\n" + body + linkLine(m.Link)}
+		// Jonas 1/12, punt 3: info komt stil binnen (geen geluid op de
+		// gsm); waarschuwingen en kritiek met geluid.
+		payload = map[string]any{"chat_id": sec.URL, "text": mark(m) + m.Title + "\n" + body + linkLine(m.Link), "disable_notification": m.Level == "info"}
 	default:
 		p := map[string]any{"source": "clusterforge", "event": m.Event, "title": m.Title, "message": body, "level": m.Level, "at": m.At.UTC()}
 		if m.Link != "" {
@@ -179,6 +181,15 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// mark zet een rode cirkel voor een kritieke melding in Discord, Slack en
+// Telegram, zodat ze tussen de rest opvalt (Jonas 1/12, punt 3).
+func mark(m Message) string {
+	if m.Level == "critical" {
+		return "🔴 "
+	}
+	return ""
 }
 
 func linkLine(link string) string {

@@ -714,6 +714,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Onderhoud in Zabbix gezet voor " + name + ", want de node is in onderhoud"
 	case "zabbix.maintenance_ended":
 		return "Onderhoud in Zabbix weggehaald voor " + name
+	case "notify.muted":
+		return "Melding \"" + str(p, "label") + "\" gedempt: ze komt niet meer, behalve als ze kritiek is"
+	case "notify.unmuted":
+		return "Melding \"" + str(p, "label") + "\" weer aangezet"
 	case "notify.sent_now":
 		if str(p, "kind") == "weekly" {
 			return "Weekmelding meteen gestuurd"

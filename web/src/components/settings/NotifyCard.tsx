@@ -7,7 +7,9 @@ import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { call } from "@/lib/replace";
 import {
+  useMuteNotify,
   useNotify,
+  useNotifyNoise,
   useSetNotify,
   useTestNotify,
   type NotifyRules,
@@ -105,6 +107,7 @@ export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
       {q.data && (
         <Form key={JSON.stringify(q.data)} n={q.data} isAdmin={isAdmin} />
       )}
+      {q.data && <Noise isAdmin={isAdmin} />}
     </Card>
   );
 }
@@ -511,6 +514,26 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
             </span>
           </span>
         </label>
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={r.bundle !== "off"}
+            disabled={!isAdmin}
+            onChange={(e) =>
+              setR({ ...r, bundle: e.target.checked ? "on" : "off" })
+            }
+          />
+          <span>
+            <span className="font-medium">Bundelen als het druk is</span>
+            <span className="block text-xs text-slate-500">
+              Komen er in één ronde meer dan 3 meldingen naar hetzelfde kanaal,
+              dan komt er één bericht met alle titels. Kritieke meldingen komen
+              altijd apart en eerst, met 🔴 ervoor. Dezelfde melding binnen het
+              uur komt niet nog eens.
+            </span>
+          </span>
+        </label>
         {quiet && (
           <div className="flex flex-wrap items-center gap-2 pl-6">
             van
@@ -629,6 +652,120 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           </Button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Jonas 1/12, punt 3: wat de meldingen van de laatste week deden, en welke
+// soorten het luidst waren. Een soort dempen kan, met bevestiging; kritieke
+// meldingen komen dan toch.
+const outcomeLabel: Record<string, string> = {
+  sent: "los gestuurd",
+  bundled: "gebundeld",
+  repeat: "herhaling binnen het uur",
+  muted: "gedempt",
+  limited: "boven 30 per uur",
+  quiet: "stille uren",
+};
+
+function Noise({ isAdmin }: { isAdmin: boolean }) {
+  const q = useNotifyNoise();
+  const mute = useMuteNotify();
+  const set = async (event: string, label: string, on: boolean) => {
+    const ok = await askConfirm(
+      on
+        ? `"${label}" dempen? Zo'n melding komt dan niet meer, behalve als ze kritiek is. Je kunt het hier weer aanzetten.`
+        : `"${label}" weer melden?`,
+      { confirmLabel: on ? "Dempen" : "Weer melden" },
+    );
+    if (ok) mute.mutate({ event, mute: on });
+  };
+  if (!q.data) return null;
+  const d = q.data;
+  const total = Object.values(d.outcomes).reduce((a, b) => a + b, 0);
+  return (
+    <div className="mt-6 space-y-2 border-t border-slate-200 pt-4 text-sm dark:border-slate-700">
+      <h3 className="font-medium">Ruis van de laatste {d.days} dagen</h3>
+      {total === 0 ? (
+        <p className="text-xs text-slate-500">Nog geen meldingen.</p>
+      ) : (
+        <p className="text-xs text-slate-500">
+          {total} meldingen:{" "}
+          {Object.entries(d.outcomes)
+            .filter(([, v]) => v > 0)
+            .map(([k, v]) => `${v} ${outcomeLabel[k] ?? k}`)
+            .join(", ")}
+          .
+        </p>
+      )}
+      {d.sources.length > 0 && (
+        <table className="w-full text-left text-xs">
+          <thead className="text-slate-500">
+            <tr>
+              <th className="py-1">Soort</th>
+              <th className="py-1 text-right">Totaal</th>
+              <th className="py-1 text-right">Los</th>
+              <th className="py-1 text-right">Gebundeld</th>
+              <th className="py-1 text-right">Tegengehouden</th>
+              <th className="py-1 text-right">Kritiek</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {d.sources.slice(0, 10).map((s) => (
+              <tr
+                key={s.event}
+                className="border-t border-slate-100 dark:border-slate-800"
+              >
+                <td className="py-1">
+                  {s.label}
+                  {s.example && (
+                    <span className="block text-slate-500">{s.example}</span>
+                  )}
+                </td>
+                <td className="py-1 text-right">{s.total}</td>
+                <td className="py-1 text-right">{s.sent}</td>
+                <td className="py-1 text-right">{s.bundled}</td>
+                <td className="py-1 text-right">{s.held}</td>
+                <td className="py-1 text-right">{s.critical}</td>
+                <td className="py-1 text-right">
+                  {isAdmin && s.mutable && !s.muted && (
+                    <Button
+                      variant="secondary"
+                      disabled={mute.isPending}
+                      onClick={() => void set(s.event, s.label, true)}
+                    >
+                      Dempen…
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {d.muted.length > 0 && (
+        <div className="space-y-1">
+          <h4 className="text-xs font-medium">Gedempt</h4>
+          {d.muted.map((s) => (
+            <div key={s.event} className="flex items-center gap-2 text-xs">
+              <span className="flex-1">
+                {s.label} ({s.held} tegengehouden)
+              </span>
+              {isAdmin && (
+                <Button
+                  variant="secondary"
+                  disabled={mute.isPending}
+                  onClick={() => void set(s.event, s.label, false)}
+                >
+                  Weer melden…
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {mute.isError && <Alert>{errText(mute.error)}</Alert>}
     </div>
   );
 }

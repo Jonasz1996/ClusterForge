@@ -7099,6 +7099,42 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /notify/noise:
+    get:
+      operationId: getNotifyNoise
+      summary: Wat de meldingen de laatste 7 dagen deden, per soort
+      description: |
+        Jonas 1/12, punt 3: hoeveel meldingen er kwamen, hoeveel los vertrokken, gebundeld werden of tegengehouden
+        (dezelfde binnen het uur, gedempt, boven de grens van 30 per uur, stille uren), en de luidste soorten.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifyNoise" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /notify/mute:
+    post:
+      operationId: muteNotify
+      summary: Een soort melding dempen of weer aanzetten (admin)
+      description: Een gedempte soort komt niet meer, behalve als een melding kritiek is. Dienst plat kan niet gedempt worden.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event, mute]
+              properties:
+                event: { type: string, description: De soort, zoals job.failed of vip.flapping }
+                mute: { type: boolean }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /crowdsec/notify:
     put:
       operationId: updateCrowdSecNotify
@@ -19953,6 +19989,35 @@ components:
         quiet_from: { type: integer, minimum: 0, maximum: 23 }
         quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
         link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
+        bundle: { type: string, enum: ["on", "off"], description: "Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los" }
+        muted: { type: array, items: { type: string }, description: "Gedempte soorten (alleen lezen; wijzig met POST /notify/mute)" }
+    NotifyNoise:
+      type: object
+      required: [days, outcomes, sources, muted]
+      properties:
+        days: { type: integer }
+        outcomes:
+          type: object
+          description: "Aantal per uitkomst: sent, bundled, repeat (dezelfde binnen het uur), muted, limited (boven 30 per uur), quiet (stille uren)"
+          additionalProperties: { type: integer }
+        sources: { type: array, items: { $ref: "#/components/schemas/NotifyNoiseSource" }, description: De soorten, de luidste eerst }
+        muted: { type: array, items: { $ref: "#/components/schemas/NotifyNoiseSource" } }
+    NotifyNoiseSource:
+      type: object
+      required: [event, label, total, sent, bundled, held, critical, level, muted, mutable, example, last]
+      properties:
+        event: { type: string }
+        label: { type: string }
+        total: { type: integer }
+        sent: { type: integer }
+        bundled: { type: integer }
+        held: { type: integer, description: "Niet gestuurd (herhaling, gedempt, grens of stille uren)" }
+        critical: { type: integer }
+        level: { type: string }
+        muted: { type: boolean }
+        mutable: { type: boolean, description: "Mag gedempt worden (dienst plat en overzichten niet)" }
+        example: { type: string, description: De titel van de laatste }
+        last: { type: string, format: date-time }
     AuditArchive:
       type: object
       required: [keep_months, min_months, max_months, events, months]
