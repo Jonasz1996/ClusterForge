@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 343 | API-gids ronde 27 en lijst ronde 28 | #620 |
 | 344 | Docs: stappenplan SSO-migratie | #621 |
 | 345 | Accounts: nog te koppelen | #622 |
-| 346 | Notitie per account (migratie 00224) | PR_NR |
+| 346 | Notitie per account (migratie 00224) | #623 |
