@@ -43,6 +43,20 @@ func TestDbSelfHeal(t *testing.T) {
 	if s := c.do("GET", "/api/v1/clusters/00000000-0000-0000-0000-000000000000/db-selfheal", nil, nil); s != http.StatusNotFound {
 		t.Fatalf("onbekend cluster: %d", s)
 	}
+	// Backlog 358: de laatste ingrepen, nieuwste eerst, met de query of de fout.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, cluster_id, action, payload) VALUES
+		(now() - interval '3 minutes', 'system', 'node', 'x', $1, 'cluster.database_stuck', '{"hostname": "zdb1", "reason": "Joined, wachtrij daalt niet"}'),
+		(now() - interval '2 minutes', 'system', 'node', 'x', $1, 'cluster.database_stuck_killed', '{"hostname": "zdb1", "reason": "r", "query": "ALTER TABLE history ADD x int"}'),
+		(now() - interval '40 days', 'system', 'node', 'x', $1, 'cluster.database_stuck_alarm', '{"hostname": "zdb1", "reason": "oud"}')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	var full struct {
+		Recent []struct{ Node, Kind, Detail string } `json:"recent"`
+	}
+	if s := c.do("GET", url, nil, &full); s != http.StatusOK || len(full.Recent) != 2 || full.Recent[0].Kind != "killed" ||
+		full.Recent[0].Detail != "ALTER TABLE history ADD x int" || full.Recent[1].Kind != "detected" || full.Recent[1].Node != "zdb1" {
+		t.Fatalf("recent: %d %+v", s, full)
+	}
 	var n int
 	_ = e.pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = 'cluster.db_selfheal_changed'`).Scan(&n)
 	if n != 1 {
