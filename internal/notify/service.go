@@ -1180,7 +1180,7 @@ func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool,
 	if err != nil {
 		return Message{}, false, err
 	}
-	return dailyText(d, st.Rules.Link, s.Now()), true, nil
+	return s.withNoise(ctx, dailyText(d, st.Rules.Link, s.Now()), 1), true, nil
 }
 
 // RemindRedHours zijn de keuzes voor Rules.RemindRed; 0 is uit.
@@ -1277,7 +1277,7 @@ func (s *Service) weeklyMessage(ctx context.Context, st Settings) (Message, bool
 	if err != nil {
 		return Message{}, false, err
 	}
-	return weeklyText(w, st.Rules.Link, s.Now()), true, nil
+	return s.withNoise(ctx, weeklyText(w, st.Rules.Link, s.Now()), 7), true, nil
 }
 
 // weeklyText zet de weekmelding in gewone taal.

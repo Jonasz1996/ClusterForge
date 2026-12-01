@@ -377,3 +377,50 @@ func (s *Service) saveRules(ctx context.Context, r Rules) error {
 	_, err = s.pool.Exec(ctx, `UPDATE notify_settings SET rules = $1, updated_at = now() WHERE id = 1`, b)
 	return err
 }
+
+// withNoise (backlog 198) zet onder een overzicht hoeveel meldingen de
+// laatste days dagen gebundeld of tegengehouden werden. Zonder ruis, of als
+// het logboek niet te lezen is, blijft het overzicht zoals het was.
+func (s *Service) withNoise(ctx context.Context, m Message, days int) Message {
+	n, err := s.Noise(ctx, days)
+	if err != nil {
+		s.log.WarnContext(ctx, "meldingen: ruis voor het overzicht", "err", err)
+		return m
+	}
+	if l := noiseSummary(n.Outcomes, days); l != "" {
+		if m.Body != "" {
+			m.Body += "\n"
+		}
+		m.Body += l
+	}
+	return m
+}
+
+// noiseSummary zegt in één zin wat er met de meldingen gebeurde, maar alleen
+// als er iets gebundeld of tegengehouden werd.
+func noiseSummary(o map[string]int, days int) string {
+	held := o[OutcomeRepeat] + o[OutcomeMuted] + o[OutcomeLimited] + o[OutcomeQuiet]
+	if held == 0 && o[OutcomeBundled] == 0 {
+		return ""
+	}
+	when := "Voorbije 24 uur"
+	if days > 1 {
+		when = fmt.Sprintf("Voorbije %d dagen", days)
+	}
+	parts := []string{plural(o[OutcomeSent], "melding los", "meldingen los")}
+	if o[OutcomeBundled] > 0 {
+		parts = append(parts, fmt.Sprintf("%d gebundeld", o[OutcomeBundled]))
+	}
+	var why []string
+	for _, x := range []struct {
+		k, label string
+	}{{OutcomeRepeat, "herhaling"}, {OutcomeMuted, "gedempt"}, {OutcomeLimited, "boven de grens"}, {OutcomeQuiet, "stille uren"}} {
+		if o[x.k] > 0 {
+			why = append(why, fmt.Sprintf("%d %s", o[x.k], x.label))
+		}
+	}
+	if held > 0 {
+		parts = append(parts, fmt.Sprintf("%d tegengehouden (%s)", held, strings.Join(why, ", ")))
+	}
+	return when + ", meldingen: " + strings.Join(parts, ", ") + ". Zie Instellingen → Meldingen."
+}
