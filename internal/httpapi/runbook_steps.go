@@ -9,6 +9,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
 // Herstelknoppen in het draaiboek (backlog 1). De stappen komen uit het
@@ -44,12 +45,8 @@ type runbookStepsOut struct {
 	Nodes     []runbookNodeOut `json:"nodes"`
 }
 
-func (s *Server) runbookSteps(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.URL.Query().Get("cluster"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", "cluster ontbreekt of is ongeldig")
-		return
-	}
+func (s *Server) ListRunbookSteps(w http.ResponseWriter, r *http.Request, params gen.ListRunbookStepsParams) {
+	id := params.Cluster
 	ctx := r.Context()
 	c, err := s.docs.GatherCluster(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, docs.ErrNotFound) {

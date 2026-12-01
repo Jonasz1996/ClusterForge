@@ -110,6 +110,14 @@ func (s *Service) Problems() []Server {
 	return out
 }
 
+// Watched is het aantal nodes waarvan HAProxy gelezen werd (met of zonder
+// probleem), en wanneer dat laatst gebeurde (backlog 151).
+func (s *Service) Watched() (int, time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.problems), s.at
+}
+
 // Store bewaart de stand van één node.
 func (s *Service) Store(nodeID uuid.UUID, hostname string, probs []Server) {
 	for i := range probs {

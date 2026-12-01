@@ -5,18 +5,17 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// TrueNAS met een agent (fase 37), buiten de OpenAPI. De antwoorden zijn
-// de structs van internal/truenas; de webinterface typt ze in
-// web/src/lib/truenas.ts.
+// TrueNAS met een agent (fase 37). Sinds backlog 159 in de OpenAPI; de
+// antwoorden zijn de structs van internal/truenas.
 
 func (s *Server) trueNASError(w http.ResponseWriter, err error) {
 	var ve truenas.ValidationError
@@ -31,16 +30,7 @@ func (s *Server) trueNASError(w http.ResponseWriter, err error) {
 	}
 }
 
-func trueNASNode(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(chi.URLParam(r, "node"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", "ongeldig node-id")
-		return uuid.Nil, false
-	}
-	return id, true
-}
-
-func (s *Server) listTrueNAS(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
 	list, err := s.truenas.Servers(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -49,11 +39,7 @@ func (s *Server) listTrueNAS(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "protocol": protocol.TrueNASSince})
 }
 
-func (s *Server) trueNASOverview(w http.ResponseWriter, r *http.Request) {
-	id, ok := trueNASNode(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) GetTrueNASOverview(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	o, err := s.truenas.Overview(r.Context(), id)
 	if err != nil {
 		s.trueNASError(w, err)
@@ -62,17 +48,13 @@ func (s *Server) trueNASOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, o)
 }
 
-func (s *Server) trueNASGet(w http.ResponseWriter, r *http.Request) {
-	id, ok := trueNASNode(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) GetTrueNASApi(w http.ResponseWriter, r *http.Request, id uuid.UUID, params gen.GetTrueNASApiParams) {
 	p, _ := principalFrom(r.Context())
 	var args json.RawMessage
-	if a := r.URL.Query().Get("args"); a != "" {
-		args = json.RawMessage(a)
+	if params.Args != nil && *params.Args != "" {
+		args = json.RawMessage(*params.Args)
 	}
-	data, err := s.truenas.Get(r.Context(), id, r.URL.Query().Get("method"), args, p.User.Role == store.UserRoleAdmin)
+	data, err := s.truenas.Get(r.Context(), id, params.Method, args, p.User.Role == store.UserRoleAdmin)
 	if err != nil {
 		s.trueNASError(w, err)
 		return
@@ -80,12 +62,8 @@ func (s *Server) trueNASGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"data": data})
 }
 
-func (s *Server) trueNASCall(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CallTrueNAS(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	id, ok := trueNASNode(w, r)
 	if !ok {
 		return
 	}

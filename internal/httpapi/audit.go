@@ -75,7 +75,7 @@ func (s *Server) ExportAudit(w http.ResponseWriter, r *http.Request, params gen.
 	extend := func() { _ = rc.SetWriteDeadline(time.Now().Add(time.Minute)) }
 	extend()
 	format := "ndjson"
-	if params.Format != nil && *params.Format == gen.Csv {
+	if params.Format != nil && *params.Format == gen.ExportAuditParamsFormatCsv {
 		format = "csv"
 	}
 	name := "clusterforge-logboek-" + time.Now().Format("20060102-1504") + "." + format

@@ -849,6 +849,1031 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BackupPlan" }
         "401": { $ref: "#/components/responses/Error" }
+  /replacements:
+    get:
+      operationId: listReplacements
+      summary: Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+      parameters:
+        - { name: cluster, in: query, required: false, schema: { type: string, format: uuid }, description: Alleen die van dit cluster }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Replacement" }
+                  default_keep_days: { type: integer }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createReplacement
+      summary: Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cluster_id]
+              properties:
+                cluster_id: { type: string, format: uuid }
+                old_node_id: { type: string, format: uuid }
+                old_address: { type: string }
+                keep_days: { type: integer }
+                takeover: { type: boolean, description: "true: overnamescript draaien (antwoord 202 met de taak); false: alleen vastleggen" }
+      responses:
+        "200":
+          description: Vastgelegd
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [replacement]
+                properties:
+                  replacement: { $ref: "#/components/schemas/Replacement" }
+        "202":
+          description: Overname gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job]
+                properties:
+                  job: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /replacements/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: keepReplacement
+      summary: Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                keep_days: { type: integer }
+                keep: { type: boolean, description: "true: niet voorstellen om op te ruimen" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Replacement" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /replacements/{id}/hosts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: moveReplacementHosts
+      summary: De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /replacements/{id}/cleanup:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: cleanupReplacement
+      summary: De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: De naam of het adres van de oude installatie, als bevestiging }
+                storage: { type: string, description: Proxmox-storage voor de vzdump vooraf }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /upkeep:
+    get:
+      operationId: getUpkeep
+      summary: Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpkeepOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /upkeep/history:
+    get:
+      operationId: listUpkeepHistory
+      summary: Wat het onderhoud per node deed, nieuwste eerst
+      parameters:
+        - { name: node, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cluster, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: "#/components/schemas/UpkeepResultRow" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /upkeep/scopes/{scope}:
+    parameters:
+      - { name: scope, in: path, required: true, schema: { type: string }, description: "standalone, env:<omgeving> of cluster:<id>" }
+    put:
+      operationId: setUpkeepPolicy
+      summary: Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [inherit, own, "off"] }
+                policy: { $ref: "#/components/schemas/UpkeepPolicy" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpkeepOverview" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /upkeep/scopes/{scope}/start:
+    parameters:
+      - { name: scope, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: startUpkeep
+      summary: Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                preview: { type: boolean }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /week:
+    get:
+      operationId: getWeek
+      summary: Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeekOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+  /week-report:
+    get:
+      operationId: getWeekReport
+      summary: Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+      parameters:
+        - { name: week, in: query, required: false, schema: { type: string, format: date }, description: "Een dag in de week (maandag tot zondag, lokale tijd); leeg: de vorige volledige week" }
+        - { name: format, in: query, required: false, schema: { type: string, enum: [csv] }, description: "csv: als bestand weekrapport-<maandag>.csv" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WeekReport" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auto-changes:
+    get:
+      operationId: listAutoChanges
+      summary: Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+      responses:
+        "200":
+          description: OK, nieuwste eerst, hoogstens 200
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AutoChange" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /zabbix-problem:
+    get:
+      operationId: getZabbixProblem
+      summary: Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+      parameters:
+        - { name: eventid, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZabbixProblemDetail" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /zabbix-problem/escalate:
+    post:
+      operationId: escalateZabbixProblem
+      summary: Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventid]
+              properties:
+                eventid: { type: string }
+                note: { type: string }
+      responses:
+        "204": { description: Doorgegeven }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /deploy/failed/{id}:
+    get:
+      operationId: getFailedDeploy
+      summary: Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid }, description: De taak van de uitrol }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FailedDeploy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /deploy/failed/{id}/cleanup:
+    post:
+      operationId: cleanupFailedDeploy
+      summary: Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: De slug van het cluster, als bevestiging }
+                guests: { type: boolean, description: Ook de CT's en VM's die de uitrol maakte verwijderen }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /deploy/network:
+    get:
+      operationId: getDeployNetwork
+      summary: Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+      parameters:
+        - { name: ip, in: query, required: false, schema: { type: string } }
+        - { name: want, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 64 }, description: Hoeveel vrije adressen; standaard 1 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeployNetHint" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/params/reveal:
+    post:
+      operationId: revealClusterParam
+      summary: Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: Naam van de parameter in de template }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+                totp_code: { type: string }
+      responses:
+        "200":
+          description: OK, met Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, value]
+                properties:
+                  name: { type: string }
+                  value: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/mailrelay:
+    get:
+      operationId: getMailRelayStatus
+      summary: De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fresh, in: query, required: false, schema: { type: string, enum: ["1"] }, description: "1: nu opnieuw meten" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes: { type: array, items: { $ref: "#/components/schemas/MailRelayNode" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/mailrelay/testmail:
+    post:
+      operationId: sendMailRelayTestMail
+      summary: Een testmail via de relay van het cluster sturen, als taak (admin)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: { type: string, description: E-mailadres }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /nodes/{nodeId}/pentest:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getNodePentest
+      summary: De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PentestNode" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setNodePentest
+      summary: Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_type]
+              properties:
+                node_type: { type: string, enum: [production, template-clone, unknown] }
+                pentest_allowed: { type: boolean }
+                pentest_window: { type: string, description: "Zoals :45-:00 of 01:00-05:00, of leeg" }
+                rollback_allowed: { type: boolean }
+      responses:
+        "200":
+          description: OK, de nieuwe stand
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PentestNode" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /self:
+    get:
+      operationId: getSelfHost
+      summary: ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SelfHostInfo" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /self/metrics-import:
+    get:
+      operationId: getSelfMetricsImport
+      summary: Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [address, state]
+                      properties:
+                        address: { type: string }
+                        hostname: { type: string }
+                        state: { type: string }
+                        started_at: { type: string, format: date-time }
+                        ended_at: { type: string, format: date-time }
+                        bytes: { type: integer, format: int64 }
+                        reason: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /self/check-image:
+    post:
+      operationId: checkSelfImage
+      summary: Nakijken of een image van ClusterForge bestaat in het register (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, description: "Een tag zoals :916eb16, of een volledig image" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image, exists]
+                properties:
+                  image: { type: string, description: Het volledige image }
+                  exists: { type: boolean }
+                  error: { type: string, description: Het register was niet te bereiken }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /self/update:
+    post:
+      operationId: updateSelfHost
+      summary: ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string }
+                host_node_id: { type: string, format: uuid, description: In een cluster de node om eerst bij te werken }
+                totp_code: { type: string }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /self/move:
+    post:
+      operationId: moveSelfHost
+      summary: ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cluster_id, host_node_id]
+              properties:
+                cluster_id: { type: string, format: uuid }
+                host_node_id: { type: string, format: uuid, description: De node waarop ClusterForge nu draait }
+                force: { type: boolean }
+                metrics: { type: boolean, description: "De metrics meenemen; standaard true" }
+                totp_code: { type: string }
+                password: { type: string }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /aiverslag:
+    get:
+      operationId: listAiverslag
+      summary: De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, protocol]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AivInstance" } }
+                  protocol: { type: integer, description: Het agentprotocol dat AI-verslag nodig heeft }
+        "401": { $ref: "#/components/responses/Error" }
+  /aiverslag/summary:
+    get:
+      operationId: getAiverslagSummary
+      summary: De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AivSummary" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/overview:
+    get:
+      operationId: getAiverslagOverview
+      summary: Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AivOverview" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/api:
+    get:
+      operationId: getAiverslagApi
+      summary: Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: path, in: query, required: true, schema: { type: string }, description: "Zoals /api/state" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { description: Het antwoord van AI-verslag zoals het is }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/call:
+    post:
+      operationId: callAiverslag
+      summary: Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                body: { description: Wat naar AI-verslag gaat }
+                confirm: { type: string, description: Wat je overtikte bij een aanroep die dat vraagt }
+      responses:
+        "200":
+          description: Meteen uitgevoerd
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {}
+        "202":
+          description: Als taak gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/install:
+    post:
+      operationId: installAiverslagExt
+      summary: De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /runbook-steps:
+    get:
+      operationId: listRunbookSteps
+      summary: De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+      parameters:
+        - { name: cluster, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunbookSteps" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /vip-advice:
+    get:
+      operationId: getVipAdvice
+      summary: Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+      parameters:
+        - { name: cluster, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VipAdvice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /game-mode:
+    get:
+      operationId: getGameModeView
+      summary: De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+      parameters:
+        - { name: node, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameModeView" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /pve/console/{session}:
+    get:
+      operationId: attachPveConsole
+      summary: De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+      description: |
+        Subprotocol binary. De gegevens van de terminal gaan binair in beide richtingen; de browser stuurt daarnaast
+        tekstberichten {"type": "resize", "cols": 120, "rows": 40}. Een andere Origin dan de server wordt geweigerd.
+      parameters:
+        - { name: session, in: path, required: true, schema: { type: string } }
+      responses:
+        "101": { description: Websocket open }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /resources:
+    get:
+      operationId: listResourceProposals
+      summary: Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+      parameters:
+        - { name: fresh, in: query, required: false, schema: { type: string, enum: ["1"] }, description: "1: opnieuw berekenen in plaats van de cache van een paar minuten" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ResourceProposal" }
+        "401": { $ref: "#/components/responses/Error" }
+  /resources/apply:
+    post:
+      operationId: applyResourceProposal
+      summary: De oplossing van één voorstel uitvoeren als taak met log (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /resources/settings:
+    get:
+      operationId: getResourceSettings
+      summary: De drempels van de voorstellen per omgeving (lab, test, prod)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setResourceSettings
+      summary: De drempels per omgeving instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /home-apps:
+    get:
+      operationId: listHomeApps
+      summary: De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /home-apps/override:
+    post:
+      operationId: saveHomeAppOverride
+      summary: Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, override]
+              properties:
+                key: { type: string }
+                override: { $ref: "#/components/schemas/HomeAppOverride" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /home-apps/doubt:
+    post:
+      operationId: decideHomeAppDoubt
+      summary: Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+                choice: { type: string, enum: ["", ignore, app] }
+                name: { type: string, maxLength: 80 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /truenas:
+    get:
+      operationId: listTrueNAS
+      summary: TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, protocol]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/TrueNASServer" }
+                  protocol: { type: integer, description: Het agentprotocol dat TrueNAS-beheer nodig heeft }
+        "401": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/overview:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTrueNASOverview
+      summary: Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server, parts, warnings, errors]
+                properties:
+                  server: { $ref: "#/components/schemas/TrueNASServer" }
+                  parts:
+                    type: object
+                    additionalProperties: true
+                    description: Per onderdeel het ruwe antwoord van de middleware
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      required: [level, text]
+                      properties:
+                        level: { type: string, enum: [critical, warning] }
+                        text: { type: string }
+                  errors:
+                    type: object
+                    additionalProperties: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/api:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTrueNASApi
+      summary: Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+      parameters:
+        - { name: method, in: query, required: true, schema: { type: string } }
+        - { name: args, in: query, required: false, schema: { type: string }, description: JSON-lijst met de argumenten }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { description: Het antwoord van de middleware }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/call:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: callTrueNAS
+      summary: Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string }
+                args: { type: array, items: {}, description: Elk element wordt één argument }
+                confirm: { type: string, description: Wat overgetikt werd bij een gevaarlijke aanroep }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -10088,6 +11113,622 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    RunbookSteps:
+      type: object
+      required: [cluster_id, slug, prod, steps, nodes]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        slug: { type: string }
+        prod: { type: boolean }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, section, title, script, "on", read_only, node_ids]
+            properties:
+              key: { type: string }
+              section: { type: string }
+              title: { type: string }
+              script: { type: string }
+              "on": { type: string }
+              read_only: { type: boolean }
+              node_ids: { type: array, items: { type: string, format: uuid }, description: Leeg bij een node naar keuze of als geen node het VIP heeft }
+              note: { type: string }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, hostname, online, vip_holder]
+            properties:
+              id: { type: string, format: uuid }
+              hostname: { type: string }
+              online: { type: boolean }
+              vip_holder: { type: boolean }
+    VipAdvice:
+      type: object
+      required: [vips, firewall, hosts]
+      properties:
+        vips: { type: array, items: { type: string } }
+        firewall:
+          type: array
+          items:
+            type: object
+            required: [firewall_id, cluster, confirm, prod, items]
+            properties:
+              firewall_id: { type: string }
+              cluster: { type: string }
+              confirm: { type: string }
+              prod: { type: boolean }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [key, kind, op, title, ignored]
+                  properties:
+                    key: { type: string }
+                    kind: { type: string }
+                    op: { type: string, enum: [add, set, del, conflict] }
+                    title: { type: string }
+                    detail: { type: string }
+                    ignored: { type: boolean }
+                    manual: { type: boolean }
+        firewall_error: { type: string }
+        hosts:
+          type: array
+          items:
+            type: object
+            required: [from, to, why, hosts]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              why: { type: string }
+              hosts: { type: array, items: { type: string } }
+        hosts_to_vip: { type: integer, description: Proxy hosts die al naar het VIP wijzen }
+    GameModeView:
+      type: object
+      required: [host, guests]
+      properties:
+        host:
+          type: object
+          required: [node_id, hostname, pve_node, protocol, online, supported]
+          properties:
+            node_id: { type: string, format: uuid }
+            hostname: { type: string }
+            pve_node: { type: string }
+            cluster: { type: string }
+            version: { type: string }
+            protocol: { type: integer }
+            agent_version: { type: string }
+            online: { type: boolean }
+            heartbeat_at: { type: string, format: date-time }
+            supported: { type: boolean }
+            connection_id: { type: string, format: uuid }
+            connection_name: { type: string }
+        guests:
+          type: array
+          items:
+            type: object
+            required: [vmid, type, name, status, onboot, previous]
+            properties:
+              vmid: { type: integer }
+              type: { type: string }
+              name: { type: string }
+              status: { type: string }
+              onboot: { type: boolean }
+              tags: { type: array, items: { type: string } }
+              cluster:
+                type: object
+                required: [id, name, environment, node, members, running]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  environment: { type: string }
+                  node: { type: string }
+                  members: { type: integer }
+                  running: { type: integer }
+              previous: { type: boolean, description: Stond in de vorige spelmodus van deze host }
+        active: { $ref: "#/components/schemas/GameMode" }
+    AivUnit:
+      type: object
+      required: [name, active]
+      properties:
+        name: { type: string }
+        active: { type: string }
+        sub: { type: string }
+        result: { type: string }
+        since: { type: integer, format: int64, description: Unix-seconden }
+    AivInstance:
+      type: object
+      required: [node_id, hostname, facts, units, protocol, online]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        facts:
+          type: object
+          required: [dir, url, reachable, paired]
+          properties:
+            version: { type: string }
+            dir: { type: string }
+            url: { type: string }
+            reachable: { type: boolean }
+            paired: { type: boolean }
+            units: { type: array, items: { $ref: "#/components/schemas/AivUnit" } }
+            model: { type: string }
+            data_used_pct: { type: number }
+        units: { type: array, items: { $ref: "#/components/schemas/AivUnit" } }
+        protocol: { type: integer }
+        agent_version: { type: string }
+        online: { type: boolean }
+        heartbeat_at: { type: string, format: date-time }
+        why: { type: string, description: Waarom ClusterForge AI-verslag niet kan lezen; leeg als het kan }
+    AivWarning:
+      type: object
+      required: [level, text]
+      properties:
+        level: { type: string, enum: [critical, warning] }
+        text: { type: string }
+    AivExt:
+      type: object
+      required: [installed, bundled, update, rules]
+      properties:
+        installed: { type: boolean }
+        version: { type: string }
+        bundled: { type: string, description: De versie die ClusterForge meebrengt }
+        update: { type: boolean }
+        rules: { type: integer }
+        stand: { description: Wat ext56 na de laatste context bewaarde }
+        pushed_at: { type: string, format: date-time }
+        push_error: { type: string }
+    AivSummary:
+      type: object
+      required: [instance, at, warnings, open_hoog, incidenten, unseen]
+      properties:
+        instance: { $ref: "#/components/schemas/AivInstance" }
+        at: { type: string, format: date-time }
+        warnings: { type: array, items: { $ref: "#/components/schemas/AivWarning" } }
+        niveau: { type: string }
+        redenen: { type: array, items: { type: string } }
+        score: { type: number }
+        open_hoog: { type: integer }
+        incidenten: { type: integer }
+        unseen: { type: integer }
+        last_run: { type: integer, format: int64 }
+        error: { type: string }
+        ext: { $ref: "#/components/schemas/AivExt" }
+    AivOverview:
+      type: object
+      required: [instance, warnings, errors]
+      properties:
+        instance: { $ref: "#/components/schemas/AivInstance" }
+        start: { description: /api/start van AI-verslag }
+        app: { description: /api/app van AI-verslag }
+        runinfo: { description: De laatste run }
+        state:
+          type: object
+          required: [running, busy, cats, top]
+          properties:
+            running: { type: boolean }
+            last: { type: string }
+            summary: { type: string }
+            busy: { type: array, items: { type: string } }
+            cats:
+              type: array
+              items:
+                type: object
+                required: [id, label, hoog, midden, laag, actie]
+                properties:
+                  id: { type: string }
+                  label: { type: string }
+                  hoog: { type: integer }
+                  midden: { type: integer }
+                  laag: { type: integer }
+                  actie: { type: integer }
+                  err: { type: string }
+                  model: { type: string }
+            top:
+              type: array
+              items:
+                type: object
+                required: [cat, id, sev, titel, uitleg, actie_nodig, actie, fix, status, ev, count]
+                properties:
+                  cat: { type: string }
+                  id: { type: integer, format: int64 }
+                  sev: { type: string }
+                  titel: { type: string }
+                  uitleg: { type: string }
+                  actie_nodig: { type: boolean }
+                  actie: { type: string }
+                  fix: { type: boolean }
+                  status: { type: string }
+                  ond: { type: string }
+                  ev: { type: integer, format: int64 }
+                  first: {}
+                  last: {}
+                  count: { type: integer, format: int64 }
+                  vervalt: {}
+        ext: { $ref: "#/components/schemas/AivExt" }
+        warnings: { type: array, items: { $ref: "#/components/schemas/AivWarning" } }
+        errors: { type: object, additionalProperties: { type: string } }
+    SelfHostNode:
+      type: object
+      required: [id, hostname, online, protocol]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        online: { type: boolean }
+        protocol: { type: integer }
+    SelfHostTarget:
+      type: object
+      required: [id, name, slug, environment, status, nodes]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        environment: { type: string }
+        status: { type: string }
+        nodes: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        vip: { type: string }
+    SelfHostInfo:
+      type: object
+      required: [mode, version, image, repo, master_key, export, hosts, targets, jobs, stragglers, offline, protocol]
+      properties:
+        mode: { type: string }
+        version: { type: string }
+        image: { type: string }
+        repo: { type: string }
+        master_key: { type: boolean }
+        export: { type: boolean }
+        host_node_id: { type: string, format: uuid }
+        hosts: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        cluster: { $ref: "#/components/schemas/SelfHostTarget" }
+        targets: { type: array, items: { $ref: "#/components/schemas/SelfHostTarget" }, description: Clusters met de template clusterforge }
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [id, kind, title, status, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string }
+              title: { type: string }
+              status: { type: string }
+              error: { type: string }
+              created_at: { type: string, format: date-time }
+              finished_at: { type: string, format: date-time }
+        stragglers: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" }, description: Online agents te oud om om te zetten }
+        offline: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        protocol: { type: integer }
+    PentestNode:
+      type: object
+      description: Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item.
+      required: [id, hostname, role, primary_ip, ips, tags, lifecycle, cluster_id, cluster, environment, proxmox, node_type, cloned_from, pentest_allowed, pentest_window, rollback_allowed]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        role: { type: string }
+        primary_ip: { type: string }
+        ips: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        lifecycle: { type: string }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster: { type: string }
+        environment: { type: string }
+        proxmox:
+          type: object
+          nullable: true
+          required: [vmid, type, host, status]
+          properties:
+            connection_id: { type: string, format: uuid }
+            vmid: { type: integer }
+            type: { type: string }
+            host: { type: string }
+            status: { type: string }
+            matched_by_name: { type: boolean, description: Via de naam gevonden, geen vaste koppeling }
+        node_type: { type: string, enum: [production, template-clone, unknown], description: "unknown telt als productie; een node in een prodcluster is altijd production" }
+        cloned_from: { type: string }
+        pentest_allowed: { type: boolean, description: Op een niet-kloon altijd false }
+        pentest_window: { type: string }
+        rollback_allowed: { type: boolean, description: Op een niet-kloon altijd false }
+    MailRelayNode:
+      type: object
+      required: [node_id, hostname, cluster_id, cluster, online, queue, deferred, active, vip, relay, queue_warn, growing, at]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster_id: { type: string, format: uuid }
+        cluster: { type: string }
+        online: { type: boolean }
+        queue: { type: integer }
+        deferred: { type: integer }
+        active: { type: boolean }
+        vip: { type: boolean, description: Deze node heeft het VIP }
+        relay: { type: string, enum: [closed, open, error], description: "closed is goed; error: de test lukte niet" }
+        queue_warn: { type: integer }
+        growing: { type: boolean, description: De wachtrij groeide de laatste drie metingen }
+        at: { type: string, format: date-time }
+        error: { type: string }
+    FailedDeployNode:
+      type: object
+      required: [id, hostname, role, lifecycle, existing, gone]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        role: { type: string }
+        lifecycle: { type: string }
+        host: { type: string, description: Proxmox-host van de CT of VM die de uitrol maakte }
+        vmid: { type: integer }
+        existing: { type: boolean, description: Bestond al; gaat alleen uit het cluster }
+        gone: { type: boolean, description: Al uit ClusterForge }
+    FailedDeploy:
+      type: object
+      required: [job_id, status, error, cluster_id, cluster_name, slug, cluster_exists, nodes, can_clean, request, secrets]
+      properties:
+        job_id: { type: string, format: uuid }
+        status: { type: string }
+        error: { type: string }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        slug: { type: string }
+        vip: { type: string }
+        cluster_exists: { type: boolean }
+        nodes: { type: array, items: { $ref: "#/components/schemas/FailedDeployNode" } }
+        can_clean: { type: boolean }
+        why: { type: string, description: Waarom Opruimen niet kan }
+        cleanup_job_id: { type: string, format: uuid, description: De laatste opruimtaak van deze uitrol }
+        request: { type: object, additionalProperties: true, description: De aanvraag zoals de wizard hem invult, zonder geheimen }
+        secrets: { type: array, items: { type: string }, description: Namen van de geheimen die opnieuw moeten }
+    DeployNetHint:
+      type: object
+      required: [source, free, free_count]
+      properties:
+        prefix: { type: string, description: "Het subnet, zoals 192.168.105.0/24" }
+        first_ip: { type: string, description: "Adres met prefix, zoals 192.168.105.20/24" }
+        vlan: { type: integer }
+        bridge: { type: string }
+        gateway: { type: string }
+        dns: { type: array, items: { type: string } }
+        source: { type: object, additionalProperties: { type: string }, description: "Per veld de bron: firewall, uitrol of regel" }
+        interface: { type: string, description: Interface op de firewall met dit subnet }
+        free: { type: array, items: { type: string } }
+        free_count: { type: integer }
+        wan: { type: string, description: Publiek adres van de firewall }
+    AutoChange:
+      type: object
+      required: [job_id, kind, title, status, at, undo, undo_href]
+      properties:
+        job_id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [succeeded, failed] }
+        at: { type: string, format: date-time }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster: { type: string }
+        undo: { type: string, description: Waar je de wijziging terugdraait }
+        undo_href: { type: string }
+    ZabbixProblemDetail:
+      type: object
+      required: [problem, open, resolved_at, history, changes, changes_from, changes_to]
+      properties:
+        problem: { $ref: "#/components/schemas/ZabbixProblem" }
+        open: { type: boolean }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        history:
+          type: array
+          items:
+            type: object
+            required: [at, user, actions]
+            properties:
+              at: { type: string, format: date-time }
+              user: { type: string }
+              actions: { type: array, items: { type: string } }
+              message: { type: string }
+        changes: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        changes_from: { type: string, format: date-time }
+        changes_to: { type: string, format: date-time }
+    WeekLine:
+      type: object
+      required: [tone, title]
+      properties:
+        tone: { type: string, enum: [red, amber, green, grey, snoozed], description: "red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)" }
+        title: { type: string }
+        detail: { type: string }
+        href: { type: string }
+        at: { type: string, format: date-time }
+    WeekSection:
+      type: object
+      required: [key, title, items, open]
+      properties:
+        key: { type: string }
+        title: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+        open: { type: integer, description: Rode en oranje regels, wat nog iets van je vraagt }
+    WeekOverview:
+      type: object
+      required: [since, generated_at, sections]
+      properties:
+        since: { type: string, format: date-time }
+        generated_at: { type: string, format: date-time }
+        sections: { type: array, items: { $ref: "#/components/schemas/WeekSection" } }
+    WeekUptime:
+      type: object
+      required: [cluster_id, name, slug, env, percent, down_seconds, degraded_seconds, outages, status]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        env: { type: string }
+        percent: { type: number, description: Tijd dat het cluster niet plat lag, in procent }
+        down_seconds: { type: integer, format: int64 }
+        degraded_seconds: { type: integer, format: int64 }
+        outages: { type: integer }
+        status: { type: string }
+    WeekDisk:
+      type: object
+      required: [kind, name, percent]
+      properties:
+        kind: { type: string, enum: [node, storage, ssd] }
+        name: { type: string }
+        where: { type: string }
+        percent: { type: number }
+        detail: { type: string }
+        href: { type: string }
+    WeekCapacity:
+      type: object
+      required: [kind, label, location, href, percent, days_left]
+      properties:
+        kind: { type: string }
+        label: { type: string }
+        location: { type: string }
+        href: { type: string }
+        percent: { type: number }
+        days_left: { type: number }
+    WeekLogin:
+      type: object
+      required: [username, logins, failed, new_ips, ips]
+      properties:
+        username: { type: string }
+        logins: { type: integer }
+        failed: { type: integer }
+        new_ips: { type: integer, description: Logins vanaf een nog onbekend adres, de eerste niet meegeteld }
+        ips: { type: array, items: { type: string }, description: Die nieuwe adressen, hoogstens 5 }
+    WeekAPIToken:
+      type: object
+      required: [name, kind, requests, new_ips, limited_hours, revoked]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [api, import] }
+        requests: { type: integer, format: int64 }
+        new_ips: { type: integer }
+        limited_hours: { type: integer }
+        revoked: { type: boolean }
+    WeekTotals:
+      type: object
+      required: [uptime_avg, outages, down_seconds, updates_ok, updates_failed, backups_made, verify_failed, security_new, security_resolved]
+      properties:
+        uptime_avg: { type: number, description: "Gemiddelde van de clusters; -1 zonder clusters" }
+        outages: { type: integer }
+        down_seconds: { type: integer, format: int64 }
+        updates_ok: { type: integer }
+        updates_failed: { type: integer }
+        backups_made: { type: integer }
+        verify_failed: { type: integer }
+        security_new: { type: integer }
+        security_resolved: { type: integer }
+    WeekLastTest:
+      type: object
+      required: [cluster_id, name, result, at, old]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        result: { type: string, enum: [pass, warning, fail, error] }
+        at: { type: string, format: date-time }
+        old: { type: boolean, description: Ouder dan vijf weken }
+    WeekReport:
+      type: object
+      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks, zabbix, failover_tests]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        complete: { type: boolean, description: "false: de week loopt nog" }
+        generated_at: { type: string, format: date-time }
+        uptime: { type: array, items: { $ref: "#/components/schemas/WeekUptime" } }
+        updates:
+          type: object
+          required: [succeeded, failed, pending_nodes, pending_total, pending_security, reboot, snapshots, snapshots_old]
+          properties:
+            succeeded: { type: integer }
+            failed: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+            pending_nodes: { type: integer }
+            pending_total: { type: integer }
+            pending_security: { type: integer }
+            reboot: { type: array, items: { type: string } }
+            snapshots: { type: integer, description: Update-snapshots die nu nog bestaan }
+            snapshots_old: { type: integer, description: Daarvan ouder dan de grens van Wat moet ik doen }
+        backups:
+          type: object
+          required: [made, made_bytes, verify_pass, verify_warning, verify_failed, fresh, problems, clusters]
+          properties:
+            made: { type: integer }
+            made_bytes: { type: integer, format: int64 }
+            verify_pass: { type: integer }
+            verify_warning: { type: integer }
+            verify_failed: { type: integer }
+            fresh: { type: integer }
+            problems: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+            clusters:
+              type: array
+              description: Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst
+              items: { $ref: "#/components/schemas/WeekLastTest" }
+        disks: { type: array, items: { $ref: "#/components/schemas/WeekDisk" } }
+        capacity: { type: array, items: { $ref: "#/components/schemas/WeekCapacity" } }
+        capacity_weeks: { type: integer }
+        security:
+          type: object
+          required: [new, critical, high, resolved, open, top]
+          properties:
+            new: { type: integer }
+            critical: { type: integer }
+            high: { type: integer }
+            resolved: { type: integer }
+            open: { type: integer, description: Nu nog open }
+            top: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De ernstigste nieuwe, hoogstens tien }
+        weeks: { type: array, items: { type: string, format: date }, description: De maandagen van de laatste 12 weken, nieuwste eerst }
+        compare:
+          type: object
+          required: [this, previous]
+          properties:
+            this: { $ref: "#/components/schemas/WeekTotals" }
+            previous: { $ref: "#/components/schemas/WeekTotals" }
+        attention:
+          type: object
+          required: [snoozed, reminded, lines]
+          properties:
+            snoozed: { type: integer }
+            reminded: { type: integer }
+            lines: { type: array, items: { $ref: "#/components/schemas/WeekLine" } }
+        chain:
+          type: object
+          required: [head, seq]
+          properties:
+            head: { type: string }
+            seq: { type: integer, format: int64 }
+        api: { type: array, items: { $ref: "#/components/schemas/WeekAPIToken" } }
+        logins: { type: array, items: { $ref: "#/components/schemas/WeekLogin" } }
+        failover_tests:
+          type: array
+          description: Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
+          items: { $ref: "#/components/schemas/WeekLastTest" }
+        zabbix:
+          type: object
+          required: [started, resolved, longest]
+          properties:
+            started:
+              type: object
+              additionalProperties: { type: integer }
+              description: "Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified)"
+            resolved: { type: integer }
+            longest: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De vijf langste opgeloste }
+        login_blocks:
+          type: object
+          required: [total, by_user, by_ip, top]
+          properties:
+            total: { type: integer }
+            by_user: { type: integer }
+            by_ip: { type: integer }
+            top:
+              type: array
+              description: Per gebruikersnaam of IP, de meeste eerst, hoogstens tien
+              items:
+                type: object
+                required: [kind, key, count]
+                properties:
+                  kind: { type: string, enum: [user, ip] }
+                  key: { type: string }
+                  count: { type: integer }
     LogNode:
       type: object
       required: [id, hostname, cluster_id, cluster_name, primary_ip, protocol, online, supported, holds_vip]
@@ -19194,6 +20835,334 @@ components:
                     vmid: { type: integer }
                     pve_node: { type: string }
         window_minutes: { type: integer }
+    Replacement:
+      type: object
+      required: [id, cluster_id, cluster_name, old_address, reason, keep_days, state, created_at, due_at, due, guest, old_online]
+      properties:
+        id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        old_node_id: { type: string, format: uuid }
+        old_hostname: { type: string }
+        old_address: { type: string }
+        vip: { type: string }
+        reason: { type: string }
+        keep_days: { type: integer }
+        state: { type: string }
+        job_id: { type: string, format: uuid }
+        cleanup_job: { type: string, format: uuid }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
+        due_at: { type: string, format: date-time, description: Vanaf dan stelt ClusterForge voor op te ruimen }
+        due: { type: boolean }
+        guest: { type: boolean, description: De oude node is een Proxmox-gast (vzdump vooraf) }
+        old_online: { type: boolean, description: De agent van de oude node is verbonden }
+    UpkeepPolicy:
+      type: object
+      description: Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+      properties:
+        enabled: { type: boolean }
+        window: { type: string, description: "Venster, zoals dagelijks 01:30-03:30" }
+        journal: { type: boolean }
+        journal_mb: { type: integer }
+        apt: { type: boolean }
+        logrotate: { type: boolean }
+        old_logs: { type: boolean }
+        old_logs_days: { type: integer }
+        coredumps: { type: boolean }
+        tmp: { type: boolean }
+        tmp_days: { type: integer }
+        docker_images: { type: boolean }
+        docker_image_days: { type: integer }
+        docker_build_cache: { type: boolean }
+        docker_logs_mb: { type: integer }
+        db_analyze: { type: boolean }
+        db_optimize: { type: boolean }
+        optimize_min_mb: { type: integer }
+        optimize_min_pct: { type: integer }
+        urgent: { type: boolean }
+        pause_seconds: { type: integer }
+    UpkeepResult:
+      type: object
+      required: [used_before, used_after, freed, items, db, tables]
+      properties:
+        skipped: { type: string }
+        used_before: { type: integer, format: int64 }
+        used_after: { type: integer, format: int64 }
+        freed: { type: integer, format: int64 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, status, bytes]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              status: { type: string, description: "ok, fail, skip of plan" }
+              note: { type: string }
+              bytes: { type: integer, format: int64 }
+        db:
+          type: array
+          items:
+            type: object
+            required: [engine, role, action, count, note]
+            properties:
+              engine: { type: string }
+              role: { type: string }
+              action: { type: string }
+              count: { type: integer }
+              note: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [engine, name, free, size]
+            properties:
+              engine: { type: string }
+              name: { type: string }
+              free: { type: integer, format: int64 }
+              size: { type: integer, format: int64 }
+        order: { type: integer }
+        why: { type: string }
+    UpkeepResultRow:
+      type: object
+      required: [id, job_id, node_id, hostname, mode, at, ok, freed, result]
+      properties:
+        id: { type: integer, format: int64 }
+        job_id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        hostname: { type: string }
+        mode: { type: string }
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        freed: { type: integer, format: int64 }
+        result: { $ref: "#/components/schemas/UpkeepResult" }
+    UpkeepScope:
+      type: object
+      required: [scope, kind, name, mode, effective, nodes]
+      properties:
+        scope: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        slug: { type: string }
+        environment: { type: string }
+        cluster_id: { type: string, format: uuid }
+        mode: { type: string }
+        own: { $ref: "#/components/schemas/UpkeepPolicy" }
+        effective: { $ref: "#/components/schemas/UpkeepPolicy" }
+        updated_by: { type: string }
+        updated_at: { type: string, format: date-time }
+        next_start: { type: string, format: date-time }
+        last_run:
+          type: object
+          required: [started_at]
+          properties:
+            started_at: { type: string, format: date-time }
+            job_id: { type: string, format: uuid }
+            note: { type: string }
+        running_job: { type: string, format: uuid }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [node_id, hostname, online, lifecycle, vip_holder, order, why]
+            properties:
+              node_id: { type: string, format: uuid }
+              hostname: { type: string }
+              online: { type: boolean }
+              lifecycle: { type: string }
+              vip_holder: { type: boolean }
+              db_engine: { type: string }
+              db_role: { type: string }
+              galera_expect: { type: integer }
+              order: { type: integer }
+              why: { type: string }
+              last: { $ref: "#/components/schemas/UpkeepResultRow" }
+              preview: { $ref: "#/components/schemas/UpkeepResultRow" }
+    UpkeepOverview:
+      type: object
+      required: [timezone, defaults, scopes]
+      properties:
+        timezone: { type: string }
+        defaults: { $ref: "#/components/schemas/UpkeepPolicy" }
+        scopes:
+          type: array
+          items: { $ref: "#/components/schemas/UpkeepScope" }
+    ResourceThresholds:
+      type: object
+      required: [disk_pct, disk_days, swap_pct, mem_pct, load_ratio]
+      properties:
+        disk_pct: { type: integer, description: Een schijf vanaf zoveel procent krijgt een voorstel }
+        disk_days: { type: integer, description: Of als ze volgens de trend binnen zoveel dagen vol is }
+        swap_pct: { type: integer, description: Gemiddeld swapgebruik over zeven dagen }
+        mem_pct: { type: integer, description: Geheugengebruik (p95 over zeven dagen) }
+        load_ratio: { type: number, description: Gemiddelde load15 gedeeld door het aantal kernen }
+    ResourceSettings:
+      type: object
+      description: Drempels per omgeving (lab, test, prod)
+      additionalProperties: { $ref: "#/components/schemas/ResourceThresholds" }
+    ResourceProposal:
+      type: object
+      required: [id, kind, level, node_id, node, environment, title]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: "disk, swap, memory, cpu, restarts, dependency of tip" }
+        level: { type: string }
+        node_id: { type: string, format: uuid }
+        node: { type: string }
+        environment: { type: string }
+        title: { type: string }
+        detail: { type: string }
+        href: { type: string }
+        fix:
+          type: object
+          required: [label, undo]
+          properties:
+            label: { type: string }
+            undo: { type: string, description: Hoe je het terugdraait }
+            host_node_id: { type: string, format: uuid }
+            pve: { type: object, additionalProperties: true, description: De actie op de Proxmox-host }
+            docker_node: { type: string, format: uuid }
+            container: { type: string }
+        no_fix: { type: string, description: Waarom er geen knop is }
+    HomeAppOverride:
+      type: object
+      properties:
+        hidden: { type: boolean }
+        name: { type: string, maxLength: 80 }
+        group: { type: string, maxLength: 40 }
+        icon: { type: string, maxLength: 120 }
+        url: { type: string, maxLength: 300, description: Begint met http:// of https:// }
+        sort: { type: integer }
+        fields:
+          type: array
+          items: { type: string }
+    HomeApp:
+      type: object
+      required: [key, slug, name, group, icon, found_by, status, status_label, gone, domains, ports, instances, problems, override, hidden, sort]
+      properties:
+        key: { type: string, description: "Vast: <catalogus-slug of naam>@<cluster-slug of node>" }
+        slug: { type: string }
+        name: { type: string }
+        group: { type: string }
+        icon: { type: string }
+        catalog: { type: string }
+        found_by: { type: string }
+        status: { type: string }
+        status_label: { type: string }
+        reason: { type: string }
+        reason_code: { type: string, description: "target_unknown, target_dead, npm_problem of leeg" }
+        gone: { type: boolean }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        cluster:
+          type: object
+          required: [id, slug, name]
+          properties:
+            id: { type: string, format: uuid }
+            slug: { type: string }
+            name: { type: string }
+        vip: { type: string }
+        active_node: { type: string }
+        url: { type: string }
+        internal_url: { type: string }
+        target: { type: string }
+        version: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        authentik: { type: string }
+        ports:
+          type: array
+          items: { type: integer }
+        instances:
+          type: array
+          items:
+            type: object
+            required: [node_id, node, online]
+            properties:
+              node_id: { type: string, format: uuid }
+              node: { type: string }
+              ip: { type: string }
+              online: { type: boolean }
+              port: { type: integer }
+              kind: { type: string }
+              http_status: { type: integer }
+              container: { type: string }
+              image: { type: string }
+              unit: { type: string }
+        problems:
+          type: array
+          items: { type: string }
+        stats: { type: string }
+        override: { $ref: "#/components/schemas/HomeAppOverride" }
+        hidden: { type: boolean }
+        sort: { type: integer }
+    HomeAppsAdmin:
+      type: object
+      required: [apps, doubts, values, fields, default_fields, groups, base_path, generated_at]
+      properties:
+        apps:
+          type: array
+          items: { $ref: "#/components/schemas/HomeApp" }
+        doubts:
+          type: array
+          items:
+            type: object
+            required: [key, name, port, kind]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              node: { type: string }
+              cluster: { type: string }
+              port: { type: integer }
+              kind: { type: string }
+              title: { type: string }
+              image: { type: string }
+              unit: { type: string }
+        values:
+          type: object
+          additionalProperties: true
+          description: Per app-slug de waarden van de tegelvelden
+        fields:
+          type: object
+          additionalProperties:
+            type: object
+            required: [label]
+            properties:
+              label: { type: string }
+              format: { type: string }
+        default_fields:
+          type: array
+          items: { type: string }
+        groups:
+          type: array
+          items: { type: string }
+        base_path: { type: string }
+        generated_at: { type: string, format: date-time }
+    TrueNASServer:
+      type: object
+      required: [node_id, hostname, pools, persistent, protocol, online]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        version: { type: string }
+        pools:
+          type: array
+          items:
+            type: object
+            required: [name, health]
+            properties:
+              name: { type: string }
+              health: { type: string }
+        persistent: { type: boolean }
+        protocol: { type: integer }
+        agent_version: { type: string }
+        online: { type: boolean }
+        heartbeat_at: { type: string, format: date-time }
+        why: { type: string, description: Waarom ClusterForge de TrueNAS niet kan beheren; leeg als het kan }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

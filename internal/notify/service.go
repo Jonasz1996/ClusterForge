@@ -117,6 +117,12 @@ type Daily struct {
 	// API (backlog 120): geremde sleutels van de voorbije 24 uur en routes
 	// met veel 5xx in het laatste uur, één regel per soort.
 	API []string
+	// Security (backlog 166): nieuwe open bevindingen van ernst kritiek of
+	// hoog van de voorbije 24 uur, één regel per bevinding, al opgemaakt.
+	Security []string
+	// Monitoring (backlog 178): syslog dat faalt en databases die niet in
+	// orde zijn, één regel per stuk, al opgemaakt.
+	Monitoring []string
 }
 
 // DailyOld is een regel van Wat moet ik doen met sinds wanneer ze er staat.
@@ -1337,6 +1343,18 @@ func dailyText(d Daily, link string, at time.Time) Message {
 		lines = append(lines, "API:")
 		for _, a := range d.API {
 			lines = append(lines, "- "+a)
+		}
+	}
+	if len(d.Monitoring) > 0 {
+		lines = append(lines, "Bewaking:")
+		for _, m := range d.Monitoring {
+			lines = append(lines, "- "+m)
+		}
+	}
+	if len(d.Security) > 0 {
+		lines = append(lines, "Nieuwe beveiligingsbevindingen:")
+		for _, f := range d.Security {
+			lines = append(lines, "- "+f)
 		}
 	}
 	if d.ChainHead != "" {

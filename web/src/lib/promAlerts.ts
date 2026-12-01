@@ -1,0 +1,264 @@
+// Backlog 194: de voorbeeldalarmen voor Prometheus als regelbestand. De
+// API-gids toont ze en laat ze kopiëren of downloaden als
+// clusterforge-alerts.yml; zet dat bestand bij rule_files in
+// prometheus.yml. Een Go-test (prom_alerts_test.go) kijkt na dat elke
+// metriek hier ook echt op /metrics staat.
+
+export type PromAlert = {
+  alert: string;
+  expr: string;
+  for?: string;
+  severity: "critical" | "warning";
+  summary: string;
+};
+
+export const promAlerts: PromAlert[] = [
+  {
+    alert: "ClusterForgeWeg",
+    expr: 'up{job="clusterforge"} == 0',
+    for: "5m",
+    severity: "critical",
+    summary: "Prometheus kan ClusterForge niet lezen.",
+  },
+  {
+    alert: "ClusterForgeClusterDown",
+    expr: "clusterforge_cluster_down == 1",
+    for: "5m",
+    severity: "critical",
+    summary: "Cluster {{ $labels.cluster }} is plat.",
+  },
+  {
+    alert: "ClusterForgeMeldingenFalen",
+    expr: "clusterforge_notify_channel_failures >= 3",
+    severity: "warning",
+    summary: "Meldingskanaal {{ $labels.channel }} levert niets meer af.",
+  },
+  {
+    alert: "ClusterForgeRouteFouten",
+    expr: 'sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1',
+    for: "15m",
+    severity: "warning",
+    summary: "Route {{ $labels.route }} geeft vaak een serverfout.",
+  },
+  {
+    alert: "ClusterForgeKritiekIncident",
+    expr: 'clusterforge_incidents_open{severity="critical"} > 0',
+    severity: "critical",
+    summary: "Er staat een kritiek incident open.",
+  },
+  {
+    alert: "ClusterForgeTakenMislukt",
+    expr: 'clusterforge_jobs_finished_24h{status="failed"} > 0',
+    severity: "warning",
+    summary: "Er zijn taken mislukt het voorbije etmaal.",
+  },
+  {
+    alert: "ClusterForgeSleutelVerloopt",
+    expr: "clusterforge_api_token_expiry_seconds < 7 * 86400",
+    severity: "warning",
+    summary: "API-sleutel {{ $labels.token }} verloopt binnen een week.",
+  },
+  {
+    alert: "ClusterForgeSchijfBijnaVol",
+    expr: 'clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14',
+    severity: "warning",
+    summary:
+      "{{ $labels.name }} op {{ $labels.location }} is binnen twee weken vol.",
+  },
+  {
+    alert: "ClusterForgeSchijfDefect",
+    expr: "clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9",
+    severity: "critical",
+    summary:
+      "Schijf {{ $labels.device }} op {{ $labels.node }} faalt of is versleten.",
+  },
+  {
+    alert: "ClusterForgeBackupTeOud",
+    expr: 'clusterforge_backup_guests{freshness=~"stale|missing"} > 0',
+    for: "1h",
+    severity: "warning",
+    summary: "Er zijn VM's zonder verse back-up.",
+  },
+  {
+    alert: "ClusterForgeBackupcontroleOud",
+    expr: "time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400",
+    severity: "warning",
+    summary: "Al vijf weken geen back-upcontrole voor {{ $labels.cluster }}.",
+  },
+  {
+    alert: "ClusterForgeMislukteLogins",
+    expr: 'clusterforge_logins_24h{outcome="failed"} > 20',
+    severity: "warning",
+    summary: "Veel mislukte logins het voorbije etmaal.",
+  },
+  {
+    alert: "ClusterForgeLoginGolf",
+    expr: "clusterforge_login_blocked_24h > 5",
+    severity: "warning",
+    summary: "Logins worden vaak geblokkeerd.",
+  },
+  {
+    alert: "ClusterForgeAgentVast",
+    expr: 'clusterforge_agents{state=~"failed|manual"} > 0',
+    severity: "warning",
+    summary: "Een agent-update is mislukt of vraagt handwerk.",
+  },
+  {
+    alert: "ClusterForgeAgentStil",
+    expr: "time() - clusterforge_agent_last_seen_timestamp_seconds > 900",
+    severity: "warning",
+    summary: "De agent op {{ $labels.node }} laat al een kwartier niets horen.",
+  },
+  {
+    alert: "ClusterForgeKritiekeBevinding",
+    expr: 'clusterforge_security_findings_open{severity="kritiek"} > 0',
+    severity: "critical",
+    summary: "Er staat een kritieke beveiligingsbevinding open.",
+  },
+  {
+    alert: "ClusterForgeBeveiligingsupdates",
+    expr: 'clusterforge_updates_pending{kind="security"} > 0',
+    for: "3d",
+    severity: "warning",
+    summary: "Beveiligingsupdates wachten al drie dagen.",
+  },
+  {
+    alert: "ClusterForgeHAProxyBackendPlat",
+    expr: "clusterforge_haproxy_backend_down == 1",
+    severity: "critical",
+    summary: "HAProxy-backend {{ $labels.backend }} is plat.",
+  },
+  {
+    alert: "ClusterForgeDatabasePlat",
+    expr: 'clusterforge_database_health{health="down"} == 1',
+    severity: "critical",
+    summary: "Database {{ $labels.database }} is plat.",
+  },
+  {
+    alert: "ClusterForgeVIPWisselt",
+    expr: "clusterforge_vip_owner_changes_24h > 2",
+    severity: "warning",
+    summary: "VIP {{ $labels.address }} wisselt vaak van eigenaar.",
+  },
+  {
+    alert: "ClusterForgeSyslog",
+    expr: "clusterforge_syslog_forward_ok == 0",
+    for: "15m",
+    severity: "warning",
+    summary: "Het logboek raakt niet bij de syslog-server.",
+  },
+  {
+    alert: "ClusterForgeLogboekketen",
+    expr: "clusterforge_audit_chain_ok == 0",
+    severity: "critical",
+    summary: "De hashketen over het logboek klopt niet.",
+  },
+  {
+    alert: "ClusterForgeZabbixRamp",
+    expr: 'clusterforge_zabbix_problems{severity="disaster"} > 0',
+    severity: "critical",
+    summary: "Zabbix meldt een ramp.",
+  },
+  {
+    alert: "ClusterForgeZabbixNietGelezen",
+    expr: "time() - clusterforge_zabbix_updated_timestamp_seconds > 600",
+    severity: "warning",
+    summary: "ClusterForge kan Zabbix al tien minuten niet lezen.",
+  },
+  {
+    alert: "ClusterForgeDrift",
+    expr: "clusterforge_drift_findings > 0",
+    for: "1d",
+    severity: "warning",
+    summary: "{{ $labels.node }} wijkt al een dag af van de gewenste staat.",
+  },
+  {
+    alert: "ClusterForgeFailovertestMislukt",
+    expr: "clusterforge_failover_test_ok == 0",
+    severity: "warning",
+    summary: "De laatste failovertest van {{ $labels.cluster }} slaagde niet.",
+  },
+  {
+    alert: "ClusterForgeNietTeruggezet",
+    expr: "clusterforge_failover_test_unrestored > 0",
+    severity: "critical",
+    summary: "Een failovertest zette niet alles terug.",
+  },
+  {
+    alert: "ClusterForgePublicatieProbleem",
+    expr: "clusterforge_publish_host_problem > 0",
+    for: "30m",
+    severity: "warning",
+    summary: "Proxy host {{ $labels.domain }} heeft een probleem.",
+  },
+  {
+    alert: "ClusterForgeBouncerPlat",
+    expr: 'clusterforge_crowdsec_bouncers{state="down"} > 0',
+    for: "15m",
+    severity: "warning",
+    summary: "Een CrowdSec-bouncer houdt geen bans meer tegen.",
+  },
+  {
+    alert: "ClusterForgeKubeNodeNietKlaar",
+    expr: "clusterforge_kube_nodes_not_ready > 0",
+    for: "10m",
+    severity: "warning",
+    summary: "{{ $labels.cluster }} heeft een node die niet Ready is.",
+  },
+  {
+    alert: "ClusterForgeKubePodsProbleem",
+    expr: 'clusterforge_kube_pods{state="problem"} > 0',
+    for: "15m",
+    severity: "warning",
+    summary: "{{ $labels.cluster }} heeft pods die blijven herstarten.",
+  },
+  {
+    alert: "ClusterForgeCARPGeenMaster",
+    expr: "clusterforge_opnsense_carp_master_ok == 0",
+    for: "2m",
+    severity: "critical",
+    summary:
+      "Firewall {{ $labels.firewall }} heeft geen eenduidige CARP-master.",
+  },
+  {
+    alert: "ClusterForgeCARPOnderhoud",
+    expr: "clusterforge_opnsense_carp_maintenance == 1",
+    for: "1h",
+    severity: "warning",
+    summary: "{{ $labels.node }} staat al een uur in CARP-onderhoudsmodus.",
+  },
+];
+
+function yamlString(s: string): string {
+  return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+
+// promAlertsYAML geeft het regelbestand voor Prometheus.
+export function promAlertsYAML(rules: PromAlert[] = promAlerts): string {
+  const lines = ["groups:", "  - name: clusterforge", "    rules:"];
+  for (const r of rules) {
+    lines.push(`      - alert: ${r.alert}`);
+    lines.push(
+      `        expr: ${r.expr.includes(": ") || r.expr.startsWith("{") ? yamlString(r.expr) : r.expr}`,
+    );
+    if (r.for) lines.push(`        for: ${r.for}`);
+    lines.push("        labels:", `          severity: ${r.severity}`);
+    lines.push(
+      "        annotations:",
+      `          summary: ${yamlString(r.summary)}`,
+    );
+  }
+  return lines.join("\n") + "\n";
+}
+
+// downloadPromAlerts bewaart het regelbestand als clusterforge-alerts.yml.
+export function downloadPromAlerts() {
+  const url = URL.createObjectURL(
+    new Blob([promAlertsYAML()], { type: "application/yaml" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "clusterforge-alerts.yml";
+  a.click();
+  URL.revokeObjectURL(url);
+}

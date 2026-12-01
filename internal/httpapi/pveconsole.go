@@ -8,7 +8,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/coder/websocket"
-	"github.com/go-chi/chi/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
@@ -54,16 +53,16 @@ type consoleMessage struct {
 	Rows int    `json:"rows"`
 }
 
-// pveConsoleSocket verbindt de websocket met de sessie. Alleen de
+// AttachPveConsole verbindt de websocket met de sessie. Alleen de
 // beheerder die hem opende, en alleen één keer. websocket.Accept weigert
 // een andere Origin dan deze host, zodat een vreemde site de cookie niet
 // kan gebruiken.
-func (s *Server) pveConsoleSocket(w http.ResponseWriter, r *http.Request) {
+func (s *Server) AttachPveConsole(w http.ResponseWriter, r *http.Request, session string) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	c, err := s.pvehosts.AttachConsole(chi.URLParam(r, "session"), p.User.ID)
+	c, err := s.pvehosts.AttachConsole(session, p.User.ID)
 	if err != nil {
 		s.pveHostError(w, r, err)
 		return

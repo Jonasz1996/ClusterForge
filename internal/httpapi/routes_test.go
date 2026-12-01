@@ -194,3 +194,23 @@ func TestWebCallsHaveRoute(t *testing.T) {
 		t.Errorf("paden uit de webinterface zonder route:\n%s", strings.Join(missing, "\n"))
 	}
 }
+
+// Backlog 155: de routes van /replacements via de OpenAPI.
+func TestReplacementRoutes(t *testing.T) {
+	_, c := adminClient(t)
+	var out struct {
+		Items []any `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/replacements", nil, &out); s != 200 || out.Items == nil {
+		t.Fatalf("lijst: %d %+v", s, out)
+	}
+	if s := c.do("GET", "/api/v1/replacements?cluster=geen-uuid", nil, nil); s != 400 {
+		t.Fatalf("ongeldig cluster: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/replacements/00000000-0000-0000-0000-000000000001", map[string]any{"keep_days": 7}, nil); s != 404 {
+		t.Fatalf("onbekend: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/replacements/geen-uuid/cleanup", map[string]any{"confirm": "x"}, nil); s != 400 {
+		t.Fatalf("ongeldig id: %d", s)
+	}
+}

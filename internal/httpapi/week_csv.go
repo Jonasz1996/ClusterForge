@@ -45,6 +45,7 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 	}
 	row("updates", "klaar om te installeren", r.Updates.PendingTotal, "", strconv.Itoa(r.Updates.PendingNodes)+" nodes")
 	row("updates", "beveiligingsupdates", r.Updates.PendingSecurity, "", "")
+	row("updates", "update-snapshots", r.Updates.Snapshots, "", strconv.Itoa(r.Updates.SnapshotsOld)+" ouder dan twee weken")
 	row("back-ups", "gemaakt", r.Backups.Made, "", "")
 	row("back-ups", "grootte", r.Backups.MadeBytes, "B", "")
 	row("back-ups", "controle goed", r.Backups.VerifyPass, "", "")
@@ -83,6 +84,34 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 			note += fmt.Sprintf(", %d vanaf een nieuw adres (%s)", l.NewIPs, strings.Join(l.IPs, " "))
 		}
 		row("logins", l.Username, l.Logins, "logins", note)
+	}
+	for _, v := range r.Backups.Clusters {
+		note := v.At.In(loc).Format("2006-01-02")
+		if v.Old {
+			note += ", ouder dan vijf weken"
+		}
+		row("back-upcontrole", v.Name, v.Result, "", note)
+	}
+	for _, v := range r.FailoverTests {
+		note := v.At.In(loc).Format("2006-01-02")
+		if v.Old {
+			note += ", ouder dan vijf weken"
+		}
+		row("failovertest", v.Name, v.Result, "", note)
+	}
+	for _, k := range zabbixSeverityKeys {
+		if n := r.Zabbix.Started[k]; n > 0 {
+			row("zabbix", "begonnen "+k, n, "problemen", "")
+		}
+	}
+	if r.Zabbix.Resolved > 0 {
+		row("zabbix", "opgelost", r.Zabbix.Resolved, "problemen", "")
+	}
+	if b := r.LoginBlocks; b.Total > 0 {
+		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
+		for _, k := range b.Top {
+			row("loginblokkades", k.Kind+" "+k.Key, k.Count, "keer", "")
+		}
 	}
 	if c := r.Compare; c != nil {
 		row("week ervoor", "gemiddelde uptime", c.Previous.UptimeAvg, "%", "-1 = geen clusters")

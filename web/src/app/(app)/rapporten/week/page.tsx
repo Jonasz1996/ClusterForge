@@ -46,6 +46,14 @@ type Disk = {
   detail?: string;
   href?: string;
 };
+type LastTest = {
+  cluster_id: string;
+  name: string;
+  result: "pass" | "warning" | "fail" | "error";
+  at: string;
+  old: boolean;
+};
+
 type WeekReport = {
   from: string;
   to: string;
@@ -59,6 +67,9 @@ type WeekReport = {
     pending_total: number;
     pending_security: number;
     reboot: string[];
+    // Backlog 154: update-snapshots die nog bestaan.
+    snapshots?: number;
+    snapshots_old?: number;
   };
   backups: {
     made: number;
@@ -68,6 +79,8 @@ type WeekReport = {
     verify_failed: number;
     fresh: number;
     problems: Line[];
+    // Backlog 180: per cluster de laatste back-upcontrole.
+    clusters?: LastTest[];
   };
   disks: Disk[];
   // Backlog 33: wat vol loopt en de beveiliging van de week.
@@ -102,6 +115,21 @@ type WeekReport = {
     new_ips: number;
     ips: string[];
   }[];
+  // Backlog 188: per cluster de laatste failovertest.
+  failover_tests?: LastTest[];
+  // Backlog 187: Zabbix-problemen van de week.
+  zabbix?: {
+    started: Record<string, number>;
+    resolved: number;
+    longest: Line[];
+  };
+  // Backlog 179: blokkades van inloggen in de week.
+  login_blocks?: {
+    total: number;
+    by_user: number;
+    by_ip: number;
+    top: { kind: "user" | "ip"; key: string; count: number }[];
+  };
   security?: {
     new: number;
     critical: number;
@@ -270,6 +298,23 @@ function Report({ r }: { r: WeekReport }) {
       <section className="print:break-before-page">
         <PrintHead r={r} part={6} />
         <SecurityCard r={r} />
+        {(r.failover_tests ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Failovertests">
+              <LastTestsTable
+                items={r.failover_tests ?? []}
+                what="Laatste test"
+              />
+            </Card>
+          </div>
+        )}
+        {r.zabbix &&
+          (Object.values(r.zabbix.started).some((n) => n > 0) ||
+            r.zabbix.resolved > 0) && (
+            <div className="mt-6">
+              <ZabbixWeekCard z={r.zabbix} />
+            </div>
+          )}
         <div className="mt-6">
           <AttentionWeekCard r={r} />
         </div>
@@ -281,6 +326,11 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.login_blocks?.total ?? 0) > 0 && r.login_blocks && (
+          <div className="mt-6">
+            <LoginBlocksWeekCard b={r.login_blocks} />
           </div>
         )}
       </section>
@@ -422,6 +472,25 @@ function UpdatesCard({ r }: { r: WeekReport }) {
       {u.reboot.length > 0 && (
         <p className="mt-3 text-sm">Herstart nodig: {u.reboot.join(", ")}.</p>
       )}
+      {(u.snapshots ?? 0) > 0 && (
+        <p className="mt-3 text-sm">
+          {u.snapshots === 1
+            ? "1 update-snapshot staat er nog"
+            : `${u.snapshots} update-snapshots staan er nog`}
+          {(u.snapshots_old ?? 0) > 0 && (
+            <span className="text-amber-700 dark:text-amber-300">
+              , {u.snapshots_old} ouder dan twee weken
+            </span>
+          )}
+          .{" "}
+          <Link
+            href="/updates/snapshots"
+            className={`${linkClass} print:hidden`}
+          >
+            Opruimen
+          </Link>
+        </p>
+      )}
       <Lines items={u.failed} />
       <p className="mt-3 text-xs print:hidden">
         <Link href="/updates" className={linkClass}>
@@ -448,6 +517,9 @@ function BackupsCard({ r }: { r: WeekReport }) {
         <Stat label="VM's met verse back-up" value={b.fresh} />
       </div>
       <Lines items={b.problems} />
+      {(b.clusters ?? []).length > 0 && (
+        <LastTestsTable items={b.clusters ?? []} what="Laatste controle" />
+      )}
       <p className="mt-3 text-xs print:hidden">
         <Link href="/back-ups" className={linkClass}>
           Naar Back-ups
@@ -456,6 +528,13 @@ function BackupsCard({ r }: { r: WeekReport }) {
     </Card>
   );
 }
+
+const verifyWords = {
+  pass: "geslaagd",
+  warning: "waarschuwing",
+  fail: "mislukt",
+  error: "fout",
+} as const;
 
 const diskKinds: Record<Disk["kind"], string> = {
   node: "Node",
@@ -865,5 +944,131 @@ function CompareCard({
         </table>
       </div>
     </Card>
+  );
+}
+
+// LoginBlocksWeekCard: blokkades van inloggen in de week (backlog 179).
+function LoginBlocksWeekCard({
+  b,
+}: {
+  b: NonNullable<WeekReport["login_blocks"]>;
+}) {
+  return (
+    <Card title="Loginblokkades">
+      <p className="text-sm">
+        {b.total} {b.total === 1 ? "blokkade" : "blokkades"}: {b.by_user} op
+        gebruikersnaam, {b.by_ip} op adres.
+      </p>
+      <table className="mt-2 w-full text-left text-sm">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th className="py-1 pr-3 font-medium">Geblokkeerd</th>
+            <th className="py-1 text-right font-medium">Keer</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {b.top.map((k) => (
+            <tr key={k.kind + k.key}>
+              <td className="py-1 pr-3">
+                {k.kind === "ip" ? "adres " : "gebruiker "}
+                <span className="font-mono text-xs">{k.key}</span>
+              </td>
+              <td className="py-1 text-right tabular-nums">{k.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-500">
+        Een blokkade volgt op te veel mislukte pogingen. Veel blokkades van
+        verschillende adressen wijzen op een aanval; Instellingen toont de
+        lopende.
+      </p>
+    </Card>
+  );
+}
+
+const zabbixSeverities: [string, string][] = [
+  ["disaster", "Ramp"],
+  ["high", "Hoog"],
+  ["average", "Gemiddeld"],
+  ["warning", "Waarschuwing"],
+  ["info", "Info"],
+  ["not_classified", "Niet ingedeeld"],
+];
+
+// ZabbixWeekCard: Zabbix-problemen op nodes van ClusterForge die in de week
+// begonnen, per ernst, en de langste opgeloste (backlog 187).
+function ZabbixWeekCard({ z }: { z: NonNullable<WeekReport["zabbix"]> }) {
+  return (
+    <Card title="Zabbix">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {zabbixSeverities
+          .filter(([k]) => (z.started[k] ?? 0) > 0)
+          .map(([k, label]) => (
+            <Stat
+              key={k}
+              label={label}
+              value={z.started[k]}
+              tone={k === "disaster" || k === "high" ? "red" : undefined}
+            />
+          ))}
+        <Stat label="Opgelost" value={z.resolved} />
+      </div>
+      {z.longest.length > 0 && (
+        <>
+          <h3 className="mt-4 text-xs font-medium text-slate-500">
+            Duurde het langst
+          </h3>
+          <Lines items={z.longest} />
+        </>
+      )}
+      <p className="mt-3 text-xs text-slate-500">
+        Alleen problemen op nodes van ClusterForge, uit het logboek; elk
+        probleem telt één keer, ook op meer nodes.
+      </p>
+    </Card>
+  );
+}
+
+// LastTestsTable: per cluster de laatste back-upcontrole of failovertest
+// (backlog 180 en 188); ouder dan vijf weken in oranje.
+function LastTestsTable({ items, what }: { items: LastTest[]; what: string }) {
+  return (
+    <table className="mt-3 w-full text-left text-sm">
+      <thead className="text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Cluster</th>
+          <th className="py-1 pr-3 font-medium">{what}</th>
+          <th className="py-1 font-medium">Uitslag</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        {items.map((c) => (
+          <tr key={c.cluster_id}>
+            <td className="py-1 pr-3">{c.name}</td>
+            <td
+              className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
+              title={c.old ? "Ouder dan vijf weken" : undefined}
+            >
+              {new Date(c.at).toLocaleDateString("nl-BE")}
+              {c.old && " (oud)"}
+            </td>
+            <td className="py-1">
+              <Badge
+                tone={
+                  c.result === "pass"
+                    ? "green"
+                    : c.result === "warning"
+                      ? "amber"
+                      : "red"
+                }
+              >
+                {verifyWords[c.result]}
+              </Badge>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

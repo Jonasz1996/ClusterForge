@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/components/Toast";
-import { Card, PageHeader } from "@/components/ui";
+import { Button, Card, PageHeader } from "@/components/ui";
+import { copyText } from "@/lib/clipboard";
+import { downloadPromAlerts, promAlertsYAML } from "@/lib/promAlerts";
 
 // Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
 // gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
@@ -679,6 +681,195 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_security_findings_open{"{severity}"}
+              </code>
+              : open beveiligingsbevindingen per ernst (kritiek, hoog, middel,
+              laag, info); aanvaarde tellen niet.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_updates_pending{"{node,cluster,kind}"}
+              </code>
+              : openstaande pakketupdates per node; kind=security alleen de
+              beveiligingsupdates.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_node_reboot_required{"{node,cluster}"}
+              </code>
+              : 1 als de node na een update herstart moet worden.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_haproxy_server_problem
+                {"{node,backend,server,status,check}"}
+              </code>
+              : 1 per HAProxy-server die niet UP is; daarnaast
+              clusterforge_haproxy_backend_down per backend zonder enige server
+              UP en clusterforge_haproxy_nodes.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agent_last_seen_timestamp_seconds{"{node,cluster}"}
+              </code>
+              : wanneer de agent zich laatst meldde; time() min deze waarde is
+              hoe lang hij stil is.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_database_health{"{database,engine,health}"}
+              </code>
+              : 1 voor de toestand van elke database zoals Databases ze toont
+              (ok, warning, down, unknown); daarnaast
+              clusterforge_database_server_ok en
+              clusterforge_database_server_connections per server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_vip_owner_changes_24h{"{address,cluster}"}
+              </code>
+              : keren dat een VIP de voorbije 24 uur van eigenaar wisselde; een
+              VIP zonder wissel staat er niet in.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_syslog_forward_ok
+              </code>
+              : 1 als het doorsturen naar syslog lukt; alleen als het aanstaat
+              (clusterforge_syslog_forward_enabled), met _behind, _sent_total en
+              _failing_since_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_login_blocks{"{by}"}
+              </code>
+              : lopende blokkades van inloggen per gebruikersnaam (user) of IP
+              (ip); clusterforge_login_blocked_24h telt de nieuwe van de
+              voorbije 24 uur.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_verify_ok{"{cluster,result}"}
+              </code>
+              : 1 als de laatste back-upcontrole van het cluster slaagde;
+              clusterforge_backup_verify_last_timestamp_seconds zegt wanneer ze
+              afliep.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_zabbix_problems{"{severity}"}
+              </code>
+              : open Zabbix-problemen per ernst zoals Monitoring ze toont;
+              daarnaast clusterforge_zabbix_level, _problems_unacked, _hosts
+              {"{state}"} en _updated_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_drift_findings{"{node,cluster}"}
+              </code>
+              : afwijkingen van de gewenste staat per node (0 = in orde);
+              clusterforge_drift_check_failed als de controle niet lukt, en
+              _since_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_failover_test_ok{"{cluster,result}"}
+              </code>
+              : 1 als de laatste failovertest van het cluster slaagde;
+              _last_timestamp_seconds en _unrestored (tests die het cluster niet
+              terugzetten).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_publish_read_ok{"{system}"}
+              </code>
+              : 1 als ClusterForge NPM of Authentik de laatste keer kon lezen;
+              clusterforge_publish_read_timestamp_seconds zegt wanneer.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_publish_hosts{"{state}"}
+              </code>
+              : proxy hosts per toestand (ok, warn, crit);
+              clusterforge_publish_host_problem{"{domain,level}"} is 1 per host
+              met een probleem.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_crowdsec_nodes{"{state}"}
+              </code>
+              : nodes met CrowdSec door ClusterForge beheerd (managed) en waarop
+              het draait (running); daarnaast clusterforge_crowdsec_bouncers
+              {"{state}"} (up, down), _active_bans, _alerts_24h en
+              _node_warnings{"{node}"}.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_api_ok{"{cluster,env}"}
+              </code>
+              : 1 als de Kubernetes-API bij de laatste samenvatting antwoordde.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_nodes, clusterforge_kube_nodes_not_ready
+              </code>
+              : nodes in het cluster en hoeveel daarvan niet Ready zijn.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_pods{"{state}"}
+              </code>
+              : pods die draaien (running), wachten (pending) of aandacht vragen
+              (problem: blijven herstarten, image niet te halen).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_workloads_not_ready
+              </code>
+              : workloads die niet doen wat ze moeten.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_synced_timestamp_seconds
+              </code>
+              : wanneer het cluster laatst samengevat werd.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_problems{"{firewall,level}"}
+              </code>
+              : problemen die ClusterForge op het firewallcluster ziet, per
+              niveau (crit of warn).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_carp_master_ok{"{firewall}"}
+              </code>
+              : 1 als precies één node MASTER is voor elke CARP-VIP; alleen voor
+              HA-paren.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_node_master{"{firewall,node}"}
+              </code>
+              : 1 als deze firewall MASTER is voor al zijn CARP-VIP&apos;s.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_carp_demotion,
+                clusterforge_opnsense_carp_maintenance
+              </code>
+              : CARP-demotion (hoger dan 0: de node zet zichzelf terug) en
+              onderhoudsmodus per node.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_node_online
+              </code>
+              : 1 als de agent op de firewall recent iets liet horen.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -730,37 +921,33 @@ export default function ApiGuidePage() {
             </li>
           </ul>
           <div>
-            <h3 className="mb-1 font-medium">Voorbeelden van alarmen</h3>
-            <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">{`- alert: ClusterForgeClusterDown
-  expr: clusterforge_cluster_down == 1
-  for: 5m
-- alert: ClusterForgeMeldingenFalen
-  expr: clusterforge_notify_channel_failures >= 3
-- alert: ClusterForgeRouteFouten
-  expr: sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1
-  for: 15m
-- alert: ClusterForgeKritiekIncident
-  expr: clusterforge_incidents_open{severity="critical"} > 0
-- alert: ClusterForgeTakenMislukt
-  expr: clusterforge_jobs_finished_24h{status="failed"} > 0
-- alert: ClusterForgeSleutelVerloopt
-  expr: clusterforge_api_token_expiry_seconds < 7 * 86400
-- alert: ClusterForgeSchijfBijnaVol
-  expr: clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14
-- alert: ClusterForgeSchijfDefect
-  expr: clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9
-- alert: ClusterForgeBackupTeOud
-  expr: clusterforge_backup_guests{freshness=~"stale|missing"} > 0
-  for: 1h
-- alert: ClusterForgeMislukteLogins
-  expr: clusterforge_logins_24h{outcome="failed"} > 20
-- alert: ClusterForgeAgentVast
-  expr: clusterforge_agents{state=~"failed|manual"} > 0
-- alert: ClusterForgeLogboekketen
-  expr: clusterforge_audit_chain_ok == 0
-- alert: ClusterForgeWeg
-  expr: up{job="clusterforge"} == 0
-  for: 5m`}</pre>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-medium">Voorbeelden van alarmen</h3>
+              <div className="flex gap-2 print:hidden">
+                <Button
+                  variant="secondary"
+                  className="px-2 py-1 text-xs"
+                  onClick={() => void copyText(promAlertsYAML())}
+                >
+                  Kopiëren
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="px-2 py-1 text-xs"
+                  onClick={downloadPromAlerts}
+                >
+                  Downloaden als clusterforge-alerts.yml
+                </Button>
+              </div>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">
+              Een regelbestand voor Prometheus: zet het naast prometheus.yml en
+              voeg het toe onder <code className="font-mono">rule_files</code>.
+              Pas de drempels gerust aan.
+            </p>
+            <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">
+              {promAlertsYAML()}
+            </pre>
           </div>
         </div>
       </Card>

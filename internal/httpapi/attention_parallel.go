@@ -53,6 +53,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		// Backlog 104: een token dat vaak geremd wordt.
 		{"limitedToken", s.limitedTokenAttention},
 		{"manyIPs", s.manyIPsAttention},
+		// Backlog 193: clusters zonder recente back-upcontrole.
+		{"verifyStale", s.verifyStaleAttention},
 	}}
 	p.results = make([][]gen.AttentionItem, len(p.jobs))
 	p.took = make([]time.Duration, len(p.jobs))

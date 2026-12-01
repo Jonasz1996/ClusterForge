@@ -4,17 +4,16 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/aiverslag"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
-// AI-verslag via de agent (fase 38), buiten de OpenAPI. De antwoorden zijn
-// de structs van internal/aiverslag; de webinterface typt ze in
-// web/src/lib/aiverslag.ts.
+// AI-verslag via de agent (fase 38). De antwoorden zijn de structs van
+// internal/aiverslag; ze staan als Aiv* in openapi.yaml.
 
 func (s *Server) aivError(w http.ResponseWriter, err error) {
 	var ve aiverslag.ValidationError
@@ -29,16 +28,7 @@ func (s *Server) aivError(w http.ResponseWriter, err error) {
 	}
 }
 
-func aivNode(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
-	id, err := uuid.Parse(chi.URLParam(r, "node"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "bad_request", "ongeldig node-id")
-		return uuid.Nil, false
-	}
-	return id, true
-}
-
-func (s *Server) listAIV(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListAiverslag(w http.ResponseWriter, r *http.Request) {
 	list, err := s.aiverslag.Instances(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -47,8 +37,8 @@ func (s *Server) listAIV(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "protocol": protocol.AIVSince})
 }
 
-// aivSummary geeft de laatste achtergrondronde (SOC-pagina, M3).
-func (s *Server) aivSummary(w http.ResponseWriter, r *http.Request) {
+// GetAiverslagSummary geeft de laatste achtergrondronde (SOC-pagina, M3).
+func (s *Server) GetAiverslagSummary(w http.ResponseWriter, r *http.Request) {
 	sums := s.aiverslag.Cached()
 	if sums == nil {
 		sums = []aiverslag.Summary{}
@@ -56,11 +46,7 @@ func (s *Server) aivSummary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": sums})
 }
 
-func (s *Server) aivOverview(w http.ResponseWriter, r *http.Request) {
-	id, ok := aivNode(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) GetAiverslagOverview(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	o, err := s.aiverslag.Overview(r.Context(), id)
 	if err != nil {
 		s.aivError(w, err)
@@ -69,12 +55,8 @@ func (s *Server) aivOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, o)
 }
 
-// aivGet leest een pad: ?path=/api/…&andere=parameters.
-func (s *Server) aivGet(w http.ResponseWriter, r *http.Request) {
-	id, ok := aivNode(w, r)
-	if !ok {
-		return
-	}
+// GetAiverslagApi leest een pad: ?path=/api/…&andere=parameters.
+func (s *Server) GetAiverslagApi(w http.ResponseWriter, r *http.Request, id uuid.UUID, p gen.GetAiverslagApiParams) {
 	q := r.URL.Query()
 	params := map[string]string{}
 	for k, v := range q {
@@ -82,7 +64,7 @@ func (s *Server) aivGet(w http.ResponseWriter, r *http.Request) {
 			params[k] = v[0]
 		}
 	}
-	data, err := s.aiverslag.Get(r.Context(), id, q.Get("path"), params)
+	data, err := s.aiverslag.Get(r.Context(), id, p.Path, params)
 	if err != nil {
 		s.aivError(w, err)
 		return
@@ -90,12 +72,8 @@ func (s *Server) aivGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"data": data})
 }
 
-func (s *Server) aivCall(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CallAiverslag(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	id, ok := aivNode(w, r)
 	if !ok {
 		return
 	}
@@ -129,13 +107,9 @@ func (s *Server) aivCall(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }
 
-// aivInstall installeert of werkt de koppeling ext56 in AI-verslag bij (M4).
-func (s *Server) aivInstall(w http.ResponseWriter, r *http.Request) {
+// InstallAiverslagExt installeert of werkt de koppeling ext56 in AI-verslag bij (M4).
+func (s *Server) InstallAiverslagExt(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
-	if !ok {
-		return
-	}
-	id, ok := aivNode(w, r)
 	if !ok {
 		return
 	}

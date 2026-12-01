@@ -48,6 +48,11 @@ func TestPromMetrics(t *testing.T) {
 	if _, err := e.pool.Exec(context.Background(), `UPDATE nodes SET status = 'down' WHERE hostname = 'prom2'`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 152: wanneer de agent zich laatst meldde.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO agents (id, node_id, nkey_public, protocol_version, last_seen_at)
+		SELECT gen_random_uuid(), id, 'Uprom2', 29, to_timestamp(1790000000) FROM nodes WHERE hostname = 'prom2'`); err != nil {
+		t.Fatal(err)
+	}
 	get := func(auth string) (int, string, string) {
 		req, _ := http.NewRequest("GET", c.base+"/api/v1/metrics", nil)
 		if auth != "" {
@@ -74,6 +79,7 @@ func TestPromMetrics(t *testing.T) {
 		"# TYPE clusterforge_nodes gauge",
 		`clusterforge_nodes{lifecycle="active",status="unknown"} 1`,
 		`clusterforge_node_up{cluster="",lifecycle="active",node="prom2",status="down"} 0`,
+		`clusterforge_agent_last_seen_timestamp_seconds{cluster="",node="prom2"} 1.79e+09`,
 		`clusterforge_attention_items{tone="red"} `,
 		"clusterforge_build_info{version=",
 		`clusterforge_cluster_status{cluster="web",env="prod",status="down"} 1`,

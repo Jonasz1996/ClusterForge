@@ -166,3 +166,83 @@ func TestWeekReportCSVCells(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 180: per cluster de laatste back-upcontrole, ook van voor de week.
+func TestWeekVerifyClusters(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var a, b string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('a', 'Alfa', 'generic', 'prod') RETURNING id`).Scan(&a); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('b', 'Beta', 'generic', 'lab') RETURNING id`).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
+		('backup.verify', $1, '{}', 'fail', now() - interval '60 days', now() - interval '60 days'),
+		('backup.verify', $2, '{}', 'fail', now() - interval '9 days', now() - interval '9 days'),
+		('backup.verify', $2, '{}', 'pass', now() - interval '2 days', now() - interval '2 days'),
+		('dr.rehearsal', $2, '{}', 'fail', now() - interval '1 days', now() - interval '1 days')`, a, b); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	if err := e.api.weekVerifyClusters(ctx, time.Now(), &out); err != nil {
+		t.Fatal(err)
+	}
+	c := out.Backups.Clusters
+	if len(c) != 2 || c[0].Name != "Alfa" || !c[0].Old || c[0].Result != "fail" || c[1].Name != "Beta" || c[1].Old || c[1].Result != "pass" {
+		t.Fatalf("%+v", c)
+	}
+}
+
+// Backlog 187: Zabbix-problemen van de week.
+func TestWeekReportZabbix(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'node', 'a', 'zabbix.problem_started', '{"eventid": "1", "severity": 4, "name": "Schijf vol", "host": "db1"}'),
+		('system', 'node', 'b', 'zabbix.problem_started', '{"eventid": "1", "severity": 4, "name": "Schijf vol", "host": "db2"}'),
+		('system', 'node', 'a', 'zabbix.problem_started', '{"eventid": "2", "severity": 5, "name": "Weg", "host": "web1"}'),
+		('system', 'node', 'a', 'zabbix.problem_resolved', '{"eventid": "1", "name": "Schijf vol", "host": "db1", "duration_s": 600}'),
+		('system', 'node', 'b', 'zabbix.problem_resolved', '{"eventid": "1", "name": "Schijf vol", "host": "db2", "duration_s": 600}'),
+		('system', 'node', 'a', 'zabbix.problem_resolved', '{"eventid": "2", "name": "Weg", "host": "web1", "duration_s": 7200}')`); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{Zabbix: weekZabbix{Started: map[string]int{}}}
+	now := time.Now()
+	if err := e.api.weekReportZabbix(ctx, now.Add(-time.Hour), now.Add(time.Hour), &out); err != nil {
+		t.Fatal(err)
+	}
+	z := out.Zabbix
+	if z.Started["high"] != 1 || z.Started["disaster"] != 1 || z.Resolved != 2 || len(z.Longest) != 2 ||
+		z.Longest[0].Title != "Weg op web1" || z.Longest[0].Detail != "duurde 2 uur" {
+		t.Fatalf("%+v", z)
+	}
+}
+
+// Backlog 188: per cluster de laatste failovertest.
+func TestWeekFailoverTests(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var a string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('a', 'Alfa', 'generic', 'prod') RETURNING id`).Scan(&a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
+		('failover.test', $1, '{}', 'pass', now() - interval '40 days', now() - interval '40 days'),
+		('backup.verify', $1, '{}', 'fail', now() - interval '1 day', now() - interval '1 day')`, a); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	from, to, err := weekBounds("", now, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.api.weekReport(ctx, from, to, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.FailoverTests) != 1 || rep.FailoverTests[0].Result != "pass" || !rep.FailoverTests[0].Old {
+		t.Fatalf("%+v", rep.FailoverTests)
+	}
+}
