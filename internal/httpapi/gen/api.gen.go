@@ -21843,6 +21843,9 @@ type ServerInterface interface {
 	// DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
 	// (POST /update-snapshots/delete)
 	DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request)
+	// RollbackUpdateSnapshot Backlog 270: de gast met de hand terugzetten naar deze snapshot en starten; de snapshot blijft staan (admin, taak, met bevestiging in het scherm)
+	// (POST /update-snapshots/{id}/rollback)
+	RollbackUpdateSnapshot(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListUpdates Updates per node, uit de facts (fase 10)
 	// (GET /updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request)
@@ -25251,6 +25254,12 @@ func (_ Unimplemented) ListUpdateSnapshots(w http.ResponseWriter, r *http.Reques
 // DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
 // (POST /update-snapshots/delete)
 func (_ Unimplemented) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RollbackUpdateSnapshot Backlog 270: de gast met de hand terugzetten naar deze snapshot en starten; de snapshot blijft staan (admin, taak, met bevestiging in het scherm)
+// (POST /update-snapshots/{id}/rollback)
+func (_ Unimplemented) RollbackUpdateSnapshot(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39913,6 +39922,32 @@ func (siw *ServerInterfaceWrapper) DeleteUpdateSnapshots(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RollbackUpdateSnapshot operation middleware
+func (siw *ServerInterfaceWrapper) RollbackUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RollbackUpdateSnapshot(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdates operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Request) {
 
@@ -41380,6 +41415,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/update-snapshots/{id}/rollback", wrapper.RollbackUpdateSnapshot)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/update-snapshots/delete", wrapper.DeleteUpdateSnapshots)

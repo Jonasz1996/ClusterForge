@@ -13,8 +13,8 @@
 #                                      sleutel nakijken, configuratie schrijven
 #   cssthema-ctl.sh check              keepalived: antwoordt cssthema hier gezond?
 #   cssthema-ctl.sh master | vip-weg   keepalived: worker starten / stoppen
-#   cssthema-ctl.sh worker-start       (cf-cssthema-api, na elke start) de worker
-#                                      starten als dit de VIP-node is
+#   cssthema-ctl.sh worker-bijsturen   (check, op de achtergrond) worker in de
+#                                      stand van het VIP brengen
 #   cssthema-ctl.sh status             wat er op deze node staat
 #   cssthema-ctl.sh voorbereiden | voorbereid
 #                                      (uitrol) de oude cssthema op deze node: zijn
@@ -313,22 +313,20 @@ worker_mag() {
   if has_oud && oud_enabled; then return 1; fi
   [ -n "$(metafield "$(db_meta 2>/dev/null)" ready)" ]
 }
-master() {
+# worker_start start de worker als hij hier mag en nog niet draait (Jonas
+# 1/12: na een herstart van de api bleef hij op alle nodes uit).
+worker_start() {
   worker_mag || return 0
-  redis-cli -n 0 FLUSHDB >/dev/null 2>&1
-  rm -rf /var/cache/nginx/css/* 2>/dev/null
+  sysctl_ is-active --quiet "$WORKER" && return 0
+  echo "worker starten ($WORKER)"
   sysctl_ start --no-block "$WORKER"
   return 0
 }
-worker_start() {
-  worker_mag && sysctl_ start --no-block "$WORKER"
-  return 0
-}
 # worker_bijsturen: de check van keepalived (elke 3 s) brengt de worker in
-# de stand van het VIP. master en vip-weg komen maar één keer; liep er toen
-# iets mis (database even weg tijdens een update, ExecCondition faalde bij
-# een herstart), dan bleef de worker uit (Jonas 1/12). Hoogstens eens per
-# 30 s een poging, want worker-mag vraagt de database.
+# de stand van het VIP. master en de api-start komen maar één keer; liep er
+# toen iets mis (database even weg tijdens een update, ExecCondition faalde
+# bij een herstart), dan bleef de worker uit. Hoogstens eens per 30 s een
+# poging, want worker-mag vraagt de database.
 worker_bijsturen() {
   if ! has_ip "$VIP"; then
     sysctl_ is-active --quiet "$WORKER" && sysctl_ stop --no-block "$WORKER"
@@ -340,6 +338,15 @@ worker_bijsturen() {
   [ $((now - last)) -ge "${CF_CT_WORKER_PAUZE:-30}" ] || return 0
   mkdir -p "$RUN" && echo "$now" > "$RUN/worker-poging"
   worker_start
+}
+# worker_ok: op de VIP-node draait de worker; elders hoeft niets.
+worker_ok() { ! worker_mag || sysctl_ is-active --quiet "$WORKER"; }
+master() {
+  worker_mag || return 0
+  redis-cli -n 0 FLUSHDB >/dev/null 2>&1
+  rm -rf /var/cache/nginx/css/* 2>/dev/null
+  sysctl_ start --no-block "$WORKER"
+  return 0
 }
 
 # ---------------------------------------------------------------- overname
@@ -803,6 +810,7 @@ case "${1:-}" in
   terugzetten) shift; terugzetten "${1:-}" ;;
   worker-mag) worker_mag ;;
   worker-start) worker_start ;;
+  worker-ok) worker_ok ;;
   worker-bijsturen) worker_bijsturen ;;
   status) status ;;
   overnemen) overnemen "${2:-}" ;;
@@ -823,13 +831,13 @@ case "${1:-}" in
     [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
     ;;
   restart-if-changed)
-    # PartOf herstart een draaiende worker mee; een gestopte start hier.
     sysctl_ try-restart "$API"
-    worker_start
+    # restart, niet try-restart: een gestopte worker start zo ook weer.
+    worker_mag && sysctl_ restart "$WORKER"
     exit 0
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-bijsturen|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|worker-bijsturen|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
     exit 2
     ;;
 esac

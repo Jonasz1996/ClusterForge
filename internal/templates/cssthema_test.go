@@ -62,9 +62,9 @@ func TestRenderCssthema(t *testing.T) {
 		"/etc/systemd/system/cf-cssthema-api.service": {"ExecStartPre=+/usr/local/lib/clusterforge/cssthema-ctl.sh voorstart",
 			"alembic upgrade head", "EnvironmentFile=-/etc/cf-cssthema/cssthema.env", "Restart=always", "User=cssthema",
 			"uvicorn cssthema.main:app --host 127.0.0.1 --port 8000",
-			"ExecStartPost=-+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start"},
+			"ExecStartPost=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start"},
 		"/etc/systemd/system/cf-cssthema-worker.service": {"ExecCondition=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-mag",
-			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service", "Restart=always", "StartLimitIntervalSec=0"},
+			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service", "Restart=always"},
 		"/etc/systemd/system/cf-cssthema-backup.timer":   {"OnCalendar=*-*-* 03:25"},
 		"/etc/systemd/system/cf-cssthema-backup.service": {"cssthema-ctl.sh backup"},
 		ctCtl: {"VIP='192.0.2.160'", "DB_VIP='192.0.2.161'", "INDEX='1'", "VERSION='main'", "NIEUW='false'", "PEERS='192.0.2.155 192.0.2.156 '"},
@@ -189,6 +189,7 @@ func newCTNode(t *testing.T, ctl, baseEnv, oudEnv, commit, oudDB string, oudPort
 case "$*" in
 "is-active --quiet cssthema-api cssthema-worker"|"is-enabled --quiet cssthema-api") [ -f "$CF_TEST_DIR/oud-actief" ] ;;
 "disable --now cssthema-api cssthema-worker") rm -f "$CF_TEST_DIR/oud-actief" ;;
+"is-active --quiet cf-cssthema-worker") [ ! -f "$CF_TEST_DIR/worker-uit" ] ;;
 "enable --now cssthema-api cssthema-worker") touch "$CF_TEST_DIR/oud-actief" ;;
 *) exit 0 ;;
 esac`,
@@ -237,14 +238,13 @@ func (n *ctNode) run(args ...string) (string, error) {
 	return string(out), err
 }
 
-// TestCssthemaWorkerVolgtApi: na een herstart van de api, of als master
-// van keepalived de worker miste, komt de worker op de VIP-node vanzelf
-// terug (Jonas 1/12: na een update stond hij op alle nodes uit).
-func TestCssthemaWorkerVolgtApi(t *testing.T) {
+// TestCssthemaWorkerBijsturen: miste master of de api-start de worker
+// (database even weg), dan zet de keepalived-check hem op de VIP-node terug,
+// hoogstens eens per pauze (Jonas 1/12).
+func TestCssthemaWorkerBijsturen(t *testing.T) {
 	tpl, c := ctContext(t, nil)
 	files, _ := npmFiles(t, tpl, c)
 	n := newCTNode(t, files[ctCtl], files[ctBase], "SECRET_KEY="+ctSecret+"\n", "abc123", "cssthema", 5433)
-	// Overgenomen: geen oude cssthema meer, instellingen geschreven, markering in de database.
 	if err := os.Remove(filepath.Join(n.dir, "oud-actief")); err != nil {
 		t.Fatal(err)
 	}
@@ -274,22 +274,6 @@ esac
 	}
 	actief := func() bool { return n.exists("worker-actief") }
 
-	// ExecStartPost van de api: de worker start mee.
-	if out, err := n.run("worker-start"); err != nil || !actief() {
-		t.Fatalf("worker-start: %v %s\n%s", err, out, log())
-	}
-	_ = os.Remove(filepath.Join(n.dir, "worker-actief"))
-
-	// restart-if-changed na een update: ook een gestopte worker start.
-	if out, err := n.run("restart-if-changed"); err != nil || !actief() {
-		t.Fatalf("restart-if-changed: %v %s\n%s", err, out, log())
-	}
-	_ = os.Remove(filepath.Join(n.dir, "worker-actief"))
-	log()
-
-	// master kwam toen de database weg was: de worker bleef uit. De
-	// bijsturing van de check zet hem terug zodra de database er is, maar
-	// hoogstens eens per pauze.
 	write(t, map[string]string{filepath.Join(n.dir, "db-weg"): ""})
 	if _, err := n.run("master"); err != nil || actief() {
 		t.Fatalf("master zonder database startte de worker toch:\n%s", log())
@@ -306,7 +290,6 @@ esac
 		t.Fatalf("bijsturen na de pauze: %v %s\n%s", err, out, log())
 	}
 	log()
-	// Draait hij al, dan doet bijsturen niets.
 	if _, err := n.run("worker-bijsturen"); err != nil || strings.Contains(log(), "start") {
 		t.Fatal("bijsturen startte een draaiende worker opnieuw")
 	}
@@ -517,6 +500,22 @@ func TestCssthemaOvernemen(t *testing.T) {
 	if out, err := n.run("master"); err != nil {
 		t.Errorf("master: %v %s", err, out)
 	}
+	// Jonas 1/12: worker-start na een herstart van de api; de stub zegt dat
+	// de worker draait, dus worker-ok slaagt en worker-start doet niets.
+	if out, err := n.run("worker-ok"); err != nil {
+		t.Errorf("worker-ok: %v %s", err, out)
+	}
+	if out, err := n.run("worker-start"); err != nil || strings.Contains(out, "worker starten") {
+		t.Errorf("worker-start met draaiende worker: %v %s", err, out)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "worker-uit"): ""})
+	if out, err := n.run("worker-ok"); err == nil {
+		t.Errorf("worker-ok met gestopte worker: %s", out)
+	}
+	if out, err := n.run("worker-start"); err != nil || !strings.Contains(out, "worker starten") {
+		t.Errorf("worker-start met gestopte worker: %v %s", err, out)
+	}
+	_ = os.Remove(filepath.Join(n.dir, "worker-uit"))
 	if lg, _ := os.ReadFile(filepath.Join(n.dir, "log")); !strings.Contains(string(lg), "redis-cli -n 0 FLUSHDB") ||
 		!strings.Contains(string(lg), "systemctl start --no-block cf-cssthema-worker") {
 		t.Errorf("master leegde Redis niet of startte de worker niet:\n%s", lg)

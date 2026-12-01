@@ -204,6 +204,10 @@ roles:
           run: systemctl daemon-reload && systemctl enable cf-cssthema-api cf-cssthema-backup.timer && systemctl start --no-block cf-cssthema-api cf-cssthema-backup.timer
           unless: systemctl is-enabled --quiet cf-cssthema-api && systemctl is-enabled --quiet cf-cssthema-backup.timer
       - command:
+          title: worker van cssthema op de VIP-node
+          run: /usr/local/lib/clusterforge/cssthema-ctl.sh worker-start
+          unless: /usr/local/lib/clusterforge/cssthema-ctl.sh worker-ok
+      - command:
           title: cssthema herstarten na een wijziging
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh restart-if-changed
           unless: /usr/local/lib/clusterforge/cssthema-ctl.sh unchanged
@@ -260,6 +264,7 @@ runbook:
     - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh voor-update", on: vip }
     - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh terugzetten", on: vip }
     - { title: "cssthema herstarten", run: "systemctl try-restart cf-cssthema-api", on: all }
+    - { title: "Worker starten (alleen op de VIP-node)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start", on: vip }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-

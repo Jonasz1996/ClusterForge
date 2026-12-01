@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -123,4 +124,48 @@ func (s *Service) DeleteUpdateSnapshot(ctx context.Context, actor events.Actor, 
 		return store.Job{}, err
 	}
 	return j, s.q.SetUpdateSnapshotDeleted(ctx, store.SetUpdateSnapshotDeletedParams{ID: id, DeletedBy: user})
+}
+
+// StartSnapshotRollback zet een update-snapshot met de hand terug (Jonas
+// 1/12, backlog 270): de gast gaat terug naar de snapshot en start weer. De
+// bevestiging vraagt het scherm; de snapshot blijft staan.
+func (s *Service) StartSnapshotRollback(ctx context.Context, actor events.Actor, id uuid.UUID) (store.Job, error) {
+	sn, err := s.q.GetUpdateSnapshot(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.Job{}, ValidationError{"die snapshot bestaat niet"}
+	}
+	if err != nil {
+		return store.Job{}, err
+	}
+	if sn.DeletedAt != nil {
+		return store.Job{}, ValidationError{"die snapshot is verwijderd"}
+	}
+	host, g, ok, err := s.nodeGuest(ctx, sn.NodeID)
+	switch {
+	case err != nil:
+		return store.Job{}, err
+	case !ok || g.VMID != int(sn.Vmid):
+		return store.Job{}, ValidationError{fmt.Sprintf("de gast %d is niet meer aan de node gekoppeld; zet hem terug in Proxmox", sn.Vmid)}
+	}
+	h, err := s.Host(ctx, host)
+	if err != nil {
+		return store.Job{}, err
+	}
+	if why := h.Ready(); why != "" {
+		return store.Job{}, ValidationError{why}
+	}
+	nodeID := sn.NodeID
+	spec := jobs.Spec{
+		Kind: Kind, Title: fmt.Sprintf("%s terug naar snapshot %s", g.Name, sn.Name), Actor: actor, NodeID: &nodeID, ProxmoxID: h.ConnectionID,
+		Params: params{NodeID: host, PVENode: h.PVENode, ConnID: h.ConnectionID, SnapRollback: &id},
+	}
+	j, err := s.jobs.Enqueue(ctx, spec)
+	if err != nil {
+		return store.Job{}, err
+	}
+	s.audit(ctx, actor, h, "pvehost.snapshot_rollback_requested", map[string]any{
+		"snapshot": sn.Name, "vmid": sn.Vmid, "guest": g.Name, "node_id": sn.NodeID.String(), "job_id": j.ID.String(),
+	})
+	s.jobs.Kick()
+	return j, nil
 }
