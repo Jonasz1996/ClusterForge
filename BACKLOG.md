@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 297 | Docs: aanmelden | #573 |
 | 298 | Weekrapport: Toepassen en mislukte snapshots | #574 |
 | 299 | Wat moet ik doen: oude update-snapshots met leeftijd | #575 |
-| 300 | API-gids ronde 24 + lijst ronde 25 | PR_NR |
+| 300 | API-gids ronde 24 + lijst ronde 25 | #576 |
