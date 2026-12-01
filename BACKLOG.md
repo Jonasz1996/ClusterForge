@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 329 | Herstel van een ander account in de GUI: tijdelijk wachtwoord en 2FA opnieuw instellen (beheerder, eigen wachtwoord, bevestiging); vervangt 314 | web | M | Authenticator kwijt zonder de CLI-reset. |
 | 330 | Test en docs: lokale login werkt als Authentik onbereikbaar is; procedure break-glass in docs/aanmelden.md | docs | M | Het SSO-principe vastgelegd en getest. |
 | 331 | Accounts: kolom Soort (gewoon of break-glass) en de laatste break-glass-login in het weekrapport | web | L | Zien wie de noodweg gebruikte. |
 | 315 | Wat moet ik doen: actieve accounts zonder login in 90 dagen (alleen tonen) | aandacht | M | Ongebruikte accounts zijn een risico. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 326 | Rol wijzigen in de GUI | #593 |
 | 327 | Break-glass-account (migratie 00223) | #594 |
 | 328 | Wat moet ik doen + metriek: break-glass bewaken | #595 |
+| 329 | Herstel van een ander account in de GUI (en 314) | #596 |

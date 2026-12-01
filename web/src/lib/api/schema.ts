@@ -463,6 +463,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts/{userId}/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Een ander account herstellen (admin, bevestigd met je wachtwoord of code)
+     * @description Backlog 329, zoals `clusterforge-server user reset`: 2FA uit, een tijdelijk wachtwoord dat één keer werkt en na
+     *     valid_hours verloopt (standaard 1, hoogstens 24), alle sessies afgemeld, en bij de volgende login verplicht een eigen
+     *     wachtwoord en een nieuwe 2FA. Niet je eigen account. Een gekoppelde Authentik-login blijft gekoppeld.
+     */
+    post: operations["resetAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -21793,6 +21815,51 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      409: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  resetAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          valid_hours?: number;
+          /** @description Je eigen wachtwoord (zonder 2FA) */
+          password?: string;
+          /** @description Je code (met 2FA) */
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Hersteld */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            username: string;
+            temp_password: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Afgemelde sessies */
+            sessions: number;
+          };
+        };
       };
       400: components["responses"]["Error"];
       401: components["responses"]["Error"];

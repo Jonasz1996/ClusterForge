@@ -49,10 +49,16 @@ type ResetResult struct {
 // sessies en dwingt bij de volgende login een nieuw wachtwoord en een nieuwe
 // TOTP af. Alleen voor de CLI: wie een shell op de server heeft, mag dit.
 func (s *Service) ResetUser(ctx context.Context, username string, ttl time.Duration) (ResetResult, error) {
-	return s.resetUser(ctx, username, ttl, map[string]any{"via": "cli"})
+	return s.resetUser(ctx, events.System(), username, ttl, map[string]any{"via": "cli"})
 }
 
-func (s *Service) resetUser(ctx context.Context, username string, ttl time.Duration, extra map[string]any) (ResetResult, error) {
+// ResetUserByAdmin (backlog 329) doet hetzelfde vanuit de GUI; actor is de
+// beheerder die het doet.
+func (s *Service) ResetUserByAdmin(ctx context.Context, actor events.Actor, username string, ttl time.Duration) (ResetResult, error) {
+	return s.resetUser(ctx, actor, username, ttl, map[string]any{"via": "gui"})
+}
+
+func (s *Service) resetUser(ctx context.Context, actor events.Actor, username string, ttl time.Duration, extra map[string]any) (ResetResult, error) {
 	if ttl <= 0 {
 		ttl = TempPasswordTTL
 	}
@@ -87,7 +93,7 @@ func (s *Service) resetUser(ctx context.Context, username string, ttl time.Durat
 	}
 	host, _ := os.Hostname()
 	if err := s.ev.Write(ctx, nil, events.Event{
-		Actor: events.System(), SubjectType: "user", SubjectID: user.ID.String(),
+		Actor: actor, SubjectType: "user", SubjectID: user.ID.String(),
 		Action: "user.reset",
 		Payload: withExtra(map[string]any{
 			"username": user.Username, "host": host,
@@ -289,7 +295,7 @@ func (s *Service) ResetByCode(ctx context.Context, code string, ttl time.Duratio
 	if err != nil {
 		return ResetResult{}, "", err
 	}
-	res, err := s.resetUser(ctx, req.Username, ttl, map[string]any{
+	res, err := s.resetUser(ctx, events.System(), req.Username, ttl, map[string]any{
 		"via": "code", "verzoek": req.ID.String(), "verzoek_ip": req.Ip,
 	})
 	return res, req.Username, err

@@ -80,6 +80,23 @@ export function AccountsCard() {
       toast(v.on ? "Dit account is nu het break-glass-account." : "Break-glass weggehaald.");
     },
   });
+  // Backlog 329: een ander account herstellen (zoals de CLI-reset).
+  const [reset, setReset] = useState<{ username: string; temp_password: string; expires_at: string } | null>(null);
+  const doReset = useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.POST("/auth/accounts/{userId}/reset", {
+          params: { path: { userId: id } },
+          body: { password: password || undefined, totp_code: code || undefined },
+        }),
+      ),
+    onSuccess: (d) => {
+      setPassword("");
+      setCode("");
+      setReset(d);
+      void qc.invalidateQueries({ queryKey: accountsKey });
+    },
+  });
   // Backlog 325: een lokale gebruiker aanmaken met een tijdelijk wachtwoord.
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState<"admin" | "viewer">("viewer");
@@ -100,7 +117,7 @@ export function AccountsCard() {
     },
   });
   const errOf = (e: unknown) => (e instanceof ApiError ? e.message : null);
-  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error) ?? errOf(setRole.error) ?? errOf(setBreakGlass.error);
+  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error) ?? errOf(setRole.error) ?? errOf(setBreakGlass.error) ?? errOf(doReset.error);
   const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
@@ -159,6 +176,26 @@ export function AccountsCard() {
                       )}
                     </td>
                     <td className="space-x-2 whitespace-nowrap py-1.5 text-right">
+                      {me && a.id !== me.user.id && !a.disabled && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!confirmed || doReset.isPending}
+                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          onClick={async () => {
+                            if (
+                              await askConfirm(`${a.username} herstellen?`, {
+                                confirmLabel: "Herstellen",
+                                what: `De 2FA en het wachtwoord van ${a.username} vervallen; je krijgt één keer een tijdelijk wachtwoord dat 1 uur werkt. Alle sessies van dat account worden afgemeld. Bij de volgende login kiest ${a.username} een nieuw wachtwoord en stelt 2FA opnieuw in.`,
+                                undo: "Niet ongedaan te maken: het oude wachtwoord en de oude 2FA werken daarna niet meer.",
+                              })
+                            )
+                              doReset.mutate(a.id);
+                          }}
+                        >
+                          Herstellen…
+                        </Button>
+                      )}
                       {me && a.id !== me.user.id && (a.break_glass || (a.role === "admin" && !a.authentik_linked)) && (
                         <Button
                           type="button"
@@ -291,6 +328,16 @@ export function AccountsCard() {
           >
             Aanmaken…
           </Button>
+          {reset && (
+            <Alert kind="success">
+              {reset.username} is hersteld. Tijdelijk wachtwoord (staat alleen hier, geef het veilig door):{" "}
+              <code className="select-all font-mono">{reset.temp_password}</code>. Het werkt één keer, tot{" "}
+              {new Date(reset.expires_at).toLocaleString("nl-BE")}.{" "}
+              <button type="button" className="underline" onClick={() => setReset(null)}>
+                Verbergen
+              </button>
+            </Alert>
+          )}
           {created && (
             <Alert kind="success">
               {created.username} is aangemaakt. Tijdelijk wachtwoord (staat alleen hier, geef het veilig door):{" "}

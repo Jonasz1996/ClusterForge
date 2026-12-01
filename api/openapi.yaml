@@ -484,6 +484,45 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/reset:
+    post:
+      operationId: resetAccount
+      summary: Een ander account herstellen (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Backlog 329, zoals `clusterforge-server user reset`: 2FA uit, een tijdelijk wachtwoord dat één keer werkt en na
+        valid_hours verloopt (standaard 1, hoogstens 24), alle sessies afgemeld, en bij de volgende login verplicht een eigen
+        wachtwoord en een nieuwe 2FA. Niet je eigen account. Een gekoppelde Authentik-login blijft gekoppeld.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valid_hours: { type: integer, minimum: 1, maximum: 24 }
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "200":
+          description: Hersteld
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username, temp_password, expires_at, sessions]
+                properties:
+                  username: { type: string }
+                  temp_password: { type: string }
+                  expires_at: { type: string, format: date-time }
+                  sessions: { type: integer, description: Afgemelde sessies }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback

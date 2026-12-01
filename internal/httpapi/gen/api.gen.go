@@ -18663,6 +18663,16 @@ type SetAccountDisabledJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// ResetAccountJSONBody defines parameters for ResetAccount.
+type ResetAccountJSONBody struct {
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string `json:"password,omitempty"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode   *string `json:"totp_code,omitempty"`
+	ValidHours *int    `json:"valid_hours,omitempty"`
+}
+
 // SetAccountRoleJSONBody defines parameters for SetAccountRole.
 type SetAccountRoleJSONBody struct {
 	// Password Je eigen wachtwoord (zonder 2FA)
@@ -19787,6 +19797,9 @@ type SetAccountBreakGlassJSONRequestBody SetAccountBreakGlassJSONBody
 // SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
 type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
 
+// ResetAccountJSONRequestBody defines body for ResetAccount for application/json ContentType.
+type ResetAccountJSONRequestBody ResetAccountJSONBody
+
 // SetAccountRoleJSONRequestBody defines body for SetAccountRole for application/json ContentType.
 type SetAccountRoleJSONRequestBody SetAccountRoleJSONBody
 
@@ -20617,6 +20630,9 @@ type ServerInterface interface {
 	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/disabled)
 	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ResetAccount Een ander account herstellen (admin, bevestigd met je wachtwoord of code)
+	// (POST /auth/accounts/{userId}/reset)
+	ResetAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// SetAccountRole De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/role)
 	SetAccountRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -22570,6 +22586,12 @@ func (_ Unimplemented) SetAccountBreakGlass(w http.ResponseWriter, r *http.Reque
 // SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 // (PUT /auth/accounts/{userId}/disabled)
 func (_ Unimplemented) SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetAccount Een ander account herstellen (admin, bevestigd met je wachtwoord of code)
+// (POST /auth/accounts/{userId}/reset)
+func (_ Unimplemented) ResetAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27113,6 +27135,32 @@ func (siw *ServerInterfaceWrapper) SetAccountDisabled(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAccountDisabled(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetAccount operation middleware
+func (siw *ServerInterfaceWrapper) ResetAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetAccount(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41719,6 +41767,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/break-glass", wrapper.SetAccountBreakGlass)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/accounts/{userId}/reset", wrapper.ResetAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
