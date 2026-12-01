@@ -18,8 +18,11 @@ import (
 // dat komt één keer in het logboek. Inloggen via Authentik blijft werken,
 // zodat een aanvaller de echte gebruiker niet volledig buitensluit.
 // Onbekende gebruikersnamen tellen net zo, zodat de blokkade niet verraadt
-// welke namen bestaan. Het blijft in het geheugen: een herstart van de
-// server heft de blokkades op.
+// welke namen bestaan.
+//
+// Backlog 25: de tellers en blokkades staan in de database (login_guard),
+// zodat een herstart of de tweede server van een HA-paar ze kent. Zonder
+// database (unit tests) blijven ze in het geheugen.
 
 const (
 	GuardWindow    = 15 * time.Minute
@@ -87,7 +90,7 @@ func (g *loginGuard) entry(key string) *guardEntry {
 }
 
 // blocked zegt of de naam of het IP nu geblokkeerd is.
-func (g *loginGuard) blocked(now time.Time, username, ip string) (ErrLoginBlocked, bool) {
+func (g *loginGuard) blocked(_ context.Context, now time.Time, username, ip string) (ErrLoginBlocked, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if e := g.entries[ipKey(ip)]; ip != "" && e != nil && now.Before(e.until) {
@@ -101,7 +104,7 @@ func (g *loginGuard) blocked(now time.Time, username, ip string) (ErrLoginBlocke
 
 // fail telt een mislukte poging en geeft de blokkades die daardoor net
 // begonnen.
-func (g *loginGuard) fail(now time.Time, username, ip string) []Block {
+func (g *loginGuard) fail(_ context.Context, now time.Time, username, ip string) []Block {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.prune(now)
@@ -132,7 +135,7 @@ func (g *loginGuard) fail(now time.Time, username, ip string) []Block {
 
 // success wist de mislukte pogingen voor de gebruikersnaam (niet voor het
 // IP: een aanvaller die één eigen account kent, wist zo zijn teller niet).
-func (g *loginGuard) success(username string) {
+func (g *loginGuard) success(_ context.Context, username string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	delete(g.entries, userKey(username))
@@ -150,7 +153,7 @@ func (g *loginGuard) prune(now time.Time) {
 	}
 }
 
-func (g *loginGuard) active(now time.Time) []Block {
+func (g *loginGuard) active(_ context.Context, now time.Time) []Block {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var out []Block
@@ -163,12 +166,20 @@ func (g *loginGuard) active(now time.Time) []Block {
 	return out
 }
 
+// guardBackend bewaart de tellers: in het geheugen of in de database.
+type guardBackend interface {
+	blocked(ctx context.Context, now time.Time, username, ip string) (ErrLoginBlocked, bool)
+	fail(ctx context.Context, now time.Time, username, ip string) []Block
+	success(ctx context.Context, username string)
+	active(ctx context.Context, now time.Time) []Block
+}
+
 // LoginBlocks geeft de blokkades die nu lopen.
-func (s *Service) LoginBlocks() []Block { return s.guard.active(s.now()) }
+func (s *Service) LoginBlocks(ctx context.Context) []Block { return s.guard.active(ctx, s.now()) }
 
 // guardFail telt de poging en schrijft een event per nieuwe blokkade.
 func (s *Service) guardFail(ctx context.Context, in LoginInput) {
-	for _, b := range s.guard.fail(s.now(), in.Username, in.IP) {
+	for _, b := range s.guard.fail(ctx, s.now(), in.Username, in.IP) {
 		kind := "user"
 		if b.ByIP {
 			kind = "ip"

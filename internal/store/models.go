@@ -467,6 +467,16 @@ type AssistantSetting struct {
 	AutoAnalyze      bool
 }
 
+type AttentionSnooze struct {
+	ItemID    string
+	Title     string
+	Count     int32
+	Reason    string
+	Until     time.Time
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type AutoBrake struct {
 	Kind       string
 	TargetID   uuid.UUID
@@ -1575,6 +1585,13 @@ type LogView struct {
 	UpdatedAt time.Time
 }
 
+type LoginGuard struct {
+	Key          string
+	Fails        []time.Time
+	BlockedUntil time.Time
+	UpdatedAt    time.Time
+}
+
 type Node struct {
 	ID           uuid.UUID
 	ClusterID    *uuid.UUID
@@ -1701,6 +1718,7 @@ type NotifySetting struct {
 	UpdatedAt   time.Time
 	UpdatedBy   *uuid.UUID
 	DownSent    []string
+	DailySentOn pgtype.Date
 }
 
 type ObservedConnection struct {
