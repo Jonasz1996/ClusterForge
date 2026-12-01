@@ -20,7 +20,7 @@ var classes = map[string]Class{
 	"auth.reauth_failed": ClassInfo, "auth.totp_setup_started": ClassInfo, "auth.rate_limited": ClassInfo, "auth.login_blocked": ClassInfo, "auth.login_unblocked": ClassChange,
 	"attention.snoozed": ClassInfo, "attention.reminded": ClassInfo, "attention.unsnoozed": ClassInfo,
 	"security.import_token_created": ClassInfo, "security.import_token_rotated": ClassInfo, "security.import_token_updated": ClassInfo, "security.import_token_new_ip": ClassInfo, "security.import_token_known_ips_cleared": ClassInfo, "security.import_token_revoked": ClassInfo,
-	"security.oidc_changed": ClassInfo, "auth.reauth": ClassInfo, "user.oidc_linked": ClassInfo,
+	"security.oidc_changed": ClassInfo, "auth.reauth": ClassInfo, "user.oidc_linked": ClassInfo, "user.oidc_unlinked": ClassInfo,
 	"user.created": ClassInfo, "user.disabled": ClassInfo, "user.enabled": ClassInfo, "user.role_changed": ClassInfo,
 	"user.totp_reset": ClassInfo, "user.reset": ClassInfo, "auth.recovery_requested": ClassInfo, "user.sessions_revoked": ClassInfo, "audit.exported": ClassInfo, "audit.archived": ClassInfo, "audit.archive_changed": ClassChange,
 	"audit.throttled": ClassInfo,

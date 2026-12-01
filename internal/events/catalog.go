@@ -98,6 +98,7 @@ var Known = map[string]Spec{
 	"user.enabled":          {CategorySecurity, "Gebruiker weer ingeschakeld"},
 	"user.role_changed":     {CategorySecurity, "Rol van gebruiker gewijzigd"},
 	"user.oidc_linked":      {CategorySecurity, "Account gekoppeld aan Authentik"},
+	"user.oidc_unlinked":    {CategorySecurity, "Account ontkoppeld van Authentik"},
 	"user.totp_reset":       {CategorySecurity, "Tweestapsverificatie van gebruiker gewist"},
 	"user.sessions_revoked": {CategorySecurity, "Sessies van gebruiker beëindigd"},
 	"audit.exported":        {CategorySecurity, "Logboek geëxporteerd"},

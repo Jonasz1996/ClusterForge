@@ -83,7 +83,7 @@ func (s *Server) loadOIDC(ctx context.Context) (store.OidcSetting, error) {
 		&o.RedirectUrl, &o.ButtonLabel, &o.AdminGroup, &o.ViewerGroup, &o.AutoCreate, &o.LinkByUsername, &o.TrustMfa,
 		&o.LogoutAtProvider, &o.UpdatedAt, &o.UpdatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.OidcSetting{ButtonLabel: "Inloggen met Authentik", AutoCreate: true, LinkByUsername: true, LogoutAtProvider: true}, nil
+		return store.OidcSetting{ButtonLabel: "Inloggen met Authentik", AutoCreate: true, LogoutAtProvider: true}, nil
 	}
 	return o, err
 }
@@ -133,8 +133,11 @@ func (s *Server) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
 // /login, bij opnieuw bevestigen naar de pagina die het venster sluit.
 func oidcFail(w http.ResponseWriter, r *http.Request, mode, msg string) {
 	target := "/login?oidc_fout=" + url.QueryEscape(msg)
-	if mode == "reauth" {
+	switch mode {
+	case "reauth":
 		target = oidcReauthDone + "?fout=" + url.QueryEscape(msg)
+	case "link":
+		target = oidcLinkDone + "?authentik_fout=" + url.QueryEscape(msg)
 	}
 	http.Redirect(w, r, target, http.StatusFound)
 }
@@ -151,8 +154,11 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 	ctx, cancel := context.WithTimeout(r.Context(), s.loginTimeout)
 	defer cancel()
 	mode := "login"
-	if params.Mode != nil && *params.Mode == gen.Reauth {
+	if params.Mode != nil && *params.Mode == gen.StartOidcLoginParamsModeReauth {
 		mode = "reauth"
+	}
+	if params.Mode != nil && *params.Mode == gen.StartOidcLoginParamsModeLink {
+		mode = "link"
 	}
 	if !s.loginLimiter.allow(clientIP(r)) {
 		oidcFail(w, r, mode, "te veel pogingen, probeer het over een minuut opnieuw")
@@ -168,6 +174,28 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 		return
 	}
 	var sessionID []byte
+	if mode == "link" {
+		// Backlog 288: koppelen vanuit je eigen, lokaal aangemelde sessie.
+		c, err := r.Cookie(sessionCookie)
+		if err != nil {
+			oidcFail(w, r, mode, "niet ingelogd")
+			return
+		}
+		p, err := s.auth.Authenticate(ctx, c.Value)
+		if err != nil {
+			oidcFail(w, r, mode, "sessie verlopen; log opnieuw in")
+			return
+		}
+		if p.AuthMethod != auth.MethodPassword {
+			oidcFail(w, r, mode, "koppelen kan alleen als je lokaal aangemeld bent (gebruiker, wachtwoord en code)")
+			return
+		}
+		if p.User.OidcSubject != nil {
+			oidcFail(w, r, mode, "je account is al aan Authentik gekoppeld")
+			return
+		}
+		sessionID = p.SessionID
+	}
 	if mode == "reauth" {
 		c, err := r.Cookie(sessionCookie)
 		if err != nil {
@@ -295,6 +323,10 @@ func (s *Server) OidcCallback(w http.ResponseWriter, r *http.Request, params gen
 
 	if st.mode == "reauth" {
 		s.oidcReauth(w, r, ctx, prov.Issuer, st, claims, mfa)
+		return
+	}
+	if st.mode == "link" {
+		s.oidcLink(w, r, ctx, o, prov.Issuer, st, claims)
 		return
 	}
 
@@ -510,39 +542,89 @@ func quoteGroups(o store.OidcSetting) string {
 	return strings.Join(g, " of ")
 }
 
+// oidcLinkOrCreate: een Authentik-gebruiker zonder gekoppeld account. Nooit
+// vanzelf koppelen aan een bestaand account (backlog 288, SSO-principe van
+// Jonas): bestaat de gebruikersnaam al, dan geweigerd met de uitleg hoe je
+// zelf koppelt. Anders een nieuw account als Automatisch aanmaken aanstaat.
 func (s *Server) oidcLinkOrCreate(ctx context.Context, o store.OidcSetting, issuer string, c oidc.Claims, role store.UserRole) (store.User, error) {
 	name := oidcUsername(c)
-	if o.LinkByUsername && name != "" {
-		u, err := s.q.GetUserByUsername(ctx, name)
-		switch {
+	if name != "" {
+		switch _, err := s.q.GetUserByUsername(ctx, name); {
 		case err == nil:
-			if u.OidcSubject != nil {
-				return store.User{}, auth.ValidationError{Msg: "het account " + u.Username + " is al aan een andere Authentik-gebruiker gekoppeld"}
-			}
-			if err := s.q.LinkUserOIDC(ctx, store.LinkUserOIDCParams{ID: u.ID, OidcIssuer: &issuer, OidcSubject: &c.Subject}); err != nil {
-				return store.User{}, err
-			}
-			_ = s.ev.Write(ctx, nil, events.Event{
-				Actor: events.User(u.ID), SubjectType: "user", SubjectID: u.ID.String(),
-				Action: "user.oidc_linked", Payload: map[string]any{"authentik_user": c.PreferredUsername},
-			})
-			u.OidcIssuer, u.OidcSubject = &issuer, &c.Subject
-			return u, nil
+			return store.User{}, auth.ValidationError{Msg: "er is al een ClusterForge-account " + name + ". Meld je lokaal aan en koppel Authentik bij Instellingen → Authentik koppelen; ClusterForge koppelt nooit vanzelf"}
 		case !errors.Is(err, pgx.ErrNoRows):
 			return store.User{}, err
 		}
 	}
 	if !o.AutoCreate {
-		return store.User{}, auth.ValidationError{Msg: "er is geen ClusterForge-account voor deze Authentik-gebruiker; vraag de beheerder er een aan te maken"}
+		return store.User{}, auth.ValidationError{Msg: "er is geen ClusterForge-account voor deze Authentik-gebruiker; vraag de beheerder er een aan te maken, of koppel je bestaande account bij Instellingen → Authentik koppelen"}
 	}
 	if name == "" {
 		return store.User{}, auth.ValidationError{Msg: "Authentik gaf geen bruikbare gebruikersnaam (preferred_username of e-mail)"}
 	}
 	u, err := s.auth.CreateOIDCUser(ctx, name, role, issuer, c.Subject)
 	if errors.Is(err, auth.ErrUsernameTaken) {
-		return store.User{}, auth.ValidationError{Msg: "de gebruikersnaam " + name + " bestaat al in ClusterForge; zet 'Koppelen op gebruikersnaam' aan of hernoem het account"}
+		return store.User{}, auth.ValidationError{Msg: "de gebruikersnaam " + name + " bestaat al in ClusterForge; meld je lokaal aan en koppel Authentik bij Instellingen → Authentik koppelen"}
 	}
 	return u, err
+}
+
+// oidcLinkDone is waar de browser na koppelen terechtkomt.
+const oidcLinkDone = "/instellingen"
+
+// oidcLink koppelt de Authentik-gebruiker aan het lokale account van de
+// sessie die het koppelen begon (backlog 288). Die moest bewust op
+// Koppelen klikken, het bevestigen en zich bij Authentik aanmelden.
+func (s *Server) oidcLink(w http.ResponseWriter, r *http.Request, ctx context.Context, o store.OidcSetting, issuer string, st oidcLoginState, c oidc.Claims) {
+	if len(st.sessionID) == 0 {
+		oidcFail(w, r, "link", "geen sessie om te koppelen")
+		return
+	}
+	var userID uuid.UUID
+	err := s.pool.QueryRow(ctx, `SELECT u.id FROM sessions s JOIN users u ON u.id = s.user_id
+		WHERE s.id = $1 AND s.expires_at > now() AND u.disabled_at IS NULL AND u.oidc_subject IS NULL`, st.sessionID).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		oidcFail(w, r, "link", "je sessie is verlopen of je account is al gekoppeld")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if _, allowed, _ := oidcRole(o, c.Groups); !allowed {
+		oidcFail(w, r, "link", "je Authentik-account zit niet in de groep "+quoteGroups(o)+"; vraag de beheerder om toegang")
+		return
+	}
+	switch other, err := s.q.GetUserByOIDC(ctx, store.GetUserByOIDCParams{OidcIssuer: &issuer, OidcSubject: &c.Subject}); {
+	case err == nil:
+		oidcFail(w, r, "link", "deze Authentik-gebruiker is al gekoppeld aan het account "+other.Username)
+		return
+	case !errors.Is(err, pgx.ErrNoRows):
+		s.internalError(w, r, err)
+		return
+	}
+	if err := s.q.LinkUserOIDC(ctx, store.LinkUserOIDCParams{ID: userID, OidcIssuer: &issuer, OidcSubject: &c.Subject}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(userID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "user.oidc_linked", Payload: map[string]any{"authentik_user": c.PreferredUsername, "via": "instellingen"},
+	})
+	http.Redirect(w, r, oidcLinkDone+"?authentik=gekoppeld", http.StatusFound)
+}
+
+// UnlinkOidc ontkoppelt je eigen account van Authentik (backlog 288).
+func (s *Server) UnlinkOidc(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r.Context())
+	var in gen.UnlinkOidcJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	if s.authError(w, r, s.auth.UnlinkOIDC(r.Context(), p, in.Password)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // --- Instellingen (admin) ---
@@ -644,7 +726,7 @@ func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
 			redirect_url = $6, button_label = $7, admin_group = $8, viewer_group = $9, auto_create = $10,
 			link_by_username = $11, trust_mfa = $12, logout_at_provider = $14, updated_at = now(), updated_by = $13`,
 		in.Enabled, in.Issuer, in.ClientId, secret, keyID, in.RedirectUrl, in.ButtonLabel,
-		strings.TrimSpace(in.AdminGroup), strings.TrimSpace(in.ViewerGroup), in.AutoCreate, in.LinkByUsername, in.TrustMfa, p.User.ID, logoutAt)
+		strings.TrimSpace(in.AdminGroup), strings.TrimSpace(in.ViewerGroup), in.AutoCreate, false, in.TrustMfa, p.User.ID, logoutAt)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -656,7 +738,7 @@ func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
 		Actor: events.User(p.User.ID), SubjectType: "settings", SubjectID: "oidc", Action: "security.oidc_changed",
 		Payload: map[string]any{
 			"enabled": in.Enabled, "issuer": in.Issuer, "client_id": in.ClientId, "admin_group": in.AdminGroup,
-			"viewer_group": in.ViewerGroup, "auto_create": in.AutoCreate, "link_by_username": in.LinkByUsername,
+			"viewer_group": in.ViewerGroup, "auto_create": in.AutoCreate,
 			"trust_mfa": in.TrustMfa, "logout_at_provider": logoutAt, "secret_changed": deref(in.ClientSecret) != "" || deref(in.ClearClientSecret),
 		},
 	})

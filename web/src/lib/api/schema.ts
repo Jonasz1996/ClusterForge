@@ -304,10 +304,35 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth) */
+    /**
+     * Naar Authentik om aan te melden (mode=login), een gevoelige actie opnieuw te bevestigen (mode=reauth) of je lokale account te koppelen (mode=link)
+     * @description mode=link (backlog 288): alleen met een lokale sessie van een account dat nog niet gekoppeld is. Na de aanmelding bij
+     *     Authentik wordt die Authentik-gebruiker aan jouw account gekoppeld; daarna terug naar /instellingen. Een
+     *     Authentik-gebruiker wordt nooit vanzelf aan een bestaand account gekoppeld.
+     */
     get: operations["startOidcLogin"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/auth/oidc/unlink": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Je eigen account ontkoppelen van Authentik (met je lokale wachtwoord)
+     * @description Vraagt het lokale wachtwoord, zodat je daarna zeker nog lokaal kan aanmelden. Beëindigt je andere sessies.
+     */
+    post: operations["unlinkOidc"];
     delete?: never;
     options?: never;
     head?: never;
@@ -13972,6 +13997,8 @@ export interface components {
       auth_method: "password" | "oidc";
       /** @description Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik) */
       mfa: boolean;
+      /** @description Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288) */
+      authentik_linked?: boolean;
     };
     Attention: {
       items: components["schemas"]["AttentionItem"][];
@@ -14061,7 +14088,7 @@ export interface components {
       viewer_group: string;
       /** @description Onbekende Authentik-gebruikers krijgen meteen een account */
       auto_create: boolean;
-      /** @description Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld */
+      /** @description Vervallen (backlog 288, SSO-principe): altijd false en genegeerd; koppelen gebeurt alleen expliciet in je eigen instellingen */
       link_by_username: boolean;
       /** @description Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token */
       trust_mfa: boolean;
@@ -21352,7 +21379,7 @@ export interface operations {
   startOidcLogin: {
     parameters: {
       query?: {
-        mode?: "login" | "reauth";
+        mode?: "login" | "reauth" | "link";
         /** @description Pad binnen ClusterForge om na het inloggen naar terug te gaan */
         terug?: string;
       };
@@ -21369,6 +21396,34 @@ export interface operations {
         };
         content?: never;
       };
+    };
+  };
+  unlinkOidc: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Ontkoppeld */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      429: components["responses"]["Error"];
     };
   };
   oidcCallback: {

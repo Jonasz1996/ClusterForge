@@ -24,6 +24,7 @@ import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
+import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
@@ -89,6 +90,11 @@ export default function SettingsPage() {
         <Tile>
           <div id="wachtwoord" className="scroll-mt-20">
             <PasswordCard />
+          </div>
+        </Tile>
+        <Tile>
+          <div id="authentik-koppelen" className="scroll-mt-20">
+            <AuthentikLinkCard />
           </div>
         </Tile>
         <Tile>

@@ -127,6 +127,7 @@ func toMe(p auth.Principal) gen.Me {
 		SessionExpiresAt: p.ExpiresAt,
 		AuthMethod:       method,
 		Mfa:              p.Has2FA(),
+		AuthentikLinked:  ptr(p.User.OidcSubject != nil),
 	}
 }
 
