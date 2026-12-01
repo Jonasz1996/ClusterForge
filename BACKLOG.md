@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 41 | Databases: Patroni-replica die achterloopt of ontbreekt en Galera-node die niet Synced is als eigen regel in Wat moet ik doen | bewaking | H | Het databasecluster .191-.193 is de basis van alles; nu zie je het alleen als "cluster degraded" |
 | 42 | Keepalived: een VIP die vaak wisselt (flapping) in Wat moet ik doen en als melding | bewaking | H | Een VIP die heen en weer springt, breekt verbindingen zonder dat het cluster plat ligt |
 | 43 | Capaciteit: PBS-datastores (vol binnen X weken) | feature | M | Back-ups stoppen als de datastore vol zit |
 | 44 | Wat moet ik doen sneller: onderdelen tegelijk laden | performance | M | De traagste onderdelen staan nu achter elkaar |
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
 | 39 | Draaiboekhoofdstukken HAProxy DOWN, Authentik-outpost en syslog | #266 |
 | 40 | Logboek exporteren als CSV voor Excel | #267 |
+| 41 | Galera niet Synced en Patroni-replica achter in Wat moet ik doen | #269 |
