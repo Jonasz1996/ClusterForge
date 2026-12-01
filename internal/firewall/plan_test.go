@@ -167,3 +167,19 @@ func TestPlanMediaPlatformNasPorts(t *testing.T) {
 		}
 	}
 }
+
+// clamd (plugin virusscan) is er alleen voor de app op de eigen node: nooit open voor het LAN.
+func TestPlanMediaPlatformClamd(t *testing.T) {
+	seen := false
+	for _, p := range Templates["media-platform"] {
+		if p.Port == "3310" {
+			seen = true
+			if p.Class != ClassContainers || p.Proto != "tcp" {
+				t.Errorf("poort 3310: %s/%s, wil tcp/%s", p.Proto, p.Class, ClassContainers)
+			}
+		}
+	}
+	if !seen {
+		t.Error("poort 3310 (clamd) ontbreekt in de template media-platform")
+	}
+}

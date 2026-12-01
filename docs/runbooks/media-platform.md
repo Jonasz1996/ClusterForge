@@ -131,3 +131,16 @@ in de repo van het platform.
 4. `platform-ctl.sh status` toont **NAS-share**: `gemount`. Ontbreekt de map bij de start, dan
    start de app zonder `/nas` (journal: "start zonder /nas"); mount de share en draai
    `systemctl restart cf-platform` op de VIP-node.
+
+## Virusscan (ClamAV)
+
+Voor de plugin Virusscan van het platform (docs/virusscan.md daar). Zet de parameter
+**Virusscan (ClamAV)** aan en klik op Toepassen: elke node krijgt clamav-daemon van Debian
+(`platform-ctl.sh virusscan`), met hoogstens 1,5 GB geheugen, op TCP 3310 alleen op `127.0.0.1`
+en `docker0`. De app vindt hem als `clamav` (host-gateway), dus het ClamAV-adres in de plugin
+blijft `clamav`. Na een failover gebruikt de app de clamd van zijn nieuwe node.
+
+- Na de eerste keer duurt het enkele minuten tot freshclam de definities heeft; tot dan staat
+  clamd in de plugin op "onbereikbaar" en wacht de scan (er wordt niets overgeslagen).
+- Nakijken op een node: `systemctl status clamav-daemon`, `ss -ltn | grep 3310`.
+- Uit: de parameter uit en Toepassen. clamd en freshclam stoppen; de definities blijven staan.

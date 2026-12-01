@@ -159,6 +159,15 @@ params:
       bewaren (een eigen container met yt-dlp, met internet; alleen een
       versie met compose.youtube.yaml). Draait alleen op de node met het VIP.
     default: true
+  - name: virusscan
+    type: bool
+    label: Virusscan (ClamAV)
+    help: >-
+      Voor de plugin Virusscan van het platform: clamav-daemon van Debian op
+      elke node (geheugen hoogstens 1,5 GB, de definities nemen ±1 GB), op
+      poort 3310 alleen voor de containers. Zet daarna de plugin aan in Beheer,
+      Plugins; het ClamAV-adres blijft clamav. Uit stopt clamd en wist niets.
+    default: false
   - name: nas_dir
     type: string
     label: NAS-share (map in de CT)
@@ -308,6 +317,11 @@ roles:
       - file:
           path: /etc/clusterforge/platform-cluster.yaml
           template: platform-cluster.yaml.tmpl
+      # Virusscan (plugin virusscan): clamd op elke node, alleen met de parameter.
+      - command:
+          title: virusscan (ClamAV)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh virusscan
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh virusscan --check
       - file:
           path: /usr/local/lib/clusterforge/platform-src.sh
           template: platform-src.sh.tmpl

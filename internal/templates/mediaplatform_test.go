@@ -1913,3 +1913,34 @@ func TestMediaPlatformSysteemstatus(t *testing.T) {
 		t.Errorf("platform.env zonder PLATFORM_COMMIT:\n%s", files["/etc/clusterforge/platform.env"])
 	}
 }
+
+// TestMediaPlatformVirusscan: clamd (plugin virusscan) alleen met de parameter; de app vindt
+// hem altijd als clamav (host-gateway), en uit stopt clamd zonder iets te wissen.
+func TestMediaPlatformVirusscan(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"virusscan": true})
+	files, _ := npmFiles(t, tpl, c)
+	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nVIRUSSCAN=aan\n") {
+		t.Errorf("platform.env: %s", files["/etc/clusterforge/platform.env"])
+	}
+	if !strings.Contains(files["/etc/clusterforge/platform-cluster.yaml"], "    extra_hosts:\n      - \"clamav:host-gateway\"\n") {
+		t.Errorf("platform-cluster.yaml:\n%s", files["/etc/clusterforge/platform-cluster.yaml"])
+	}
+	ctl := files["/usr/local/lib/clusterforge/platform-ctl.sh"]
+	for _, want := range []string{"MemoryMax=1536M", "StreamMaxLength 110M", "TCPSocket 3310", "apt-get install -y clamav-daemon clamav-freshclam"} {
+		if !strings.Contains(ctl, want) {
+			t.Errorf("platform-ctl.sh mist %q", want)
+		}
+	}
+
+	tpl, c = mpContext(t, nil)
+	files, _ = npmFiles(t, tpl, c)
+	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nVIRUSSCAN=uit\n") {
+		t.Errorf("platform.env zonder virusscan: %s", files["/etc/clusterforge/platform.env"])
+	}
+	n := newMPNode(t, files)
+	out, err := n.run("virusscan")
+	if err != nil || !strings.Contains(out, "Virusscan: uit") || !strings.Contains(n.log(), "systemctl disable --now clamav-daemon\n") ||
+		strings.Contains(n.log(), "apt-get") {
+		t.Fatalf("virusscan uit: %v %s\n%s", err, out, n.log())
+	}
+}
