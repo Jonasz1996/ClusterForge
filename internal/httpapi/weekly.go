@@ -123,6 +123,12 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 		w.Problems = true
 		w.Lines = append(w.Lines, fmt.Sprintf("Break-glass: %s met het noodaccount. Was dat gepland?", plural(n, "login", "logins")))
 	}
+	// Backlog 350: de noodweg die al 90 dagen niet getest is.
+	if n := len(rep.BreakGlassUntested); n > 0 {
+		w.Problems = true
+		w.Lines = append(w.Lines, fmt.Sprintf("Break-glass: %s al 90 dagen niet getest (%s). Meld eens aan in een privévenster.",
+			plural(n, "account", "accounts"), strings.Join(rep.BreakGlassUntested, ", ")))
+	}
 	// Backlog 337: wijzigingen aan accounts, alleen het aantal.
 	if n := len(rep.Accounts); n > 0 {
 		w.Lines = append(w.Lines, fmt.Sprintf("Accounts: %s (aangemaakt, rol, herstel, uit/aan, break-glass); zie het weekrapport.", plural(n, "wijziging", "wijzigingen")))

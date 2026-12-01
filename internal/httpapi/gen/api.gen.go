@@ -17659,10 +17659,13 @@ type WeekReport struct {
 	} `json:"backups"`
 
 	// BreakGlass Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20)
-	BreakGlass    *[]WeekLine    `json:"break_glass,omitempty"`
-	Capacity      []WeekCapacity `json:"capacity"`
-	CapacityWeeks int            `json:"capacity_weeks"`
-	Chain         struct {
+	BreakGlass *[]WeekLine `json:"break_glass,omitempty"`
+
+	// BreakGlassUntested Actieve break-glass-accounts zonder login in de laatste 90 dagen, de stand nu (backlog 350)
+	BreakGlassUntested *[]string      `json:"break_glass_untested,omitempty"`
+	Capacity           []WeekCapacity `json:"capacity"`
+	CapacityWeeks      int            `json:"capacity_weeks"`
+	Chain              struct {
 		Head string `json:"head"`
 		Seq  int64  `json:"seq"`
 	} `json:"chain"`

@@ -356,3 +356,33 @@ func TestWeekReportAccounts(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// Backlog 350: een break-glass-account zonder login in 90 dagen staat in de
+// weekmelding.
+func TestWeekReportBreakGlassUntested(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE users SET break_glass = true, created_at = now() - interval '200 days' WHERE username = 'admin'`); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{BreakGlass: []weekLine{}, BreakGlassUntested: []string{}}
+	if err := e.api.weekReportBreakGlass(ctx, time.Now().Add(-7*24*time.Hour), time.Now(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.BreakGlassUntested) != 1 || out.BreakGlassUntested[0] != "admin" {
+		t.Fatalf("%+v", out.BreakGlassUntested)
+	}
+	w := weeklySummary(out)
+	if !w.Problems || !strings.Contains(strings.Join(w.Lines, "\n"), "Break-glass: 1 account al 90 dagen niet getest (admin).") {
+		t.Fatalf("%+v", w)
+	}
+	// Een recente login telt als test.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload)
+		SELECT now() - interval '10 days', 'system', 'user', id::text, 'auth.break_glass_login', '{}' FROM users WHERE username = 'admin'`); err != nil {
+		t.Fatal(err)
+	}
+	out = weekReportOut{BreakGlass: []weekLine{}, BreakGlassUntested: []string{}}
+	if err := e.api.weekReportBreakGlass(ctx, time.Now().Add(-7*24*time.Hour), time.Now(), &out); err != nil || len(out.BreakGlassUntested) != 0 {
+		t.Fatalf("%v %+v", err, out.BreakGlassUntested)
+	}
+}

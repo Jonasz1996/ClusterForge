@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
@@ -132,6 +133,9 @@ type weekReportOut struct {
 	// BreakGlass (backlog 331): elke login met een break-glass-account in
 	// de week, de nieuwste eerst.
 	BreakGlass []weekLine `json:"break_glass"`
+	// BreakGlassUntested (backlog 350): actieve break-glass-accounts zonder
+	// login in de laatste 90 dagen, de stand nu.
+	BreakGlassUntested []string `json:"break_glass_untested"`
 	// Accounts (backlog 337): wat er in de week aan accounts veranderde
 	// (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste
 	// eerst, met wie het deed.
@@ -370,6 +374,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Rollouts.FailedByCluster = []weekRolloutCluster{}
 	out.AdminsNo2FA = []string{}
 	out.BreakGlass = []weekLine{}
+	out.BreakGlassUntested = []string{}
 	out.Accounts = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
@@ -1075,7 +1080,25 @@ func (s *Server) weekReportBreakGlass(ctx context.Context, from, end time.Time, 
 		out.BreakGlass = append(out.BreakGlass, weekLine{Tone: "red", Title: "Break-glass gebruikt: " + user, Detail: "vanaf " + ip,
 			Href: "/logboek?category=security", At: &at})
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// Backlog 350: de noodweg die al 90 dagen niet getest is (zoals Wat moet
+	// ik doen).
+	untested, err := s.pool.Query(ctx, `SELECT u.username FROM users u
+		LEFT JOIN LATERAL (SELECT max(e.ts) AS ts FROM events e
+			WHERE e.action = 'auth.break_glass_login' AND e.subject_type = 'user' AND e.subject_id = u.id::text) l ON true
+		WHERE u.break_glass AND u.disabled_at IS NULL AND coalesce(l.ts, u.created_at) < now() - interval '90 days'
+		ORDER BY lower(u.username)`)
+	if err != nil {
+		return err
+	}
+	names, err := pgx.CollectRows(untested, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	out.BreakGlassUntested = append(out.BreakGlassUntested, names...)
+	return nil
 }
 
 // accountActions zijn de wijzigingen aan accounts in het weekrapport.
