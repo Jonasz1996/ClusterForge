@@ -641,7 +641,7 @@ func TestLogProblems(t *testing.T) {
 	now := time.Date(2026, 11, 17, 6, 0, 0, 0, time.UTC)
 	node := &NodeLink{NodeID: nodeID, Hostname: "db1"}
 	old := Problem{EventID: "1", Name: "Al lang", Severity: 4, Since: now.Add(-time.Hour), Hosts: []HostRef{{Name: "db1", Node: node}}}
-	fresh := Problem{EventID: "2", Name: "Net begonnen", Severity: 3, Since: now.Add(-30 * time.Second), Hosts: []HostRef{{Name: "db1", Node: node}}}
+	fresh := Problem{EventID: "2", Name: "Net begonnen", Severity: 3, Since: now.Add(-30 * time.Second), Tags: []Tag{{"scope", "capacity"}, {"disk", ""}}, Hosts: []HostRef{{Name: "db1", Node: node}}}
 	low := Problem{EventID: "3", Name: "Info", Severity: 1, Since: now, Hosts: []HostRef{{Name: "db1", Node: node}}}
 	other := Problem{EventID: "4", Name: "Geen node", Severity: 5, Since: now, Hosts: []HostRef{{Name: "printer"}}}
 	count := func(action string) int {
@@ -663,6 +663,10 @@ func TestLogProblems(t *testing.T) {
 		t.Fatalf("begonnen %d, opgelost %d", count("zabbix.problem_started"), count("zabbix.problem_resolved"))
 	}
 	var payload []byte
+	// Backlog 265: de tags staan erbij.
+	if err := pool.QueryRow(ctx, `SELECT payload->>'tags' FROM events WHERE action = 'zabbix.problem_started'`).Scan(&payload); err != nil || string(payload) != "scope:capacity, disk" {
+		t.Fatalf("tags %q %v", payload, err)
+	}
 	if err := pool.QueryRow(ctx, `SELECT payload FROM events WHERE action = 'zabbix.problem_resolved'`).Scan(&payload); err != nil || !strings.Contains(string(payload), `"duration_s": 3720`) && !strings.Contains(string(payload), `"duration_s":3720`) {
 		t.Fatalf("payload %s %v", payload, err)
 	}

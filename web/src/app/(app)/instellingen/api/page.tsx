@@ -174,7 +174,7 @@ const dataSetGuide: [string, string][] = [
     "tests",
     "back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.",
   ],
-  ["zabbix_problems", "Zabbix-problemen op ClusterForge-nodes, met duur."],
+  ["zabbix_problems", "Zabbix-problemen op ClusterForge-nodes, met duur en tags."],
   [
     "flows_hourly",
     "verkeer door de OPNsense-firewalls per uur: van, naar, poort, doorgelaten of geblokkeerd, met de namen van nodes, VIP's en netten.",

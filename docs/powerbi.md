@@ -35,7 +35,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `backups` | bewaakte VM, met de nieuwste back-up en of die vers is | nu |
 | `backups_daily` | dag, Proxmox, opslag en VM: aantal back-ups, grootte en mislukte PBS-verificaties (wat Proxmox nog bewaart) | periode |
 | `tests` | back-upcontrole, failovertest, rampoefening of herstelrepetitie | periode |
-| `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur | periode |
+| `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur en `tags` (`tag:waarde, tag`, vanaf deze versie) | periode |
 | `flows_hourly` | stroom door een OPNsense-firewall per uur: van, naar, poort, actie, aantal, met namen | periode (30 dagen bewaard) |
 
 Opties:

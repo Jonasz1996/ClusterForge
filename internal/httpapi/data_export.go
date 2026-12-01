@@ -352,10 +352,11 @@ var dataSets = []dataSet{
 			WHERE r.created_at >= $1 AND r.created_at < $2 ORDER BY r.created_at`,
 	},
 	{
-		Name: "zabbix_problems", Description: "Zabbix-problemen op ClusterForge-nodes die in de periode begonnen, met duur.", Timed: true,
-		Columns: []string{"eventid", "name", "host", "severity", "severity_label", "started_at", "resolved_at", "duration_seconds"},
+		Name: "zabbix_problems", Description: "Zabbix-problemen op ClusterForge-nodes die in de periode begonnen, met duur en tags (tag:waarde, gescheiden door een komma).", Timed: true,
+		Columns: []string{"eventid", "name", "host", "severity", "severity_label", "started_at", "resolved_at", "duration_seconds", "tags"},
 		sql: `SELECT DISTINCT ON (s.payload->>'eventid', s.payload->>'host') s.payload->>'eventid', coalesce(s.payload->>'name', ''), coalesce(s.payload->>'host', ''),
-			coalesce((s.payload->>'severity')::int, 0), coalesce(s.payload->>'severity_label', ''), s.ts, r.ts, (r.payload->>'duration_s')::bigint
+			coalesce((s.payload->>'severity')::int, 0), coalesce(s.payload->>'severity_label', ''), s.ts, r.ts, (r.payload->>'duration_s')::bigint,
+			coalesce(s.payload->>'tags', '')
 			FROM events s
 			LEFT JOIN events r ON r.action = 'zabbix.problem_resolved' AND r.payload->>'eventid' = s.payload->>'eventid' AND r.payload->>'host' = s.payload->>'host'
 			WHERE s.action = 'zabbix.problem_started' AND s.ts >= $1 AND s.ts < $2
