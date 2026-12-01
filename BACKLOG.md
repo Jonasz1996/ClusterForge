@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 264 | Ruis: de tabel als CSV | meldingen | L | De cijfers verder bekijken. |
 | 265 | Data: `zabbix_problems` krijgt de tags | data | L | Problemen per dienst groeperen. |
 | 266 | Docs: docs/README.md met alle pagina's | docs | L | Eén ingang voor de documentatie. |
 | 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
@@ -394,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 261 | Grafana-paneel Agents | #535 |
 | 262 | Laatste 5 afleveringen per kanaal | #536 |
 | 263 | Prometheus: afleveringen per kanaal in 24 uur | #537 |
+| 264 | Ruis als CSV | #538 |
