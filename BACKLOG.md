@@ -393,4 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 255 | Docs: meldingen in één pagina | #529 |
 | 256 | API-gids ronde 21 en ronde 22 | #530 |
 | 257 | Data: tabel `vips` | #531 |
-| 258 | Data: tabel `updates` | PR_NR |
+| 258 | Data: tabel `updates` | #532 |
