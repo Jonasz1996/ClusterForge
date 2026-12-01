@@ -16869,6 +16869,8 @@ export interface components {
             service_down?: boolean;
             /** @description Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit. */
             remind_red?: number;
+            /** @description Backlog 86: de herinnering elke 24 uur opnieuw zolang de regel rood blijft */
+            remind_repeat?: boolean;
             /** @description Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab. */
             zabbix_from?: number;
             quiet_from: number;

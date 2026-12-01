@@ -12,7 +12,7 @@ import (
 // attentionRemind geeft de rode regels van Wat moet ik doen die al after
 // onafgebroken openstaan en nog geen herinnering kregen (backlog 50), en
 // zet ze in dezelfde stap op herinnerd. Wat weggezet is, telt niet.
-func (s *Server) attentionRemind(ctx context.Context, after time.Duration) ([]string, error) {
+func (s *Server) attentionRemind(ctx context.Context, after time.Duration, repeat bool) ([]string, error) {
 	a, err := s.attention(ctx, auth.Principal{})
 	if err != nil {
 		return nil, err
@@ -26,7 +26,7 @@ func (s *Server) attentionRemind(ctx context.Context, after time.Duration) ([]st
 		ids = append(ids, it.Id)
 		title[it.Id] = it.Title
 	}
-	done, err := s.remindIDs(ctx, ids, after)
+	done, err := s.remindIDs(ctx, ids, after, repeat)
 	if err != nil {
 		return nil, err
 	}
@@ -45,15 +45,17 @@ func (s *Server) attentionRemind(ctx context.Context, after time.Duration) ([]st
 }
 
 // remindIDs zet van ids wat al after openstaat en nog geen herinnering
-// had op herinnerd, en geeft die terug.
-func (s *Server) remindIDs(ctx context.Context, ids []string, after time.Duration) (map[string]bool, error) {
+// had op herinnerd, en geeft die terug. Met repeat (backlog 86) telt ook
+// een herinnering van meer dan 24 uur geleden als "nog geen".
+func (s *Server) remindIDs(ctx context.Context, ids []string, after time.Duration, repeat bool) (map[string]bool, error) {
 	done := map[string]bool{}
 	if len(ids) == 0 {
 		return done, nil
 	}
 	rows, err := s.pool.Query(ctx, `UPDATE attention_seen SET reminded_at = now()
-		WHERE id = ANY($1::text[]) AND reminded_at IS NULL AND first_seen <= now() - $2::interval
-		RETURNING id`, ids, after)
+		WHERE id = ANY($1::text[]) AND first_seen <= now() - $2::interval
+		  AND (reminded_at IS NULL OR ($3 AND reminded_at <= now() - interval '24 hours'))
+		RETURNING id`, ids, after, repeat)
 	if err != nil {
 		return nil, err
 	}
