@@ -329,6 +329,23 @@ func alarms(c *Cluster, rb *templates.Runbook) []alarm {
 		for _, a := range rb.Alarms {
 			out = append(out, alarm{esc(a.Alarm), esc(a.Do), a.Run})
 		}
+		// Backlog 322: een app-recept met een back-up vóór een nieuwe
+		// versie controleert na de herstart of die versie gezond draait.
+		if rb.PreUpdate != "" {
+			run := ""
+			for _, cmd := range rb.Commands {
+				if strings.Contains(strings.ToLower(cmd.Title), "stand van deze node") {
+					run = cmd.Run
+					break
+				}
+			}
+			out = append(out, alarm{"Toepassen mislukt: de nieuwe versie start niet gezond",
+				"De uitrol stopt op de eerste node die na de herstart niet gezond terugkomt; de stap in de taak toont de laatste logregels. " +
+					"De nodes daarna draaien nog de vorige versie, dus de app blijft meestal bereikbaar via het VIP. " +
+					"Lees de logregels, kijk met Stand van deze node of de node de juiste commit of het juiste image draait, en volg Terugdraaien na een update hierboven als de nieuwe versie niet wil. " +
+					"Wat elke regel betekent, staat in de handleiding van ClusterForge: docs/recepten-bijwerken.md, Na de herstart.",
+				run})
+		}
 	}
 	firstUnit := ""
 	var units []string
