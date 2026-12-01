@@ -357,7 +357,14 @@ export function WindowCharts({
 // RecentChangesCard is 'Wat is er veranderd' op een cluster: de
 // veranderingen van de laatste 24 uur, nieuwste eerst.
 export function RecentChangesCard({ kind, id }: { kind: "node" | "cluster"; id: string }) {
-  const q = useTimeline(kind, id, { hours: 24, classes: ["change"], limit: 10 });
+  // Backlog 15: kies het venster (24 u of 7 dagen) en of statuswissels
+  // (storingen, failover) ernaast staan, zodat je ziet wat veranderde
+  // vlak voor iets misging.
+  const [hours, setHours] = useState(24);
+  const [withStatus, setWithStatus] = useState(false);
+  const only: TimelineClass[] = withStatus ? ["change", "symptom"] : ["change"];
+  const q = useTimeline(kind, id, { hours, classes: only, limit: 10 });
+  const span = hours === 24 ? "de laatste 24 uur" : "de laatste 7 dagen";
   return (
     <Card
       title={
@@ -372,11 +379,33 @@ export function RecentChangesCard({ kind, id }: { kind: "node" | "cluster"; id: 
         </span>
       }
     >
+      <div className="mb-2 flex flex-wrap items-center gap-3 text-sm">
+        <span className="inline-flex overflow-hidden rounded-md border border-slate-300 dark:border-slate-700">
+          {[24, 168].map((h) => (
+            <button
+              key={h}
+              type="button"
+              aria-pressed={hours === h}
+              onClick={() => setHours(h)}
+              className={cx(
+                "px-2 py-0.5",
+                hours === h ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
+              )}
+            >
+              {h === 24 ? "24 u" : "7 dagen"}
+            </button>
+          ))}
+        </span>
+        <label className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+          <input type="checkbox" checked={withStatus} onChange={(e) => setWithStatus(e.target.checked)} />
+          Ook storingen en statuswissels
+        </label>
+      </div>
       {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
       {q.isError && <Alert>{q.error instanceof Error ? q.error.message : "Tijdlijn laden mislukt"}</Alert>}
       {q.data && (
         <>
-          <TimelineList entries={q.data.entries} newestFirst empty="Niets veranderd in de laatste 24 uur." />
+          <TimelineList entries={q.data.entries} newestFirst empty={`Niets veranderd in ${span}.`} />
           {q.data.has_more && <p className="mt-2 text-sm text-slate-500">De laatste tien; de rest staat in de tijdlijn.</p>}
         </>
       )}
