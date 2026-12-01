@@ -637,6 +637,8 @@ export type ImportToken = {
   expires_at: string | null;
   rotated_at: string | null;
   expired: boolean;
+  // Backlog 79: aanvragen met 429 de voorbije 24 uur.
+  limited_24h?: number;
 };
 
 export function useImportTokens() {

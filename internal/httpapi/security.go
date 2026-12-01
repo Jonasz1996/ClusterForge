@@ -566,6 +566,12 @@ func (s *Server) ListSecurityImportTokens(w http.ResponseWriter, r *http.Request
 		s.securityError(w, r, err)
 		return
 	}
+	if s.tokenLimited != nil {
+		now := time.Now()
+		for i := range list {
+			list[i].Limited24h = s.tokenLimited.count(list[i].ID, now)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "path": importBase + "/nmap"})
 }
 

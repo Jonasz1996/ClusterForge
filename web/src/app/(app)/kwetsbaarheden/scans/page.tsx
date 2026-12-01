@@ -663,6 +663,11 @@ function AutoImport() {
                   {t.last_used_at ? `, laatst ${new Date(t.last_used_at).toLocaleString("nl-BE")} vanaf ${t.last_used_ip}` : ", nog niet gebruikt"}
                   {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString("nl-BE")}`}
                 </span>
+                {!!t.limited_24h && (
+                  <span title="Zoveel aanvragen kregen de voorbije 24 uur 429 (te veel aanvragen). Vraagt het pentestsysteem in een lus?">
+                    <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
+                  </span>
+                )}
                 {t.expired ? (
                   <span className="font-medium text-red-600">verlopen</span>
                 ) : t.expires_at ? (
