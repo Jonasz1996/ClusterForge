@@ -377,4 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 243 | Docs: maandrapport met jobs, logins en ruis per titel | #516 |
 | 244 | API-gids ronde 20 (Meldingen en ruis) en ronde 21 | #517 |
 | 245 | Gedempt cluster op de clusterpagina | #519 |
-| 246 | Overzichten noemen wat gedempt is | PR_NR |
+| 246 | Overzichten noemen wat gedempt is | #520 |
