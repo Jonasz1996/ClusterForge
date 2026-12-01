@@ -34,15 +34,22 @@ export default function LoginPage() {
 
   // Kwam je hier vanaf een andere pagina, dan was je sessie verlopen.
   const [expired, setExpired] = useState(false);
+  // Weigerde Authentik omdat het account al bestaat, dan na het lokaal
+  // aanmelden meteen naar Authentik koppelen.
+  const naarKoppelen = !!oidcError && /koppel/i.test(oidcError);
+  const naLogin = () => (naarKoppelen ? "/instellingen#authentik-koppelen" : returnPath(window.location.search));
   useEffect(() => {
     // Na een reset eerst een nieuw wachtwoord en een nieuwe TOTP.
-    if (me.data && !setupPending(me.data)) router.replace(returnPath(window.location.search));
-  }, [me.data, router]);
+    if (me.data && !setupPending(me.data)) router.replace(naarKoppelen ? "/instellingen#authentik-koppelen" : returnPath(window.location.search));
+  }, [me.data, router, naarKoppelen]);
   useEffect(() => {
     // Alleen in de browser leesbaar; bij de statische export is er geen URL.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExpired(new URLSearchParams(window.location.search).has("terug"));
-    setOidcError(new URLSearchParams(window.location.search).get("oidc_fout"));
+    const fout = new URLSearchParams(window.location.search).get("oidc_fout");
+    setOidcError(fout);
+    // Backlog 294: Authentik geweigerd, dan meteen de lokale login.
+    if (fout) setShowLocal(true);
   }, []);
 
   function startOidc() {
@@ -65,7 +72,7 @@ export default function LoginPage() {
       setCsrfToken(res.csrf_token);
       qc.setQueryData(meQueryKey, res);
       setPassword("");
-      if (!setupPending(res)) router.replace(returnPath(window.location.search));
+      if (!setupPending(res)) router.replace(naLogin());
     } catch (err) {
       if (err instanceof ApiError && err.code === "totp_required") {
         setNeedsCode(true);
@@ -106,7 +113,16 @@ export default function LoginPage() {
           onSubmit={onSubmit}
           className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
         >
-          {oidcError && <Alert>Inloggen via Authentik lukte niet: {oidcError}</Alert>}
+          {oidcError && (
+            <Alert>
+              Inloggen via Authentik lukte niet: {oidcError}
+              <span className="mt-1 block">
+                {naarKoppelen
+                  ? "Meld je hieronder lokaal aan; daarna ga je meteen naar Authentik koppelen."
+                  : "Lokaal aanmelden met gebruikersnaam, wachtwoord en code werkt altijd."}
+              </span>
+            </Alert>
+          )}
           {error && <Alert>{error}</Alert>}
           {!error && !oidcError && expired && <Alert kind="info">Je sessie is verlopen of beëindigd. Log opnieuw in; daarna ga je terug naar waar je was.</Alert>}
           {oidcOn && !needsCode && (
