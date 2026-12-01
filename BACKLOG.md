@@ -77,10 +77,28 @@ voorvoegsel van #431 mag niet meer kunnen), verhuist de laatste routes met
 een sessie naar de OpenAPI en brengt Zabbix, drift en failovertests naar
 Prometheus.
 
+Ronde 16 (1/12 nacht): punten 173 tot 184 zijn klaar (#442 tot #453);
+185 tot 196 zijn de nieuwe lijst. Alle sessieroutes staan nu in de
+OpenAPI. Deze ronde brengt de overige bewaakte systemen (publicatie,
+CrowdSec, Kubernetes, OPNsense) naar Prometheus, zet Zabbix en
+failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 185 | Test: elke metriek uit /metrics staat in de API-gids | test | H | De gids loopt elke ronde achter; een test houdt hem bij. |
+| 186 | Dagoverzicht: nieuwe Zabbix-problemen van ernst hoog en ramp | rapport | M | De ochtendmail zegt niets over Zabbix. |
+| 187 | Weekrapport: Zabbix-problemen van de week per ernst | rapport | M | Hoeveel en hoe lang, naast de eigen cijfers. |
+| 188 | Weekrapport: laatste failovertest per cluster | rapport | M | Zelfde als de back-upcontrole (#449). |
+| 189 | Prometheus: publicatie (proxy hosts die niet antwoorden, certificaten van NPM) | bewaking | M | Staat alleen op de pagina Publicatie. |
+| 190 | Prometheus: CrowdSec (LAPI bereikbaar, actieve bans) | bewaking | M | Een stille CrowdSec valt nu niet op buiten de GUI. |
+| 191 | Prometheus: Kubernetes (nodes niet klaar, pods die blijven herstarten) | bewaking | M | De score ziet het, /metrics niet. |
+| 192 | Prometheus: OPNsense (CARP-stand per firewall) | bewaking | M | Een firewall die BACKUP blijft na een wissel, moet opvallen. |
+| 193 | Wat moet ik doen: cluster zonder back-upcontrole in vijf weken | bewaking | M | Eerst nakijken of het beleid dit al meldt. |
+| 194 | Instellingen → API: voorbeeldalarmen als bestand downloaden | UX | L | Kopiëren uit de pagina is foutgevoelig. |
+| 195 | Handleiding: Prometheus koppelen (scrape-config met token, scope metrics) | docs | L | Hoe je begint, staat nergens bij elkaar. |
+| 196 | API-gids: metrieken en alarmen van ronde 16 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -269,4 +287,4 @@ Prometheus.
 | 181 | Prometheus Zabbix | #450 |
 | 182 | Prometheus drift | #451 |
 | 183 | Prometheus failovertest | #452 |
-| 184 | API-gids ronde 15 | PR_NR |
+| 184 | API-gids ronde 15 | #453 |
