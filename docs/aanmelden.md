@@ -37,6 +37,16 @@ Je wachtwoord en code blijven werken. Ontkoppelen doe je op dezelfde kaart, met 
 
 Zegt de loginpagina dat de gebruikersnaam al bestaat, dan toont ze meteen de lokale login. Meld je lokaal aan: je komt dan rechtstreeks bij **Authentik koppelen**. Bij een andere fout (geen groep, verlopen poging) werkt de lokale login ook altijd.
 
+## Rollen
+
+| Rol | Mag |
+| --- | --- |
+| **Beheerder** | alles: clusters, nodes, Toepassen, updates, instellingen, accounts |
+| **Kijker** (alleen-lezen) | alles bekijken: overzicht, clusters, logboek, rapporten, Grafana-data; daarnaast alleen wat over zichzelf gaat: eigen wachtwoord, 2FA, sessies, voorkeuren en Authentik-koppeling, de assistent en uitleg vragen, Kubernetes-lessen en een kubeconfig die alleen leest |
+| **Break-glass** | een beheerder die altijd lokaal blijft (zie hieronder) |
+
+Een kijker kan niets wijzigen aan clusters, nodes of instellingen: elke andere wijzigende aanroep van de API vraagt de rol beheerder. Een test in de code (`TestViewerCannotWrite`) bewaakt dat bij elke nieuwe functie.
+
 ## Accounts beheren (beheerder)
 
 **Instellingen → Accounts** toont per account de rol, of 2FA aan staat, of het aan Authentik gekoppeld is en wanneer het laatst aanmeldde. Elke knop vraagt je eigen wachtwoord (of je code als 2FA aan staat) en een bevestiging; niets wordt verwijderd.
