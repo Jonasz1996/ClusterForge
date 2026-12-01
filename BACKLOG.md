@@ -326,4 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 209 | Zabbix-dashboards: problemen van de gekozen host | #482 |
 | 210 | Zabbix-dashboards: sjabloon Databases | uitgesteld: eerst nakijken welke Galera- en Patroni-templates (en dus keys) Jonas' Zabbix gebruikt; een sjabloon met verkeerde keys toont niets |
 | 211 | Zabbix-dashboards: tabellen verversen mee (verborgen tabblad pauzeerde al) | #483 |
-| 212 | Data-export: Wat moet ik doen | PR_NR |
+| 212 | Data-export: Wat moet ik doen | #484 |
