@@ -112,7 +112,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 241 | Prometheus: hoe lang een /data-aanvraag duurt per tabel | metrics | L | Trage tabellen vinden voor ze Power BI laten haperen. |
 | 242 | Zabbix-dashboards: tabelpaneel als CSV downloaden | zabbix | L | Zoals de grafiek in #502. |
 | 243 | Docs: maandrapport met de nieuwe tabellen (jobs, logins, ruis per titel) | docs | L | Het voorbeeld bijwerken. |
 | 244 | API-gids: metrieken, tabellen en alarmen van ronde 20 | docs | L | Elke ronde afsluiten in Instellingen → API. |
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 238 | Wat moet ik doen: al 30 dagen gedempt | #511 |
 | 239 | Grafana-dashboard: luidste meldingen | #512 |
 | 240 | Grafana-dashboard: logins | #513 |
+| 241 | Prometheus: duur van /data per tabel | #514 |

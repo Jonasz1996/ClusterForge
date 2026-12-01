@@ -40,7 +40,7 @@ Opties:
 
 Tijden staan in UTC. Een antwoord heeft hoogstens 50.000 rijen; staat er meer, dan zegt de kop `X-ClusterForge-Truncated` het en vraag je een kortere periode.
 
-Of Power BI nog ververst, zie je in Prometheus: `clusterforge_data_last_read_timestamp_seconds{table}` is per tabel de laatste lezing, en het alarm **ClusterForgeDataNietGelezen** gaat af na twee dagen zonder lezing. Kreeg een rapport een afgekapt antwoord, dan telt `clusterforge_data_truncated_total{table}` op en gaat **ClusterForgeDataAfgekapt** af.
+Of Power BI nog ververst, zie je in Prometheus: `clusterforge_data_last_read_timestamp_seconds{table}` is per tabel de laatste lezing, en het alarm **ClusterForgeDataNietGelezen** gaat af na twee dagen zonder lezing. Kreeg een rapport een afgekapt antwoord, dan telt `clusterforge_data_truncated_total{table}` op en gaat **ClusterForgeDataAfgekapt** af. Hoe lang een tabel nodig heeft, staat in `clusterforge_data_last_read_seconds{table}`; boven 30 seconden gaat **ClusterForgeDataTraag** af.
 
 ## Power BI Desktop
 
