@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 318 | Taken: filter Toepassen met uitkomst | web | L | Mislukte uitrollen snel terugvinden. |
 | 320 | Grafana: paneel mislukte Toepassen per node (rollouts.failed_node) | grafana | L | Welke node houdt updates tegen. |
 | 321 | Docs: recepten-bijwerken, de status-commando's en de health-check na een herstart uitleggen | docs | M | Wat "LET OP" in Stand van deze node betekent. |
 | 322 | Draaiboek: alarm "nieuwe versie start niet gezond" per app-recept, met wat je doet | docs | M | Het alarm staat waar je het zoekt. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 319 | Prometheus: accounts zonder login in 90 dagen | #600 |
 | 316 | Homepage status: draait de gebouwde commit | #601 |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen | #602 |
+| 318 | Taken: filter Toepassen | PR_NR |

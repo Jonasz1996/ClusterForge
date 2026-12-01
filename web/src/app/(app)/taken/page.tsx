@@ -13,6 +13,13 @@ import { useJobs, type JobFilter } from "@/lib/proxmox";
 const filters = {
   mij: { label: "Door mij", query: { who: "me" }, empty: "Je startte nog geen taken." },
   mislukt: { label: "Mislukt", query: { status: "failed" }, empty: "Geen mislukte taken." },
+  // Backlog 318: elke Toepassen van een cluster, en alleen de mislukte.
+  toepassen: { label: "Toepassen", query: { kind: "cluster.apply" }, empty: "Nog geen Toepassen." },
+  toepassenMislukt: {
+    label: "Toepassen mislukt",
+    query: { kind: "cluster.apply", status: "failed" },
+    empty: "Geen mislukte Toepassen.",
+  },
   mensen: { label: "Door gebruikers", query: { who: "people" }, empty: "Nog geen taken van gebruikers." },
   alles: { label: "Alles, ook automatisch", query: {}, empty: "Nog geen taken. Start er een vanuit Proxmox of een node." },
 } satisfies Record<string, { label: string; query: JobFilter; empty: string }>;

@@ -146,6 +146,8 @@ export type JobFilter = {
   // Fase 47: wie de taak startte en de status.
   who?: "me" | "people" | "all";
   status?: JobStatus;
+  // Backlog 318: de soort, bv. cluster.apply.
+  kind?: string;
 };
 
 // Taken verversen snel zolang er een loopt.
