@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 219 | Ruis: luidste titels per soort | #491 |
 | 220 | API-gids ronde 18 (Grafana en lezingen bij Data) | #492 |
 | 221 | Meldingen: één titel dempen | #493 |
-| 222 | Ruis: periode 24 uur, 7 of 30 dagen | PR_NR |
+| 222 | Ruis: periode 24 uur, 7 of 30 dagen | #494 |
