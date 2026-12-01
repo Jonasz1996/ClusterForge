@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 291 | Venster Toepassen: per recept tonen welke back-up vooraf gemaakt wordt (of dat er geen is) | web | M | Weten wat je kan terugzetten voor je op Toepassen klikt. |
 | 292 | Authentik: commando Back-up van vóór de update terugzetten, als taak over alle nodes (eerst overal stoppen) | recept | M | Nu alleen met de hand (docs/recepten-bijwerken.md). |
 | 293 | Gebruikers (admin): kolom Authentik gekoppeld, en ontkoppelen voor een ander account met bevestiging | auth | M | SSO-principe: koppelingen zichtbaar en terug te draaien. |
 | 294 | Loginpagina: na een geweigerde Authentik-login op een bestaand account een knop Lokaal aanmelden, met daarna de weg naar Authentik koppelen | web | M | De eerste keer na #557 komt Jonas daar meteen terecht. |
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 286 | API-gids ronde 23 + lijst ronde 24 | #564 |
 | 289 | cssthema en VaultX wachten na herstart op gezond | #565 |
 | 290 | Authentik wacht na nieuw image op ready | #566 |
+| 291 | Toepassen toont de back-up vooraf per recept | #567 |

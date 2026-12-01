@@ -26,6 +26,10 @@ type Runbook struct {
 	// Backup zegt waar de app zijn eigen back-ups en kopieën zet, naast de
 	// back-up van de VM in Proxmox.
 	Backup string `yaml:"backup,omitempty"`
+	// PreUpdate zegt in één zin welke back-up het recept vóór een nieuwe
+	// versie zelf maakt en waar (backlog 291); het venster Toepassen toont
+	// hem. Leeg: geen eigen back-up, alleen de snapshot vooraf.
+	PreUpdate string `yaml:"pre_update,omitempty"`
 	// Commands zijn de handigste commando's op een node.
 	Commands []RunbookCommand `yaml:"commands,omitempty"`
 	// Alarms zijn de bekendste alarmen van deze app, met wat je doet.

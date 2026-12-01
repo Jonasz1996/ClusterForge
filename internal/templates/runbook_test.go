@@ -46,3 +46,15 @@ func TestRunbook(t *testing.T) {
 		}
 	}
 }
+
+// TestRunbookPreUpdate (backlog 291): elk recept dat vóór een nieuwe versie
+// zelf een back-up maakt, zegt dat in pre_update; het venster Toepassen
+// toont het.
+func TestRunbookPreUpdate(t *testing.T) {
+	for _, name := range []string{"authentik", "cssthema", "homepage", "vaultx"} {
+		tpl, ok := BuiltinRegistry().Latest(name)
+		if !ok || tpl.Runbook == nil || !strings.Contains(tpl.Runbook.PreUpdate, "dump") {
+			t.Errorf("%s: geen pre_update met de dump", name)
+		}
+	}
+}
