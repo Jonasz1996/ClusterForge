@@ -2,11 +2,16 @@ package httpapi
 
 import (
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -62,6 +67,51 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		cs[c.Cluster.Status]++
 	}
 	m.counts("clusters", "status", cs)
+
+	// Backlog 54: per cluster, zodat een scraper per cluster kan alarmeren.
+	m.help("clusterforge_cluster_status", "gauge", "1 voor de huidige status van elk cluster.")
+	slug := map[uuid.UUID]string{}
+	for _, c := range clusters {
+		slug[c.Cluster.ID] = c.Cluster.Slug
+		m.line("clusterforge_cluster_status", map[string]string{"cluster": c.Cluster.Slug, "env": string(c.Cluster.Environment), "status": c.Cluster.Status}, 1)
+	}
+	m.help("clusterforge_cluster_down", "gauge", "1 als het cluster plat ligt, anders 0.")
+	for _, c := range clusters {
+		down := 0.0
+		if c.Cluster.Status == "down" {
+			down = 1
+		}
+		m.line("clusterforge_cluster_down", map[string]string{"cluster": c.Cluster.Slug}, down)
+	}
+	if vips, err := s.q.ListVIPOwners(ctx); err == nil {
+		m.help("clusterforge_vip_owned", "gauge", "1 als het VIP een eigenaar heeft (owner = de node), 0 zonder eigenaar.")
+		for _, v := range vips {
+			owner, val := "", 0.0
+			if v.OwnerHostname != nil && *v.OwnerHostname != "" {
+				owner, val = *v.OwnerHostname, 1
+			}
+			m.line("clusterforge_vip_owned", map[string]string{"cluster": slug[v.ClusterID], "address": v.Address.String(), "owner": owner}, val)
+		}
+	} else {
+		s.log.WarnContext(ctx, "metrics: VIP's lezen", "err", err)
+	}
+	if src, err := certs.Read(ctx, s.q, s.publish); err == nil {
+		m.help("clusterforge_certificate_expiry_seconds", "gauge", "Seconden tot het certificaat verloopt (negatief: verlopen).")
+		now := time.Now()
+		for _, it := range certs.Build(src, now).Items {
+			if it.NotAfter == nil {
+				continue
+			}
+			le := "false"
+			if it.LetsEncrypt {
+				le = "true"
+			}
+			m.line("clusterforge_certificate_expiry_seconds", map[string]string{"name": it.Name, "where": it.Where, "source": it.Source, "letsencrypt": le},
+				math.Round(it.NotAfter.Sub(now).Seconds()))
+		}
+	} else {
+		s.log.WarnContext(ctx, "metrics: certificaten lezen", "err", err)
+	}
 
 	m.help("clusterforge_nodes", "gauge", "Aantal nodes per status en levensfase.")
 	ns := map[[2]string]int{}

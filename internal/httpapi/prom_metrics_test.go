@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -11,7 +12,15 @@ import (
 // TestPromMetrics: /api/v1/metrics alleen met de scope 'metrics' en voor
 // alle clusters; het antwoord is het Prometheus-tekstformaat.
 func TestPromMetrics(t *testing.T) {
-	_, c := adminClient(t)
+	e, c := adminClient(t)
+	// Backlog 54: een cluster dat plat ligt, met een VIP zonder eigenaar.
+	var clusterID string
+	if err := e.pool.QueryRow(context.Background(), `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('web', 'Web', 'generic', 'prod', 'down') RETURNING id`).Scan(&clusterID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO vips (cluster_id, address) VALUES ($1, '10.0.0.50')`, clusterID); err != nil {
+		t.Fatal(err)
+	}
 	mint := func(body map[string]any) string {
 		var tok struct {
 			Token string `json:"token"`
@@ -49,6 +58,10 @@ func TestPromMetrics(t *testing.T) {
 		`clusterforge_nodes{lifecycle="active",status="unknown"} 1`,
 		`clusterforge_attention_items{tone="red"} `,
 		"clusterforge_build_info{version=",
+		`clusterforge_cluster_status{cluster="web",env="prod",status="down"} 1`,
+		`clusterforge_cluster_down{cluster="web"} 1`,
+		`clusterforge_vip_owned{address="10.0.0.50",cluster="web",owner=""} 0`,
+		"# TYPE clusterforge_certificate_expiry_seconds gauge",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("mist %q in:\n%s", want, body)
