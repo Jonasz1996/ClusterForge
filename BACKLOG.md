@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 341 | Docs: rollen, en een test dat een kijker niets wijzigt | #618 |
 | 342 | Deadlock bij uitrollen (vips en nodes) opgelost | #619 |
 | 343 | API-gids ronde 27 en lijst ronde 28 | #620 |
-| 344 | Docs: stappenplan SSO-migratie | PR_NR |
+| 344 | Docs: stappenplan SSO-migratie | #621 |
