@@ -667,6 +667,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			who = "Incident " + name + " automatisch geanalyseerd door de assistent"
 		}
 		return who + ", " + dollars(p["cost_usd"]) + paren(str(p, "model"))
+	case "audit.syslog_updated":
+		if p["enabled"] != true {
+			return "Doorsturen van het logboek naar syslog uitgezet"
+		}
+		how := "TCP"
+		if p["tls"] == true {
+			how = "TLS"
+		}
+		return "Logboek doorsturen naar syslog op " + str(p, "address") + " via " + how
 	case "assistant.settings_updated":
 		if len(e.Changes) == 1 && e.Changes[0].Field == "key_changed" {
 			return "API-sleutel van de assistent vervangen"

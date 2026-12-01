@@ -19,6 +19,7 @@ import { AgentEndpointsCard } from "@/components/settings/AgentEndpointsCard";
 import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
 import { NotifyCard } from "@/components/settings/NotifyCard";
+import { SyslogCard } from "@/components/settings/SyslogCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 
@@ -35,6 +36,7 @@ const sections: { id: string; label: string }[] = [
   { id: "locatie", label: "Locatie van ClusterForge" },
   { id: "agents-bijwerken", label: "Agents bijwerken" },
   { id: "schijfbewaking", label: "Schijfbewaking" },
+  { id: "syslog", label: "Logboek naar syslog" },
   { id: "dashboard-api", label: "Dashboard-API" },
   { id: "publicatie", label: "Domeinen en publicatie" },
 ];
@@ -119,6 +121,13 @@ export default function SettingsPage() {
             <NotifyCard isAdmin={isAdmin} />
           </div>
         </Tile>
+        {isAdmin && (
+          <Tile>
+            <div id="syslog" className="scroll-mt-20">
+              <SyslogCard isAdmin={isAdmin} />
+            </div>
+          </Tile>
+        )}
         <Tile>
           <div id="schijfbewaking" className="scroll-mt-20">
             <DiskWatchSettingsCard isAdmin={isAdmin} />

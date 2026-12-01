@@ -1708,17 +1708,18 @@ type NodeStatus struct {
 }
 
 type NotifySetting struct {
-	ID          int32
-	Channels    []byte
-	ChannelsEnc []byte
-	KeyID       string
-	Rules       []byte
-	Cursor      int64
-	CertsSentOn pgtype.Date
-	UpdatedAt   time.Time
-	UpdatedBy   *uuid.UUID
-	DownSent    []string
-	DailySentOn pgtype.Date
+	ID           int32
+	Channels     []byte
+	ChannelsEnc  []byte
+	KeyID        string
+	Rules        []byte
+	Cursor       int64
+	CertsSentOn  pgtype.Date
+	UpdatedAt    time.Time
+	UpdatedBy    *uuid.UUID
+	DownSent     []string
+	DailySentOn  pgtype.Date
+	WeeklySentOn pgtype.Date
 }
 
 type ObservedConnection struct {

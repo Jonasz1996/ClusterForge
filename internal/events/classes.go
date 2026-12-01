@@ -191,6 +191,8 @@ var classes = map[string]Class{
 	"incident.opened": ClassInfo, "incident.escalated": ClassInfo, "incident.resolved": ClassInfo,
 	"incident.reopened": ClassInfo, "incident.note_updated": ClassInfo, "incident.analyzed": ClassInfo,
 
+	"audit.syslog_updated":       ClassChange,
+	"audit.syslog_test":          ClassInfo,
 	"assistant.settings_updated": ClassInfo, "assistant.asked": ClassInfo, "assistant.budget_reached": ClassInfo,
 	"risk.grade_changed": ClassInfo, "risk.accepted": ClassInfo, "risk.acceptance_removed": ClassInfo,
 	"docs.target_connected": ClassInfo, "docs.target_updated": ClassInfo, "docs.target_disconnected": ClassInfo,

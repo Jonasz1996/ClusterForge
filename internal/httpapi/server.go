@@ -70,6 +70,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 	"github.com/Jonasz1996/clusterforge/internal/stacks"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
@@ -139,6 +140,7 @@ type Server struct {
 	firewall     *firewall.Service
 	pvehosts     *pvehost.Service
 	capacity     *capacity.Service
+	syslog       *syslogfwd.Service
 	resources    *resources.Service
 	pbs          *pbs.Service
 	truenas      *truenas.Service
@@ -271,6 +273,8 @@ type Deps struct {
 	PVEHosts *pvehost.Service
 	// Capacity is de capaciteitsplanning (backlog 4).
 	Capacity *capacity.Service
+	// Syslog stuurt het logboek door naar syslog (backlog 27).
+	Syslog *syslogfwd.Service
 	// PBS beheert de Proxmox Backup Servers (fase 32).
 	PBS *pbs.Service
 	// TrueNAS beheert TrueNAS SCALE (fase 37).
@@ -339,6 +343,7 @@ func New(d Deps) *Server {
 		security:     d.Security,
 		pvehosts:     d.PVEHosts,
 		capacity:     d.Capacity,
+		syslog:       d.Syslog,
 		pbs:          d.PBS,
 		truenas:      d.TrueNAS,
 		aiverslag:    d.AIVerslag,
@@ -440,6 +445,9 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/auto-brakes/resume", s.resumeAutoBrake)
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
+		api.With(s.requireSession).Get("/settings/syslog", s.getSyslog)
+		api.With(s.requireSession).Put("/settings/syslog", s.putSyslog)
+		api.With(s.requireSession).Post("/settings/syslog/test", s.testSyslog)
 		api.With(s.requireSession).Post("/security/import-tokens/{tokenId}/rotate", s.rotateImportToken)
 		api.With(s.requireSession).Get("/attention/snoozes", s.listAttentionSnoozes)
 		api.With(s.requireSession).Post("/attention/snoozes", s.snoozeAttention)
