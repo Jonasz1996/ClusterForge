@@ -169,7 +169,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 353 | Weekrapport: gemiddelde en langste duur van Toepassen per cluster | rapport | L | Uitrollen die steeds langer duren. |
 | 354 | Data: tabel account_events (wijzigingen en logins per account) voor Power BI | data | L | Wie deed wat met welk account, over maanden. |
 | 355 | API-gids: metrieken, tabellen en alarmen van ronde 28, en lijst ronde 29 | docs | L | Elke ronde afsluiten. |
 
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 350 | Weekmelding: break-glass niet getest | #627 |
 | 351 | Toepassen: duur van de vorige keer | #628 |
 | 352 | Metric duur laatste Toepassen | #629 |
+| 353 | Weekrapport: duur Toepassen | PR_NR |

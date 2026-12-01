@@ -116,6 +116,9 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		for _, c := range ro.FailedByCluster {
 			row("toepassen", "mislukt op "+c.Cluster, c.Failed, "", fmt.Sprintf("van %d", c.Total))
 		}
+		for _, d := range ro.Durations {
+			row("toepassen", "langste duur op "+d.Cluster, int(d.MaxSeconds), "seconden", fmt.Sprintf("gemiddeld %.0f s over %d keer", d.AvgSeconds, d.Count))
+		}
 	}
 	for _, l := range r.BreakGlass {
 		at := ""

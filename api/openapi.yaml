@@ -12151,6 +12151,17 @@ components:
                   cluster: { type: string }
                   failed: { type: integer }
                   total: { type: integer }
+            durations:
+              type: array
+              description: Per cluster de gemiddelde en langste duur van de geslaagde Toepassen in de week, de langste eerst (backlog 353, top 5)
+              items:
+                type: object
+                required: [cluster, count, avg_seconds, max_seconds]
+                properties:
+                  cluster: { type: string }
+                  count: { type: integer }
+                  avg_seconds: { type: number }
+                  max_seconds: { type: number }
         admins_no_2fa:
           type: array
           items: { type: string }

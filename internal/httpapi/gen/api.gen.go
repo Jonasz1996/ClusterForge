@@ -17700,7 +17700,15 @@ type WeekReport struct {
 	Rollouts *struct {
 		// Clusters Aantal verschillende clusters
 		Clusters int `json:"clusters"`
-		Failed   int `json:"failed"`
+
+		// Durations Per cluster de gemiddelde en langste duur van de geslaagde Toepassen in de week, de langste eerst (backlog 353, top 5)
+		Durations *[]struct {
+			AvgSeconds float32 `json:"avg_seconds"`
+			Cluster    string  `json:"cluster"`
+			Count      int     `json:"count"`
+			MaxSeconds float32 `json:"max_seconds"`
+		} `json:"durations,omitempty"`
+		Failed int `json:"failed"`
 
 		// FailedByCluster De clusters met de meeste mislukte Toepassen in de week (backlog 323, top 5)
 		FailedByCluster *[]struct {

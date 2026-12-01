@@ -386,3 +386,29 @@ func TestWeekReportBreakGlassUntested(t *testing.T) {
 		t.Fatalf("%v %+v", err, out.BreakGlassUntested)
 	}
 }
+
+// Backlog 353: gemiddelde en langste duur van Toepassen per cluster.
+func TestWeekReportRolloutDurations(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('du', 'Du', 'generic', 'lab') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, error, created_at, started_at, finished_at) VALUES
+		('cluster.apply', 'T', 'succeeded', $1, '', now() - interval '1 hour', now() - interval '1 hour', now() - interval '1 hour' + interval '60 seconds'),
+		('cluster.apply', 'T', 'succeeded', $1, '', now() - interval '2 hours', now() - interval '2 hours', now() - interval '2 hours' + interval '180 seconds'),
+		('cluster.apply', 'T', 'failed', $1, 'x', now() - interval '3 hours', now() - interval '3 hours', now() - interval '3 hours' + interval '900 seconds')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{}
+	out.Rollouts.Lines, out.Rollouts.FailedByCluster, out.Rollouts.Durations = []weekLine{}, []weekRolloutCluster{}, []weekRolloutDuration{}
+	now := time.Now()
+	if err := e.api.weekReportRollouts(ctx, now.Add(-7*24*time.Hour), now.Add(time.Minute), &out); err != nil {
+		t.Fatal(err)
+	}
+	d := out.Rollouts.Durations
+	if len(d) != 1 || d[0].Cluster != "Du" || d[0].Count != 2 || d[0].AvgSeconds != 120 || d[0].MaxSeconds != 180 {
+		t.Fatalf("%+v", d)
+	}
+}
