@@ -11554,9 +11554,18 @@ components:
         verify_failed: { type: integer }
         security_new: { type: integer }
         security_resolved: { type: integer }
+    WeekLastTest:
+      type: object
+      required: [cluster_id, name, result, at, old]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        result: { type: string, enum: [pass, warning, fail, error] }
+        at: { type: string, format: date-time }
+        old: { type: boolean, description: Ouder dan vijf weken }
     WeekReport:
       type: object
-      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks, zabbix]
+      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks, zabbix, failover_tests]
       properties:
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
@@ -11589,15 +11598,7 @@ components:
             clusters:
               type: array
               description: Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst
-              items:
-                type: object
-                required: [cluster_id, name, result, at, old]
-                properties:
-                  cluster_id: { type: string, format: uuid }
-                  name: { type: string }
-                  result: { type: string, enum: [pass, warning, fail, error] }
-                  at: { type: string, format: date-time }
-                  old: { type: boolean, description: Ouder dan vijf weken }
+              items: { $ref: "#/components/schemas/WeekLastTest" }
         disks: { type: array, items: { $ref: "#/components/schemas/WeekDisk" } }
         capacity: { type: array, items: { $ref: "#/components/schemas/WeekCapacity" } }
         capacity_weeks: { type: integer }
@@ -11633,6 +11634,10 @@ components:
             seq: { type: integer, format: int64 }
         api: { type: array, items: { $ref: "#/components/schemas/WeekAPIToken" } }
         logins: { type: array, items: { $ref: "#/components/schemas/WeekLogin" } }
+        failover_tests:
+          type: array
+          description: Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
+          items: { $ref: "#/components/schemas/WeekLastTest" }
         zabbix:
           type: object
           required: [started, resolved, longest]

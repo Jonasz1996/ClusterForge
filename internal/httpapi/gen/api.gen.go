@@ -4929,6 +4929,30 @@ func (e WeekDiskKind) Valid() bool {
 	}
 }
 
+// Defines values for WeekLastTestResult.
+const (
+	WeekLastTestResultError   WeekLastTestResult = "error"
+	WeekLastTestResultFail    WeekLastTestResult = "fail"
+	WeekLastTestResultPass    WeekLastTestResult = "pass"
+	WeekLastTestResultWarning WeekLastTestResult = "warning"
+)
+
+// Valid indicates whether the value is a known member of the WeekLastTestResult enum.
+func (e WeekLastTestResult) Valid() bool {
+	switch e {
+	case WeekLastTestResultError:
+		return true
+	case WeekLastTestResultFail:
+		return true
+	case WeekLastTestResultPass:
+		return true
+	case WeekLastTestResultWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WeekLineTone.
 const (
 	WeekLineToneAmber   WeekLineTone = "amber"
@@ -4950,30 +4974,6 @@ func (e WeekLineTone) Valid() bool {
 	case WeekLineToneRed:
 		return true
 	case WeekLineToneSnoozed:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WeekReportBackupsClustersResult.
-const (
-	WeekReportBackupsClustersResultError   WeekReportBackupsClustersResult = "error"
-	WeekReportBackupsClustersResultFail    WeekReportBackupsClustersResult = "fail"
-	WeekReportBackupsClustersResultPass    WeekReportBackupsClustersResult = "pass"
-	WeekReportBackupsClustersResultWarning WeekReportBackupsClustersResult = "warning"
-)
-
-// Valid indicates whether the value is a known member of the WeekReportBackupsClustersResult enum.
-func (e WeekReportBackupsClustersResult) Valid() bool {
-	switch e {
-	case WeekReportBackupsClustersResultError:
-		return true
-	case WeekReportBackupsClustersResultFail:
-		return true
-	case WeekReportBackupsClustersResultPass:
-		return true
-	case WeekReportBackupsClustersResultWarning:
 		return true
 	default:
 		return false
@@ -17247,6 +17247,20 @@ type WeekDisk struct {
 // WeekDiskKind defines model for WeekDisk.Kind.
 type WeekDiskKind string
 
+// WeekLastTest defines model for WeekLastTest.
+type WeekLastTest struct {
+	At        time.Time          `json:"at"`
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Name      string             `json:"name"`
+
+	// Old Ouder dan vijf weken
+	Old    bool               `json:"old"`
+	Result WeekLastTestResult `json:"result"`
+}
+
+// WeekLastTestResult defines model for WeekLastTest.Result.
+type WeekLastTestResult string
+
 // WeekLine defines model for WeekLine.
 type WeekLine struct {
 	At     *time.Time `json:"at,omitempty"`
@@ -17291,22 +17305,14 @@ type WeekReport struct {
 	} `json:"attention"`
 	Backups struct {
 		// Clusters Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst
-		Clusters []struct {
-			At        time.Time          `json:"at"`
-			ClusterId openapi_types.UUID `json:"cluster_id"`
-			Name      string             `json:"name"`
-
-			// Old Ouder dan vijf weken
-			Old    bool                            `json:"old"`
-			Result WeekReportBackupsClustersResult `json:"result"`
-		} `json:"clusters"`
-		Fresh         int        `json:"fresh"`
-		Made          int        `json:"made"`
-		MadeBytes     int64      `json:"made_bytes"`
-		Problems      []WeekLine `json:"problems"`
-		VerifyFailed  int        `json:"verify_failed"`
-		VerifyPass    int        `json:"verify_pass"`
-		VerifyWarning int        `json:"verify_warning"`
+		Clusters      []WeekLastTest `json:"clusters"`
+		Fresh         int            `json:"fresh"`
+		Made          int            `json:"made"`
+		MadeBytes     int64          `json:"made_bytes"`
+		Problems      []WeekLine     `json:"problems"`
+		VerifyFailed  int            `json:"verify_failed"`
+		VerifyPass    int            `json:"verify_pass"`
+		VerifyWarning int            `json:"verify_warning"`
 	} `json:"backups"`
 	Capacity      []WeekCapacity `json:"capacity"`
 	CapacityWeeks int            `json:"capacity_weeks"`
@@ -17320,11 +17326,14 @@ type WeekReport struct {
 	} `json:"compare,omitempty"`
 
 	// Complete false: de week loopt nog
-	Complete    bool       `json:"complete"`
-	Disks       []WeekDisk `json:"disks"`
-	From        time.Time  `json:"from"`
-	GeneratedAt time.Time  `json:"generated_at"`
-	LoginBlocks struct {
+	Complete bool       `json:"complete"`
+	Disks    []WeekDisk `json:"disks"`
+
+	// FailoverTests Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
+	FailoverTests []WeekLastTest `json:"failover_tests"`
+	From          time.Time      `json:"from"`
+	GeneratedAt   time.Time      `json:"generated_at"`
+	LoginBlocks   struct {
 		ByIp   int `json:"by_ip"`
 		ByUser int `json:"by_user"`
 
@@ -17377,9 +17386,6 @@ type WeekReport struct {
 		Started map[string]int `json:"started"`
 	} `json:"zabbix"`
 }
-
-// WeekReportBackupsClustersResult defines model for WeekReport.Backups.Clusters.Result.
-type WeekReportBackupsClustersResult string
 
 // WeekReportLoginBlocksTopKind defines model for WeekReport.LoginBlocks.Top.Kind.
 type WeekReportLoginBlocksTopKind string

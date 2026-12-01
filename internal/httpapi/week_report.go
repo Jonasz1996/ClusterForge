@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 )
@@ -119,6 +120,9 @@ type weekReportOut struct {
 	// Zabbix (backlog 187): problemen op nodes van ClusterForge die in de
 	// week begonnen, per ernst, en de langste die opgelost werden.
 	Zabbix weekZabbix `json:"zabbix"`
+	// FailoverTests (backlog 188): per cluster de laatste failovertest,
+	// zoals Backups.Clusters.
+	FailoverTests []weekVerifyCluster `json:"failover_tests"`
 }
 
 type weekZabbix struct {
@@ -328,6 +332,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.LoginBlocks.Top = []weekBlockedKey{}
 	out.Backups.Clusters = []weekVerifyCluster{}
 	out.Zabbix = weekZabbix{Started: map[string]int{}, Longest: []weekLine{}}
+	out.FailoverTests = []weekVerifyCluster{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -360,6 +365,11 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	if err := s.weekReportAPI(ctx, from, end, &out); err != nil {
 		return out, err
 	}
+	ft, err := s.weekLastTests(ctx, failover.KindTest, end)
+	if err != nil {
+		return out, err
+	}
+	out.FailoverTests = append(out.FailoverTests, ft...)
 	if err := s.weekReportZabbix(ctx, from, end, &out); err != nil {
 		return out, err
 	}
@@ -839,23 +849,33 @@ func (s *Server) weekReportLoginBlocks(ctx context.Context, from, end time.Time,
 // weekVerifyClusters (backlog 180): per cluster de laatste afgeronde
 // back-upcontrole tot het einde van de week, de oudste eerst.
 func (s *Server) weekVerifyClusters(ctx context.Context, end time.Time, out *weekReportOut) error {
+	list, err := s.weekLastTests(ctx, backups.KindVerify, end)
+	out.Backups.Clusters = append(out.Backups.Clusters, list...)
+	return err
+}
+
+// weekLastTests geeft per cluster de laatste afgeronde test van een soort
+// (back-upcontrole, failovertest) tot end, de oudste eerst; Old als ze
+// ouder is dan weekVerifyOld.
+func (s *Server) weekLastTests(ctx context.Context, kind string, end time.Time) ([]weekVerifyCluster, error) {
 	rows, err := s.pool.Query(ctx, `SELECT * FROM (SELECT DISTINCT ON (r.cluster_id) r.cluster_id, c.name, r.result, r.finished_at
 		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
-		WHERE r.kind = 'backup.verify' AND r.finished_at IS NOT NULL AND r.finished_at < $1 AND r.result IN ('pass', 'warning', 'fail', 'error')
-		ORDER BY r.cluster_id, r.finished_at DESC) x ORDER BY finished_at, name`, end)
+		WHERE r.kind = $2 AND r.finished_at IS NOT NULL AND r.finished_at < $1 AND r.result IN ('pass', 'warning', 'fail', 'error')
+		ORDER BY r.cluster_id, r.finished_at DESC) x ORDER BY finished_at, name`, end, kind)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer rows.Close()
+	var out []weekVerifyCluster
 	for rows.Next() {
 		var v weekVerifyCluster
 		if err := rows.Scan(&v.ClusterID, &v.Name, &v.Result, &v.At); err != nil {
-			return err
+			return nil, err
 		}
 		v.Old = end.Sub(v.At) > weekVerifyOld
-		out.Backups.Clusters = append(out.Backups.Clusters, v)
+		out = append(out, v)
 	}
-	return rows.Err()
+	return out, rows.Err()
 }
 
 var zabbixSeverityKeys = [...]string{"not_classified", "info", "warning", "average", "high", "disaster"}

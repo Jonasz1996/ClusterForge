@@ -46,6 +46,14 @@ type Disk = {
   detail?: string;
   href?: string;
 };
+type LastTest = {
+  cluster_id: string;
+  name: string;
+  result: "pass" | "warning" | "fail" | "error";
+  at: string;
+  old: boolean;
+};
+
 type WeekReport = {
   from: string;
   to: string;
@@ -72,13 +80,7 @@ type WeekReport = {
     fresh: number;
     problems: Line[];
     // Backlog 180: per cluster de laatste back-upcontrole.
-    clusters?: {
-      cluster_id: string;
-      name: string;
-      result: "pass" | "warning" | "fail" | "error";
-      at: string;
-      old: boolean;
-    }[];
+    clusters?: LastTest[];
   };
   disks: Disk[];
   // Backlog 33: wat vol loopt en de beveiliging van de week.
@@ -113,6 +115,8 @@ type WeekReport = {
     new_ips: number;
     ips: string[];
   }[];
+  // Backlog 188: per cluster de laatste failovertest.
+  failover_tests?: LastTest[];
   // Backlog 187: Zabbix-problemen van de week.
   zabbix?: {
     started: Record<string, number>;
@@ -294,6 +298,16 @@ function Report({ r }: { r: WeekReport }) {
       <section className="print:break-before-page">
         <PrintHead r={r} part={6} />
         <SecurityCard r={r} />
+        {(r.failover_tests ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Failovertests">
+              <LastTestsTable
+                items={r.failover_tests ?? []}
+                what="Laatste test"
+              />
+            </Card>
+          </div>
+        )}
         {r.zabbix &&
           (Object.values(r.zabbix.started).some((n) => n > 0) ||
             r.zabbix.resolved > 0) && (
@@ -504,42 +518,7 @@ function BackupsCard({ r }: { r: WeekReport }) {
       </div>
       <Lines items={b.problems} />
       {(b.clusters ?? []).length > 0 && (
-        <table className="mt-3 w-full text-left text-sm">
-          <thead className="text-xs text-slate-500">
-            <tr>
-              <th className="py-1 pr-3 font-medium">Cluster</th>
-              <th className="py-1 pr-3 font-medium">Laatste controle</th>
-              <th className="py-1 font-medium">Uitslag</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {(b.clusters ?? []).map((c) => (
-              <tr key={c.cluster_id}>
-                <td className="py-1 pr-3">{c.name}</td>
-                <td
-                  className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
-                  title={c.old ? "Ouder dan vijf weken" : undefined}
-                >
-                  {new Date(c.at).toLocaleDateString("nl-BE")}
-                  {c.old && " (oud)"}
-                </td>
-                <td className="py-1">
-                  <Badge
-                    tone={
-                      c.result === "pass"
-                        ? "green"
-                        : c.result === "warning"
-                          ? "amber"
-                          : "red"
-                    }
-                  >
-                    {verifyWords[c.result]}
-                  </Badge>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <LastTestsTable items={b.clusters ?? []} what="Laatste controle" />
       )}
       <p className="mt-3 text-xs print:hidden">
         <Link href="/back-ups" className={linkClass}>
@@ -1048,5 +1027,48 @@ function ZabbixWeekCard({ z }: { z: NonNullable<WeekReport["zabbix"]> }) {
         probleem telt één keer, ook op meer nodes.
       </p>
     </Card>
+  );
+}
+
+// LastTestsTable: per cluster de laatste back-upcontrole of failovertest
+// (backlog 180 en 188); ouder dan vijf weken in oranje.
+function LastTestsTable({ items, what }: { items: LastTest[]; what: string }) {
+  return (
+    <table className="mt-3 w-full text-left text-sm">
+      <thead className="text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Cluster</th>
+          <th className="py-1 pr-3 font-medium">{what}</th>
+          <th className="py-1 font-medium">Uitslag</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        {items.map((c) => (
+          <tr key={c.cluster_id}>
+            <td className="py-1 pr-3">{c.name}</td>
+            <td
+              className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
+              title={c.old ? "Ouder dan vijf weken" : undefined}
+            >
+              {new Date(c.at).toLocaleDateString("nl-BE")}
+              {c.old && " (oud)"}
+            </td>
+            <td className="py-1">
+              <Badge
+                tone={
+                  c.result === "pass"
+                    ? "green"
+                    : c.result === "warning"
+                      ? "amber"
+                      : "red"
+                }
+              >
+                {verifyWords[c.result]}
+              </Badge>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

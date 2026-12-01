@@ -10476,6 +10476,17 @@ export interface components {
       security_new: number;
       security_resolved: number;
     };
+    WeekLastTest: {
+      /** Format: uuid */
+      cluster_id: string;
+      name: string;
+      /** @enum {string} */
+      result: "pass" | "warning" | "fail" | "error";
+      /** Format: date-time */
+      at: string;
+      /** @description Ouder dan vijf weken */
+      old: boolean;
+    };
     WeekReport: {
       /** Format: date-time */
       from: string;
@@ -10508,17 +10519,7 @@ export interface components {
         fresh: number;
         problems: components["schemas"]["WeekLine"][];
         /** @description Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst */
-        clusters: {
-          /** Format: uuid */
-          cluster_id: string;
-          name: string;
-          /** @enum {string} */
-          result: "pass" | "warning" | "fail" | "error";
-          /** Format: date-time */
-          at: string;
-          /** @description Ouder dan vijf weken */
-          old: boolean;
-        }[];
+        clusters: components["schemas"]["WeekLastTest"][];
       };
       disks: components["schemas"]["WeekDisk"][];
       capacity: components["schemas"]["WeekCapacity"][];
@@ -10551,6 +10552,8 @@ export interface components {
       };
       api: components["schemas"]["WeekAPIToken"][];
       logins: components["schemas"]["WeekLogin"][];
+      /** @description Per cluster de laatste failovertest tot het einde van de week, de oudste eerst */
+      failover_tests: components["schemas"]["WeekLastTest"][];
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {

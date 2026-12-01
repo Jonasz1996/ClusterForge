@@ -219,3 +219,30 @@ func TestWeekReportZabbix(t *testing.T) {
 		t.Fatalf("%+v", z)
 	}
 }
+
+// Backlog 188: per cluster de laatste failovertest.
+func TestWeekFailoverTests(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var a string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('a', 'Alfa', 'generic', 'prod') RETURNING id`).Scan(&a); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
+		('failover.test', $1, '{}', 'pass', now() - interval '40 days', now() - interval '40 days'),
+		('backup.verify', $1, '{}', 'fail', now() - interval '1 day', now() - interval '1 day')`, a); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	from, to, err := weekBounds("", now, time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.api.weekReport(ctx, from, to, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.FailoverTests) != 1 || rep.FailoverTests[0].Result != "pass" || !rep.FailoverTests[0].Old {
+		t.Fatalf("%+v", rep.FailoverTests)
+	}
+}

@@ -92,6 +92,13 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("back-upcontrole", v.Name, v.Result, "", note)
 	}
+	for _, v := range r.FailoverTests {
+		note := v.At.In(loc).Format("2006-01-02")
+		if v.Old {
+			note += ", ouder dan vijf weken"
+		}
+		row("failovertest", v.Name, v.Result, "", note)
+	}
 	for _, k := range zabbixSeverityKeys {
 		if n := r.Zabbix.Started[k]; n > 0 {
 			row("zabbix", "begonnen "+k, n, "problemen", "")
