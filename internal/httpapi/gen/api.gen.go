@@ -18032,6 +18032,9 @@ type ServerInterface interface {
 	// CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
 	// (POST /audit/integrity)
 	CheckAuditIntegrity(w http.ResponseWriter, r *http.Request)
+	// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+	// (GET /audit/integrity/seals)
+	GetAuditSeals(w http.ResponseWriter, r *http.Request)
 	// Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -19682,6 +19685,12 @@ func (_ Unimplemented) GetAuditIntegrity(w http.ResponseWriter, r *http.Request)
 // CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
 // (POST /audit/integrity)
 func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+// (GET /audit/integrity/seals)
+func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23453,6 +23462,20 @@ func (siw *ServerInterfaceWrapper) CheckAuditIntegrity(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckAuditIntegrity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditSeals operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditSeals(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36471,6 +36494,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/audit/integrity", wrapper.CheckAuditIntegrity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/integrity/seals", wrapper.GetAuditSeals)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/archive", wrapper.GetAuditArchive)

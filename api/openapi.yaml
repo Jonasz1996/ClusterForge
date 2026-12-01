@@ -587,6 +587,22 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /audit/integrity/seals:
+    get:
+      operationId: getAuditSeals
+      summary: Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+      description: |
+        Kolommen seq;event_id;digest;hash;sealed_at (hex, RFC 3339). Elke hash is
+        sha256(hash van de regel ervoor || digest); de eerste begint met niets.
+      responses:
+        "200":
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /audit/archive:
     get:
       operationId: getAuditArchive

@@ -46,6 +46,24 @@ func (s *Server) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"last": res})
 }
 
+// GetAuditSeals geeft alle zegels als CSV (backlog 99).
+func (s *Server) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	if s.seal == nil {
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "de hashketen staat niet aan op deze server")
+		return
+	}
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="clusterforge-zegels-%s.csv"`, time.Now().Format("2006-01-02")))
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := s.seal.ExportCSV(r.Context(), w); err != nil {
+		// De kop is al weg; de fout staat alleen in de log.
+		s.log.Warn("zegels exporteren", "err", err)
+	}
+}
+
 // auditIntegrityAttention: een rode regel als de laatste controle iets
 // vond. Een verwijderde of gewijzigde regel gebeurt niet per ongeluk.
 func (s *Server) auditIntegrityAttention(ctx context.Context) []gen.AttentionItem {
