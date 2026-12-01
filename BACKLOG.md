@@ -53,10 +53,27 @@ vervallen); 125 tot 136 zijn de nieuwe lijst. Ze geven importsleutels de
 rest van wat API-tokens hebben, letten op gelekte sleutels en logins van
 een onbekend adres, en brengen incidenten en taken naar Prometheus.
 
+Ronde 12 (1/12 nacht): punten 125 tot 136 zijn klaar (#389 tot #399, 134
+vervallen); 137 tot 148 zijn de nieuwe lijst. Ze ronden de logins af
+(adressen per gebruiker, cijfers) en brengen capaciteit, schijfslijtage,
+agents en back-ups naar Prometheus.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 137 | Gebruikers: gekende adressen tonen en wissen | beveiliging | M | Zoals bij sleutels (#359, #389) |
+| 138 | Prometheus: logins van 24 uur per uitkomst | bewaking | H | Een aanval op wachtwoorden is nu niet extern te zien |
+| 139 | Prometheus: dagen tot vol per schijf | bewaking | M | De capaciteitsplanning (#220) naar buiten |
+| 140 | Prometheus: schijfslijtage per schijf | bewaking | M | Idem voor SSD-slijtage |
+| 141 | Prometheus: agents met een oudere versie | bewaking | M | Na een update zie je niet extern wie achterblijft |
+| 142 | Prometheus: laatste geslaagde back-up | bewaking | H | Een back-up die stilvalt, is nu alleen in ClusterForge te zien |
+| 143 | Prometheus: update-snapshots (en hoe oud) | bewaking | L | Oude snapshots remmen de schijf |
+| 144 | Weekrapport: logins vanaf nieuwe adressen | rapport | M | Naast de sleutels (#343) |
+| 145 | Dagoverzicht: mislukte logins | meldingen | M | Wat 's nachts geprobeerd werd |
+| 146 | Sessies: label bij een sessie vanaf een nieuw adres | web | L | Bouwt op #392 |
+| 147 | Volgende routes in openapi.yaml | docs | M | Ratchet verder laten krimpen |
+| 148 | API-gids: metrics van ronde 12 | docs | L | Na 138-143 |
 
 ## Klaar
 
@@ -197,4 +214,4 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 | 133 | Prometheus: verloop per API-token en importsleutel | #397 |
 | 134 | Meldingen: alle kanalen tegelijk testen (bestond al: knop "Testmelding sturen") | vervalt |
 | 136 | API-gids: nieuwe metrics en alarmen | #398 |
-| 135 | Vier routes in openapi.yaml (update-snapshots, spelmodus) | PR_NR |
+| 135 | Vier routes in openapi.yaml (update-snapshots, spelmodus) | #399 |
