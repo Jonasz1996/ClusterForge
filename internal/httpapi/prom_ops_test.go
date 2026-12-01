@@ -293,3 +293,28 @@ func TestPromRollouts(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 352: de duur van de laatste geslaagde Toepassen per cluster.
+func TestPromRolloutDuration(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('ro', 'Ro', 'generic', 'prod') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('stil', 'Stil', 'generic', 'lab')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, error, started_at, finished_at) VALUES
+		('cluster.apply', 'T', 'succeeded', $1, '', now() - interval '2 days', now() - interval '2 days' + interval '600 seconds'),
+		('cluster.apply', 'T', 'succeeded', $1, '', now() - interval '1 hour', now() - interval '1 hour' + interval '90 seconds'),
+		('cluster.apply', 'T', 'failed', $1, 'x', now() - interval '5 minutes', now())`, cid); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promRolloutDuration(ctx, m)
+	out := m.b.String()
+	if !strings.Contains(out, `clusterforge_rollout_last_duration_seconds{cluster="Ro",environment="prod"} 90`) || strings.Contains(out, `"Stil"`) {
+		t.Fatalf("%s", out)
+	}
+}
