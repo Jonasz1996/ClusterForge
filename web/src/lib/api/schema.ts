@@ -16469,6 +16469,23 @@ export interface components {
             top_triggers: components["schemas"]["ZabbixTopCount"][];
             top_hosts: components["schemas"]["ZabbixTopCount"][];
             truncated: boolean;
+            /** @description Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300) */
+            recent_resolved: {
+                eventid: string;
+                name: string;
+                severity: number;
+                hosts: {
+                    hostid: string;
+                    name: string;
+                    node: components["schemas"]["ZabbixNodeLink"] | null;
+                }[];
+                /** Format: date-time */
+                started: string;
+                /** Format: date-time */
+                resolved_at: string;
+                /** Format: int64 */
+                seconds: number;
+            }[];
         };
         ZabbixHostLinkInput: {
             /** Format: uuid */
