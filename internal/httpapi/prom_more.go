@@ -2,8 +2,10 @@ package httpapi
 
 import (
 	"context"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/databases"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // promDatabases schrijft per database (cluster of losse server) de
@@ -55,5 +57,20 @@ func (s *Server) promDatabases(ctx context.Context, m *promWriter) {
 				m.line("clusterforge_database_server_connections", withLabel(l, "kind", "max"), float64(srv.MaxConnections))
 			}
 		}
+	}
+}
+
+// promVIPChanges schrijft per VIP hoe vaak het de voorbije 24 uur van
+// eigenaar wisselde (backlog 162); een VIP zonder wissel staat er niet in.
+// Wat moet ik doen meldt vanaf vier wissels in een uur; hier kies je zelf.
+func (s *Server) promVIPChanges(ctx context.Context, m *promWriter) {
+	rows, err := s.q.FlappingVIPs(ctx, store.FlappingVIPsParams{Since: time.Now().Add(-24 * time.Hour), MinChanges: 1})
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: VIP-wissels", "err", err)
+		return
+	}
+	m.help("clusterforge_vip_owner_changes_24h", "gauge", "Keren dat een VIP de voorbije 24 uur van eigenaar wisselde.")
+	for _, r := range rows {
+		m.line("clusterforge_vip_owner_changes_24h", map[string]string{"address": r.Address, "cluster": r.ClusterName}, float64(r.Changes))
 	}
 }
