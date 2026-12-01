@@ -547,4 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 357 | Wat moet ik doen: MariaDB-agent te oud voor zelfherstel | #635 |
 | 358 | Herstel-paneel: laatste ingrepen van het zelfherstel | #636 |
 | 359 | Wat moet ik doen: mariadb-upgrade mislukt | #637 |
-| 360 | Data db_stuck | PR_NR |
+| 360 | Data db_stuck | #638 |
