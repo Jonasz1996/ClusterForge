@@ -132,8 +132,8 @@ func (s *Server) promLoginBlocks(ctx context.Context, m *promWriter) {
 }
 
 // promBackupVerify schrijft per cluster de laatste afgeronde
-// back-upcontrole (backlog 165; de back-up teruggezet in een sandbox): wanneer en of ze slaagde. Een cluster
-// waar nooit een repetitie liep, staat er niet in.
+// back-upcontrole (backlog 165, een back-up teruggezet in een sandbox):
+// wanneer en of ze slaagde. Een cluster zonder controle staat er niet in.
 func (s *Server) promBackupVerify(ctx context.Context, m *promWriter) {
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (r.cluster_id) c.name, r.result, r.finished_at
 		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
