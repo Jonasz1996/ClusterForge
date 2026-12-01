@@ -11724,6 +11724,11 @@ export interface components {
             version: string;
             /** @enum {string} */
             database: "ok" | "unreachable";
+            /**
+             * @description VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+             * @enum {string}
+             */
+            metrics: "ok" | "unreachable" | "off";
         };
         LoginRequest: {
             username: string;
