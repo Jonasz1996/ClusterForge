@@ -80,7 +80,10 @@ import (
 )
 
 type Server struct {
-	cfg          config.Config
+	cfg config.Config
+	// attnCache en attnTTL: korte cache voor "Wat moet ik doen" (backlog 9).
+	attnCache    attnCache
+	attnTTL      time.Duration
 	log          *slog.Logger
 	pool         *pgxpool.Pool
 	q            *store.Queries
@@ -175,14 +178,17 @@ var _ gen.ServerInterface = (*Server)(nil)
 // Deps zijn de onderdelen die de server gebruikt; main maakt ze aan en
 // start hun achtergrondwerk.
 type Deps struct {
-	Config  config.Config
-	Log     *slog.Logger
-	Pool    *pgxpool.Pool
-	Auth    *auth.Service
-	Bus     AgentBus
-	Hub     *live.Hub
-	Proxmox *proxmox.Service
-	Jobs    *jobs.Runner
+	// AttentionCache is hoe lang "Wat moet ik doen" in de cache blijft;
+	// 0 zet de cache uit.
+	AttentionCache time.Duration
+	Config         config.Config
+	Log            *slog.Logger
+	Pool           *pgxpool.Pool
+	Auth           *auth.Service
+	Bus            AgentBus
+	Hub            *live.Hub
+	Proxmox        *proxmox.Service
+	Jobs           *jobs.Runner
 	// Lifecycle voert acties op nodes uit via hun agent.
 	Lifecycle *lifecycle.Service
 	// Deploy rolt clusters uit templates uit.
@@ -287,6 +293,7 @@ func New(d Deps) *Server {
 	inv := inventory.NewService(d.Pool, ev)
 	inv.Disconnect = d.Bus.Disconnect
 	s := &Server{
+		attnTTL:      d.AttentionCache,
 		cfg:          d.Config,
 		log:          d.Log,
 		pool:         d.Pool,
@@ -384,6 +391,7 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		api.Use(s.clearAttentionOnWrite)
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
 		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
