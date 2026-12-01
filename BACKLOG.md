@@ -70,10 +70,29 @@ doen al bewaakt (databases, VIP's, syslog, loginblokkades, back-upcontroles)
 ook naar Prometheus, zetten nieuwe kritieke bevindingen in het dagoverzicht
 en verhuizen de volgende groepen routes naar de OpenAPI.
 
+Ronde 15 (1/12 nacht): punten 161 tot 172 zijn klaar (#428 tot #439); 173
+tot 184 zijn de nieuwe lijst. De stapel tot en met ronde 12 staat sinds #440
+op main. Deze ronde bewaakt /metrics zelf (een fout als het dubbele
+voorvoegsel van #431 mag niet meer kunnen), verhuist de laatste routes met
+een sessie naar de OpenAPI en brengt Zabbix, drift en failovertests naar
+Prometheus.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 173 | Test: /metrics is geldige Prometheus-tekst (één HELP en TYPE per naam, geen dubbel voorvoegsel, labels ge-escaped) | test | H | #431 had clusterforge_clusterforge_ en de test zag het niet. |
+| 174 | OpenAPI: ClusterForge zelf (/self, metrics-import, check-image, move, update) | docs | M | Vijf routes nog buiten de beschrijving. |
+| 175 | OpenAPI: aiverslag (overzicht, samenvatting, api, call, install) | docs | M | Vijf routes nog buiten de beschrijving. |
+| 176 | OpenAPI: runbook-steps, vip-advice en game-mode | docs | M | Drie losse routes nog buiten de beschrijving. |
+| 177 | OpenAPI: Proxmox-console | docs | L | De laatste sessieroute buiten de beschrijving. |
+| 178 | Dagoverzicht: syslog dat faalt en databases die niet in orde zijn | rapport | M | Staat in Wat moet ik doen en /metrics, niet in de ochtendmail. |
+| 179 | Weekrapport: loginblokkades van de week | rapport | M | Logins staan erin, blokkades niet. |
+| 180 | Weekrapport: laatste herstelrepetitie per cluster | rapport | M | Alleen tellingen; welk cluster al lang niet getest werd, zie je niet. |
+| 181 | Prometheus: open Zabbix-problemen per ernst | bewaking | M | Wie Zabbix in ClusterForge kijkt, wil er ook op alarmeren. |
+| 182 | Prometheus: drift per cluster | bewaking | M | Afwijkende bestanden staan alleen in de GUI. |
+| 183 | Prometheus: laatste failovertest per cluster | bewaking | M | Zelfde reden als de herstelrepetitie (#432). |
+| 184 | API-gids: metrieken en alarmen van ronde 15 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
