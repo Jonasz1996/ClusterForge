@@ -19511,7 +19511,7 @@ components:
         crit: { type: number, nullable: true, description: "stat en gauge: vanaf hier rood" }
         max: { type: number, nullable: true, description: "gauge: de volle meter (leeg: 100)" }
         min_severity: { type: integer, description: "problems: vanaf deze ernst (0-5)" }
-        hostid: { type: string, description: "problems: alleen deze host; leeg is alle" }
+        hostid: { type: string, description: "problems: alleen deze host; leeg is alle; $host is de host die bovenaan gekozen is (backlog 209)" }
         text: { type: string, description: "text: de tekst" }
         limit: { type: integer, description: "table: hoeveel hosts (1-50)" }
         order: { type: string, description: "table: desc (hoogste eerst) of asc" }

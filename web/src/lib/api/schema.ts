@@ -18663,7 +18663,7 @@ export interface components {
       max: number | null;
       /** @description problems: vanaf deze ernst (0-5) */
       min_severity: number;
-      /** @description problems: alleen deze host; leeg is alle */
+      /** @description problems: alleen deze host; leeg is alle; $host is de host die bovenaan gekozen is (backlog 209) */
       hostid: string;
       /** @description text: de tekst */
       text: string;
