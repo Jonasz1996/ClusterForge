@@ -692,7 +692,8 @@ const outcomeLabel: Record<string, string> = {
 };
 
 function Noise({ isAdmin }: { isAdmin: boolean }) {
-  const q = useNotifyNoise();
+  const [days, setDays] = useState<1 | 7 | 30>(7);
+  const q = useNotifyNoise(days);
   const mute = useMuteNotify();
   // Backlog 199: voor altijd, of maar voor een tijd.
   const [hours, setHours] = useState<0 | 24 | 168>(24);
@@ -712,7 +713,19 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
   const total = Object.values(d.outcomes).reduce((a, b) => a + b, 0);
   return (
     <div className="mt-6 space-y-2 border-t border-slate-200 pt-4 text-sm dark:border-slate-700">
-      <h3 className="font-medium">Ruis van de laatste {d.days} dagen</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="flex-1 font-medium">Ruis</h3>
+        <Select
+          className="w-40"
+          value={String(days)}
+          onChange={(e) => setDays(Number(e.target.value) as 1 | 7 | 30)}
+          aria-label="Periode van de ruis"
+        >
+          <option value="1">laatste 24 uur</option>
+          <option value="7">laatste 7 dagen</option>
+          <option value="30">laatste 30 dagen</option>
+        </Select>
+      </div>
       {total === 0 ? (
         <p className="text-xs text-slate-500">Nog geen meldingen.</p>
       ) : (

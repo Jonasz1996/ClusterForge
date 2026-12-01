@@ -228,13 +228,22 @@ func bundleRule(b *gen.NotifyRulesBundle) string {
 	return ""
 }
 
-// GetNotifyNoise geeft wat de meldingen de laatste 7 dagen deden (Jonas
+// GetNotifyNoise geeft wat de meldingen de laatste dagen deden (Jonas
 // 1/12, punt 3).
-func (s *Server) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetNotifyNoise(w http.ResponseWriter, r *http.Request, params gen.GetNotifyNoiseParams) {
 	if s.notifyOff(w) {
 		return
 	}
-	n, err := s.notify.Noise(r.Context(), 7)
+	// Backlog 222: 24 uur, 7 of 30 dagen; standaard 7.
+	days := 7
+	if params.Days != nil {
+		days = int(*params.Days)
+	}
+	if days != 1 && days != 7 && days != 30 {
+		writeError(w, http.StatusBadRequest, "bad_request", "days is 1, 7 of 30")
+		return
+	}
+	n, err := s.notify.Noise(r.Context(), days)
 	if err != nil {
 		s.notifyError(w, r, err)
 		return

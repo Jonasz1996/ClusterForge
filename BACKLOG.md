@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 222 | Meldingen: periode kiezen bij Ruis (24 uur, 7 of 30 dagen) | meldingen | L | Na een rustige week toch de maand zien. |
 | 223 | Meldingen: het weekrapport noemt de luidste titel | meldingen | L | Ruis zien zonder de instellingen te openen. |
 | 224 | Data: tabel `notify_titles` (meldingen per dag en titel) | data | L | In Power BI zien welke VM het meeste lawaai maakt. |
 | 225 | Data: tabel `logins_daily` (logins per dag, gebruiker en uitkomst) | data | L | Mislukte logins over maanden volgen. |
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 219 | Ruis: luidste titels per soort | #491 |
 | 220 | API-gids ronde 18 (Grafana en lezingen bij Data) | #492 |
 | 221 | Meldingen: één titel dempen | #493 |
+| 222 | Ruis: periode 24 uur, 7 of 30 dagen | #494 |

@@ -5346,6 +5346,27 @@ func (e MuteNotifyJSONBodyHours) Valid() bool {
 	}
 }
 
+// Defines values for GetNotifyNoiseParamsDays.
+const (
+	GetNotifyNoiseParamsDaysN1  GetNotifyNoiseParamsDays = 1
+	GetNotifyNoiseParamsDaysN30 GetNotifyNoiseParamsDays = 30
+	GetNotifyNoiseParamsDaysN7  GetNotifyNoiseParamsDays = 7
+)
+
+// Valid indicates whether the value is a known member of the GetNotifyNoiseParamsDays enum.
+func (e GetNotifyNoiseParamsDays) Valid() bool {
+	switch e {
+	case GetNotifyNoiseParamsDaysN1:
+		return true
+	case GetNotifyNoiseParamsDaysN30:
+		return true
+	case GetNotifyNoiseParamsDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendNotifyNowJSONBodyKind.
 const (
 	SendNotifyNowJSONBodyKindDaily  SendNotifyNowJSONBodyKind = "daily"
@@ -19061,6 +19082,15 @@ type MuteNotifyJSONBody struct {
 // MuteNotifyJSONBodyHours defines parameters for MuteNotify.
 type MuteNotifyJSONBodyHours int
 
+// GetNotifyNoiseParams defines parameters for GetNotifyNoise.
+type GetNotifyNoiseParams struct {
+	// Days Periode in dagen (standaard 7; het logboek bewaart 30 dagen)
+	Days *GetNotifyNoiseParamsDays `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetNotifyNoiseParamsDays defines parameters for GetNotifyNoise.
+type GetNotifyNoiseParamsDays int
+
 // SendNotifyNowJSONBody defines parameters for SendNotifyNow.
 type SendNotifyNowJSONBody struct {
 	Kind SendNotifyNowJSONBodyKind `json:"kind"`
@@ -21242,9 +21272,9 @@ type ServerInterface interface {
 	// MuteNotify Een soort melding dempen of weer aanzetten (admin)
 	// (POST /notify/mute)
 	MuteNotify(w http.ResponseWriter, r *http.Request)
-	// GetNotifyNoise Wat de meldingen de laatste 7 dagen deden, per soort
+	// GetNotifyNoise Wat de meldingen de laatste dagen deden, per soort
 	// (GET /notify/noise)
-	GetNotifyNoise(w http.ResponseWriter, r *http.Request)
+	GetNotifyNoise(w http.ResponseWriter, r *http.Request, params GetNotifyNoiseParams)
 	// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
 	// (POST /notify/send-now)
 	SendNotifyNow(w http.ResponseWriter, r *http.Request)
@@ -24098,9 +24128,9 @@ func (_ Unimplemented) MuteNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetNotifyNoise Wat de meldingen de laatste 7 dagen deden, per soort
+// GetNotifyNoise Wat de meldingen de laatste dagen deden, per soort
 // (GET /notify/noise)
-func (_ Unimplemented) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) GetNotifyNoise(w http.ResponseWriter, r *http.Request, params GetNotifyNoiseParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35555,8 +35585,27 @@ func (siw *ServerInterfaceWrapper) MuteNotify(w http.ResponseWriter, r *http.Req
 // GetNotifyNoise operation middleware
 func (siw *ServerInterfaceWrapper) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNotifyNoiseParams
+
+	// ------------- Optional query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetNotifyNoise(w, r)
+		siw.Handler.GetNotifyNoise(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

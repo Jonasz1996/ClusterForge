@@ -6420,7 +6420,7 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Wat de meldingen de laatste 7 dagen deden, per soort
+     * Wat de meldingen de laatste dagen deden, per soort
      * @description Jonas 1/12, punt 3: hoeveel meldingen er kwamen, hoeveel los vertrokken, gebundeld werden of tegengehouden
      *     (dezelfde binnen het uur, gedempt, boven de grens van 30 per uur, stille uren), en de luidste soorten.
      */
@@ -31274,7 +31274,10 @@ export interface operations {
   };
   getNotifyNoise: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Periode in dagen (standaard 7; het logboek bewaart 30 dagen) */
+        days?: 1 | 7 | 30;
+      };
       header?: never;
       path?: never;
       cookie?: never;

@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 
@@ -44,10 +49,13 @@ export type NotifyNoiseSource = components["schemas"]["NotifyNoiseSource"];
 
 const noiseKey = ["notify", "noise"] as const;
 
-export function useNotifyNoise() {
+// Backlog 222: periode van 1, 7 of 30 dagen.
+export function useNotifyNoise(days: 1 | 7 | 30 = 7) {
   return useQuery({
-    queryKey: noiseKey,
-    queryFn: async () => unwrap(await api.GET("/notify/noise")),
+    queryKey: [...noiseKey, days],
+    queryFn: async () =>
+      unwrap(await api.GET("/notify/noise", { params: { query: { days } } })),
+    placeholderData: keepPreviousData,
   });
 }
 
