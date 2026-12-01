@@ -24,6 +24,10 @@ func (s *Server) GetServiceDown(w http.ResponseWriter, r *http.Request) {
 			g.Guest = &gen.ServiceDownGuest{ConnectionId: it.Guest.ConnectionID, Connection: it.Guest.Connection, Vmid: it.Guest.VMID,
 				Type: it.Guest.Type, Name: it.Guest.Name, Host: it.Guest.Host}
 		}
+		if m := it.Mount; m != nil {
+			g.Mount = &gen.ServiceDownMount{NodeId: m.NodeID, Hostname: m.Hostname, Path: m.Path, Unit: m.Unit, Container: m.Container,
+				Waiting: append([]string{}, m.Waiting...)}
+		}
 		out = append(out, g)
 	}
 	writeJSON(w, http.StatusOK, list[gen.ServiceDownItem]{out})

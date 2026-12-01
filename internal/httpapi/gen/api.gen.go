@@ -3772,6 +3772,7 @@ func (e SelfLocationSource) Valid() bool {
 const (
 	ServiceDownItemKindCluster ServiceDownItemKind = "cluster"
 	ServiceDownItemKindGuest   ServiceDownItemKind = "guest"
+	ServiceDownItemKindMount   ServiceDownItemKind = "mount"
 )
 
 // Valid indicates whether the value is a known member of the ServiceDownItemKind enum.
@@ -3780,6 +3781,8 @@ func (e ServiceDownItemKind) Valid() bool {
 	case ServiceDownItemKindCluster:
 		return true
 	case ServiceDownItemKindGuest:
+		return true
+	case ServiceDownItemKindMount:
 		return true
 	default:
 		return false
@@ -14205,12 +14208,30 @@ type ServiceDownItem struct {
 	Key    string              `json:"key"`
 	Kind   ServiceDownItemKind `json:"kind"`
 	Lab    bool                `json:"lab"`
-	Since  *time.Time          `json:"since,omitempty"`
-	Title  string              `json:"title"`
+
+	// Mount Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+	Mount *ServiceDownMount `json:"mount,omitempty"`
+	Since *time.Time        `json:"since,omitempty"`
+	Title string            `json:"title"`
 }
 
 // ServiceDownItemKind defines model for ServiceDownItem.Kind.
 type ServiceDownItemKind string
+
+// ServiceDownMount Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+type ServiceDownMount struct {
+	// Container De Docker-container die de mount bedient; leeg als onbekend
+	Container string             `json:"container"`
+	Hostname  string             `json:"hostname"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	Path      string             `json:"path"`
+
+	// Unit De systemd-unit die de mount bedient; leeg als onbekend
+	Unit string `json:"unit"`
+
+	// Waiting Processen die op de mount wachten
+	Waiting []string `json:"waiting"`
+}
 
 // ServiceImpact Wat een afhankelijkheid doet; none zonder uitval
 type ServiceImpact string

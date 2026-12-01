@@ -436,6 +436,51 @@ func (q *Queries) ListStoppedOnbootGuests(ctx context.Context, before time.Time)
 	return items, nil
 }
 
+const listStuckNodes = `-- name: ListStuckNodes :many
+SELECT n.id, n.hostname, cl.name AS cluster_name, cl.environment AS cluster_env, (f.facts->'stuck')::jsonb AS stuck
+FROM node_facts f
+JOIN nodes n ON n.id = f.node_id
+LEFT JOIN clusters cl ON cl.id = n.cluster_id
+WHERE f.facts ? 'stuck' AND f.collected_at > $1::timestamptz AND n.lifecycle = 'active'
+ORDER BY n.hostname
+`
+
+type ListStuckNodesRow struct {
+	ID          uuid.UUID
+	Hostname    string
+	ClusterName *string
+	ClusterEnv  NullEnvironment
+	Stuck       []byte
+}
+
+// Testronde 30/11, punt 10 en 11: nodes waarvan de agent vastzittende
+// processen of FUSE-mounts meldt, uit facts van na since.
+func (q *Queries) ListStuckNodes(ctx context.Context, since time.Time) ([]ListStuckNodesRow, error) {
+	rows, err := q.db.Query(ctx, listStuckNodes, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStuckNodesRow{}
+	for rows.Next() {
+		var i ListStuckNodesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Hostname,
+			&i.ClusterName,
+			&i.ClusterEnv,
+			&i.Stuck,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockProxmoxConnection = `-- name: LockProxmoxConnection :one
 SELECT id, name, api_url, token_id, token_secret_enc, key_id, tls_fingerprint, pve_version, last_sync_at, last_error, created_at, updated_at, backup_checked_at, backup_error, not_backed_up, cert_not_after FROM proxmox_connections WHERE id = $1 FOR UPDATE
 `

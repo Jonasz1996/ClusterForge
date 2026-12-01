@@ -91,3 +91,43 @@ func TestStatusSince(t *testing.T) {
 		t.Fatalf("status_since = %s, wil %s", got, t0.Add(10*time.Minute))
 	}
 }
+
+// TestListMount: een FUSE-mount die niet antwoordt, staat in de rode balk
+// met de dienst en de processen die erop wachten (testronde 30/11, punt
+// 10); oude facts tellen niet.
+func TestListMount(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	q := store.New(pool)
+	var media, old uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('jbogaertmedia2') RETURNING id`).Scan(&media); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('oud') RETURNING id`).Scan(&old); err != nil {
+		t.Fatal(err)
+	}
+	stuck := `{"stuck": {"at": "2026-11-29T11:20:00Z",
+		"processes": [{"pid": 10, "comm": "lidarr", "wchan": "request_wait_answer", "since": "2026-11-29T11:16:00Z"},
+		              {"pid": 11, "comm": "iscsiadm", "wchan": "iscsi_sw_tcp", "since": "2026-11-29T11:16:00Z"}],
+		"mounts": [{"path": "/mnt/seaweed", "fstype": "fuse.weed", "unit": "cf-platform-mount.service", "since": "2026-11-29T11:15:00Z"}]}}`
+	for _, r := range []struct {
+		id uuid.UUID
+		at time.Time
+	}{{media, time.Now()}, {old, time.Now().Add(-2 * time.Hour)}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'h', $2, $3)`, r.id, stuck, r.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := List(ctx, q, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 {
+		t.Fatalf("items: %+v", items)
+	}
+	it := items[0]
+	if it.Kind != KindMount || it.Key != "mount:"+media.String()+":/mnt/seaweed" || it.Mount == nil || it.Mount.Unit != "cf-platform-mount.service" ||
+		len(it.Mount.Waiting) != 1 || it.Mount.Waiting[0] != "lidarr (10)" || it.Title != "Mount /mnt/seaweed op jbogaertmedia2 antwoordt niet" {
+		t.Fatalf("mount: %+v %+v", it, it.Mount)
+	}
+}
