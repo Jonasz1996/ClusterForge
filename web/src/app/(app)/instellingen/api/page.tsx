@@ -562,6 +562,29 @@ export default function ApiGuidePage() {
         </div>
       </Card>
 
+      <Card title="Meldingen en ruis">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Met een sessie, zoals de webinterface ze gebruikt. Dempen kan alleen
+            een beheerder; kritieke meldingen komen altijd door.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/notify/noise?days=1|7|30",
+                "Wat de meldingen deden: uitkomsten, de luidste soorten met hun luidste titels, en wat gedempt is (tot en sinds wanneer).",
+              ],
+              [
+                "POST",
+                "/api/v1/notify/mute",
+                'Dempen of weer aanzetten: {"event", "mute", "hours"} met event een soort (job.failed), soort|titel of cluster:<id>; hours 0 (voor altijd), 24 of 168.',
+              ],
+            ]}
+          />
+        </div>
+      </Card>
+
       <Card title="Data (Power BI, Excel)">
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
