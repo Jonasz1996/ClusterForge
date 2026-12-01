@@ -204,6 +204,25 @@ var dataSets = []dataSet{
 			ORDER BY e.ts, e.id`,
 	},
 	{
+		// Backlog 360: elke keer dat een MariaDB vastzat, met hoe lang en
+		// wat ClusterForge deed. Een episode loopt van "zit vast" tot "zit
+		// niet meer vast" op dezelfde node; zonder einde loopt ze nog.
+		Name: "db_stuck", Description: "Elke keer dat een MariaDB-node vastzat (zelfherstel): begin, node, cluster, reden, einde, duur, hoeveel queries afgebroken, herstart, alarm en wat hielp. Zonder einde zit hij nog vast.", Timed: true,
+		Columns: []string{"started_at", "node", "cluster", "environment", "reason", "resolved_at", "duration_seconds", "killed", "restarted", "alarm", "did"},
+		sql: `SELECT d.ts, coalesce(d.payload->>'hostname', ''), coalesce(c.name, ''), coalesce(c.environment::text, ''), coalesce(d.payload->>'reason', ''),
+				r.ts, extract(epoch FROM coalesce(r.ts, now()) - d.ts)::int,
+				(SELECT count(*) FROM events k WHERE k.subject_type = 'node' AND k.subject_id = d.subject_id AND k.action = 'cluster.database_stuck_killed' AND k.ts >= d.ts AND k.ts <= coalesce(r.ts, now()))::int,
+				(SELECT count(*) FROM events k WHERE k.subject_type = 'node' AND k.subject_id = d.subject_id AND k.action = 'cluster.database_stuck_restarted' AND k.ts >= d.ts AND k.ts <= coalesce(r.ts, now()))::int,
+				EXISTS (SELECT 1 FROM events k WHERE k.subject_type = 'node' AND k.subject_id = d.subject_id AND k.action = 'cluster.database_stuck_alarm' AND k.ts >= d.ts AND k.ts <= coalesce(r.ts, now())),
+				coalesce(r.payload->>'did', '')
+			FROM events d
+			LEFT JOIN clusters c ON c.id = d.cluster_id
+			LEFT JOIN LATERAL (SELECT e.ts, e.payload FROM events e WHERE e.subject_type = 'node' AND e.subject_id = d.subject_id
+				AND e.action = 'cluster.database_stuck_resolved' AND e.ts >= d.ts ORDER BY e.ts, e.id LIMIT 1) r ON true
+			WHERE d.action = 'cluster.database_stuck' AND d.subject_type = 'node' AND d.ts >= $1 AND d.ts < $2
+			ORDER BY d.ts, d.id`,
+	},
+	{
 		// Backlog 202: de ruis van de meldingen (Jonas 1/12, punt 3).
 		Name: "notify_daily", Description: "Meldingen per dag, soort en uitkomst: los gestuurd, gebundeld of tegengehouden (herhaling, gedempt, grens, stille uren).", Timed: true,
 		Columns: []string{"day", "event", "level", "outcome", "count"},

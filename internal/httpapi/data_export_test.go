@@ -116,6 +116,17 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"action":"auth.login","by":"`) {
 		t.Errorf("account_events zonder login: %s", body)
 	}
+	// Backlog 360: een episode van een vastgelopen MariaDB, met wat hielp.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload) VALUES
+		(now() - interval '30 minutes', 'system', 'node', 'zdb9', 'cluster.database_stuck', '{"hostname": "zdb9", "reason": "Joined"}'),
+		(now() - interval '20 minutes', 'system', 'node', 'zdb9', 'cluster.database_stuck_killed', '{"hostname": "zdb9"}'),
+		(now() - interval '18 minutes', 'system', 'node', 'zdb9', 'cluster.database_stuck_resolved', '{"hostname": "zdb9", "did": "query afgebroken"}')`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/db_stuck?columns=node,reason,duration_seconds,killed,restarted,alarm,did", tok.Token)
+	if !strings.Contains(body, `{"alarm":false,"did":"query afgebroken","duration_seconds":720,"killed":1,"node":"zdb9","reason":"Joined","restarted":0}`) {
+		t.Errorf("db_stuck: %s", body)
+	}
 	// Backlog 235: de notitie bij een incident en wie ze schreef.
 	var incID string
 	if err := e.pool.QueryRow(ctx, `INSERT INTO incidents (title, severity, status, started_at, detected_at, note)

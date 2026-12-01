@@ -177,7 +177,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 360 | Data: tabel db_stuck (elke episode met duur en wat hielp) | data | M | Over maanden zien welke node en welke query vastloopt. |
 | 361 | Weekrapport: vastgelopen MariaDB per cluster | rapport | M | Elke week weten hoe vaak er ingegrepen werd. |
 | 362 | Grafana: paneel vastgelopen MariaDB | grafana | L | Naast de bestaande Galera-panelen. |
 | 363 | CLI: db selfheal (stand per cluster tonen en zetten) | cli | L | De noodweg zonder GUI. |
@@ -548,3 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 357 | Wat moet ik doen: MariaDB-agent te oud voor zelfherstel | #635 |
 | 358 | Herstel-paneel: laatste ingrepen van het zelfherstel | #636 |
 | 359 | Wat moet ik doen: mariadb-upgrade mislukt | #637 |
+| 360 | Data db_stuck | #638 |
