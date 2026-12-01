@@ -100,7 +100,7 @@ func TestRenderContent(t *testing.T) {
 		KindNetwork:       {"```mermaid", "flowchart", "10.0.20.11", "vmbr0"},
 		KindConfiguration: {"`[geheim]`", "/etc/keepalived/keepalived.conf", "````", "jonas"},
 		KindRecovery:      {"VIP overname", "geslaagd", "host pve1 (Thuislab)"},
-		KindRunbooks:      {"systemctl stop keepalived", "qmrestore pbs:backup/vm/1 201"},
+		KindRunbooks:      {"systemctl stop keepalived", "qmrestore pbs:backup/vm/1 201", "## Dienst plat", "qm unlock 201", "Clusterleden gespreid plannen", "## Spelmodus", "## Vastzittende processen", "## SSD-slijtage"},
 	} {
 		for _, w := range want {
 			if !strings.Contains(byKind[kind], w) {
