@@ -151,7 +151,7 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "users",
-    "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, laatste login en logins in 30 dagen; geen geheimen.",
+    "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, laatste login, logins in 30 dagen, break-glass en een openstaand tijdelijk wachtwoord; geen geheimen.",
   ],
   [
     "update_snapshots",

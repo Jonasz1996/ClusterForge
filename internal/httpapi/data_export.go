@@ -98,11 +98,12 @@ var dataSets = []dataSet{
 	{
 		// Backlog 295: elk account met 2FA en Authentik-koppeling, zonder
 		// wachtwoorden, geheimen of adressen.
-		Name: "users", Description: "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, aangemaakt, laatste login (en hoe) en het aantal logins in 30 dagen. Geen wachtwoorden, geheimen of adressen.",
-		Columns: []string{"username", "role", "totp_enabled", "authentik_linked", "disabled", "created_at", "last_login_at", "last_login_method", "logins_30d"},
+		Name: "users", Description: "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, aangemaakt, laatste login (en hoe), het aantal logins in 30 dagen, break-glass en of er een ongebruikt tijdelijk wachtwoord openstaat (tot wanneer). Geen wachtwoorden, geheimen of adressen.",
+		Columns: []string{"username", "role", "totp_enabled", "authentik_linked", "disabled", "created_at", "last_login_at", "last_login_method", "logins_30d", "break_glass", "temp_password_until"},
 		sql: `SELECT u.username, u.role::text, u.totp_enabled_at IS NOT NULL, u.oidc_subject IS NOT NULL, u.disabled_at IS NOT NULL, u.created_at,
 				l.ts, coalesce(l.method, ''),
-				(SELECT count(*) FROM events e WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text AND e.ts > now() - interval '30 days')
+				(SELECT count(*) FROM events e WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text AND e.ts > now() - interval '30 days'),
+				u.break_glass, CASE WHEN u.must_change_password AND u.temp_password_used_at IS NULL THEN u.temp_password_expires_at END
 			FROM users u
 			LEFT JOIN LATERAL (SELECT e.ts, e.payload->>'method' AS method FROM events e
 				WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text ORDER BY e.ts DESC LIMIT 1) l ON true

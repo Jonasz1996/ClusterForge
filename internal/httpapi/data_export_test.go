@@ -233,7 +233,7 @@ func TestDataExport(t *testing.T) {
 	}
 	// Backlog 295: de accounts, zonder geheimen.
 	if st, body := getBody(t, c.base+"/api/v1/data/users?format=csv", tok.Token); st != http.StatusOK ||
-		!strings.HasPrefix(body, "username,role,totp_enabled,authentik_linked,disabled,created_at,last_login_at,last_login_method,logins_30d\n") ||
+		!strings.HasPrefix(body, "username,role,totp_enabled,authentik_linked,disabled,created_at,last_login_at,last_login_method,logins_30d,break_glass,temp_password_until\n") ||
 		len(strings.Split(strings.TrimSpace(body), "\n")) < 2 || strings.Contains(body, "argon2") {
 		t.Errorf("users: %d %s", st, body)
 	}
