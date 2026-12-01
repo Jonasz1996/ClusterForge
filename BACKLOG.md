@@ -122,6 +122,13 @@ Jonas' SSO-principe als 288. 289 tot 300 zijn de nieuwe lijst: de
 health-check na elke herstart die Jonas vroeg, het SSO-principe afwerken en
 het bijwerken van recepten opvolgen.
 
+Ronde 25 (1/12 voormiddag): punten 289 tot 300 zijn klaar (#565 tot #575 en
+deze). Een health-check na elke herstart bij cssthema, VaultX en
+Authentik, Authentik terugzetten met commando's, en het SSO-principe
+afgewerkt (accounts, aanmeldpagina, data, metriek en docs). 301 tot 312
+zijn de nieuwe lijst: wat er na een mislukte update te doen is zichtbaar
+maken, 2FA opvolgen en Toepassen meten.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -131,7 +138,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 300 | API-gids: metrieken, tabellen en alarmen van ronde 24, en lijst ronde 25 | docs | L | Elke ronde afsluiten. |
+| 301 | Wat moet ik doen: actieve beheerder zonder 2FA (alleen tonen, link naar Accounts) | aandacht | H | Naast het alarm in Prometheus ook in ClusterForge zelf zichtbaar. |
+| 302 | Accounts: laatste login per account en "nooit aangemeld" | web | M | Oude accounts opruimen kan pas als je ziet welke niet meer gebruikt worden. |
+| 303 | Logboek: snelfilter Aanmelden (auth.* en user.oidc_*) | web | L | Koppelen en ontkoppelen terugvinden zonder zoeken. |
+| 304 | Taakdetail: bij een mislukte herstart na een nieuwe versie het commando om de back-up van vóór de update terug te zetten tonen | web | H | Wie de fout ziet, moet meteen de weg terug zien. |
+| 305 | Draaiboek: per recept een stuk "Terugdraaien na een update" uit pre_update en de commando's | docs | M | Eén plek per cluster, ook op papier. |
+| 306 | Grafana: panelen accounts zonder 2FA en Toepassen per week | grafana | L | De nieuwe metriek en tabel in het dashboard. |
+| 307 | Data rollouts: kolom failed_node (de node waar de uitrol stopte) | data | M | Zien welke node een update telkens tegenhoudt. |
+| 308 | Prometheus: clusterforge_rollouts_7d{cluster,status} | metriek | M | Toepassen meten zoals updates en back-ups. |
+| 309 | Weekmelding: beheerders zonder 2FA als probleemregel | melding | M | Het weekoverzicht zegt wat er openligt. |
+| 310 | Authentik status: draaiend image tegenover het recept, en de vergrendeling na terugzetten | recept | M | Na een terugzetting meteen zien waarom Authentik niet start. |
+| 311 | cssthema en VaultX status: draait de gebouwde commit en is hij gezond (draait-versie zonder wachten) | recept | L | Hetzelfde antwoord als na Toepassen, maar op vraag. |
+| 312 | API-gids: metrieken, tabellen en alarmen van ronde 25, en lijst ronde 26 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -436,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 297 | Docs: aanmelden | #573 |
 | 298 | Weekrapport: Toepassen en mislukte snapshots | #574 |
 | 299 | Wat moet ik doen: oude update-snapshots met leeftijd | #575 |
+| 300 | API-gids ronde 24 + lijst ronde 25 | #576 |
