@@ -17530,6 +17530,7 @@ components:
         kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook] }
         name: { type: string }
         target: { type: string, description: Adres zonder geheim deel }
+        min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
     CrowdSecNotify:
       type: object
       required: [channels, auto_block, new_alerts, alert_burst, node_problems, list_problems, manual_bans]
@@ -17550,6 +17551,7 @@ components:
         name: { type: string }
         url: { type: string, description: "Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }
+        min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge; leeg = alles" }
     NotifyRules:
       type: object
       required: [incidents, resolved, lab, failures, certificates, quiet_from, quiet_to, link]

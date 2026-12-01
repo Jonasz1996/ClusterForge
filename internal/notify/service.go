@@ -86,12 +86,32 @@ type Channel struct {
 	Kind   string `json:"kind"`
 	Name   string `json:"name"`
 	Target string `json:"target"`
+	// MinLevel (backlog 18): wat naar dit kanaal gaat: "" of "all" alles,
+	// "warning" vanaf waarschuwing, "critical" alleen kritiek.
+	MinLevel string `json:"min_level,omitempty"`
+}
+
+var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
+
+// wants zegt of het kanaal deze melding krijgt. "Werkt weer" gaat naar
+// elk kanaal, ook als het alleen kritiek wil: wie hoorde dat iets plat lag,
+// hoort ook dat het weer werkt.
+func (c Channel) wants(m Message) bool {
+	if m.Event == "service.up" {
+		return true
+	}
+	switch c.MinLevel {
+	case "warning", "critical":
+		return levelRank[m.Level] >= levelRank[c.MinLevel]
+	}
+	return true
 }
 
 // ChannelInput is een kanaal zoals de gebruiker het invult; een leeg adres
 // of token houdt het oude.
 type ChannelInput struct {
 	ID, Kind, Name, URL, Token string
+	MinLevel                   string
 }
 
 // Settings zijn de meldingen.
@@ -246,8 +266,15 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		if c.Name == "" {
 			c.Name = c.Kind
 		}
+		switch c.MinLevel {
+		case "", "all":
+			c.MinLevel = ""
+		case "warning", "critical":
+		default:
+			return Settings{}, &FieldError{"kanaal " + c.Name + ": kies alles, vanaf waarschuwing of alleen kritiek"}
+		}
 		sec[c.ID] = v
-		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL)})
+		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL), MinLevel: c.MinLevel})
 	}
 	var enc []byte
 	keyID := ""
@@ -370,6 +397,9 @@ func (s *Service) Tick(ctx context.Context) error {
 			continue
 		}
 		for _, c := range st.Channels {
+			if !c.wants(m) {
+				continue
+			}
 			if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
 				s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
 			}

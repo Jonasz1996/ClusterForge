@@ -1170,6 +1170,27 @@ func (e CrowdSecNotifyChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelMinLevel.
+const (
+	CrowdSecNotifyChannelMinLevelAll      CrowdSecNotifyChannelMinLevel = "all"
+	CrowdSecNotifyChannelMinLevelCritical CrowdSecNotifyChannelMinLevel = "critical"
+	CrowdSecNotifyChannelMinLevelWarning  CrowdSecNotifyChannelMinLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelMinLevel enum.
+func (e CrowdSecNotifyChannelMinLevel) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelMinLevelAll:
+		return true
+	case CrowdSecNotifyChannelMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelMinLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
 	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
@@ -1191,6 +1212,27 @@ func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 	case CrowdSecNotifyChannelInputKindTelegram:
 		return true
 	case CrowdSecNotifyChannelInputKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputMinLevel.
+const (
+	CrowdSecNotifyChannelInputMinLevelAll      CrowdSecNotifyChannelInputMinLevel = "all"
+	CrowdSecNotifyChannelInputMinLevelCritical CrowdSecNotifyChannelInputMinLevel = "critical"
+	CrowdSecNotifyChannelInputMinLevelWarning  CrowdSecNotifyChannelInputMinLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputMinLevel enum.
+func (e CrowdSecNotifyChannelInputMinLevel) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputMinLevelAll:
+		return true
+	case CrowdSecNotifyChannelInputMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelInputMinLevelWarning:
 		return true
 	default:
 		return false
@@ -7677,7 +7719,10 @@ type CrowdSecNotify struct {
 type CrowdSecNotifyChannel struct {
 	Id   string                    `json:"id"`
 	Kind CrowdSecNotifyChannelKind `json:"kind"`
-	Name string                    `json:"name"`
+
+	// MinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
+	Name     string                         `json:"name"`
 
 	// Target Adres zonder geheim deel
 	Target string `json:"target"`
@@ -7686,11 +7731,17 @@ type CrowdSecNotifyChannel struct {
 // CrowdSecNotifyChannelKind defines model for CrowdSecNotifyChannel.Kind.
 type CrowdSecNotifyChannelKind string
 
+// CrowdSecNotifyChannelMinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+type CrowdSecNotifyChannelMinLevel string
+
 // CrowdSecNotifyChannelInput defines model for CrowdSecNotifyChannelInput.
 type CrowdSecNotifyChannelInput struct {
 	Id   *string                        `json:"id,omitempty"`
 	Kind CrowdSecNotifyChannelInputKind `json:"kind"`
-	Name *string                        `json:"name,omitempty"`
+
+	// MinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
+	MinLevel *CrowdSecNotifyChannelInputMinLevel `json:"min_level,omitempty"`
+	Name     *string                             `json:"name,omitempty"`
 
 	// Token ntfy/webhook: bearer-token; Telegram: bot-token
 	Token *string `json:"token,omitempty"`
@@ -7701,6 +7752,9 @@ type CrowdSecNotifyChannelInput struct {
 
 // CrowdSecNotifyChannelInputKind defines model for CrowdSecNotifyChannelInput.Kind.
 type CrowdSecNotifyChannelInputKind string
+
+// CrowdSecNotifyChannelInputMinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
+type CrowdSecNotifyChannelInputMinLevel string
 
 // CrowdSecNotifyInput defines model for CrowdSecNotifyInput.
 type CrowdSecNotifyInput struct {

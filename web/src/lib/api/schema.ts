@@ -16777,6 +16777,11 @@ export interface components {
             name: string;
             /** @description Adres zonder geheim deel */
             target: string;
+            /**
+             * @description Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+             * @enum {string}
+             */
+            min_level?: "all" | "warning" | "critical";
         };
         CrowdSecNotify: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];
@@ -16797,6 +16802,11 @@ export interface components {
             url?: string;
             /** @description ntfy/webhook: bearer-token; Telegram: bot-token */
             token?: string;
+            /**
+             * @description Alleen bij de meldingen van ClusterForge; leeg = alles
+             * @enum {string}
+             */
+            min_level?: "all" | "warning" | "critical";
         };
         NotifyRules: {
             /**

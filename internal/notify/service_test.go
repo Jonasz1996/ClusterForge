@@ -303,3 +303,59 @@ func TestEscalatedMessage(t *testing.T) {
 		t.Fatalf("%v %+v", ok, m)
 	}
 }
+
+// TestChannelMinLevel (backlog 18): een kanaal dat alleen kritiek wil,
+// krijgt geen waarschuwingen, wel Dienst plat en Werkt weer.
+func TestChannelMinLevel(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, gsm := &hook{}, &hook{}
+	srvAll, srvGsm := httptest.NewServer(all), httptest.NewServer(gsm)
+	defer srvAll.Close()
+	defer srvGsm.Close()
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, http.DefaultClient
+	var down []DownAlert
+	s.Down = func(context.Context) ([]DownAlert, error) { return down, nil }
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", URL: srvAll.URL, MinLevel: "zomaar"}}, nil); err == nil {
+		t.Fatal("onbekend niveau aanvaard")
+	}
+	st, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{
+		{Kind: "webhook", Name: "discord", URL: srvAll.URL, MinLevel: "all"},
+		{Kind: "webhook", Name: "gsm", URL: srvGsm.URL, MinLevel: "critical"},
+	}, nil)
+	if err != nil || st.Channels[0].MinLevel != "" || st.Channels[1].MinLevel != "critical" {
+		t.Fatalf("bewaren: %v %+v", err, st.Channels)
+	}
+	// Een waarschuwing (SSD-slijtage) en een kritieke (SMART-fout).
+	_ = ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: "n1", Action: "disk.wear_high",
+		Payload: map[string]any{"host": "db1", "disk": "/dev/sda", "used": 72, "level": 70}})
+	_ = ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: "n1", Action: "disk.smart_failed",
+		Payload: map[string]any{"host": "db1", "disk": "/dev/sdb", "health": "FAILED"}})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if a, g := all.take(), gsm.take(); len(a) != 2 || len(g) != 1 {
+		t.Fatalf("alles %d, gsm %d (verwacht 2 en 1)", len(a), len(g))
+	}
+	// Dienst plat (kritiek) naar beide; Werkt weer (info) ook naar beide.
+	down = []DownAlert{{Key: "cluster:1", Title: "Cluster Media ligt plat"}}
+	_ = s.Tick(ctx)
+	if a, g := all.take(), gsm.take(); len(a) != 1 || len(g) != 1 {
+		t.Fatalf("plat: alles %d, gsm %d", len(a), len(g))
+	}
+	down = nil
+	_ = s.Tick(ctx)
+	if a, g := all.take(), gsm.take(); len(a) != 1 || len(g) != 1 || g[0]["title"] != "Werkt weer" {
+		t.Fatalf("werkt weer: alles %+v, gsm %+v", a, g)
+	}
+}
