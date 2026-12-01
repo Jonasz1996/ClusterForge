@@ -138,7 +138,7 @@ func (q *Queries) DeleteUserSessionsExcept(ctx context.Context, arg DeleteUserSe
 }
 
 const getSessionWithUser = `-- name: GetSessionWithUser :one
-SELECT sessions.id, sessions.user_id, sessions.csrf_token, sessions.ip, sessions.user_agent, sessions.created_at, sessions.last_seen_at, sessions.expires_at, sessions.auth_method, sessions.mfa, sessions.reauth_at, users.id, users.username, users.password_hash, users.role, users.totp_secret, users.totp_enabled_at, users.totp_last_step, users.disabled_at, users.created_at, users.updated_at, users.kube_learning, users.temp_password_expires_at, users.temp_password_used_at, users.must_change_password, users.must_setup_totp, users.oidc_issuer, users.oidc_subject, users.known_ips
+SELECT sessions.id, sessions.user_id, sessions.csrf_token, sessions.ip, sessions.user_agent, sessions.created_at, sessions.last_seen_at, sessions.expires_at, sessions.auth_method, sessions.mfa, sessions.reauth_at, users.id, users.username, users.password_hash, users.role, users.totp_secret, users.totp_enabled_at, users.totp_last_step, users.disabled_at, users.created_at, users.updated_at, users.kube_learning, users.temp_password_expires_at, users.temp_password_used_at, users.must_change_password, users.must_setup_totp, users.oidc_issuer, users.oidc_subject, users.known_ips, users.break_glass
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.id = $1
@@ -184,6 +184,7 @@ func (q *Queries) GetSessionWithUser(ctx context.Context, id []byte) (GetSession
 		&i.User.OidcIssuer,
 		&i.User.OidcSubject,
 		&i.User.KnownIps,
+		&i.User.BreakGlass,
 	)
 	return i, err
 }

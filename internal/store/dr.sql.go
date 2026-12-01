@@ -240,7 +240,7 @@ const setClusterRecoveryTargets = `-- name: SetClusterRecoveryTargets :one
 UPDATE clusters
 SET rto_target_minutes = $1, rpo_target_hours = $2, updated_at = now()
 WHERE id = $3
-RETURNING id, slug, name, description, type, environment, git_repo_url, tags, status, spec, spec_revision, template_name, template_version, created_at, updated_at, status_reason, status_since, git_repo_id, applied_revision, rto_target_minutes, rpo_target_hours
+RETURNING id, slug, name, description, type, environment, git_repo_url, tags, status, spec, spec_revision, template_name, template_version, created_at, updated_at, status_reason, status_since, git_repo_id, applied_revision, rto_target_minutes, rpo_target_hours, apply_snapshot
 `
 
 type SetClusterRecoveryTargetsParams struct {
@@ -274,6 +274,7 @@ func (q *Queries) SetClusterRecoveryTargets(ctx context.Context, arg SetClusterR
 		&i.AppliedRevision,
 		&i.RtoTargetMinutes,
 		&i.RpoTargetHours,
+		&i.ApplySnapshot,
 	)
 	return i, err
 }

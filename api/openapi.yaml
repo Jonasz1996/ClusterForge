@@ -455,6 +455,35 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/break-glass:
+    put:
+      operationId: setAccountBreakGlass
+      summary: Een account als break-glass markeren of dat weghalen (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Backlog 327. Een break-glass-account is de lokale noodweg als Authentik plat ligt: altijd beheerder, nooit aan
+        Authentik gekoppeld, de Authentik-groepen veranderen de rol niet, en elke login ermee geeft een kritieke melding.
+        Niet je eigen account.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [break_glass]
+              properties:
+                break_glass: { type: boolean }
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "204": { description: Gewijzigd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback
@@ -15047,13 +15076,14 @@ components:
           description: Na een reset via de CLI moet eerst een nieuwe TOTP ingesteld worden
     OidcAccount:
       type: object
-      required: [id, username, role, totp_enabled, authentik_linked, disabled, created_at]
+      required: [id, username, role, totp_enabled, authentik_linked, disabled, created_at, break_glass]
       properties:
         id: { type: string, format: uuid }
         username: { type: string }
         role: { $ref: "#/components/schemas/Role" }
         totp_enabled: { type: boolean }
         authentik_linked: { type: boolean }
+        break_glass: { type: boolean, description: "Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld" }
         disabled: { type: boolean }
         created_at: { type: string, format: date-time }
         last_login_at: { type: string, format: date-time, nullable: true, description: "De laatste gelukte login; null: nooit aangemeld" }

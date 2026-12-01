@@ -262,6 +262,16 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 		Action:      "auth.login",
 		Payload:     payload,
 	})
+	if user.BreakGlass {
+		// Backlog 327: de noodweg valt op; altijd een kritieke melding.
+		_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
+			Actor:       events.User(user.ID),
+			SubjectType: "user",
+			SubjectID:   user.ID.String(),
+			Action:      "auth.break_glass_login",
+			Payload:     map[string]any{"username": user.Username, "ip": ip},
+		})
+	}
 	return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user, AuthMethod: method, MFA: mfa}, nil
 }
 

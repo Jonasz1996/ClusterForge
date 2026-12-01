@@ -759,8 +759,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.ZabbixFrom > 0 {
 		actions = append(actions, zabbixActions...)
 	}
-	// Escaleren is een bewuste keuze van iemand: altijd een melding.
-	actions = append(actions, "zabbix.problem_escalated")
+	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
+	// login met het break-glass-account ook (backlog 327).
+	actions = append(actions, "zabbix.problem_escalated", "auth.break_glass_login")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -829,6 +830,18 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Body = user + " logde in vanaf " + ip + ", een adres dat nog niet gebruikt werd. Was jij het niet, wijzig dan meteen het " +
 			"wachtwoord en beëindig de andere sessies (Instellingen → Wachtwoord en Sessies)."
 		m.Tags = []string{"key"}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "auth.break_glass_login" {
+		user, _ := e.Payload["username"].(string)
+		ip, _ := e.Payload["ip"].(string)
+		m.Title = "Break-glass gebruikt: " + user
+		m.Body = "Iemand meldde aan met het break-glass-account " + user + " vanaf " + ip + ". Was dat gepland (Authentik plat, test)? " +
+			"Zo niet: schakel het account uit bij Instellingen → Accounts en kijk in het logboek wat er gebeurde."
+		m.Level, m.Tags = "critical", []string{"rotating_light"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
 		}

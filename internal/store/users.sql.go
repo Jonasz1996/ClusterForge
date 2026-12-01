@@ -119,7 +119,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 const createOIDCUser = `-- name: CreateOIDCUser :one
 INSERT INTO users (username, password_hash, role, oidc_issuer, oidc_subject)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass
 `
 
 type CreateOIDCUserParams struct {
@@ -158,6 +158,7 @@ func (q *Queries) CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) 
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.KnownIps,
+		&i.BreakGlass,
 	)
 	return i, err
 }
@@ -187,7 +188,7 @@ func (q *Queries) CreateResetRequest(ctx context.Context, arg CreateResetRequest
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, password_hash, role)
 VALUES ($1, $2, $3)
-RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass
 `
 
 type CreateUserParams struct {
@@ -218,6 +219,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.KnownIps,
+		&i.BreakGlass,
 	)
 	return i, err
 }
@@ -265,7 +267,7 @@ func (q *Queries) EnableTOTP(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips FROM users WHERE id = $1
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -290,12 +292,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.KnownIps,
+		&i.BreakGlass,
 	)
 	return i, err
 }
 
 const getUserByOIDC = `-- name: GetUserByOIDC :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
 `
 
 type GetUserByOIDCParams struct {
@@ -325,12 +328,13 @@ func (q *Queries) GetUserByOIDC(ctx context.Context, arg GetUserByOIDCParams) (U
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.KnownIps,
+		&i.BreakGlass,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips FROM users WHERE lower(username) = lower($1)
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE lower(username) = lower($1)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, error) {
@@ -355,6 +359,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, er
 		&i.OidcIssuer,
 		&i.OidcSubject,
 		&i.KnownIps,
+		&i.BreakGlass,
 	)
 	return i, err
 }
