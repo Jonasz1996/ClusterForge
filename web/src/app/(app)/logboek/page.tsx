@@ -71,6 +71,7 @@ function LogboekInner() {
     job: get("job"),
     category: get("category"),
     q: get("q"),
+    preset: get("preset") === "aanmelden" ? "aanmelden" : undefined,
   };
   const period = get("periode") || (filter.from || filter.to ? "eigen" : "");
 
@@ -234,10 +235,15 @@ function LogboekInner() {
           </Select>
           <Select
             aria-label="Soort"
-            value={filter.category}
-            onChange={(e) => set({ category: e.target.value })}
+            value={filter.preset ? `preset:${filter.preset}` : filter.category}
+            onChange={(e) =>
+              e.target.value.startsWith("preset:")
+                ? set({ preset: e.target.value.slice(7), category: "" })
+                : set({ category: e.target.value, preset: "" })
+            }
           >
             <option value="">Alle soorten</option>
+            <option value="preset:aanmelden">Aanmelden en accounts</option>
             {(info.data?.categories ?? []).map((c) => (
               <option key={c.key} value={c.key}>
                 {c.label}

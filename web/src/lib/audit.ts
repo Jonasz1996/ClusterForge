@@ -24,6 +24,8 @@ export type AuditFilter = {
   job?: string;
   category?: string;
   q?: string;
+  // Backlog 303: snelfilter Aanmelden (auth.* en user.*).
+  preset?: "aanmelden";
 };
 
 const clean = (f: AuditFilter) =>

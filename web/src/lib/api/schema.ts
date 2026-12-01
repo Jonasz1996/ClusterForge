@@ -21009,6 +21009,8 @@ export interface components {
     AuditCategory: string;
     /** @description Zoekt in action, payload en de namen van gebruiker, cluster, node en taak */
     AuditQuery: string;
+    /** @description Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik */
+    AuditPreset: "aanmelden";
   };
   requestBodies: never;
   headers: never;
@@ -21915,6 +21917,8 @@ export interface operations {
         category?: components["parameters"]["AuditCategory"];
         /** @description Zoekt in action, payload en de namen van gebruiker, cluster, node en taak */
         q?: components["parameters"]["AuditQuery"];
+        /** @description Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik */
+        preset?: components["parameters"]["AuditPreset"];
       };
       header?: never;
       path?: never;
@@ -21978,6 +21982,8 @@ export interface operations {
         category?: components["parameters"]["AuditCategory"];
         /** @description Zoekt in action, payload en de namen van gebruiker, cluster, node en taak */
         q?: components["parameters"]["AuditQuery"];
+        /** @description Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik */
+        preset?: components["parameters"]["AuditPreset"];
       };
       header?: never;
       path?: never;

@@ -184,6 +184,16 @@ func TestAudit(t *testing.T) {
 			t.Fatalf("soort security geeft %s", it.Action)
 		}
 	}
+	// Backlog 303: het snelfilter Aanmelden.
+	pre := c.audit("preset=aanmelden").Items
+	if len(pre) == 0 {
+		t.Fatal("preset=aanmelden gaf niets (de login van de admin hoort erbij)")
+	}
+	for _, it := range pre {
+		if !strings.HasPrefix(it.Action, "auth.") && !strings.HasPrefix(it.Action, "user.") {
+			t.Fatalf("preset=aanmelden geeft %s", it.Action)
+		}
+	}
 	if got := actionsOf(c.audit("q=10.0.10.100").Items); !slices.Equal(got, []string{"vip.created"}) {
 		t.Fatalf("zoeken: %v", got)
 	}
