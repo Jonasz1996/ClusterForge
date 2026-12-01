@@ -321,8 +321,9 @@ func TestDBStatusRealPostgres(t *testing.T) {
 		t.Fatalf("tabel: %v %s", err, out)
 	}
 
-	// Een app die verbonden is met de database, zolang de test loopt.
-	app := exec.Command("psql", "-d", db, "-c", "SELECT pg_sleep(20)")
+	// Een app die verbonden is met de database, zolang de test loopt (de
+	// cleanup stopt hem; 20 seconden was te kort onder een volle testrun).
+	app := exec.Command("psql", "-d", db, "-c", "SELECT pg_sleep(600)")
 	app.Env = env
 	if err := app.Start(); err != nil {
 		t.Fatal(err)
