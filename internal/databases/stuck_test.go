@@ -298,3 +298,14 @@ func TestStuckGroups(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 }
+
+func TestStuckNow(t *testing.T) {
+	s := &Service{}
+	a, b := uuid.New(), uuid.New()
+	since := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	s.stuck.tracks = map[uuid.UUID]*stuckTrack{a: {since: since, reason: "Joined"}, b: {}}
+	got := s.StuckNow()
+	if len(got) != 1 || got[a].Since != since || got[a].Reason != "Joined" {
+		t.Fatalf("%+v", got)
+	}
+}

@@ -177,7 +177,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 356 | Prometheus: clusterforge_db_stuck per node, met alarm | metrics | H | Een vastgelopen MariaDB ook in Prometheus en Alertmanager zien. |
 | 357 | Wat moet ik doen: MariaDB-node met een agent te oud voor zelfherstel | gui | H | Zonder agentprotocol 59 grijpt ClusterForge stil niet in. |
 | 358 | Herstel-paneel: de laatste ingrepen (kill, herstart, alarm) tonen | gui | M | Zien wat ClusterForge deed zonder het logboek te doorzoeken. |
 | 359 | Wat moet ik doen: mariadb-upgrade mislukt | gui | M | Een mislukte upgrade blijft anders alleen in het logboek. |
@@ -548,3 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 353 | Weekrapport: duur Toepassen | #630 |
 | 354 | Data account_events | #632 |
 | 355 | API-gids ronde 28 en lijst ronde 29 | #633 |
+| 356 | Prometheus: vastgelopen MariaDB met alarmen | PR_NR |

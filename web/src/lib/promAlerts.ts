@@ -114,6 +114,21 @@ export const promAlerts: PromAlert[] = [
     summary:
       "De laatste Toepassen op {{ $labels.cluster }} duurde langer dan een halfuur.",
   },
+  // Backlog 356: vastgelopen MariaDB (het zelfherstel van #631).
+  {
+    alert: "ClusterForgeMariaDBVast",
+    expr: "clusterforge_db_stuck == 1",
+    for: "15m",
+    severity: "warning",
+    summary: "MariaDB op {{ $labels.node }} zit al een kwartier vast.",
+  },
+  {
+    alert: "ClusterForgeMariaDBGeeftOp",
+    expr: 'clusterforge_db_stuck_actions_24h{action="alarm"} > 0',
+    severity: "critical",
+    summary:
+      "Het zelfherstel van MariaDB op {{ $labels.cluster }} grijpt niet meer in; kijk zelf.",
+  },
   {
     alert: "ClusterForgeMislukteLogins",
     expr: 'clusterforge_logins_24h{outcome="failed"} > 20',
