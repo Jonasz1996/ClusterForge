@@ -112,3 +112,36 @@ func TestPromCapacity(t *testing.T) {
 		t.Errorf("zonder groei:\n%s", out)
 	}
 }
+
+// Backlog 140: slijtage per SSD.
+func TestPromDiskWear(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var id string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('i9') RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO disk_wear (node_id, disk_key, devpath, model, health, used_pct, read_at) VALUES
+		($1, 'a', '/dev/nvme0n1', 'Samsung 980', 'PASSED', 72, now()), ($1, 'c', '/dev/sdc', 'WD Red', 'FAILED', NULL, now())`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO disk_wear_history (node_id, disk_key, day, used_pct) VALUES ($1, 'a', current_date - 30, 69), ($1, 'a', current_date, 72)`, id); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promDiskWear(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		`clusterforge_disk_smart_ok{device="/dev/nvme0n1",model="Samsung 980",node="i9"} 1`,
+		`clusterforge_disk_smart_ok{device="/dev/sdc",model="WD Red",node="i9"} 0`,
+		`clusterforge_disk_wear_used_ratio{device="/dev/nvme0n1",model="Samsung 980",node="i9"} 0.72`,
+		`clusterforge_disk_wear_days_left{device="/dev/nvme0n1",model="Samsung 980",node="i9"} `,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `wear_used_ratio{device="/dev/sdc"`) {
+		t.Errorf("zonder SMART-waarde:\n%s", out)
+	}
+}
