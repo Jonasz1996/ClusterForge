@@ -10539,6 +10539,18 @@ export interface components {
       };
       api: components["schemas"]["WeekAPIToken"][];
       logins: components["schemas"]["WeekLogin"][];
+      login_blocks: {
+        total: number;
+        by_user: number;
+        by_ip: number;
+        /** @description Per gebruikersnaam of IP, de meeste eerst, hoogstens tien */
+        top: {
+          /** @enum {string} */
+          kind: "user" | "ip";
+          key: string;
+          count: number;
+        }[];
+      };
     };
     LogNode: {
       /** Format: uuid */

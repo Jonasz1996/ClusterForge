@@ -11556,7 +11556,7 @@ components:
         security_resolved: { type: integer }
     WeekReport:
       type: object
-      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins]
+      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks]
       properties:
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
@@ -11621,6 +11621,23 @@ components:
             seq: { type: integer, format: int64 }
         api: { type: array, items: { $ref: "#/components/schemas/WeekAPIToken" } }
         logins: { type: array, items: { $ref: "#/components/schemas/WeekLogin" } }
+        login_blocks:
+          type: object
+          required: [total, by_user, by_ip, top]
+          properties:
+            total: { type: integer }
+            by_user: { type: integer }
+            by_ip: { type: integer }
+            top:
+              type: array
+              description: Per gebruikersnaam of IP, de meeste eerst, hoogstens tien
+              items:
+                type: object
+                required: [kind, key, count]
+                properties:
+                  kind: { type: string, enum: [user, ip] }
+                  key: { type: string }
+                  count: { type: integer }
     LogNode:
       type: object
       required: [id, hostname, cluster_id, cluster_name, primary_ip, protocol, online, supported, holds_vip]

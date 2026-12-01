@@ -1214,16 +1214,16 @@ func (e CronWarningLevel) Valid() bool {
 
 // Defines values for CrowdSecDecisionInputScope.
 const (
-	Ip    CrowdSecDecisionInputScope = "ip"
-	Range CrowdSecDecisionInputScope = "range"
+	CrowdSecDecisionInputScopeIp    CrowdSecDecisionInputScope = "ip"
+	CrowdSecDecisionInputScopeRange CrowdSecDecisionInputScope = "range"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecDecisionInputScope enum.
 func (e CrowdSecDecisionInputScope) Valid() bool {
 	switch e {
-	case Ip:
+	case CrowdSecDecisionInputScopeIp:
 		return true
-	case Range:
+	case CrowdSecDecisionInputScopeRange:
 		return true
 	default:
 		return false
@@ -4950,6 +4950,24 @@ func (e WeekLineTone) Valid() bool {
 	case WeekLineToneRed:
 		return true
 	case WeekLineToneSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekReportLoginBlocksTopKind.
+const (
+	WeekReportLoginBlocksTopKindIp   WeekReportLoginBlocksTopKind = "ip"
+	WeekReportLoginBlocksTopKindUser WeekReportLoginBlocksTopKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the WeekReportLoginBlocksTopKind enum.
+func (e WeekReportLoginBlocksTopKind) Valid() bool {
+	switch e {
+	case WeekReportLoginBlocksTopKindIp:
+		return true
+	case WeekReportLoginBlocksTopKindUser:
 		return true
 	default:
 		return false
@@ -17268,12 +17286,24 @@ type WeekReport struct {
 	} `json:"compare,omitempty"`
 
 	// Complete false: de week loopt nog
-	Complete    bool        `json:"complete"`
-	Disks       []WeekDisk  `json:"disks"`
-	From        time.Time   `json:"from"`
-	GeneratedAt time.Time   `json:"generated_at"`
-	Logins      []WeekLogin `json:"logins"`
-	Security    struct {
+	Complete    bool       `json:"complete"`
+	Disks       []WeekDisk `json:"disks"`
+	From        time.Time  `json:"from"`
+	GeneratedAt time.Time  `json:"generated_at"`
+	LoginBlocks struct {
+		ByIp   int `json:"by_ip"`
+		ByUser int `json:"by_user"`
+
+		// Top Per gebruikersnaam of IP, de meeste eerst, hoogstens tien
+		Top []struct {
+			Count int                          `json:"count"`
+			Key   string                       `json:"key"`
+			Kind  WeekReportLoginBlocksTopKind `json:"kind"`
+		} `json:"top"`
+		Total int `json:"total"`
+	} `json:"login_blocks"`
+	Logins   []WeekLogin `json:"logins"`
+	Security struct {
 		Critical int `json:"critical"`
 		High     int `json:"high"`
 		New      int `json:"new"`
@@ -17305,6 +17335,9 @@ type WeekReport struct {
 	// Weeks De maandagen van de laatste 12 weken
 	Weeks []openapi_types.Date `json:"weeks"`
 }
+
+// WeekReportLoginBlocksTopKind defines model for WeekReport.LoginBlocks.Top.Kind.
+type WeekReportLoginBlocksTopKind string
 
 // WeekSection defines model for WeekSection.
 type WeekSection struct {

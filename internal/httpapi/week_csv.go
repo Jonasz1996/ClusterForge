@@ -85,6 +85,12 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("logins", l.Username, l.Logins, "logins", note)
 	}
+	if b := r.LoginBlocks; b.Total > 0 {
+		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
+		for _, k := range b.Top {
+			row("loginblokkades", k.Kind+" "+k.Key, k.Count, "keer", "")
+		}
+	}
 	if c := r.Compare; c != nil {
 		row("week ervoor", "gemiddelde uptime", c.Previous.UptimeAvg, "%", "-1 = geen clusters")
 		row("week ervoor", "keren plat", c.Previous.Outages, "", "")

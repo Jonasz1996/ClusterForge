@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 )
@@ -119,5 +120,30 @@ func TestSessionNewIPLabel(t *testing.T) {
 	}
 	if s := c.do("GET", "/api/v1/auth/sessions", nil, &out); s != 200 || !out.Items[0].NewIP {
 		t.Fatalf("nieuw adres: %d %+v", s, out.Items)
+	}
+}
+
+// Backlog 179: loginblokkades in het weekrapport.
+func TestWeekReportLoginBlocks(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "jonas"}'),
+		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "user", "key": "jonas"}'),
+		('system', 'auth', 'login', 'auth.login_blocked', '{"kind": "ip", "key": "203.0.113.9"}')`); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	now := time.Now()
+	if err := e.api.weekReportLoginBlocks(ctx, now.Add(-time.Hour), now.Add(time.Hour), &out); err != nil {
+		t.Fatal(err)
+	}
+	b := out.LoginBlocks
+	if b.Total != 3 || b.ByUser != 2 || b.ByIP != 1 || len(b.Top) != 2 || b.Top[0].Key != "jonas" || b.Top[0].Count != 2 {
+		t.Fatalf("%+v", b)
+	}
+	csv := string(weekReportCSV(out, time.Local))
+	if !strings.Contains(csv, "loginblokkades") {
+		t.Fatalf("csv: %s", csv)
 	}
 }

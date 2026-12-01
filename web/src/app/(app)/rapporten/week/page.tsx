@@ -105,6 +105,13 @@ type WeekReport = {
     new_ips: number;
     ips: string[];
   }[];
+  // Backlog 179: blokkades van inloggen in de week.
+  login_blocks?: {
+    total: number;
+    by_user: number;
+    by_ip: number;
+    top: { kind: "user" | "ip"; key: string; count: number }[];
+  };
   security?: {
     new: number;
     critical: number;
@@ -284,6 +291,11 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.login_blocks?.total ?? 0) > 0 && r.login_blocks && (
+          <div className="mt-6">
+            <LoginBlocksWeekCard b={r.login_blocks} />
           </div>
         )}
       </section>
@@ -886,6 +898,46 @@ function CompareCard({
           </tbody>
         </table>
       </div>
+    </Card>
+  );
+}
+
+// LoginBlocksWeekCard: blokkades van inloggen in de week (backlog 179).
+function LoginBlocksWeekCard({
+  b,
+}: {
+  b: NonNullable<WeekReport["login_blocks"]>;
+}) {
+  return (
+    <Card title="Loginblokkades">
+      <p className="text-sm">
+        {b.total} {b.total === 1 ? "blokkade" : "blokkades"}: {b.by_user} op
+        gebruikersnaam, {b.by_ip} op adres.
+      </p>
+      <table className="mt-2 w-full text-left text-sm">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th className="py-1 pr-3 font-medium">Geblokkeerd</th>
+            <th className="py-1 text-right font-medium">Keer</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {b.top.map((k) => (
+            <tr key={k.kind + k.key}>
+              <td className="py-1 pr-3">
+                {k.kind === "ip" ? "adres " : "gebruiker "}
+                <span className="font-mono text-xs">{k.key}</span>
+              </td>
+              <td className="py-1 text-right tabular-nums">{k.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-500">
+        Een blokkade volgt op te veel mislukte pogingen. Veel blokkades van
+        verschillende adressen wijzen op een aanval; Instellingen toont de
+        lopende.
+      </p>
     </Card>
   );
 }

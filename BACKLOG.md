@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 179 | Weekrapport: loginblokkades van de week | rapport | M | Logins staan erin, blokkades niet. |
 | 180 | Weekrapport: laatste herstelrepetitie per cluster | rapport | M | Alleen tellingen; welk cluster al lang niet getest werd, zie je niet. |
 | 181 | Prometheus: open Zabbix-problemen per ernst | bewaking | M | Wie Zabbix in ClusterForge kijkt, wil er ook op alarmeren. |
 | 182 | Prometheus: drift per cluster | bewaking | M | Afwijkende bestanden staan alleen in de GUI. |
@@ -269,4 +268,5 @@ Prometheus.
 | 175 | OpenAPI aiverslag | #444 |
 | 176 | OpenAPI runbook-steps, vip-advice, game-mode | #445 |
 | 177 | OpenAPI pve/console | #446 |
-| 178 | Dagoverzicht bewaking | PR_NR |
+| 178 | Dagoverzicht bewaking | #447 |
+| 179 | Weekrapport loginblokkades | PR_NR |

@@ -98,6 +98,22 @@ type weekReportOut struct {
 	// Logins (backlog 144): per gebruiker de logins van de week, mislukte
 	// pogingen op zijn naam en logins vanaf een nieuw adres.
 	Logins []weekLogin `json:"logins"`
+	// LoginBlocks (backlog 179): blokkades van inloggen in de week, per
+	// gebruikersnaam of IP, de meeste eerst (max. 10).
+	LoginBlocks weekLoginBlocks `json:"login_blocks"`
+}
+
+type weekLoginBlocks struct {
+	Total  int              `json:"total"`
+	ByUser int              `json:"by_user"`
+	ByIP   int              `json:"by_ip"`
+	Top    []weekBlockedKey `json:"top"`
+}
+
+type weekBlockedKey struct {
+	Kind  string `json:"kind"` // user of ip
+	Key   string `json:"key"`
+	Count int    `json:"count"`
 }
 
 type weekLogin struct {
@@ -282,6 +298,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Attention.Lines = []weekLine{}
 	out.API = []weekAPIToken{}
 	out.Logins = []weekLogin{}
+	out.LoginBlocks.Top = []weekBlockedKey{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -312,6 +329,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAPI(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportLoginBlocks(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	if err := s.weekReportLogins(ctx, from, end, &out); err != nil {
@@ -749,6 +769,34 @@ func (s *Server) weekReportLogins(ctx context.Context, from, end time.Time, out 
 			return err
 		}
 		out.Logins = append(out.Logins, l)
+	}
+	return rows.Err()
+}
+
+// weekReportLoginBlocks telt de blokkades van inloggen in de week
+// (backlog 179), uit de regels auth.login_blocked van het logboek.
+func (s *Server) weekReportLoginBlocks(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(payload->>'kind', 'user'), coalesce(payload->>'key', ''), count(*)::int
+		FROM events WHERE action = 'auth.login_blocked' AND ts >= $1 AND ts < $2
+		GROUP BY 1, 2 ORDER BY 3 DESC, 2`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k weekBlockedKey
+		if err := rows.Scan(&k.Kind, &k.Key, &k.Count); err != nil {
+			return err
+		}
+		out.LoginBlocks.Total += k.Count
+		if k.Kind == "ip" {
+			out.LoginBlocks.ByIP += k.Count
+		} else {
+			out.LoginBlocks.ByUser += k.Count
+		}
+		if len(out.LoginBlocks.Top) < 10 {
+			out.LoginBlocks.Top = append(out.LoginBlocks.Top, k)
+		}
 	}
 	return rows.Err()
 }
