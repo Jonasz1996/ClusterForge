@@ -57,7 +57,6 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 128 | Login vanaf een nieuw adres in het logboek | beveiliging | H | Een gestolen wachtwoord valt nu niet op |
 | 129 | Meldingen: login vanaf een nieuw adres naar je telefoon | meldingen | M | Bouwt op 128 |
 | 130 | Dagoverzicht: nieuwe adressen van sleutels en logins | meldingen | M | Wat 's nachts nieuw was, in de dagmail |
 | 131 | Prometheus: open incidenten per ernst | bewaking | H | Incidenten zijn nu niet extern te bewaken |
@@ -197,4 +196,5 @@ een onbekend adres, en brengen incidenten en taken naar Prometheus.
 | 124 | API-gids: alle Prometheus-metrics op een rij | #387 |
 | 125 | Importsleutels: gekende adressen tonen en wissen | #389 |
 | 126 | Importsleutels: gebruik per dag (14 dagen) in de lijst | #390 |
-| 127 | Aandacht: sleutel vanaf veel nieuwe adressen | PR_NR |
+| 127 | Aandacht: sleutel vanaf veel nieuwe adressen | #391 |
+| 128 | Login vanaf een nieuw adres in het logboek | PR_NR |

@@ -318,6 +318,11 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	name := e.Subject.Name
 	from, to := str(p, "from"), str(p, "to")
 	switch r.Action {
+	case "auth.login_new_ip":
+		if b, _ := p["first"].(bool); b {
+			return str(p, "username") + " logde voor het eerst in vanaf " + str(p, "ip")
+		}
+		return str(p, "username") + " logde in vanaf een nieuw adres: " + str(p, "ip")
 	case "auth.login":
 		return "Ingelogd" + vanaf(e)
 	case "auth.login_failed":

@@ -241,6 +241,19 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 	for k, v := range extra {
 		payload[k] = v
 	}
+	// Backlog 128: een adres waarvandaan deze gebruiker nog niet inlogde,
+	// geeft een eigen regel in het logboek, vlak voor de login zelf.
+	if ip != "" {
+		if n, err := s.q.AddUserLoginIP(ctx, store.AddUserLoginIPParams{ID: user.ID, Ip: ip}); err == nil {
+			_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
+				Actor:       events.User(user.ID),
+				SubjectType: "user",
+				SubjectID:   user.ID.String(),
+				Action:      "auth.login_new_ip",
+				Payload:     map[string]any{"username": user.Username, "ip": ip, "first": n == 1},
+			})
+		}
+	}
 	// De login hoort al bij de nieuwe sessie.
 	_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
 		Actor:       events.User(user.ID),
