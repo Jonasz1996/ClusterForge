@@ -274,7 +274,7 @@ type Service struct {
 	weekly  func(ctx context.Context, now time.Time) (Weekly, error)
 	// remind geeft de rode regels die al after openstaan en nog geen
 	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
-	remind func(ctx context.Context, after time.Duration, repeat bool) ([]string, error)
+	remind func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -1146,7 +1146,7 @@ func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool,
 var RemindRedHours = []int{0, 2, 4, 8, 24}
 
 // SetRemind zet de bron van de herinneringen (backlog 50).
-func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration, repeat bool) ([]string, error)) {
+func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)) {
 	s.dailyMu.Lock()
 	s.remind = f
 	s.dailyMu.Unlock()
@@ -1169,7 +1169,23 @@ func (s *Service) remindMessage(ctx context.Context, st Settings) (Message, bool
 	return remindText(titles, st.Rules.RemindRed, st.Rules.Link, s.Now()), true, nil
 }
 
-func remindText(titles []string, hours int, link string, at time.Time) Message {
+// Reminder is een rode regel voor een herinnering; Since is sinds wanneer
+// hij onafgebroken openstaat (backlog 96), nul als dat niet gekend is.
+type Reminder struct {
+	Title string
+	Since time.Time
+}
+
+// redFor zegt hoe lang een regel al rood is: in uren tot twee dagen,
+// daarna in dagen.
+func redFor(d time.Duration) string {
+	if d < 48*time.Hour {
+		return plural(max(1, int(d.Hours())), "uur", "uur")
+	}
+	return daysAgo(d)
+}
+
+func remindText(titles []Reminder, hours int, link string, at time.Time) Message {
 	m := Message{Level: "warning", Event: "remind", Tags: []string{"hourglass"}, At: at,
 		Title: fmt.Sprintf("Nog altijd rood na %d uur", hours)}
 	if len(titles) > 1 {
@@ -1177,7 +1193,11 @@ func remindText(titles []string, hours int, link string, at time.Time) Message {
 	}
 	lines := make([]string, 0, len(titles)+1)
 	for _, t := range titles {
-		lines = append(lines, "- "+t)
+		l := "- " + t.Title
+		if !t.Since.IsZero() && at.After(t.Since) {
+			l += " (al " + redFor(at.Sub(t.Since)) + " rood)"
+		}
+		lines = append(lines, l)
 	}
 	lines = append(lines, "Zie Wat moet ik doen; je kunt een regel daar ook wegzetten.")
 	m.Body = strings.Join(lines, "\n")

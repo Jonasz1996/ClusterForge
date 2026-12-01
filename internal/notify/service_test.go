@@ -574,11 +574,12 @@ func TestDailyTextOldest(t *testing.T) {
 // Backlog 50: de tekst van een herinnering.
 func TestRemindText(t *testing.T) {
 	at := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
-	m := remindText([]string{"Cluster Web ligt plat"}, 4, "https://cf", at)
-	if m.Title != "Nog altijd rood na 4 uur" || m.Level != "warning" || !strings.Contains(m.Body, "- Cluster Web ligt plat") || m.Link != "https://cf/" {
+	m := remindText([]Reminder{{Title: "Cluster Web ligt plat", Since: at.Add(-5 * time.Hour)}}, 4, "https://cf", at)
+	if m.Title != "Nog altijd rood na 4 uur" || m.Level != "warning" || !strings.Contains(m.Body, "- Cluster Web ligt plat (al 5 uur rood)") || m.Link != "https://cf/" {
 		t.Fatalf("%+v", m)
 	}
-	if m := remindText([]string{"a", "b"}, 2, "", at); m.Title != "2 regels nog altijd rood na 2 uur" || m.Link != "" {
+	if m := remindText([]Reminder{{Title: "a", Since: at.Add(-50 * time.Hour)}, {Title: "b"}}, 2, "", at); m.Title != "2 regels nog altijd rood na 2 uur" || m.Link != "" ||
+		!strings.Contains(m.Body, "- a (al 2 dagen rood)\n- b\n") {
 		t.Fatalf("%+v", m)
 	}
 }
