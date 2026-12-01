@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
@@ -128,5 +129,38 @@ func TestTokenUsageList(t *testing.T) {
 				t.Errorf("stil: %v", u)
 			}
 		}
+	}
+}
+
+// Backlog 119: importsleutels tellen mee in het weekrapport.
+func TestTokenUsageWeekImport(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	e.api.tokenUsage = newTokenUsage()
+	var m struct {
+		Secret string `json:"secret"`
+	}
+	if s := c.do("POST", "/api/v1/security/import-tokens", map[string]any{"name": "pentest", "days": 30}, &m); s != 201 {
+		t.Fatalf("maken: %d", s)
+	}
+	for range 3 {
+		req, _ := http.NewRequest("GET", c.base+importBase+"/runs", nil)
+		req.Header.Set("Authorization", "Bearer "+m.Secret)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+	}
+	if err := e.api.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	now := time.Now()
+	if err := e.api.weekReportAPI(ctx, now.Add(-24*time.Hour), now.Add(time.Hour), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.API) != 1 || out.API[0].Name != "pentest" || out.API[0].Kind != "import" || out.API[0].Requests != 3 || out.API[0].NewIPs != 1 || out.API[0].Revoked {
+		t.Fatalf("%+v", out.API)
 	}
 }

@@ -87,6 +87,8 @@ type WeekReport = {
   // Backlog 98: gebruik per API-token.
   api?: {
     name: string;
+    // Backlog 119: "import" voor een importsleutel (cfi_).
+    kind?: "api" | "import";
     requests: number;
     new_ips: number;
     limited_hours: number;
@@ -658,7 +660,7 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
 // nieuwe adressen en uren waarin het geremd werd.
 function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
   return (
-    <Card title="API-tokens">
+    <Card title="API-tokens en importsleutels">
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-slate-500">
           <tr>
@@ -678,6 +680,11 @@ function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
                   <span className="text-slate-500">{a.name}</span>
                 ) : (
                   a.name
+                )}
+                {a.kind === "import" && (
+                  <span className="ml-1 text-xs text-slate-500">
+                    (importsleutel)
+                  </span>
                 )}
               </td>
               <td className="py-1 pr-3 text-right tabular-nums">

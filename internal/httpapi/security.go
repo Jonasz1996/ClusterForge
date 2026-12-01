@@ -695,6 +695,12 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 		return t, false
 	}
 	s.importNewIP(r.Context(), t, ip)
+	// Backlog 119: het gebruik per dag, in dezelfde tabel als API-tokens.
+	if s.tokenUsage != nil {
+		if err := s.tokenUsage.hit(r.Context(), s.pool, t.ID, time.Now()); err != nil {
+			s.log.Warn("importsleutel: gebruik bijhouden", "err", err)
+		}
+	}
 	return t, true
 }
 

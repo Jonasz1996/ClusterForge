@@ -52,7 +52,6 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 119 | Importsleutels: gebruik per dag en in het weekrapport | bewaking | M | Gelijk met API-tokens (#343) |
 | 120 | Dagoverzicht: geremde sleutels en routefouten | meldingen | M | Wat 's nachts misging, staat nu niet in de dagmail |
 | 121 | Volgende 10 routes in openapi.yaml | docs | M | De ratchet undocumentedRoutes moet verder krimpen |
 | 122 | ClusterForge zelf: wanneer /metrics laatst gelezen werd | bewaking | M | Je ziet niet of Prometheus nog schraapt |
@@ -180,4 +179,5 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 | 115 | Prometheus: status en mislukkingen per meldingskanaal | #374 |
 | 116 | Prometheus: 5xx per route (bestond al: `clusterforge_http_request_duration_seconds_count{code="5xx"}`) | vervalt |
 | 117 | API-tokens: gebruik per dag (14 dagen) in de lijst | #375 |
-| 118 | Importsleutels: nieuw adres melden | PR_NR |
+| 118 | Importsleutels: nieuw adres melden | #376 |
+| 119 | Importsleutels: gebruik per dag en in het weekrapport | PR_NR |
