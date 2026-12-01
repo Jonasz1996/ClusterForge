@@ -62,15 +62,16 @@ func TestWarnings(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	o := Overview{
 		Datastores: []Datastore{{Store: "a", Total: 100, Used: 96}, {Store: "b", Total: 100, Used: 10, EstimatedFull: now.Add(10 * 24 * time.Hour).Unix()}},
-		Jobs:       []Job{{Kind: "verify", ID: "v1", Store: "a", LastState: "error: chunk missing"}, {Kind: "gc", Store: "b"}},
-		Failed:     []Task{{WorkerType: "backup"}, {WorkerType: "backup"}},
+		Jobs: []Job{{Kind: "verify", ID: "v1", Store: "a", LastState: "error: chunk missing"}, {Kind: "gc", Store: "b"},
+			{Kind: "prune", ID: "oud", Store: "weg"}},
+		Failed: []Task{{WorkerType: "backup"}, {WorkerType: "backup"}},
 	}
 	w := warnings(o, now)
 	text := ""
 	for _, x := range w {
 		text += x.Level + " " + x.Text + "\n"
 	}
-	for _, want := range []string{"crit Datastore a is 96% vol", "crit Datastore b is volgens de trend over 10 dagen vol", "crit Verify-job v1 (a) mislukte", "warn Datastore b heeft geen schema voor garbage collection", "warn Datastore b heeft geen verify-job", "crit 2 mislukte taken in het laatste etmaal: 2× back-up"} {
+	for _, want := range []string{"crit Datastore a is 96% vol", "crit Datastore b is volgens de trend over 10 dagen vol", "crit Verify-job v1 (a) mislukte", "warn Datastore b heeft geen schema voor garbage collection", "warn Datastore b heeft geen verify-job", "warn Prune-job oud hoort bij datastore weg, die niet meer bestaat", "crit 2 mislukte taken in het laatste etmaal: 2× back-up"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("mist %q in\n%s", want, text)
 		}
