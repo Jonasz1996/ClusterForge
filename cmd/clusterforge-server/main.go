@@ -34,9 +34,11 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
 	"github.com/Jonasz1996/clusterforge/internal/aiverslag"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
+	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
@@ -53,9 +55,11 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/drift"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
+	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi"
 	"github.com/Jonasz1996/clusterforge/internal/incidents"
@@ -85,11 +89,11 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
-	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 	"github.com/Jonasz1996/clusterforge/internal/stacks"
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
@@ -321,6 +325,8 @@ func serve() error {
 	ntf := notify.NewService(pool, ev, log)
 	// Archief van het logboek: oude maanden gecomprimeerd, standaard uit.
 	arch := eventarchive.NewService(pool, ev, log)
+	// Backlog 75: hashketen over het logboek.
+	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
 	ntf.Certs = func(ctx context.Context) ([]notify.CertAlert, error) {
 		src, err := certs.Read(ctx, store.New(pool), pub)
@@ -337,17 +343,25 @@ func serve() error {
 	}
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
-	ntf.Down = func(ctx context.Context) ([]notify.DownAlert, error) {
-		items, err := servicedown.List(ctx, store.New(pool), time.Now())
-		if err != nil {
-			return nil, err
+	// Backlog 32: een Authentik-outpost die zich niet meldt, is ook een
+	// dienst die plat ligt (inloggen via die outpost werkt niet).
+	ntf.Down = notify.CombineDown(notify.ServiceDown(store.New(pool), time.Now), func(ctx context.Context) ([]notify.DownAlert, error) {
+		dead, err := pub.DeadOutposts(ctx)
+		out := make([]notify.DownAlert, 0, len(dead))
+		for _, d := range dead {
+			out = append(out, notify.DownAlert{Key: "ak-outpost:" + d.PK, Title: "Authentik-outpost " + d.Name,
+				Body: "De outpost meldt zich niet meer bij Authentik; inloggen via die outpost werkt niet.", Path: "/publicatie/authentik"})
 		}
-		out := make([]notify.DownAlert, 0, len(items))
-		for _, it := range items {
-			out = append(out, notify.DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
-		}
-		return out, nil
-	}
+		return out, err
+	})
+	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
+	ntf.Due = pvh.GameModeReminders
+	upd.Snaps = pvehost.UpdateSnapshots{S: pvh}
+	capa := capacity.NewService(pool, log)
+	// Backlog 27: het logboek doorsturen naar syslog.
+	sfw := syslogfwd.NewService(pool, audit.NewService(q), ev, log)
+	// Backlog 30: de backends van HAProxy bewaken (alleen lezen).
+	hap := haproxymon.NewService(pool, &noderun.Runner{Bus: bus}, log)
 	pub.Sync = crons
 	pub.Run = &noderun.Runner{Bus: bus}
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
@@ -367,6 +381,12 @@ func serve() error {
 	// Een database verhuizen begint bij een server onder Databases.
 	cmps.Overview = dbs.Overview
 	memory := metrics.NewClient(cfg.VictoriaMetricsURL)
+	if memory.Enabled() {
+		// Backlog 23: geheugentrend van de Proxmox-hosts.
+		capa.Mem = capacity.VMMemPeaks(memory.DailyPeak)
+		// Backlog 34: CPU-trend.
+		capa.CPU = capacity.VMCPUPeaks(memory.DailyPeak)
+	}
 	cmps.Memory = func(ctx context.Context) (map[uuid.UUID]float64, error) { return memory.MemoryP95(ctx, time.Now()) }
 	runner.OnFinished(components.Kind, func(context.Context, store.Job) { dbs.Kick() })
 	// Onderhoud en herstarten van een node met een database: eerst
@@ -550,6 +570,7 @@ func serve() error {
 	goLoop(ctx, log, "publish", pub.Loop)
 	goLoop(ctx, log, "notify", ntf.Loop)
 	goLoop(ctx, log, "eventarchive", arch.Loop)
+	goLoop(ctx, log, "eventseal", seal.Loop)
 	goLoop(ctx, log, "publish-feeds", pub.FeedLoop)
 	goLoop(ctx, log, "zabbixmon", zbm.Loop)
 	goLoop(ctx, log, "firewall", fw.Loop)
@@ -560,6 +581,24 @@ func serve() error {
 	goLoop(ctx, log, "truenas", tnSvc.Watch)
 	goLoop(ctx, log, "aiverslag", aivSvc.Watch)
 	goLoop(ctx, log, "mailrelay", mrl.Watch)
+	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
+	goLoop(ctx, log, "diskwear", pvh.DiskWearLoop)
+	// Backlog 43: de datastores van de Proxmox Backup Servers.
+	capa.PBS = func(ctx context.Context) ([]capacity.ExtStore, error) {
+		list, err := pbsSvc.Usage(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]capacity.ExtStore, 0, len(list))
+		for _, u := range list {
+			out = append(out, capacity.ExtStore{Key: u.Server.NodeID.String() + ":" + u.Store, Label: u.Store,
+				Location: u.Server.Hostname + " · Backup Server", Href: "/pbs", Used: u.Used, Size: u.Total, Days: u.Days})
+		}
+		return out, nil
+	}
+	goLoop(ctx, log, "capacity", capa.Loop)
+	goLoop(ctx, log, "syslog", sfw.Loop)
+	goLoop(ctx, log, "haproxy", hap.Loop)
 	if git.Enabled() {
 		goLoop(ctx, log, "git", git.Run)
 	}
@@ -571,14 +610,16 @@ func serve() error {
 
 	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
 
+	api := httpapi.New(httpapi.Deps{
+		AttentionCache: 15 * time.Second,
+		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
+		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
+		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+	})
 	srv := &http.Server{
-		Addr: cfg.Listen,
-		Handler: httpapi.New(httpapi.Deps{
-			Config: cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
-			Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
-			GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-			Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
-		}).Handler(),
+		Addr:              cfg.Listen,
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
@@ -604,6 +645,10 @@ func serve() error {
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			return err
+		}
+		// Backlog 102: wat nog in het geheugen geteld staat, wegschrijven.
+		if err := api.Flush(shutdownCtx); err != nil {
+			log.Warn("afsluiten: tellers wegschrijven", "err", err)
 		}
 		// Lopende taken zetten zichzelf terug in de wachtrij en gaan na de
 		// herstart verder.

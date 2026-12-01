@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
@@ -16,10 +17,33 @@ import (
 func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	h := gen.Health{Status: gen.HealthStatusOk, Version: s.version, Database: gen.HealthDatabaseOk}
+	h := gen.Health{Status: gen.HealthStatusOk, Version: s.version, Database: gen.HealthDatabaseOk, Metrics: gen.HealthMetricsOff}
+	// Backlog 70: VictoriaMetrics tegelijk met de database, zodat een
+	// trage VictoriaMetrics het antwoord niet langer dan 2 s ophoudt.
+	vm := make(chan error, 1)
+	if s.metrics != nil && s.metrics.Enabled() {
+		go func() { vm <- s.metrics.Ping(ctx) }()
+	} else {
+		close(vm)
+	}
 	status := http.StatusOK
 	if err := s.pool.Ping(ctx); err != nil {
 		h.Status, h.Database, status = gen.HealthStatusDegraded, gen.HealthDatabaseUnreachable, http.StatusServiceUnavailable
+	}
+	// Backlog 84: de ingebouwde NATS-server en de eigen verbinding.
+	h.Nats = gen.HealthNatsOff
+	if b, ok := s.bus.(interface{ Healthy() bool }); ok && s.bus != nil {
+		h.Nats = gen.HealthNatsOk
+		if !b.Healthy() {
+			h.Status, h.Nats = gen.HealthStatusDegraded, gen.HealthNatsUnreachable
+		}
+	}
+	if err, ok := <-vm; ok {
+		h.Metrics = gen.HealthMetricsOk
+		if err != nil {
+			// Zonder metrics werkt ClusterForge verder: degraded, maar 200.
+			h.Status, h.Metrics = gen.HealthStatusDegraded, gen.HealthMetricsUnreachable
+		}
 	}
 	writeJSON(w, status, h)
 }
@@ -46,6 +70,11 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		in.TOTPCode = *req.TotpCode
 	}
 	sess, err := s.auth.Login(ctx, in)
+	if b, ok := auth.IsLoginBlocked(err); ok {
+		w.Header().Set("Retry-After", strconv.Itoa(int(time.Until(b.Until).Seconds())+1))
+		writeError(w, http.StatusTooManyRequests, "login_blocked", b.Error())
+		return
+	}
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
 		writeError(w, http.StatusUnauthorized, "invalid_credentials", err.Error())
@@ -73,7 +102,13 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearSessionCookie(w)
-	w.WriteHeader(http.StatusNoContent)
+	var out gen.LogoutResult
+	if p.AuthMethod == auth.MethodOIDC {
+		if u := s.endSessionURL(r.Context()); u != "" {
+			out.EndSessionUrl = &u
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {

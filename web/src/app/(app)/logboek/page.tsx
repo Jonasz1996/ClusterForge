@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { ArchiveButton } from "@/components/audit/ArchiveButton";
+import { IntegrityButton } from "@/components/audit/IntegrityButton";
 import { AuditList } from "@/components/audit/AuditList";
 import {
   Alert,
@@ -139,11 +140,15 @@ function LogboekInner() {
     );
   }
 
+  // Backlog 64: "Via Authentik" is een zoekopdracht op wat Authentik
+  // veranderde (rolwissels, beëindigde sessies, logins).
   const whoValue = filter.user
     ? `u:${filter.user}`
     : filter.actor_type
       ? `t:${filter.actor_type}`
-      : "";
+      : filter.q === "authentik"
+        ? "a:"
+        : "";
   const items = audit.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = Object.entries(filter).some(([, v]) => v);
 
@@ -155,11 +160,20 @@ function LogboekInner() {
         actions={
           <div className="flex gap-2">
             <ArchiveButton />
+            {isAdmin && <IntegrityButton />}
             <a
-              href={exportUrl(filter)}
+              href={exportUrl(filter, "csv")}
+              title="Voor Excel of LibreOffice, met dezelfde filters"
               className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
-              Exporteren
+              Exporteren (CSV)
+            </a>
+            <a
+              href={exportUrl(filter)}
+              title="Eén JSON-regel per gebeurtenis, met alle velden"
+              className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              Exporteren (JSON)
             </a>
           </div>
         }
@@ -199,6 +213,11 @@ function LogboekInner() {
               set({
                 user: kind === "u:" ? v : "",
                 actor_type: kind === "t:" ? v : "",
+                ...(kind === "a:"
+                  ? { q: "authentik" }
+                  : filter.q === "authentik"
+                    ? { q: "" }
+                    : {}),
               });
             }}
           >
@@ -211,6 +230,7 @@ function LogboekInner() {
             ))}
             <option value="t:system">Systeem</option>
             <option value="t:agent">Agents</option>
+            <option value="a:">Via Authentik</option>
           </Select>
           <Select
             aria-label="Soort"

@@ -22,3 +22,23 @@ func TestOtherApps(t *testing.T) {
 		t.Fatal("algemene titel gaf toch een melding")
 	}
 }
+
+// TestWrongPage: één host waarvan het doel de pagina van een andere host
+// toont (testronde 30/11, punt 6: fittrackee).
+func TestWrongPage(t *testing.T) {
+	mk := func(id int, name, host string, port int) HostView {
+		return HostView{ID: id, Enabled: true, Domains: []string{name + ".jbogaert.be"}, ForwardScheme: "http", ForwardHost: host, ForwardPort: port}
+	}
+	hosts := []HostView{mk(1, "fittrackee", "192.168.105.10", 5000), mk(2, "jellyfin", "192.168.113.144", 8096), mk(3, "home", "10.0.0.5", 80),
+		mk(4, "wiki", "192.168.103.240", 9000)}
+	now := time.Now()
+	wrongPage(hosts, Probes{
+		"http://192.168.105.10:5000/":  {Status: 200, Title: "Jellyfin", At: now},
+		"http://192.168.113.144:8096/": {Status: 200, Title: "Jellyfin", At: now},
+		"http://10.0.0.5:80/":          {Status: 200, Title: "Login", At: now},
+		"http://192.168.103.240:9000/": {Status: 302, Title: "jellyfin", At: now},
+	}, "http://192.168.103.240:9000")
+	if hosts[0].OtherApp != "Jellyfin" || len(hosts[0].Problems) != 1 || hosts[1].OtherApp != "" || hosts[2].OtherApp != "" || hosts[3].OtherApp != "" {
+		t.Fatalf("%q %q %q %q %+v", hosts[0].OtherApp, hosts[1].OtherApp, hosts[2].OtherApp, hosts[3].OtherApp, hosts[0].Problems)
+	}
+}

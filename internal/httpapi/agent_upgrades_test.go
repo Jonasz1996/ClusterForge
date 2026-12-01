@@ -321,3 +321,29 @@ func TestAgentUpgrades(t *testing.T) {
 		t.Fatalf("events: %v", seen)
 	}
 }
+
+// Backlog 141: agents per toestand in Prometheus.
+func TestPromAgents(t *testing.T) {
+	e, c := adminClient(t)
+	offerAgent(t, e, "nieuwe agent")
+	var prod cluster
+	c.do("POST", "/api/v1/clusters", map[string]any{"slug": "db", "name": "DB", "type": "keepalived", "environment": "prod"}, &prod)
+	var db01 node
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "db01", "cluster_id": prod.ID}, &db01)
+	startUpgradeNode(t, e, c, db01.ID, strings.Repeat("5", 32))
+	var out string
+	eventually(t, "verouderde agent in metrics", func() bool {
+		m := &promWriter{}
+		e.api.promAgents(context.Background(), m)
+		out = m.b.String()
+		return strings.Contains(out, `clusterforge_agents{state="outdated"} 1`)
+	})
+	for _, want := range []string{
+		`clusterforge_agents{state="current"} 0`,
+		`clusterforge_agent_outdated{auto="false",cluster="db",node="db01",state="outdated",version=`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+}

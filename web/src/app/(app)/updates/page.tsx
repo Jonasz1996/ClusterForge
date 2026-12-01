@@ -287,12 +287,13 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
   const [health, setHealth] = useState("120");
   const [reboot, setReboot] = useState(false);
   const [failover, setFailover] = useState(true);
+  const [snapshot, setSnapshot] = useState(false);
   const [confirm, setConfirm] = useState("");
   const blocked = (!apt && !docker) || (!!target.prodSlug && !prodConfirmed(target.prodSlug, confirm, totp));
   const backups = target.nodes.filter((n) => !n.vip_holder);
   const masters = target.nodes.filter((n) => n.vip_holder);
   // De standaarden van Veilig; elke afwijking is "Eigen keuzes".
-  const safe = { apt: !tags, full: true, autoremove: false, docker: hasDocker || !!tags, prune: false, rollback: true, always: false, health: "120", reboot: false, failover: true };
+  const safe = { apt: !tags, full: true, autoremove: false, docker: hasDocker || !!tags, prune: false, rollback: true, always: false, health: "120", reboot: false, failover: true, snapshot: false };
   const custom =
     apt !== safe.apt ||
     full !== safe.full ||
@@ -303,7 +304,8 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
     always !== safe.always ||
     health !== safe.health ||
     reboot !== safe.reboot ||
-    failover !== safe.failover;
+    failover !== safe.failover ||
+    snapshot !== safe.snapshot;
   const reset = () => {
     setApt(safe.apt);
     setFull(safe.full);
@@ -315,6 +317,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
     setHealth(safe.health);
     setReboot(safe.reboot);
     setFailover(safe.failover);
+    setSnapshot(safe.snapshot);
   };
   const summary = [
     apt && (full ? "pakketten bijwerken (full-upgrade)" : "pakketten bijwerken"),
@@ -322,7 +325,8 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
     docker && (smart && rollback ? `Docker-images bijwerken, ${health} s testen en bij een fout terugzetten` : "Docker-images bijwerken"),
     docker && prune && "oude images opruimen",
     target.nodes.length > 1 && "één node tegelijk, de VIP-houder als laatste" + (failover && masters.length > 0 ? " na een failover" : ""),
-    "stoppen bij de eerste node die niet gezond terugkomt",
+    snapshot && "eerst een snapshot in Proxmox per node",
+    snapshot ? "bij een fout die node terugzetten naar de snapshot en stoppen" : "stoppen bij de eerste node die niet gezond terugkomt",
     reboot ? "herstarten als de node erom vraagt" : "niet herstarten",
   ]
     .filter(Boolean)
@@ -344,6 +348,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
         : {}),
       reboot,
       failover,
+      ...(snapshot ? { snapshot } : {}),
       ...(target.prodSlug ? { confirm } : {}),
     });
 
@@ -455,6 +460,9 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
               )}
               <Check checked={reboot} onChange={setReboot}>
                 Herstarten als de node erom vraagt
+              </Check>
+              <Check checked={snapshot} onChange={setSnapshot}>
+                Eerst een snapshot in Proxmox, en terugdraaien als de update mislukt (de snapshot blijft staan tot je hem opruimt)
               </Check>
               {target.nodes.length > 1 && masters.length > 0 && (
                 <Check checked={failover} onChange={setFailover}>
@@ -915,7 +923,7 @@ const envNames: Record<string, string> = { lab: "Lab", test: "Test", prod: "Prod
 function policyText(p: UpdatePolicy) {
   if (!p.enabled) return "uit";
   const what = [p.apt ? (p.apt_full ? "apt full-upgrade" : "apt upgrade") : "", p.docker ? "Docker" : ""].filter(Boolean).join(" en ");
-  return `${what}, ${p.window}${p.reboot ? ", herstart als nodig" : ""}`;
+  return `${what}, ${p.window}${p.reboot ? ", herstart als nodig" : ""}${p.snapshot ? ", met snapshot" : ""}`;
 }
 
 function AutoTab() {
@@ -1041,6 +1049,13 @@ function PolicyForm({ p, onChange, showEnabled = true }: { p: UpdatePolicy; onCh
       )}
       <Check checked={p.reboot} onChange={(v) => set({ reboot: v })}>
         Herstarten als de node erom vraagt
+      </Check>
+      <Check checked={!!p.snapshot} onChange={(v) => set({ snapshot: v })}>
+        Eerst een snapshot in Proxmox per node; mislukt de update, dan zet ClusterForge die node terug en stopt. Snapshots blijven staan tot je ze opruimt bij{" "}
+        <Link href="/updates/snapshots" className="underline">
+          Snapshots
+        </Link>
+        .
       </Check>
       <label className="block pt-2">
         <span className="text-xs text-slate-500">Venster, zoals “zo 03:00-05:00”, “za,zo 02:00-04:00” of “dagelijks 03:00-05:00”</span>

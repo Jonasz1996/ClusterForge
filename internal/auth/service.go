@@ -60,6 +60,7 @@ type Service struct {
 	// responstijd niet verraadt of een gebruikersnaam bestaat.
 	dummyHash string
 	reauth    reauthLimiter
+	guard     guardBackend
 }
 
 func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (*Service, error) {
@@ -67,7 +68,11 @@ func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (
 	if err != nil {
 		return nil, err
 	}
-	return &Service{q: q, ev: ev, ttl: sessionTTL, now: time.Now, dummyHash: h}, nil
+	s := &Service{q: q, ev: ev, ttl: sessionTTL, now: time.Now, dummyHash: h, guard: &loginGuard{}}
+	if q != nil {
+		s.guard = &dbGuard{q: q}
+	}
+	return s, nil
 }
 
 // SetMaxAge zet de absolute levensduur van een sessie: hoe vaak ze ook
@@ -143,6 +148,9 @@ type LoginInput struct {
 }
 
 func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
+	if b, ok := s.guard.blocked(ctx, s.now(), in.Username, in.IP); ok {
+		return Session{}, b
+	}
 	user, err := s.q.GetUserByUsername(ctx, in.Username)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_, _ = VerifyPassword(ctx, in.Password, s.dummyHash)
@@ -187,6 +195,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (Session, error) {
 		}
 	}
 
+	s.guard.success(ctx, in.Username)
 	return s.newSession(ctx, user, in.IP, in.UserAgent, MethodPassword, false, nil)
 }
 
@@ -232,6 +241,19 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 	for k, v := range extra {
 		payload[k] = v
 	}
+	// Backlog 128: een adres waarvandaan deze gebruiker nog niet inlogde,
+	// geeft een eigen regel in het logboek, vlak voor de login zelf.
+	if ip != "" {
+		if n, err := s.q.AddUserLoginIP(ctx, store.AddUserLoginIPParams{ID: user.ID, Ip: ip}); err == nil {
+			_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
+				Actor:       events.User(user.ID),
+				SubjectType: "user",
+				SubjectID:   user.ID.String(),
+				Action:      "auth.login_new_ip",
+				Payload:     map[string]any{"username": user.Username, "ip": ip, "first": n == 1},
+			})
+		}
+	}
 	// De login hoort al bij de nieuwe sessie.
 	_ = s.ev.Write(events.WithRequest(ctx, ip, hashToken(token)), nil, events.Event{
 		Actor:       events.User(user.ID),
@@ -257,6 +279,7 @@ func (s *Service) loginFailed(ctx context.Context, user *store.User, in LoginInp
 		Action:      "auth.login_failed",
 		Payload:     map[string]any{"ip": in.IP, "reason": reason},
 	})
+	s.guardFail(ctx, in)
 }
 
 // Authenticate zoekt de sessie achter een token op en verlengt hem.
@@ -622,5 +645,18 @@ func (s *Service) EndOtherSessions(ctx context.Context, p Principal) (int64, err
 	return n, s.ev.Write(ctx, nil, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
 		Action: "auth.session_ended", Payload: map[string]any{"sessies": n, "andere": true},
+	})
+}
+
+// ClearKnownIPs wist de gekende loginadressen van de gebruiker zelf (backlog
+// 137). De volgende login geldt dan weer als eerste, zonder melding.
+func (s *Service) ClearKnownIPs(ctx context.Context, p Principal) (int32, error) {
+	n, err := s.q.ClearUserLoginIPs(ctx, p.User.ID)
+	if err != nil || n == 0 {
+		return n, err
+	}
+	return n, s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
+		Action: "auth.known_ips_cleared", Payload: map[string]any{"username": p.User.Username, "adressen": n},
 	})
 }

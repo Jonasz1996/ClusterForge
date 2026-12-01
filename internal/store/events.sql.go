@@ -367,3 +367,20 @@ func (q *Queries) ListRecentEvents(ctx context.Context, limit int32) ([]Event, e
 	}
 	return items, nil
 }
+
+const nextEventID = `-- name: NextEventID :one
+SELECT coalesce(min(id), 0)::bigint FROM events WHERE id > $1::bigint AND ts < $2::timestamptz
+`
+
+type NextEventIDParams struct {
+	After int64
+	Until time.Time
+}
+
+// Het eerste id na after van voor until (backlog 27: over een gat heen).
+func (q *Queries) NextEventID(ctx context.Context, arg NextEventIDParams) (int64, error) {
+	row := q.db.QueryRow(ctx, nextEventID, arg.After, arg.Until)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}

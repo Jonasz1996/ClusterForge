@@ -18,7 +18,7 @@ func (s *Server) certAttention(ctx context.Context, add func(id string, tone gen
 		s.log.WarnContext(ctx, "certificaten voor aandacht lezen", "err", err)
 		return
 	}
-	var expired, urgent []string
+	var expired, urgent, stuck []string
 	for _, it := range certs.Build(src, time.Now()).Items {
 		label := it.Name
 		if it.Where != "" {
@@ -29,10 +29,15 @@ func (s *Server) certAttention(ctx context.Context, add func(id string, tone gen
 			expired = append(expired, label)
 		case it.Status == certs.StatusUrgent && !it.LetsEncrypt:
 			urgent = append(urgent, label)
+		case it.Status == certs.StatusUrgent:
+			// Backlog 53: Let's Encrypt vernieuwt 30 dagen vooraf; nog
+			// minder dan een week betekent dat vernieuwen vastloopt.
+			stuck = append(stuck, label)
 		}
 	}
 	add("certs-expired", gen.AttentionItemToneRed, plural(len(expired), "certificaat is", "certificaten zijn")+" verlopen", names(expired), "/certificaten", len(expired))
 	add("certs-urgent", gen.AttentionItemToneAmber, plural(len(urgent), "certificaat verloopt", "certificaten verlopen")+" binnen een week", names(urgent), "/certificaten", len(urgent))
+	add("certs-renew-stuck", gen.AttentionItemToneAmber, plural(len(stuck), "Let's Encrypt-certificaat vernieuwt", "Let's Encrypt-certificaten vernieuwen")+" niet (verloopt binnen een week)", names(stuck), "/certificaten", len(stuck))
 }
 
 // brakeAttention zet automatische acties die stilstaan na herhaalde

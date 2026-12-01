@@ -184,12 +184,16 @@ const (
 	PVETemplate = "template"
 	// PVEBootstrap zet cf-agent met een aanmeldbestand in een CT.
 	PVEBootstrap = "bootstrap"
+	// PVEUnlock haalt een slot weg (pct/qm unlock) dat blijft hangen nadat
+	// een back-up, verhuizing of snapshot afbrak. De agent weigert zolang er
+	// voor de gast nog een Proxmox-taak loopt.
+	PVEUnlock = "unlock"
 )
 
 // PVEActions zijn alle acties, in de volgorde van de GUI.
 var PVEActions = []string{
 	PVEStart, PVEShutdown, PVEReboot, PVEStop, PVESuspend, PVEResume, PVESet, PVEResize,
-	PVESnapshot, PVERollback, PVEDelSnapshot, PVEMigrate, PVEDestroy, PVECreateCT, PVETemplate, PVEBootstrap,
+	PVESnapshot, PVERollback, PVEDelSnapshot, PVEMigrate, PVEDestroy, PVECreateCT, PVETemplate, PVEBootstrap, PVEUnlock,
 }
 
 // PVERun is één actie op een Proxmox-host.

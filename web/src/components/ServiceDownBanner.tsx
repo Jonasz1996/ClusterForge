@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { askConfirm } from "@/components/Confirm";
+import { RestartService } from "@/components/RestartService";
 import { useIsAdmin } from "@/lib/inventory";
 import { useVmAction } from "@/lib/proxmox";
 import { useServiceDown, type ServiceDownItem } from "@/lib/servicedown";
@@ -36,7 +37,9 @@ function Row({ it }: { it: ServiceDownItem }) {
   const start = useVmAction();
   const qc = useQueryClient();
   const [msg, setMsg] = useState<string | null>(null);
+  const [restart, setRestart] = useState(false);
   const g = it.guest;
+  const m = it.mount;
   const onStart = async () => {
     if (!g) return;
     const what = g.type === "lxc" ? "container" : "VM";
@@ -83,6 +86,16 @@ function Row({ it }: { it: ServiceDownItem }) {
             Starten
           </button>
         )}
+        {m?.unit && isAdmin && (
+          <button
+            type="button"
+            onClick={() => setRestart(true)}
+            title="Herstart de dienst die de mount bedient. Hangt de daemon, dan doodt systemd hem na de stoptijd; de processen die wachten krijgen dan een fout en komen los."
+            className="rounded-md bg-red-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-800"
+          >
+            Mount herstarten
+          </button>
+        )}
         <Link
           href={it.href}
           className="rounded-md border border-red-400 px-2.5 py-1 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900"
@@ -91,6 +104,7 @@ function Row({ it }: { it: ServiceDownItem }) {
         </Link>
       </span>
       {msg && <span className="w-full text-xs">{msg}</span>}
+      {restart && m?.unit && <RestartService unit={m.unit} nodeIds={[m.node_id]} onClose={() => setRestart(false)} />}
     </li>
   );
 }

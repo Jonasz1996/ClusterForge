@@ -636,7 +636,15 @@ func (a *Agent) dumpRestore(ctx context.Context, engine string, req *protocol.DB
 // runRestore zet de dump op path terug in run.Target: met login in
 // PostgreSQL op de primary, anders in de MariaDB van deze node.
 func (a *Agent) runRestore(path string, login *pgLogin, run protocol.DBDumpRun) {
-	defer login.close()
+	// De passfile gaat weg vóór het resultaat in de lijst staat: wie de
+	// lijst leest, mag erop rekenen dat er geen wachtwoord meer op schijf
+	// staat.
+	closed := false
+	defer func() {
+		if !closed {
+			login.close()
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), protocol.DBDumpTimeout)
 	defer cancel()
 	st := a.dumps()
@@ -681,6 +689,8 @@ func (a *Agent) runRestore(path string, login *pgLogin, run protocol.DBDumpRun) 
 		}
 		dcancel()
 	}
+	login.close()
+	closed = true
 	run.Finished = a.now().UTC()
 	st.end(func() {
 		if st.running != nil {

@@ -5,8 +5,17 @@ LEFT JOIN users u ON u.id = t.created_by
 ORDER BY t.created_at;
 
 -- name: CreateAPIToken :one
-INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_at, created_by, rate)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING *;
+
+-- name: GetAPIToken :one
+SELECT * FROM api_tokens WHERE id = $1 FOR UPDATE;
+
+-- name: UpdateAPIToken :one
+-- Backlog 91: naam, clusters, scopes en rem wijzigen; het geheim blijft.
+UPDATE api_tokens SET name = $2, cluster_ids = $3, scopes = $4, rate = $5
+WHERE id = $1
 RETURNING *;
 
 -- name: DeleteAPIToken :execrows
@@ -90,3 +99,16 @@ LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc')
 WHERE n.lifecycle <> 'decommissioned'
 ORDER BY n.cluster_id NULLS LAST, lower(n.hostname);
+
+-- name: AddAPITokenIP :one
+-- Backlog 95: zet een nieuw adres bij de gekende (hoogstens 20, de oudste
+-- valt eraf). Geen rij terug = het adres was al bekend.
+UPDATE api_tokens
+SET known_ips = (array_append(known_ips, @ip::text))[greatest(1, cardinality(known_ips) - 18):]
+WHERE id = @id AND NOT (@ip::text = ANY(known_ips))
+RETURNING cardinality(known_ips)::int AS known;
+
+-- name: PruneAPITokenUsage :execrows
+-- Backlog 114: het gebruik per dag blijft 400 dagen, lang genoeg voor elk
+-- weekrapport en een jaar terugkijken.
+DELETE FROM api_token_usage WHERE day < @before::date;

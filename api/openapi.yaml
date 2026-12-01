@@ -31,6 +31,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /openapi.yaml:
+    get:
+      operationId: getOpenApiSpec
+      summary: Deze beschrijving zelf, van de draaiende versie (backlog 66)
+      parameters:
+        - { name: download, in: query, required: false, schema: { type: string }, description: "Gezet: als bijlage clusterforge-openapi.yaml" }
+      responses:
+        "200":
+          description: OpenAPI 3 in YAML
+          content:
+            application/yaml:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /self/routes:
+    get:
+      operationId: getSelfRoutes
+      summary: De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SelfRoutes" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /auth/login:
     post:
       operationId: login
@@ -55,7 +80,11 @@ paths:
       operationId: logout
       summary: Uitloggen
       responses:
-        "204": { description: Uitgelogd }
+        "200":
+          description: Uitgelogd
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LogoutResult" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
   /auth/me:
@@ -131,15 +160,35 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, max_age_hours]
+                required: [items, max_age_hours, known_ips]
                 properties:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/UserSession" }
+                  known_ips:
+                    type: array
+                    items: { type: string }
+                    description: Adressen waarvan deze gebruiker al eens inlogde (hoogstens 20, oudste eerst); een login van een ander adres geeft een melding
                   max_age_hours:
                     type: integer
                     description: Hoogstens zo lang blijft een sessie bestaan na het inloggen (CF_SESSION_MAX_AGE); 0 = geen grens
         "401": { $ref: "#/components/responses/Error" }
+  /auth/known-ips:
+    delete:
+      operationId: clearMyKnownIps
+      summary: De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+      responses:
+        "200":
+          description: Gewist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cleared]
+                properties:
+                  cleared: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /auth/sessions/others:
     delete:
       operationId: endOtherSessions
@@ -505,11 +554,14 @@ paths:
   /audit/export:
     get:
       operationId: exportAudit
-      summary: Het logboek als NDJSON, met dezelfde filters (alleen admin)
+      summary: Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
       description: |
         Eén AuditEntry per regel, nieuwste eerst, hoogstens 100.000 regels.
         Elke export komt zelf in het logboek als audit.exported.
+        Met format=csv (backlog 40): een CSV-bestand met puntkomma's en een
+        UTF-8-BOM, zodat Excel het met accenten opent; één kolom per veld.
       parameters:
+        - { name: format, in: query, schema: { type: string, enum: [ndjson, csv], default: ndjson } }
         - $ref: "#/components/parameters/AuditFrom"
         - $ref: "#/components/parameters/AuditTo"
         - $ref: "#/components/parameters/AuditUser"
@@ -521,13 +573,482 @@ paths:
         - $ref: "#/components/parameters/AuditQuery"
       responses:
         "200":
-          description: Bijlage met NDJSON
+          description: Bijlage met NDJSON of CSV
           content:
             application/x-ndjson:
+              schema: { type: string, format: binary }
+            text/csv:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /audit/integrity:
+    get:
+      operationId: getAuditIntegrity
+      summary: De laatste controle van de hashketen over het logboek (admin, backlog 75)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditIntegrity" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: checkAuditIntegrity
+      summary: Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuditIntegrity" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /audit/integrity/seals:
+    get:
+      operationId: getAuditSeals
+      summary: Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+      description: |
+        Kolommen seq;event_id;digest;hash;sealed_at (hex, RFC 3339). Elke hash is
+        sha256(hash van de regel ervoor || digest); de eerste begint met niets.
+      responses:
+        "200":
+          description: CSV
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /notify/send-now:
+    post:
+      operationId: sendNotifyNow
+      summary: Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [daily, weekly] }
+      responses:
+        "200":
+          description: Per kanaal de fout, of leeg als het aankwam
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: object, additionalProperties: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /settings/syslog:
+    get:
+      operationId: getSyslog
+      summary: Logboek naar syslog, instellingen en stand (backlog 27)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyslogState" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: putSyslog
+      summary: Logboek naar syslog instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyslogSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SyslogState" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /settings/syslog/test:
+    post:
+      operationId: testSyslog
+      summary: Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SyslogSettings" }
+      responses:
+        "200":
+          description: ok, of de fout als de server niet bereikbaar is
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /capacity:
+    get:
+      operationId: getCapacity
+      summary: Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Capacity" }
+        "401": { $ref: "#/components/responses/Error" }
+  /capacity/settings:
+    put:
+      operationId: setCapacitySettings
+      summary: De drempel "vol binnen X weken" instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weeks]
+              properties:
+                weeks: { type: integer, description: Aantal weken }
+      responses:
+        "200":
+          description: De capaciteit met de nieuwe drempel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Capacity" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /disk-wear:
+    get:
+      operationId: listDiskWear
+      summary: Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiskWear" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auto-brakes:
+    get:
+      operationId: listAutoBrakes
+      summary: Automatische acties die stilstaan na herhaalde pogingen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AutoBrake" }
+        "401": { $ref: "#/components/responses/Error" }
+  /auto-brakes/resume:
+    post:
+      operationId: resumeAutoBrake
+      summary: Een stilgezette automatische actie weer aanzetten (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, target_id]
+              properties:
+                kind: { type: string }
+                target_id: { type: string, format: uuid }
+      responses:
+        "204": { description: Weer aan }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /game-modes:
+    get:
+      operationId: listGameModes
+      summary: Hosts waarop de spelmodus nu aan staat
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/GameMode" }
+        "401": { $ref: "#/components/responses/Error" }
+  /pbs-orphans:
+    get:
+      operationId: listPbsOrphans
+      summary: Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PbsOrphans" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /pbs-orphans/delete:
+    post:
+      operationId: deletePbsOrphans
+      summary: De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  items: { $ref: "#/components/schemas/PbsOrphanRef" }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /backup-plan:
+    get:
+      operationId: getBackupPlan
+      summary: Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupPlan" }
+        "401": { $ref: "#/components/responses/Error" }
+  /update-snapshots:
+    get:
+      operationId: listUpdateSnapshots
+      summary: Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [snapshots]
+                properties:
+                  snapshots:
+                    type: array
+                    items: { $ref: "#/components/schemas/UpdateSnapshot" }
+        "401": { $ref: "#/components/responses/Error" }
+  /update-snapshots/delete:
+    post:
+      operationId: deleteUpdateSnapshots
+      summary: Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: { type: string, format: uuid }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /game-mode/start:
+    post:
+      operationId: startGameMode
+      summary: Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id, vmids, hours]
+              properties:
+                node_id: { type: string, format: uuid }
+                vmids:
+                  type: array
+                  items: { type: integer }
+                hours: { type: integer, description: Na zoveel uur een herinnering }
+                accept_degraded: { type: boolean, description: Ook als een cluster daardoor verminderd raakt }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [game_mode, job_ids]
+                properties:
+                  game_mode: { $ref: "#/components/schemas/GameMode" }
+                  job_ids:
+                    type: array
+                    items: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /game-mode/end:
+    post:
+      operationId: endGameMode
+      summary: Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id]
+              properties:
+                node_id: { type: string, format: uuid }
+                start: { type: boolean, description: De gasten weer starten }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /auth/login-blocks:
+    get:
+      operationId: listLoginBlocks
+      summary: Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginBlocks" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /auth/login-blocks/unblock:
+    post:
+      operationId: unblockLogin
+      summary: Een login-blokkade opheffen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string, description: Gebruikersnaam of adres }
+                by_ip: { type: boolean }
+      responses:
+        "200":
+          description: De blokkades die overblijven
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LoginBlocks" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /security/import-tokens/{tokenId}/rotate:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rotateSecurityImportToken
+      summary: Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days: { type: integer, minimum: 0, maximum: 730, description: "Nieuwe geldigheid vanaf nu; 0 = verloopt niet" }
+      responses:
+        "200":
+          description: Sleutel, geheim (één keer) en het importpad
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /attention/snoozes:
+    get:
+      operationId: listAttentionSnoozes
+      summary: Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AttentionSnooze" } }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: snoozeAttention
+      summary: Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+      description: Komt eerder terug als het aantal stijgt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, days, reason]
+              properties:
+                id: { type: string }
+                days: { type: integer, enum: [1, 7] }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        "204": { description: Weggezet }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /attention/snoozes/{itemId}:
+    parameters:
+      - { name: itemId, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: unsnoozeAttention
+      summary: Een weggezette regel terugzetten (admin)
+      responses:
+        "204": { description: Teruggezet }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /audit/archive:
     get:
       operationId: getAuditArchive
@@ -1246,6 +1767,57 @@ paths:
       summary: API-token intrekken (admin)
       responses:
         "204": { description: Verwijderd }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateApiToken
+      summary: Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+      description: Alleen de velden die erin staan veranderen. Een lege lijst clusters of scopes = alle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenUpdate" }
+      responses:
+        "200":
+          description: Het gewijzigde token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiToken" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api-tokens/{tokenId}/known-ips:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: clearApiTokenKnownIps
+      summary: De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+      responses:
+        "204": { description: Gewist }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api-tokens/{tokenId}/rotate:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: rotateApiToken
+      summary: Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenRotate" }
+      responses:
+        "200":
+          description: Het nieuwe geheim, één keer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NewApiToken" }
+        "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -5490,7 +6062,9 @@ paths:
   /notify/test:
     post:
       operationId: testNotify
-      summary: Testmelding naar alle kanalen (admin)
+      summary: Testmelding naar alle kanalen, of met channel naar één (admin)
+      parameters:
+        - { name: channel, in: query, required: false, schema: { type: string }, description: "Id van één kanaal (backlog 78)" }
       responses:
         "200":
           description: OK
@@ -7485,11 +8059,45 @@ paths:
   /security/import-tokens/{tokenId}:
     parameters:
       - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updateSecurityImportToken
+      summary: "Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)"
+      description: "Rem: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde). Een veld dat ontbreekt, blijft."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                rate: { type: string, enum: [normal, high] }
+      responses:
+        "200":
+          description: De sleutel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
     delete:
       operationId: revokeSecurityImportToken
       summary: Importsleutel intrekken (admin)
       responses:
         "204": { description: Ingetrokken }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /security/import-tokens/{tokenId}/known-ips:
+    parameters:
+      - { name: tokenId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: clearSecurityImportTokenKnownIps
+      summary: "De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)"
+      responses:
+        "204": { description: Gewist }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -9459,6 +10067,21 @@ components:
       description: Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
       schema: { type: string, maxLength: 200 }
   responses:
+    JobsStarted:
+      description: De gestarte taken
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job_ids]
+            properties:
+              job_ids:
+                type: array
+                items: { type: string, format: uuid }
+              failed:
+                type: array
+                items: { type: string }
+                description: Wat niet kon starten, met de reden
     Error:
       description: Fout
       content:
@@ -9622,13 +10245,105 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard] }
+          items: { type: string, enum: [pentest, dashboard, metrics] }
           description: Leeg = alle lees-routes; anders alleen de genoemde capabilities
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
         created_by: { type: string }
         last_used_at: { type: string, format: date-time, nullable: true }
         last_used_ip: { type: string }
+        rate: { type: string, enum: [normal, high], description: "Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde" }
+        limited_24h: { type: integer, description: "Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server" }
+        known_ips:
+          type: array
+          items: { type: string }
+          description: "Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20)"
+        usage_14d:
+          type: array
+          items: { type: integer, format: int64 }
+          description: "Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst)"
+    ApiTokenRotate:
+      type: object
+      required: [ttl_days]
+      properties:
+        ttl_days: { type: integer, minimum: 0, maximum: 3650, description: "Nieuwe termijn in dagen; 0 = verloopt niet" }
+    SelfRoutes:
+      type: object
+      required: [since, routes]
+      properties:
+        since: { type: string, format: date-time }
+        routes:
+          type: array
+          items:
+            type: object
+            required: [method, route, count, avg_ms, p95_ms, errors]
+            properties:
+              method: { type: string }
+              route: { type: string, description: "Het patroon, zoals /api/v1/clusters/{id}" }
+              count: { type: integer }
+              avg_ms: { type: number }
+              p95_ms: { type: number, description: "Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s" }
+              errors: { type: integer, description: Antwoorden met 5xx }
+        failing:
+          type: array
+          description: "Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst"
+          items:
+            type: object
+            required: [route, total, errors]
+            properties:
+              route: { type: string, description: "Methode en patroon, zoals GET /api/v1/clusters" }
+              total: { type: integer }
+              errors: { type: integer }
+        metrics_read:
+          type: object
+          description: "Backlog 122: wanneer /metrics het laatst gelezen werd en met welk token; ontbreekt als dat sinds de start van deze server niet gebeurde"
+          required: [at, token]
+          properties:
+            at: { type: string, format: date-time }
+            token: { type: string }
+    AuditIntegrity:
+      type: object
+      required: [last]
+      properties:
+        last:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AuditIntegrityResult" }]
+    AuditIntegrityResult:
+      type: object
+      required: [checked_at, sealed, archived, archive_verified, unsealed, head, head_seq, problems, more]
+      properties:
+        checked_at: { type: string, format: date-time }
+        sealed: { type: integer, format: int64 }
+        archived: { type: integer, format: int64, description: Gezegelde regels die met het archief uit het logboek gingen }
+        archive_verified: { type: integer, format: int64, description: Daarvan nagekeken tegen de inhoud van het archief }
+        unsealed: { type: integer, format: int64, description: Regels ouder dan vijf minuten zonder zegel }
+        head: { type: string, description: De kop van de keten (hex) }
+        head_seq: { type: integer, format: int64 }
+        problems:
+          type: array
+          items:
+            type: object
+            required: [event_id, seq, kind]
+            properties:
+              event_id: { type: integer, format: int64 }
+              seq: { type: integer, format: int64 }
+              kind: { type: string, enum: [changed, deleted, chain, archive_changed, archive_missing] }
+              action: { type: string }
+              month: { type: string, description: "Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief" }
+        more: { type: integer, format: int64, description: Meer problemen dan er in problems staan }
+    ApiTokenUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        cluster_ids:
+          type: array
+          items: { type: string, format: uuid }
+          description: Leeg = alle clusters
+        scopes:
+          type: array
+          items: { type: string, enum: [pentest, dashboard, metrics] }
+          description: Leeg = alle lees-routes
+        rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
       type: object
       required: [name]
@@ -9640,17 +10355,19 @@ components:
           description: Leeg of weg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard] }
+          items: { type: string, enum: [pentest, dashboard, metrics] }
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de
             pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de
-            dashboard-API. Least-privilege.
+            dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus-
+            formaat, alleen voor een token voor alle clusters). Least-privilege.
         ttl_days:
           type: integer
           minimum: 0
           maximum: 3650
           description: 0 of weg = verloopt nooit
+        rate: { type: string, enum: [normal, high], description: "Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde" }
     NewApiToken:
       type: object
       required: [token, item]
@@ -12340,11 +13057,23 @@ components:
           description: Bij git_mismatch het verschil tussen het bestand in Git en de export
     Health:
       type: object
-      required: [status, version, database]
+      required: [status, version, database, metrics, nats]
       properties:
         status: { type: string, enum: [ok, degraded] }
         version: { type: string }
         database: { type: string, enum: [ok, unreachable] }
+        metrics:
+          type: string
+          enum: [ok, unreachable, "off"]
+          description: >-
+            VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded,
+            maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+        nats:
+          type: string
+          enum: [ok, unreachable, "off"]
+          description: >-
+            De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status
+            degraded; het antwoord blijft 200, want de webinterface werkt nog.
     LoginRequest:
       type: object
       required: [username, password]
@@ -12434,6 +13163,7 @@ components:
         href: { type: string, description: Pagina waar je het oplost }
         count: { type: integer }
         help: { type: string, description: "Wat kun je doen, in gewone taal (fase 41)" }
+        since: { type: string, format: date-time, description: "Sinds wanneer de regel er onafgebroken staat (backlog 36)" }
         impact:
           type: string
           enum: [service_ok, service_down]
@@ -12478,7 +13208,7 @@ components:
         button_label: { type: string }
     OidcSettings:
       type: object
-      required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, can_store_secret, updated_at]
+      required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, logout_at_provider, can_store_secret, updated_at]
       properties:
         enabled: { type: boolean }
         issuer: { type: string, description: "Bv. https://auth.voorbeeld.be/application/o/clusterforge/" }
@@ -12492,6 +13222,7 @@ components:
         auto_create: { type: boolean, description: Onbekende Authentik-gebruikers krijgen meteen een account }
         link_by_username: { type: boolean, description: Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld }
         trust_mfa: { type: boolean, description: "Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token" }
+        logout_at_provider: { type: boolean, description: "Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)" }
         can_store_secret: { type: boolean, description: CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) }
         updated_at: { type: string, format: date-time, nullable: true }
     OidcSettingsInput:
@@ -12510,8 +13241,15 @@ components:
         auto_create: { type: boolean }
         link_by_username: { type: boolean }
         trust_mfa: { type: boolean }
+        logout_at_provider: { type: boolean, description: Leeg = ongewijzigd laten }
         password: { type: string, description: Ter bevestiging (zonder tweestapsverificatie) }
         totp_code: { type: string, description: Ter bevestiging (met tweestapsverificatie) }
+    LogoutResult:
+      type: object
+      properties:
+        end_session_url:
+          type: string
+          description: "Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen"
     OidcTestResult:
       type: object
       required: [ok, message]
@@ -12605,6 +13343,7 @@ components:
         last_seen_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         current: { type: boolean, description: De sessie van deze request }
+        new_ip: { type: boolean, description: "Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld)" }
     ChangePasswordRequest:
       type: object
       required: [current_password, new_password]
@@ -15378,6 +16117,38 @@ components:
               not_after: { type: string, format: date-time }
         seaweed:
           $ref: '#/components/schemas/SeaweedFacts'
+        stuck:
+          $ref: '#/components/schemas/StuckFacts'
+    StuckFacts:
+      type: object
+      description: Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+      required: [at]
+      properties:
+        at: { type: string, format: date-time }
+        more: { type: integer }
+        processes:
+          type: array
+          items:
+            type: object
+            required: [pid, comm, since]
+            properties:
+              pid: { type: integer }
+              comm: { type: string }
+              wchan: { type: string }
+              unit: { type: string }
+              container: { type: string }
+              since: { type: string, format: date-time }
+        mounts:
+          type: array
+          items:
+            type: object
+            required: [path, fstype, since]
+            properties:
+              path: { type: string }
+              fstype: { type: string }
+              unit: { type: string }
+              container: { type: string }
+              since: { type: string, format: date-time }
     SeaweedFacts:
       type: object
       description: SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
@@ -15883,6 +16654,7 @@ components:
                   to: { type: string }
         reboot: { type: boolean, description: Herstarten als de node daar na de update om vraagt }
         failover: { type: boolean, description: De VIP-houder eerst failoveren naar een bijgewerkte node (standaard aan) }
+        snapshot: { type: boolean, description: Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit) }
         confirm: { type: string, description: De slug van het prodcluster, ter bevestiging }
         start_from: { type: string, format: uuid, description: "Fase 47: een clusterupdate hervatten vanaf deze node; de nodes ervoor zijn al bijgewerkt. Alleen met cluster_id" }
     UpdateResumeHint:
@@ -15970,6 +16742,7 @@ components:
         docker: { type: boolean }
         docker_prune: { type: boolean }
         reboot: { type: boolean }
+        snapshot: { type: boolean, description: Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt }
         window: { type: string, description: Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00", in de tijdzone van de server }
     UpdatePolicyInput:
       allOf:
@@ -17152,7 +17925,7 @@ components:
           nullable: true
     ZabbixEvents:
       type: object
-      required: [window, buckets, total, resolved, mttr, heatmap, top_triggers, top_hosts, truncated]
+      required: [window, buckets, total, resolved, mttr, heatmap, top_triggers, top_hosts, truncated, recent_resolved]
       properties:
         window: { type: string }
         buckets:
@@ -17173,6 +17946,30 @@ components:
         top_triggers: { type: array, items: { $ref: "#/components/schemas/ZabbixTopCount" } }
         top_hosts: { type: array, items: { $ref: "#/components/schemas/ZabbixTopCount" } }
         truncated: { type: boolean }
+        recent_resolved:
+          type: array
+          description: Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300)
+          items:
+            type: object
+            required: [eventid, name, severity, hosts, started, resolved_at, seconds]
+            properties:
+              eventid: { type: string }
+              name: { type: string }
+              severity: { type: integer }
+              hosts:
+                type: array
+                items:
+                  type: object
+                  required: [hostid, name, node]
+                  properties:
+                    hostid: { type: string }
+                    name: { type: string }
+                    node:
+                      allOf: [{ $ref: "#/components/schemas/ZabbixNodeLink" }]
+                      nullable: true
+              started: { type: string, format: date-time }
+              resolved_at: { type: string, format: date-time }
+              seconds: { type: integer, format: int64 }
     ZabbixHostLinkInput:
       type: object
       required: [node_id]
@@ -17460,6 +18257,20 @@ components:
         kind: { type: string, enum: [ntfy, discord, slack, telegram, webhook] }
         name: { type: string }
         target: { type: string, description: Adres zonder geheim deel }
+        min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
+        digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
+        reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
+        last: { $ref: "#/components/schemas/NotifyChannelLast" }
+    NotifyChannelLast:
+      type: object
+      description: Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+      required: [at, ok]
+      properties:
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        error: { type: string }
+        test: { type: boolean }
+        fails: { type: integer, description: "Backlog 101: zoveel afleveringen na elkaar mislukten" }
     CrowdSecNotify:
       type: object
       required: [channels, auto_block, new_alerts, alert_burst, node_problems, list_problems, manual_bans]
@@ -17480,6 +18291,9 @@ components:
         name: { type: string }
         url: { type: string, description: "Adres (Telegram: chat-id); leeg bij een bestaand kanaal houdt het" }
         token: { type: string, description: "ntfy/webhook: bearer-token; Telegram: bot-token" }
+        min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge; leeg = alles" }
+        digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
+        reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
     NotifyRules:
       type: object
       required: [incidents, resolved, lab, failures, certificates, quiet_from, quiet_to, link]
@@ -17489,7 +18303,12 @@ components:
         lab: { type: boolean, description: Ook incidenten in labclusters }
         failures: { type: boolean, description: Mislukte taken en acties }
         certificates: { type: boolean, description: "Elke ochtend om 9 uur: certificaten die binnen een week verlopen" }
+        daily: { type: boolean, description: "Elke ochtend om 8 uur een dagoverzicht: wat plat ligt, uitval en mislukte taken van de voorbije 24 uur, de eerste regels van Wat moet ik doen. Standaard uit." }
+        weekly: { type: boolean, description: "Elke maandag om 8 uur het weekrapport van de week ervoor in het kort, met de link naar het afdrukbare rapport. Standaard uit." }
         service_down: { type: boolean, description: "Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan." }
+        remind_red: { type: integer, description: "Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit." }
+        remind_repeat: { type: boolean, description: "Backlog 86: de herinnering elke 24 uur opnieuw zolang de regel rood blijft" }
+        zabbix_from: { type: integer, description: "Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab." }
         quiet_from: { type: integer, minimum: 0, maximum: 23 }
         quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
         link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
@@ -17526,13 +18345,25 @@ components:
       required: [key, kind, title, detail, href, lab]
       properties:
         key: { type: string }
-        kind: { type: string, enum: [cluster, guest] }
+        kind: { type: string, enum: [cluster, guest, mount] }
         title: { type: string }
         detail: { type: string }
         href: { type: string }
         lab: { type: boolean }
         since: { type: string, format: date-time }
         guest: { $ref: "#/components/schemas/ServiceDownGuest" }
+        mount: { $ref: "#/components/schemas/ServiceDownMount" }
+    ServiceDownMount:
+      type: object
+      description: Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+      required: [node_id, hostname, path, unit, container, waiting]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        path: { type: string }
+        unit: { type: string, description: De systemd-unit die de mount bedient; leeg als onbekend }
+        container: { type: string, description: De Docker-container die de mount bedient; leeg als onbekend }
+        waiting: { type: array, items: { type: string }, description: Processen die op de mount wachten }
     ServiceDownGuest:
       type: object
       required: [connection_id, connection, vmid, type, name, host]
@@ -18159,6 +18990,249 @@ components:
         archive: { type: string, description: Volume van de back-up }
         type: { type: string, enum: [qemu, lxc] }
         storage: { type: string, description: Storage voor de schijven van de test }
+    SyslogSettings:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        address: { type: string, description: "host:poort; zonder poort 514, met TLS 6514" }
+        tls: { type: boolean }
+        ca_pem: { type: string, description: Eigen CA voor TLS (PEM), leeg = de systeem-CA's }
+        facility: { type: integer, minimum: 0, maximum: 23 }
+    SyslogState:
+      allOf:
+        - { $ref: "#/components/schemas/SyslogSettings" }
+        - type: object
+          properties:
+            cursor: { type: integer, format: int64 }
+            sent_total: { type: integer, format: int64 }
+            last_sent_at: { type: string, format: date-time, nullable: true }
+            last_error: { type: string }
+            last_error_at: { type: string, format: date-time, nullable: true }
+            failing_since: { type: string, format: date-time, nullable: true }
+            behind: { type: integer, format: int64, description: Regels die nog niet verstuurd zijn }
+    Capacity:
+      type: object
+      required: [weeks, window_days, items]
+      properties:
+        weeks: { type: integer, description: "Drempel: vol binnen zoveel weken" }
+        window_days: { type: integer, description: Hoeveel dagen metingen de trend gebruikt }
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, key, label, location, href, used_bytes, size_bytes, percent, per_week_bytes, days_left, soon, points]
+            properties:
+              kind: { type: string, description: "Soort: schijf, geheugen, cpu, pbs …" }
+              key: { type: string }
+              label: { type: string }
+              location: { type: string }
+              href: { type: string }
+              used_bytes: { type: integer, format: int64 }
+              size_bytes: { type: integer, format: int64 }
+              percent: { type: number }
+              per_week_bytes: { type: number, nullable: true, description: Groei per week volgens de trend; null zonder genoeg metingen }
+              days_left: { type: number, nullable: true, description: Over hoeveel dagen vol; null als hij niet groeit }
+              soon: { type: boolean, description: Vol binnen de drempel }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [day, used_bytes, size_bytes]
+                  properties:
+                    day: { type: string, format: date-time }
+                    used_bytes: { type: integer, format: int64 }
+                    size_bytes: { type: integer, format: int64 }
+              vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
+              cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    DiskWear:
+      type: object
+      required: [items, warn, every_hours]
+      properties:
+        warn: { type: integer, description: Vanaf zoveel procent verbruikt een waarschuwing }
+        every_hours: { type: integer, description: Om de hoeveel uur ClusterForge de schijven leest }
+        items:
+          type: array
+          items:
+            type: object
+            required: [node_id, hostname, devpath, size, healthy, read_at, history]
+            properties:
+              node_id: { type: string, format: uuid }
+              hostname: { type: string }
+              devpath: { type: string }
+              model: { type: string }
+              serial: { type: string }
+              type: { type: string }
+              size: { type: integer, format: int64 }
+              health: { type: string }
+              healthy: { type: boolean }
+              used: { type: integer, description: Procent verbruikt (SSD) }
+              read_at: { type: string, format: date-time }
+              history:
+                type: array
+                items:
+                  type: object
+                  required: [day, used]
+                  properties:
+                    day: { type: string, description: JJJJ-MM-DD }
+                    used: { type: integer }
+              per_month: { type: number, description: Procentpunten slijtage per maand }
+              days_left: { type: integer, description: Dagen tot 100% volgens de trend }
+    AutoBrake:
+      type: object
+      required: [kind, label, target_id, target_name, reason, stopped_at]
+      properties:
+        kind: { type: string }
+        label: { type: string }
+        target_id: { type: string, format: uuid }
+        target_name: { type: string }
+        reason: { type: string }
+        job_id: { type: string, format: uuid }
+        stopped_at: { type: string, format: date-time }
+    GameMode:
+      type: object
+      required: [id, node_id, hostname, pve_node, vmids, started_at, remind_at]
+      properties:
+        id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        pve_node: { type: string }
+        vmids:
+          type: array
+          items: { type: integer }
+        started_at: { type: string, format: date-time }
+        remind_at: { type: string, format: date-time }
+    PbsOrphanRef:
+      type: object
+      required: [server_id, store, ns, backup_type, backup_id]
+      properties:
+        server_id: { type: string, format: uuid }
+        store: { type: string }
+        ns: { type: string }
+        backup_type: { type: string, description: vm, ct of host }
+        backup_id: { type: string }
+    PbsOrphan:
+      type: object
+      required: [server_id, server, store, ns, backup_type, backup_id, count, last, protected, keep_days, size_bytes]
+      properties:
+        server_id: { type: string, format: uuid }
+        server: { type: string }
+        store: { type: string }
+        ns: { type: string }
+        backup_type: { type: string }
+        backup_id: { type: string }
+        count: { type: integer }
+        last: { type: string, format: date-time }
+        comment: { type: string }
+        protected: { type: integer, description: Aantal beschermde snapshots in de groep }
+        keep_days: { type: integer }
+        size_bytes: { type: integer, format: int64 }
+    PbsOrphans:
+      type: object
+      required: [at, items, skipped, connections, tags, errors]
+      properties:
+        at: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PbsOrphan" }
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [server, store, ns, backup_type, backup_id, why]
+            properties:
+              server: { type: string }
+              store: { type: string }
+              ns: { type: string }
+              backup_type: { type: string }
+              backup_id: { type: string }
+              why: { type: string }
+        connections: { type: integer }
+        tags:
+          type: array
+          items: { type: string }
+          description: Tags die een groep buiten het voorstel houden
+        errors:
+          type: array
+          items: { type: string }
+    BackupPlan:
+      type: object
+      required: [overlaps, clusters, window_minutes]
+      properties:
+        overlaps:
+          type: array
+          items:
+            type: object
+            required: [cluster_id, cluster_name, environment, nodes, count, last]
+            properties:
+              cluster_id: { type: string, format: uuid }
+              cluster_name: { type: string }
+              environment: { type: string }
+              nodes:
+                type: array
+                items: { type: string }
+                minItems: 2
+                maxItems: 2
+              count: { type: integer }
+              last: { type: string, format: date-time }
+        clusters:
+          type: array
+          items:
+            type: object
+            required: [id, name, environment, members]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              environment: { type: string }
+              members:
+                type: array
+                items:
+                  type: object
+                  required: [hostname, connection_id, vmid, pve_node]
+                  properties:
+                    hostname: { type: string }
+                    connection_id: { type: string, format: uuid }
+                    vmid: { type: integer }
+                    pve_node: { type: string }
+        window_minutes: { type: integer }
+    UpdateSnapshot:
+      type: object
+      required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]
+      properties:
+        id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster: { type: string }
+        host: { type: string, description: De Proxmox-host }
+        type: { type: string, description: qemu of lxc }
+        vmid: { type: integer }
+        name: { type: string, description: Naam van de snapshot }
+        job_id: { type: string, format: uuid, nullable: true }
+        taken_at: { type: string, format: date-time }
+        rolled_back_at: { type: string, format: date-time, nullable: true }
+    LoginBlocks:
+      type: object
+      required: [blocks]
+      properties:
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [key, by_ip, until]
+            properties:
+              key: { type: string }
+              by_ip: { type: boolean }
+              until: { type: string, format: date-time }
+    AttentionSnooze:
+      type: object
+      required: [item_id, title, count, reason, until, created_by, created_at]
+      properties:
+        item_id: { type: string }
+        title: { type: string }
+        count: { type: integer }
+        reason: { type: string }
+        until: { type: string, format: date-time }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
     SecurityObject:
       type: object
       description: Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security.

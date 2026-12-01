@@ -1,0 +1,168 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWeekBounds(t *testing.T) {
+	loc := time.UTC
+	now := time.Date(2026, 11, 30, 18, 0, 0, 0, loc) // maandag
+	from, to, err := weekBounds("", now, loc)
+	if err != nil || from != time.Date(2026, 11, 23, 0, 0, 0, 0, loc) || to != time.Date(2026, 11, 30, 0, 0, 0, 0, loc) {
+		t.Fatalf("vorige week: %v %v %v", from, to, err)
+	}
+	from, _, _ = weekBounds("2026-11-29", now, loc) // zondag
+	if from != time.Date(2026, 11, 23, 0, 0, 0, 0, loc) {
+		t.Fatalf("zondag: %v", from)
+	}
+	if _, _, err := weekBounds("gisteren", now, loc); err == nil {
+		t.Fatal("ongeldige datum aanvaard")
+	}
+}
+
+func TestClusterUptime(t *testing.T) {
+	from := time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC)
+	to := from.AddDate(0, 0, 7)
+	h := func(n int) time.Time { return from.Add(time.Duration(n) * time.Hour) }
+	down, degraded, n := clusterUptime(from, to, "healthy", []statusChange{
+		{At: h(-5), From: "healthy", To: "down"}, // ervoor: telt niet
+		{At: h(10), From: "healthy", To: "down"},
+		{At: h(12), From: "down", To: "degraded"},
+		{At: h(13), From: "degraded", To: "healthy"},
+		{At: h(20), From: "healthy", To: "down"},
+		{At: h(21), From: "down", To: "down"},
+		{At: h(22), From: "down", To: "healthy"},
+	})
+	if down != 4*time.Hour || degraded != time.Hour || n != 2 {
+		t.Fatalf("down %v degraded %v outages %d", down, degraded, n)
+	}
+	down, _, n = clusterUptime(from, to, "down", nil)
+	if down != 7*24*time.Hour || n != 1 {
+		t.Fatalf("de hele week plat: %v %d", down, n)
+	}
+}
+
+func TestWeekReportEndpoint(t *testing.T) {
+	e, c := adminClient(t)
+	_, _, _, _, _ = deployWebPVE(t, e, c)
+	if s, _, _ := c.get("/api/v1/week-report?week=nope"); s != http.StatusBadRequest {
+		t.Fatalf("ongeldig: %d", s)
+	}
+	// Backlog 33: een nieuwe bevinding van deze week en een opgeloste.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO security_findings (kind, subject, key, severity, title, summary, fix, detail, first_seen, last_seen)
+		VALUES ('netwerk', 'ip:10.0.0.9', 'a', 'hoog', 'Telnet staat open', '', '', '{}', now(), now()),
+		       ('netwerk', 'ip:10.0.0.9', 'b', 'laag', 'Oud', '', '', '{}', now() - interval '30 days', now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE security_findings SET status = 'opgelost', resolved_at = now() WHERE key = 'b'`); err != nil {
+		t.Fatal(err)
+	}
+	// Backlog 73: een wegzetting en een herinnering voor twee regels.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('user', 'attention', 'drift', 'attention.snoozed', '{"title":"Afwijking op web1","reason":"bewust","days":1}'),
+		('system', 'attention', 'remind', 'attention.reminded', '{"count":2,"hours":4}')`); err != nil {
+		t.Fatal(err)
+	}
+	// Backlog 80: de kop van de logboekketen.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO event_seals (event_id, digest, hash) VALUES (1, '\x00', '\xabcd')`); err != nil {
+		t.Fatal(err)
+	}
+	week := time.Now().Format("2006-01-02")
+	s, _, body := c.get("/api/v1/week-report?week=" + week)
+	if s != http.StatusOK {
+		t.Fatalf("rapport: %d %s", s, body)
+	}
+	var out weekReportOut
+	if err := json.Unmarshal([]byte(body), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Complete || len(out.Weeks) != 12 || len(out.Uptime) != 1 || out.Uptime[0].Percent <= 0 {
+		t.Fatalf("rapport: %+v", out)
+	}
+	if sec := out.Security; sec.New != 1 || sec.High != 1 || sec.Resolved != 1 || len(sec.Top) != 1 || sec.Top[0].Title != "Telnet staat open" || sec.Top[0].Detail != "10.0.0.9 · hoog" {
+		t.Fatalf("beveiliging: %+v", sec)
+	}
+	// Backlog 47: de cluster bestond de week ervoor nog niet.
+	if cmp := out.Compare; cmp == nil || cmp.This.SecurityNew != 1 || cmp.This.SecurityResolved != 1 || cmp.Previous.SecurityNew != 0 ||
+		cmp.Previous.UptimeAvg != -1 || cmp.This.UptimeAvg <= 0 {
+		t.Fatalf("vergelijking: %+v", out.Compare)
+	}
+	if out.Chain.Head != "abcd" || out.Chain.Seq == 0 {
+		t.Fatalf("keten: %+v", out.Chain)
+	}
+	if a := out.Attention; a.Snoozed != 1 || a.Reminded != 2 || len(a.Lines) != 1 || a.Lines[0].Title != "Afwijking op web1" || a.Lines[0].Detail != "bewust" {
+		t.Fatalf("aandacht: %+v", a)
+	}
+	if out.Capacity == nil || out.CapacityWeeks != 4 {
+		t.Fatalf("capaciteit: %+v %d", out.Capacity, out.CapacityWeeks)
+	}
+	if s, _, _ := c.get("/api/v1/week-report"); s != http.StatusOK {
+		t.Fatalf("vorige week: %d", s)
+	}
+	// Backlog 59: als CSV.
+	s, h, csvBody := c.get("/api/v1/week-report?format=csv&week=" + week)
+	if s != http.StatusOK || !strings.HasPrefix(h.Get("Content-Type"), "text/csv") || !strings.Contains(h.Get("Content-Disposition"), "weekrapport-") ||
+		!strings.HasPrefix(csvBody, "\ufeffonderdeel;naam;waarde;eenheid;toelichting\n") || !strings.Contains(csvBody, "beveiliging;nieuw;1;;") || !strings.Contains(csvBody, "wat moet ik doen;herinneringen;2;;") {
+		t.Fatalf("csv: %d %v\n%s", s, h, csvBody)
+	}
+}
+
+func TestWeeklySummary(t *testing.T) {
+	rep := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.Local),
+		Uptime:  []weekUptime{{Name: "Web", Percent: 100}, {Name: "Media", Percent: 99.5, Outages: 1, DownSeconds: 3000}},
+		Updates: weekUpdatesOut{Succeeded: 12, Failed: []weekLine{{Title: "x"}}, PendingNodes: 2, PendingTotal: 9, PendingSecurity: 3},
+		Backups: weekBackupsOut{Made: 40, VerifyPass: 5},
+	}
+	w := weeklySummary(rep)
+	want := []string{
+		"Uptime: 1 van 2 clusters met uitval (Media 99.50 %).",
+		"Updates: 12 gelukt, 1 mislukt; nu 2 nodes met 9 updates (3 beveiliging).",
+		"Back-ups: 40 gemaakt; controles 5 goed, 0 waarschuwing, 0 mislukt.",
+		"Schijven: geen boven 75 %.",
+	}
+	if w.Week != "2026-11-23" || !w.Problems || strings.Join(w.Lines, "|") != strings.Join(want, "|") {
+		t.Fatalf("%+v", w)
+	}
+}
+
+func TestWeeklySummaryCapacitySecurity(t *testing.T) {
+	rep := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.Local), CapacityWeeks: 4,
+		Capacity: []weekCapacity{{Label: "i9", Kind: "memory", DaysLeft: 9.6}},
+		Security: weekSecurityOut{New: 3, High: 1, Resolved: 2, Open: 7}}
+	w := weeklySummary(rep)
+	if !w.Problems || len(w.Lines) != 6 || w.Lines[4] != "Capaciteit: vol binnen 4 weken: i9 over 10 dagen." ||
+		w.Lines[5] != "Beveiliging: 3 nieuwe bevindingen (0 kritiek, 1 hoog), 2 opgelost; nu 7 open." {
+		t.Fatalf("%q", w.Lines)
+	}
+}
+
+func TestWeekTotalsOf(t *testing.T) {
+	r := weekReportOut{Uptime: []weekUptime{{Percent: 100}, {Percent: 98, Outages: 2, DownSeconds: 600}}}
+	r.Updates.Succeeded = 5
+	r.Updates.Failed = []weekLine{{}}
+	r.Backups.Made, r.Backups.VerifyFailed = 7, 1
+	got := weekTotalsOf(&r)
+	want := weekTotals{UptimeAvg: 99, Outages: 2, DownSeconds: 600, UpdatesOK: 5, UpdatesFailed: 1, BackupsMade: 7, VerifyFailed: 1}
+	if got != want {
+		t.Fatalf("%+v", got)
+	}
+	if weekTotalsOf(&weekReportOut{}).UptimeAvg != -1 {
+		t.Fatal("zonder clusters: -1")
+	}
+}
+
+func TestWeekReportCSVCells(t *testing.T) {
+	r := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC),
+		Uptime: []weekUptime{{Name: "=Web", Percent: 99.5}}}
+	got := string(weekReportCSV(r, time.UTC))
+	for _, want := range []string{"week;van;2026-11-23;;", "week;tot;2026-11-29;;", "uptime;'=Web;99,500;%;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("mist %q in\n%s", want, got)
+		}
+	}
+}

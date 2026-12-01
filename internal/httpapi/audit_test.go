@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bufio"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -265,6 +266,27 @@ func TestAudit(t *testing.T) {
 	exp := c.audit("limit=1").Items[0]
 	if exp.Action != "audit.exported" || exp.Summary != "Logboek geëxporteerd (6 regels)" || exp.Actor.Name != "admin" {
 		t.Fatalf("audit.exported: %+v", exp)
+	}
+
+	// Backlog 40: dezelfde export als CSV.
+	resp, err = c.http.Get(c.base + "/api/v1/audit/export?format=csv&cluster=" + cl.ID)
+	if err != nil || resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/csv; charset=utf-8" ||
+		!strings.Contains(resp.Header.Get("Content-Disposition"), ".csv") {
+		t.Fatalf("csv: %v %+v", err, resp)
+	}
+	body, _ = io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if !strings.HasPrefix(string(body), "\ufeff") {
+		t.Fatal("csv zonder BOM")
+	}
+	cr := csv.NewReader(strings.NewReader(strings.TrimPrefix(string(body), "\ufeff")))
+	cr.Comma = ';'
+	rows, err := cr.ReadAll()
+	if err != nil || len(rows) != 7 || rows[0][0] != "tijd" || rows[1][1] != "cluster.deleted" || len(rows[1]) != 13 {
+		t.Fatalf("csv: %v %q", err, rows)
+	}
+	if exp := c.audit("limit=1").Items[0]; exp.Action != "audit.exported" || exp.Payload["format"] != "csv" {
+		t.Fatalf("audit.exported csv: %+v", exp)
 	}
 
 	// Info voor de filters.

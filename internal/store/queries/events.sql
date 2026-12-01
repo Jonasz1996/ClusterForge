@@ -93,3 +93,7 @@ ORDER BY ts DESC;
 
 -- name: AuditStats :one
 SELECT count(*) AS total, coalesce(min(ts), now())::timestamptz AS oldest FROM events;
+
+-- name: NextEventID :one
+-- Het eerste id na after van voor until (backlog 27: over een gat heen).
+SELECT coalesce(min(id), 0)::bigint FROM events WHERE id > @after::bigint AND ts < @until::timestamptz;

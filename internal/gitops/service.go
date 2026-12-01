@@ -78,6 +78,10 @@ type Service struct {
 
 	kick  chan struct{}
 	force atomic.Bool
+	// missed: een Sync vond het slot bezet en sloeg over; wie het slot
+	// loslaat, synchroniseert dan nog eens (backlog 20: anders bleef de
+	// stand van een bestand hangen tot de volgende poll).
+	missed atomic.Bool
 
 	mu sync.Mutex
 	// cache van de laatste scan: de tree van een commit en de blobs.

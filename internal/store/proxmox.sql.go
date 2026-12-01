@@ -12,6 +12,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countProxmoxConnections = `-- name: CountProxmoxConnections :one
+SELECT count(*) FROM proxmox_connections
+`
+
+func (q *Queries) CountProxmoxConnections(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countProxmoxConnections)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countProxmoxResources = `-- name: CountProxmoxResources :many
 SELECT connection_id, type, count(*)::integer AS count
 FROM proxmox_resources
@@ -172,7 +183,7 @@ func (q *Queries) GetProxmoxConnection(ctx context.Context, id uuid.UUID) (Proxm
 }
 
 const getProxmoxGuest = `-- name: GetProxmoxGuest :one
-SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, status_since FROM proxmox_resources
+SELECT connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, status_since, lock_since FROM proxmox_resources
 WHERE connection_id = $1 AND vmid = $2 AND type IN ('qemu', 'lxc')
 `
 
@@ -196,8 +207,92 @@ func (q *Queries) GetProxmoxGuest(ctx context.Context, arg GetProxmoxGuestParams
 		&i.Data,
 		&i.SyncedAt,
 		&i.StatusSince,
+		&i.LockSince,
 	)
 	return i, err
+}
+
+const listGuestVMIDs = `-- name: ListGuestVMIDs :many
+SELECT DISTINCT vmid::int AS vmid FROM proxmox_resources WHERE type IN ('qemu', 'lxc') AND vmid IS NOT NULL
+`
+
+// Testronde 30/11, punt 8: de VMID's van alle gasten in alle gekoppelde
+// Proxmox-omgevingen, om verweesde back-ups te vinden.
+func (q *Queries) ListGuestVMIDs(ctx context.Context) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listGuestVMIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var vmid int32
+		if err := rows.Scan(&vmid); err != nil {
+			return nil, err
+		}
+		items = append(items, vmid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHangingLocks = `-- name: ListHangingLocks :many
+SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node,
+       (r.data->>'lock')::text AS lock, r.lock_since::timestamptz AS lock_since
+FROM proxmox_resources r
+JOIN proxmox_connections c ON c.id = r.connection_id
+WHERE r.type IN ('qemu', 'lxc') AND r.lock_since IS NOT NULL
+  AND r.lock_since < CASE WHEN r.data->>'lock' = 'backup' THEN $1::timestamptz ELSE $2::timestamptz END
+ORDER BY r.lock_since, c.name, r.vmid
+`
+
+type ListHangingLocksParams struct {
+	BeforeBackup time.Time
+	BeforeOther  time.Time
+}
+
+type ListHangingLocksRow struct {
+	ConnectionID   uuid.UUID
+	ConnectionName string
+	Vmid           *int32
+	Type           string
+	Name           string
+	PveNode        string
+	Lock           string
+	LockSince      time.Time
+}
+
+// VM's en containers die al lang een slot hebben: een back-uplock sinds
+// before_backup, een ander slot sinds before_other.
+func (q *Queries) ListHangingLocks(ctx context.Context, arg ListHangingLocksParams) ([]ListHangingLocksRow, error) {
+	rows, err := q.db.Query(ctx, listHangingLocks, arg.BeforeBackup, arg.BeforeOther)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHangingLocksRow{}
+	for rows.Next() {
+		var i ListHangingLocksRow
+		if err := rows.Scan(
+			&i.ConnectionID,
+			&i.ConnectionName,
+			&i.Vmid,
+			&i.Type,
+			&i.Name,
+			&i.PveNode,
+			&i.Lock,
+			&i.LockSince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLinkedGuests = `-- name: ListLinkedGuests :many
@@ -287,7 +382,7 @@ func (q *Queries) ListProxmoxConnections(ctx context.Context) ([]ProxmoxConnecti
 }
 
 const listProxmoxResources = `-- name: ListProxmoxResources :many
-SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, r.status_since, n.id AS node_id, n.hostname AS node_hostname
+SELECT r.connection_id, r.pve_id, r.type, r.pve_node, r.vmid, r.name, r.status, r.template, r.data, r.synced_at, r.status_since, r.lock_since, n.id AS node_id, n.hostname AS node_hostname
 FROM proxmox_resources r
 LEFT JOIN nodes n ON n.proxmox_id = r.connection_id AND n.pve_vmid = r.vmid AND r.type IN ('qemu', 'lxc')
 WHERE r.connection_id = $1
@@ -321,6 +416,7 @@ func (q *Queries) ListProxmoxResources(ctx context.Context, connectionID uuid.UU
 			&i.ProxmoxResource.Data,
 			&i.ProxmoxResource.SyncedAt,
 			&i.ProxmoxResource.StatusSince,
+			&i.ProxmoxResource.LockSince,
 			&i.NodeID,
 			&i.NodeHostname,
 		); err != nil {
@@ -345,6 +441,9 @@ LEFT JOIN clusters cl ON cl.id = n.cluster_id
 WHERE r.type IN ('qemu', 'lxc') AND r.status = 'stopped' AND NOT r.template AND g.onboot
   AND r.status_since < $1::timestamptz
   AND (n.id IS NULL OR n.lifecycle = 'active')
+  -- Spelmodus: bewust uitgezet tot de spelmodus eindigt.
+  AND NOT EXISTS (SELECT 1 FROM game_modes gm WHERE gm.ended_at IS NULL AND gm.connection_id = r.connection_id
+                  AND gm.pve_node = r.pve_node AND r.vmid = ANY(gm.vmids))
 ORDER BY c.name, r.vmid
 `
 
@@ -388,6 +487,54 @@ func (q *Queries) ListStoppedOnbootGuests(ctx context.Context, before time.Time)
 			&i.ClusterID,
 			&i.ClusterName,
 			&i.ClusterEnv,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStuckNodes = `-- name: ListStuckNodes :many
+SELECT n.id, n.hostname, cl.name AS cluster_name, cl.environment AS cluster_env, (f.facts->'stuck')::jsonb AS stuck,
+       (f.facts->'proxmox' IS NOT NULL)::boolean AS pve_host
+FROM node_facts f
+JOIN nodes n ON n.id = f.node_id
+LEFT JOIN clusters cl ON cl.id = n.cluster_id
+WHERE f.facts ? 'stuck' AND f.collected_at > $1::timestamptz AND n.lifecycle = 'active'
+ORDER BY n.hostname
+`
+
+type ListStuckNodesRow struct {
+	ID          uuid.UUID
+	Hostname    string
+	ClusterName *string
+	ClusterEnv  NullEnvironment
+	Stuck       []byte
+	PveHost     bool
+}
+
+// Testronde 30/11, punt 10 en 11: nodes waarvan de agent vastzittende
+// processen of FUSE-mounts meldt, uit facts van na since.
+func (q *Queries) ListStuckNodes(ctx context.Context, since time.Time) ([]ListStuckNodesRow, error) {
+	rows, err := q.db.Query(ctx, listStuckNodes, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStuckNodesRow{}
+	for rows.Next() {
+		var i ListStuckNodesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Hostname,
+			&i.ClusterName,
+			&i.ClusterEnv,
+			&i.Stuck,
+			&i.PveHost,
 		); err != nil {
 			return nil, err
 		}

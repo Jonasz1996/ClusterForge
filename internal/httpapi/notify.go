@@ -63,6 +63,15 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		if c.Token != nil {
 			ci.Token = *c.Token
 		}
+		if c.MinLevel != nil {
+			ci.MinLevel = string(*c.MinLevel)
+		}
+		if c.Digests != nil {
+			ci.Digests = string(*c.Digests)
+		}
+		if c.Reminders != nil {
+			ci.Reminders = string(*c.Reminders)
+		}
 		chans = append(chans, ci)
 	}
 	var extra map[string]notify.Secret
@@ -90,7 +99,12 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		Incidents: string(ru.Incidents), Resolved: ru.Resolved, Lab: ru.Lab, Failures: ru.Failures, Certificates: ru.Certificates,
 		QuietFrom: ru.QuietFrom, QuietTo: ru.QuietTo, Link: ru.Link,
 		// Zonder waarde (oudere webinterface) blijft "dienst plat" aan.
-		ServiceDown: ru.ServiceDown == nil || *ru.ServiceDown,
+		ServiceDown:  ru.ServiceDown == nil || *ru.ServiceDown,
+		ZabbixFrom:   zabbixFrom(ru.ZabbixFrom),
+		RemindRed:    zabbixFrom(ru.RemindRed),
+		RemindRepeat: ru.RemindRepeat != nil && *ru.RemindRepeat,
+		Daily:        ru.Daily != nil && *ru.Daily,
+		Weekly:       ru.Weekly != nil && *ru.Weekly,
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -99,16 +113,41 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	s.writeNotify(w, r, st)
 }
 
-func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request) {
+func (s *Server) TestNotify(w http.ResponseWriter, r *http.Request, params gen.TestNotifyParams) {
 	if _, ok := requireAdmin(w, r); !ok || s.notifyOff(w) {
 		return
 	}
-	res, err := s.notify.Test(r.Context())
+	res, err := s.notify.Test(r.Context(), deref(params.Channel))
 	if err != nil {
 		s.notifyError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, gen.CrowdSecNotifyTest{Results: res})
+}
+
+// sendNotifyNow stuurt het dagoverzicht of de weekmelding meteen (backlog
+// 37); de webinterface vraagt eerst een bevestiging.
+func (s *Server) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || s.notifyOff(w) {
+		return
+	}
+	var in struct {
+		Kind string `json:"kind"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	res, err := s.notify.SendNow(r.Context(), events.User(p.User.ID), in.Kind)
+	if errors.Is(err, notify.ErrNoSource) {
+		writeError(w, http.StatusConflict, "unavailable", err.Error())
+		return
+	}
+	if err != nil {
+		s.notifyError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": res})
 }
 
 func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.Settings) {
@@ -118,11 +157,35 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		Rules: gen.NotifyRules{
 			Incidents: gen.NotifyRulesIncidents(st.Rules.Incidents), Resolved: st.Rules.Resolved, Lab: st.Rules.Lab, Failures: st.Rules.Failures,
 			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link,
-			ServiceDown: &st.Rules.ServiceDown,
+			ServiceDown:  &st.Rules.ServiceDown,
+			ZabbixFrom:   &st.Rules.ZabbixFrom,
+			RemindRed:    &st.Rules.RemindRed,
+			RemindRepeat: &st.Rules.RemindRepeat,
+			Daily:        &st.Rules.Daily,
+			Weekly:       &st.Rules.Weekly,
 		},
 	}
 	for _, c := range st.Channels {
-		out.Channels = append(out.Channels, gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target})
+		lvl := gen.CrowdSecNotifyChannelMinLevelAll
+		if c.MinLevel != "" {
+			lvl = gen.CrowdSecNotifyChannelMinLevel(c.MinLevel)
+		}
+		dig, rem := gen.CrowdSecNotifyChannelDigestsAuto, gen.CrowdSecNotifyChannelRemindersAuto
+		if c.Digests != "" {
+			dig = gen.CrowdSecNotifyChannelDigests(c.Digests)
+		}
+		if c.Reminders != "" {
+			rem = gen.CrowdSecNotifyChannelReminders(c.Reminders)
+		}
+		ch := gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
+			Digests: &dig, Reminders: &rem}
+		if l, ok := st.Status[c.ID]; ok {
+			ch.Last = &gen.NotifyChannelLast{At: l.At, Ok: l.OK, Test: &l.Test, Fails: &l.Fails}
+			if l.Error != "" {
+				ch.Last.Error = &l.Error
+			}
+		}
+		out.Channels = append(out.Channels, ch)
 	}
 	if s.crowdsec != nil {
 		if cs, err := s.crowdsec.Settings(r.Context()); err == nil {
@@ -130,4 +193,13 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		}
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// zabbixFrom: zonder waarde (oudere webinterface) blijft het uit.
+// zabbixFrom leest een optioneel getal; zonder waarde 0 (uit).
+func zabbixFrom(v *int) int {
+	if v == nil {
+		return 0
+	}
+	return *v
 }

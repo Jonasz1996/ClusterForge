@@ -20,6 +20,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -52,9 +53,25 @@ type Rules struct {
 	// Certificates: elke ochtend om CertHour de certificaten die binnen
 	// een week verlopen of verlopen zijn.
 	Certificates bool `json:"certificates"`
+	// Daily (backlog 19): elke ochtend om DailyHour een dagoverzicht.
+	Daily bool `json:"daily"`
+	// Weekly (backlog 26): elke maandag om DailyHour de link naar het
+	// weekrapport van de week ervoor, met de cijfers in het kort.
+	Weekly bool `json:"weekly"`
 	// ServiceDown: een melding (kritiek) als een dienst plat ligt, en
 	// een als hij weer werkt.
 	ServiceDown bool `json:"service_down"`
+	// ZabbixFrom: Zabbix-problemen op ClusterForge-nodes vanaf deze ernst
+	// (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem,
+	// en met Resolved ook als het opgelost is; 0 is uit (backlog 7).
+	// Labclusters alleen met Lab.
+	ZabbixFrom int `json:"zabbix_from"`
+	// RemindRed (backlog 50): staat een rode regel van Wat moet ik doen
+	// zoveel uur onafgebroken open, dan één herinnering; 0 is uit.
+	RemindRed int `json:"remind_red"`
+	// RemindRepeat (backlog 86): de herinnering elke 24 uur opnieuw zolang
+	// de regel rood blijft, in plaats van één keer.
+	RemindRepeat bool `json:"remind_repeat"`
 	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
 	// komt alleen wat kritiek is. Gelijk is uit.
 	QuietFrom int `json:"quiet_from"`
@@ -71,6 +88,59 @@ var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: tru
 // CertHour is het uur (lokale tijd) van de certificatenmelding.
 const CertHour = 9
 
+// DailyHour is het uur (lokale tijd) van het dagoverzicht.
+const DailyHour = 8
+
+// Daily is de inhoud van het dagoverzicht (backlog 19).
+type Daily struct {
+	// Down is wat nu plat ligt.
+	Down []string
+	// WentDown: hoe vaak een cluster de voorbije 24 uur plat ging.
+	WentDown int
+	// FailedJobs: mislukte taken de voorbije 24 uur.
+	FailedJobs int
+	// Incidents: incidenten die nu open staan.
+	Incidents int
+	// Attention: de eerste regels van Wat moet ik doen, en hoeveel er zijn.
+	Attention      []string
+	AttentionTotal int
+	// Week (backlog 56): wat binnen een week vol zit of verloopt, één
+	// regel per soort, al opgemaakt.
+	Week []string
+	// Oldest (backlog 49): de regels die het langst onafgebroken openstaan,
+	// al minstens een dag, oudste eerst.
+	Oldest []DailyOld
+	// ChainHead en ChainSeq (backlog 111): de kop van de hashketen, zoals
+	// in de weekmelding; leeg zonder zegels.
+	ChainHead string
+	ChainSeq  int64
+	// API (backlog 120): geremde sleutels van de voorbije 24 uur en routes
+	// met veel 5xx in het laatste uur, één regel per soort.
+	API []string
+}
+
+// DailyOld is een regel van Wat moet ik doen met sinds wanneer ze er staat.
+type DailyOld struct {
+	Title string
+	Since time.Time
+}
+
+// Weekly is de samenvatting van het weekrapport (backlog 26).
+type Weekly struct {
+	// Week is de maandag van de week (2006-01-02), voor de link.
+	Week string
+	// Lines zijn de cijfers in het kort, één per onderdeel.
+	Lines []string
+	// Problems: iets in de week vraagt aandacht (uitval, mislukte updates
+	// of back-ups, volle schijven).
+	Problems bool
+	// ChainHead en ChainSeq (backlog 80): de kop van de hashketen over het
+	// logboek. In een melding staat hij buiten ClusterForge; wie later de
+	// zegels herrekent, krijgt een andere kop.
+	ChainHead string
+	ChainSeq  int64
+}
+
 // maxPerHour is hoeveel meldingen er hoogstens per uur vertrekken.
 const maxPerHour = 30
 
@@ -80,12 +150,51 @@ type Channel struct {
 	Kind   string `json:"kind"`
 	Name   string `json:"name"`
 	Target string `json:"target"`
+	// MinLevel (backlog 18): wat naar dit kanaal gaat: "" of "all" alles,
+	// "warning" vanaf waarschuwing, "critical" alleen kritiek.
+	MinLevel string `json:"min_level,omitempty"`
+	// Digests en Reminders (backlog 76): of het dagoverzicht en de
+	// weekmelding, en de herinneringen, naar dit kanaal gaan: "" volgt
+	// MinLevel, "always" altijd, "never" nooit.
+	Digests   string `json:"digests,omitempty"`
+	Reminders string `json:"reminders,omitempty"`
+}
+
+var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
+
+// wants zegt of het kanaal deze melding krijgt. "Werkt weer" gaat naar
+// elk kanaal, ook als het alleen kritiek wil: wie hoorde dat iets plat lag,
+// hoort ook dat het weer werkt.
+func (c Channel) wants(m Message) bool {
+	if m.Event == "service.up" {
+		return true
+	}
+	choice := ""
+	switch m.Event {
+	case "daily", "weekly":
+		choice = c.Digests
+	case "remind":
+		choice = c.Reminders
+	}
+	switch choice {
+	case "always":
+		return true
+	case "never":
+		return false
+	}
+	switch c.MinLevel {
+	case "warning", "critical":
+		return levelRank[m.Level] >= levelRank[c.MinLevel]
+	}
+	return true
 }
 
 // ChannelInput is een kanaal zoals de gebruiker het invult; een leeg adres
 // of token houdt het oude.
 type ChannelInput struct {
 	ID, Kind, Name, URL, Token string
+	MinLevel                   string
+	Digests, Reminders         string
 }
 
 // Settings zijn de meldingen.
@@ -97,9 +206,41 @@ type Settings struct {
 	// Available: de server heeft een masterkey, dus kanalen kunnen bewaard
 	// worden.
 	Available bool
-	enc       []byte
-	keyID     string
-	cursor    int64
+	// Status (backlog 92): de laatste aflevering per kanaal-id.
+	Status map[string]ChannelStatus
+	enc    []byte
+	keyID  string
+	cursor int64
+}
+
+// ChannelStatus is de laatste aflevering naar een kanaal.
+type ChannelStatus struct {
+	At    time.Time `json:"at"`
+	OK    bool      `json:"ok"`
+	Error string    `json:"error,omitempty"`
+	Test  bool      `json:"test,omitempty"`
+	// Fails: zoveel afleveringen na elkaar mislukten (backlog 101).
+	Fails int `json:"fails,omitempty"`
+}
+
+// send stuurt naar één kanaal en onthoudt hoe dat afliep.
+func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, test bool) error {
+	err := Send(ctx, s.HTTP, c.Kind, sec, m)
+	st := ChannelStatus{At: s.Now(), OK: err == nil, Test: test}
+	if err != nil {
+		st.Error = err.Error()
+		if len(st.Error) > 300 {
+			st.Error = st.Error[:300]
+		}
+	}
+	b, _ := json.Marshal(st)
+	if _, uerr := s.pool.Exec(ctx, `UPDATE notify_settings SET channel_status = channel_status || jsonb_build_object($1::text,
+		$2::jsonb || jsonb_build_object('fails', CASE WHEN ($2::jsonb->>'ok')::bool THEN 0
+			ELSE coalesce((channel_status->$1::text->>'fails')::int, 0) + 1 END)) WHERE id = 1`,
+		c.ID, b); uerr != nil {
+		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
+	}
+	return err
 }
 
 // CertAlert is een certificaat voor de ochtendmelding.
@@ -130,10 +271,21 @@ type Service struct {
 	// Certs geeft de certificaten die binnen een week verlopen; nil zet de
 	// ochtendmelding uit.
 	Certs func(ctx context.Context) ([]CertAlert, error)
+	// Due laat andere diensten bij elke ronde events schrijven voor wat nu
+	// vervalt (herinnering van de spelmodus); die gaan dan als melding mee.
+	Due func(ctx context.Context) error
 	// Down geeft wat nu plat ligt; nil zet die meldingen uit.
 	Down func(ctx context.Context) ([]DownAlert, error)
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
+
+	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
+	dailyMu sync.Mutex
+	daily   func(ctx context.Context) (Daily, error)
+	weekly  func(ctx context.Context, now time.Time) (Weekly, error)
+	// remind geeft de rode regels die al after openstaan en nog geen
+	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
+	remind func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -150,9 +302,9 @@ var aad = []byte("notify:channels")
 // Settings leest de meldingen.
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	var st Settings
-	var chans, rules []byte
-	err := s.pool.QueryRow(ctx, `SELECT channels, channels_enc, key_id, rules, cursor, updated_at, updated_by FROM notify_settings WHERE id = 1`).
-		Scan(&chans, &st.enc, &st.keyID, &rules, &st.cursor, &st.UpdatedAt, &st.UpdatedBy)
+	var chans, rules, status []byte
+	err := s.pool.QueryRow(ctx, `SELECT channels, channels_enc, key_id, rules, cursor, updated_at, updated_by, channel_status FROM notify_settings WHERE id = 1`).
+		Scan(&chans, &st.enc, &st.keyID, &rules, &st.cursor, &st.UpdatedAt, &st.UpdatedBy, &status)
 	if err != nil {
 		return st, err
 	}
@@ -164,6 +316,8 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if st.Channels == nil {
 		st.Channels = []Channel{}
 	}
+	st.Status = map[string]ChannelStatus{}
+	_ = json.Unmarshal(status, &st.Status)
 	st.Available = s.Box != nil
 	return st, nil
 }
@@ -197,6 +351,12 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 	}
 	if rules.QuietFrom < 0 || rules.QuietFrom > 23 || rules.QuietTo < 0 || rules.QuietTo > 23 {
 		return Settings{}, &FieldError{"stille uren zijn 0 tot 23"}
+	}
+	if !slices.Contains(RemindRedHours, rules.RemindRed) {
+		return Settings{}, &FieldError{"herinnering: kies uit (0), 2, 4, 8 of 24 uur"}
+	}
+	if rules.ZabbixFrom != 0 && (rules.ZabbixFrom < 3 || rules.ZabbixFrom > 5) {
+		return Settings{}, &FieldError{"Zabbix: kies uit (0), gemiddeld (3), hoog (4) of ramp (5)"}
 	}
 	rules.Link = strings.TrimRight(strings.TrimSpace(rules.Link), "/")
 	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
@@ -234,8 +394,25 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		if c.Name == "" {
 			c.Name = c.Kind
 		}
+		switch c.MinLevel {
+		case "", "all":
+			c.MinLevel = ""
+		case "warning", "critical":
+		default:
+			return Settings{}, &FieldError{"kanaal " + c.Name + ": kies alles, vanaf waarschuwing of alleen kritiek"}
+		}
+		for _, f := range []*string{&c.Digests, &c.Reminders} {
+			switch *f {
+			case "", "auto":
+				*f = ""
+			case "always", "never":
+			default:
+				return Settings{}, &FieldError{"kanaal " + c.Name + ": kies volgens het niveau, altijd of nooit"}
+			}
+		}
 		sec[c.ID] = v
-		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL)})
+		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL), MinLevel: c.MinLevel,
+			Digests: c.Digests, Reminders: c.Reminders})
 	}
 	var enc []byte
 	keyID := ""
@@ -264,7 +441,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 }
 
 // Test stuurt een testmelding naar elk kanaal en geeft per kanaal de fout.
-func (s *Service) Test(ctx context.Context) (map[string]string, error) {
+// Test stuurt een testmelding naar elk kanaal, of met channel alleen naar
+// dat kanaal (backlog 78).
+func (s *Service) Test(ctx context.Context, channel string) (map[string]string, error) {
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return nil, err
@@ -278,12 +457,81 @@ func (s *Service) Test(ctx context.Context) (map[string]string, error) {
 	}
 	out := map[string]string{}
 	for _, c := range st.Channels {
+		if channel != "" && c.ID != channel {
+			continue
+		}
 		out[c.Name] = ""
 		m := Message{Title: "Testmelding van ClusterForge", Body: "Incidenten en andere meldingen van ClusterForge komen voortaan hier binnen.",
 			Level: "info", Event: "test", Tags: []string{"white_check_mark"}, Link: st.Rules.Link, At: s.Now()}
-		if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+		if err := s.send(ctx, c, sec[c.ID], m, true); err != nil {
 			out[c.Name] = err.Error()
 		}
+	}
+	if channel != "" && len(out) == 0 {
+		return nil, &FieldError{"dat kanaal bestaat niet (meer); bewaar eerst"}
+	}
+	return out, nil
+}
+
+// ErrNoSource: de bron van het dag- of weekoverzicht is (nog) niet gezet.
+var ErrNoSource = errors.New("dit overzicht is niet beschikbaar")
+
+// SendNow stuurt het dagoverzicht ("daily") of de weekmelding ("weekly")
+// meteen naar elk kanaal dat informatieve meldingen wil (backlog 37), ook
+// als de regel uit staat. Het geplande overzicht van vandaag blijft
+// gewoon komen. Geeft per kanaal de fout, of "slaat dit niveau over".
+func (s *Service) SendNow(ctx context.Context, actor events.Actor, kind string) (map[string]string, error) {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(st.Channels) == 0 {
+		return nil, &FieldError{"voeg eerst een kanaal toe en bewaar"}
+	}
+	s.dailyMu.Lock()
+	daily, weekly := s.daily, s.weekly
+	s.dailyMu.Unlock()
+	var m Message
+	switch kind {
+	case "daily":
+		if daily == nil {
+			return nil, ErrNoSource
+		}
+		d, err := daily(ctx)
+		if err != nil {
+			return nil, err
+		}
+		m = dailyText(d, st.Rules.Link, s.Now())
+	case "weekly":
+		if weekly == nil {
+			return nil, ErrNoSource
+		}
+		w, err := weekly(ctx, s.Now())
+		if err != nil {
+			return nil, err
+		}
+		m = weeklyText(w, st.Rules.Link, s.Now())
+	default:
+		return nil, &FieldError{"kies daily of weekly"}
+	}
+	sec, err := s.secrets(st)
+	if err != nil {
+		return nil, &FieldError{err.Error()}
+	}
+	out := map[string]string{}
+	for _, c := range st.Channels {
+		if !c.wants(m) {
+			out[c.Name] = "slaat dit niveau over"
+			continue
+		}
+		out[c.Name] = ""
+		if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
+			out[c.Name] = err.Error()
+		}
+	}
+	if err := s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "notify", Action: "notify.sent_now",
+		Payload: map[string]any{"kind": kind, "channels": len(out)}}); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -319,6 +567,11 @@ func (s *Service) start(ctx context.Context) error {
 func (s *Service) Tick(ctx context.Context) error {
 	s.tick.Lock()
 	defer s.tick.Unlock()
+	if s.Due != nil {
+		if err := s.Due(ctx); err != nil {
+			s.log.Warn("herinneringen lezen mislukt", "err", err)
+		}
+	}
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return err
@@ -327,10 +580,31 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if m, ok, err := s.certMessage(ctx, st); err != nil {
-		return err
-	} else if ok {
-		msgs = append(msgs, m)
+	// De dagelijkse meldingen en de herinnering zetten bij het maken meteen
+	// een merkteken (verstuurd vandaag, herinnerd). In de stille uren worden
+	// ze niet gestuurd, dus maken we ze dan ook niet: anders gaan ze
+	// verloren. Na de stille uren komen ze alsnog (backlog 65).
+	if !s.quiet(st.Rules) {
+		if m, ok, err := s.certMessage(ctx, st); err != nil {
+			return err
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.dailyMessage(ctx, st); err != nil {
+			s.log.Warn("dagoverzicht maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
+			s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
+		if m, ok, err := s.remindMessage(ctx, st); err != nil {
+			s.log.Warn("herinnering maken mislukt", "err", err)
+		} else if ok {
+			msgs = append(msgs, m)
+		}
 	}
 	down, err := s.downMessages(ctx, st)
 	if err != nil {
@@ -353,7 +627,10 @@ func (s *Service) Tick(ctx context.Context) error {
 			continue
 		}
 		for _, c := range st.Channels {
-			if err := Send(ctx, s.HTTP, c.Kind, sec[c.ID], m); err != nil {
+			if !c.wants(m) {
+				continue
+			}
+			if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
 				s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
 			}
 		}
@@ -391,10 +668,13 @@ var FailureActions = []string{
 	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
-	"auto.stopped",
+	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
+	"vip.flapping", "auth.login_new_ip",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
+
+var zabbixActions = []string{"zabbix.problem_started", "zabbix.problem_resolved"}
 
 var severityRank = map[string]int{"low": 1, "high": 2, "critical": 3}
 
@@ -427,6 +707,11 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.Failures {
 		actions = append(actions, FailureActions...)
 	}
+	if st.Rules.ZabbixFrom > 0 {
+		actions = append(actions, zabbixActions...)
+	}
+	// Escaleren is een bewuste keuze van iemand: altijd een melding.
+	actions = append(actions, "zabbix.problem_escalated")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -439,10 +724,19 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	}
 	var out []Message
 	envs := map[string]string{}
+	// Een Zabbix-probleem op meer nodes staat er per node; één melding.
+	zbx := map[string]bool{}
 	for i := len(items) - 1; i >= 0; i-- {
 		e := items[i]
 		if e.ID <= st.cursor {
 			continue
+		}
+		if strings.HasPrefix(e.Action, "zabbix.") {
+			id, _ := e.Payload["eventid"].(string)
+			if zbx[e.Action+id] {
+				continue
+			}
+			zbx[e.Action+id] = true
 		}
 		if m, ok := s.message(ctx, st.Rules, e, envs); ok {
 			out = append(out, m)
@@ -467,6 +761,89 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"no_entry"}
 		if r.Link != "" {
 			m.Link = r.Link + "/"
+		}
+		return m, true
+	}
+	if e.Action == "auth.login_new_ip" {
+		// Backlog 129: een login vanaf een adres dat de gebruiker nog niet
+		// gebruikte. De eerste login ooit (of na de update) niet: dan is
+		// elk adres nieuw.
+		if first, _ := e.Payload["first"].(bool); first {
+			return m, false
+		}
+		user, _ := e.Payload["username"].(string)
+		ip, _ := e.Payload["ip"].(string)
+		m.Title = "Login vanaf een nieuw adres: " + user
+		m.Body = user + " logde in vanaf " + ip + ", een adres dat nog niet gebruikt werd. Was jij het niet, wijzig dan meteen het " +
+			"wachtwoord en beëindig de andere sessies (Instellingen → Wachtwoord en Sessies)."
+		m.Tags = []string{"key"}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "auth.login_blocked" {
+		// Backlog 13: iemand probeert wachtwoorden; één melding per blokkade.
+		m.Title = "Inloggen geblokkeerd"
+		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
+		m.Tags = []string{"lock"}
+		return m, true
+	}
+	if e.Action == "vip.flapping" {
+		// Backlog 42: één melding per reeks wissels.
+		addr, _ := e.Payload["address"].(string)
+		m.Title = "VIP " + addr + " wisselt vaak"
+		if e.Cluster != nil {
+			m.Title += " (" + e.Cluster.Name + ")"
+		}
+		m.Body = e.Summary + ". Verbindingen breken bij elke wissel. Kijk of VRRP (protocol 112) tussen de nodes doorkomt, of het controlescript van Keepalived (track_script) telkens faalt, en of beide nodes hetzelfde VRID en wachtwoord hebben."
+		m.Tags = []string{"repeat"}
+		return m, true
+	}
+	if e.Action == "disk.wear_high" || e.Action == "disk.smart_failed" {
+		// Testronde 30/11, punt 15: één melding per drempel per schijf.
+		host, _ := e.Payload["host"].(string)
+		disk, _ := e.Payload["disk"].(string)
+		m.Title = "Schijf " + disk + " op " + host
+		m.Body = e.Summary + ". Plan een vervanging; zie Proxmox → Opslag → Slijtage."
+		m.Tags = []string{"floppy_disk"}
+		if e.Action == "disk.smart_failed" {
+			m.Level = "critical"
+			m.Body = e.Summary + ". Vervang de schijf zo snel mogelijk; zie Proxmox → Opslag → Slijtage."
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/proxmox/slijtage"
+		}
+		return m, true
+	}
+	if e.Action == "zabbix.problem_escalated" {
+		name, _ := e.Payload["name"].(string)
+		host, _ := e.Payload["host"].(string)
+		by, _ := e.Payload["by"].(string)
+		note, _ := e.Payload["note"].(string)
+		m.Title = "Geëscaleerd: " + name
+		m.Body = by + " vraagt hulp bij dit Zabbix-probleem op " + host + "."
+		if note != "" {
+			m.Body += " " + note
+		}
+		m.Level, m.Tags = "critical", []string{"sos"}
+		if r.Link != "" {
+			m.Link = r.Link + "/zabbix/problemen"
+		}
+		return m, true
+	}
+	if strings.HasPrefix(e.Action, "zabbix.problem_") {
+		return s.zabbixMessage(ctx, r, e, envs, m)
+	}
+	if e.Action == "game_mode.reminder" {
+		// Testronde 30/11, punt 13: de tijd van de spelmodus is om.
+		host, _ := e.Payload["host"].(string)
+		ids, _ := e.Payload["vmids"].(string)
+		m.Title = "Spelmodus op " + host + " loopt nog"
+		m.Body = "De gekozen tijd is om; " + ids + " staan nog uit. Stop de spelmodus in ClusterForge om ze weer te starten."
+		m.Tags = []string{"video_game"}
+		if r.Link != "" {
+			m.Link = r.Link + "/proxmox/spelmodus"
 		}
 		return m, true
 	}
@@ -657,6 +1034,332 @@ func resolvedText(key string) string {
 		return "Een cluster dat plat lag, werkt weer."
 	case strings.HasPrefix(key, "guest:"):
 		return "Een VM of container die uit stond, draait weer."
+	case strings.HasPrefix(key, "ak-outpost:"):
+		return "Een Authentik-outpost meldt zich weer: inloggen via die outpost werkt."
 	}
 	return "Een storing is voorbij."
+}
+
+// zabbixMessage maakt de melding van een Zabbix-probleem (backlog 7).
+func (s *Service) zabbixMessage(ctx context.Context, r Rules, e audit.Entry, envs map[string]string, m Message) (Message, bool) {
+	sev, _ := e.Payload["severity"].(float64)
+	if r.ZabbixFrom <= 0 || int(sev) < r.ZabbixFrom {
+		return m, false
+	}
+	if e.Action == "zabbix.problem_resolved" && !r.Resolved {
+		return m, false
+	}
+	if e.Cluster != nil && !r.Lab && s.env(ctx, e.Cluster.ID, envs) == "lab" {
+		return m, false
+	}
+	name, _ := e.Payload["name"].(string)
+	host, _ := e.Payload["host"].(string)
+	label, _ := e.Payload["severity_label"].(string)
+	if e.Action == "zabbix.problem_resolved" {
+		m.Title = "Zabbix opgelost: " + name
+		m.Body = "Op " + host
+		if d, ok := e.Payload["duration_s"].(float64); ok && d > 0 {
+			m.Body += ", na " + durText(int(d))
+		}
+		m.Body += "."
+		m.Level, m.Tags = "info", []string{"white_check_mark"}
+	} else {
+		m.Title = "Zabbix (" + label + "): " + name
+		m.Body = "Op " + host + ". Bekijk het bij Zabbix → Problemen; daar zie je ook wat ClusterForge vlak ervoor veranderde."
+		m.Tags = []string{"rotating_light"}
+		if sev >= 5 {
+			m.Level = "critical"
+		}
+	}
+	if r.Link != "" {
+		m.Link = r.Link + "/zabbix/problemen"
+	}
+	return m, true
+}
+
+// env geeft de omgeving van een cluster, met een kleine cache per ronde.
+func (s *Service) env(ctx context.Context, clusterID string, envs map[string]string) string {
+	env, ok := envs[clusterID]
+	if !ok {
+		if id, err := uuid.Parse(clusterID); err == nil {
+			if c, err := s.q.GetCluster(ctx, id); err == nil {
+				env = string(c.Environment)
+			}
+		}
+		envs[clusterID] = env
+	}
+	return env
+}
+
+// durText zegt een duur als "5 min" of "1 u 2 min".
+func durText(sec int) string {
+	m := (sec + 30) / 60
+	switch {
+	case m < 1:
+		return fmt.Sprintf("%d s", sec)
+	case m < 60:
+		return fmt.Sprintf("%d min", m)
+	case m%60 == 0:
+		return fmt.Sprintf("%d u", m/60)
+	}
+	return fmt.Sprintf("%d u %d min", m/60, m%60)
+}
+
+// ServiceDown is de bron voor Down zoals de server die gebruikt: wat
+// servicedown nu als plat ziet (testronde 30/11). Apart, zodat de
+// einde-tot-einde-test (backlog 14) dezelfde keten test als de server.
+func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Context) ([]DownAlert, error) {
+	return func(ctx context.Context) ([]DownAlert, error) {
+		items, err := servicedown.List(ctx, q, now())
+		if err != nil {
+			return nil, err
+		}
+		out := make([]DownAlert, 0, len(items))
+		for _, it := range items {
+			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
+		}
+		return out, nil
+	}
+}
+
+// CombineDown voegt bronnen van Dienst plat samen (backlog 32: ook een
+// Authentik-outpost die zich niet meldt). Een fout van één bron stopt de
+// ronde: anders zou wat die bron meldde onterecht "Werkt weer" krijgen.
+func CombineDown(srcs ...func(ctx context.Context) ([]DownAlert, error)) func(ctx context.Context) ([]DownAlert, error) {
+	return func(ctx context.Context) ([]DownAlert, error) {
+		var out []DownAlert
+		for _, src := range srcs {
+			l, err := src(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, l...)
+		}
+		return out, nil
+	}
+}
+
+// SetDaily zet de bron van het dagoverzicht. Veilig terwijl de lus loopt:
+// de server bestaat pas na de start van de meldingen.
+func (s *Service) SetDaily(f func(ctx context.Context) (Daily, error)) {
+	s.dailyMu.Lock()
+	s.daily = f
+	s.dailyMu.Unlock()
+}
+
+// dailyMessage geeft één keer per dag, vanaf DailyHour, het dagoverzicht.
+func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.daily
+	s.dailyMu.Unlock()
+	if !st.Rules.Daily || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	now := s.Now().In(s.Loc)
+	if now.Hour() < DailyHour {
+		return Message{}, false, nil
+	}
+	today := now.Format("2006-01-02")
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET daily_sent_on = $1::date WHERE id = 1 AND daily_sent_on IS DISTINCT FROM $1::date`, today)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Message{}, false, err
+	}
+	d, err := src(ctx)
+	if err != nil {
+		return Message{}, false, err
+	}
+	return dailyText(d, st.Rules.Link, s.Now()), true, nil
+}
+
+// RemindRedHours zijn de keuzes voor Rules.RemindRed; 0 is uit.
+var RemindRedHours = []int{0, 2, 4, 8, 24}
+
+// SetRemind zet de bron van de herinneringen (backlog 50).
+func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)) {
+	s.dailyMu.Lock()
+	s.remind = f
+	s.dailyMu.Unlock()
+}
+
+// remindMessage geeft één melding met de rode regels die al RemindRed uur
+// openstaan. De bron zet ze meteen op herinnerd, zodat er per regel maar
+// één herinnering komt, ook met twee servers.
+func (s *Service) remindMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.remind
+	s.dailyMu.Unlock()
+	if st.Rules.RemindRed <= 0 || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	titles, err := src(ctx, time.Duration(st.Rules.RemindRed)*time.Hour, st.Rules.RemindRepeat)
+	if err != nil || len(titles) == 0 {
+		return Message{}, false, err
+	}
+	return remindText(titles, st.Rules.RemindRed, st.Rules.Link, s.Now()), true, nil
+}
+
+// Reminder is een rode regel voor een herinnering; Since is sinds wanneer
+// hij onafgebroken openstaat (backlog 96), nul als dat niet gekend is.
+type Reminder struct {
+	Title string
+	Since time.Time
+}
+
+// redFor zegt hoe lang een regel al rood is: in uren tot twee dagen,
+// daarna in dagen.
+func redFor(d time.Duration) string {
+	if d < 48*time.Hour {
+		return plural(max(1, int(d.Hours())), "uur", "uur")
+	}
+	return daysAgo(d)
+}
+
+func remindText(titles []Reminder, hours int, link string, at time.Time) Message {
+	m := Message{Level: "warning", Event: "remind", Tags: []string{"hourglass"}, At: at,
+		Title: fmt.Sprintf("Nog altijd rood na %d uur", hours)}
+	if len(titles) > 1 {
+		m.Title = fmt.Sprintf("%d regels nog altijd rood na %d uur", len(titles), hours)
+	}
+	lines := make([]string, 0, len(titles)+1)
+	for _, t := range titles {
+		l := "- " + t.Title
+		if !t.Since.IsZero() && at.After(t.Since) {
+			l += " (al " + redFor(at.Sub(t.Since)) + " rood)"
+		}
+		lines = append(lines, l)
+	}
+	lines = append(lines, "Zie Wat moet ik doen; je kunt een regel daar ook wegzetten.")
+	m.Body = strings.Join(lines, "\n")
+	if link != "" {
+		m.Link = link + "/"
+	}
+	return m
+}
+
+// SetWeekly zet de bron van de weekmelding (backlog 26).
+func (s *Service) SetWeekly(f func(ctx context.Context, now time.Time) (Weekly, error)) {
+	s.dailyMu.Lock()
+	s.weekly = f
+	s.dailyMu.Unlock()
+}
+
+// weeklyMessage geeft één keer per week, op maandag vanaf DailyHour, de
+// link naar het weekrapport van de week ervoor.
+func (s *Service) weeklyMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.weekly
+	s.dailyMu.Unlock()
+	if !st.Rules.Weekly || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	now := s.Now().In(s.Loc)
+	if now.Weekday() != time.Monday || now.Hour() < DailyHour {
+		return Message{}, false, nil
+	}
+	today := now.Format("2006-01-02")
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET weekly_sent_on = $1::date WHERE id = 1 AND weekly_sent_on IS DISTINCT FROM $1::date`, today)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Message{}, false, err
+	}
+	w, err := src(ctx, s.Now())
+	if err != nil {
+		return Message{}, false, err
+	}
+	return weeklyText(w, st.Rules.Link, s.Now()), true, nil
+}
+
+// weeklyText zet de weekmelding in gewone taal.
+func weeklyText(w Weekly, link string, at time.Time) Message {
+	m := Message{Title: "Weekrapport ClusterForge", Level: "info", Event: "weekly", Tags: []string{"bar_chart"}, At: at}
+	if !w.Problems {
+		m.Title = "Weekrapport ClusterForge: rustige week"
+	}
+	lines := append([]string{}, w.Lines...)
+	if w.ChainHead != "" {
+		lines = append(lines, fmt.Sprintf("Logboek: kop van de keten na zegel %d is %s. Bewaar deze melding: zo valt een herrekend logboek later op (Logboek → Echtheid).", w.ChainSeq, w.ChainHead))
+	}
+	if link != "" {
+		m.Link = link + "/rapporten/week?week=" + w.Week
+		lines = append(lines, "Het volledige rapport (afdrukbaar): "+m.Link)
+	}
+	m.Body = strings.Join(lines, "\n")
+	return m
+}
+
+// dailyText zet het dagoverzicht in gewone taal.
+func dailyText(d Daily, link string, at time.Time) Message {
+	m := Message{Title: "Dagoverzicht ClusterForge", Level: "info", Event: "daily", Tags: []string{"sunny"}, At: at}
+	var lines []string
+	if len(d.Down) > 0 {
+		lines = append(lines, fmt.Sprintf("Nu plat (%d): %s", len(d.Down), strings.Join(d.Down, "; ")))
+	} else {
+		lines = append(lines, "Nu ligt niets plat.")
+	}
+	var day []string
+	if d.WentDown > 0 {
+		day = append(day, plural(d.WentDown, "keer een cluster plat", "keer een cluster plat"))
+	}
+	if d.FailedJobs > 0 {
+		day = append(day, plural(d.FailedJobs, "mislukte taak", "mislukte taken"))
+	}
+	if len(day) > 0 {
+		lines = append(lines, "Voorbije 24 uur: "+strings.Join(day, ", ")+".")
+	} else {
+		lines = append(lines, "Voorbije 24 uur: geen uitval en geen mislukte taken.")
+	}
+	if d.Incidents > 0 {
+		lines = append(lines, plural(d.Incidents, "incident staat open.", "incidenten staan open."))
+	}
+	if d.AttentionTotal > 0 {
+		lines = append(lines, fmt.Sprintf("Wat moet ik doen (%d):", d.AttentionTotal))
+		for _, a := range d.Attention {
+			lines = append(lines, "- "+a)
+		}
+		if d.AttentionTotal > len(d.Attention) {
+			lines = append(lines, fmt.Sprintf("… en nog %d", d.AttentionTotal-len(d.Attention)))
+		}
+	} else {
+		lines = append(lines, "Wat moet ik doen: niets.")
+	}
+	if len(d.Week) > 0 {
+		lines = append(lines, "Binnen een week:")
+		for _, w := range d.Week {
+			lines = append(lines, "- "+w)
+		}
+	}
+	if len(d.Oldest) > 0 {
+		lines = append(lines, "Staat het langst open:")
+		for _, o := range d.Oldest {
+			lines = append(lines, "- "+o.Title+" (sinds "+daysAgo(at.Sub(o.Since))+")")
+		}
+	}
+	if len(d.API) > 0 {
+		lines = append(lines, "API:")
+		for _, a := range d.API {
+			lines = append(lines, "- "+a)
+		}
+	}
+	if d.ChainHead != "" {
+		lines = append(lines, fmt.Sprintf("Logboek: kop van de keten na zegel %d is %s.", d.ChainSeq, d.ChainHead))
+	}
+	if len(d.Down) == 0 && d.WentDown == 0 && d.FailedJobs == 0 && d.AttentionTotal == 0 {
+		m.Title = "Dagoverzicht ClusterForge: alles in orde"
+	}
+	m.Body = strings.Join(lines, "\n")
+	if link != "" {
+		m.Link = link + "/"
+	}
+	return m
+}
+
+// daysAgo zegt een duur van minstens een dag in hele dagen.
+func daysAgo(d time.Duration) string {
+	return plural(max(1, int(d.Hours()/24)), "dag", "dagen")
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

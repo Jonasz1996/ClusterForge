@@ -33,12 +33,28 @@ SET last_sync_at = CASE WHEN @error::text = '' THEN now() ELSE last_sync_at END,
 WHERE id = @id;
 
 -- name: UpsertProxmoxResource :batchexec
-INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, template, data, synced_at, lock_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN coalesce($9::jsonb->>'lock', '') = '' THEN NULL ELSE $10::timestamptz END)
 ON CONFLICT (connection_id, pve_id) DO UPDATE
 SET type = EXCLUDED.type, pve_node = EXCLUDED.pve_node, vmid = EXCLUDED.vmid, name = EXCLUDED.name,
     status = EXCLUDED.status, template = EXCLUDED.template, data = EXCLUDED.data, synced_at = EXCLUDED.synced_at,
-    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END;
+    status_since = CASE WHEN proxmox_resources.status = EXCLUDED.status THEN proxmox_resources.status_since ELSE EXCLUDED.synced_at END,
+    -- Hetzelfde slot houdt zijn begintijd; een ander slot begint opnieuw.
+    lock_since = CASE
+        WHEN coalesce(EXCLUDED.data->>'lock', '') = '' THEN NULL
+        WHEN coalesce(proxmox_resources.data->>'lock', '') = EXCLUDED.data->>'lock' AND proxmox_resources.lock_since IS NOT NULL THEN proxmox_resources.lock_since
+        ELSE EXCLUDED.synced_at END;
+
+-- name: ListHangingLocks :many
+-- VM's en containers die al lang een slot hebben: een back-uplock sinds
+-- before_backup, een ander slot sinds before_other.
+SELECT r.connection_id, c.name AS connection_name, r.vmid, r.type, r.name, r.pve_node,
+       (r.data->>'lock')::text AS lock, r.lock_since::timestamptz AS lock_since
+FROM proxmox_resources r
+JOIN proxmox_connections c ON c.id = r.connection_id
+WHERE r.type IN ('qemu', 'lxc') AND r.lock_since IS NOT NULL
+  AND r.lock_since < CASE WHEN r.data->>'lock' = 'backup' THEN sqlc.arg('before_backup')::timestamptz ELSE sqlc.arg('before_other')::timestamptz END
+ORDER BY r.lock_since, c.name, r.vmid;
 
 -- name: ListStoppedOnbootGuests :many
 -- VM's en containers die bij het opstarten van de host horen te starten
@@ -54,6 +70,9 @@ LEFT JOIN clusters cl ON cl.id = n.cluster_id
 WHERE r.type IN ('qemu', 'lxc') AND r.status = 'stopped' AND NOT r.template AND g.onboot
   AND r.status_since < sqlc.arg('before')::timestamptz
   AND (n.id IS NULL OR n.lifecycle = 'active')
+  -- Spelmodus: bewust uitgezet tot de spelmodus eindigt.
+  AND NOT EXISTS (SELECT 1 FROM game_modes gm WHERE gm.ended_at IS NULL AND gm.connection_id = r.connection_id
+                  AND gm.pve_node = r.pve_node AND r.vmid = ANY(gm.vmids))
 ORDER BY c.name, r.vmid;
 
 -- name: DeleteStaleProxmoxResources :exec
@@ -86,3 +105,22 @@ GROUP BY connection_id, type;
 
 -- name: GetNodeByGuest :one
 SELECT id, hostname, cluster_id FROM nodes WHERE proxmox_id = $1 AND pve_vmid = $2;
+
+-- name: ListGuestVMIDs :many
+-- Testronde 30/11, punt 8: de VMID's van alle gasten in alle gekoppelde
+-- Proxmox-omgevingen, om verweesde back-ups te vinden.
+SELECT DISTINCT vmid::int AS vmid FROM proxmox_resources WHERE type IN ('qemu', 'lxc') AND vmid IS NOT NULL;
+
+-- name: CountProxmoxConnections :one
+SELECT count(*) FROM proxmox_connections;
+
+-- name: ListStuckNodes :many
+-- Testronde 30/11, punt 10 en 11: nodes waarvan de agent vastzittende
+-- processen of FUSE-mounts meldt, uit facts van na since.
+SELECT n.id, n.hostname, cl.name AS cluster_name, cl.environment AS cluster_env, (f.facts->'stuck')::jsonb AS stuck,
+       (f.facts->'proxmox' IS NOT NULL)::boolean AS pve_host
+FROM node_facts f
+JOIN nodes n ON n.id = f.node_id
+LEFT JOIN clusters cl ON cl.id = n.cluster_id
+WHERE f.facts ? 'stuck' AND f.collected_at > sqlc.arg('since')::timestamptz AND n.lifecycle = 'active'
+ORDER BY n.hostname;

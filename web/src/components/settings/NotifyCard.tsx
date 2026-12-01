@@ -1,8 +1,11 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
+import { call } from "@/lib/replace";
 import {
   useNotify,
   useSetNotify,
@@ -22,7 +25,36 @@ type Row = {
   url: string;
   token: string;
   target?: string;
+  // Backlog 18: wat naar dit kanaal gaat.
+  min_level: "all" | "warning" | "critical";
+  // Backlog 76: overzicht en herinneringen apart, auto volgt het niveau.
+  digests: Choice;
+  reminders: Choice;
 };
+type Choice = "auto" | "always" | "never";
+type Last = NonNullable<NotifySettings["channels"][number]["last"]>;
+
+// LastLine toont de laatste aflevering naar een kanaal (backlog 92).
+function LastLine({ last }: { last?: Last }) {
+  if (!last) return null;
+  const when = new Date(last.at).toLocaleString("nl-BE", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const what = last.test ? "Laatste test" : "Laatste melding";
+  return (
+    <p
+      className={`w-full text-xs ${last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
+    >
+      {what} {when}:{" "}
+      {last.ok
+        ? "aangekomen"
+        : `mislukt (${last.error ?? "onbekende fout"})${(last.fails ?? 0) > 1 ? `, ${last.fails} keer na elkaar` : ""}`}
+    </p>
+  );
+}
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   {
@@ -54,6 +86,9 @@ const rowsOf = (n: NotifySettings): Row[] =>
     url: "",
     token: "",
     target: c.target,
+    min_level: c.min_level ?? "all",
+    digests: c.digests ?? "auto",
+    reminders: c.reminders ?? "auto",
   }));
 
 export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
@@ -77,7 +112,29 @@ export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
 function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
   const save = useSetNotify();
   const test = useTestNotify();
+  // Backlog 37: dag- of weekoverzicht meteen sturen, na bevestiging.
+  const now = useMutation({
+    mutationFn: (kind: "daily" | "weekly") =>
+      call<{ results: Record<string, string> }>("POST", "/notify/send-now", {
+        kind,
+      }).then((d) => d.results),
+  });
+  const sendNow = async (kind: "daily" | "weekly") => {
+    const what =
+      kind === "daily" ? "het dagoverzicht" : "de weekmelding (vorige week)";
+    if (
+      await askConfirm(
+        `Nu ${what} sturen naar elk kanaal? Het geplande overzicht komt daarnaast gewoon.`,
+        { confirmLabel: "Sturen" },
+      )
+    )
+      now.mutate(kind);
+  };
   const [rows, setRows] = useState<Row[]>(rowsOf(n));
+  // Een test van daarnet, tot de pagina opnieuw laadt.
+  const [tested, setTested] = useState<Record<string, Last>>({});
+  const lastOf = (id?: string) =>
+    id ? (tested[id] ?? n.channels.find((c) => c.id === id)?.last) : undefined;
   const [r, setR] = useState<NotifyRules>({
     ...n.rules,
     link:
@@ -97,10 +154,20 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         name: x.name || undefined,
         url: x.url || undefined,
         token: x.token || undefined,
+        min_level: x.min_level,
+        digests: x.digests,
+        reminders: x.reminders,
       })),
     });
   const check = (
-    k: "resolved" | "lab" | "failures" | "certificates" | "service_down",
+    k:
+      | "resolved"
+      | "lab"
+      | "failures"
+      | "certificates"
+      | "service_down"
+      | "daily"
+      | "weekly",
     label: string,
     hint: string,
   ) => (
@@ -108,7 +175,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       <input
         type="checkbox"
         className="mt-1"
-        checked={r[k] ?? true}
+        checked={r[k] ?? (k !== "daily" && k !== "weekly")}
         disabled={!isAdmin}
         onChange={(e) => setR({ ...r, [k]: e.target.checked })}
       />
@@ -192,6 +259,76 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   />
                 </Field>
               )}
+              <Field label="Wat" htmlFor={`nt-level-${i}`}>
+                <Select
+                  id={`nt-level-${i}`}
+                  className="w-full sm:w-44"
+                  value={x.min_level}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    upd(i, { min_level: e.target.value as Row["min_level"] })
+                  }
+                >
+                  <option value="all">Alles</option>
+                  <option value="warning">Vanaf waarschuwing</option>
+                  <option value="critical">Alleen kritiek</option>
+                </Select>
+              </Field>
+              <Field label="Dag- en weekoverzicht" htmlFor={`nt-dig-${i}`}>
+                <Select
+                  id={`nt-dig-${i}`}
+                  className="w-full sm:w-40"
+                  value={x.digests}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    upd(i, { digests: e.target.value as Choice })
+                  }
+                >
+                  <option value="auto">Volgens &quot;Wat&quot;</option>
+                  <option value="always">Altijd</option>
+                  <option value="never">Nooit</option>
+                </Select>
+              </Field>
+              <Field label="Herinneringen" htmlFor={`nt-rem-${i}`}>
+                <Select
+                  id={`nt-rem-${i}`}
+                  className="w-full sm:w-40"
+                  value={x.reminders}
+                  disabled={!isAdmin}
+                  onChange={(e) =>
+                    upd(i, { reminders: e.target.value as Choice })
+                  }
+                >
+                  <option value="auto">Volgens &quot;Wat&quot;</option>
+                  <option value="always">Altijd</option>
+                  <option value="never">Nooit</option>
+                </Select>
+              </Field>
+              {isAdmin && x.id && (
+                <Button
+                  variant="secondary"
+                  disabled={test.isPending}
+                  title="Stuurt een testmelding naar alleen dit kanaal, zoals het bewaard is"
+                  onClick={() =>
+                    test.mutate(x.id, {
+                      onSuccess: (res) => {
+                        const err = Object.values(res)[0] ?? "";
+                        setTested({
+                          ...tested,
+                          [x.id!]: {
+                            at: new Date().toISOString(),
+                            ok: err === "",
+                            error: err || undefined,
+                            test: true,
+                          },
+                        });
+                      },
+                    })
+                  }
+                >
+                  Test
+                </Button>
+              )}
               {isAdmin && (
                 <Button
                   variant="ghost"
@@ -200,6 +337,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   Weghalen
                 </Button>
               )}
+              <LastLine last={lastOf(x.id)} />
             </div>
           );
         })}
@@ -210,7 +348,15 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
               onClick={() =>
                 setRows([
                   ...rows,
-                  { kind: "ntfy", name: "", url: "", token: "" },
+                  {
+                    kind: "ntfy",
+                    name: "",
+                    url: "",
+                    token: "",
+                    min_level: "all",
+                    digests: "auto",
+                    reminders: "auto",
+                  },
                 ])
               }
             >
@@ -272,13 +418,78 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         {check(
           "service_down",
           "Dienst plat",
-          "Kritiek, ook in de stille uren: een cluster ligt plat, of een VM of container die bij het opstarten hoort te starten staat al een kwartier uit. En een melding als het weer werkt.",
+          "Kritiek, ook in de stille uren: een cluster ligt plat, of een VM of container die bij het opstarten hoort te starten staat al een kwartier uit, of een Authentik-outpost meldt zich 10 minuten niet. En een melding als het weer werkt.",
         )}
         {check(
           "certificates",
           "Certificaten die bijna verlopen",
           "Elke ochtend om 9 uur, alleen als er een binnen een week verloopt (zie Certificaten).",
         )}
+        {check(
+          "daily",
+          "Dagoverzicht om 8 uur",
+          "Eén melding per ochtend: wat nu plat ligt, uitval en mislukte taken van de voorbije 24 uur, en de eerste vijf regels van Wat moet ik doen. Gaat niet naar kanalen met Alleen kritiek.",
+        )}
+        {check(
+          "weekly",
+          "Weekrapport op maandag om 8 uur",
+          "Uptime, updates, back-ups en schijven van de voorbije week in het kort (en wat vol loopt of nieuw is in de beveiliging), met de link naar het afdrukbare rapport (vul hieronder het adres van ClusterForge in). Gaat niet naar kanalen met Alleen kritiek.",
+        )}
+        <Field label="Herinnering als iets rood blijft" htmlFor="nt-remind">
+          <Select
+            id="nt-remind"
+            value={String(r.remind_red ?? 0)}
+            disabled={!isAdmin}
+            onChange={(e) => setR({ ...r, remind_red: Number(e.target.value) })}
+          >
+            <option value="0">Geen</option>
+            <option value="2">Na 2 uur</option>
+            <option value="4">Na 4 uur</option>
+            <option value="8">Na 8 uur</option>
+            <option value="24">Na een dag</option>
+          </Select>
+          <span className="mt-1 block text-xs text-slate-500">
+            Staat een rode regel van Wat moet ik doen zo lang onafgebroken open,
+            dan komt er één herinnering (waarschuwing). Wat je wegzet, telt
+            niet.
+          </span>
+          {!!r.remind_red && (
+            <label className="mt-2 flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={!!r.remind_repeat}
+                disabled={!isAdmin}
+                onChange={(e) =>
+                  setR({ ...r, remind_repeat: e.target.checked })
+                }
+              />
+              <span className="text-xs">
+                Elke 24 uur opnieuw zolang de regel rood blijft
+              </span>
+            </label>
+          )}
+        </Field>
+        <Field label="Zabbix-problemen op nodes" htmlFor="nt-zbx">
+          <Select
+            id="nt-zbx"
+            value={String(r.zabbix_from ?? 0)}
+            disabled={!isAdmin}
+            onChange={(e) =>
+              setR({ ...r, zabbix_from: Number(e.target.value) })
+            }
+          >
+            <option value="0">Geen</option>
+            <option value="5">Alleen ramp</option>
+            <option value="4">Hoog en ramp</option>
+            <option value="3">Vanaf gemiddeld</option>
+          </Select>
+          <span className="mt-1 block text-xs text-slate-500">
+            Eén melding per probleem op een ClusterForge-node, en met &quot;Ook
+            als … opgelost&quot; een als het opgelost is. Labclusters alleen met
+            de keuze hierboven.
+          </span>
+        </Field>
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
@@ -372,6 +583,24 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           ))}
         </Alert>
       )}
+      {now.isError && <Alert>{errText(now.error)}</Alert>}
+      {now.data && (
+        <Alert
+          kind={
+            Object.values(now.data).every(
+              (v) => !v || v === "slaat dit niveau over",
+            )
+              ? "success"
+              : "error"
+          }
+        >
+          {Object.entries(now.data).map(([name, e]) => (
+            <span key={name} className="block">
+              {name}: {e || "aangekomen"}
+            </span>
+          ))}
+        </Alert>
+      )}
       {isAdmin && (
         <div className="flex flex-wrap gap-2">
           <Button disabled={save.isPending} onClick={() => submit()}>
@@ -380,9 +609,23 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           <Button
             variant="secondary"
             disabled={test.isPending || n.channels.length === 0}
-            onClick={() => test.mutate()}
+            onClick={() => test.mutate(undefined)}
           >
             Testmelding sturen
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={now.isPending || n.channels.length === 0}
+            onClick={() => void sendNow("daily")}
+          >
+            Dagoverzicht nu sturen…
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={now.isPending || n.channels.length === 0}
+            onClick={() => void sendNow("weekly")}
+          >
+            Weekmelding nu sturen…
           </Button>
         </div>
       )}

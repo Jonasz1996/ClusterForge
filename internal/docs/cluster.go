@@ -1144,6 +1144,9 @@ func runbooks(c *Cluster, o Opts) string {
 		d.bullets(ways)
 	}
 
+	incidentRunbooks(d, c)
+	monitorRunbooks(d, c)
+
 	hosts := hostOutages(c)
 	if len(hosts) > 0 {
 		d.h2("Bij uitval van een host")

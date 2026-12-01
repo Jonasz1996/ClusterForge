@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useMe, useOidcSession } from "@/lib/auth";
+import { SelfHealth } from "@/components/settings/SelfHealth";
 import { useCheckImage, useMetricsImport, useSelfInfo, useSelfMove, useSelfUpdate, type SelfJob, type SelfTarget } from "@/lib/selfhost";
 
 const statusTone = { succeeded: "green", failed: "red", canceled: "slate", running: "blue", queued: "blue" } as const;
@@ -64,6 +65,7 @@ export function SelfHostCard({ isAdmin }: { isAdmin: boolean }) {
   return (
     <Card title="ClusterForge zelf">
       <div className="space-y-5 text-sm">
+        <SelfHealth />
         {q.isLoading && <p className="text-slate-500">Laden…</p>}
         {q.isError && !d && <Alert>De server antwoordt niet; herstart hij net (bijwerken)? Deze pagina probeert het vanzelf opnieuw.</Alert>}
         {d && (

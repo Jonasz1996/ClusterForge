@@ -247,6 +247,10 @@ func server(r store.ListDBServersRow) Server {
 	return srv
 }
 
+// PatroniLagMax is hoeveel WAL een Patroni-replica achter mag lopen: één
+// WAL-segment. Meer betekent dat hij het schrijven niet bijhoudt.
+const PatroniLagMax = 16 << 20
+
 func serverState(s Server) (string, bool) {
 	switch {
 	case s.ErrorKind == ErrOldAgent:
@@ -269,6 +273,15 @@ func serverState(s Server) (string, bool) {
 			return cmp.Or(g.ClusterStatus, "zonder cluster") + ", " + g.State, false
 		}
 		return g.State, g.StateCode == 4 && g.Ready
+	}
+	// Backlog 41: een Patroni-replica die niet streamt of te ver achterloopt.
+	if p := s.Patroni; p != nil && (p.Role == "replica" || p.Role == "sync_standby") {
+		if p.Replication != "" && p.Replication != "streaming" {
+			return "Patroni-replica, replicatie " + p.Replication, false
+		}
+		if p.LagBytes != nil && *p.LagBytes > PatroniLagMax {
+			return fmt.Sprintf("Patroni-replica, %d MiB achter", *p.LagBytes>>20), false
+		}
 	}
 	switch s.Role {
 	case protocol.DBRoleReplica:

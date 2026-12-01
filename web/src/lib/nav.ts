@@ -95,6 +95,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/rapporten", label: "Rapporten" },
           {
+            href: "/rapporten/week",
+            label: "Weekrapport",
+            keywords: "week wekelijks uptime beschikbaarheid updates back-ups schijven",
+          },
+          {
             href: "/risico",
             label: "Risico",
             keywords: "spof single point of failure",
@@ -229,6 +234,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/updates", label: "Updates" },
           {
+            href: "/updates/snapshots",
+            label: "Snapshots",
+            keywords: "snapshot terugdraaien rollback update-venster opruimen",
+          },
+          {
             href: "/certificaten",
             label: "Certificaten",
             keywords: "certificaat ssl tls https vervaldatum verlopen letsencrypt acme npm",
@@ -244,6 +254,11 @@ export const navGroups: NavGroup[] = [
         href: "/onderhoud/resources",
         label: "Resources",
         keywords: "schijf vol vergroten resize swap geheugen ram cpu load herstart herstartlus container database afhankelijkheid drempels",
+      },
+      {
+        href: "/onderhoud/capaciteit",
+        label: "Capaciteit",
+        keywords: "capaciteitsplanning trend groei vol binnen weken schijf opslag storage voorspelling",
       },
       {
         href: "/back-ups",
@@ -323,6 +338,11 @@ export const navGroups: NavGroup[] = [
             label: "Proxmox-koppeling",
             keywords: "pve proxmox token api koppeling",
           },
+          {
+            href: "/instellingen/api",
+            label: "API-handleiding",
+            keywords: "api import cfi cfa token sleutel dashboard pentest curl python powershell voorbeelden",
+          },
         ],
       },
       {
@@ -397,6 +417,13 @@ export const navPlatforms: NavPlatform[] = [
             keywords:
               "pve hypervisor vm ct lxc qemu pct qm snapshot verhuizen migreren",
           },
+          {
+            href: "/proxmox/spelmodus",
+            label: "Spelmodus",
+            adminOnly: true,
+            keywords:
+              "spelmodus game gamen host vrijmaken gasten tijdelijk uitzetten herinnering",
+          },
         ],
       },
       {
@@ -404,6 +431,14 @@ export const navPlatforms: NavPlatform[] = [
         label: "Opslag",
         keywords:
           "pve storage nfs smb cifs pbs zfs lvm schijf smart slijtage iso template opruimen wees",
+        tabs: [
+          { href: "/proxmox/opslag", label: "Opslag" },
+          {
+            href: "/proxmox/slijtage",
+            label: "Slijtage",
+            keywords: "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
+          },
+        ],
       },
       {
         href: "/proxmox/ha",
@@ -488,6 +523,12 @@ export const navPlatforms: NavPlatform[] = [
             label: "Dekking",
             keywords:
               "pbs back-up dekking clusternode laatste back-up geverifieerd ontbreekt",
+          },
+          {
+            href: "/pbs/verweesd",
+            label: "Verweesd",
+            adminOnly: true,
+            keywords: "pbs verweesde back-ups opruimen gast bestaat niet meer vmid weg",
           },
           {
             href: "/pbs/taken",
@@ -603,7 +644,7 @@ export const navPlatforms: NavPlatform[] = [
           {
             href: "/opnsense/advies",
             label: "Regeladvies",
-            keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen",
+            keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
           },
           {
             href: "/opnsense/automatisch",

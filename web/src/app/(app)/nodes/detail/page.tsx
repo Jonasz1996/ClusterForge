@@ -28,6 +28,7 @@ import { CrowdSecNodeCard } from "@/components/crowdsec/CrowdSecNodeCard";
 import { NodeDiskCard } from "@/components/disk/NodeDiskCard";
 import { FirewallNodeCard } from "@/components/firewall/FirewallNodeView";
 import { SeaweedCard } from "@/components/seaweed/SeaweedCard";
+import { StuckCard } from "@/components/stuck/StuckCard";
 import {
   AgentBadge,
   ago,
@@ -213,6 +214,16 @@ function NodeDetailInner() {
             <Tile>
               <AgentCard node={node.data} runtime={runtime.data} isAdmin={isAdmin} />
             </Tile>
+            {runtime.data?.facts?.stuck && (
+              <Tile>
+                <StuckCard
+                  nodeId={id}
+                  stuck={runtime.data.facts.stuck}
+                  pveHost={(runtime.data.facts.services ?? []).some((s) => s.name === "pve-cluster")}
+                  isAdmin={isAdmin}
+                />
+              </Tile>
+            )}
             {node.data.agent && (
               <Tile>
                 <NodeDiskCard nodeId={id} isAdmin={isAdmin} />

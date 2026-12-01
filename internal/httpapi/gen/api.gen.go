@@ -135,9 +135,28 @@ func (e AgentUpgradeAgentState) Valid() bool {
 	}
 }
 
+// Defines values for ApiTokenRate.
+const (
+	ApiTokenRateHigh   ApiTokenRate = "high"
+	ApiTokenRateNormal ApiTokenRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenRate enum.
+func (e ApiTokenRate) Valid() bool {
+	switch e {
+	case ApiTokenRateHigh:
+		return true
+	case ApiTokenRateNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApiTokenScopes.
 const (
 	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
+	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
 	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
 )
 
@@ -146,7 +165,27 @@ func (e ApiTokenScopes) Valid() bool {
 	switch e {
 	case ApiTokenScopesDashboard:
 		return true
+	case ApiTokenScopesMetrics:
+		return true
 	case ApiTokenScopesPentest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiTokenInputRate.
+const (
+	ApiTokenInputRateHigh   ApiTokenInputRate = "high"
+	ApiTokenInputRateNormal ApiTokenInputRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenInputRate enum.
+func (e ApiTokenInputRate) Valid() bool {
+	switch e {
+	case ApiTokenInputRateHigh:
+		return true
+	case ApiTokenInputRateNormal:
 		return true
 	default:
 		return false
@@ -156,6 +195,7 @@ func (e ApiTokenScopes) Valid() bool {
 // Defines values for ApiTokenInputScopes.
 const (
 	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
+	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
 	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
 )
 
@@ -164,7 +204,48 @@ func (e ApiTokenInputScopes) Valid() bool {
 	switch e {
 	case ApiTokenInputScopesDashboard:
 		return true
+	case ApiTokenInputScopesMetrics:
+		return true
 	case ApiTokenInputScopesPentest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiTokenUpdateRate.
+const (
+	ApiTokenUpdateRateHigh   ApiTokenUpdateRate = "high"
+	ApiTokenUpdateRateNormal ApiTokenUpdateRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenUpdateRate enum.
+func (e ApiTokenUpdateRate) Valid() bool {
+	switch e {
+	case ApiTokenUpdateRateHigh:
+		return true
+	case ApiTokenUpdateRateNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiTokenUpdateScopes.
+const (
+	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
+	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
+	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
+func (e ApiTokenUpdateScopes) Valid() bool {
+	switch e {
+	case ApiTokenUpdateScopesDashboard:
+		return true
+	case ApiTokenUpdateScopesMetrics:
+		return true
+	case ApiTokenUpdateScopesPentest:
 		return true
 	default:
 		return false
@@ -324,6 +405,33 @@ func (e AuditEntryActorType) Valid() bool {
 	case AuditEntryActorTypeSystem:
 		return true
 	case AuditEntryActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AuditIntegrityResultProblemsKind.
+const (
+	AuditIntegrityResultProblemsKindArchiveChanged AuditIntegrityResultProblemsKind = "archive_changed"
+	AuditIntegrityResultProblemsKindArchiveMissing AuditIntegrityResultProblemsKind = "archive_missing"
+	AuditIntegrityResultProblemsKindChain          AuditIntegrityResultProblemsKind = "chain"
+	AuditIntegrityResultProblemsKindChanged        AuditIntegrityResultProblemsKind = "changed"
+	AuditIntegrityResultProblemsKindDeleted        AuditIntegrityResultProblemsKind = "deleted"
+)
+
+// Valid indicates whether the value is a known member of the AuditIntegrityResultProblemsKind enum.
+func (e AuditIntegrityResultProblemsKind) Valid() bool {
+	switch e {
+	case AuditIntegrityResultProblemsKindArchiveChanged:
+		return true
+	case AuditIntegrityResultProblemsKindArchiveMissing:
+		return true
+	case AuditIntegrityResultProblemsKindChain:
+		return true
+	case AuditIntegrityResultProblemsKindChanged:
+		return true
+	case AuditIntegrityResultProblemsKindDeleted:
 		return true
 	default:
 		return false
@@ -1143,6 +1251,27 @@ func (e CrowdSecListInputScope) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelDigests.
+const (
+	CrowdSecNotifyChannelDigestsAlways CrowdSecNotifyChannelDigests = "always"
+	CrowdSecNotifyChannelDigestsAuto   CrowdSecNotifyChannelDigests = "auto"
+	CrowdSecNotifyChannelDigestsNever  CrowdSecNotifyChannelDigests = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelDigests enum.
+func (e CrowdSecNotifyChannelDigests) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelDigestsAlways:
+		return true
+	case CrowdSecNotifyChannelDigestsAuto:
+		return true
+	case CrowdSecNotifyChannelDigestsNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelKind.
 const (
 	CrowdSecNotifyChannelKindDiscord  CrowdSecNotifyChannelKind = "discord"
@@ -1170,6 +1299,69 @@ func (e CrowdSecNotifyChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelMinLevel.
+const (
+	CrowdSecNotifyChannelMinLevelAll      CrowdSecNotifyChannelMinLevel = "all"
+	CrowdSecNotifyChannelMinLevelCritical CrowdSecNotifyChannelMinLevel = "critical"
+	CrowdSecNotifyChannelMinLevelWarning  CrowdSecNotifyChannelMinLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelMinLevel enum.
+func (e CrowdSecNotifyChannelMinLevel) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelMinLevelAll:
+		return true
+	case CrowdSecNotifyChannelMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelMinLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelReminders.
+const (
+	CrowdSecNotifyChannelRemindersAlways CrowdSecNotifyChannelReminders = "always"
+	CrowdSecNotifyChannelRemindersAuto   CrowdSecNotifyChannelReminders = "auto"
+	CrowdSecNotifyChannelRemindersNever  CrowdSecNotifyChannelReminders = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelReminders enum.
+func (e CrowdSecNotifyChannelReminders) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelRemindersAlways:
+		return true
+	case CrowdSecNotifyChannelRemindersAuto:
+		return true
+	case CrowdSecNotifyChannelRemindersNever:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputDigests.
+const (
+	CrowdSecNotifyChannelInputDigestsAlways CrowdSecNotifyChannelInputDigests = "always"
+	CrowdSecNotifyChannelInputDigestsAuto   CrowdSecNotifyChannelInputDigests = "auto"
+	CrowdSecNotifyChannelInputDigestsNever  CrowdSecNotifyChannelInputDigests = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputDigests enum.
+func (e CrowdSecNotifyChannelInputDigests) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputDigestsAlways:
+		return true
+	case CrowdSecNotifyChannelInputDigestsAuto:
+		return true
+	case CrowdSecNotifyChannelInputDigestsNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
 	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
@@ -1191,6 +1383,48 @@ func (e CrowdSecNotifyChannelInputKind) Valid() bool {
 	case CrowdSecNotifyChannelInputKindTelegram:
 		return true
 	case CrowdSecNotifyChannelInputKindWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputMinLevel.
+const (
+	CrowdSecNotifyChannelInputMinLevelAll      CrowdSecNotifyChannelInputMinLevel = "all"
+	CrowdSecNotifyChannelInputMinLevelCritical CrowdSecNotifyChannelInputMinLevel = "critical"
+	CrowdSecNotifyChannelInputMinLevelWarning  CrowdSecNotifyChannelInputMinLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputMinLevel enum.
+func (e CrowdSecNotifyChannelInputMinLevel) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputMinLevelAll:
+		return true
+	case CrowdSecNotifyChannelInputMinLevelCritical:
+		return true
+	case CrowdSecNotifyChannelInputMinLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputReminders.
+const (
+	CrowdSecNotifyChannelInputRemindersAlways CrowdSecNotifyChannelInputReminders = "always"
+	CrowdSecNotifyChannelInputRemindersAuto   CrowdSecNotifyChannelInputReminders = "auto"
+	CrowdSecNotifyChannelInputRemindersNever  CrowdSecNotifyChannelInputReminders = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputReminders enum.
+func (e CrowdSecNotifyChannelInputReminders) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputRemindersAlways:
+		return true
+	case CrowdSecNotifyChannelInputRemindersAuto:
+		return true
+	case CrowdSecNotifyChannelInputRemindersNever:
 		return true
 	default:
 		return false
@@ -2313,6 +2547,48 @@ func (e HealthDatabase) Valid() bool {
 	case HealthDatabaseOk:
 		return true
 	case HealthDatabaseUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthMetrics.
+const (
+	HealthMetricsOff         HealthMetrics = "off"
+	HealthMetricsOk          HealthMetrics = "ok"
+	HealthMetricsUnreachable HealthMetrics = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the HealthMetrics enum.
+func (e HealthMetrics) Valid() bool {
+	switch e {
+	case HealthMetricsOff:
+		return true
+	case HealthMetricsOk:
+		return true
+	case HealthMetricsUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthNats.
+const (
+	HealthNatsOff         HealthNats = "off"
+	HealthNatsOk          HealthNats = "ok"
+	HealthNatsUnreachable HealthNats = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the HealthNats enum.
+func (e HealthNats) Valid() bool {
+	switch e {
+	case HealthNatsOff:
+		return true
+	case HealthNatsOk:
+		return true
+	case HealthNatsUnreachable:
 		return true
 	default:
 		return false
@@ -3458,19 +3734,19 @@ func (e PveConsoleInputKind) Valid() bool {
 
 // Defines values for PveHostUpdateInputReboot.
 const (
-	Always PveHostUpdateInputReboot = "always"
-	Needed PveHostUpdateInputReboot = "needed"
-	Never  PveHostUpdateInputReboot = "never"
+	PveHostUpdateInputRebootAlways PveHostUpdateInputReboot = "always"
+	PveHostUpdateInputRebootNeeded PveHostUpdateInputReboot = "needed"
+	PveHostUpdateInputRebootNever  PveHostUpdateInputReboot = "never"
 )
 
 // Valid indicates whether the value is a known member of the PveHostUpdateInputReboot enum.
 func (e PveHostUpdateInputReboot) Valid() bool {
 	switch e {
-	case Always:
+	case PveHostUpdateInputRebootAlways:
 		return true
-	case Needed:
+	case PveHostUpdateInputRebootNeeded:
 		return true
-	case Never:
+	case PveHostUpdateInputRebootNever:
 		return true
 	default:
 		return false
@@ -3772,6 +4048,7 @@ func (e SelfLocationSource) Valid() bool {
 const (
 	ServiceDownItemKindCluster ServiceDownItemKind = "cluster"
 	ServiceDownItemKindGuest   ServiceDownItemKind = "guest"
+	ServiceDownItemKindMount   ServiceDownItemKind = "mount"
 )
 
 // Valid indicates whether the value is a known member of the ServiceDownItemKind enum.
@@ -3780,6 +4057,8 @@ func (e ServiceDownItemKind) Valid() bool {
 	case ServiceDownItemKindCluster:
 		return true
 	case ServiceDownItemKindGuest:
+		return true
+	case ServiceDownItemKindMount:
 		return true
 	default:
 		return false
@@ -4554,6 +4833,24 @@ func (e AuditActorType) Valid() bool {
 	}
 }
 
+// Defines values for SnoozeAttentionJSONBodyDays.
+const (
+	N1 SnoozeAttentionJSONBodyDays = 1
+	N7 SnoozeAttentionJSONBodyDays = 7
+)
+
+// Valid indicates whether the value is a known member of the SnoozeAttentionJSONBodyDays enum.
+func (e SnoozeAttentionJSONBodyDays) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	case N7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAuditParamsActorType.
 const (
 	ListAuditParamsActorTypeAgent  ListAuditParamsActorType = "agent"
@@ -4569,6 +4866,24 @@ func (e ListAuditParamsActorType) Valid() bool {
 	case ListAuditParamsActorTypeSystem:
 		return true
 	case ListAuditParamsActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportAuditParamsFormat.
+const (
+	Csv    ExportAuditParamsFormat = "csv"
+	Ndjson ExportAuditParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportAuditParamsFormat enum.
+func (e ExportAuditParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Ndjson:
 		return true
 	default:
 		return false
@@ -4689,6 +5004,24 @@ func (e GetMapParamsLayer) Valid() bool {
 	}
 }
 
+// Defines values for SendNotifyNowJSONBodyKind.
+const (
+	SendNotifyNowJSONBodyKindDaily  SendNotifyNowJSONBodyKind = "daily"
+	SendNotifyNowJSONBodyKindWeekly SendNotifyNowJSONBodyKind = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the SendNotifyNowJSONBodyKind enum.
+func (e SendNotifyNowJSONBodyKind) Valid() bool {
+	switch e {
+	case SendNotifyNowJSONBodyKindDaily:
+		return true
+	case SendNotifyNowJSONBodyKindWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetOpnsenseFlowsParamsWindow.
 const (
 	GetOpnsenseFlowsParamsWindowN1h  GetOpnsenseFlowsParamsWindow = "1h"
@@ -4794,6 +5127,24 @@ func (e ListSecurityFindingsParamsStatus) Valid() bool {
 	case ListSecurityFindingsParamsStatusOpen:
 		return true
 	case ListSecurityFindingsParamsStatusOpgelost:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSecurityImportTokenJSONBodyRate.
+const (
+	UpdateSecurityImportTokenJSONBodyRateHigh   UpdateSecurityImportTokenJSONBodyRate = "high"
+	UpdateSecurityImportTokenJSONBodyRateNormal UpdateSecurityImportTokenJSONBodyRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSecurityImportTokenJSONBodyRate enum.
+func (e UpdateSecurityImportTokenJSONBodyRate) Valid() bool {
+	switch e {
+	case UpdateSecurityImportTokenJSONBodyRateHigh:
+		return true
+	case UpdateSecurityImportTokenJSONBodyRateNormal:
 		return true
 	default:
 		return false
@@ -5066,16 +5417,31 @@ type ApiToken struct {
 	CreatedBy    string                       `json:"created_by"`
 	ExpiresAt    nullable.Nullable[time.Time] `json:"expires_at"`
 	Id           openapi_types.UUID           `json:"id"`
-	LastUsedAt   nullable.Nullable[time.Time] `json:"last_used_at"`
-	LastUsedIp   string                       `json:"last_used_ip"`
-	Name         string                       `json:"name"`
+
+	// KnownIps Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20)
+	KnownIps   *[]string                    `json:"known_ips,omitempty"`
+	LastUsedAt nullable.Nullable[time.Time] `json:"last_used_at"`
+	LastUsedIp string                       `json:"last_used_ip"`
+
+	// Limited24h Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server
+	Limited24h *int   `json:"limited_24h,omitempty"`
+	Name       string `json:"name"`
 
 	// Prefix Het begin van het token
 	Prefix string `json:"prefix"`
 
+	// Rate Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+	Rate *ApiTokenRate `json:"rate,omitempty"`
+
 	// Scopes Leeg = alle lees-routes; anders alleen de genoemde capabilities
 	Scopes []ApiTokenScopes `json:"scopes"`
+
+	// Usage14d Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst)
+	Usage14d *[]int64 `json:"usage_14d,omitempty"`
 }
+
+// ApiTokenRate Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+type ApiTokenRate string
 
 // ApiTokenScopes defines model for ApiToken.Scopes.
 type ApiTokenScopes string
@@ -5086,15 +5452,44 @@ type ApiTokenInput struct {
 	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
 	Name       string                `json:"name"`
 
-	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API. Least-privilege.
+	// Rate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+	Rate *ApiTokenInputRate `json:"rate,omitempty"`
+
+	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit
 	TtlDays *int `json:"ttl_days,omitempty"`
 }
 
+// ApiTokenInputRate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+type ApiTokenInputRate string
+
 // ApiTokenInputScopes defines model for ApiTokenInput.Scopes.
 type ApiTokenInputScopes string
+
+// ApiTokenRotate defines model for ApiTokenRotate.
+type ApiTokenRotate struct {
+	// TtlDays Nieuwe termijn in dagen; 0 = verloopt niet
+	TtlDays int `json:"ttl_days"`
+}
+
+// ApiTokenUpdate defines model for ApiTokenUpdate.
+type ApiTokenUpdate struct {
+	// ClusterIds Leeg = alle clusters
+	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
+	Name       *string               `json:"name,omitempty"`
+	Rate       *ApiTokenUpdateRate   `json:"rate,omitempty"`
+
+	// Scopes Leeg = alle lees-routes
+	Scopes *[]ApiTokenUpdateScopes `json:"scopes,omitempty"`
+}
+
+// ApiTokenUpdateRate defines model for ApiTokenUpdate.Rate.
+type ApiTokenUpdateRate string
+
+// ApiTokenUpdateScopes defines model for ApiTokenUpdate.Scopes.
+type ApiTokenUpdateScopes string
 
 // AppIssue defines model for AppIssue.
 type AppIssue struct {
@@ -5350,8 +5745,11 @@ type AttentionItem struct {
 
 	// Impact Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat
 	Impact *AttentionItemImpact `json:"impact,omitempty"`
-	Title  string               `json:"title"`
-	Tone   AttentionItemTone    `json:"tone"`
+
+	// Since Sinds wanneer de regel er onafgebroken staat (backlog 36)
+	Since *time.Time        `json:"since,omitempty"`
+	Title string            `json:"title"`
+	Tone  AttentionItemTone `json:"tone"`
 }
 
 // AttentionItemImpact Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat
@@ -5359,6 +5757,17 @@ type AttentionItemImpact string
 
 // AttentionItemTone defines model for AttentionItem.Tone.
 type AttentionItemTone string
+
+// AttentionSnooze defines model for AttentionSnooze.
+type AttentionSnooze struct {
+	Count     int       `json:"count"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by"`
+	ItemId    string    `json:"item_id"`
+	Reason    string    `json:"reason"`
+	Title     string    `json:"title"`
+	Until     time.Time `json:"until"`
+}
 
 // AuditArchive defines model for AuditArchive.
 type AuditArchive struct {
@@ -5455,6 +5864,44 @@ type AuditInfo struct {
 	} `json:"users"`
 }
 
+// AuditIntegrity defines model for AuditIntegrity.
+type AuditIntegrity struct {
+	Last nullable.Nullable[AuditIntegrityResult] `json:"last"`
+}
+
+// AuditIntegrityResult defines model for AuditIntegrityResult.
+type AuditIntegrityResult struct {
+	// ArchiveVerified Daarvan nagekeken tegen de inhoud van het archief
+	ArchiveVerified int64 `json:"archive_verified"`
+
+	// Archived Gezegelde regels die met het archief uit het logboek gingen
+	Archived  int64     `json:"archived"`
+	CheckedAt time.Time `json:"checked_at"`
+
+	// Head De kop van de keten (hex)
+	Head    string `json:"head"`
+	HeadSeq int64  `json:"head_seq"`
+
+	// More Meer problemen dan er in problems staan
+	More     int64 `json:"more"`
+	Problems []struct {
+		Action  *string                          `json:"action,omitempty"`
+		EventId int64                            `json:"event_id"`
+		Kind    AuditIntegrityResultProblemsKind `json:"kind"`
+
+		// Month Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief
+		Month *string `json:"month,omitempty"`
+		Seq   int64   `json:"seq"`
+	} `json:"problems"`
+	Sealed int64 `json:"sealed"`
+
+	// Unsealed Regels ouder dan vijf minuten zonder zegel
+	Unsealed int64 `json:"unsealed"`
+}
+
+// AuditIntegrityResultProblemsKind defines model for AuditIntegrityResult.Problems.Kind.
+type AuditIntegrityResultProblemsKind string
+
 // AuditPage defines model for AuditPage.
 type AuditPage struct {
 	Items []AuditEntry `json:"items"`
@@ -5468,6 +5915,17 @@ type AuditRef struct {
 	Deleted bool   `json:"deleted"`
 	Id      string `json:"id"`
 	Name    string `json:"name"`
+}
+
+// AutoBrake defines model for AutoBrake.
+type AutoBrake struct {
+	JobId      *openapi_types.UUID `json:"job_id,omitempty"`
+	Kind       string              `json:"kind"`
+	Label      string              `json:"label"`
+	Reason     string              `json:"reason"`
+	StoppedAt  time.Time           `json:"stopped_at"`
+	TargetId   openapi_types.UUID  `json:"target_id"`
+	TargetName string              `json:"target_name"`
 }
 
 // BackupClusterState defines model for BackupClusterState.
@@ -5543,6 +6001,30 @@ type BackupOverview struct {
 
 	// Sandboxes Sandboxes die nog kunnen bestaan, ook na een mislukte verwijdering
 	Sandboxes []BackupSandbox `json:"sandboxes"`
+}
+
+// BackupPlan defines model for BackupPlan.
+type BackupPlan struct {
+	Clusters []struct {
+		Environment string             `json:"environment"`
+		Id          openapi_types.UUID `json:"id"`
+		Members     []struct {
+			ConnectionId openapi_types.UUID `json:"connection_id"`
+			Hostname     string             `json:"hostname"`
+			PveNode      string             `json:"pve_node"`
+			Vmid         int                `json:"vmid"`
+		} `json:"members"`
+		Name string `json:"name"`
+	} `json:"clusters"`
+	Overlaps []struct {
+		ClusterId   openapi_types.UUID `json:"cluster_id"`
+		ClusterName string             `json:"cluster_name"`
+		Count       int                `json:"count"`
+		Environment string             `json:"environment"`
+		Last        time.Time          `json:"last"`
+		Nodes       []string           `json:"nodes"`
+	} `json:"overlaps"`
+	WindowMinutes int `json:"window_minutes"`
 }
 
 // BackupPolicy defines model for BackupPolicy.
@@ -5779,6 +6261,47 @@ type Blueprint struct {
 	Template    string      `json:"template"`
 	Title       string      `json:"title"`
 	Version     string      `json:"version"`
+}
+
+// Capacity defines model for Capacity.
+type Capacity struct {
+	Items []struct {
+		// Cores Alleen cpu: cores van de host
+		Cores *int `json:"cores,omitempty"`
+
+		// DaysLeft Over hoeveel dagen vol; null als hij niet groeit
+		DaysLeft nullable.Nullable[float32] `json:"days_left"`
+		Href     string                     `json:"href"`
+		Key      string                     `json:"key"`
+
+		// Kind Soort: schijf, geheugen, cpu, pbs …
+		Kind     string `json:"kind"`
+		Label    string `json:"label"`
+		Location string `json:"location"`
+
+		// PerWeekBytes Groei per week volgens de trend; null zonder genoeg metingen
+		PerWeekBytes nullable.Nullable[float32] `json:"per_week_bytes"`
+		Percent      float32                    `json:"percent"`
+		Points       []struct {
+			Day       time.Time `json:"day"`
+			SizeBytes int64     `json:"size_bytes"`
+			UsedBytes int64     `json:"used_bytes"`
+		} `json:"points"`
+		SizeBytes int64 `json:"size_bytes"`
+
+		// Soon Vol binnen de drempel
+		Soon      bool  `json:"soon"`
+		UsedBytes int64 `json:"used_bytes"`
+
+		// Vcpus Alleen cpu: vCPU's van de draaiende gasten
+		Vcpus *int `json:"vcpus,omitempty"`
+	} `json:"items"`
+
+	// Weeks Drempel: vol binnen zoveel weken
+	Weeks int `json:"weeks"`
+
+	// WindowDays Hoeveel dagen metingen de trend gebruikt
+	WindowDays int `json:"window_days"`
 }
 
 // CertificateItem defines model for CertificateItem.
@@ -7672,22 +8195,50 @@ type CrowdSecNotify struct {
 
 // CrowdSecNotifyChannel defines model for CrowdSecNotifyChannel.
 type CrowdSecNotifyChannel struct {
-	Id   string                    `json:"id"`
-	Kind CrowdSecNotifyChannelKind `json:"kind"`
-	Name string                    `json:"name"`
+	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+	Digests *CrowdSecNotifyChannelDigests `json:"digests,omitempty"`
+	Id      string                        `json:"id"`
+	Kind    CrowdSecNotifyChannelKind     `json:"kind"`
+
+	// Last Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+	Last *NotifyChannelLast `json:"last,omitempty"`
+
+	// MinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
+	Name     string                         `json:"name"`
+
+	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+	Reminders *CrowdSecNotifyChannelReminders `json:"reminders,omitempty"`
 
 	// Target Adres zonder geheim deel
 	Target string `json:"target"`
 }
 
+// CrowdSecNotifyChannelDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+type CrowdSecNotifyChannelDigests string
+
 // CrowdSecNotifyChannelKind defines model for CrowdSecNotifyChannel.Kind.
 type CrowdSecNotifyChannelKind string
 
+// CrowdSecNotifyChannelMinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+type CrowdSecNotifyChannelMinLevel string
+
+// CrowdSecNotifyChannelReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+type CrowdSecNotifyChannelReminders string
+
 // CrowdSecNotifyChannelInput defines model for CrowdSecNotifyChannelInput.
 type CrowdSecNotifyChannelInput struct {
-	Id   *string                        `json:"id,omitempty"`
-	Kind CrowdSecNotifyChannelInputKind `json:"kind"`
-	Name *string                        `json:"name,omitempty"`
+	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+	Digests *CrowdSecNotifyChannelInputDigests `json:"digests,omitempty"`
+	Id      *string                            `json:"id,omitempty"`
+	Kind    CrowdSecNotifyChannelInputKind     `json:"kind"`
+
+	// MinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
+	MinLevel *CrowdSecNotifyChannelInputMinLevel `json:"min_level,omitempty"`
+	Name     *string                             `json:"name,omitempty"`
+
+	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+	Reminders *CrowdSecNotifyChannelInputReminders `json:"reminders,omitempty"`
 
 	// Token ntfy/webhook: bearer-token; Telegram: bot-token
 	Token *string `json:"token,omitempty"`
@@ -7696,8 +8247,17 @@ type CrowdSecNotifyChannelInput struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// CrowdSecNotifyChannelInputDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+type CrowdSecNotifyChannelInputDigests string
+
 // CrowdSecNotifyChannelInputKind defines model for CrowdSecNotifyChannelInput.Kind.
 type CrowdSecNotifyChannelInputKind string
+
+// CrowdSecNotifyChannelInputMinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
+type CrowdSecNotifyChannelInputMinLevel string
+
+// CrowdSecNotifyChannelInputReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+type CrowdSecNotifyChannelInputReminders string
 
 // CrowdSecNotifyInput defines model for CrowdSecNotifyInput.
 type CrowdSecNotifyInput struct {
@@ -9432,6 +9992,40 @@ type DiskWatchSettings struct {
 	WarnPct int `json:"warn_pct"`
 }
 
+// DiskWear defines model for DiskWear.
+type DiskWear struct {
+	// EveryHours Om de hoeveel uur ClusterForge de schijven leest
+	EveryHours int `json:"every_hours"`
+	Items      []struct {
+		// DaysLeft Dagen tot 100% volgens de trend
+		DaysLeft *int    `json:"days_left,omitempty"`
+		Devpath  string  `json:"devpath"`
+		Health   *string `json:"health,omitempty"`
+		Healthy  bool    `json:"healthy"`
+		History  []struct {
+			// Day JJJJ-MM-DD
+			Day  string `json:"day"`
+			Used int    `json:"used"`
+		} `json:"history"`
+		Hostname string             `json:"hostname"`
+		Model    *string            `json:"model,omitempty"`
+		NodeId   openapi_types.UUID `json:"node_id"`
+
+		// PerMonth Procentpunten slijtage per maand
+		PerMonth *float32  `json:"per_month,omitempty"`
+		ReadAt   time.Time `json:"read_at"`
+		Serial   *string   `json:"serial,omitempty"`
+		Size     int64     `json:"size"`
+		Type     *string   `json:"type,omitempty"`
+
+		// Used Procent verbruikt (SSD)
+		Used *int `json:"used,omitempty"`
+	} `json:"items"`
+
+	// Warn Vanaf zoveel procent verbruikt een waarschuwing
+	Warn int `json:"warn"`
+}
+
 // Doc defines model for Doc.
 type Doc struct {
 	Cause string `json:"cause"`
@@ -10008,7 +10602,10 @@ type Facts struct {
 		Enabled string `json:"enabled"`
 		Name    string `json:"name"`
 	}] `json:"services"`
-	SwapBytes int64 `json:"swap_bytes"`
+
+	// Stuck Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+	Stuck     *StuckFacts `json:"stuck,omitempty"`
+	SwapBytes int64       `json:"swap_bytes"`
 	Upgrades  nullable.Nullable[struct {
 		Packages nullable.Nullable[[]string] `json:"packages"`
 		Security int                         `json:"security"`
@@ -10355,6 +10952,17 @@ type FirewallSettingsInputSshFrom string
 
 // FirewallSettingsInputUnknownPorts defines model for FirewallSettingsInput.UnknownPorts.
 type FirewallSettingsInputUnknownPorts string
+
+// GameMode defines model for GameMode.
+type GameMode struct {
+	Hostname  string             `json:"hostname"`
+	Id        openapi_types.UUID `json:"id"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	PveNode   string             `json:"pve_node"`
+	RemindAt  time.Time          `json:"remind_at"`
+	StartedAt time.Time          `json:"started_at"`
+	Vmids     []int              `json:"vmids"`
+}
 
 // GitApproveInput defines model for GitApproveInput.
 type GitApproveInput struct {
@@ -10812,12 +11420,24 @@ type HealRunInput struct {
 // Health defines model for Health.
 type Health struct {
 	Database HealthDatabase `json:"database"`
-	Status   HealthStatus   `json:"status"`
-	Version  string         `json:"version"`
+
+	// Metrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+	Metrics HealthMetrics `json:"metrics"`
+
+	// Nats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+	Nats    HealthNats   `json:"nats"`
+	Status  HealthStatus `json:"status"`
+	Version string       `json:"version"`
 }
 
 // HealthDatabase defines model for Health.Database.
 type HealthDatabase string
+
+// HealthMetrics VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+type HealthMetrics string
+
+// HealthNats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+type HealthNats string
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
@@ -12288,6 +12908,15 @@ type LogViewInput struct {
 	Sources   []LogSource                           `json:"sources"`
 }
 
+// LoginBlocks defines model for LoginBlocks.
+type LoginBlocks struct {
+	Blocks []struct {
+		ByIp  bool      `json:"by_ip"`
+		Key   string    `json:"key"`
+		Until time.Time `json:"until"`
+	} `json:"blocks"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Password string `json:"password"`
@@ -12295,6 +12924,12 @@ type LoginRequest struct {
 	// TotpCode Zescijferige code, alleen als TOTP aan staat
 	TotpCode *string `json:"totp_code,omitempty"`
 	Username string  `json:"username"`
+}
+
+// LogoutResult defines model for LogoutResult.
+type LogoutResult struct {
+	// EndSessionUrl Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen
+	EndSessionUrl *string `json:"end_session_url,omitempty"`
 }
 
 // ManagedCronJob defines model for ManagedCronJob.
@@ -12909,6 +13544,17 @@ type NodeRuntime struct {
 	Heartbeat   nullable.Nullable[HeartbeatStatus] `json:"heartbeat"`
 }
 
+// NotifyChannelLast Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
+type NotifyChannelLast struct {
+	At    time.Time `json:"at"`
+	Error *string   `json:"error,omitempty"`
+
+	// Fails Backlog 101: zoveel afleveringen na elkaar mislukten
+	Fails *int  `json:"fails,omitempty"`
+	Ok    bool  `json:"ok"`
+	Test  *bool `json:"test,omitempty"`
+}
+
 // NotifyInput defines model for NotifyInput.
 type NotifyInput struct {
 	Channels []CrowdSecNotifyChannelInput `json:"channels"`
@@ -12922,6 +13568,9 @@ type NotifyInput struct {
 type NotifyRules struct {
 	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
 	Certificates bool `json:"certificates"`
+
+	// Daily Elke ochtend om 8 uur een dagoverzicht: wat plat ligt, uitval en mislukte taken van de voorbije 24 uur, de eerste regels van Wat moet ik doen. Standaard uit.
+	Daily *bool `json:"daily,omitempty"`
 
 	// Failures Mislukte taken en acties
 	Failures bool `json:"failures"`
@@ -12939,11 +13588,23 @@ type NotifyRules struct {
 	// QuietTo Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is.
 	QuietTo int `json:"quiet_to"`
 
+	// RemindRed Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit.
+	RemindRed *int `json:"remind_red,omitempty"`
+
+	// RemindRepeat Backlog 86: de herinnering elke 24 uur opnieuw zolang de regel rood blijft
+	RemindRepeat *bool `json:"remind_repeat,omitempty"`
+
 	// Resolved Ook melden als een incident opgelost is
 	Resolved bool `json:"resolved"`
 
 	// ServiceDown Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan.
 	ServiceDown *bool `json:"service_down,omitempty"`
+
+	// Weekly Elke maandag om 8 uur het weekrapport van de week ervoor in het kort, met de link naar het afdrukbare rapport. Standaard uit.
+	Weekly *bool `json:"weekly,omitempty"`
+
+	// ZabbixFrom Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab.
+	ZabbixFrom *int `json:"zabbix_from,omitempty"`
 }
 
 // NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft
@@ -12996,6 +13657,9 @@ type OidcSettings struct {
 	// LinkByUsername Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld
 	LinkByUsername bool `json:"link_by_username"`
 
+	// LogoutAtProvider Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)
+	LogoutAtProvider bool `json:"logout_at_provider"`
+
 	// RedirectUrl Leeg = afgeleid van het adres waarmee je ClusterForge opent
 	RedirectUrl string `json:"redirect_url"`
 
@@ -13023,6 +13687,9 @@ type OidcSettingsInput struct {
 	Issuer         string  `json:"issuer"`
 	LinkByUsername bool    `json:"link_by_username"`
 
+	// LogoutAtProvider Leeg = ongewijzigd laten
+	LogoutAtProvider *bool `json:"logout_at_provider,omitempty"`
+
 	// Password Ter bevestiging (zonder tweestapsverificatie)
 	Password    *string `json:"password,omitempty"`
 	RedirectUrl string  `json:"redirect_url"`
@@ -13039,6 +13706,54 @@ type OidcTestResult struct {
 	Issuer                *string `json:"issuer,omitempty"`
 	Message               string  `json:"message"`
 	Ok                    bool    `json:"ok"`
+}
+
+// PbsOrphan defines model for PbsOrphan.
+type PbsOrphan struct {
+	BackupId   string    `json:"backup_id"`
+	BackupType string    `json:"backup_type"`
+	Comment    *string   `json:"comment,omitempty"`
+	Count      int       `json:"count"`
+	KeepDays   int       `json:"keep_days"`
+	Last       time.Time `json:"last"`
+	Ns         string    `json:"ns"`
+
+	// Protected Aantal beschermde snapshots in de groep
+	Protected int                `json:"protected"`
+	Server    string             `json:"server"`
+	ServerId  openapi_types.UUID `json:"server_id"`
+	SizeBytes int64              `json:"size_bytes"`
+	Store     string             `json:"store"`
+}
+
+// PbsOrphanRef defines model for PbsOrphanRef.
+type PbsOrphanRef struct {
+	BackupId string `json:"backup_id"`
+
+	// BackupType vm
+	BackupType string             `json:"backup_type"`
+	Ns         string             `json:"ns"`
+	ServerId   openapi_types.UUID `json:"server_id"`
+	Store      string             `json:"store"`
+}
+
+// PbsOrphans defines model for PbsOrphans.
+type PbsOrphans struct {
+	At          time.Time   `json:"at"`
+	Connections int         `json:"connections"`
+	Errors      []string    `json:"errors"`
+	Items       []PbsOrphan `json:"items"`
+	Skipped     []struct {
+		BackupId   string `json:"backup_id"`
+		BackupType string `json:"backup_type"`
+		Ns         string `json:"ns"`
+		Server     string `json:"server"`
+		Store      string `json:"store"`
+		Why        string `json:"why"`
+	} `json:"skipped"`
+
+	// Tags Tags die een groep buiten het voorstel houden
+	Tags []string `json:"tags"`
 }
 
 // Preferences defines model for Preferences.
@@ -14172,6 +14887,39 @@ type SelfLocationInput struct {
 	Vmid         int                `json:"vmid"`
 }
 
+// SelfRoutes defines model for SelfRoutes.
+type SelfRoutes struct {
+	// Failing Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst
+	Failing *[]struct {
+		Errors int `json:"errors"`
+
+		// Route Methode en patroon, zoals GET /api/v1/clusters
+		Route string `json:"route"`
+		Total int    `json:"total"`
+	} `json:"failing,omitempty"`
+
+	// MetricsRead Backlog 122: wanneer /metrics het laatst gelezen werd en met welk token; ontbreekt als dat sinds de start van deze server niet gebeurde
+	MetricsRead *struct {
+		At    time.Time `json:"at"`
+		Token string    `json:"token"`
+	} `json:"metrics_read,omitempty"`
+	Routes []struct {
+		AvgMs float32 `json:"avg_ms"`
+		Count int     `json:"count"`
+
+		// Errors Antwoorden met 5xx
+		Errors int    `json:"errors"`
+		Method string `json:"method"`
+
+		// P95Ms Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s
+		P95Ms float32 `json:"p95_ms"`
+
+		// Route Het patroon, zoals /api/v1/clusters/{id}
+		Route string `json:"route"`
+	} `json:"routes"`
+	Since time.Time `json:"since"`
+}
+
 // ServerInfo defines model for ServerInfo.
 type ServerInfo struct {
 	// GrafanaClusterUrl Link naar Grafana voor een cluster, met {cluster}, {cluster_id} en {env}; leeg als niet ingesteld
@@ -14205,12 +14953,30 @@ type ServiceDownItem struct {
 	Key    string              `json:"key"`
 	Kind   ServiceDownItemKind `json:"kind"`
 	Lab    bool                `json:"lab"`
-	Since  *time.Time          `json:"since,omitempty"`
-	Title  string              `json:"title"`
+
+	// Mount Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+	Mount *ServiceDownMount `json:"mount,omitempty"`
+	Since *time.Time        `json:"since,omitempty"`
+	Title string            `json:"title"`
 }
 
 // ServiceDownItemKind defines model for ServiceDownItem.Kind.
 type ServiceDownItemKind string
+
+// ServiceDownMount Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10)
+type ServiceDownMount struct {
+	// Container De Docker-container die de mount bedient; leeg als onbekend
+	Container string             `json:"container"`
+	Hostname  string             `json:"hostname"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	Path      string             `json:"path"`
+
+	// Unit De systemd-unit die de mount bedient; leeg als onbekend
+	Unit string `json:"unit"`
+
+	// Waiting Processen die op de mount wachten
+	Waiting []string `json:"waiting"`
+}
 
 // ServiceImpact Wat een afhankelijkheid doet; none zonder uitval
 type ServiceImpact string
@@ -14738,6 +15504,60 @@ type StackUpdateInputPlacement string
 // unknown betekent: geen agent of nog geen gegevens.
 type Status string
 
+// StuckFacts Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol.
+type StuckFacts struct {
+	At     time.Time `json:"at"`
+	More   *int      `json:"more,omitempty"`
+	Mounts *[]struct {
+		Container *string   `json:"container,omitempty"`
+		Fstype    string    `json:"fstype"`
+		Path      string    `json:"path"`
+		Since     time.Time `json:"since"`
+		Unit      *string   `json:"unit,omitempty"`
+	} `json:"mounts,omitempty"`
+	Processes *[]struct {
+		Comm      string    `json:"comm"`
+		Container *string   `json:"container,omitempty"`
+		Pid       int       `json:"pid"`
+		Since     time.Time `json:"since"`
+		Unit      *string   `json:"unit,omitempty"`
+		Wchan     *string   `json:"wchan,omitempty"`
+	} `json:"processes,omitempty"`
+}
+
+// SyslogSettings defines model for SyslogSettings.
+type SyslogSettings struct {
+	// Address host:poort; zonder poort 514, met TLS 6514
+	Address *string `json:"address,omitempty"`
+
+	// CaPem Eigen CA voor TLS (PEM)
+	CaPem    *string `json:"ca_pem,omitempty"`
+	Enabled  *bool   `json:"enabled,omitempty"`
+	Facility *int    `json:"facility,omitempty"`
+	Tls      *bool   `json:"tls,omitempty"`
+}
+
+// SyslogState defines model for SyslogState.
+type SyslogState struct {
+	// Address host:poort; zonder poort 514, met TLS 6514
+	Address *string `json:"address,omitempty"`
+
+	// Behind Regels die nog niet verstuurd zijn
+	Behind *int64 `json:"behind,omitempty"`
+
+	// CaPem Eigen CA voor TLS (PEM)
+	CaPem        *string                      `json:"ca_pem,omitempty"`
+	Cursor       *int64                       `json:"cursor,omitempty"`
+	Enabled      *bool                        `json:"enabled,omitempty"`
+	Facility     *int                         `json:"facility,omitempty"`
+	FailingSince nullable.Nullable[time.Time] `json:"failing_since,omitempty"`
+	LastError    *string                      `json:"last_error,omitempty"`
+	LastErrorAt  nullable.Nullable[time.Time] `json:"last_error_at,omitempty"`
+	LastSentAt   nullable.Nullable[time.Time] `json:"last_sent_at,omitempty"`
+	SentTotal    *int64                       `json:"sent_total,omitempty"`
+	Tls          *bool                        `json:"tls,omitempty"`
+}
+
 // Template defines model for Template.
 type Template struct {
 	ClusterType ClusterType `json:"cluster_type"`
@@ -15040,6 +15860,9 @@ type UpdateInput struct {
 	// Reboot Herstarten als de node daar na de update om vraagt
 	Reboot *bool `json:"reboot,omitempty"`
 
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit)
+	Snapshot *bool `json:"snapshot,omitempty"`
+
 	// StartFrom Fase 47: een clusterupdate hervatten vanaf deze node; de nodes ervoor zijn al bijgewerkt. Alleen met cluster_id
 	StartFrom *openapi_types.UUID `json:"start_from,omitempty"`
 }
@@ -15148,6 +15971,9 @@ type UpdatePolicy struct {
 	Enabled       bool `json:"enabled"`
 	Reboot        bool `json:"reboot"`
 
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt
+	Snapshot *bool `json:"snapshot,omitempty"`
+
 	// Window Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00"
 	Window string `json:"window"`
 }
@@ -15164,6 +15990,9 @@ type UpdatePolicyInput struct {
 	DockerPrune bool    `json:"docker_prune"`
 	Enabled     bool    `json:"enabled"`
 	Reboot      bool    `json:"reboot"`
+
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt
+	Snapshot *bool `json:"snapshot,omitempty"`
 
 	// Window Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00"
 	Window string `json:"window"`
@@ -15190,6 +16019,27 @@ type UpdateResumeInput struct {
 	Confirm      *string             `json:"confirm,omitempty"`
 	FromNodeId   *openapi_types.UUID `json:"from_node_id,omitempty"`
 	SkipProjects *[]string           `json:"skip_projects,omitempty"`
+}
+
+// UpdateSnapshot defines model for UpdateSnapshot.
+type UpdateSnapshot struct {
+	Cluster string `json:"cluster"`
+
+	// Host De Proxmox-host
+	Host     string                                `json:"host"`
+	Hostname string                                `json:"hostname"`
+	Id       openapi_types.UUID                    `json:"id"`
+	JobId    nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+
+	// Name Naam van de snapshot
+	Name         string                       `json:"name"`
+	NodeId       openapi_types.UUID           `json:"node_id"`
+	RolledBackAt nullable.Nullable[time.Time] `json:"rolled_back_at"`
+	TakenAt      time.Time                    `json:"taken_at"`
+
+	// Type qemu of lxc
+	Type string `json:"type"`
+	Vmid int    `json:"vmid"`
 }
 
 // User defines model for User.
@@ -15228,7 +16078,10 @@ type UserSession struct {
 	Id         string    `json:"id"`
 	Ip         string    `json:"ip"`
 	LastSeenAt time.Time `json:"last_seen_at"`
-	UserAgent  string    `json:"user_agent"`
+
+	// NewIp Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld)
+	NewIp     *bool  `json:"new_ip,omitempty"`
+	UserAgent string `json:"user_agent"`
 }
 
 // Vip defines model for Vip.
@@ -15476,13 +16329,28 @@ type ZabbixEvents struct {
 	Heatmap [][]int `json:"heatmap"`
 
 	// Mttr Gemiddelde hersteltijd in seconden
-	Mttr        nullable.Nullable[float32] `json:"mttr"`
-	Resolved    int                        `json:"resolved"`
-	TopHosts    []ZabbixTopCount           `json:"top_hosts"`
-	TopTriggers []ZabbixTopCount           `json:"top_triggers"`
-	Total       int                        `json:"total"`
-	Truncated   bool                       `json:"truncated"`
-	Window      string                     `json:"window"`
+	Mttr nullable.Nullable[float32] `json:"mttr"`
+
+	// RecentResolved Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300)
+	RecentResolved []struct {
+		Eventid string `json:"eventid"`
+		Hosts   []struct {
+			Hostid string                            `json:"hostid"`
+			Name   string                            `json:"name"`
+			Node   nullable.Nullable[ZabbixNodeLink] `json:"node"`
+		} `json:"hosts"`
+		Name       string    `json:"name"`
+		ResolvedAt time.Time `json:"resolved_at"`
+		Seconds    int64     `json:"seconds"`
+		Severity   int       `json:"severity"`
+		Started    time.Time `json:"started"`
+	} `json:"recent_resolved"`
+	Resolved    int              `json:"resolved"`
+	TopHosts    []ZabbixTopCount `json:"top_hosts"`
+	TopTriggers []ZabbixTopCount `json:"top_triggers"`
+	Total       int              `json:"total"`
+	Truncated   bool             `json:"truncated"`
+	Window      string           `json:"window"`
 }
 
 // ZabbixHANode defines model for ZabbixHANode.
@@ -15928,6 +16796,13 @@ type TimelineLimit = int
 // TimelineTo defines model for TimelineTo.
 type TimelineTo = time.Time
 
+// JobsStarted defines model for JobsStarted.
+type JobsStarted struct {
+	// Failed Wat niet kon starten, met de reden
+	Failed *[]string            `json:"failed,omitempty"`
+	JobIds []openapi_types.UUID `json:"job_ids"`
+}
+
 // SetAgentEndpointsJSONBody defines parameters for SetAgentEndpoints.
 type SetAgentEndpointsJSONBody struct {
 	// NatsUrl host:poort, bijvoorbeeld 192.168.113.153:4222; leeg is de standaard
@@ -15969,6 +16844,16 @@ type ListAssistantConversationsParams struct {
 	All *bool `form:"all,omitempty" json:"all,omitempty"`
 }
 
+// SnoozeAttentionJSONBody defines parameters for SnoozeAttention.
+type SnoozeAttentionJSONBody struct {
+	Days   SnoozeAttentionJSONBodyDays `json:"days"`
+	Id     string                      `json:"id"`
+	Reason string                      `json:"reason"`
+}
+
+// SnoozeAttentionJSONBodyDays defines parameters for SnoozeAttention.
+type SnoozeAttentionJSONBodyDays int
+
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
 	// Before Alleen regels met een kleiner id (de volgende pagina)
@@ -16004,6 +16889,8 @@ type ListAuditParamsActorType string
 
 // ExportAuditParams defines parameters for ExportAudit.
 type ExportAuditParams struct {
+	Format *ExportAuditParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
 	// From Vanaf dit tijdstip
 	From *AuditFrom `form:"from,omitempty" json:"from,omitempty"`
 
@@ -16028,8 +16915,19 @@ type ExportAuditParams struct {
 	Q *AuditQuery `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ExportAuditParamsFormat defines parameters for ExportAudit.
+type ExportAuditParamsFormat string
+
 // ExportAuditParamsActorType defines parameters for ExportAudit.
 type ExportAuditParamsActorType string
+
+// UnblockLoginJSONBody defines parameters for UnblockLogin.
+type UnblockLoginJSONBody struct {
+	ByIp *bool `json:"by_ip,omitempty"`
+
+	// Key Gebruikersnaam of adres
+	Key string `json:"key"`
+}
 
 // OidcCallbackParams defines parameters for OidcCallback.
 type OidcCallbackParams struct {
@@ -16049,6 +16947,18 @@ type StartOidcLoginParams struct {
 
 // StartOidcLoginParamsMode defines parameters for StartOidcLogin.
 type StartOidcLoginParamsMode string
+
+// ResumeAutoBrakeJSONBody defines parameters for ResumeAutoBrake.
+type ResumeAutoBrakeJSONBody struct {
+	Kind     string             `json:"kind"`
+	TargetId openapi_types.UUID `json:"target_id"`
+}
+
+// SetCapacitySettingsJSONBody defines parameters for SetCapacitySettings.
+type SetCapacitySettingsJSONBody struct {
+	// Weeks Aantal weken
+	Weeks int `json:"weeks"`
+}
 
 // SetClusterAgentUpgradeAutoJSONBody defines parameters for SetClusterAgentUpgradeAuto.
 type SetClusterAgentUpgradeAutoJSONBody struct {
@@ -16292,6 +17202,25 @@ type ListFirewallTrafficParams struct {
 	Port      *int                `form:"port,omitempty" json:"port,omitempty"`
 	Hours     *int                `form:"hours,omitempty" json:"hours,omitempty"`
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// EndGameModeJSONBody defines parameters for EndGameMode.
+type EndGameModeJSONBody struct {
+	NodeId openapi_types.UUID `json:"node_id"`
+
+	// Start De gasten weer starten
+	Start *bool `json:"start,omitempty"`
+}
+
+// StartGameModeJSONBody defines parameters for StartGameMode.
+type StartGameModeJSONBody struct {
+	// AcceptDegraded Ook als een cluster daardoor verminderd raakt
+	AcceptDegraded *bool `json:"accept_degraded,omitempty"`
+
+	// Hours Na zoveel uur een herinnering
+	Hours  int                `json:"hours"`
+	NodeId openapi_types.UUID `json:"node_id"`
+	Vmids  []int              `json:"vmids"`
 }
 
 // ListGitChangesParams defines parameters for ListGitChanges.
@@ -16544,6 +17473,26 @@ type GetNodeTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SendNotifyNowJSONBody defines parameters for SendNotifyNow.
+type SendNotifyNowJSONBody struct {
+	Kind SendNotifyNowJSONBodyKind `json:"kind"`
+}
+
+// SendNotifyNowJSONBodyKind defines parameters for SendNotifyNow.
+type SendNotifyNowJSONBodyKind string
+
+// TestNotifyParams defines parameters for TestNotify.
+type TestNotifyParams struct {
+	// Channel Id van één kanaal (backlog 78)
+	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
+}
+
+// GetOpenApiSpecParams defines parameters for GetOpenApiSpec.
+type GetOpenApiSpecParams struct {
+	// Download Gezet: als bijlage clusterforge-openapi.yaml
+	Download *string `form:"download,omitempty" json:"download,omitempty"`
+}
+
 // GetOpnsenseApiParams defines parameters for GetOpnsenseApi.
 type GetOpnsenseApiParams struct {
 	Path string `form:"path" json:"path"`
@@ -16576,6 +17525,11 @@ type GetOpnsenseFlowsParamsWindow string
 
 // GetOpnsenseFlowsParamsAction defines parameters for GetOpnsenseFlows.
 type GetOpnsenseFlowsParamsAction string
+
+// DeletePbsOrphansJSONBody defines parameters for DeletePbsOrphans.
+type DeletePbsOrphansJSONBody struct {
+	Items []PbsOrphanRef `json:"items"`
+}
 
 // GetPbsCoverageParams defines parameters for GetPbsCoverage.
 type GetPbsCoverageParams struct {
@@ -16653,6 +17607,21 @@ type ListSecurityFindingsParams struct {
 // ListSecurityFindingsParamsStatus defines parameters for ListSecurityFindings.
 type ListSecurityFindingsParamsStatus string
 
+// UpdateSecurityImportTokenJSONBody defines parameters for UpdateSecurityImportToken.
+type UpdateSecurityImportTokenJSONBody struct {
+	Name *string                                `json:"name,omitempty"`
+	Rate *UpdateSecurityImportTokenJSONBodyRate `json:"rate,omitempty"`
+}
+
+// UpdateSecurityImportTokenJSONBodyRate defines parameters for UpdateSecurityImportToken.
+type UpdateSecurityImportTokenJSONBodyRate string
+
+// RotateSecurityImportTokenJSONBody defines parameters for RotateSecurityImportToken.
+type RotateSecurityImportTokenJSONBody struct {
+	// Days Nieuwe geldigheid vanaf nu; 0 = verloopt niet
+	Days *int `json:"days,omitempty"`
+}
+
 // TestOidcSettingsJSONBody defines parameters for TestOidcSettings.
 type TestOidcSettingsJSONBody struct {
 	Issuer string `json:"issuer"`
@@ -16678,6 +17647,11 @@ type ListTestRunsParams struct {
 	NodeId    *openapi_types.UUID `form:"node_id,omitempty" json:"node_id,omitempty"`
 	Result    *TestRunResult      `form:"result,omitempty" json:"result,omitempty"`
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// DeleteUpdateSnapshotsJSONBody defines parameters for DeleteUpdateSnapshots.
+type DeleteUpdateSnapshotsJSONBody struct {
+	Ids []openapi_types.UUID `json:"ids"`
 }
 
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
@@ -16737,6 +17711,12 @@ type EnrollAgentJSONRequestBody = EnrollRequest
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody = ApiTokenInput
 
+// UpdateApiTokenJSONRequestBody defines body for UpdateApiToken for application/json ContentType.
+type UpdateApiTokenJSONRequestBody = ApiTokenUpdate
+
+// RotateApiTokenJSONRequestBody defines body for RotateApiToken for application/json ContentType.
+type RotateApiTokenJSONRequestBody = ApiTokenRotate
+
 // CreateAssistantConversationJSONRequestBody defines body for CreateAssistantConversation for application/json ContentType.
 type CreateAssistantConversationJSONRequestBody = AssistantConversationInput
 
@@ -16752,11 +17732,17 @@ type SaveAssistantSettingsJSONRequestBody = AssistantSettingsInput
 // TestAssistantKeyJSONRequestBody defines body for TestAssistantKey for application/json ContentType.
 type TestAssistantKeyJSONRequestBody = AssistantKeyTest
 
+// SnoozeAttentionJSONRequestBody defines body for SnoozeAttention for application/json ContentType.
+type SnoozeAttentionJSONRequestBody SnoozeAttentionJSONBody
+
 // UpdateAuditArchiveJSONRequestBody defines body for UpdateAuditArchive for application/json ContentType.
 type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
+type UnblockLoginJSONRequestBody UnblockLoginJSONBody
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
@@ -16776,8 +17762,14 @@ type DisableTotpJSONRequestBody = TotpDisableRequest
 // EnableTotpJSONRequestBody defines body for EnableTotp for application/json ContentType.
 type EnableTotpJSONRequestBody = TotpCodeRequest
 
+// ResumeAutoBrakeJSONRequestBody defines body for ResumeAutoBrake for application/json ContentType.
+type ResumeAutoBrakeJSONRequestBody ResumeAutoBrakeJSONBody
+
 // ComposeBlueprintJSONRequestBody defines body for ComposeBlueprint for application/json ContentType.
 type ComposeBlueprintJSONRequestBody = Composition
+
+// SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
+type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
 
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterInput
@@ -17028,6 +18020,12 @@ type AddFirewallRuleJSONRequestBody = FirewallRuleInput
 // UpdateFirewallSettingsJSONRequestBody defines body for UpdateFirewallSettings for application/json ContentType.
 type UpdateFirewallSettingsJSONRequestBody = FirewallSettingsInput
 
+// EndGameModeJSONRequestBody defines body for EndGameMode for application/json ContentType.
+type EndGameModeJSONRequestBody EndGameModeJSONBody
+
+// StartGameModeJSONRequestBody defines body for StartGameMode for application/json ContentType.
+type StartGameModeJSONRequestBody StartGameModeJSONBody
+
 // ApproveGitChangeJSONRequestBody defines body for ApproveGitChange for application/json ContentType.
 type ApproveGitChangeJSONRequestBody = GitApproveInput
 
@@ -17103,6 +18101,9 @@ type CleanupNodeDiskJSONRequestBody CleanupNodeDiskJSONBody
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
 
+// SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
+type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
 // DownloadOpnsenseBackupJSONRequestBody defines body for DownloadOpnsenseBackup for application/json ContentType.
 type DownloadOpnsenseBackupJSONRequestBody = PveObject
 
@@ -17132,6 +18133,9 @@ type SetOpnsenseKeyJSONRequestBody = PveObject
 
 // PlanOpnsenseChangeJSONRequestBody defines body for PlanOpnsenseChange for application/json ContentType.
 type PlanOpnsenseChangeJSONRequestBody = PveObject
+
+// DeletePbsOrphansJSONRequestBody defines body for DeletePbsOrphans for application/json ContentType.
+type DeletePbsOrphansJSONRequestBody DeletePbsOrphansJSONBody
 
 // CallPbsApiJSONRequestBody defines body for CallPbsApi for application/json ContentType.
 type CallPbsApiJSONRequestBody = PveCallInput
@@ -17235,6 +18239,12 @@ type ApplySecurityFixesJSONRequestBody = SecurityFixInput
 // CreateSecurityImportTokenJSONRequestBody defines body for CreateSecurityImportToken for application/json ContentType.
 type CreateSecurityImportTokenJSONRequestBody = SecurityObject
 
+// UpdateSecurityImportTokenJSONRequestBody defines body for UpdateSecurityImportToken for application/json ContentType.
+type UpdateSecurityImportTokenJSONRequestBody UpdateSecurityImportTokenJSONBody
+
+// RotateSecurityImportTokenJSONRequestBody defines body for RotateSecurityImportToken for application/json ContentType.
+type RotateSecurityImportTokenJSONRequestBody RotateSecurityImportTokenJSONBody
+
 // SetOidcSettingsJSONRequestBody defines body for SetOidcSettings for application/json ContentType.
 type SetOidcSettingsJSONRequestBody = OidcSettingsInput
 
@@ -17274,8 +18284,17 @@ type CreateServiceJSONRequestBody = ServiceInput
 // UpdateServiceJSONRequestBody defines body for UpdateService for application/json ContentType.
 type UpdateServiceJSONRequestBody = ServicePatch
 
+// PutSyslogJSONRequestBody defines body for PutSyslog for application/json ContentType.
+type PutSyslogJSONRequestBody = SyslogSettings
+
+// TestSyslogJSONRequestBody defines body for TestSyslog for application/json ContentType.
+type TestSyslogJSONRequestBody = SyslogSettings
+
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
+
+// DeleteUpdateSnapshotsJSONRequestBody defines body for DeleteUpdateSnapshots for application/json ContentType.
+type DeleteUpdateSnapshotsJSONRequestBody DeleteUpdateSnapshotsJSONBody
 
 // StartUpdatesJSONRequestBody defines body for StartUpdates for application/json ContentType.
 type StartUpdatesJSONRequestBody = UpdateInput
@@ -17375,6 +18394,15 @@ type ServerInterface interface {
 	// DeleteApiToken API-token intrekken (admin)
 	// (DELETE /api-tokens/{tokenId})
 	DeleteApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+	// (PATCH /api-tokens/{tokenId})
+	UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// ClearApiTokenKnownIps De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+	// (DELETE /api-tokens/{tokenId}/known-ips)
+	ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+	// (POST /api-tokens/{tokenId}/rotate)
+	RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// ListAssistantConversations Je gesprekken, nieuwste eerst
 	// (GET /assistant/conversations)
 	ListAssistantConversations(w http.ResponseWriter, r *http.Request, params ListAssistantConversationsParams)
@@ -17408,6 +18436,15 @@ type ServerInterface interface {
 	// GetAttention Wat nu aandacht vraagt (offline agents, clusters in storing, open incidenten, …), met tellers voor het menu
 	// (GET /attention)
 	GetAttention(w http.ResponseWriter, r *http.Request)
+	// ListAttentionSnoozes Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+	// (GET /attention/snoozes)
+	ListAttentionSnoozes(w http.ResponseWriter, r *http.Request)
+	// SnoozeAttention Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+	// (POST /attention/snoozes)
+	SnoozeAttention(w http.ResponseWriter, r *http.Request)
+	// UnsnoozeAttention Een weggezette regel terugzetten (admin)
+	// (DELETE /attention/snoozes/{itemId})
+	UnsnoozeAttention(w http.ResponseWriter, r *http.Request, itemId string)
 	// ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
@@ -17420,15 +18457,33 @@ type ServerInterface interface {
 	// DownloadAuditArchive Eén gearchiveerde maand als gzip met één event per regel (alleen admin)
 	// (GET /audit/archive/{month})
 	DownloadAuditArchive(w http.ResponseWriter, r *http.Request, month string)
-	// ExportAudit Het logboek als NDJSON, met dezelfde filters (alleen admin)
+	// ExportAudit Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
 	// (GET /audit/export)
 	ExportAudit(w http.ResponseWriter, r *http.Request, params ExportAuditParams)
 	// GetAuditInfo Soorten, gebruikers en verwijderde onderwerpen voor de filters van het logboek (alleen admin)
 	// (GET /audit/info)
 	GetAuditInfo(w http.ResponseWriter, r *http.Request)
+	// GetAuditIntegrity De laatste controle van de hashketen over het logboek (admin, backlog 75)
+	// (GET /audit/integrity)
+	GetAuditIntegrity(w http.ResponseWriter, r *http.Request)
+	// CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+	// (POST /audit/integrity)
+	CheckAuditIntegrity(w http.ResponseWriter, r *http.Request)
+	// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+	// (GET /audit/integrity/seals)
+	GetAuditSeals(w http.ResponseWriter, r *http.Request)
+	// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+	// (DELETE /auth/known-ips)
+	ClearMyKnownIps(w http.ResponseWriter, r *http.Request)
 	// Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
+	// ListLoginBlocks Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+	// (GET /auth/login-blocks)
+	ListLoginBlocks(w http.ResponseWriter, r *http.Request)
+	// UnblockLogin Een login-blokkade opheffen (admin)
+	// (POST /auth/login-blocks/unblock)
+	UnblockLogin(w http.ResponseWriter, r *http.Request)
 	// Logout Uitloggen
 	// (POST /auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
@@ -17474,6 +18529,15 @@ type ServerInterface interface {
 	// BeginTotpSetup Nieuw TOTP-geheim aanmaken (nog niet actief)
 	// (POST /auth/totp/setup)
 	BeginTotpSetup(w http.ResponseWriter, r *http.Request)
+	// ListAutoBrakes Automatische acties die stilstaan na herhaalde pogingen
+	// (GET /auto-brakes)
+	ListAutoBrakes(w http.ResponseWriter, r *http.Request)
+	// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
+	// (POST /auto-brakes/resume)
+	ResumeAutoBrake(w http.ResponseWriter, r *http.Request)
+	// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+	// (GET /backup-plan)
+	GetBackupPlan(w http.ResponseWriter, r *http.Request)
 	// CleanupBackupSandbox Een sandbox nu opruimen (admin)
 	// (POST /backup-sandboxes/{sandboxId}/cleanup)
 	CleanupBackupSandbox(w http.ResponseWriter, r *http.Request, sandboxId openapi_types.UUID)
@@ -17489,6 +18553,12 @@ type ServerInterface interface {
 	// ComposeBlueprint Een cluster samenstellen uit recepten
 	// (POST /blueprints)
 	ComposeBlueprint(w http.ResponseWriter, r *http.Request)
+	// GetCapacity Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+	// (GET /capacity)
+	GetCapacity(w http.ResponseWriter, r *http.Request)
+	// SetCapacitySettings De drempel "vol binnen X weken" instellen (admin)
+	// (PUT /capacity/settings)
+	SetCapacitySettings(w http.ResponseWriter, r *http.Request)
 	// GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
 	// (GET /certificates)
 	GetCertificates(w http.ResponseWriter, r *http.Request)
@@ -17891,6 +18961,9 @@ type ServerInterface interface {
 	// RunDisasterScenario Rampoefening starten (admin)
 	// (POST /disaster-scenarios/{scenarioId}/run)
 	RunDisasterScenario(w http.ResponseWriter, r *http.Request, scenarioId openapi_types.UUID)
+	// ListDiskWear Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+	// (GET /disk-wear)
+	ListDiskWear(w http.ResponseWriter, r *http.Request)
 	// GetDiskWatchSettings De drempels van de schijfbewaking (fase 41)
 	// (GET /disk/settings)
 	GetDiskWatchSettings(w http.ResponseWriter, r *http.Request)
@@ -18017,6 +19090,15 @@ type ServerInterface interface {
 	// ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 	// (GET /firewall/traffic)
 	ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams)
+	// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+	// (POST /game-mode/end)
+	EndGameMode(w http.ResponseWriter, r *http.Request)
+	// StartGameMode Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+	// (POST /game-mode/start)
+	StartGameMode(w http.ResponseWriter, r *http.Request)
+	// ListGameModes Hosts waarop de spelmodus nu aan staat
+	// (GET /game-modes)
+	ListGameModes(w http.ResponseWriter, r *http.Request)
 	// ListGitChanges Wijzigingen uit Git, eerst wat wacht of loopt
 	// (GET /gitops/changes)
 	ListGitChanges(w http.ResponseWriter, r *http.Request, params ListGitChangesParams)
@@ -18284,9 +19366,15 @@ type ServerInterface interface {
 	// UpdateNotify Meldingen en kanalen bewaren (admin)
 	// (PUT /notify)
 	UpdateNotify(w http.ResponseWriter, r *http.Request)
-	// TestNotify Testmelding naar alle kanalen (admin)
+	// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+	// (POST /notify/send-now)
+	SendNotifyNow(w http.ResponseWriter, r *http.Request)
+	// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 	// (POST /notify/test)
-	TestNotify(w http.ResponseWriter, r *http.Request)
+	TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams)
+	// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
+	// (GET /openapi.yaml)
+	GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams)
 	// DownloadOpnsenseBackup Een back-up downloaden (admin, altijd met code of wachtwoord); de volledige config.xml met geheimen
 	// (POST /opnsense/backups/{backupId}/download)
 	DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, backupId openapi_types.UUID)
@@ -18356,6 +19444,12 @@ type ServerInterface interface {
 	// GetOpnsenseSystem Interfaces en systeeminstellingen van elke firewall van het cluster, uit config.xml (fase 40 M4)
 	// (GET /opnsense/firewalls/{nodeId}/system)
 	GetOpnsenseSystem(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ListPbsOrphans Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+	// (GET /pbs-orphans)
+	ListPbsOrphans(w http.ResponseWriter, r *http.Request)
+	// DeletePbsOrphans De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+	// (POST /pbs-orphans/delete)
+	DeletePbsOrphans(w http.ResponseWriter, r *http.Request)
 	// GetPbsCoverage Back-ups van de nodes die een Proxmox-gast zijn - laatste back-up, verificatie en stand per node (fase 32)
 	// (GET /pbs/coverage)
 	GetPbsCoverage(w http.ResponseWriter, r *http.Request, params GetPbsCoverageParams)
@@ -18623,6 +19717,15 @@ type ServerInterface interface {
 	// RevokeSecurityImportToken Importsleutel intrekken (admin)
 	// (DELETE /security/import-tokens/{tokenId})
 	RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
+	// (PATCH /security/import-tokens/{tokenId})
+	UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// ClearSecurityImportTokenKnownIps De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)
+	// (DELETE /security/import-tokens/{tokenId}/known-ips)
+	ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// RotateSecurityImportToken Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+	// (POST /security/import-tokens/{tokenId}/rotate)
+	RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// GetOidcSettings Instellingen van inloggen via Authentik (admin)
 	// (GET /security/oidc)
 	GetOidcSettings(w http.ResponseWriter, r *http.Request)
@@ -18698,6 +19801,9 @@ type ServerInterface interface {
 	// SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 	// (PUT /self-location)
 	SetSelfLocation(w http.ResponseWriter, r *http.Request)
+	// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+	// (GET /self/routes)
+	GetSelfRoutes(w http.ResponseWriter, r *http.Request)
 	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 	// (GET /service-down)
 	GetServiceDown(w http.ResponseWriter, r *http.Request)
@@ -18710,6 +19816,15 @@ type ServerInterface interface {
 	// UpdateService Een dienst wijzigen, of een voorstel bevestigen, negeren of terugzetten (admin)
 	// (PATCH /services/{serviceId})
 	UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// GetSyslog Logboek naar syslog, instellingen en stand (backlog 27)
+	// (GET /settings/syslog)
+	GetSyslog(w http.ResponseWriter, r *http.Request)
+	// PutSyslog Logboek naar syslog instellen (admin)
+	// (PUT /settings/syslog)
+	PutSyslog(w http.ResponseWriter, r *http.Request)
+	// TestSyslog Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+	// (POST /settings/syslog/test)
+	TestSyslog(w http.ResponseWriter, r *http.Request)
 	// GetSoc Beveiligingsoverzicht (SOC, fase 25)
 	// (GET /soc)
 	GetSoc(w http.ResponseWriter, r *http.Request, params GetSocParams)
@@ -18737,6 +19852,12 @@ type ServerInterface interface {
 	// RestoreTestRun Opnieuw herstellen (admin)
 	// (POST /test-runs/{runId}/restore)
 	RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+	// (GET /update-snapshots)
+	ListUpdateSnapshots(w http.ResponseWriter, r *http.Request)
+	// DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+	// (POST /update-snapshots/delete)
+	DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request)
 	// ListUpdates Updates per node, uit de facts (fase 10)
 	// (GET /updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request)
@@ -18944,6 +20065,24 @@ func (_ Unimplemented) DeleteApiToken(w http.ResponseWriter, r *http.Request, to
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+// (PATCH /api-tokens/{tokenId})
+func (_ Unimplemented) UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearApiTokenKnownIps De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+// (DELETE /api-tokens/{tokenId}/known-ips)
+func (_ Unimplemented) ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+// (POST /api-tokens/{tokenId}/rotate)
+func (_ Unimplemented) RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAssistantConversations Je gesprekken, nieuwste eerst
 // (GET /assistant/conversations)
 func (_ Unimplemented) ListAssistantConversations(w http.ResponseWriter, r *http.Request, params ListAssistantConversationsParams) {
@@ -19010,6 +20149,24 @@ func (_ Unimplemented) GetAttention(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAttentionSnoozes Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+// (GET /attention/snoozes)
+func (_ Unimplemented) ListAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SnoozeAttention Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+// (POST /attention/snoozes)
+func (_ Unimplemented) SnoozeAttention(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnsnoozeAttention Een weggezette regel terugzetten (admin)
+// (DELETE /attention/snoozes/{itemId})
+func (_ Unimplemented) UnsnoozeAttention(w http.ResponseWriter, r *http.Request, itemId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 // (GET /audit)
 func (_ Unimplemented) ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams) {
@@ -19034,7 +20191,7 @@ func (_ Unimplemented) DownloadAuditArchive(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportAudit Het logboek als NDJSON, met dezelfde filters (alleen admin)
+// ExportAudit Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
 // (GET /audit/export)
 func (_ Unimplemented) ExportAudit(w http.ResponseWriter, r *http.Request, params ExportAuditParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -19046,9 +20203,45 @@ func (_ Unimplemented) GetAuditInfo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAuditIntegrity De laatste controle van de hashketen over het logboek (admin, backlog 75)
+// (GET /audit/integrity)
+func (_ Unimplemented) GetAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+// (POST /audit/integrity)
+func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+// (GET /audit/integrity/seals)
+func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+// (DELETE /auth/known-ips)
+func (_ Unimplemented) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 // (POST /auth/login)
 func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLoginBlocks Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+// (GET /auth/login-blocks)
+func (_ Unimplemented) ListLoginBlocks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnblockLogin Een login-blokkade opheffen (admin)
+// (POST /auth/login-blocks/unblock)
+func (_ Unimplemented) UnblockLogin(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19142,6 +20335,24 @@ func (_ Unimplemented) BeginTotpSetup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAutoBrakes Automatische acties die stilstaan na herhaalde pogingen
+// (GET /auto-brakes)
+func (_ Unimplemented) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
+// (POST /auto-brakes/resume)
+func (_ Unimplemented) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+// (GET /backup-plan)
+func (_ Unimplemented) GetBackupPlan(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CleanupBackupSandbox Een sandbox nu opruimen (admin)
 // (POST /backup-sandboxes/{sandboxId}/cleanup)
 func (_ Unimplemented) CleanupBackupSandbox(w http.ResponseWriter, r *http.Request, sandboxId openapi_types.UUID) {
@@ -19169,6 +20380,18 @@ func (_ Unimplemented) ListBlueprints(w http.ResponseWriter, r *http.Request) {
 // ComposeBlueprint Een cluster samenstellen uit recepten
 // (POST /blueprints)
 func (_ Unimplemented) ComposeBlueprint(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCapacity Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+// (GET /capacity)
+func (_ Unimplemented) GetCapacity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCapacitySettings De drempel "vol binnen X weken" instellen (admin)
+// (PUT /capacity/settings)
+func (_ Unimplemented) SetCapacitySettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19976,6 +21199,12 @@ func (_ Unimplemented) RunDisasterScenario(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListDiskWear Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+// (GET /disk-wear)
+func (_ Unimplemented) ListDiskWear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetDiskWatchSettings De drempels van de schijfbewaking (fase 41)
 // (GET /disk/settings)
 func (_ Unimplemented) GetDiskWatchSettings(w http.ResponseWriter, r *http.Request) {
@@ -20225,6 +21454,24 @@ func (_ Unimplemented) UpdateFirewallSettings(w http.ResponseWriter, r *http.Req
 // ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 // (GET /firewall/traffic)
 func (_ Unimplemented) ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+// (POST /game-mode/end)
+func (_ Unimplemented) EndGameMode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartGameMode Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+// (POST /game-mode/start)
+func (_ Unimplemented) StartGameMode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGameModes Hosts waarop de spelmodus nu aan staat
+// (GET /game-modes)
+func (_ Unimplemented) ListGameModes(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20762,9 +22009,21 @@ func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// TestNotify Testmelding naar alle kanalen (admin)
+// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+// (POST /notify/send-now)
+func (_ Unimplemented) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 // (POST /notify/test)
-func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
+// (GET /openapi.yaml)
+func (_ Unimplemented) GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20903,6 +22162,18 @@ func (_ Unimplemented) SyncOpnsense(w http.ResponseWriter, r *http.Request, node
 // GetOpnsenseSystem Interfaces en systeeminstellingen van elke firewall van het cluster, uit config.xml (fase 40 M4)
 // (GET /opnsense/firewalls/{nodeId}/system)
 func (_ Unimplemented) GetOpnsenseSystem(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPbsOrphans Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+// (GET /pbs-orphans)
+func (_ Unimplemented) ListPbsOrphans(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePbsOrphans De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+// (POST /pbs-orphans/delete)
+func (_ Unimplemented) DeletePbsOrphans(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21440,6 +22711,24 @@ func (_ Unimplemented) RevokeSecurityImportToken(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
+// (PATCH /security/import-tokens/{tokenId})
+func (_ Unimplemented) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearSecurityImportTokenKnownIps De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)
+// (DELETE /security/import-tokens/{tokenId}/known-ips)
+func (_ Unimplemented) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateSecurityImportToken Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+// (POST /security/import-tokens/{tokenId}/rotate)
+func (_ Unimplemented) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetOidcSettings Instellingen van inloggen via Authentik (admin)
 // (GET /security/oidc)
 func (_ Unimplemented) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
@@ -21590,6 +22879,12 @@ func (_ Unimplemented) SetSelfLocation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+// (GET /self/routes)
+func (_ Unimplemented) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 // (GET /service-down)
 func (_ Unimplemented) GetServiceDown(w http.ResponseWriter, r *http.Request) {
@@ -21611,6 +22906,24 @@ func (_ Unimplemented) DeleteService(w http.ResponseWriter, r *http.Request, ser
 // UpdateService Een dienst wijzigen, of een voorstel bevestigen, negeren of terugzetten (admin)
 // (PATCH /services/{serviceId})
 func (_ Unimplemented) UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSyslog Logboek naar syslog, instellingen en stand (backlog 27)
+// (GET /settings/syslog)
+func (_ Unimplemented) GetSyslog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutSyslog Logboek naar syslog instellen (admin)
+// (PUT /settings/syslog)
+func (_ Unimplemented) PutSyslog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestSyslog Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+// (POST /settings/syslog/test)
+func (_ Unimplemented) TestSyslog(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21665,6 +22978,18 @@ func (_ Unimplemented) GetTestRun(w http.ResponseWriter, r *http.Request, runId 
 // RestoreTestRun Opnieuw herstellen (admin)
 // (POST /test-runs/{runId}/restore)
 func (_ Unimplemented) RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+// (GET /update-snapshots)
+func (_ Unimplemented) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+// (POST /update-snapshots/delete)
+func (_ Unimplemented) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22135,6 +23460,84 @@ func (siw *ServerInterfaceWrapper) DeleteApiToken(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateApiToken operation middleware
+func (siw *ServerInterfaceWrapper) UpdateApiToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearApiTokenKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearApiTokenKnownIps(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateApiToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateApiToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAssistantConversations operation middleware
 func (siw *ServerInterfaceWrapper) ListAssistantConversations(w http.ResponseWriter, r *http.Request) {
 
@@ -22335,6 +23738,60 @@ func (siw *ServerInterfaceWrapper) GetAttention(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAttentionSnoozes operation middleware
+func (siw *ServerInterfaceWrapper) ListAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttentionSnoozes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SnoozeAttention operation middleware
+func (siw *ServerInterfaceWrapper) SnoozeAttention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SnoozeAttention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnsnoozeAttention operation middleware
+func (siw *ServerInterfaceWrapper) UnsnoozeAttention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsnoozeAttention(w, r, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22570,6 +24027,19 @@ func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Re
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ExportAuditParams
 
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "from" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
@@ -22712,11 +24182,95 @@ func (siw *ServerInterfaceWrapper) GetAuditInfo(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuditIntegrity operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditIntegrity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAuditIntegrity operation middleware
+func (siw *ServerInterfaceWrapper) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAuditIntegrity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditSeals operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditSeals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearMyKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearMyKnownIps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLoginBlocks operation middleware
+func (siw *ServerInterfaceWrapper) ListLoginBlocks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoginBlocks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockLogin operation middleware
+func (siw *ServerInterfaceWrapper) UnblockLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockLogin(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23038,6 +24592,48 @@ func (siw *ServerInterfaceWrapper) BeginTotpSetup(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListAutoBrakes operation middleware
+func (siw *ServerInterfaceWrapper) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAutoBrakes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeAutoBrake operation middleware
+func (siw *ServerInterfaceWrapper) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeAutoBrake(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBackupPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetBackupPlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackupPlan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CleanupBackupSandbox operation middleware
 func (siw *ServerInterfaceWrapper) CleanupBackupSandbox(w http.ResponseWriter, r *http.Request) {
 
@@ -23111,6 +24707,34 @@ func (siw *ServerInterfaceWrapper) ComposeBlueprint(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ComposeBlueprint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCapacity operation middleware
+func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCapacity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCapacitySettings operation middleware
+func (siw *ServerInterfaceWrapper) SetCapacitySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCapacitySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26919,6 +28543,20 @@ func (siw *ServerInterfaceWrapper) RunDisasterScenario(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListDiskWear operation middleware
+func (siw *ServerInterfaceWrapper) ListDiskWear(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiskWear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDiskWatchSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetDiskWatchSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -28089,6 +29727,48 @@ func (siw *ServerInterfaceWrapper) ListFirewallTraffic(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFirewallTraffic(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndGameMode operation middleware
+func (siw *ServerInterfaceWrapper) EndGameMode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndGameMode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartGameMode operation middleware
+func (siw *ServerInterfaceWrapper) StartGameMode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartGameMode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGameModes operation middleware
+func (siw *ServerInterfaceWrapper) ListGameModes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGameModes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31102,11 +32782,77 @@ func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// SendNotifyNow operation middleware
+func (siw *ServerInterfaceWrapper) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendNotifyNow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestNotify operation middleware
 func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TestNotifyParams
+
+	// ------------- Optional query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", r.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channel"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TestNotify(w, r)
+		siw.Handler.TestNotify(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpenApiSpec operation middleware
+func (siw *ServerInterfaceWrapper) GetOpenApiSpec(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOpenApiSpecParams
+
+	// ------------- Optional query parameter "download" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "download", r.URL.Query(), &params.Download, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "download"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "download", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpenApiSpec(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31822,6 +33568,34 @@ func (siw *ServerInterfaceWrapper) GetOpnsenseSystem(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetOpnsenseSystem(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPbsOrphans operation middleware
+func (siw *ServerInterfaceWrapper) ListPbsOrphans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPbsOrphans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePbsOrphans operation middleware
+func (siw *ServerInterfaceWrapper) DeletePbsOrphans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePbsOrphans(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33830,6 +35604,84 @@ func (siw *ServerInterfaceWrapper) RevokeSecurityImportToken(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateSecurityImportToken operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSecurityImportToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearSecurityImportTokenKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearSecurityImportTokenKnownIps(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateSecurityImportToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateSecurityImportToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOidcSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -34322,6 +36174,20 @@ func (siw *ServerInterfaceWrapper) SetSelfLocation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetSelfRoutes operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfRoutes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetServiceDown operation middleware
 func (siw *ServerInterfaceWrapper) GetServiceDown(w http.ResponseWriter, r *http.Request) {
 
@@ -34393,6 +36259,48 @@ func (siw *ServerInterfaceWrapper) UpdateService(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateService(w, r, serviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSyslog operation middleware
+func (siw *ServerInterfaceWrapper) GetSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSyslog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSyslog operation middleware
+func (siw *ServerInterfaceWrapper) PutSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSyslog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestSyslog operation middleware
+func (siw *ServerInterfaceWrapper) TestSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestSyslog(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34669,6 +36577,34 @@ func (siw *ServerInterfaceWrapper) RestoreTestRun(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreTestRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateSnapshots operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateSnapshots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUpdateSnapshots operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUpdateSnapshots(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35526,6 +37462,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/health", wrapper.GetHealth)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/openapi.yaml", wrapper.GetOpenApiSpec)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self/routes", wrapper.GetSelfRoutes)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/login", wrapper.Login)
 	})
 	r.Group(func(r chi.Router) {
@@ -35545,6 +37487,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/sessions", wrapper.ListMySessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/auth/known-ips", wrapper.ClearMyKnownIps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/auth/sessions/others", wrapper.EndOtherSessions)
@@ -35617,6 +37562,84 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/export", wrapper.ExportAudit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/integrity", wrapper.GetAuditIntegrity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/audit/integrity", wrapper.CheckAuditIntegrity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/integrity/seals", wrapper.GetAuditSeals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify/send-now", wrapper.SendNotifyNow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/syslog", wrapper.GetSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/syslog", wrapper.PutSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/syslog/test", wrapper.TestSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/capacity", wrapper.GetCapacity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/capacity/settings", wrapper.SetCapacitySettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/disk-wear", wrapper.ListDiskWear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auto-brakes", wrapper.ListAutoBrakes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auto-brakes/resume", wrapper.ResumeAutoBrake)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/game-modes", wrapper.ListGameModes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pbs-orphans", wrapper.ListPbsOrphans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/pbs-orphans/delete", wrapper.DeletePbsOrphans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/backup-plan", wrapper.GetBackupPlan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/update-snapshots/delete", wrapper.DeleteUpdateSnapshots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/game-mode/start", wrapper.StartGameMode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/game-mode/end", wrapper.EndGameMode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/login-blocks/unblock", wrapper.UnblockLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/import-tokens/{tokenId}/rotate", wrapper.RotateSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attention/snoozes", wrapper.ListAttentionSnoozes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attention/snoozes", wrapper.SnoozeAttention)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/attention/snoozes/{itemId}", wrapper.UnsnoozeAttention)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/archive", wrapper.GetAuditArchive)
@@ -35743,6 +37766,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api-tokens/{tokenId}", wrapper.DeleteApiToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api-tokens/{tokenId}", wrapper.UpdateApiToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api-tokens/{tokenId}/known-ips", wrapper.ClearApiTokenKnownIps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api-tokens/{tokenId}/rotate", wrapper.RotateApiToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api-tokens/preview", wrapper.PreviewDashboardApi)
@@ -36781,6 +38813,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/security/import-tokens/{tokenId}", wrapper.RevokeSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/security/import-tokens/{tokenId}", wrapper.UpdateSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/security/import-tokens/{tokenId}/known-ips", wrapper.ClearSecurityImportTokenKnownIps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/security/scans/{scanId}", wrapper.DeleteSecurityScan)

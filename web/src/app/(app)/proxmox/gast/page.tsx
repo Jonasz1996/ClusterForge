@@ -189,6 +189,33 @@ function GuestInner({ dc }: { dc: Datacenter }) {
       />
       {banner}
       {destroyMsg && <Alert kind={destroyMsg.startsWith("Taak") ? "success" : "error"}>{destroyMsg}</Alert>}
+      {st?.lock && isAdmin && (
+        <Alert kind="info">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              Proxmox heeft een slot ({st.lock}) op deze gast. Dat hoort bij een lopende back-up, verhuizing of snapshot; blijft het staan nadat die afbrak, dan weigert Proxmox starten, back-ups en
+              verhuizen. Kijk eerst bij Taken of er nog iets loopt.
+            </span>
+            <Button
+              variant="secondary"
+              disabled={pending || !hostAgent}
+              title={hostAgent ? undefined : "Geen agent op deze host"}
+              onClick={async () => {
+                if (!hostAgent) return;
+                if (!(await askConfirm(`Slot ${st.lock} van ${name || vmid} vrijgeven? Doe dit alleen als er geen taak meer loopt; ClusterForge weigert zolang Proxmox er nog een heeft.`))) return;
+                try {
+                  const j = await pveHostAction(hostAgent.node_id, { op: { action: "unlock", type, vmid } });
+                  setDestroyMsg(`Taak gestart: ${j.title}.`);
+                } catch (e) {
+                  setDestroyMsg(e instanceof Error ? e.message : "Mislukt");
+                }
+              }}
+            >
+              Slot vrijgeven
+            </Button>
+          </div>
+        </Alert>
+      )}
       <QueryState q={config}>
         <Tabs tabs={tabs} value={tab} onChange={setTab} label="Onderdelen van de gast" />
         {tab === "overview" && <Overview ctx={ctx} colors={colors} />}

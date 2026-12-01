@@ -199,6 +199,10 @@ func pct(used, total int64) float64 {
 }
 
 // warnings zegt wat aandacht vraagt.
+// VerifyMaxAge is hoe oud de laatste geslaagde verify van een datastore
+// mag zijn (backlog 62).
+const VerifyMaxAge = 30 * 24 * time.Hour
+
 func warnings(o Overview, now time.Time) []Warning {
 	out := []Warning{}
 	add := func(level, area, f string, a ...any) {
@@ -236,6 +240,20 @@ func warnings(o Overview, now time.Time) []Warning {
 		}
 		add("crit", "job", "%s %s (%s) mislukte de laatste keer: %s", jobLabel(j.Kind), j.ID, j.Store, j.LastState)
 	}
+	// Testronde 30/11, punt 9: jobs voor een datastore die niet meer
+	// bestaat, blijven falen of doen niets; opruimen bij Jobs.
+	stores := map[string]bool{}
+	for _, d := range o.Datastores {
+		stores[d.Store] = true
+	}
+	for _, d := range o.Server.Datastores {
+		stores[d] = true
+	}
+	for _, j := range o.Jobs {
+		if len(stores) > 0 && j.Store != "" && j.Kind != "gc" && !stores[j.Store] {
+			add("warn", "job", "%s %s hoort bij datastore %s, die niet meer bestaat: ruim hem op bij Jobs", jobLabel(j.Kind), j.ID, j.Store)
+		}
+	}
 	gcSeen := map[string]bool{}
 	for _, j := range o.Jobs {
 		if j.Kind == "gc" {
@@ -251,9 +269,37 @@ func warnings(o Overview, now time.Time) []Warning {
 			verified[j.Store] = true
 		}
 	}
+	// Backlog 62: een verify-job die al 30 dagen niet (goed) liep, is
+	// zo goed als geen verify-job. Een mislukte laatste keer meldt de
+	// lus hierboven al; hier gaat het om stilstaan.
+	lastOK := map[string]int64{}
+	verifyFailed := map[string]bool{}
+	for _, j := range o.Jobs {
+		if j.Kind != "verify" || j.Disabled {
+			continue
+		}
+		ok := j.LastState == "OK" || strings.HasPrefix(j.LastState, "WARNINGS")
+		if ok && j.LastEnd > lastOK[j.Store] {
+			lastOK[j.Store] = j.LastEnd
+		}
+		if !ok && j.LastState != "" {
+			verifyFailed[j.Store] = true
+		}
+	}
 	for _, d := range o.Datastores {
-		if d.Error == "" && !verified[d.Store] {
+		if d.Error != "" {
+			continue
+		}
+		if !verified[d.Store] {
 			add("warn", "job", "Datastore %s heeft geen verify-job: een kapotte back-up valt pas op bij terugzetten", d.Store)
+			continue
+		}
+		if last := lastOK[d.Store]; verifyFailed[d.Store] {
+			continue
+		} else if last == 0 {
+			add("warn", "job", "Datastore %s: de verify-job liep nog nooit met succes", d.Store)
+		} else if age := now.Sub(time.Unix(last, 0)); age > VerifyMaxAge {
+			add("warn", "job", "Datastore %s: de laatste geslaagde verify is %d dagen oud", d.Store, int(age.Hours()/24))
 		}
 	}
 	if n := len(o.Failed); n > 0 {
