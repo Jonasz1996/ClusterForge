@@ -161,7 +161,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen zonder login (opnieuw herstellen of uitschakelen) | aandacht | M | Een account dat half aangemaakt bleef. |
 | 337 | Weekrapport: accountwijzigingen van de week (aangemaakt, rol, herstel, uit/aan, break-glass) | rapport | M | Wie veranderde wat bij wie. |
 | 338 | CLI: user list (rol, 2FA, break-glass, laatste login) en user break-glass als noodweg zonder GUI | cli | M | Herstel als de webinterface niet bereikbaar is. |
 | 339 | Data: tabel users krijgt break_glass, last_login_at en temp_password_open | data | L | Power BI en Excel zien dezelfde accounts als de GUI. |
@@ -508,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 333 | Wat moet ik doen: Authentik antwoordt niet | #610 |
 | 334 | Prometheus-alarmen break-glass en Authentik onbereikbaar | #611 |
 | 335 | Accounts: openstaande tijdelijke wachtwoorden | #612 |
+| 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen | #613 |

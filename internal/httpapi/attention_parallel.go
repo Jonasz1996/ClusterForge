@@ -39,6 +39,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"breakGlass", s.breakGlassAttention},
 		{"staleAccounts", s.staleAccountsAttention},
 		{"authentikDown", s.authentikDownAttention},
+		{"tempExpired", s.tempExpiredAttention},
 		{"syslog", s.syslogAttention},
 		{"importToken", s.importTokenAttention},
 		// Backlog 42: VIP's die vaak van eigenaar wisselen.
