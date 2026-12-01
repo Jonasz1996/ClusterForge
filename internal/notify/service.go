@@ -399,7 +399,7 @@ var FailureActions = []string{
 	"job.failed", "clusterforge.update_failed", "clusterforge.move_failed", "node.agent_upgrade_failed",
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
-	"auto.stopped", "game_mode.reminder",
+	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -475,6 +475,22 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"no_entry"}
 		if r.Link != "" {
 			m.Link = r.Link + "/"
+		}
+		return m, true
+	}
+	if e.Action == "disk.wear_high" || e.Action == "disk.smart_failed" {
+		// Testronde 30/11, punt 15: één melding per drempel per schijf.
+		host, _ := e.Payload["host"].(string)
+		disk, _ := e.Payload["disk"].(string)
+		m.Title = "Schijf " + disk + " op " + host
+		m.Body = e.Summary + ". Plan een vervanging; zie Proxmox → Opslag → Slijtage."
+		m.Tags = []string{"floppy_disk"}
+		if e.Action == "disk.smart_failed" {
+			m.Level = "critical"
+			m.Body = e.Summary + ". Vervang de schijf zo snel mogelijk; zie Proxmox → Opslag → Slijtage."
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/proxmox/slijtage"
 		}
 		return m, true
 	}

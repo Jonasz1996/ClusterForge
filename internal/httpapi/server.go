@@ -422,6 +422,7 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/game-modes", s.gameModes)
 		api.With(s.requireSession).Get("/backup-plan", s.backupPlan)
+		api.With(s.requireSession).Get("/disk-wear", s.diskWear)
 		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
 		api.With(s.requireSession).Post("/game-mode/start", s.gameModeStart)
 		api.With(s.requireSession).Post("/game-mode/end", s.gameModeEnd)

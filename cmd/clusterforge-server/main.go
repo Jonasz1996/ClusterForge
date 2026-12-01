@@ -562,6 +562,8 @@ func serve() error {
 	goLoop(ctx, log, "truenas", tnSvc.Watch)
 	goLoop(ctx, log, "aiverslag", aivSvc.Watch)
 	goLoop(ctx, log, "mailrelay", mrl.Watch)
+	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
+	goLoop(ctx, log, "diskwear", pvh.DiskWearLoop)
 	if git.Enabled() {
 		goLoop(ctx, log, "git", git.Run)
 	}

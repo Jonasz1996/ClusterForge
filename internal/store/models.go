@@ -972,6 +972,28 @@ type DiskWatchSetting struct {
 	UpdatedAt    time.Time
 }
 
+type DiskWear struct {
+	NodeID        uuid.UUID
+	DiskKey       string
+	Devpath       string
+	Model         string
+	Serial        string
+	DiskType      string
+	SizeBytes     int64
+	Health        string
+	UsedPct       *int32
+	AlertedPct    int32
+	HealthAlerted bool
+	ReadAt        time.Time
+}
+
+type DiskWearHistory struct {
+	NodeID  uuid.UUID
+	DiskKey string
+	Day     pgtype.Date
+	UsedPct int32
+}
+
 type DocSnapshot struct {
 	ID          int64
 	Scope       string

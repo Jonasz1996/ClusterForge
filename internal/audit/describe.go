@@ -329,6 +329,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Logboek geëxporteerd (%s regels)", num(p["count"]))
 	case "auto.stopped":
 		return fmt.Sprintf("%s op %s automatisch gestopt: %s", str(p, "label"), str(p, "name"), str(p, "reason"))
+	case "disk.wear_high":
+		return fmt.Sprintf("Schijf %s op %s: %s%% van de levensduur verbruikt", str(p, "disk"), str(p, "host"), num(p["used"]))
+	case "disk.smart_failed":
+		return fmt.Sprintf("Schijf %s op %s: SMART meldt %s", str(p, "disk"), str(p, "host"), str(p, "health"))
 	case "game_mode.started":
 		return fmt.Sprintf("Spelmodus op %s gestart voor %s uur: %s gaan uit", str(p, "host"), num(p["hours"]), str(p, "vmids"))
 	case "game_mode.ended":

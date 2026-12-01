@@ -411,6 +411,14 @@ export const navPlatforms: NavPlatform[] = [
         label: "Opslag",
         keywords:
           "pve storage nfs smb cifs pbs zfs lvm schijf smart slijtage iso template opruimen wees",
+        tabs: [
+          { href: "/proxmox/opslag", label: "Opslag" },
+          {
+            href: "/proxmox/slijtage",
+            label: "Slijtage",
+            keywords: "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
+          },
+        ],
       },
       {
         href: "/proxmox/ha",

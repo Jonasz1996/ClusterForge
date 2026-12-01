@@ -203,6 +203,8 @@ var Known = map[string]Spec{
 	"auto.stopped":                   {CategoryJobs, "Automatische actie gestopt na herhaalde pogingen"},
 	"auto.resumed":                   {CategoryJobs, "Automatische actie weer aangezet"},
 	"game_mode.started":              {CategoryJobs, "Spelmodus gestart"},
+	"disk.wear_high":                 {CategoryJobs, "SSD versleten"},
+	"disk.smart_failed":              {CategoryJobs, "SMART-fout op een schijf"},
 	"game_mode.ended":                {CategoryJobs, "Spelmodus gestopt"},
 	"game_mode.reminder":             {CategoryJobs, "Herinnering spelmodus"},
 	"firewall.rolled_back":           {CategorySecurity, "Firewallregels teruggedraaid"},
