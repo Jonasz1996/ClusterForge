@@ -166,6 +166,44 @@ func TestNoise(t *testing.T) {
 	if st, _ := s.Settings(ctx); len(st.Rules.Muted) != 1 || st.Rules.Muted[0] != "job.failed" || len(st.Rules.MutedUntil) != 0 {
 		t.Errorf("opgeruimd: %+v", st.Rules)
 	}
+
+	// Backlog 221: één titel dempen; dezelfde soort met een andere titel komt.
+	if err := s.SetMuted(ctx, events.System(), "job.failed", false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMuted(ctx, events.System(), "service.down|x", true, 0); err == nil {
+		t.Fatal("een titel van dienst plat dempen aanvaard")
+	}
+	if err := s.SetMuted(ctx, events.System(), "job.failed| ", true, 0); err == nil {
+		t.Fatal("lege titel aanvaard")
+	}
+	clock = clock.Add(2 * time.Hour)
+	n, _ = s.Noise(ctx, 7)
+	var muteTitle string
+	for _, ti := range n.Sources[0].Titles {
+		if strings.Contains(ti.Title, "A") {
+			muteTitle = ti.Title
+		}
+	}
+	if muteTitle == "" {
+		t.Fatalf("geen titel met A: %+v", n.Sources[0].Titles)
+	}
+	if err := s.SetMuted(ctx, events.System(), "job.failed|"+muteTitle, true, 24); err != nil {
+		t.Fatal(err)
+	}
+	write("job.failed", cs[0], map[string]any{"name": "x"})
+	write("job.failed", cs[1], map[string]any{"name": "x"})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 1 || got[0]["title"] == muteTitle {
+		t.Fatalf("één titel gedempt: %+v", got)
+	}
+	n, _ = s.Noise(ctx, 7)
+	if len(n.Muted) != 1 || n.Muted[0].Event != "job.failed|"+muteTitle || n.Muted[0].Held != 1 || n.Muted[0].Until == nil ||
+		!strings.HasSuffix(n.Muted[0].Label, ": "+muteTitle) || n.Sources[0].Muted {
+		t.Errorf("gedempte titel: %+v", n.Muted)
+	}
 }
 
 func TestBundleMessage(t *testing.T) {

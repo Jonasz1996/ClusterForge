@@ -7156,7 +7156,7 @@ paths:
               type: object
               required: [event, mute]
               properties:
-                event: { type: string, description: De soort, zoals job.failed of vip.flapping }
+                event: { type: string, description: "De soort, zoals job.failed of vip.flapping; of soort|titel om alleen die titel te dempen" }
                 mute: { type: boolean }
                 hours: { type: integer, enum: [0, 24, 168], description: "Hoe lang gedempt: 0 is voor altijd, 24 of 168 uur (backlog 199)" }
       responses:
