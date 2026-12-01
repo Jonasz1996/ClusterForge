@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen van dit cluster, met de node waar ze stopte | web | M | Voor je opnieuw toepast, zie je wat de vorige keer misliep. |
 | 318 | Taken: filter Toepassen met uitkomst | web | L | Mislukte uitrollen snel terugvinden. |
 | 320 | Grafana: paneel mislukte Toepassen per node (rollouts.failed_node) | grafana | L | Welke node houdt updates tegen. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 331 | Break-glass-logins in het weekrapport | #598 |
 | 315 | Wat moet ik doen: accounts 90 dagen zonder login | #599 |
 | 319 | Prometheus: accounts zonder login in 90 dagen | #600 |
+| 316 | Homepage status: draait de gebouwde commit | PR_NR |

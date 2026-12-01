@@ -1197,6 +1197,23 @@ status() {
   if [ -s "$CF/secret.key" ]; then echo "sleutel:     overgenomen ($(keyhash))"; else echo "sleutel:     nog geen (wacht op de overname)"; fi
   echo "TimescaleDB: $(ts_want || true)"
   echo "versie:      $VERSION (gebouwd: $(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null || echo nog niet), op GitHub nu: $(laatste_commit || true))"
+  # Backlog 316: draait de gebouwde commit? Het versiebestand dat de api
+  # toont, moet bij de build horen, en de api moet na de build gestart zijn.
+  want=$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)
+  shown=$(envval commit "$ETC/versie" 2>/dev/null)
+  if [ -n "$want" ] && [ -n "$shown" ] && [ "$shown" != "$want" ]; then
+    echo "versiebestand: LET OP: zegt commit $shown, gebouwd is $want"
+  fi
+  sinds=$(sysctl_ show -p ActiveEnterTimestamp --value "$API" 2>/dev/null)
+  if [ -n "$sinds" ] && [ -n "$want" ]; then
+    s=$(date -d "$sinds" +%s 2>/dev/null || echo 0)
+    b=$(stat -c %Y "$STATE/gebouwd" 2>/dev/null || echo 0)
+    if [ "$s" -gt 0 ] && [ "$b" -gt "$s" ]; then
+      echo "draait:      LET OP: gebouwd na de laatste start ($sinds); de homepage draait nog de vorige build tot een herstart"
+    else
+      echo "draait:      de gebouwde commit, gestart $sinds"
+    fi
+  fi
   # shellcheck disable=SC2012
   echo "back-up:     $(ls -1t "$BACKUPS"/homepage-*.dump 2>/dev/null | head -n 1)"
   return 0
