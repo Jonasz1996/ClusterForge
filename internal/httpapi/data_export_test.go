@@ -209,6 +209,24 @@ func TestDataExport(t *testing.T) {
 		('command.run', 'Iets anders', 'succeeded', $1, '{}', now(), now())`, cid); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 307: een mislukte Toepassen met de stap en de node waar ze stopte.
+	var failedJob string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, error, created_at) VALUES
+		('cluster.apply', 'Toepassen', 'failed', $1, 'stuk', now() - interval '1 hour') RETURNING id::text`, cid).Scan(&failedJob); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO job_steps (job_id, seq, name, status) VALUES
+		($1, 1, 'Snapshot van web-01 vooraf', 'succeeded'), ($1, 2, 'Toepassen op web-01', 'succeeded'),
+		($1, 3, 'Toepassen op web-02 (VIP-eigenaar)', 'failed')`, failedJob); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/rollouts?format=csv&columns=status,failed_step,failed_node", tok.Token); st != http.StatusOK ||
+		!strings.Contains(body, "failed,Toepassen op web-02 (VIP-eigenaar),web-02") {
+		t.Errorf("rollouts failed_node: %d %q", st, body)
+	}
+	if _, err := e.pool.Exec(ctx, `DELETE FROM jobs WHERE id = $1`, failedJob); err != nil {
+		t.Fatal(err)
+	}
 	if st, body := getBody(t, c.base+"/api/v1/data/rollouts?format=csv&columns=cluster,environment,template,version,revision,mode,all_steps,status,nodes,snapshots,duration_seconds", tok.Token); st != http.StatusOK ||
 		strings.TrimSpace(body) != "cluster,environment,template,version,revision,mode,all_steps,status,nodes,snapshots,duration_seconds\nMedia,prod,vaultx,1.0.0,7,change,false,succeeded,2,0,90" {
 		t.Errorf("rollouts: %d %q", st, body)

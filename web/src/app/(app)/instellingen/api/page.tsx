@@ -147,7 +147,7 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "rollouts",
-    "Elke Toepassen: cluster, versie, revisie, wie, uitkomst, nodes, snapshots en duur.",
+    "Elke Toepassen: cluster, versie, revisie, wie, uitkomst, nodes, snapshots, duur en bij een mislukte de node waar ze stopte.",
   ],
   [
     "users",
