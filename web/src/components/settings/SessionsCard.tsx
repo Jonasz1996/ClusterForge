@@ -136,6 +136,11 @@ export function SessionsCard() {
               <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 {device(s.user_agent)}
                 {s.current && <Badge tone="green">deze sessie</Badge>}
+                {s.new_ip && (
+                  <span title="Van dit adres werd de laatste week voor het eerst ingelogd. Herken je het niet, beëindig de sessie en wijzig je wachtwoord.">
+                    <Badge tone="amber">nieuw adres</Badge>
+                  </span>
+                )}
               </div>
               <div className="text-xs text-slate-500">
                 {s.ip || "onbekend IP"} · ingelogd{" "}

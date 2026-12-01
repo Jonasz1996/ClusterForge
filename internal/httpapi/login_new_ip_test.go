@@ -96,3 +96,28 @@ func TestWeekReportLogins(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 }
+
+// Backlog 146: een sessie van een adres dat de laatste week nieuw was,
+// krijgt een label.
+func TestSessionNewIPLabel(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	type sess struct {
+		IP    string `json:"ip"`
+		NewIP bool   `json:"new_ip"`
+	}
+	var out struct {
+		Items []sess `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/auth/sessions", nil, &out); s != 200 || len(out.Items) != 1 || out.Items[0].NewIP {
+		t.Fatalf("eerste login is geen nieuw adres: %d %+v", s, out.Items)
+	}
+	ip := out.Items[0].IP
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'user', (SELECT id::text FROM users WHERE username = 'admin'), 'auth.login_new_ip', jsonb_build_object('ip', $1::text, 'first', false))`, ip); err != nil {
+		t.Fatal(err)
+	}
+	if s := c.do("GET", "/api/v1/auth/sessions", nil, &out); s != 200 || !out.Items[0].NewIP {
+		t.Fatalf("nieuw adres: %d %+v", s, out.Items)
+	}
+}

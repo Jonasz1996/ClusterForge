@@ -16006,7 +16006,10 @@ type UserSession struct {
 	Id         string    `json:"id"`
 	Ip         string    `json:"ip"`
 	LastSeenAt time.Time `json:"last_seen_at"`
-	UserAgent  string    `json:"user_agent"`
+
+	// NewIp Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld)
+	NewIp     *bool  `json:"new_ip,omitempty"`
+	UserAgent string `json:"user_agent"`
 }
 
 // Vip defines model for Vip.
