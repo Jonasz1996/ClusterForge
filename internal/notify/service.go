@@ -55,6 +55,11 @@ type Rules struct {
 	// ServiceDown: een melding (kritiek) als een dienst plat ligt, en
 	// een als hij weer werkt.
 	ServiceDown bool `json:"service_down"`
+	// ZabbixFrom: Zabbix-problemen op ClusterForge-nodes vanaf deze ernst
+	// (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem,
+	// en met Resolved ook als het opgelost is; 0 is uit (backlog 7).
+	// Labclusters alleen met Lab.
+	ZabbixFrom int `json:"zabbix_from"`
 	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
 	// komt alleen wat kritiek is. Gelijk is uit.
 	QuietFrom int `json:"quiet_from"`
@@ -200,6 +205,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 	}
 	if rules.QuietFrom < 0 || rules.QuietFrom > 23 || rules.QuietTo < 0 || rules.QuietTo > 23 {
 		return Settings{}, &FieldError{"stille uren zijn 0 tot 23"}
+	}
+	if rules.ZabbixFrom != 0 && (rules.ZabbixFrom < 3 || rules.ZabbixFrom > 5) {
+		return Settings{}, &FieldError{"Zabbix: kies uit (0), gemiddeld (3), hoog (4) of ramp (5)"}
 	}
 	rules.Link = strings.TrimRight(strings.TrimSpace(rules.Link), "/")
 	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
@@ -404,6 +412,8 @@ var FailureActions = []string{
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
 
+var zabbixActions = []string{"zabbix.problem_started", "zabbix.problem_resolved"}
+
 var severityRank = map[string]int{"low": 1, "high": 2, "critical": 3}
 
 var severityLabel = map[string]string{"low": "laag", "high": "hoog", "critical": "kritiek"}
@@ -435,6 +445,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.Failures {
 		actions = append(actions, FailureActions...)
 	}
+	if st.Rules.ZabbixFrom > 0 {
+		actions = append(actions, zabbixActions...)
+	}
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -447,10 +460,19 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	}
 	var out []Message
 	envs := map[string]string{}
+	// Een Zabbix-probleem op meer nodes staat er per node; één melding.
+	zbx := map[string]bool{}
 	for i := len(items) - 1; i >= 0; i-- {
 		e := items[i]
 		if e.ID <= st.cursor {
 			continue
+		}
+		if strings.HasPrefix(e.Action, "zabbix.") {
+			id, _ := e.Payload["eventid"].(string)
+			if zbx[e.Action+id] {
+				continue
+			}
+			zbx[e.Action+id] = true
 		}
 		if m, ok := s.message(ctx, st.Rules, e, envs); ok {
 			out = append(out, m)
@@ -493,6 +515,9 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 			m.Link = r.Link + "/proxmox/slijtage"
 		}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "zabbix.problem_") {
+		return s.zabbixMessage(ctx, r, e, envs, m)
 	}
 	if e.Action == "game_mode.reminder" {
 		// Testronde 30/11, punt 13: de tijd van de spelmodus is om.
@@ -695,4 +720,69 @@ func resolvedText(key string) string {
 		return "Een VM of container die uit stond, draait weer."
 	}
 	return "Een storing is voorbij."
+}
+
+// zabbixMessage maakt de melding van een Zabbix-probleem (backlog 7).
+func (s *Service) zabbixMessage(ctx context.Context, r Rules, e audit.Entry, envs map[string]string, m Message) (Message, bool) {
+	sev, _ := e.Payload["severity"].(float64)
+	if r.ZabbixFrom <= 0 || int(sev) < r.ZabbixFrom {
+		return m, false
+	}
+	if e.Action == "zabbix.problem_resolved" && !r.Resolved {
+		return m, false
+	}
+	if e.Cluster != nil && !r.Lab && s.env(ctx, e.Cluster.ID, envs) == "lab" {
+		return m, false
+	}
+	name, _ := e.Payload["name"].(string)
+	host, _ := e.Payload["host"].(string)
+	label, _ := e.Payload["severity_label"].(string)
+	if e.Action == "zabbix.problem_resolved" {
+		m.Title = "Zabbix opgelost: " + name
+		m.Body = "Op " + host
+		if d, ok := e.Payload["duration_s"].(float64); ok && d > 0 {
+			m.Body += ", na " + durText(int(d))
+		}
+		m.Body += "."
+		m.Level, m.Tags = "info", []string{"white_check_mark"}
+	} else {
+		m.Title = "Zabbix (" + label + "): " + name
+		m.Body = "Op " + host + ". Bekijk het bij Zabbix → Problemen; daar zie je ook wat ClusterForge vlak ervoor veranderde."
+		m.Tags = []string{"rotating_light"}
+		if sev >= 5 {
+			m.Level = "critical"
+		}
+	}
+	if r.Link != "" {
+		m.Link = r.Link + "/zabbix/problemen"
+	}
+	return m, true
+}
+
+// env geeft de omgeving van een cluster, met een kleine cache per ronde.
+func (s *Service) env(ctx context.Context, clusterID string, envs map[string]string) string {
+	env, ok := envs[clusterID]
+	if !ok {
+		if id, err := uuid.Parse(clusterID); err == nil {
+			if c, err := s.q.GetCluster(ctx, id); err == nil {
+				env = string(c.Environment)
+			}
+		}
+		envs[clusterID] = env
+	}
+	return env
+}
+
+// durText zegt een duur als "5 min" of "1 u 2 min".
+func durText(sec int) string {
+	m := (sec + 30) / 60
+	switch {
+	case m < 1:
+		return fmt.Sprintf("%d s", sec)
+	case m < 60:
+		return fmt.Sprintf("%d min", m)
+	case m%60 == 0:
+		return fmt.Sprintf("%d u", m/60)
+	}
+	return fmt.Sprintf("%d u %d min", m/60, m%60)
 }

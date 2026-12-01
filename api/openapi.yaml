@@ -17548,6 +17548,7 @@ components:
         failures: { type: boolean, description: Mislukte taken en acties }
         certificates: { type: boolean, description: "Elke ochtend om 9 uur: certificaten die binnen een week verlopen" }
         service_down: { type: boolean, description: "Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan." }
+        zabbix_from: { type: integer, description: "Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab." }
         quiet_from: { type: integer, minimum: 0, maximum: 23 }
         quiet_to: { type: integer, minimum: 0, maximum: 23, description: Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. }
         link: { type: string, description: Het adres van ClusterForge voor de link in een melding; leeg zonder link }
