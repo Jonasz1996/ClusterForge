@@ -19558,6 +19558,9 @@ type ServerInterface interface {
 	// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
 	// (PATCH /security/import-tokens/{tokenId})
 	UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// ClearSecurityImportTokenKnownIps De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)
+	// (DELETE /security/import-tokens/{tokenId}/known-ips)
+	ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// RotateSecurityImportToken Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
 	// (POST /security/import-tokens/{tokenId}/rotate)
 	RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
@@ -22507,6 +22510,12 @@ func (_ Unimplemented) RevokeSecurityImportToken(w http.ResponseWriter, r *http.
 // UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
 // (PATCH /security/import-tokens/{tokenId})
 func (_ Unimplemented) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearSecurityImportTokenKnownIps De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125)
+// (DELETE /security/import-tokens/{tokenId}/known-ips)
+func (_ Unimplemented) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35321,6 +35330,32 @@ func (siw *ServerInterfaceWrapper) UpdateSecurityImportToken(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ClearSecurityImportTokenKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearSecurityImportTokenKnownIps(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RotateSecurityImportToken operation middleware
 func (siw *ServerInterfaceWrapper) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request) {
 
@@ -38429,6 +38464,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/security/import-tokens/{tokenId}", wrapper.UpdateSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/security/import-tokens/{tokenId}/known-ips", wrapper.ClearSecurityImportTokenKnownIps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/security/scans/{scanId}", wrapper.DeleteSecurityScan)

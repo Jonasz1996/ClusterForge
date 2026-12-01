@@ -41,16 +41,19 @@ type ImportToken struct {
 	Limited24h int `json:"limited_24h"`
 	// Rate (backlog 97): normal of high, de rem van de sleutel.
 	Rate string `json:"rate"`
+	// KnownIPs (backlog 118, 125): adressen waarvandaan de sleutel al kwam,
+	// oudste eerst, hoogstens 20.
+	KnownIPs []string `json:"known_ips"`
 }
 
 // MaxImportTokenDays is de langste geldigheid die je kunt kiezen.
 const MaxImportTokenDays = 730
 
-const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at, rate`
+const importCols = `id, name, created_at, last_used_at, last_used_ip, imports, expires_at, rotated_at, rate, known_ips`
 
 func scanImportToken(row pgx.Row, now time.Time) (ImportToken, error) {
 	var t ImportToken
-	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt, &t.Rate)
+	err := row.Scan(&t.ID, &t.Name, &t.CreatedAt, &t.LastUsedAt, &t.LastUsedIP, &t.Imports, &t.ExpiresAt, &t.RotatedAt, &t.Rate, &t.KnownIPs)
 	t.Expired = t.ExpiresAt != nil && !now.Before(*t.ExpiresAt)
 	return t, err
 }
@@ -218,6 +221,23 @@ func (s *Service) RevokeImportToken(ctx context.Context, actor events.Actor, id 
 		return err
 	}
 	s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_revoked", map[string]any{"name": name})
+	return nil
+}
+
+// ClearImportTokenIPs wist de gekende adressen van een sleutel (backlog
+// 125); het volgende gebruik staat weer als eerste gebruik in het logboek.
+func (s *Service) ClearImportTokenIPs(ctx context.Context, actor events.Actor, id uuid.UUID) error {
+	var name string
+	var n int
+	err := s.pool.QueryRow(ctx, `UPDATE security_import_tokens t SET known_ips = '{}' FROM (SELECT id, cardinality(known_ips) AS n
+		FROM security_import_tokens WHERE id = $1 FOR UPDATE) old WHERE t.id = old.id RETURNING t.name, old.n`, id).Scan(&name, &n)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_known_ips_cleared", map[string]any{"name": name, "count": n})
 	return nil
 }
 

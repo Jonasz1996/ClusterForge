@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -654,6 +655,20 @@ func (s *Server) RevokeSecurityImportToken(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// ClearSecurityImportTokenKnownIps wist de gekende adressen van een
+// importsleutel (backlog 125).
+func (s *Server) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	if err := s.security.ClearImportTokenIPs(r.Context(), events.User(p.User.ID), id); err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // importBase is de API voor pentestsystemen: alleen rapporten inlezen, met
 // een importsleutel in plaats van een sessie.
 const importBase = "/api/import/v1"
@@ -708,7 +723,7 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 // de oudste valt eraf). Is het nieuw, dan komt er één regel in het
 // logboek (backlog 118), zoals bij API-tokens.
 func (s *Server) importNewIP(ctx context.Context, t security.ImportToken, ip string) {
-	if ip == "" {
+	if ip == "" || slices.Contains(t.KnownIPs, ip) {
 		return
 	}
 	var known int

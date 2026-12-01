@@ -7406,6 +7406,25 @@ export interface paths {
         patch: operations["updateSecurityImportToken"];
         trace?: never;
     };
+    "/security/import-tokens/{tokenId}/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125) */
+        delete: operations["clearSecurityImportTokenKnownIps"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/scans/{scanId}": {
         parameters: {
             query?: never;
@@ -30353,6 +30372,29 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearSecurityImportTokenKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

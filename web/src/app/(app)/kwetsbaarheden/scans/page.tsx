@@ -18,6 +18,7 @@ import {
   useImportScan,
   useImportTokens,
   useRevokeImportToken,
+  useClearImportTokenIps,
   useRotateImportToken,
   useImportTokenRate,
   useLinkScanner,
@@ -606,6 +607,7 @@ function AutoImport() {
   const list = useImportTokens();
   const create = useCreateImportToken();
   const revoke = useRevokeImportToken();
+  const clearIps = useClearImportTokenIps();
   const rotate = useRotateImportToken();
   const setRate = useImportTokenRate();
   const [name, setName] = useState("pentest-orchestrator");
@@ -706,6 +708,28 @@ function AutoImport() {
                   </span>
                 )}
                 {t.rate === "high" && <Badge tone="slate">ruime rem</Badge>}
+                {(t.known_ips?.length ?? 0) > 1 && (
+                  <span className="text-xs text-slate-500" title={`Gekende adressen (oudste eerst): ${t.known_ips!.join(", ")}`}>
+                    {t.known_ips!.length} adressen: {t.known_ips!.slice(-5).reverse().join(", ")}
+                    {t.known_ips!.length > 5 && " …"}{" "}
+                    <button
+                      type="button"
+                      className="underline"
+                      disabled={clearIps.isPending}
+                      onClick={async () => {
+                        if (
+                          await askConfirm(
+                            `De ${t.known_ips!.length} gekende adressen van "${t.name}" wissen? De sleutel blijft werken; het volgende gebruik staat weer als eerste gebruik in het logboek.`,
+                            { confirmLabel: "Wissen" },
+                          )
+                        )
+                          clearIps.mutate(t.id);
+                      }}
+                    >
+                      wissen
+                    </button>
+                  </span>
+                )}
                 {t.expired ? (
                   <span className="font-medium text-red-600">verlopen</span>
                 ) : t.expires_at ? (
