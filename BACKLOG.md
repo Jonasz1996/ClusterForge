@@ -10,10 +10,27 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 Ronde 2 (30/11 avond): punten 1 tot 16 zijn klaar (#216 tot #241); 17 tot 28
 zijn de nieuwe lijst.
 
+Ronde 3 (30/11 laat): punten 17 tot 28 zijn klaar (#243 tot #254); 29 tot 40
+zijn de nieuwe lijst. Ze komen uit wat de vorige rondes openlieten: de
+nieuwe bewaking ook bewaken, wat Jonas nog open had (HAProxy op de
+databaseclusters) en wat de wachtrij van CI korter maakt.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 29 | Login-blokkade met de hand opheffen: knop bij de regel in Wat moet ik doen, met bevestiging en in het logboek | security | H | Nu de blokkades in de database staan, heft een herstart ze niet meer op; een echte gebruiker die zich vergiste, moet anders een kwartier wachten. |
+| 30 | HAProxy-backends bewaken: servers in DOWN, MAINT of L7TOUT uit de stats-socket (alleen lezen) in Wat moet ik doen | monitoring | H | Op de databaseclusters stond node3 op L7TOUT zonder dat iemand het zag. |
+| 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten of meer dan 1000 regels achter in Wat moet ik doen | monitoring | M | Een SIEM die niets meer krijgt, merk je anders pas bij een onderzoek. |
+| 32 | Authentik-outpost die zich niet meldt ook als melding (kritiek, met Werkt weer), niet alleen in Wat moet ik doen | meldingen | M | Inloggen via die outpost werkt dan niet; dat mag niet tot de volgende keer kijken wachten. |
+| 33 | Weekrapport: capaciteit (schijven en geheugen vol binnen de drempel) en nieuwe beveiligingsbevindingen van de week erbij | rapport | M | Het rapport is om door te sturen; nu mist het wat er op komst is. |
+| 34 | Capaciteit: CPU per Proxmox-host (vCPU's van de gasten tegenover de cores, en de trend van de belasting) | capaciteit | M | Na schijf en geheugen het derde dat een host vol laat lopen. |
+| 35 | CI sneller: de tests van httpapi in twee of drie delen (shards) naast elkaar | devex | M | Die suite duurt 10 minuten en houdt elke PR op. |
+| 36 | Wat moet ik doen: per regel sinds wanneer ze openstaat | UX | M | Wat al dagen openstaat, verdient een andere aanpak dan wat net binnenkwam. |
+| 37 | Meldingen: knop "Nu sturen" voor het dagoverzicht en de weekmelding (met bevestiging), om te zien hoe ze eruitzien | UX | L | Nu zie je ze pas de volgende ochtend of maandag. |
+| 38 | Ongebruikte API-tokens en importsleutels (90 dagen niet gebruikt) in Wat moet ik doen, met intrekken | security | L | Een vergeten sleutel is een open deur. |
+| 39 | Draaiboek: hoofdstukken Authentik-outpost dood, syslog loopt achter en HAProxy-backend down | docs | L | Bij elke nieuwe melding hoort wat je dan doet. |
+| 40 | Logboek: export ook als CSV (naast NDJSON), voor een rekenblad | UX | L | Om een maand aan iemand door te sturen die geen jq gebruikt. |
 
 ## Klaar
 
