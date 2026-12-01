@@ -100,6 +100,12 @@ export const promAlerts: PromAlert[] = [
     summary: "Al vijf weken geen back-upcontrole voor {{ $labels.cluster }}.",
   },
   {
+    alert: "ClusterForgeToepassenMislukt",
+    expr: 'clusterforge_rollouts_7d{status="failed"} > 2',
+    severity: "warning",
+    summary: "Toepassen mislukte deze week meer dan twee keer op {{ $labels.cluster }}.",
+  },
+  {
     alert: "ClusterForgeMislukteLogins",
     expr: 'clusterforge_logins_24h{outcome="failed"} > 20',
     severity: "warning",
