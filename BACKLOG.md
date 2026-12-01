@@ -112,6 +112,11 @@ Ronde 22 (1/12 ochtend): punten 245 tot 256 zijn klaar (#519 tot #530).
 257 tot 268 zijn de nieuwe lijst: de laatste stukken inventaris als tabel,
 het Grafana-dashboard aanvullen en de meldingen per kanaal beter volgen.
 
+Ronde 23 (1/12 ochtend): punten 257 tot 268 zijn klaar (#531 tot #550), met
+daartussen Jonas' punten 269 tot 274 (recepten bijwerken met back-up). 275
+tot 286 zijn de nieuwe lijst: wat er bij het bijwerken van recepten nog
+openligt, en de nieuwe data zichtbaar maken.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -121,7 +126,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 275 | Recepten: een gewijzigde instelling (base.env, zoals Dashboard-host) herstart de app niet bij Toepassen; een stap "herstarten na een wijziging" moet meelopen als een bestand van de app verandert | recept | H | Zelfde soort fout als de versie (269/274). |
+| 276 | Homepage-recept: back-up vóór een nieuwe versie en terugzetten, zoals cssthema en VaultX | recept | H | Elke update terug te draaien. |
+| 277 | Authentik-recept: database-dump vóór een nieuw image (migraties zijn eenrichting) | recept | H | Snapshot van één node draait Patroni niet terug. |
+| 278 | Toepassen: snapshot vooraf per cluster uit te zetten (opslag of bind mounts zonder snapshots) | recept | M | Nu alleen een melding in de stap. |
+| 279 | Update-snapshots: filter per cluster en "alles van deze taak verwijderen…" | web | M | Na elke Toepassen komen er snapshots bij. |
+| 280 | Data: tabel `update_snapshots` (node, gast, genomen, teruggezet, verwijderd) | data | L | Snapshots opvolgen in Power BI. |
+| 281 | Prometheus: snapshots die vóór Toepassen mislukten (teller per cluster) | metrics | M | Een stille fout zichtbaar maken. |
+| 282 | Grafana-dashboard: paneel Wat moet ik doen per dag (attention_daily) | docs | L | Is het rustiger? |
+| 283 | Grafana-dashboard: paneel VIP-wissels (vips) | docs | L | Flappende VIP's. |
+| 284 | Docs: recepten bijwerken en terugdraaien (versie, back-up, snapshot, terugzetten) | docs | M | Eén pagina voor Jonas' nieuwe werkwijze. |
+| 285 | Data: tabel `rollouts` (Toepassen per cluster: wanneer, wie, revisie, uitkomst, duur) | data | M | Hoe vaak en hoe lang bijwerken duurt. |
+| 286 | API-gids: metrieken, tabellen en alarmen van ronde 23, en lijst ronde 24 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -400,3 +416,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 272 | cssthema: parameter Aanmelden (geen, lokaal, oidc) | #547 |
 | 273 | cssthema: cssthema-account op elke node | #548 |
 | 267 | Data: tabel `attention_daily` | #549 |
+| 268 | API-gids ronde 22 en ronde 23 | #550 |
