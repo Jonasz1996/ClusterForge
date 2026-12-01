@@ -31,6 +31,10 @@ func TestDraaiboekTerugdraaien(t *testing.T) {
 			t.Errorf("mist %q:\n%s", want, md)
 		}
 	}
+	// Backlog 322: het alarm staat erbij, met het statuscommando.
+	if !strings.Contains(md, "### Toepassen mislukt: de nieuwe versie start niet gezond") || !strings.Contains(md, "```sh\nx status\n```") {
+		t.Errorf("alarm na een update ontbreekt:\n%s", md)
+	}
 	if strings.Contains(md, "dan de commando's hieronder: **Stand van deze node**") {
 		t.Error("Stand van deze node is geen commando om terug te zetten")
 	}
