@@ -181,6 +181,9 @@ type Problem struct {
 	// regels in een gearchiveerde maand (backlog 90).
 	Kind   string `json:"kind"`
 	Action string `json:"action,omitempty"`
+	// Month: bij een probleem in het archief de maand (2006-01), want de
+	// regel staat niet meer in het logboek (backlog 110).
+	Month string `json:"month,omitempty"`
 }
 
 // Result is de uitkomst van Verify.
@@ -282,9 +285,9 @@ func (s *Service) Verify(ctx context.Context) (Result, error) {
 				d, ok := am.digests[eventID]
 				switch {
 				case !ok:
-					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_missing"})
+					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_missing", Month: am.month.Format("2006-01")})
 				case !bytes.Equal(d.digest, digest):
-					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_changed", Action: d.action})
+					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_changed", Action: d.action, Month: am.month.Format("2006-01")})
 				default:
 					res.ArchiveVerified++
 				}

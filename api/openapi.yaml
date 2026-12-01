@@ -10034,6 +10034,7 @@ components:
               seq: { type: integer, format: int64 }
               kind: { type: string, enum: [changed, deleted, chain, archive_changed, archive_missing] }
               action: { type: string }
+              month: { type: string, description: "Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief" }
         more: { type: integer, format: int64, description: Meer problemen dan er in problems staan }
     ApiTokenUpdate:
       type: object

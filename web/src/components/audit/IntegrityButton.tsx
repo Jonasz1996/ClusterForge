@@ -16,6 +16,7 @@ type Problem = {
   seq: number;
   kind: "changed" | "deleted" | "chain" | "archive_changed" | "archive_missing";
   action?: string;
+  month?: string;
 };
 type Result = {
   checked_at: string;
@@ -113,6 +114,11 @@ function IntegrityModal({ onClose }: { onClose: () => void }) {
                     {p.event_id}
                     {p.action && (
                       <span className="text-slate-500"> ({p.action})</span>
+                    )}
+                    {p.month && (
+                      <span className="text-slate-500">
+                        , archief {p.month}
+                      </span>
                     )}
                   </li>
                 ))}
