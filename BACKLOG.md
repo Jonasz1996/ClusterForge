@@ -126,7 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 287 | Homepage-recept: dump van vóór een update terugzetten vanuit ClusterForge (TimescaleDB: pre/post_restore als superuser op de primary, zoals de overname) | recept | M | Nu alleen de dump; terugzetten met de hand. |
 | 278 | Toepassen: snapshot vooraf per cluster uit te zetten (opslag of bind mounts zonder snapshots) | recept | M | Nu alleen een melding in de stap. |
 | 279 | Update-snapshots: filter per cluster en "alles van deze taak verwijderen…" | web | M | Na elke Toepassen komen er snapshots bij. |
 | 280 | Data: tabel `update_snapshots` (node, gast, genomen, teruggezet, verwijderd) | data | L | Snapshots opvolgen in Power BI. |
@@ -418,3 +417,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | #551 |
 | 276 | Homepage: dump vóór een nieuwe versie | #552 |
 | 277 | Authentik: dump vóór nieuw image | #553 |
+| 287 | Homepage: dump terugzetten | #554 |

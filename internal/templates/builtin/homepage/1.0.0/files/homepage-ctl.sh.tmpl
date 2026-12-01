@@ -31,6 +31,9 @@
 #   homepage-ctl.sh afronden           de oude PostgreSQL stoppen (data blijft)
 #   homepage-ctl.sh terug              terug naar de oude homepage op deze node
 #   homepage-ctl.sh bouwen | gebouwd   homepage ophalen en bouwen / is het gebouwd?
+#   homepage-ctl.sh voor-update | backups | terugzetten [dump]
+#                                      dump vóór een nieuwe versie / de dumps /
+#                                      een dump terugzetten (op de primary)
 #   homepage-ctl.sh timescaledb | timescaledb-ok
 #   homepage-ctl.sh nginx | nginx-ok   nginx-site van de homepage
 #   homepage-ctl.sh mappen | mappen-ok
@@ -920,20 +923,87 @@ mappen() {
 # node maakt er een voor hij bouwt; lukt ze niet, dan bouwt hij niet.
 VOOR=$BACKUPS/cf-voor-update
 VOOR_KEEP=${CF_HP_VOOR_KEEP:-10}
-voor_update() {
-  [ -n "$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)" ] || { echo "Nog niets gebouwd; geen back-up nodig."; return 0; }
-  say "Back-up vóór de nieuwe versie"
+# voor_dump [achtervoegsel]: een dump in $VOOR met de commit en de versie van
+# TimescaleDB ernaast; schrijft het pad van de dump naar stdout.
+voor_dump() {
   mkdir -p "$VOOR" && chmod 0700 "$VOOR" || fail "map $VOOR"
-  t=$(date +%Y%m%d-%H%M%S)
-  f=$VOOR/homepage-$t.dump
+  f=$VOOR/homepage-$(date +%Y%m%d-%H%M%S)${1:-}.dump
   (umask 077 && pgtool pg_dump -Fc > "$f.part" 2> "$f.log") && [ -s "$f.part" ] && pg_restore --list "$f.part" > /dev/null ||
-    { cat "$f.log" >&2; rm -f "$f.part" "$f.log"; fail "back-up (pg_dump) mislukte; de nieuwe versie wordt niet gebouwd (er is niets veranderd)"; }
+    { cat "$f.log" >&2; rm -f "$f.part" "$f.log"; return 1; }
   rm -f "$f.log"
   mv "$f.part" "$f"
   cut -d' ' -f2 "$STATE/gebouwd" > "${f%.dump}.commit" 2>/dev/null
+  pg -c "SELECT extversion FROM pg_extension WHERE extname = 'timescaledb'" > "${f%.dump}.timescaledb" 2>/dev/null
+  echo "$f"
+}
+voor_update() {
+  [ -n "$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)" ] || { echo "Nog niets gebouwd; geen back-up nodig."; return 0; }
+  say "Back-up vóór de nieuwe versie"
+  f=$(voor_dump) || fail "back-up (pg_dump) mislukte; de nieuwe versie wordt niet gebouwd (er is niets veranderd)"
   # shellcheck disable=SC2012
-  ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | sort -r | tail -n +"$((VOOR_KEEP + 1))" | while read -r old; do rm -f "$old" "${old%.dump}.commit"; done
+  ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | grep -v -- -voor-terugzetten | sort -r | tail -n +"$((VOOR_KEEP + 1))" |
+    while read -r old; do rm -f "$old" "${old%.dump}.commit" "${old%.dump}.timescaledb"; done
   echo "back-up klaar: $f"
+}
+# terugzetten [dump] (backlog 287): een dump van vóór een update terug in de
+# database van het cluster, zoals de overname: als superuser op de primary,
+# database opnieuw aanmaken, met TimescaleDB eerst pre_restore en daarna
+# post_restore. De code moet die van de dump zijn (eerst Versie terug en
+# Toepassen). De stand van nu gaat eerst in een dump (-voor-terugzetten).
+terugzetten() {
+  if [ -n "${1:-}" ]; then
+    src=$1
+    case "$src" in /*) ;; *) src=$VOOR/$src ;; esac
+    case "$src" in *.dump) ;; *) src=$src.dump ;; esac
+  else
+    # shellcheck disable=SC2012
+    src=$(ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | grep -v -- -voor-terugzetten | sort -r | head -n 1)
+  fi
+  [ -n "$src" ] && [ -s "$src" ] || fail "geen back-up gevonden${1:+ ($1)} (backups toont wat er is)"
+  want=$(cat "${src%.dump}.commit" 2>/dev/null)
+  have=$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)
+  if [ -n "$want" ] && [ "$want" != "$have" ]; then
+    fail "de back-up is van commit $want, hier is $have gebouwd. Zet eerst Versie van de homepage op $want en Toepassen; daarna terugzetten (er is niets veranderd)"
+  fi
+  pg_restore --list "$src" > /dev/null || fail "de back-up $src is onleesbaar (er is niets veranderd)"
+  primary_hier || fail "PostgreSQL van het cluster is op deze node geen primary. Doe het terugzetten op de primary (Databases → PostgreSQL van dit cluster), of maak $ME primary (er is niets veranderd)"
+  db=$(b POSTGRES_DB)
+  user=$(b POSTGRES_USER)
+  meta=$(db_meta) || fail "de database van het cluster antwoordt niet (er is niets veranderd)"
+  [ -n "$(metafield "$meta" ready)" ] || fail "de database is nog niet in gebruik genomen ($meta); terugzetten is voor een cluster dat draait"
+  TS=$(cat "${src%.dump}.timescaledb" 2>/dev/null)
+  [ -n "$TS" ] || TS=$(pg -c "SELECT extversion FROM pg_extension WHERE extname = 'timescaledb'" 2>/dev/null)
+  if [ -n "$TS" ] && [ "$(supg -d postgres -c "SELECT count(*) FROM pg_available_extension_versions WHERE name = 'timescaledb' AND version = '$TS'")" != 1 ]; then
+    fail "de back-up heeft TimescaleDB $TS nodig en die versie staat hier niet (er is niets veranderd)"
+  fi
+  say "Eerst de stand van nu bewaren"
+  nu=$(voor_dump -voor-terugzetten) || fail "back-up van de stand van nu mislukte (er is niets veranderd)"
+  echo "  $nu"
+  log=$nu.restore.log
+  say "Homepage op deze node stoppen"
+  sysctl_ stop "$WORKER" "$API" "$SYSLOG"
+  say "Database terugzetten uit $(basename "$src")${TS:+ (TimescaleDB $TS)}"
+  supg -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" -c "CREATE DATABASE \"$db\" OWNER \"$user\" TEMPLATE template0" > /dev/null ||
+    fail "database opnieuw aanmaken mislukte; zet de stand van nu terug met: homepage-ctl.sh terugzetten $nu (code van nu)"
+  # De markering (commentaar op de database) zit niet in de dump.
+  supg -d "$db" -c "COMMENT ON DATABASE \"$db\" IS '$meta'" > /dev/null
+  if [ -n "$TS" ]; then
+    supg -d "$db" -c "CREATE EXTENSION IF NOT EXISTS timescaledb VERSION '$TS'" -c "SELECT timescaledb_pre_restore()" > /dev/null ||
+      fail "TimescaleDB $TS klaarzetten mislukte; de stand van nu staat in $nu"
+    runpg pg_restore -p "$SU_PORT" -d "$db" --no-tablespaces < "$src" 2> "$log"
+    supg -d "$db" -c "SELECT timescaledb_post_restore()" > /dev/null || fail "timescaledb_post_restore() mislukte; de stand van nu staat in $nu"
+    if ! sh "$CODE/deploy/herstelfouten.sh" "$log" >&2; then
+      fail "terugzetten (pg_restore) gaf fouten, zie $log; de stand van nu staat in $nu"
+    fi
+  else
+    runpg pg_restore -p "$SU_PORT" -d "$db" --no-tablespaces --single-transaction --exit-on-error < "$src" 2> "$log" ||
+      { sed 's/^/  /' "$log" >&2; fail "terugzetten (pg_restore) mislukte, zie $log; de stand van nu staat in $nu"; }
+  fi
+  [ "$(pg -c 'SELECT 1 FROM alembic_version LIMIT 1' 2>/dev/null)" = 1 ] || fail "na het terugzetten ontbreekt alembic_version; de stand van nu staat in $nu"
+  supg -d "$db" -c "ANALYZE" > /dev/null 2>&1
+  sysctl_ start --no-block "$API" "$SYSLOG"
+  worker_mag && sysctl_ start --no-block "$WORKER"
+  echo "Teruggezet: $(basename "$src"). Herstart de homepage op de andere nodes (Toepassen, of systemctl restart cf-homepage-api op elke node)."
 }
 # backups toont de dumps van vóór een update, de nieuwste eerst, met hun commit.
 backups() {
@@ -1160,6 +1230,7 @@ case "${1:-}" in
   bouwen) bouwen ;;
   voor-update) voor_update ;;
   backups) backups ;;
+  terugzetten) terugzetten "${2:-}" ;;
   gebouwd) gebouwd ;;
   timescaledb) timescaledb ;;
   timescaledb-ok) timescaledb_ok ;;
