@@ -507,4 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen | #613 |
 | 337 | Weekrapport: accountwijzigingen | #614 |
 | 338 | CLI: user list en user break-glass | #615 |
-| 339 | Data: users met break_glass en tijdelijk wachtwoord | PR_NR |
+| 339 | Data: users met break_glass en tijdelijk wachtwoord | #616 |
