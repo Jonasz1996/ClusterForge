@@ -162,6 +162,7 @@ var Templates = map[string][]portSpec{
 		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
 		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
 		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081")),
+		lbl("Virusscan: clamd (plugin, eigen node)", tcp(ClassContainers, "3310")),
 		// Het platform als NAS (plugins nas-sftp, nas-ftp, nas-nfs, nas-smb;
 		// standaard uit): de app publiceert de poorten altijd, maar er luistert
 		// pas iets als de plugin aan staat. Alleen het eigen netwerk.
