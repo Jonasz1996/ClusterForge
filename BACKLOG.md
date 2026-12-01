@@ -169,7 +169,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 354 | Data: tabel account_events (wijzigingen en logins per account) voor Power BI | data | L | Wie deed wat met welk account, over maanden. |
 | 355 | API-gids: metrieken, tabellen en alarmen van ronde 28, en lijst ronde 29 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 351 | Toepassen: duur van de vorige keer | #628 |
 | 352 | Metric duur laatste Toepassen | #629 |
 | 353 | Weekrapport: duur Toepassen | #630 |
+| 354 | Data account_events | PR_NR |

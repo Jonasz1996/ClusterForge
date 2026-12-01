@@ -189,6 +189,21 @@ var dataSets = []dataSet{
 			GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3, 4, 5`,
 	},
 	{
+		// Backlog 354: wie deed wat met welk account, over maanden. Elke
+		// regel over een bestaand account (aanmaken, rol, 2FA, wachtwoord,
+		// logins, sessies), met wie het deed en de manier van aanmelden.
+		// Geen adressen en niets van wat er getypt werd.
+		Name: "account_events", Description: "Elke wijziging en login van een account: tijd, account, soort, door wie (gebruiker, system of agent) en de manier van aanmelden. Geen adressen of geheimen.", Timed: true,
+		Columns: []string{"ts", "account", "action", "by", "method"},
+		sql: `SELECT e.ts, u.username, e.action,
+				CASE WHEN e.actor_type = 'user' THEN coalesce(a.username, '') ELSE e.actor_type::text END,
+				coalesce(e.payload->>'method', '')
+			FROM events e JOIN users u ON u.id::text = e.subject_id
+			LEFT JOIN users a ON e.actor_type = 'user' AND a.id::text = e.actor_id
+			WHERE e.subject_type = 'user' AND e.ts >= $1 AND e.ts < $2
+			ORDER BY e.ts, e.id`,
+	},
+	{
 		// Backlog 202: de ruis van de meldingen (Jonas 1/12, punt 3).
 		Name: "notify_daily", Description: "Meldingen per dag, soort en uitkomst: los gestuurd, gebundeld of tegengehouden (herhaling, gedempt, grens, stille uren).", Timed: true,
 		Columns: []string{"day", "event", "level", "outcome", "count"},
