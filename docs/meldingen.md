@@ -1,0 +1,60 @@
+# Meldingen
+
+Alles staat onder **Instellingen → Meldingen**. Deze pagina legt uit wat een melding geeft, waar ze naartoe gaat en hoe ClusterForge voorkomt dat de belangrijke verdrinken in de ruis.
+
+## Kanalen
+
+Een kanaal is ntfy, Discord, Slack of een eigen webhook (hoogstens 10). Per kanaal kies je:
+
+| Instelling | Keuzes | Betekenis |
+| --- | --- | --- |
+| Wat | alles, vanaf waarschuwing, alleen kritiek | Welk niveau naar dit kanaal gaat. "Werkt weer" gaat altijd naar elk kanaal. |
+| Overzichten | volgt Wat, altijd, nooit | Dagoverzicht en weekmelding. |
+| Herinneringen | volgt Wat, altijd, nooit | Herinneringen aan rode regels van Wat moet ik doen. |
+| Stille uren | volgen, niet volgen | Een kanaal dat ze niet volgt (bv. Discord), krijgt ook 's nachts alles. |
+
+**Test** stuurt een proefbericht; de status per kanaal (laatste aflevering, fouten na elkaar) staat bij het kanaal.
+
+## Wat een melding geeft
+
+- **Incidenten** vanaf een ernst (kritiek, hoog of alles), met of zonder "opgelost", en labclusters alleen als je dat aanzet.
+- **Mislukte taken en acties** (bijwerken, agentupdate, dump, GitOps, onderhoud).
+- **Dienst plat** (kritiek) en weer werkend.
+- **Zabbix-problemen** op ClusterForge-nodes vanaf een ernst; een probleem dat iemand escaleert, komt altijd.
+- **Certificaten** die binnen een week verlopen, elke ochtend om 9 uur.
+- **Herinnering** als een rode regel van Wat moet ik doen een aantal uur openstaat, eenmaal of elke 24 uur.
+- **Dagoverzicht** om 8 uur en **weekmelding** op maandag om 8 uur (standaard uit). Met **nu sturen** krijg je ze meteen.
+
+## Tegen de ruis
+
+In deze volgorde:
+
+1. **Kritiek gaat altijd eerst en altijd door**: niet gebundeld, niet gedempt, niet tegengehouden door de grens of de stille uren.
+2. **Stille uren**: wat niet kritiek is, gaat dan alleen naar kanalen die de stille uren niet volgen.
+3. **Gedempt**: een gedempte soort, titel of cluster komt niet.
+4. **Herhaling**: dezelfde melding (soort en titel) die het laatste uur al vertrok, gaat niet opnieuw.
+5. **Bundelen**: komen er in één ronde meer dan 3 meldingen voor een kanaal, dan krijgt het er één bericht met de lijst ("5 meldingen"), met een link naar Wat moet ik doen. Uit te zetten.
+6. **Grens**: hoogstens 30 berichten per uur; wat erboven gaat, wordt tegengehouden.
+
+Wat er met elke melding gebeurde, staat 30 dagen in het meldingenlogboek.
+
+## Ruis en dempen
+
+Onder **Ruis** zie je over 24 uur, 7 of 30 dagen hoeveel meldingen los gingen, gebundeld of tegengehouden werden, per soort, met de luidste titels en wanneer die het laatst kwamen. Een link **logboek** opent de gebeurtenissen van die soort.
+
+Dempen kan voor 24 uur, 7 dagen of voor altijd, altijd met bevestiging en een regel in het logboek:
+
+| Wat | Hoe | Voorbeeld |
+| --- | --- | --- |
+| Een soort | **Dempen…** bij de soort | Alle "VIP wisselt van eigenaar". |
+| Eén titel | **alleen deze dempen…** in de uitklaplijst | Alleen "Mislukt: back-up vm-x". |
+| Een cluster | kies het cluster, **Cluster dempen…** | Een labcluster tijdens onderhoud. |
+
+Dienst plat en een geëscaleerd Zabbix-probleem kun je niet dempen. Wat gedempt is, staat onder **Gedempt** (tot en sinds wanneer), bovenaan de pagina van een gedempt cluster, en onderaan het dag- en weekoverzicht. Is iets 30 dagen voor altijd gedempt, dan komt het terug in Wat moet ik doen.
+
+Wat moet ik doen meldt ook een soort die meer dan 50 keer per dag kwam: los de oorzaak op of demp ze.
+
+## Van buiten
+
+- **Prometheus** (`/metrics`): kanaalstatus, uitkomsten van 24 uur, wat gedempt is en tot wanneer. Voorbeeldalarmen in Instellingen → API, groep Meldingen. Zie [Prometheus koppelen](prometheus.md).
+- **Power BI en Grafana** (`/api/v1/data`): `notify_daily`, `notify_titles`, `notify_channels` en `muted`. Zie [Power BI](powerbi.md) en [Grafana](grafana.md).
