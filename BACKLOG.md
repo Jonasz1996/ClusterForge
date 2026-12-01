@@ -417,4 +417,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 268 | API-gids ronde 22 en ronde 23 | #550 |
 | 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | #551 |
 | 276 | Homepage: dump vóór een nieuwe versie | #552 |
-| 277 | Authentik: dump vóór nieuw image | PR_NR |
+| 277 | Authentik: dump vóór nieuw image | #553 |
