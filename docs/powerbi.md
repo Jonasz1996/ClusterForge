@@ -14,6 +14,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | --- | --- | --- |
 | `clusters` | cluster, met de toestand nu | nu |
 | `nodes` | node, met cluster, adres en agent | nu |
+| `vips` | VIP met cluster, interface, eigenaar nu, `owner_since` en `changes_24h` (wissels van eigenaar in 24 uur) | nu |
 | `agents` | agent per node: versie, online, laatst gezien en toestand tegenover de aangeboden agent (`outdated`, `failed` …) | nu |
 | `certificates` | certificaat op een node, in NPM of in Proxmox: waar, uitgever, `not_after`, `days_left` en status | nu |
 | `uptime_daily` | cluster per dag: uptime %, seconden plat en verminderd, aantal keren plat | periode |
