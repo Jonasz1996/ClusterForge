@@ -3726,6 +3726,27 @@ func (e NotifyRulesIncidents) Valid() bool {
 	}
 }
 
+// Defines values for PentestNodeNodeType.
+const (
+	PentestNodeNodeTypeProduction    PentestNodeNodeType = "production"
+	PentestNodeNodeTypeTemplateClone PentestNodeNodeType = "template-clone"
+	PentestNodeNodeTypeUnknown       PentestNodeNodeType = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PentestNodeNodeType enum.
+func (e PentestNodeNodeType) Valid() bool {
+	switch e {
+	case PentestNodeNodeTypeProduction:
+		return true
+	case PentestNodeNodeTypeTemplateClone:
+		return true
+	case PentestNodeNodeTypeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PveCallInputMethod.
 const (
 	PveCallInputMethodCreate PveCallInputMethod = "create"
@@ -5139,6 +5160,27 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetNodePentestJSONBodyNodeType.
+const (
+	SetNodePentestJSONBodyNodeTypeProduction    SetNodePentestJSONBodyNodeType = "production"
+	SetNodePentestJSONBodyNodeTypeTemplateClone SetNodePentestJSONBodyNodeType = "template-clone"
+	SetNodePentestJSONBodyNodeTypeUnknown       SetNodePentestJSONBodyNodeType = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SetNodePentestJSONBodyNodeType enum.
+func (e SetNodePentestJSONBodyNodeType) Valid() bool {
+	switch e {
+	case SetNodePentestJSONBodyNodeTypeProduction:
+		return true
+	case SetNodePentestJSONBodyNodeTypeTemplateClone:
+		return true
+	case SetNodePentestJSONBodyNodeTypeUnknown:
 		return true
 	default:
 		return false
@@ -14175,6 +14217,44 @@ type PbsOrphans struct {
 	Tags []string `json:"tags"`
 }
 
+// PentestNode Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item.
+type PentestNode struct {
+	ClonedFrom  string                                `json:"cloned_from"`
+	Cluster     string                                `json:"cluster"`
+	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	Environment string                                `json:"environment"`
+	Hostname    string                                `json:"hostname"`
+	Id          openapi_types.UUID                    `json:"id"`
+	Ips         []string                              `json:"ips"`
+	Lifecycle   string                                `json:"lifecycle"`
+
+	// NodeType unknown telt als productie; een node in een prodcluster is altijd production
+	NodeType PentestNodeNodeType `json:"node_type"`
+
+	// PentestAllowed Op een niet-kloon altijd false
+	PentestAllowed bool   `json:"pentest_allowed"`
+	PentestWindow  string `json:"pentest_window"`
+	PrimaryIp      string `json:"primary_ip"`
+	Proxmox        nullable.Nullable[struct {
+		ConnectionId *openapi_types.UUID `json:"connection_id,omitempty"`
+		Host         string              `json:"host"`
+
+		// MatchedByName Via de naam gevonden
+		MatchedByName *bool  `json:"matched_by_name,omitempty"`
+		Status        string `json:"status"`
+		Type          string `json:"type"`
+		Vmid          int    `json:"vmid"`
+	}] `json:"proxmox"`
+	Role string `json:"role"`
+
+	// RollbackAllowed Op een niet-kloon altijd false
+	RollbackAllowed bool     `json:"rollback_allowed"`
+	Tags            []string `json:"tags"`
+}
+
+// PentestNodeNodeType unknown telt als productie; een node in een prodcluster is altijd production
+type PentestNodeNodeType string
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -18348,6 +18428,19 @@ type GetNodeMetricsParams struct {
 	To   *MetricsTo   `form:"to,omitempty" json:"to,omitempty"`
 }
 
+// SetNodePentestJSONBody defines parameters for SetNodePentest.
+type SetNodePentestJSONBody struct {
+	NodeType       SetNodePentestJSONBodyNodeType `json:"node_type"`
+	PentestAllowed *bool                          `json:"pentest_allowed,omitempty"`
+
+	// PentestWindow Zoals :45-:00 of 01:00-05:00, of leeg
+	PentestWindow   *string `json:"pentest_window,omitempty"`
+	RollbackAllowed *bool   `json:"rollback_allowed,omitempty"`
+}
+
+// SetNodePentestJSONBodyNodeType defines parameters for SetNodePentest.
+type SetNodePentestJSONBodyNodeType string
+
 // GetNodeTimelineParams defines parameters for GetNodeTimeline.
 type GetNodeTimelineParams struct {
 	// From Vanaf dit tijdstip; standaard 24 uur geleden
@@ -19116,6 +19209,9 @@ type ToggleNodeCronJSONRequestBody ToggleNodeCronJSONBody
 
 // CleanupNodeDiskJSONRequestBody defines body for CleanupNodeDisk for application/json ContentType.
 type CleanupNodeDiskJSONRequestBody CleanupNodeDiskJSONBody
+
+// SetNodePentestJSONRequestBody defines body for SetNodePentest for application/json ContentType.
+type SetNodePentestJSONRequestBody SetNodePentestJSONBody
 
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
@@ -20424,6 +20520,12 @@ type ServerInterface interface {
 	// GetNodeMetrics Grafieken van één node uit VictoriaMetrics
 	// (GET /nodes/{nodeId}/metrics)
 	GetNodeMetrics(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeMetricsParams)
+	// GetNodePentest De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+	// (GET /nodes/{nodeId}/pentest)
+	GetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// SetNodePentest Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+	// (PUT /nodes/{nodeId}/pentest)
+	SetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// GetNodeTimeline De tijdlijn van een node, oudste eerst
 	// (GET /nodes/{nodeId}/timeline)
 	GetNodeTimeline(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeTimelineParams)
@@ -23166,6 +23268,18 @@ func (_ Unimplemented) GetNodeLogSources(w http.ResponseWriter, r *http.Request,
 // GetNodeMetrics Grafieken van één node uit VictoriaMetrics
 // (GET /nodes/{nodeId}/metrics)
 func (_ Unimplemented) GetNodeMetrics(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeMetricsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNodePentest De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+// (GET /nodes/{nodeId}/pentest)
+func (_ Unimplemented) GetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetNodePentest Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+// (PUT /nodes/{nodeId}/pentest)
+func (_ Unimplemented) SetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34201,6 +34315,58 @@ func (siw *ServerInterfaceWrapper) GetNodeMetrics(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetNodePentest operation middleware
+func (siw *ServerInterfaceWrapper) GetNodePentest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNodePentest(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNodePentest operation middleware
+func (siw *ServerInterfaceWrapper) SetNodePentest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNodePentest(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetNodeTimeline operation middleware
 func (siw *ServerInterfaceWrapper) GetNodeTimeline(w http.ResponseWriter, r *http.Request) {
 
@@ -39695,6 +39861,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.GetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.SetNodePentest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

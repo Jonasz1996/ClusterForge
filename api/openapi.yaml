@@ -1290,6 +1290,47 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /nodes/{nodeId}/pentest:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getNodePentest
+      summary: De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PentestNode" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setNodePentest
+      summary: Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_type]
+              properties:
+                node_type: { type: string, enum: [production, template-clone, unknown] }
+                pentest_allowed: { type: boolean }
+                pentest_window: { type: string, description: "Zoals :45-:00 of 01:00-05:00, of leeg" }
+                rollback_allowed: { type: boolean }
+      responses:
+        "200":
+          description: OK, de nieuwe stand
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PentestNode" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10706,6 +10747,37 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    PentestNode:
+      type: object
+      description: Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item.
+      required: [id, hostname, role, primary_ip, ips, tags, lifecycle, cluster_id, cluster, environment, proxmox, node_type, cloned_from, pentest_allowed, pentest_window, rollback_allowed]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        role: { type: string }
+        primary_ip: { type: string }
+        ips: { type: array, items: { type: string } }
+        tags: { type: array, items: { type: string } }
+        lifecycle: { type: string }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        cluster: { type: string }
+        environment: { type: string }
+        proxmox:
+          type: object
+          nullable: true
+          required: [vmid, type, host, status]
+          properties:
+            connection_id: { type: string, format: uuid }
+            vmid: { type: integer }
+            type: { type: string }
+            host: { type: string }
+            status: { type: string }
+            matched_by_name: { type: boolean, description: Via de naam gevonden, geen vaste koppeling }
+        node_type: { type: string, enum: [production, template-clone, unknown], description: "unknown telt als productie; een node in een prodcluster is altijd production" }
+        cloned_from: { type: string }
+        pentest_allowed: { type: boolean, description: Op een niet-kloon altijd false }
+        pentest_window: { type: string }
+        rollback_allowed: { type: boolean, description: Op een niet-kloon altijd false }
     MailRelayNode:
       type: object
       required: [node_id, hostname, cluster_id, cluster, online, queue, deferred, active, vip, relay, queue_warn, growing, at]

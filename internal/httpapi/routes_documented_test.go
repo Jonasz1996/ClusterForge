@@ -84,7 +84,6 @@ var undocumentedRoutes = []string{
 	"GET /aiverslag/{}/overview",
 	"GET /game-mode",
 	"GET /metrics",
-	"GET /nodes/{}/pentest",
 	"GET /pentest/nodes",
 	"GET /pve/console/{}",
 	"GET /runbook-steps",
@@ -96,5 +95,4 @@ var undocumentedRoutes = []string{
 	"POST /self/check-image",
 	"POST /self/move",
 	"POST /self/update",
-	"PUT /nodes/{}/pentest",
 }

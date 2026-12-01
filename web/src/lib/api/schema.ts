@@ -1149,6 +1149,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/nodes/{nodeId}/pentest": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        nodeId: string;
+      };
+      cookie?: never;
+    };
+    /** De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18) */
+    get: operations["getNodePentest"];
+    /** Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin) */
+    put: operations["setNodePentest"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -9691,6 +9711,42 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @description Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item. */
+    PentestNode: {
+      /** Format: uuid */
+      id: string;
+      hostname: string;
+      role: string;
+      primary_ip: string;
+      ips: string[];
+      tags: string[];
+      lifecycle: string;
+      /** Format: uuid */
+      cluster_id: string | null;
+      cluster: string;
+      environment: string;
+      proxmox: {
+        /** Format: uuid */
+        connection_id?: string;
+        vmid: number;
+        type: string;
+        host: string;
+        status: string;
+        /** @description Via de naam gevonden */
+        matched_by_name?: boolean;
+      } | null;
+      /**
+       * @description unknown telt als productie; een node in een prodcluster is altijd production
+       * @enum {string}
+       */
+      node_type: "production" | "template-clone" | "unknown";
+      cloned_from: string;
+      /** @description Op een niet-kloon altijd false */
+      pentest_allowed: boolean;
+      pentest_window: string;
+      /** @description Op een niet-kloon altijd false */
+      rollback_allowed: boolean;
+    };
     MailRelayNode: {
       /** Format: uuid */
       node_id: string;
@@ -21983,6 +22039,69 @@ export interface operations {
             /** Format: uuid */
             job_id: string;
           };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  getNodePentest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        nodeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PentestNode"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  setNodePentest: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        nodeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @enum {string} */
+          node_type: "production" | "template-clone" | "unknown";
+          pentest_allowed?: boolean;
+          /** @description Zoals :45-:00 of 01:00-05:00, of leeg */
+          pentest_window?: string;
+          rollback_allowed?: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description OK, de nieuwe stand */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PentestNode"];
         };
       };
       400: components["responses"]["Error"];

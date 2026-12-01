@@ -474,8 +474,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
 		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
-		api.With(s.requireSession).Get("/nodes/{nodeId}/pentest", s.pentestGet)
-		api.With(s.requireSession).Put("/nodes/{nodeId}/pentest", s.pentestSet)
 		// Pentest-inventaris voor de orchestrator, achter een los alleen-lezen
 		// API-token (cfa_) i.p.v. de sessiecookie of de cfi_-importsleutel.
 		// Least-privilege: enkel lezen (requireAPIToken dwingt GET-only af),
