@@ -435,4 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 294 | Aanmelden: na geweigerde Authentik-login meteen lokaal | #570 |
 | 295 | Datatabel users | #571 |
 | 296 | Prometheus: accounts zonder 2FA en gekoppeld | #572 |
-| 297 | Docs: aanmelden | PR_NR |
+| 297 | Docs: aanmelden | #573 |
