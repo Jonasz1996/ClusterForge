@@ -547,4 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 360 | Data db_stuck | #638 |
 | 361 | Weekrapport: vastgelopen MariaDB per cluster | #639 |
 | 362 | Grafana: vastgelopen MariaDB | #640 |
-| 363 | CLI db selfheal | PR_NR |
+| 363 | CLI db selfheal | #641 |
