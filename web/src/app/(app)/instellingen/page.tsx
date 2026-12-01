@@ -25,11 +25,13 @@ import { SelfHostCard } from "@/components/settings/SelfHostCard";
 import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
+import { AccountsCard } from "@/components/settings/AccountsCard";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
   { id: "prod-2fa", label: "Prodacties" },
   { id: "authentik", label: "Inloggen via Authentik" },
+  { id: "accounts", label: "Accounts" },
   { id: "login-blokkades", label: "Login-blokkades" },
   { id: "wachtwoord", label: "Wachtwoord" },
   { id: "sessies", label: "Sessies" },
@@ -77,6 +79,13 @@ export default function SettingsPage() {
           <Tile wide>
             <div id="authentik" className="scroll-mt-20">
               <OidcSettingsCard />
+            </div>
+          </Tile>
+        )}
+        {isAdmin && (
+          <Tile wide>
+            <div id="accounts" className="scroll-mt-20">
+              <AccountsCard />
             </div>
           </Tile>
         )}

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
@@ -77,5 +80,55 @@ func (s *Service) UnlinkOIDC(ctx context.Context, p Principal, password string) 
 	return s.ev.Write(ctx, nil, events.Event{
 		Actor: events.User(user.ID), SubjectType: "user", SubjectID: user.ID.String(),
 		Action: "user.oidc_unlinked", Payload: map[string]any{"username": user.Username},
+	})
+}
+
+// ErrUserNotFound: het account bestaat niet.
+var ErrUserNotFound = errors.New("account niet gevonden")
+
+// AdminUnlinkOIDC ontkoppelt een ander account van Authentik (backlog 293).
+// De beheerder bevestigt met zijn eigen wachtwoord; het lokale wachtwoord en
+// de 2FA van dat account blijven, zijn sessies worden beëindigd (behalve de
+// huidige als het je eigen account is).
+func (s *Service) AdminUnlinkOIDC(ctx context.Context, p Principal, target uuid.UUID, password string) error {
+	admin, err := s.q.GetUserByID(ctx, p.User.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.reauth.allowed(admin.ID, s.now()); err != nil {
+		return err
+	}
+	ok, err := VerifyPassword(ctx, password, admin.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.reauthFailed(ctx, admin, "oidc_unlink_other", "bad_password")
+		return ErrInvalidCredentials
+	}
+	s.reauth.succeeded(admin.ID)
+	user, err := s.q.GetUserByID(ctx, target)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUserNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if user.OidcSubject == nil {
+		return ValidationError{"dit account is niet aan Authentik gekoppeld"}
+	}
+	if err := s.q.LinkUserOIDC(ctx, store.LinkUserOIDCParams{ID: user.ID}); err != nil {
+		return err
+	}
+	keep := []byte{} // niet nil: "id <> NULL" verwijdert niets
+	if user.ID == admin.ID {
+		keep = p.SessionID
+	}
+	if err := s.q.DeleteUserSessionsExcept(ctx, store.DeleteUserSessionsExceptParams{UserID: user.ID, ID: keep}); err != nil {
+		return err
+	}
+	return s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(admin.ID), SubjectType: "user", SubjectID: user.ID.String(),
+		Action: "user.oidc_unlinked", Payload: map[string]any{"username": user.Username, "by_admin": admin.Username},
 	})
 }
