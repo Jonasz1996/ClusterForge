@@ -15,7 +15,9 @@ FROM nodes n
 LEFT JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN node_facts f ON f.node_id = n.id
-LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc');
+LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc')
+-- Backlog 342: vaste volgorde van sloten (op id), zoals de uitrol.
+ORDER BY n.id;
 
 -- name: ListClusterStatuses :many
 SELECT id, name, type, status, status_reason FROM clusters;

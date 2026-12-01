@@ -829,12 +829,13 @@ func (r *runCtx) activate(ctx context.Context, st *jobs.Step) error {
 	}
 	err := pgx.BeginFunc(ctx, r.s.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if iface != "" {
-			if err := q.SetVIPInterface(ctx, store.SetVIPInterfaceParams{ClusterID: r.p.ClusterID, Address: r.p.VIP, Interface: iface}); err != nil {
-				return err
-			}
-		}
-		for _, n := range r.p.Nodes {
+		// Backlog 342: dezelfde volgorde van sloten als de statusevaluator
+		// (nodes, dan het cluster, dan de VIP's). Eerst de VIP en dan de
+		// nodes gaf af en toe een deadlock met SetVIPOwner. De nodes op id,
+		// zoals de evaluator ze leest.
+		nodes := slices.Clone(r.p.Nodes)
+		slices.SortFunc(nodes, func(a, b plannedNode) int { return strings.Compare(a.ID.String(), b.ID.String()) })
+		for _, n := range nodes {
 			row, err := q.SetNodeLifecycle(ctx, store.SetNodeLifecycleParams{NodeID: n.ID, Lifecycle: store.NodeLifecycleActive})
 			if err != nil {
 				return err
@@ -856,6 +857,11 @@ func (r *runCtx) activate(ctx context.Context, st *jobs.Step) error {
 		// De gewenste staat staat nu op alle nodes.
 		if err := q.MarkSpecApplied(ctx, r.p.ClusterID); err != nil {
 			return err
+		}
+		if iface != "" {
+			if err := q.SetVIPInterface(ctx, store.SetVIPInterfaceParams{ClusterID: r.p.ClusterID, Address: r.p.VIP, Interface: iface}); err != nil {
+				return err
+			}
 		}
 		return r.s.ev.Write(ctx, q, events.Event{
 			Actor: r.actor, SubjectType: "cluster", SubjectID: r.p.ClusterID.String(), ClusterID: &r.p.ClusterID,
