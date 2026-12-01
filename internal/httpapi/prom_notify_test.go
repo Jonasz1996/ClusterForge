@@ -45,9 +45,16 @@ func TestPromNotify(t *testing.T) {
 	if err := e.api.notify.SetMuted(ctx, events.System(), "vip.flapping", true, 24); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 250: ook een titel.
+	if err := e.api.notify.SetMuted(ctx, events.System(), "backup.failed|Back-up vm-x mislukt", true, 0); err != nil {
+		t.Fatal(err)
+	}
 	out := render()
 	for _, want := range []string{
 		`clusterforge_notify_muted{event="job.failed"} 1`,
+		`clusterforge_notify_muted_count{kind="event"} 2`,
+		`clusterforge_notify_muted_count{kind="title"} 1`,
+		`clusterforge_notify_muted_count{kind="cluster"} 0`,
 		`clusterforge_notify_muted{event="vip.flapping"} 1`,
 		`clusterforge_notify_muted_until_timestamp_seconds{event="vip.flapping"} `,
 		`clusterforge_notify_outcomes_24h{outcome="sent"} 1`,

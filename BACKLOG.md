@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 250 | Prometheus: aantal gedempte clusters en titels apart | metrics | L | Alarm op een cluster dat te lang gedempt is. |
 | 251 | Grafana-dashboard: paneel Afleveringen per kanaal (notify_channels) | docs | L | Een stilvallend kanaal zien. |
 | 252 | Grafana-dashboard: paneel Back-ups per dag (backups_daily) | docs | L | De back-uptrend naast de rest. |
 | 253 | Ruis: per titel het laatste tijdstip tonen | meldingen | L | Weten of iets nog speelt voor je dempt. |
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 247 | Data: tabel muted | #521 |
 | 248 | Data: tabel agents | #522 |
 | 249 | Data: tabel certificates | #523 |
+| 250 | Prometheus: gedempt per soort demping | #524 |

@@ -215,6 +215,14 @@ export const promAlerts: PromAlert[] = [
       "De melding {{ $labels.event }} is al een week voor altijd gedempt; is dat nog nodig?",
   },
   {
+    alert: "ClusterForgeClusterLangGedempt",
+    expr: 'clusterforge_notify_muted_count{kind="cluster"} > 0',
+    for: "7d",
+    severity: "warning",
+    summary:
+      "Er is al een week een cluster gedempt; meldingen daarover (behalve kritiek) komen niet. Nog nodig?",
+  },
+  {
     alert: "ClusterForgeDataNietGelezen",
     expr: "time() - clusterforge_data_last_read_timestamp_seconds > 2 * 86400",
     for: "1h",

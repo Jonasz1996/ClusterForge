@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"sort"
+	"strings"
 )
 
 // promNotify schrijft per meldingskanaal hoe de laatste aflevering afliep
@@ -66,6 +67,23 @@ func (s *Server) promNotifyNoise(ctx context.Context, m *promWriter) {
 	}
 	sort.Strings(keys)
 	// Backlog 216: wat gedempt is, en tot wanneer.
+	// Backlog 250: hoeveel er gedempt is per soort demping, ook 0, zodat
+	// een alarm op een gedempt cluster kan.
+	byKind := map[string]int{"event": 0, "title": 0, "cluster": 0}
+	for _, src := range n.Muted {
+		switch {
+		case strings.HasPrefix(src.Event, "cluster:"):
+			byKind["cluster"]++
+		case strings.Contains(src.Event, "|"):
+			byKind["title"]++
+		default:
+			byKind["event"]++
+		}
+	}
+	m.help("clusterforge_notify_muted_count", "gauge", "Hoeveel er nu gedempt is: soorten (event), losse titels (title) en clusters (cluster).")
+	for _, k := range []string{"cluster", "event", "title"} {
+		m.line("clusterforge_notify_muted_count", map[string]string{"kind": k}, float64(byKind[k]))
+	}
 	if len(n.Muted) > 0 {
 		m.help("clusterforge_notify_muted", "gauge", "1 per soort melding die nu gedempt is (kritiek komt toch).")
 		for _, src := range n.Muted {
