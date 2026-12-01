@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 226 | Data: tabel jobs | #498 |
 | 227 | Prometheus: afgekapte /data-antwoorden | #499 |
 | 228 | Wat moet ik doen: rapport leest /data niet meer | #500 |
-| 229 | Grafana: voorbeelddashboard om te importeren | PR_NR |
+| 229 | Grafana: voorbeelddashboard om te importeren | #501 |
