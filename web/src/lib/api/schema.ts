@@ -10773,6 +10773,20 @@ export interface components {
       logins: components["schemas"]["WeekLogin"][];
       /** @description Per cluster de laatste failovertest tot het einde van de week, de oudste eerst */
       failover_tests: components["schemas"]["WeekLastTest"][];
+      /** @description De keren Toepassen in de week (backlog 298) */
+      rollouts?: {
+        total: number;
+        succeeded: number;
+        failed: number;
+        /** @description Aantal verschillende clusters */
+        clusters: number;
+        /** @description Snapshots die ClusterForge in de week nam (vóór Toepassen of een update) */
+        snapshots: number;
+        /** @description Mislukte snapshots vóór Toepassen (cluster.apply_snapshot_failed) */
+        snapshot_failed: number;
+        /** @description De mislukte Toepassen */
+        lines: components["schemas"]["WeekLine"][];
+      };
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {

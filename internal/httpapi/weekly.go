@@ -104,6 +104,20 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 		}
 		w.Lines = append(w.Lines, fmt.Sprintf("Capaciteit: vol binnen %d weken: %s%s.", rep.CapacityWeeks, strings.Join(names, ", "), more))
 	}
+	// Backlog 298: Toepassen en de snapshots vooraf, alleen als er iets liep.
+	if ro := rep.Rollouts; ro.Total > 0 || ro.SnapshotFailed > 0 {
+		line := fmt.Sprintf("Toepassen: %d keer op %d clusters, %d gelukt", ro.Total, ro.Clusters, ro.Succeeded)
+		if ro.Failed > 0 {
+			w.Problems = true
+			line += fmt.Sprintf(", %d mislukt", ro.Failed)
+		}
+		line += fmt.Sprintf("; %d snapshots vooraf", ro.Snapshots)
+		if ro.SnapshotFailed > 0 {
+			w.Problems = true
+			line += fmt.Sprintf(", %d mislukt", ro.SnapshotFailed)
+		}
+		w.Lines = append(w.Lines, line+".")
+	}
 	if sec := rep.Security; sec.New > 0 || sec.Resolved > 0 {
 		line := fmt.Sprintf("Beveiliging: %d nieuwe bevindingen", sec.New)
 		if sec.Critical+sec.High > 0 {

@@ -11886,6 +11886,18 @@ components:
           type: array
           description: Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
           items: { $ref: "#/components/schemas/WeekLastTest" }
+        rollouts:
+          type: object
+          description: De keren Toepassen in de week (backlog 298)
+          required: [total, succeeded, failed, clusters, snapshots, snapshot_failed, lines]
+          properties:
+            total: { type: integer }
+            succeeded: { type: integer }
+            failed: { type: integer }
+            clusters: { type: integer, description: Aantal verschillende clusters }
+            snapshots: { type: integer, description: Snapshots die ClusterForge in de week nam (vóór Toepassen of een update) }
+            snapshot_failed: { type: integer, description: "Mislukte snapshots vóór Toepassen (cluster.apply_snapshot_failed)" }
+            lines: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De mislukte Toepassen, de nieuwste eerst (max. 10) }
         zabbix:
           type: object
           required: [started, resolved, longest]

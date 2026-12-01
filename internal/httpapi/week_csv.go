@@ -107,6 +107,13 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 	if r.Zabbix.Resolved > 0 {
 		row("zabbix", "opgelost", r.Zabbix.Resolved, "problemen", "")
 	}
+	if ro := r.Rollouts; ro.Total > 0 || ro.SnapshotFailed > 0 {
+		row("toepassen", "keer", ro.Total, "", fmt.Sprintf("%d clusters", ro.Clusters))
+		row("toepassen", "gelukt", ro.Succeeded, "", "")
+		row("toepassen", "mislukt", ro.Failed, "", "")
+		row("toepassen", "snapshots vooraf", ro.Snapshots, "", "")
+		row("toepassen", "snapshots mislukt", ro.SnapshotFailed, "", "")
+	}
 	if b := r.LoginBlocks; b.Total > 0 {
 		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
 		for _, k := range b.Top {

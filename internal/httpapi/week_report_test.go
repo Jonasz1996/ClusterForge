@@ -246,3 +246,42 @@ func TestWeekFailoverTests(t *testing.T) {
 		t.Fatalf("%+v", rep.FailoverTests)
 	}
 }
+
+// Backlog 298: Toepassen en mislukte snapshots in het weekrapport en de
+// weekmelding.
+func TestWeekReportRollouts(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('media', 'Media', 'generic', 'prod', 'healthy') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, error, created_at, finished_at) VALUES
+		('cluster.apply', 'Toepassen', 'succeeded', $1, '', now(), now()),
+		('cluster.apply', 'Toepassen', 'failed', $1, 'node web02: stap faalde', now(), now()),
+		('cluster.apply', 'Toepassen', 'succeeded', $1, '', now() - interval '20 days', now()),
+		('command.run', 'Iets', 'failed', $1, 'x', now(), now())`, cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'cluster', $1, 'cluster.apply_snapshot_failed', '{}')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	now := time.Now()
+	if err := e.api.weekReportRollouts(ctx, now.Add(-7*24*time.Hour), now.Add(time.Minute), &out); err != nil {
+		t.Fatal(err)
+	}
+	ro := out.Rollouts
+	if ro.Total != 2 || ro.Succeeded != 1 || ro.Failed != 1 || ro.Clusters != 1 || ro.SnapshotFailed != 1 || len(ro.Lines) != 1 ||
+		ro.Lines[0].Title != "Toepassen op Media mislukte" || ro.Lines[0].Detail != "node web02: stap faalde" {
+		t.Fatalf("%+v", ro)
+	}
+	w := weeklySummary(out)
+	if !w.Problems || !strings.Contains(strings.Join(w.Lines, "\n"), "Toepassen: 2 keer op 1 clusters, 1 gelukt, 1 mislukt; 0 snapshots vooraf, 1 mislukt.") {
+		t.Fatalf("weekmelding: %+v", w)
+	}
+	if csv := string(weekReportCSV(out, time.Local)); !strings.Contains(csv, "toepassen") {
+		t.Fatalf("csv: %s", csv)
+	}
+}
