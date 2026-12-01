@@ -140,6 +140,25 @@ var dataSets = []dataSet{
 			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC, 2, 3`,
 	},
 	{
+		// Backlog 247: wat nu gedempt is (soort, titel of cluster).
+		Name: "muted", Description: "Wat nu gedempt is: een soort melding, één titel of een cluster, met sinds en tot wanneer (leeg is voor altijd) en hoeveel er de laatste 24 uur tegengehouden werd.",
+		Columns: []string{"key", "label", "since", "until", "held_24h"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			out := [][]any{}
+			if s.notify == nil {
+				return out, nil
+			}
+			n, err := s.notify.Noise(ctx, 1)
+			if err != nil {
+				return nil, err
+			}
+			for _, m := range n.Muted {
+				out = append(out, []any{m.Event, m.Label, m.Since, m.Until, m.Held})
+			}
+			return out, nil
+		},
+	},
+	{
 		// Backlog 212: Wat moet ik doen, nu.
 		Name: "attention", Description: "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer hij er staat. Wat weggezet is, staat er niet in.",
 		Columns: []string{"id", "tone", "title", "detail", "count", "since", "href"},

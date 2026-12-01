@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"net/http"
 	"os"
 	"regexp"
@@ -27,7 +28,7 @@ func TestDataExport(t *testing.T) {
 	var tok, dash struct {
 		Token string `json:"token"`
 	}
-	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "powerbi", "scopes": []string{"metrics"}}, &tok); s != http.StatusCreated {
+	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "powerbi", "scopes": []string{"metrics"}, "rate": "high"}, &tok); s != http.StatusCreated {
 		t.Fatalf("token: %d", s)
 	}
 	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "dash", "scopes": []string{"dashboard"}}, &dash); s != http.StatusCreated {
@@ -133,6 +134,14 @@ func TestDataExport(t *testing.T) {
 	_, body = getBody(t, c.base+"/api/v1/data/backups_daily?columns=proxmox,vmid,backups,size_bytes,verify_failed&format=csv", tok.Token)
 	if !strings.Contains(body, "I9,101,2,1500,1") {
 		t.Errorf("backups_daily: %s", body)
+	}
+	// Backlog 247: wat gedempt is.
+	if err := e.api.notify.SetMuted(ctx, events.System(), "backup.failed", true, 24); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/muted?columns=key,until&format=csv", tok.Token)
+	if !strings.Contains(body, "key,until") || !strings.Contains(body, "backup.failed,20") {
+		t.Errorf("muted: %s", body)
 	}
 	// Backlog 233: afleveringen per kanaal.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_deliveries (channel_id, channel, kind, event, ok, test) VALUES

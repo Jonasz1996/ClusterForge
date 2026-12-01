@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 247 | Data: tabel `muted` (wat nu gedempt is, sinds en tot wanneer) | data | L | Dempen in het maandrapport. |
 | 248 | Data: tabel `agents` (versie, laatst gezien, per node) | data | L | Achterblijvende agents in Power BI. |
 | 249 | Data: tabel `certificates` (naam, waar, vervaldatum) | data | L | Vervaldata in één overzicht. |
 | 250 | Prometheus: aantal gedempte clusters en titels apart | metrics | L | Alarm op een cluster dat te lang gedempt is. |
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 244 | API-gids ronde 20 (Meldingen en ruis) en ronde 21 | #517 |
 | 245 | Gedempt cluster op de clusterpagina | #519 |
 | 246 | Overzichten noemen wat gedempt is | #520 |
+| 247 | Data: tabel muted | #521 |
