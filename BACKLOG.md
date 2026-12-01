@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 350 | Weekmelding: break-glass niet getest | #627 |
 | 351 | Toepassen: duur van de vorige keer | #628 |
 | 352 | Metric duur laatste Toepassen | #629 |
-| 353 | Weekrapport: duur Toepassen | PR_NR |
+| 353 | Weekrapport: duur Toepassen | #630 |
