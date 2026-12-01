@@ -11,7 +11,6 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 4 | Capaciteitsplanning: trend per node en per schijf/opslag, waarschuwen wanneer die binnen X weken vol zit (X instelbaar) | feature | H | Idee van Jonas (30/11). |
 | 5 | Zabbix: probleemdetail met geschiedenis (bevestigingen, berichten, wie en wanneer) en wat ClusterForge vlak ervoor veranderde | feature | H | Gap 2 uit de Zabbix-gap-analyse: een helpdesker ziet niet wat een collega al deed. |
 | 6 | Zabbix: tab Opgelost (problemen van de laatste 24 u / 7 d met duur) | feature | H | Gap 3: "wat gebeurde er vannacht?" kan nu niet zonder de Zabbix-UI. |
 | 7 | Zabbix: meldingen voor Zabbix-problemen vanaf een ernst (prod), één per probleem plus "opgelost" | feature | H | Gap 5: pushen kan nu alleen via Zabbix zelf. |
@@ -32,3 +31,4 @@ Prioriteit: **H** hoog, **M** middel, **L** laag.
 | 1 | Draaiboek: herstelknoppen met bevestiging | #216 |
 | 2 | Wekelijks rapport: uptime, updates, back-ups en schijven | #217 |
 | 3 | Update-venster met snapshot vooraf en terugdraaien bij een fout | #218 |
+| 4 | Capaciteitsplanning: vol binnen X weken | #220 |

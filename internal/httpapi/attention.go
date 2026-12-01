@@ -129,6 +129,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	items = append(items, s.backupOverlapAttention(ctx)...)
 	items = append(items, s.diskWearAttention(ctx)...)
 	items = append(items, s.updateSnapshotAttention(ctx)...)
+	items = append(items, s.capacityAttention(ctx)...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {
