@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 300 | API-gids ronde 24 + lijst ronde 25 | #576 |
 | 301 | Wat moet ik doen: beheerder zonder 2FA | #577 |
 | 302 | Accounts: laatste login en nooit aangemeld | #578 |
-| 303 | Logboek: snelfilter Aanmelden en accounts | PR_NR |
+| 303 | Logboek: snelfilter Aanmelden en accounts | #579 |
