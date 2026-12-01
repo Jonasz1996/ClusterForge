@@ -18713,6 +18713,15 @@ type SetAccountRoleJSONBody struct {
 // SetAccountRoleJSONBodyRole defines parameters for SetAccountRole.
 type SetAccountRoleJSONBodyRole string
 
+// EndAccountSessionJSONBody defines parameters for EndAccountSession.
+type EndAccountSessionJSONBody struct {
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string `json:"password,omitempty"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // UnblockLoginJSONBody defines parameters for UnblockLogin.
 type UnblockLoginJSONBody struct {
 	ByIp *bool `json:"by_ip,omitempty"`
@@ -19836,6 +19845,9 @@ type ResetAccountJSONRequestBody ResetAccountJSONBody
 // SetAccountRoleJSONRequestBody defines body for SetAccountRole for application/json ContentType.
 type SetAccountRoleJSONRequestBody SetAccountRoleJSONBody
 
+// EndAccountSessionJSONRequestBody defines body for EndAccountSession for application/json ContentType.
+type EndAccountSessionJSONRequestBody EndAccountSessionJSONBody
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -20672,6 +20684,12 @@ type ServerInterface interface {
 	// SetAccountRole De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/role)
 	SetAccountRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListAccountSessions De actieve sessies van een account (admin)
+	// (GET /auth/accounts/{userId}/sessions)
+	ListAccountSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// EndAccountSession Eén sessie van een ander account afmelden (admin, bevestigd met je wachtwoord of code)
+	// (POST /auth/accounts/{userId}/sessions/{id}/end)
+	EndAccountSession(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, id string)
 	// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
 	// (DELETE /auth/known-ips)
 	ClearMyKnownIps(w http.ResponseWriter, r *http.Request)
@@ -22640,6 +22658,18 @@ func (_ Unimplemented) ResetAccount(w http.ResponseWriter, r *http.Request, user
 // SetAccountRole De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
 // (PUT /auth/accounts/{userId}/role)
 func (_ Unimplemented) SetAccountRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAccountSessions De actieve sessies van een account (admin)
+// (GET /auth/accounts/{userId}/sessions)
+func (_ Unimplemented) ListAccountSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EndAccountSession Eén sessie van een ander account afmelden (admin, bevestigd met je wachtwoord of code)
+// (POST /auth/accounts/{userId}/sessions/{id}/end)
+func (_ Unimplemented) EndAccountSession(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID, id string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27255,6 +27285,67 @@ func (siw *ServerInterfaceWrapper) SetAccountRole(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAccountRole(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAccountSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListAccountSessions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccountSessions(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndAccountSession operation middleware
+func (siw *ServerInterfaceWrapper) EndAccountSession(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndAccountSession(w, r, userId, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41842,6 +41933,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/disabled", wrapper.SetAccountDisabled)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/accounts/{userId}/sessions", wrapper.ListAccountSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/accounts/{userId}/sessions/{id}/end", wrapper.EndAccountSession)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/role", wrapper.SetAccountRole)
