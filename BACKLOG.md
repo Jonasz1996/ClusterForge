@@ -360,4 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 239 | Grafana-dashboard: luidste meldingen | #512 |
 | 240 | Grafana-dashboard: logins | #513 |
 | 241 | Prometheus: duur van /data per tabel | #514 |
-| 242 | Zabbix-dashboards: tabel als CSV | PR_NR |
+| 242 | Zabbix-dashboards: tabel als CSV | #515 |
