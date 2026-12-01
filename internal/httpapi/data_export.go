@@ -84,6 +84,18 @@ var dataSets = []dataSet{
 			ORDER BY array_position(ARRAY['kritiek','hoog','middel','laag','info'], f.severity), f.first_seen`,
 	},
 	{
+		// Backlog 280: elke snapshot die ClusterForge nam (vóór een update of
+		// vóór Toepassen), ook teruggezette en verwijderde.
+		Name: "update_snapshots", Description: "Elke snapshot die ClusterForge in Proxmox nam vóór een update of vóór Toepassen: node, cluster, gast, taak, genomen, teruggezet, verwijderd (en door wie) en hoe oud.",
+		Columns: []string{"snapshot_id", "node", "cluster", "environment", "proxmox_host", "guest_type", "vmid", "name", "job_id", "job_kind", "taken_at", "rolled_back_at", "deleted_at", "deleted_by", "age_days"},
+		sql: `SELECT s.id::text, n.hostname, coalesce(c.name, ''), coalesce(c.environment::text, ''), h.hostname, s.guest_type, s.vmid, s.name,
+			coalesce(s.job_id::text, ''), coalesce(j.kind, ''), s.taken_at, s.rolled_back_at, s.deleted_at, coalesce(u.username, ''),
+			floor(extract(epoch FROM coalesce(s.deleted_at, now()) - s.taken_at) / 86400)::int
+			FROM update_snapshots s JOIN nodes n ON n.id = s.node_id JOIN nodes h ON h.id = s.host_node_id
+			LEFT JOIN clusters c ON c.id = n.cluster_id LEFT JOIN jobs j ON j.id = s.job_id LEFT JOIN users u ON u.id = s.deleted_by
+			ORDER BY s.taken_at DESC`,
+	},
+	{
 		// Backlog 267: Wat moet ik doen per dag en kleur (red, amber): het
 		// hoogste aantal regels tegelijk en het laatste van de dag.
 		Name: "attention_daily", Description: "Wat moet ik doen per dag en kleur (red, amber): het hoogste aantal regels tegelijk die dag en het laatste aantal. Begint bij deze versie.", Timed: true,
