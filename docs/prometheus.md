@@ -71,6 +71,7 @@ Voeg Prometheus (of VictoriaMetrics) toe als databron en maak panelen op de `clu
 - `clusterforge_attention_items` per `tone`: hoeveel er in Wat moet ik doen staat.
 - `clusterforge_backup_guests` per `freshness`: VM's met een verse, oude of geen back-up.
 - `sum by (route) (rate(clusterforge_http_request_duration_seconds_count[5m]))`: hoe druk de API is.
+- `clusterforge_notify_outcomes_24h` per `outcome`: hoeveel meldingen los weggingen en hoeveel gebundeld of tegengehouden werden. Stijgt `limited`, dan is er iets te luid (zie Instellingen → Meldingen → Ruis).
 
 ## Problemen
 
