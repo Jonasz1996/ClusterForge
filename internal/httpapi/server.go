@@ -158,6 +158,8 @@ type Server struct {
 	tokenLimiter *ipLimiter
 	// tokenLimited telt per token de geremde aanvragen (backlog 58).
 	tokenLimited *hourCounter
+	// routes meet per API-route de duur van de aanvragen (backlog 67).
+	routes *routeStats
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
 	// en van de sessiecontrole voor elke API-call. Een volle pool of een slot
 	// in PostgreSQL geeft dan een fout in plaats van een request die blijft
@@ -367,6 +369,7 @@ func New(d Deps) *Server {
 		// 60 aanvragen direct, daarna twee per seconde per API-token.
 		tokenLimiter:   newIPLimiter(time.Second/2, 60),
 		tokenLimited:   newHourCounter(),
+		routes:         newRouteStats(),
 		loginTimeout:   20 * time.Second,
 		sessionTimeout: 10 * time.Second,
 		enrollLimiter:  newIPLimiter(6*time.Second, 20),
@@ -413,6 +416,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	r.Use(middleware.Recoverer)
 	r.Use(requestLogger(s.log))
+	r.Use(s.routes.middleware)
 	r.Use(securityHeaders)
 
 	r.Route("/api/v1", func(api chi.Router) {

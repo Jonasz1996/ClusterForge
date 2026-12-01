@@ -63,6 +63,9 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	m.help("clusterforge_build_info", "gauge", "Versie van de ClusterForge-server.")
 	m.line("clusterforge_build_info", map[string]string{"version": s.version}, 1)
 	s.promSelf(r.Context(), m)
+	if s.routes != nil {
+		s.routes.write(m)
+	}
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}
