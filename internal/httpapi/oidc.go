@@ -1132,3 +1132,49 @@ func (s *Server) SetAccountBreakGlass(w http.ResponseWriter, r *http.Request, us
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ResetAccount (backlog 329): een ander account herstellen vanuit de GUI,
+// zoals de CLI-reset. Het tijdelijke wachtwoord staat alleen in het antwoord.
+func (s *Server) ResetAccount(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.ResetAccountJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ttl := auth.TempPasswordTTL
+	if in.ValidHours != nil {
+		if *in.ValidHours < 1 || *in.ValidHours > 24 {
+			writeError(w, http.StatusBadRequest, "validation", "geldigheid: 1 tot 24 uur")
+			return
+		}
+		ttl = time.Duration(*in.ValidHours) * time.Hour
+	}
+	ctx := r.Context()
+	if userID == p.User.ID {
+		writeError(w, http.StatusConflict, "own_account", "je eigen account herstel je met Wachtwoord wijzigen en Tweestapsverificatie")
+		return
+	}
+	var username string
+	err := s.pool.QueryRow(ctx, `SELECT username FROM users WHERE id = $1`, userID).Scan(&username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_reset")) {
+		return
+	}
+	res, err := s.auth.ResetUserByAdmin(ctx, events.User(p.User.ID), username, ttl)
+	if s.authError(w, r, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"username": res.User.Username, "temp_password": res.TempPassword, "expires_at": res.ExpiresAt.UTC(), "sessions": res.Sessions,
+	})
+}
