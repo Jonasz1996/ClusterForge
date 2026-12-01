@@ -72,6 +72,9 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		if c.Reminders != nil {
 			ci.Reminders = string(*c.Reminders)
 		}
+		if c.Quiet != nil {
+			ci.Quiet = string(*c.Quiet)
+		}
 		chans = append(chans, ci)
 	}
 	var extra map[string]notify.Secret
@@ -187,8 +190,12 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 		if c.Reminders != "" {
 			rem = gen.CrowdSecNotifyChannelReminders(c.Reminders)
 		}
+		quiet := gen.CrowdSecNotifyChannelQuietFollow
+		if c.Quiet == "off" {
+			quiet = gen.CrowdSecNotifyChannelQuietOff
+		}
 		ch := gen.CrowdSecNotifyChannel{Id: c.ID, Kind: gen.CrowdSecNotifyChannelKind(c.Kind), Name: c.Name, Target: c.Target, MinLevel: &lvl,
-			Digests: &dig, Reminders: &rem}
+			Digests: &dig, Reminders: &rem, Quiet: &quiet}
 		if l, ok := st.Status[c.ID]; ok {
 			ch.Last = &gen.NotifyChannelLast{At: l.At, Ok: l.OK, Test: &l.Test, Fails: &l.Fails}
 			if l.Error != "" {

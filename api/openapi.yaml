@@ -19970,6 +19970,7 @@ components:
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)" }
         digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
         reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
+        quiet: { type: string, enum: [follow, off], description: "Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles" }
         last: { $ref: "#/components/schemas/NotifyChannelLast" }
     NotifyChannelLast:
       type: object
@@ -20004,6 +20005,7 @@ components:
         min_level: { type: string, enum: [all, warning, critical], description: "Alleen bij de meldingen van ClusterForge; leeg = alles" }
         digests: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level" }
         reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
+        quiet: { type: string, enum: [follow, off], description: "Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles" }
     NotifyRules:
       type: object
       required: [incidents, resolved, lab, failures, certificates, quiet_from, quiet_to, link]

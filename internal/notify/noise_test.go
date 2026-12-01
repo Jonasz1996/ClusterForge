@@ -198,3 +198,55 @@ func TestNoiseSummary(t *testing.T) {
 		t.Errorf("week: %q", got)
 	}
 }
+
+// Backlog 201: tijdens de stille uren krijgt alleen een kanaal dat ze niet
+// volgt nog meldingen die niet kritiek zijn.
+func TestQuietPerChannel(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gsm, discord := &hook{}, &hook{}
+	s1, s2 := httptest.NewServer(gsm), httptest.NewServer(discord)
+	defer s1.Close()
+	defer s2.Close()
+	clock := time.Date(2026, 12, 1, 23, 0, 0, 0, time.UTC)
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, s1.Client()
+	s.Now = func() time.Time { return clock }
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rules := DefaultRules
+	rules.QuietFrom, rules.QuietTo = 22, 7
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", Name: "gsm", URL: s1.URL, Quiet: "nachtelijk"}}, nil); err == nil {
+		t.Fatal("onbekende keuze aanvaard")
+	}
+	st, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{
+		{Kind: "webhook", Name: "gsm", URL: s1.URL, Quiet: "follow"},
+		{Kind: "webhook", Name: "discord", URL: s2.URL, Quiet: "off"}}, nil)
+	if err != nil || st.Channels[0].Quiet != "" || st.Channels[1].Quiet != "off" {
+		t.Fatalf("bewaren: %v %+v", err, st.Channels)
+	}
+	var c uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('a', 'A', 'generic', 'prod') RETURNING id`).Scan(&c); err != nil {
+		t.Fatal(err)
+	}
+	if err := ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "job", SubjectID: uuid.NewString(), ClusterID: &c,
+		Action: "job.failed", Payload: map[string]any{"kind": "apply"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if g, d := gsm.take(), discord.take(); len(g) != 0 || len(d) != 1 {
+		t.Fatalf("stille uren: gsm %+v, discord %+v", g, d)
+	}
+	if n, _ := s.Noise(ctx, 1); n.Outcomes[OutcomeSent] != 1 || n.Outcomes[OutcomeQuiet] != 0 {
+		t.Errorf("uitkomsten: %+v", n.Outcomes)
+	}
+}

@@ -19119,6 +19119,11 @@ export interface components {
        * @enum {string}
        */
       reminders?: "auto" | "always" | "never";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+       * @enum {string}
+       */
+      quiet?: "follow" | "off";
       last?: components["schemas"]["NotifyChannelLast"];
     };
     /** @description Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt */
@@ -19165,6 +19170,11 @@ export interface components {
        * @enum {string}
        */
       reminders?: "auto" | "always" | "never";
+      /**
+       * @description Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+       * @enum {string}
+       */
+      quiet?: "follow" | "off";
     };
     NotifyRules: {
       /**

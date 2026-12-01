@@ -66,7 +66,14 @@ func msgKey(m Message) string { return m.Event + "|" + m.Title }
 
 // deliver beslist per melding wat ermee gebeurt en stuurt ze.
 func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secret, msgs []Message) {
+	// Backlog 201: tijdens de stille uren gaat wat niet kritiek is alleen
+	// naar de kanalen die de stille uren niet volgen.
+	all := st
 	quiet := s.quiet(st.Rules)
+	if quiet {
+		st.Channels = slices.DeleteFunc(slices.Clone(st.Channels), func(c Channel) bool { return c.Quiet != "off" })
+		quiet = len(st.Channels) == 0
+	}
 	var crit, rest []Message
 	seen := map[string]bool{}
 	for _, m := range msgs {
@@ -89,7 +96,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	}
 	// Kritiek eerst, zonder grens.
 	for _, m := range crit {
-		s.logOutcome(ctx, m, OutcomeSent, s.sendAll(ctx, st, sec, m))
+		s.logOutcome(ctx, m, OutcomeSent, s.sendAll(ctx, all, sec, m))
 	}
 	bundle := st.Rules.Bundle != "off"
 	var loose, bundled []Message
