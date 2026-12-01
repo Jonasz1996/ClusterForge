@@ -316,6 +316,48 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/oidc/accounts:
+    get:
+      operationId: listOidcAccounts
+      summary: Alle accounts met hun 2FA en of ze aan Authentik gekoppeld zijn (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OidcAccount" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /auth/oidc/accounts/{userId}/unlink:
+    post:
+      operationId: unlinkOidcAccount
+      summary: Een ander account ontkoppelen van Authentik (admin, met je eigen wachtwoord)
+      description: |
+        Het lokale wachtwoord en de 2FA van dat account blijven; alle sessies van dat account worden beëindigd.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, description: Je eigen wachtwoord }
+      responses:
+        "204": { description: Ontkoppeld }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback
@@ -14883,6 +14925,17 @@ components:
         must_setup_totp:
           type: boolean
           description: Na een reset via de CLI moet eerst een nieuwe TOTP ingesteld worden
+    OidcAccount:
+      type: object
+      required: [id, username, role, totp_enabled, authentik_linked, disabled, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        totp_enabled: { type: boolean }
+        authentik_linked: { type: boolean }
+        disabled: { type: boolean }
+        created_at: { type: string, format: date-time }
     RecoveryRequest:
       type: object
       required: [username]

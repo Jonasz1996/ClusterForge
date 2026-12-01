@@ -339,6 +339,43 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/oidc/accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Alle accounts met hun 2FA en of ze aan Authentik gekoppeld zijn (admin) */
+    get: operations["listOidcAccounts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/auth/oidc/accounts/{userId}/unlink": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Een ander account ontkoppelen van Authentik (admin, met je eigen wachtwoord)
+     * @description Het lokale wachtwoord en de 2FA van dat account blijven; alle sessies van dat account worden beëindigd.
+     */
+    post: operations["unlinkOidcAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -13963,6 +14000,17 @@ export interface components {
       /** @description Na een reset via de CLI moet eerst een nieuwe TOTP ingesteld worden */
       must_setup_totp: boolean;
     };
+    OidcAccount: {
+      /** Format: uuid */
+      id: string;
+      username: string;
+      role: components["schemas"]["Role"];
+      totp_enabled: boolean;
+      authentik_linked: boolean;
+      disabled: boolean;
+      /** Format: date-time */
+      created_at: string;
+    };
     RecoveryRequest: {
       username: string;
     };
@@ -21425,6 +21473,62 @@ export interface operations {
       400: components["responses"]["Error"];
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  listOidcAccounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            items: components["schemas"]["OidcAccount"][];
+          };
+        };
+      };
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+    };
+  };
+  unlinkOidcAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description Je eigen wachtwoord */
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Ontkoppeld */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
       429: components["responses"]["Error"];
     };
   };

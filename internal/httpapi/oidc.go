@@ -796,3 +796,57 @@ func (s *Server) endSessionURL(ctx context.Context) string {
 	u.RawQuery = q.Encode()
 	return u.String()
 }
+
+// ListOidcAccounts: alle accounts met hun 2FA en Authentik-koppeling
+// (backlog 293), voor de kaart Accounts en Authentik.
+func (s *Server) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	rows, err := s.pool.Query(r.Context(), `
+SELECT id, username, role::text, totp_enabled_at IS NOT NULL, oidc_subject IS NOT NULL, disabled_at IS NOT NULL, created_at
+FROM users ORDER BY disabled_at IS NOT NULL, lower(username)`)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	defer rows.Close()
+	items := []gen.OidcAccount{}
+	for rows.Next() {
+		var a gen.OidcAccount
+		var role string
+		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		a.Role = gen.Role(role)
+		items = append(items, a)
+	}
+	if err := rows.Err(); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list[gen.OidcAccount]{items})
+}
+
+// UnlinkOidcAccount ontkoppelt een ander account van Authentik (backlog
+// 293): de beheerder bevestigt met zijn eigen wachtwoord.
+func (s *Server) UnlinkOidcAccount(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.UnlinkOidcAccountJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	err := s.auth.AdminUnlinkOIDC(r.Context(), p, userID, in.Password)
+	if errors.Is(err, auth.ErrUserNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if s.authError(w, r, err) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

@@ -14537,6 +14537,17 @@ type NotifySettings struct {
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
 }
 
+// OidcAccount defines model for OidcAccount.
+type OidcAccount struct {
+	AuthentikLinked bool               `json:"authentik_linked"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Disabled        bool               `json:"disabled"`
+	Id              openapi_types.UUID `json:"id"`
+	Role            Role               `json:"role"`
+	TotpEnabled     bool               `json:"totp_enabled"`
+	Username        string             `json:"username"`
+}
+
 // OidcLogin defines model for OidcLogin.
 type OidcLogin struct {
 	ButtonLabel string `json:"button_label"`
@@ -18477,6 +18488,12 @@ type UnblockLoginJSONBody struct {
 	Key string `json:"key"`
 }
 
+// UnlinkOidcAccountJSONBody defines parameters for UnlinkOidcAccount.
+type UnlinkOidcAccountJSONBody struct {
+	// Password Je eigen wachtwoord
+	Password string `json:"password"`
+}
+
 // OidcCallbackParams defines parameters for OidcCallback.
 type OidcCallbackParams struct {
 	Code             *string `form:"code,omitempty" json:"code,omitempty"`
@@ -19571,6 +19588,9 @@ type LoginJSONRequestBody = LoginRequest
 // UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
 type UnblockLoginJSONRequestBody UnblockLoginJSONBody
 
+// UnlinkOidcAccountJSONRequestBody defines body for UnlinkOidcAccount for application/json ContentType.
+type UnlinkOidcAccountJSONRequestBody UnlinkOidcAccountJSONBody
+
 // UnlinkOidcJSONRequestBody defines body for UnlinkOidc for application/json ContentType.
 type UnlinkOidcJSONRequestBody UnlinkOidcJSONBody
 
@@ -20401,6 +20421,12 @@ type ServerInterface interface {
 	// GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
 	// (GET /auth/oidc)
 	GetOidcLogin(w http.ResponseWriter, r *http.Request)
+	// ListOidcAccounts Alle accounts met hun 2FA en of ze aan Authentik gekoppeld zijn (admin)
+	// (GET /auth/oidc/accounts)
+	ListOidcAccounts(w http.ResponseWriter, r *http.Request)
+	// UnlinkOidcAccount Een ander account ontkoppelen van Authentik (admin, met je eigen wachtwoord)
+	// (POST /auth/oidc/accounts/{userId}/unlink)
+	UnlinkOidcAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
 	// (GET /auth/oidc/callback)
 	OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams)
@@ -22348,6 +22374,18 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
 // (GET /auth/oidc)
 func (_ Unimplemented) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOidcAccounts Alle accounts met hun 2FA en of ze aan Authentik gekoppeld zijn (admin)
+// (GET /auth/oidc/accounts)
+func (_ Unimplemented) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlinkOidcAccount Een ander account ontkoppelen van Authentik (admin, met je eigen wachtwoord)
+// (POST /auth/oidc/accounts/{userId}/unlink)
+func (_ Unimplemented) UnlinkOidcAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26837,6 +26875,46 @@ func (siw *ServerInterfaceWrapper) GetOidcLogin(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetOidcLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOidcAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOidcAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkOidcAccount operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkOidcAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkOidcAccount(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41261,6 +41339,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/oidc/unlink", wrapper.UnlinkOidc)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/oidc/accounts", wrapper.ListOidcAccounts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/oidc/accounts/{userId}/unlink", wrapper.UnlinkOidcAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)

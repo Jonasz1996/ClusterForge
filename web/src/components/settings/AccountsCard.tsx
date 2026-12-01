@@ -1,0 +1,110 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
+import { toast } from "@/components/Toast";
+import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { api, ApiError, unwrap } from "@/lib/api/client";
+
+const accountsKey = ["auth", "oidc", "accounts"] as const;
+
+// AccountsCard (backlog 293): welke accounts 2FA hebben en aan Authentik
+// gekoppeld zijn. De beheerder ontkoppelt een ander account met zijn eigen
+// wachtwoord; het lokale wachtwoord en de 2FA van dat account blijven.
+export function AccountsCard() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: accountsKey,
+    queryFn: async () => unwrap(await api.GET("/auth/oidc/accounts")).items,
+  });
+  const [password, setPassword] = useState("");
+  const unlink = useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.POST("/auth/oidc/accounts/{userId}/unlink", { params: { path: { userId: id } }, body: { password } })),
+    onSuccess: () => {
+      setPassword("");
+      void qc.invalidateQueries({ queryKey: accountsKey });
+      toast("Ontkoppeld van Authentik; de sessies van dat account zijn afgemeld.");
+    },
+  });
+  const err = unlink.error instanceof ApiError ? unlink.error.message : null;
+  const rows = q.data ?? [];
+  const linked = rows.filter((a) => a.authentik_linked).length;
+  const zonder2fa = rows.filter((a) => !a.disabled && !a.totp_enabled).length;
+
+  return (
+    <Card title="Accounts">
+      <div className="space-y-3 text-sm">
+        <p className="text-slate-600 dark:text-slate-400">
+          Elk account meldt altijd lokaal aan met gebruikersnaam, wachtwoord en code. Een koppeling met Authentik is een extra
+          weg, die de gebruiker zelf legt bij Authentik koppelen.
+          {rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
+        </p>
+        {q.isError && <Alert>De accounts laden mislukte.</Alert>}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="text-xs text-slate-500">
+                <tr>
+                  <th className="py-1 pr-3 font-medium">Gebruiker</th>
+                  <th className="py-1 pr-3 font-medium">Rol</th>
+                  <th className="py-1 pr-3 font-medium">2FA</th>
+                  <th className="py-1 pr-3 font-medium">Authentik</th>
+                  <th className="py-1" />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((a) => (
+                  <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-1.5 pr-3">
+                      {a.username}
+                      {a.disabled && <span className="ml-1 text-xs text-slate-500">(uitgeschakeld)</span>}
+                    </td>
+                    <td className="py-1.5 pr-3">{a.role === "admin" ? "beheerder" : "kijker"}</td>
+                    <td className="py-1.5 pr-3">{a.totp_enabled ? "ja" : <span className="text-amber-700 dark:text-amber-300">nee</span>}</td>
+                    <td className="py-1.5 pr-3">{a.authentik_linked ? "gekoppeld" : "—"}</td>
+                    <td className="py-1.5 text-right">
+                      {a.authentik_linked && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!password || unlink.isPending}
+                          title={password ? undefined : "Vul eerst je eigen wachtwoord in"}
+                          onClick={async () => {
+                            if (
+                              await askConfirm(`${a.username} ontkoppelen van Authentik?`, {
+                                confirmLabel: "Ontkoppelen",
+                                what: `Aanmelden via Authentik op ${a.username} kan daarna niet meer; alle sessies van dat account worden afgemeld. Het lokale wachtwoord en de 2FA blijven.`,
+                                undo: `${a.username} koppelt opnieuw bij Instellingen → Authentik koppelen, lokaal aangemeld.`,
+                              })
+                            )
+                              unlink.mutate(a.id);
+                          }}
+                        >
+                          Ontkoppelen…
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {linked > 0 && (
+          <Field label="Je eigen wachtwoord" htmlFor="accounts-unlink-pw" hint="Nodig om een ander account te ontkoppelen">
+            <Input
+              id="accounts-unlink-pw"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+        )}
+        {err && <Alert>{err}</Alert>}
+      </div>
+    </Card>
+  );
+}

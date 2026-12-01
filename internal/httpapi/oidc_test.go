@@ -240,6 +240,49 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("lokale login: %d", s)
 	}
 
+	// Backlog 293: de beheerder ziet welke accounts gekoppeld zijn en
+	// ontkoppelt een ander account met zijn eigen wachtwoord.
+	if s := t2.do("GET", "/api/v1/auth/oidc/accounts", nil, nil); s != http.StatusForbidden {
+		t.Fatalf("accounts als kijker: %d", s)
+	}
+	var accs struct {
+		Items []struct {
+			ID              string `json:"id"`
+			Username        string `json:"username"`
+			AuthentikLinked bool   `json:"authentik_linked"`
+		} `json:"items"`
+	}
+	if s := local.do("GET", "/api/v1/auth/oidc/accounts", nil, &accs); s != 200 {
+		t.Fatalf("accounts: %d", s)
+	}
+	tweede := ""
+	for _, a := range accs.Items {
+		if a.Username == "tweede" && a.AuthentikLinked {
+			tweede = a.ID
+		}
+	}
+	if tweede == "" {
+		t.Fatalf("tweede niet gekoppeld in de lijst: %+v", accs.Items)
+	}
+	if s := local.do("POST", "/api/v1/auth/oidc/accounts/"+tweede+"/unlink", map[string]any{"password": "fout-wachtwoord"}, &er); s != http.StatusBadRequest || er.Code != "invalid_credentials" {
+		t.Fatalf("ander ontkoppelen met fout wachtwoord: %d %+v", s, er)
+	}
+	if s := local.do("POST", "/api/v1/auth/oidc/accounts/"+tweede+"/unlink", map[string]any{"password": "een-lang-wachtwoord"}, nil); s != http.StatusNoContent {
+		t.Fatalf("ander ontkoppelen: %d", s)
+	}
+	if s := t2.do("GET", "/api/v1/auth/me", nil, nil); s != http.StatusUnauthorized {
+		t.Fatalf("sessie van tweede na ontkoppelen: %d", s)
+	}
+	if s := local.do("POST", "/api/v1/auth/oidc/accounts/"+tweede+"/unlink", map[string]any{"password": "een-lang-wachtwoord"}, &er); s != http.StatusBadRequest {
+		t.Fatalf("twee keer ontkoppelen: %d %+v", s, er)
+	}
+	if s := local.do("POST", "/api/v1/auth/oidc/accounts/00000000-0000-0000-0000-000000000001/unlink", map[string]any{"password": "een-lang-wachtwoord"}, &er); s != http.StatusNotFound {
+		t.Fatalf("onbekend account: %d %+v", s, er)
+	}
+	if s, _, _ := e.client().login("tweede", "een-lang-wachtwoord", ""); s != 200 {
+		t.Fatalf("tweede lokaal na ontkoppelen: %d", s)
+	}
+
 	// Ontkoppelen vraagt het lokale wachtwoord en beëindigt de andere sessies.
 	if s := local.do("POST", "/api/v1/auth/oidc/unlink", map[string]any{"password": "fout-wachtwoord"}, &er); s != http.StatusBadRequest || er.Code != "invalid_credentials" {
 		t.Fatalf("ontkoppelen met fout wachtwoord: %d %+v", s, er)

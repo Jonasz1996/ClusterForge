@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 293 | Gebruikers (admin): kolom Authentik gekoppeld, en ontkoppelen voor een ander account met bevestiging | auth | M | SSO-principe: koppelingen zichtbaar en terug te draaien. |
 | 294 | Loginpagina: na een geweigerde Authentik-login op een bestaand account een knop Lokaal aanmelden, met daarna de weg naar Authentik koppelen | web | M | De eerste keer na #557 komt Jonas daar meteen terecht. |
 | 295 | Data: tabel `users` (rol, 2FA, Authentik gekoppeld, laatste login, uitgeschakeld), zonder adressen | data | L | Accounts opvolgen in Power BI. |
 | 296 | Prometheus: accounts zonder 2FA en accounts gekoppeld aan Authentik | metrics | L | Een account zonder 2FA valt op. |
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 290 | Authentik wacht na nieuw image op ready | #566 |
 | 291 | Toepassen toont de back-up vooraf per recept | #567 |
 | 292 | Authentik terugzetten met commando's over alle nodes | #568 |
+| 293 | Accounts: Authentik gekoppeld + ontkoppelen door beheerder | PR_NR |
