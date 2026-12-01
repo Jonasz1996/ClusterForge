@@ -5256,6 +5256,24 @@ func (e CreateAccount201JSONResponseBodyRole) Valid() bool {
 	}
 }
 
+// Defines values for SetAccountRoleJSONBodyRole.
+const (
+	SetAccountRoleJSONBodyRoleAdmin  SetAccountRoleJSONBodyRole = "admin"
+	SetAccountRoleJSONBodyRoleViewer SetAccountRoleJSONBodyRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the SetAccountRoleJSONBodyRole enum.
+func (e SetAccountRoleJSONBodyRole) Valid() bool {
+	switch e {
+	case SetAccountRoleJSONBodyRoleAdmin:
+		return true
+	case SetAccountRoleJSONBodyRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartOidcLoginParamsMode.
 const (
 	StartOidcLoginParamsModeLink   StartOidcLoginParamsMode = "link"
@@ -18631,6 +18649,19 @@ type SetAccountDisabledJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// SetAccountRoleJSONBody defines parameters for SetAccountRole.
+type SetAccountRoleJSONBody struct {
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string                    `json:"password,omitempty"`
+	Role     SetAccountRoleJSONBodyRole `json:"role"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
+// SetAccountRoleJSONBodyRole defines parameters for SetAccountRole.
+type SetAccountRoleJSONBodyRole string
+
 // UnblockLoginJSONBody defines parameters for UnblockLogin.
 type UnblockLoginJSONBody struct {
 	ByIp *bool `json:"by_ip,omitempty"`
@@ -19739,6 +19770,9 @@ type CreateAccountJSONRequestBody CreateAccountJSONBody
 // SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
 type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
 
+// SetAccountRoleJSONRequestBody defines body for SetAccountRole for application/json ContentType.
+type SetAccountRoleJSONRequestBody SetAccountRoleJSONBody
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -20563,6 +20597,9 @@ type ServerInterface interface {
 	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/disabled)
 	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// SetAccountRole De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
+	// (PUT /auth/accounts/{userId}/role)
+	SetAccountRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
 	// (DELETE /auth/known-ips)
 	ClearMyKnownIps(w http.ResponseWriter, r *http.Request)
@@ -22507,6 +22544,12 @@ func (_ Unimplemented) CreateAccount(w http.ResponseWriter, r *http.Request) {
 // SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 // (PUT /auth/accounts/{userId}/disabled)
 func (_ Unimplemented) SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAccountRole De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
+// (PUT /auth/accounts/{userId}/role)
+func (_ Unimplemented) SetAccountRole(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27018,6 +27061,32 @@ func (siw *ServerInterfaceWrapper) SetAccountDisabled(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAccountDisabled(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAccountRole operation middleware
+func (siw *ServerInterfaceWrapper) SetAccountRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAccountRole(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41592,6 +41661,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/disabled", wrapper.SetAccountDisabled)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/accounts/{userId}/role", wrapper.SetAccountRole)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
