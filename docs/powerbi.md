@@ -14,6 +14,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | --- | --- | --- |
 | `clusters` | cluster, met de toestand nu | nu |
 | `nodes` | node, met cluster, adres en agent | nu |
+| `agents` | agent per node: versie, online, laatst gezien en toestand tegenover de aangeboden agent (`outdated`, `failed` …) | nu |
 | `uptime_daily` | cluster per dag: uptime %, seconden plat en verminderd, aantal keren plat | periode |
 | `incidents` | incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak (`note`, `note_by`) | periode |
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |

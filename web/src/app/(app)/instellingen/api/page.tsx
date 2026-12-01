@@ -129,6 +129,10 @@ const dataSetGuide: [string, string][] = [
     "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
   ],
   [
+    "agents",
+    "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
+  ],
+  [
     "muted",
     "wat nu gedempt is (soort, titel of cluster), sinds en tot wanneer.",
   ],
