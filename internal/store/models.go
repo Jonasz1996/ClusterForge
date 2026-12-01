@@ -426,6 +426,12 @@ type ApiToken struct {
 	KnownIps   []string
 }
 
+type ApiTokenUsage struct {
+	TokenID  uuid.UUID
+	Day      pgtype.Date
+	Requests int64
+}
+
 type AssistantConversation struct {
 	ID          uuid.UUID
 	UserID      *uuid.UUID
@@ -2357,6 +2363,7 @@ type SecurityImportToken struct {
 	Imports    int32
 	ExpiresAt  *time.Time
 	RotatedAt  *time.Time
+	Rate       string
 }
 
 type SecurityInventory struct {
