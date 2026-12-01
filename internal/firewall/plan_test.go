@@ -145,3 +145,25 @@ func TestMinimal(t *testing.T) {
 		t.Error("any")
 	}
 }
+
+// TestPlanMediaPlatformNasPorts: de poorten van de NAS-plugins van het
+// platform staan open voor het eigen netwerk, niet voor iedereen.
+func TestPlanMediaPlatformNasPorts(t *testing.T) {
+	want := map[string]bool{"2222": false, "2121": false, "30000:30009": false, "2049": false, "445": false}
+	for _, p := range Templates["media-platform"] {
+		if _, ok := want[p.Port]; ok && p.Proto == "tcp" {
+			if p.Class != ClassLAN {
+				t.Errorf("poort %s: klasse %s, wil %s", p.Port, p.Class, ClassLAN)
+			}
+			want[p.Port] = true
+		}
+	}
+	for port, seen := range want {
+		if !seen {
+			t.Errorf("poort %s ontbreekt in de template media-platform", port)
+		}
+		if err := protocol.ValidPort(port); err != nil {
+			t.Errorf("poort %s: %v", port, err)
+		}
+	}
+}
