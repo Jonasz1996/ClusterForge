@@ -310,3 +310,28 @@ func (s *Server) promRollouts(ctx context.Context, m *promWriter) {
 		m.line("clusterforge_rollouts_7d", map[string]string{"cluster": name, "environment": env, "status": "failed"}, float64(failed))
 	}
 }
+
+// promRolloutDuration (backlog 352): hoe lang de laatste geslaagde Toepassen
+// per cluster duurde, in seconden. Alleen clusters die er al een hadden.
+func (s *Server) promRolloutDuration(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (c.id) c.name, c.environment::text,
+			extract(epoch FROM j.finished_at - j.started_at)::float8
+		FROM clusters c
+		JOIN jobs j ON j.cluster_id = c.id AND j.kind = 'cluster.apply' AND j.status = 'succeeded'
+			AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
+		ORDER BY c.id, j.finished_at DESC`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: duur Toepassen", "err", err)
+		return
+	}
+	defer rows.Close()
+	m.help("clusterforge_rollout_last_duration_seconds", "gauge", "Duur van de laatste geslaagde Toepassen (cluster.apply) per cluster, in seconden.")
+	for rows.Next() {
+		var name, env string
+		var sec float64
+		if err := rows.Scan(&name, &env, &sec); err != nil {
+			return
+		}
+		m.line("clusterforge_rollout_last_duration_seconds", map[string]string{"cluster": name, "environment": env}, sec)
+	}
+}

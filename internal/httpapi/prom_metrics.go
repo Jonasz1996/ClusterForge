@@ -84,6 +84,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	s.promBackups(r.Context(), m)
 	s.promUpdateSnapshots(r.Context(), m)
 	s.promRollouts(r.Context(), m)
+	s.promRolloutDuration(r.Context(), m)
 	s.promSecurity(r.Context(), m)
 	s.promUpdates(r.Context(), m)
 	s.promHAProxy(m)
