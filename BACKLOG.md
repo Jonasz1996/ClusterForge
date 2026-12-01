@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 289 | cssthema en VaultX: na de herstart bij een nieuwe versie wachten tot de node gezond is en de nieuwe commit draait, anders stopt de rollende uitrol op die node (zoals draait_versie bij de homepage) | recept | H | Jonas 1/12: elk app-recept doet bij een versiewijziging ook een health-check. |
 | 290 | Authentik: na een nieuw image wachten tot /-/health/ready/ antwoordt voor de volgende node aan de beurt is | recept | H | De migraties lopen bij de eerste start; de tweede node mag niet te vroeg. |
 | 291 | Venster Toepassen: per recept tonen welke back-up vooraf gemaakt wordt (of dat er geen is) | web | M | Weten wat je kan terugzetten voor je op Toepassen klikt. |
 | 292 | Authentik: commando Back-up van vóór de update terugzetten, als taak over alle nodes (eerst overal stoppen) | recept | M | Nu alleen met de hand (docs/recepten-bijwerken.md). |
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 284 | Docs: recepten bijwerken en terugdraaien | #562 |
 | 285 | Data: tabel rollouts | #563 |
 | 286 | API-gids ronde 23 + lijst ronde 24 | #564 |
+| 289 | cssthema en VaultX wachten na herstart op gezond | #565 |
