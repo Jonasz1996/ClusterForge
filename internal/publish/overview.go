@@ -625,7 +625,58 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 		}
 	}
 	otherApps(out, probes)
+	wrongPage(out, probes, outpost)
 	return out
+}
+
+// wrongPage markeert een host waarvan het doel de pagina van een andere
+// host toont (testronde 30/11, punt 6: fittrackee toonde een andere dienst),
+// ook als geen andere host naar hetzelfde doel wijst. De titel van het doel
+// moet dan passen bij de naam van een andere host (minstens 4 tekens) en
+// niet bij de eigen naam of dienst. De outpost van Authentik telt niet.
+func wrongPage(out []HostView, probes Probes, outpost string) {
+	labels := map[string]string{}
+	for _, v := range out {
+		if !v.Enabled || len(v.Domains) == 0 {
+			continue
+		}
+		l := strings.ToLower(v.Domains[0])
+		if i := strings.Index(l, "."); i > 0 {
+			l = l[:i]
+		}
+		if n := norm(l); len(n) >= 4 {
+			labels[n] = v.Domains[0]
+		}
+	}
+	for i, v := range out {
+		if !v.Enabled || len(v.Domains) == 0 || v.ForwardHost == "" || v.OtherApp != "" {
+			continue
+		}
+		if outpost != "" && strings.Contains(outpost, "//"+v.ForwardHost+":") {
+			continue
+		}
+		p, ok := probes[targetURL(v.ForwardScheme, v.ForwardHost, v.ForwardPort)]
+		if !ok || !p.Alive() || p.Status >= 400 || p.Title == "" {
+			continue
+		}
+		t := norm(p.Title)
+		if strings.Contains(t, "authentik") || titleFits(p.Title, v.Domains[0], v.ServiceName) {
+			continue
+		}
+		var other []string
+		for l, d := range labels {
+			if d != v.Domains[0] && strings.Contains(t, l) {
+				other = append(other, d)
+			}
+		}
+		if len(other) == 0 {
+			continue
+		}
+		sort.Strings(other)
+		out[i].OtherApp = p.Title
+		out[i].Problems = append(out[i].Problems, Problem{Code: "andere_dienst", Level: "crit",
+			Text: fmt.Sprintf("toont de pagina %q, die bij %s hoort; kijk het doel %s:%d na", p.Title, strings.Join(other, ", "), v.ForwardHost, v.ForwardPort)})
+	}
 }
 
 // otherApps markeert hosts die de pagina van een andere dienst tonen
