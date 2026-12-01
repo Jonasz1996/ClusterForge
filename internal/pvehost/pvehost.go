@@ -297,6 +297,8 @@ func Describe(op protocol.PVERun) string {
 		return "containertemplate " + strings.TrimSuffix(op.Template.Match, "_")
 	case protocol.PVEBootstrap:
 		return "cf-agent in " + id + " zetten"
+	case protocol.PVEUnlock:
+		return id + " slot vrijgeven"
 	case protocol.PVEAPI:
 		return op.API.Method + " " + op.API.Path
 	case protocol.PVEPassthrough:
@@ -457,6 +459,12 @@ func (s *Service) enqueue(ctx context.Context, actor events.Actor, h Host, op pr
 // guard houdt gevaarlijke acties tegen: verwijderen vraagt de naam, en een
 // gast van een node in een cluster wordt niet zomaar verwijderd.
 func (s *Service) guard(ctx context.Context, h Host, g protocol.PVEGuest, req Request) error {
+	if req.Op.Action == protocol.PVEUnlock {
+		if g.Lock == "" {
+			return ValidationError{fmt.Sprintf("%d heeft geen slot", g.VMID)}
+		}
+		return nil
+	}
 	if req.Op.Action != protocol.PVEDestroy {
 		return nil
 	}

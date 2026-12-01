@@ -116,6 +116,11 @@ func (r *RunExecutor) pve(ctx context.Context, dir string, p *protocol.PVERun, o
 		return r.pveTemplate(ctx, p.Template, out, st)
 	case protocol.PVEBootstrap:
 		return r.pveBootstrap(ctx, dir, p, out)
+	case protocol.PVEUnlock:
+		if err := r.pveNoActiveTask(ctx, p.VMID); err != nil {
+			return -1, err
+		}
+		return r.step(ctx, out, nil, tool, "unlock", id)
 	}
 	return -1, fmt.Errorf("onbekende actie %q", p.Action)
 }
@@ -165,6 +170,44 @@ func (r *RunExecutor) pveStatus(ctx context.Context, typ string, vmid int) (stri
 	}
 	_, s, _ := strings.Cut(strings.TrimSpace(string(out)), "status:")
 	return strings.TrimSpace(s), nil
+}
+
+// pveNoActiveTask weigert als er voor de gast nog een Proxmox-taak loopt:
+// dan is het slot niet blijven hangen, maar in gebruik.
+func (r *RunExecutor) pveNoActiveTask(ctx context.Context, vmid int) error {
+	out, code, err := r.capture(ctx, "pvesh", "get", "/nodes/localhost/tasks", "--source", "active", "--vmid", strconv.Itoa(vmid), "--output-format", "json")
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return fmt.Errorf("lopende taken lezen mislukt: %s", strings.TrimSpace(string(out)))
+	}
+	running, err := activeTasks(out)
+	if err != nil {
+		return err
+	}
+	if len(running) > 0 {
+		return fmt.Errorf("voor %d loopt nog een taak (%s); wacht tot die klaar is of stop hem in Proxmox", vmid, strings.Join(running, ", "))
+	}
+	return nil
+}
+
+// activeTasks geeft de taken uit pvesh-uitvoer die nog lopen (zonder status).
+func activeTasks(b []byte) ([]string, error) {
+	var tasks []struct {
+		Type   string `json:"type"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(b, &tasks); err != nil {
+		return nil, fmt.Errorf("lopende taken lezen: %w", err)
+	}
+	var out []string
+	for _, t := range tasks {
+		if t.Status == "" {
+			out = append(out, t.Type)
+		}
+	}
+	return out, nil
 }
 
 func (r *RunExecutor) pveMigrate(ctx context.Context, p *protocol.PVERun, out io.Writer) (int, error) {
