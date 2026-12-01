@@ -10,6 +10,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
+	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/servicedown"
@@ -71,6 +72,7 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	d.Week = s.dailyWeek(ctx, now)
 	d.API = s.dailyAPI(ctx, now)
 	d.Security = s.dailySecurity(ctx, now)
+	d.Monitoring = s.dailyMonitoring(ctx, now)
 	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
 	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
@@ -292,3 +294,64 @@ func (s *Server) dailySecurity(ctx context.Context, now time.Time) []string {
 }
 
 const dailySecurityMax = 5
+
+// dailyMonitoring (backlog 178): het doorsturen naar syslog als dat faalt,
+// en elke database die niet in orde is, zoals Databases ze toont. Wat niet
+// te lezen is, valt weg.
+func (s *Server) dailyMonitoring(ctx context.Context, now time.Time) []string {
+	var out []string
+	if s.syslog != nil {
+		if st, err := s.syslog.Get(ctx); err == nil && st.Enabled && st.FailingSince != nil {
+			line := "syslog: doorsturen naar " + st.Address + " faalt al " + dailyDuration(now.Sub(*st.FailingSince))
+			if st.Behind > 0 {
+				line += fmt.Sprintf(", %d regels wachten", st.Behind)
+			}
+			out = append(out, line)
+		} else if err != nil {
+			s.log.WarnContext(ctx, "dagoverzicht: syslog", "err", err)
+		}
+	}
+	if s.databases != nil {
+		groups, err := s.databases.Overview(ctx)
+		if err != nil {
+			s.log.WarnContext(ctx, "dagoverzicht: databases", "err", err)
+			return out
+		}
+		for _, g := range groups {
+			if g.Health == databases.HealthOK {
+				continue
+			}
+			name := g.ClusterName
+			if name == "" && len(g.Servers) > 0 {
+				name = g.Servers[0].Hostname
+			}
+			line := "database " + name + ": " + dailyHealthWord(g.Health)
+			if g.Summary != "" {
+				line += " (" + g.Summary + ")"
+			}
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func dailyHealthWord(h string) string {
+	switch h {
+	case databases.HealthDown:
+		return "plat"
+	case databases.HealthWarning:
+		return "waarschuwing"
+	}
+	return "onbekend"
+}
+
+// dailyDuration zegt een duur kort: 40 minuten, 3 uur, 2 dagen.
+func dailyDuration(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return plural(max(1, int(d.Minutes())), "minuut", "minuten")
+	case d < 48*time.Hour:
+		return plural(int(d.Hours()), "uur", "uur")
+	}
+	return plural(int(d.Hours()/24), "dag", "dagen")
+}

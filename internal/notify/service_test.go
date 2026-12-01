@@ -682,3 +682,11 @@ func TestDailyTextSecurity(t *testing.T) {
 		t.Fatalf("%s", m.Body)
 	}
 }
+
+// Backlog 178: het blok Bewaking in het dagoverzicht.
+func TestDailyTextMonitoring(t *testing.T) {
+	m := dailyText(Daily{Monitoring: []string{"database db: plat"}}, "", time.Now())
+	if !strings.Contains(m.Body, "Bewaking:\n- database db: plat") {
+		t.Fatalf("%s", m.Body)
+	}
+}
