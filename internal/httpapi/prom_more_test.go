@@ -8,6 +8,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
 
 // Backlog 163: het doorsturen naar syslog in Prometheus.
@@ -79,4 +80,25 @@ func TestPromBackupVerify(t *testing.T) {
 	if !strings.Contains(out, `clusterforge_backup_verify_ok{cluster="Media",result="fail"} 0`) || strings.Count(out, "clusterforge_backup_verify_last_timestamp_seconds{") != 1 {
 		t.Fatalf("%s", out)
 	}
+}
+
+// Backlog 181: Zabbix in Prometheus.
+func TestPromZabbixFrom(t *testing.T) {
+	m := &promWriter{}
+	promZabbixFrom(m, nil, zabbixmon.State{}, false)
+	if m.b.Len() != 0 {
+		t.Fatalf("niet ingesteld: %s", m.b.String())
+	}
+	at := time.Unix(1764547200, 0)
+	snap := &zabbixmon.Snapshot{At: at, Counts: zabbixmon.Counts{High: 2, Disaster: 1, Unacked: 3, HostsOK: 7, HostsDown: 1}}
+	promZabbixFrom(m, snap, zabbixmon.State{Level: zabbixmon.LevelCritical}, true)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_zabbix_level{level="kritiek"} 1`, `clusterforge_zabbix_level{level="normaal"} 0`,
+		`clusterforge_zabbix_problems{severity="high"} 2`, `clusterforge_zabbix_problems{severity="disaster"} 1`,
+		"clusterforge_zabbix_problems_unacked 3", `clusterforge_zabbix_hosts{state="down"} 1`, "clusterforge_zabbix_updated_timestamp_seconds 1.7645472e+09"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	checkPromText(t, out)
 }

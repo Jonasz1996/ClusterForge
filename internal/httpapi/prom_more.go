@@ -7,6 +7,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
 
 // promDatabases schrijft per database (cluster of losse server) de
@@ -165,4 +166,39 @@ func (s *Server) promBackupVerify(ctx context.Context, m *promWriter) {
 	for _, l := range all {
 		m.line("clusterforge_backup_verify_last_timestamp_seconds", map[string]string{"cluster": l.cluster}, float64(l.at.Unix()))
 	}
+}
+
+// promZabbix schrijft de stand van Zabbix zoals de pagina Monitoring ze
+// toont (backlog 181): open problemen per ernst, niet bevestigd, hosts per
+// toestand en het niveau. Zonder ingestelde Zabbix-API niets.
+func (s *Server) promZabbix(m *promWriter) {
+	if s.zabbixMon == nil {
+		return
+	}
+	snap, st, configured := s.zabbixMon.Current()
+	promZabbixFrom(m, snap, st, configured)
+}
+
+func promZabbixFrom(m *promWriter, snap *zabbixmon.Snapshot, st zabbixmon.State, configured bool) {
+	if !configured {
+		return
+	}
+	m.help("clusterforge_zabbix_level", "gauge", "1 voor het niveau van Zabbix in ClusterForge (normaal, waarschuwing, probleem, kritiek, onbekend).")
+	for _, l := range []string{zabbixmon.LevelNormal, zabbixmon.LevelWarning, zabbixmon.LevelProblem, zabbixmon.LevelCritical, zabbixmon.LevelUnknown} {
+		m.line("clusterforge_zabbix_level", map[string]string{"level": l}, boolGauge(st.Level == l))
+	}
+	if snap == nil {
+		return
+	}
+	c := snap.Counts
+	m.help("clusterforge_zabbix_problems", "gauge", "Open Zabbix-problemen per ernst, zonder onderdrukte.")
+	m.counts("zabbix_problems", "severity", map[string]int{
+		"disaster": c.Disaster, "high": c.High, "average": c.Average, "warning": c.Warning, "info": c.Info, "not_classified": c.NotClassified,
+	})
+	m.help("clusterforge_zabbix_problems_unacked", "gauge", "Open Zabbix-problemen die niemand bevestigde.")
+	m.line("clusterforge_zabbix_problems_unacked", nil, float64(c.Unacked))
+	m.help("clusterforge_zabbix_hosts", "gauge", "Ingeschakelde Zabbix-hosts per toestand.")
+	m.counts("zabbix_hosts", "state", map[string]int{"ok": c.HostsOK, "down": c.HostsDown, "unknown": c.HostsUnknown, "maintenance": c.HostsMaintenance})
+	m.help("clusterforge_zabbix_updated_timestamp_seconds", "gauge", "Wanneer ClusterForge Zabbix laatst las.")
+	m.line("clusterforge_zabbix_updated_timestamp_seconds", nil, float64(snap.At.Unix()))
 }
