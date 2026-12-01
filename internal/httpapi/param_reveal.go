@@ -4,26 +4,20 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 )
 
-// revealParam toont een versleutelde parameter van een cluster uit een
+// RevealClusterParam toont een versleutelde parameter van een cluster uit een
 // template (fase 48, 4.4), zoals het beheerderswachtwoord van de
 // RustDesk-API. Net als het wachtwoord van een databasegebruiker: alleen
 // een beheerder, na je code (of wachtwoord zonder tweestapsverificatie),
-// en het komt in het logboek. Buiten de OpenAPI, zoals /replacements.
-func (s *Server) revealParam(w http.ResponseWriter, r *http.Request) {
+// en het komt in het logboek.
+func (s *Server) RevealClusterParam(w http.ResponseWriter, r *http.Request, clusterID uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
-		return
-	}
-	clusterID, err := uuid.Parse(chi.URLParam(r, "clusterId"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "validation", "ongeldig id")
 		return
 	}
 	var in struct {

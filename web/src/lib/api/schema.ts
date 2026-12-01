@@ -1098,6 +1098,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/clusters/{clusterId}/params/reveal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48) */
+    post: operations["revealClusterParam"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clusters/{clusterId}/mailrelay": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30) */
+    get: operations["getMailRelayStatus"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/clusters/{clusterId}/mailrelay/testmail": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Een testmail via de relay van het cluster sturen, als taak (admin) */
+    post: operations["sendMailRelayTestMail"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -9640,6 +9691,31 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    MailRelayNode: {
+      /** Format: uuid */
+      node_id: string;
+      hostname: string;
+      /** Format: uuid */
+      cluster_id: string;
+      cluster: string;
+      online: boolean;
+      queue: number;
+      deferred: number;
+      active: boolean;
+      /** @description Deze node heeft het VIP */
+      vip: boolean;
+      /**
+       * @description closed is goed; error: de test lukte niet
+       * @enum {string}
+       */
+      relay: "closed" | "open" | "error";
+      queue_warn: number;
+      /** @description De wachtrij groeide de laatste drie metingen */
+      growing: boolean;
+      /** Format: date-time */
+      at: string;
+      error?: string;
+    };
     FailedDeployNode: {
       /** Format: uuid */
       id: string;
@@ -21808,6 +21884,111 @@ export interface operations {
       400: components["responses"]["Error"];
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
+    };
+  };
+  revealClusterParam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description Naam van de parameter in de template */
+          name: string;
+          /** @description Alleen zonder tweestapsverificatie */
+          password?: string;
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description OK, met Cache-Control no-store */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            name: string;
+            value: string;
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  getMailRelayStatus: {
+    parameters: {
+      query?: {
+        /** @description 1: nu opnieuw meten */
+        fresh?: "1";
+      };
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            nodes: components["schemas"]["MailRelayNode"][];
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  sendMailRelayTestMail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description E-mailadres */
+          to: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Gestart */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** Format: uuid */
+            job_id: string;
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   listResourceProposals: {

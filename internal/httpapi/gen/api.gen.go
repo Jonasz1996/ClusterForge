@@ -3228,6 +3228,27 @@ func (e LogSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for MailRelayNodeRelay.
+const (
+	MailRelayNodeRelayClosed MailRelayNodeRelay = "closed"
+	MailRelayNodeRelayError  MailRelayNodeRelay = "error"
+	MailRelayNodeRelayOpen   MailRelayNodeRelay = "open"
+)
+
+// Valid indicates whether the value is a known member of the MailRelayNodeRelay enum.
+func (e MailRelayNodeRelay) Valid() bool {
+	switch e {
+	case MailRelayNodeRelayClosed:
+		return true
+	case MailRelayNodeRelayError:
+		return true
+	case MailRelayNodeRelayOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ManagedCronJobKind.
 const (
 	ManagedCronJobKindCommand ManagedCronJobKind = "command"
@@ -5007,6 +5028,21 @@ func (e StartOidcLoginParamsMode) Valid() bool {
 	case Login:
 		return true
 	case Reauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMailRelayStatusParamsFresh.
+const (
+	GetMailRelayStatusParamsFreshN1 GetMailRelayStatusParamsFresh = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetMailRelayStatusParamsFresh enum.
+func (e GetMailRelayStatusParamsFresh) Valid() bool {
+	switch e {
+	case GetMailRelayStatusParamsFreshN1:
 		return true
 	default:
 		return false
@@ -13288,6 +13324,33 @@ type LogoutResult struct {
 	EndSessionUrl *string `json:"end_session_url,omitempty"`
 }
 
+// MailRelayNode defines model for MailRelayNode.
+type MailRelayNode struct {
+	Active    bool               `json:"active"`
+	At        time.Time          `json:"at"`
+	Cluster   string             `json:"cluster"`
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Deferred  int                `json:"deferred"`
+	Error     *string            `json:"error,omitempty"`
+
+	// Growing De wachtrij groeide de laatste drie metingen
+	Growing   bool               `json:"growing"`
+	Hostname  string             `json:"hostname"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	Online    bool               `json:"online"`
+	Queue     int                `json:"queue"`
+	QueueWarn int                `json:"queue_warn"`
+
+	// Relay closed is goed; error: de test lukte niet
+	Relay MailRelayNodeRelay `json:"relay"`
+
+	// Vip Deze node heeft het VIP
+	Vip bool `json:"vip"`
+}
+
+// MailRelayNodeRelay closed is goed; error: de test lukte niet
+type MailRelayNodeRelay string
+
 // ManagedCronJob defines model for ManagedCronJob.
 type ManagedCronJob struct {
 	Alert              bool               `json:"alert"`
@@ -17761,6 +17824,21 @@ type SetHealAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// GetMailRelayStatusParams defines parameters for GetMailRelayStatus.
+type GetMailRelayStatusParams struct {
+	// Fresh 1: nu opnieuw meten
+	Fresh *GetMailRelayStatusParamsFresh `form:"fresh,omitempty" json:"fresh,omitempty"`
+}
+
+// GetMailRelayStatusParamsFresh defines parameters for GetMailRelayStatus.
+type GetMailRelayStatusParamsFresh string
+
+// SendMailRelayTestMailJSONBody defines parameters for SendMailRelayTestMail.
+type SendMailRelayTestMailJSONBody struct {
+	// To E-mailadres
+	To string `json:"to"`
+}
+
 // GetClusterMetricsParams defines parameters for GetClusterMetrics.
 type GetClusterMetricsParams struct {
 	Range *MetricsRange `form:"range,omitempty" json:"range,omitempty"`
@@ -17768,6 +17846,16 @@ type GetClusterMetricsParams struct {
 	// From Een vast venster in plaats van range, samen met to; hoogstens 7 dagen
 	From *MetricsFrom `form:"from,omitempty" json:"from,omitempty"`
 	To   *MetricsTo   `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// RevealClusterParamJSONBody defines parameters for RevealClusterParam.
+type RevealClusterParamJSONBody struct {
+	// Name Naam van de parameter in de template
+	Name string `json:"name"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
 }
 
 // GetClusterSpecEditParams defines parameters for GetClusterSpecEdit.
@@ -18777,6 +18865,12 @@ type ReapplyClusterGitJSONRequestBody = GitReapplyInput
 // SetHealAutoJSONRequestBody defines body for SetHealAuto for application/json ContentType.
 type SetHealAutoJSONRequestBody SetHealAutoJSONBody
 
+// SendMailRelayTestMailJSONRequestBody defines body for SendMailRelayTestMail for application/json ContentType.
+type SendMailRelayTestMailJSONRequestBody SendMailRelayTestMailJSONBody
+
+// RevealClusterParamJSONRequestBody defines body for RevealClusterParam for application/json ContentType.
+type RevealClusterParamJSONRequestBody RevealClusterParamJSONBody
+
 // SetRecoveryTargetsJSONRequestBody defines body for SetRecoveryTargets for application/json ContentType.
 type SetRecoveryTargetsJSONRequestBody = RecoveryTargetsInput
 
@@ -19670,9 +19764,18 @@ type ServerInterface interface {
 	// SetHealAuto Zelfherstel vanzelf aan- of uitzetten op een cluster (admin)
 	// (PUT /clusters/{clusterId}/heal-auto)
 	SetHealAuto(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetMailRelayStatus De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+	// (GET /clusters/{clusterId}/mailrelay)
+	GetMailRelayStatus(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetMailRelayStatusParams)
+	// SendMailRelayTestMail Een testmail via de relay van het cluster sturen, als taak (admin)
+	// (POST /clusters/{clusterId}/mailrelay/testmail)
+	SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// GetClusterMetrics Grafieken van een cluster, met een lijn per node
 	// (GET /clusters/{clusterId}/metrics)
 	GetClusterMetrics(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetClusterMetricsParams)
+	// RevealClusterParam Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+	// (POST /clusters/{clusterId}/params/reveal)
+	RevealClusterParam(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// SetRecoveryTargets De RTO- en RPO-doelen van een cluster zetten (admin)
 	// (PUT /clusters/{clusterId}/recovery-targets)
 	SetRecoveryTargets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -21746,9 +21849,27 @@ func (_ Unimplemented) SetHealAuto(w http.ResponseWriter, r *http.Request, clust
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMailRelayStatus De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+// (GET /clusters/{clusterId}/mailrelay)
+func (_ Unimplemented) GetMailRelayStatus(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetMailRelayStatusParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendMailRelayTestMail Een testmail via de relay van het cluster sturen, als taak (admin)
+// (POST /clusters/{clusterId}/mailrelay/testmail)
+func (_ Unimplemented) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetClusterMetrics Grafieken van een cluster, met een lijn per node
 // (GET /clusters/{clusterId}/metrics)
 func (_ Unimplemented) GetClusterMetrics(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetClusterMetricsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealClusterParam Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+// (POST /clusters/{clusterId}/params/reveal)
+func (_ Unimplemented) RevealClusterParam(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27639,6 +27760,74 @@ func (siw *ServerInterfaceWrapper) SetHealAuto(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetMailRelayStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMailRelayStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMailRelayStatusParams
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fresh", r.URL.Query(), &params.Fresh, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMailRelayStatus(w, r, clusterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendMailRelayTestMail operation middleware
+func (siw *ServerInterfaceWrapper) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendMailRelayTestMail(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetClusterMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetClusterMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -27698,6 +27887,32 @@ func (siw *ServerInterfaceWrapper) GetClusterMetrics(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetClusterMetrics(w, r, clusterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealClusterParam operation middleware
+func (siw *ServerInterfaceWrapper) RevealClusterParam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealClusterParam(w, r, clusterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39471,6 +39686,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/deploy/network", wrapper.GetDeployNetwork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/clusters/{clusterId}/params/reveal", wrapper.RevealClusterParam)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/clusters/{clusterId}/mailrelay", wrapper.GetMailRelayStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

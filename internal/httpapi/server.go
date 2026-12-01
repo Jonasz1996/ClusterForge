@@ -470,13 +470,10 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/self/move", s.selfMove)
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
-		api.With(s.requireSession).Post("/clusters/{clusterId}/params/reveal", s.revealParam)
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
 		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
-		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
-		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
 		api.With(s.requireSession).Get("/nodes/{nodeId}/pentest", s.pentestGet)
 		api.With(s.requireSession).Put("/nodes/{nodeId}/pentest", s.pentestSet)
 		// Pentest-inventaris voor de orchestrator, achter een los alleen-lezen

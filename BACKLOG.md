@@ -74,7 +74,6 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 170 | Routes in openapi: mailrelay en parameters tonen | api | L | Drie routes buiten de beschrijving. |
 | 171 | Routes in openapi: pentest | api | L | Drie routes buiten de beschrijving. |
 | 172 | API-gids ronde 14 | docs | L | De nieuwe metrieken en alarmen erbij. |
 
@@ -250,4 +249,5 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 | 166 | Dagoverzicht nieuwe bevindingen | #433 |
 | 167 | OpenAPI week en weekrapport | #434 |
 | 168 | OpenAPI zabbix-problem en auto-changes | #435 |
-| 169 | OpenAPI deploy/failed en deploy/network | PR_NR |
+| 169 | OpenAPI deploy/failed en deploy/network | #436 |
+| 170 | OpenAPI mailrelay en params/reveal | PR_NR |

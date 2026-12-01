@@ -1209,6 +1209,87 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/params/reveal:
+    post:
+      operationId: revealClusterParam
+      summary: Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, description: Naam van de parameter in de template }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+                totp_code: { type: string }
+      responses:
+        "200":
+          description: OK, met Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, value]
+                properties:
+                  name: { type: string }
+                  value: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/mailrelay:
+    get:
+      operationId: getMailRelayStatus
+      summary: De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fresh, in: query, required: false, schema: { type: string, enum: ["1"] }, description: "1: nu opnieuw meten" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes: { type: array, items: { $ref: "#/components/schemas/MailRelayNode" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /clusters/{clusterId}/mailrelay/testmail:
+    post:
+      operationId: sendMailRelayTestMail
+      summary: Een testmail via de relay van het cluster sturen, als taak (admin)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties:
+                to: { type: string, description: E-mailadres }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10625,6 +10706,24 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    MailRelayNode:
+      type: object
+      required: [node_id, hostname, cluster_id, cluster, online, queue, deferred, active, vip, relay, queue_warn, growing, at]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster_id: { type: string, format: uuid }
+        cluster: { type: string }
+        online: { type: boolean }
+        queue: { type: integer }
+        deferred: { type: integer }
+        active: { type: boolean }
+        vip: { type: boolean, description: Deze node heeft het VIP }
+        relay: { type: string, enum: [closed, open, error], description: "closed is goed; error: de test lukte niet" }
+        queue_warn: { type: integer }
+        growing: { type: boolean, description: De wachtrij groeide de laatste drie metingen }
+        at: { type: string, format: date-time }
+        error: { type: string }
     FailedDeployNode:
       type: object
       required: [id, hostname, role, lifecycle, existing, gone]
