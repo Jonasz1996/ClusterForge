@@ -166,6 +166,19 @@ export function AccountsCard() {
                     <td className="py-1.5 pr-3">{a.totp_enabled ? "ja" : <span className="text-amber-700 dark:text-amber-300">nee</span>}</td>
                     <td className="py-1.5 pr-3">{a.authentik_linked ? "gekoppeld" : "—"}</td>
                     <td className="py-1.5 pr-3">
+                      {a.temp_password_expires_at && (
+                        <span
+                          className={
+                            new Date(a.temp_password_expires_at).getTime() < now
+                              ? "block text-xs text-red-700 dark:text-red-300"
+                              : "block text-xs text-amber-700 dark:text-amber-300"
+                          }
+                        >
+                          {new Date(a.temp_password_expires_at).getTime() < now
+                            ? "tijdelijk wachtwoord verlopen: Herstellen…"
+                            : `wacht op eerste login (tot ${new Date(a.temp_password_expires_at).toLocaleString("nl-BE")})`}
+                        </span>
+                      )}
                       {a.last_login_at ? (
                         <span title={new Date(a.last_login_at).toLocaleString("nl-BE")}>
                           {new Date(a.last_login_at).toLocaleDateString("nl-BE")}

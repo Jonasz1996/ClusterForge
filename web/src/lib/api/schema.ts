@@ -14142,6 +14142,11 @@ export interface components {
       authentik_linked: boolean;
       /** @description Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld */
       break_glass: boolean;
+      /**
+       * Format: date-time
+       * @description Backlog 335: een tijdelijk wachtwoord (na aanmaken of herstel) dat nog niet gebruikt is, en tot wanneer het werkt; null als er geen openstaat
+       */
+      temp_password_expires_at?: string | null;
       disabled: boolean;
       /** Format: date-time */
       created_at: string;

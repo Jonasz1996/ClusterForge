@@ -15138,6 +15138,11 @@ components:
         totp_enabled: { type: boolean }
         authentik_linked: { type: boolean }
         break_glass: { type: boolean, description: "Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld" }
+        temp_password_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: "Backlog 335: een tijdelijk wachtwoord (na aanmaken of herstel) dat nog niet gebruikt is, en tot wanneer het werkt; null als er geen openstaat"
         disabled: { type: boolean }
         created_at: { type: string, format: date-time }
         last_login_at: { type: string, format: date-time, nullable: true, description: "De laatste gelukte login; null: nooit aangemeld" }

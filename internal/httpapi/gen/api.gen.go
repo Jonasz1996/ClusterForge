@@ -14652,8 +14652,11 @@ type OidcAccount struct {
 	// LastLoginMethod password of oidc; leeg zonder login
 	LastLoginMethod *string `json:"last_login_method,omitempty"`
 	Role            Role    `json:"role"`
-	TotpEnabled     bool    `json:"totp_enabled"`
-	Username        string  `json:"username"`
+
+	// TempPasswordExpiresAt Backlog 335: een tijdelijk wachtwoord (na aanmaken of herstel) dat nog niet gebruikt is, en tot wanneer het werkt; null als er geen openstaat
+	TempPasswordExpiresAt nullable.Nullable[time.Time] `json:"temp_password_expires_at,omitempty"`
+	TotpEnabled           bool                         `json:"totp_enabled"`
+	Username              string                       `json:"username"`
 }
 
 // OidcLogin defines model for OidcLogin.
