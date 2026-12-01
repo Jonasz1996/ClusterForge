@@ -68,8 +68,10 @@ func (g *dbGuard) fail(ctx context.Context, now time.Time, username, ip string) 
 	return started
 }
 
-func (g *dbGuard) success(ctx context.Context, username string) {
-	if err := g.q.LoginGuardClear(ctx, userKey(username)); err != nil {
+func (g *dbGuard) success(ctx context.Context, username string) { g.clear(ctx, userKey(username)) }
+
+func (g *dbGuard) clear(ctx context.Context, key string) {
+	if err := g.q.LoginGuardClear(ctx, key); err != nil {
 		slog.WarnContext(ctx, "login-teller wissen", "err", err)
 	}
 }

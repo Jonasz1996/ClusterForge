@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 29 | Login-blokkade met de hand opheffen: knop bij de regel in Wat moet ik doen, met bevestiging en in het logboek | security | H | Nu de blokkades in de database staan, heft een herstart ze niet meer op; een echte gebruiker die zich vergiste, moet anders een kwartier wachten. |
 | 30 | HAProxy-backends bewaken: servers in DOWN, MAINT of L7TOUT uit de stats-socket (alleen lezen) in Wat moet ik doen | monitoring | H | Op de databaseclusters stond node3 op L7TOUT zonder dat iemand het zag. |
 | 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten of meer dan 1000 regels achter in Wat moet ik doen | monitoring | M | Een SIEM die niets meer krijgt, merk je anders pas bij een onderzoek. |
 | 32 | Authentik-outpost die zich niet meldt ook als melding (kritiek, met Werkt weer), niet alleen in Wat moet ik doen | meldingen | M | Inloggen via die outpost werkt dan niet; dat mag niet tot de volgende keer kijken wachten. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 26 | Weekrapport afdrukbaar (elk onderdeel een eigen A4 met kop) en maandag 8 u een melding met de cijfers in het kort en de link (standaard uit) | #252 |
 | 27 | Logboek naar syslog: RFC 5424 met octet counting over TCP of TLS (eigen CA mogelijk), cursor in de database, testbericht, kaart in Instellingen | #253 |
 | 28 | API-handleiding in de app (Instellingen → API-handleiding): import-API en dashboard-API met endpoints en voorbeelden in curl, Python, PowerShell en Go | #254 |
+| 29 | Login-blokkade met de hand opheffen: Instellingen → Login-blokkades, met bevestiging en in het logboek; link vanuit Wat moet ik doen | #256 |
