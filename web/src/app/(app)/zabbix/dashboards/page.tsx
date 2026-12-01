@@ -3,8 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { Tabs } from "@/components/Tabs";
-import { Button, cx } from "@/components/ui";
-import { BoardEditor, BoardGrid, exportBoard, useBoardActions } from "@/components/zabbix/Boards";
+import { Button, Select, cx } from "@/components/ui";
+import { BoardEditor, BoardGrid, boardTemplates, exportBoard, useBoardActions, usesHostChoice } from "@/components/zabbix/Boards";
 import {
   InfraDashboard,
   KioskButton,
@@ -19,7 +19,7 @@ import {
 } from "@/components/zabbix/Dashboards";
 import { ZabbixPage } from "@/components/zabbix/Zabbix";
 import { useIsAdmin } from "@/lib/inventory";
-import { useZabbixBoards, type ZabbixOverview, type ZabbixWindow } from "@/lib/zabbixMonitoring";
+import { rangeLabel, useZabbixBoards, type ZabbixOverview, type ZabbixRange, type ZabbixWindow } from "@/lib/zabbixMonitoring";
 
 export default function ZabbixDashboardsPage() {
   return (
@@ -49,10 +49,19 @@ function Dashboards() {
   const d: string = own ? own.id : fixed ?? (boards.isLoading ? raw : "infra");
   const v = params.get("venster");
   const win: ZabbixWindow = v === "7d" || v === "30d" ? v : "24h";
-  const go = (nd: string, nw: ZabbixWindow) => {
+  // Jonas 1/12, punt 2: de gekozen host en één venster voor alle grafieken
+  // van een eigen dashboard staan in het adres, zodat je een link kunt delen.
+  const host = params.get("host") ?? "";
+  const br = params.get("bereik") ?? "";
+  const bereik = (br in rangeLabel ? br : "") as ZabbixRange | "";
+  const go = (nd: string, nw: ZabbixWindow, extra?: { host?: string; bereik?: string }) => {
     const q = new URLSearchParams();
     if (nd !== "infra") q.set("d", nd);
     if (nw !== "24h") q.set("venster", nw);
+    const h = extra && "host" in extra ? extra.host : nd === d ? host : "";
+    const b = extra && "bereik" in extra ? extra.bereik : nd === d ? bereik : "";
+    if (h) q.set("host", h);
+    if (b) q.set("bereik", b);
     const s = q.toString();
     router.replace(s ? `/zabbix/dashboards?${s}` : "/zabbix/dashboards", { scroll: false });
   };
@@ -134,6 +143,23 @@ function Dashboards() {
                 )}
                 {admin && (
                   <span className="ml-auto flex flex-wrap gap-2">
+                    <Select
+                      aria-label="Nieuw dashboard uit een sjabloon"
+                      value=""
+                      disabled={actions.busy}
+                      onChange={(e) => {
+                        const t = boardTemplates.find((x) => x.key === e.target.value);
+                        if (t) actions.fromTemplate(t);
+                      }}
+                      className="!w-auto"
+                    >
+                      <option value="">Uit een sjabloon…</option>
+                      {boardTemplates.map((t) => (
+                        <option key={t.key} value={t.key} title={t.description}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </Select>
                     <Button variant="secondary" onClick={() => file.current?.click()} disabled={actions.busy}>
                       Importeren
                     </Button>
@@ -156,7 +182,33 @@ function Dashboards() {
             {own ? (
               <>
                 {own.description && <p className="text-sm text-slate-600 dark:text-slate-400">{own.description}</p>}
-                <BoardGrid panels={own.panels} o={o} />
+                {(usesHostChoice(own.panels) || own.panels.some((p) => p.type === "graph")) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {usesHostChoice(own.panels) && (
+                      <Select aria-label="Host" value={host} onChange={(e) => go(d, win, { host: e.target.value })} className="!w-auto">
+                        <option value="">Kies een host…</option>
+                        {[...o.hosts]
+                          .sort((a, b) => (a.node?.hostname ?? a.name).localeCompare(b.node?.hostname ?? b.name))
+                          .map((h) => (
+                            <option key={h.hostid} value={h.hostid}>
+                              {h.node?.hostname ?? h.name}
+                            </option>
+                          ))}
+                      </Select>
+                    )}
+                    {own.panels.some((p) => p.type === "graph") && (
+                      <Select aria-label="Venster van de grafieken" value={bereik} onChange={(e) => go(d, win, { bereik: e.target.value })} className="!w-auto">
+                        <option value="">Grafieken: elk hun eigen venster</option>
+                        {(Object.keys(rangeLabel) as ZabbixRange[]).map((r) => (
+                          <option key={r} value={r}>
+                            Grafieken: laatste {rangeLabel[r]}
+                          </option>
+                        ))}
+                      </Select>
+                    )}
+                  </div>
+                )}
+                <BoardGrid panels={own.panels} o={o} host={host} range={bereik} />
               </>
             ) : info ? (
               <>

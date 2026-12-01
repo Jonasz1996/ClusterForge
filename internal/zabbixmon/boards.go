@@ -29,12 +29,17 @@ const (
 	PanelGauge    = "gauge"    // de laatste waarde van één item als meter
 	PanelProblems = "problems" // open problemen vanaf een ernst, eventueel van één host
 	PanelText     = "text"     // een stukje uitleg
+	// PanelTable (Jonas 1/12, punt 2): één item-key over alle hosts, de
+	// hoogste (of laagste) eerst, met een balk per host.
+	PanelTable = "table"
 )
 
 // Grenzen van een dashboard.
 const (
 	MaxPanels     = 48
 	MaxGraphItems = 6
+	MaxTableRows  = 50
+	maxKey        = 255
 	maxText       = 2000
 	maxName       = 80
 	maxDesc       = 300
@@ -42,8 +47,13 @@ const (
 )
 
 // BoardItem is een item in een paneel, met een eigen naam voor de legende.
+//
+// Key (Jonas 1/12, punt 2) staat in plaats van ItemID: dan hangt het item af
+// van de host die bovenaan het dashboard gekozen is (zoals een variabele in
+// Grafana), of bij een tabel van elke host.
 type BoardItem struct {
 	ItemID string `json:"itemid"`
+	Key    string `json:"key,omitempty"`
 	Label  string `json:"label"`
 }
 
@@ -63,6 +73,9 @@ type Panel struct {
 	MinSeverity int         `json:"min_severity"`
 	HostID      string      `json:"hostid"`
 	Text        string      `json:"text"`
+	// Limit en Order: table, hoeveel hosts en desc (hoogste eerst) of asc.
+	Limit int    `json:"limit,omitempty"`
+	Order string `json:"order,omitempty"`
 }
 
 // BoardInput is wat de gebruiker bewaart (en wat een export bevat).
@@ -142,8 +155,14 @@ func (p *Panel) normalize() error {
 	for i := range p.Items {
 		it := &p.Items[i]
 		it.ItemID = strings.TrimSpace(it.ItemID)
+		it.Key = strings.TrimSpace(it.Key)
 		it.Label = strings.TrimSpace(it.Label)
-		if _, err := strconv.ParseUint(it.ItemID, 10, 64); err != nil {
+		if it.Key != "" {
+			it.ItemID = ""
+			if utf8.RuneCountInString(it.Key) > maxKey || strings.ContainsFunc(it.Key, func(r rune) bool { return r < ' ' }) {
+				return &FieldError{"ongeldige item-key"}
+			}
+		} else if _, err := strconv.ParseUint(it.ItemID, 10, 64); err != nil {
 			return &FieldError{"ongeldig item"}
 		}
 		if utf8.RuneCountInString(it.Label) > maxTitle {
@@ -172,6 +191,9 @@ func (p *Panel) normalize() error {
 		if !text {
 			p.Text = ""
 		}
+		if p.Type != PanelTable {
+			p.Limit, p.Order = 0, ""
+		}
 	}
 	switch p.Type {
 	case PanelGraph:
@@ -199,6 +221,18 @@ func (p *Panel) normalize() error {
 			}
 		}
 		keep(false, false, false, true, false)
+	case PanelTable:
+		if len(p.Items) != 1 || p.Items[0].Key == "" {
+			return &FieldError{"een tabel toont één item-key, zoals system.cpu.util"}
+		}
+		if p.Limit <= 0 {
+			p.Limit = 10
+		}
+		p.Limit = min(p.Limit, MaxTableRows)
+		if p.Order != "asc" {
+			p.Order = "desc"
+		}
+		keep(true, false, true, false, false)
 	case PanelText:
 		p.Text = strings.TrimSpace(p.Text)
 		if utf8.RuneCountInString(p.Text) > maxText {

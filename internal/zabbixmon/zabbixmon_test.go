@@ -858,3 +858,71 @@ func TestSyncMaintenance(t *testing.T) {
 		t.Errorf("uitgezet: %+v", m)
 	}
 }
+
+// Jonas 1/12, punt 2: één key over alle hosts, voor een tabelpaneel.
+func TestByKey(t *testing.T) {
+	now := time.Unix(1763350000, 0)
+	var got map[string]any
+	f := &paramFake{fn: func(m string, p map[string]any) string {
+		if m != "item.get" {
+			return `[]`
+		}
+		got = p
+		return `[
+			{"itemid":"1","hostid":"10101","name":"CPU","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"12.5","lastclock":"1763349990","state":"0","hosts":[{"hostid":"10101","name":"db1"}]},
+			{"itemid":"2","hostid":"10102","name":"CPU","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"80","lastclock":"1763349990","state":"0","hosts":[{"hostid":"10102","name":"db2"}]},
+			{"itemid":"3","hostid":"10103","name":"CPU","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"40","lastclock":"1763349990","state":"0","hosts":[{"hostid":"10103","name":"web"}]},
+			{"itemid":"4","hostid":"10104","name":"CPU","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"99","lastclock":"1763349990","state":"1","hosts":[{"hostid":"10104","name":"kapot"}]},
+			{"itemid":"5","hostid":"99999","name":"CPU","key_":"system.cpu.util","value_type":"0","units":"%","lastvalue":"99","lastclock":"1763349990","state":"0","hosts":[{"hostid":"99999","name":"vreemd"}]}
+		]`
+	}}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	s := &Service{Now: func() time.Time { return now }}
+	s.Client = func(context.Context) (API, string, error) {
+		return &zabbixagent.Client{URL: srv.URL, Token: "t"}, srv.URL, nil
+	}
+	s.snap = &Snapshot{Hosts: []Host{{HostID: "10101"}, {HostID: "10102"}, {HostID: "10103"}, {HostID: "10104"}}}
+	if _, err := s.ByKey(context.Background(), " ", 5, false); err == nil {
+		t.Error("lege key moet een fout geven")
+	}
+	top, err := s.ByKey(context.Background(), "system.cpu.util", 2, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(top) != 2 || top[0].HostName != "db2" || top[1].HostName != "web" {
+		t.Errorf("top 2: %+v", top)
+	}
+	if flt, _ := got["filter"].(map[string]any); flt["key_"] != "system.cpu.util" {
+		t.Errorf("filter: %v", got["filter"])
+	}
+	low, _ := s.ByKey(context.Background(), "system.cpu.util", 10, true)
+	if len(low) != 3 || low[0].HostName != "db1" {
+		t.Errorf("laagste eerst, zonder kapotte en vreemde host: %+v", low)
+	}
+}
+
+func TestBoardTablePanel(t *testing.T) {
+	in := BoardInput{Name: "x", Panels: []Panel{
+		{Type: PanelTable, Items: []BoardItem{{ItemID: "5", Key: "system.cpu.util"}}, Limit: 500, Range: "24h", MinSeverity: 3},
+		{Type: PanelGraph, Items: []BoardItem{{Key: "vm.memory.utilization"}}, Limit: 5, Order: "asc"},
+	}}
+	if err := in.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	p := in.Panels[0]
+	if p.Limit != MaxTableRows || p.Order != "desc" || p.Items[0].ItemID != "" || p.Range != "" || p.MinSeverity != 0 {
+		t.Errorf("tabel: %+v", p)
+	}
+	if g := in.Panels[1]; g.Limit != 0 || g.Order != "" || g.Items[0].Key != "vm.memory.utilization" {
+		t.Errorf("grafiek met key: %+v", g)
+	}
+	bad := BoardInput{Name: "x", Panels: []Panel{{Type: PanelTable, Items: []BoardItem{{ItemID: "5"}}}}}
+	if err := bad.Normalize(); err == nil {
+		t.Error("tabel zonder key moet weigeren")
+	}
+	ctl := BoardInput{Name: "x", Panels: []Panel{{Type: PanelStat, Items: []BoardItem{{Key: "a\nb"}}}}}
+	if err := ctl.Normalize(); err == nil {
+		t.Error("key met een regeleinde moet weigeren")
+	}
+}

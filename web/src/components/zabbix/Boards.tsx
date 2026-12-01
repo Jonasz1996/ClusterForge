@@ -22,6 +22,7 @@ import {
   useDeleteZabbixBoard,
   useSaveZabbixBoard,
   useZabbixHostItems,
+  useZabbixByKey,
   useZabbixLatest,
   type PanelType,
   type ZabbixDashboard,
@@ -60,7 +61,26 @@ function errText(e: unknown) {
 }
 
 export function emptyPanel(type: PanelType = "graph"): ZabbixPanel {
-  return { id: "", type, title: "", w: type === "graph" ? 2 : 1, h: type === "text" || type === "stat" || type === "gauge" ? 1 : 2, items: [], range: "24h", warn: null, crit: null, max: null, min_severity: 2, hostid: "", text: "" };
+  const p: ZabbixPanel = { id: "", type, title: "", w: type === "graph" || type === "table" ? 2 : 1, h: type === "text" || type === "stat" || type === "gauge" ? 1 : 2, items: [], range: "24h", warn: null, crit: null, max: null, min_severity: 2, hostid: "", text: "" };
+  if (type === "table") Object.assign(p, { limit: 10, order: "desc" });
+  return p;
+}
+
+// usesHostChoice: een paneel met een item-key volgt de host die bovenaan
+// het dashboard gekozen is (Jonas 1/12, punt 2; zoals een variabele in
+// Grafana). Een tabel toont de key over alle hosts en telt niet mee.
+export function usesHostChoice(panels: ZabbixPanel[]) {
+  return panels.some((p) => p.type !== "table" && p.items.some((i) => !!i.key));
+}
+
+// resolvePanels zet de keys om in de items van de gekozen host, en legt
+// het venster van het dashboard op elke grafiek als dat gekozen is.
+function resolvePanels(panels: ZabbixPanel[], byKey: Map<string, string>, range: ZabbixRange | "") {
+  return panels.map((p) => ({
+    ...p,
+    range: p.type === "graph" && range ? range : p.range,
+    items: p.type === "table" ? p.items : p.items.map((i) => (i.key ? { ...i, itemid: byKey.get(i.key) ?? "" } : i)),
+  }));
 }
 
 // numberOf leest de laatste waarde van een item als getal (of null).
@@ -88,15 +108,25 @@ function hostNames(o: ZabbixOverview) {
 
 // BoardGrid toont de panelen; frame geeft een paneel eventueel knoppen (bewerken).
 export function BoardGrid({
-  panels,
+  panels: raw,
   o,
   controls,
+  host,
+  range = "",
 }: {
   panels: ZabbixPanel[];
   o: ZabbixOverview;
   controls?: (i: number) => ReactNode;
+  // host is de gekozen host voor panelen met een item-key.
+  host?: string;
+  // range legt één venster op alle grafieken; leeg: elk zijn eigen.
+  range?: ZabbixRange | "";
 }) {
-  const ids = panels.filter((p) => p.type === "stat" || p.type === "gauge").flatMap((p) => p.items.map((i) => i.itemid));
+  const needHost = usesHostChoice(raw);
+  const hostItems = useZabbixHostItems(needHost ? host || undefined : undefined);
+  const byKey = useMemo(() => new Map((hostItems.data?.items ?? []).map((it) => [it.key, it.itemid])), [hostItems.data]);
+  const panels = useMemo(() => resolvePanels(raw, byKey, range), [raw, byKey, range]);
+  const ids = panels.filter((p) => p.type === "stat" || p.type === "gauge").flatMap((p) => p.items.map((i) => i.itemid).filter(Boolean));
   const latest = useZabbixLatest(ids);
   const byId = useMemo(() => new Map((latest.data ?? []).map((it) => [it.itemid, it])), [latest.data]);
   const names = useMemo(() => hostNames(o), [o]);
@@ -117,7 +147,20 @@ export function BoardGrid({
             {controls?.(i)}
           </div>
           <div className="min-w-0 flex-1" style={{ minHeight: bodyHeight[p.h] }}>
-            <PanelBody p={p} o={o} latest={byId} latestError={latest.error} names={names} />
+            {p.type !== "table" && p.items.some((i) => i.key && !i.itemid) ? (
+              <p className="text-sm text-slate-500">
+                {!host
+                  ? "Kies bovenaan een host."
+                  : hostItems.isLoading
+                    ? "Items laden…"
+                    : `Deze host heeft geen item ${p.items
+                        .filter((i) => i.key && !i.itemid)
+                        .map((i) => i.key)
+                        .join(", ")}.`}
+              </p>
+            ) : (
+              <PanelBody p={p} o={o} latest={byId} latestError={latest.error} names={names} />
+            )}
           </div>
         </section>
       ))}
@@ -129,6 +172,7 @@ function panelTitle(p: ZabbixPanel, latest: Map<string, ZabbixLatestItem>, names
   if (p.title) return p.title;
   if (p.type === "problems") return p.hostid ? `Problemen van ${names.get(p.hostid) ?? "host"}` : "Open problemen";
   if (p.type === "text") return "";
+  if (p.type === "table") return p.items[0]?.label || p.items[0]?.key || panelTypeLabel.table;
   const it = latest.get(p.items[0]?.itemid ?? "");
   if (it && p.items.length === 1) return `${names.get(it.hostid) ?? it.host_name} · ${p.items[0].label || it.name}`;
   return panelTypeLabel[p.type as PanelType] ?? "Paneel";
@@ -157,6 +201,8 @@ function PanelBody({
       return <ProblemsBody p={p} o={o} />;
     case "text":
       return p.text ? <Markdown text={p.text} className="text-sm" /> : <p className="text-sm text-slate-500">Geen tekst.</p>;
+    case "table":
+      return <TableBody p={p} names={names} />;
     default:
       return <p className="text-sm text-slate-500">Onbekende soort paneel.</p>;
   }
@@ -230,6 +276,40 @@ function ValueBody({ p, it, error, names }: { p: ZabbixPanel; it: ZabbixLatestIt
         {v != null ? formatZabbix(v, it.units) : it.last_value || "—"}
       </span>
       {sub}
+    </div>
+  );
+}
+
+// TableBody toont één key over alle hosts, de hoogste (of laagste) eerst,
+// met een balk per host (zoals een bar gauge in Grafana).
+function TableBody({ p, names }: { p: ZabbixPanel; names: Map<string, string> }) {
+  const key = p.items[0]?.key ?? "";
+  const q = useZabbixByKey(key, p.limit ?? 10, p.order === "asc" ? "asc" : "desc");
+  if (q.error) return <p className="text-sm text-red-600 dark:text-red-400">{errText(q.error)}</p>;
+  if (!q.data) return <p className="text-sm text-slate-500">Laden…</p>;
+  if (q.data.length === 0) return <p className="text-sm text-slate-500">Geen host met een getal voor {key}.</p>;
+  const values = q.data.map((it) => numberOf(it) ?? 0);
+  const top = p.max ?? Math.max(...values, 0);
+  return (
+    <div className="overflow-y-auto" style={{ maxHeight: bodyHeight[p.h] }}>
+      <ul className="space-y-1">
+        {q.data.map((it, n) => {
+          const v = values[n];
+          const t = tone(v, p);
+          const f = top > 0 ? Math.min(1, Math.max(0, v / top)) : 0;
+          return (
+            <li key={it.itemid} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-2 text-sm">
+              <span className="truncate" title={it.host_name}>
+                {names.get(it.hostid) ?? it.host_name}
+              </span>
+              <span className="h-2 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
+                <span className="block h-full rounded" style={{ width: `${f * 100}%`, background: t ? toneColor[t] : "#3b82f6" }} />
+              </span>
+              <span className={cx("text-xs tabular-nums", t && toneText[t])}>{formatZabbix(v, it.units)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -406,6 +486,7 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
   const set = (patch: Partial<ZabbixPanel>) => setP((x) => ({ ...x, ...patch }));
   const type = p.type as PanelType;
   const usesItems = type === "graph" || type === "stat" || type === "gauge";
+  const tableKey = type === "table" ? (p.items[0]?.key ?? "") : "";
   const maxItems = type === "graph" ? MAX_GRAPH_ITEMS : 1;
   const hosts = useMemo(() => [...o.hosts].sort((a, b) => (a.node?.hostname ?? a.name).localeCompare(b.node?.hostname ?? b.name)), [o.hosts]);
   const problem =
@@ -415,7 +496,9 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
         ? `Hoogstens ${maxItems} item${maxItems > 1 ? "s" : ""} voor deze soort.`
         : type === "gauge" && p.max != null && p.max <= 0
           ? "Het maximum moet boven 0 liggen."
-          : null;
+          : type === "table" && tableKey.trim() === ""
+            ? "Geef een item-key, zoals system.cpu.util."
+            : null;
   const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
 
   return (
@@ -428,7 +511,12 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
               value={p.type}
               onChange={(e) => {
                 const t = e.target.value as PanelType;
-                set({ type: t, items: t === "graph" ? p.items : p.items.slice(0, 1) });
+                const items = t === "graph" ? p.items : p.items.slice(0, 1);
+                set({
+                  type: t,
+                  items: t === "table" ? items.filter((i) => i.key) : items,
+                  ...(t === "table" ? { limit: p.limit ?? 10, order: p.order ?? "desc" } : {}),
+                });
               }}
             >
               {(Object.keys(panelTypeLabel) as PanelType[]).map((t) => (
@@ -475,7 +563,24 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
           </Field>
         )}
 
-        {(type === "stat" || type === "gauge") && (
+        {type === "table" && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Item-key" htmlFor="panel-key" hint="Zoals system.cpu.util, vm.memory.utilization of vfs.fs.size[/,pused].">
+              <Input id="panel-key" value={tableKey} maxLength={255} onChange={(e) => set({ items: [{ itemid: "", key: e.target.value, label: p.items[0]?.label ?? "" }] })} />
+            </Field>
+            <Field label="Hoeveel hosts" htmlFor="panel-limit">
+              <Input id="panel-limit" type="number" min={1} max={50} value={p.limit ?? 10} onChange={(e) => set({ limit: Number(e.target.value) || 10 })} />
+            </Field>
+            <Field label="Volgorde" htmlFor="panel-order">
+              <Select id="panel-order" value={p.order ?? "desc"} onChange={(e) => set({ order: e.target.value })}>
+                <option value="desc">Hoogste eerst</option>
+                <option value="asc">Laagste eerst</option>
+              </Select>
+            </Field>
+          </div>
+        )}
+
+        {(type === "stat" || type === "gauge" || type === "table") && (
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Oranje vanaf" htmlFor="panel-warn" hint="Leeg: geen kleur.">
               <Input id="panel-warn" inputMode="decimal" defaultValue={p.warn ?? ""} onChange={(e) => set({ warn: num(e.target.value) })} />
@@ -483,8 +588,8 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
             <Field label="Rood vanaf" htmlFor="panel-crit">
               <Input id="panel-crit" inputMode="decimal" defaultValue={p.crit ?? ""} onChange={(e) => set({ crit: num(e.target.value) })} />
             </Field>
-            {type === "gauge" && (
-              <Field label="Volle meter" htmlFor="panel-max" hint="Leeg: 100 (voor procenten).">
+            {(type === "gauge" || type === "table") && (
+              <Field label={type === "table" ? "Volle balk" : "Volle meter"} htmlFor="panel-max" hint={type === "table" ? "Leeg: de hoogste waarde." : "Leeg: 100 (voor procenten)."}>
                 <Input id="panel-max" inputMode="decimal" defaultValue={p.max ?? ""} onChange={(e) => set({ max: num(e.target.value) })} />
               </Field>
             )}
@@ -549,16 +654,21 @@ function ItemPicker({
 }) {
   const [hostid, setHostid] = useState("");
   const [q, setQ] = useState("");
+  // byKey: bewaar de key, zodat het paneel de host volgt die bovenaan het
+  // dashboard gekozen is.
+  const [byKey, setByKey] = useState(() => items.some((i) => !!i.key));
   const hi = useZabbixHostItems(hostid || undefined);
   const chosen = useZabbixLatest(items.map((i) => i.itemid));
   const info = new Map((chosen.data ?? []).map((it) => [it.itemid, it]));
   const names = new Map(hosts.map((h) => [h.hostid, h.node?.hostname ?? h.name]));
   const list = (hi.data?.items ?? []).filter((it) => it.numeric && !it.error && (q === "" || `${it.name} ${it.key}`.toLowerCase().includes(q.toLowerCase())));
-  const has = (id: string) => items.some((i) => i.itemid === id);
-  const toggle = (id: string) => {
-    if (has(id)) onChange(items.filter((i) => i.itemid !== id));
-    else if (max === 1) onChange([{ itemid: id, label: "" }]);
-    else if (items.length < max) onChange([...items, { itemid: id, label: "" }]);
+  const same = (i: ZabbixPanel["items"][number], it: { itemid: string; key: string }) => (i.key ? i.key === it.key : i.itemid === it.itemid);
+  const has = (it: { itemid: string; key: string }) => items.some((i) => same(i, it));
+  const toggle = (it: { itemid: string; key: string }) => {
+    const next = byKey ? { itemid: "", key: it.key, label: "" } : { itemid: it.itemid, label: "" };
+    if (has(it)) onChange(items.filter((i) => !same(i, it)));
+    else if (max === 1) onChange([next]);
+    else if (items.length < max) onChange([...items, next]);
   };
 
   return (
@@ -572,9 +682,14 @@ function ItemPicker({
             {items.map((i, n) => {
               const it = info.get(i.itemid);
               return (
-                <li key={i.itemid} className="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-sm dark:bg-slate-800/60">
+                <li key={i.key || i.itemid} className="flex flex-wrap items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-sm dark:bg-slate-800/60">
                   <span className="min-w-0 flex-1 truncate">
-                    {it ? (
+                    {i.key ? (
+                      <>
+                        <span className="text-slate-500">gekozen host · </span>
+                        <code className="text-xs">{i.key}</code>
+                      </>
+                    ) : it ? (
                       <>
                         <span className="text-slate-500">{names.get(it.hostid) ?? it.host_name} · </span>
                         {it.name}
@@ -602,6 +717,13 @@ function ItemPicker({
           </ul>
         )}
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" checked={byKey} onChange={(e) => setByKey(e.target.checked)} />
+        <span>
+          Volgt de host die bovenaan het dashboard gekozen is
+          <span className="block text-xs text-slate-500">Bewaart de key van het item (zoals system.cpu.util), niet het item van deze ene host. Kies hieronder een host als voorbeeld.</span>
+        </span>
+      </label>
       <div className="grid gap-2 sm:grid-cols-2">
         <Select aria-label="Host" value={hostid} onChange={(e) => setHostid(e.target.value)}>
           <option value="">Kies een host…</option>
@@ -625,9 +747,9 @@ function ItemPicker({
                   <input
                     type={max === 1 ? "radio" : "checkbox"}
                     name="panel-item"
-                    checked={has(it.itemid)}
-                    disabled={!has(it.itemid) && max > 1 && items.length >= max}
-                    onChange={() => toggle(it.itemid)}
+                    checked={has(it)}
+                    disabled={!has(it) && max > 1 && items.length >= max}
+                    onChange={() => toggle(it)}
                   />
                   <span className="min-w-0 flex-1 truncate">{it.name}</span>
                   <span className="shrink-0 tabular-nums text-xs text-slate-500">{it.last_value !== "" && !Number.isNaN(Number(it.last_value)) ? formatZabbix(Number(it.last_value), it.units) : ""}</span>
@@ -674,6 +796,7 @@ export function useBoardActions(onOpen: (id: string | null) => void) {
   return {
     busy: save.isPending || del.isPending,
     copy: (b: ZabbixDashboard) => create({ ...boardInput(b), name: `${b.name} (kopie)`.slice(0, 80) }, "Kopie gemaakt."),
+    fromTemplate: (t: BoardTemplate) => create(boardInput(t.board), "Dashboard gemaakt uit het sjabloon."),
     importFile: async (f: File) => {
       let v: unknown;
       try {
@@ -690,3 +813,53 @@ export function useBoardActions(onOpen: (id: string | null) => void) {
     },
   };
 }
+
+// --- sjablonen (Jonas 1/12, punt 2) ------------------------------------------------------
+
+export type BoardTemplate = { key: string; label: string; description: string; board: ZabbixDashboardInput };
+
+const tpl = (type: PanelType, title: string, w: number, h: number, patch: Partial<ZabbixPanel>): ZabbixPanel => ({ ...emptyPanel(type), title, w, h, ...patch });
+const k = (key: string, label = "") => ({ itemid: "", key, label });
+
+// boardTemplates zijn kant-en-klare dashboards met de standaard-keys van de
+// Zabbix-agent (Linux by Zabbix agent). Een host zonder zo'n item toont dat
+// in het paneel; pas ze gerust aan.
+export const boardTemplates: BoardTemplate[] = [
+  {
+    key: "host",
+    label: "Eén host in detail",
+    description: "Kies bovenaan een host: CPU, geheugen, schijf, load en netwerk, zoals een host-dashboard in Grafana.",
+    board: {
+      name: "Host in detail",
+      description: "Kies bovenaan een host.",
+      refresh: 60,
+      panels: [
+        tpl("gauge", "CPU", 1, 1, { items: [k("system.cpu.util")], warn: 80, crit: 95 }),
+        tpl("gauge", "Geheugen", 1, 1, { items: [k("vm.memory.utilization")], warn: 85, crit: 95 }),
+        tpl("gauge", "Schijf /", 1, 1, { items: [k("vfs.fs.size[/,pused]")], warn: 80, crit: 90 }),
+        tpl("stat", "Load (1 min)", 1, 1, { items: [k("system.cpu.load[all,avg1]")] }),
+        tpl("graph", "CPU en geheugen", 2, 2, { items: [k("system.cpu.util", "CPU"), k("vm.memory.utilization", "Geheugen")], range: "24h" }),
+        tpl("graph", "Load", 2, 2, { items: [k("system.cpu.load[all,avg1]", "1 min"), k("system.cpu.load[all,avg5]", "5 min"), k("system.cpu.load[all,avg15]", "15 min")], range: "24h" }),
+        tpl("graph", "Schijfgebruik", 2, 2, { items: [k("vfs.fs.size[/,pused]", "/")], range: "7d" }),
+        tpl("problems", "Open problemen", 2, 2, { min_severity: 2 }),
+      ],
+    },
+  },
+  {
+    key: "fleet",
+    label: "Alle hosts naast elkaar",
+    description: "Per key de zwaarste hosts met een balk: CPU, geheugen, schijf, load en de minst vrije ruimte.",
+    board: {
+      name: "Alle hosts",
+      description: "De zwaarste hosts per maat, de hoogste eerst.",
+      refresh: 60,
+      panels: [
+        tpl("table", "CPU", 2, 2, { items: [k("system.cpu.util")], warn: 80, crit: 95, limit: 10, order: "desc" }),
+        tpl("table", "Geheugen", 2, 2, { items: [k("vm.memory.utilization")], warn: 85, crit: 95, limit: 10, order: "desc" }),
+        tpl("table", "Schijf / vol", 2, 2, { items: [k("vfs.fs.size[/,pused]")], warn: 80, crit: 90, limit: 10, order: "desc", max: 100 }),
+        tpl("table", "Load (1 min)", 2, 2, { items: [k("system.cpu.load[all,avg1]")], limit: 10, order: "desc" }),
+        tpl("problems", "Open problemen vanaf gemiddeld", 4, 2, { min_severity: 3 }),
+      ],
+    },
+  },
+];
