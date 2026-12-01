@@ -74,7 +74,6 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 163 | Prometheus: syslog-doorsturen dat faalt | bewaking | L | syslogAttention kent het; /metrics niet. |
 | 164 | Prometheus: actieve loginblokkades | bewaking | L | Een golf blokkades is een aanval; nu alleen in Wat moet ik doen. |
 | 165 | Prometheus: laatste back-upcontrole per node | bewaking | M | De herstelrepetitie is de echte test van een back-up; de uitkomst hoort in /metrics. |
 | 166 | Dagoverzicht: nieuwe kritieke en hoge bevindingen | rapport | M | Het dagoverzicht zegt niets over beveiliging. |
@@ -250,4 +249,5 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 | 159 | Routes in openapi: TrueNAS | #425 |
 | 160 | API-gids ronde 13 | #426 |
 | 161 | Prometheus databaseclusters | #428 |
-| 162 | Prometheus VIP-wissels per cluster | PR_NR |
+| 162 | Prometheus VIP-wissels per cluster | #429 |
+| 163 | Prometheus syslog-doorsturen dat faalt | PR_NR |

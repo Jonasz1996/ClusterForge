@@ -85,6 +85,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	s.promHAProxy(m)
 	s.promDatabases(r.Context(), m)
 	s.promVIPChanges(r.Context(), m)
+	s.promSyslog(r.Context(), m)
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}

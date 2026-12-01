@@ -74,3 +74,32 @@ func (s *Server) promVIPChanges(ctx context.Context, m *promWriter) {
 		m.line("clusterforge_vip_owner_changes_24h", map[string]string{"address": r.Address, "cluster": r.ClusterName}, float64(r.Changes))
 	}
 }
+
+// promSyslog schrijft de stand van het doorsturen van het logboek naar
+// syslog (backlog 163): aan of uit, of het nu lukt, hoeveel regels wachten
+// en hoeveel er al vertrokken.
+func (s *Server) promSyslog(ctx context.Context, m *promWriter) {
+	if s.syslog == nil {
+		return
+	}
+	st, err := s.syslog.Get(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: syslog", "err", err)
+		return
+	}
+	m.help("clusterforge_syslog_forward_enabled", "gauge", "1 als het logboek naar een syslog-server of SIEM doorgestuurd wordt.")
+	m.line("clusterforge_syslog_forward_enabled", nil, boolGauge(st.Enabled))
+	if !st.Enabled {
+		return
+	}
+	m.help("clusterforge_syslog_forward_ok", "gauge", "1 als de laatste poging om door te sturen lukte, 0 als elke poging faalt.")
+	m.line("clusterforge_syslog_forward_ok", nil, boolGauge(st.FailingSince == nil))
+	m.help("clusterforge_syslog_forward_behind", "gauge", "Logboekregels die nog niet doorgestuurd zijn.")
+	m.line("clusterforge_syslog_forward_behind", nil, float64(st.Behind))
+	m.help("clusterforge_syslog_forward_sent_total", "counter", "Logboekregels die al doorgestuurd zijn.")
+	m.line("clusterforge_syslog_forward_sent_total", nil, float64(st.SentTotal))
+	if st.FailingSince != nil {
+		m.help("clusterforge_syslog_forward_failing_since_timestamp_seconds", "gauge", "Sinds wanneer elke poging om door te sturen faalt (unix).")
+		m.line("clusterforge_syslog_forward_failing_since_timestamp_seconds", nil, float64(st.FailingSince.Unix()))
+	}
+}
