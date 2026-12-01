@@ -8953,6 +8953,11 @@ export interface components {
             archived: number;
             /**
              * Format: int64
+             * @description Daarvan nagekeken tegen de inhoud van het archief
+             */
+            archive_verified: number;
+            /**
+             * Format: int64
              * @description Regels ouder dan vijf minuten zonder zegel
              */
             unsealed: number;
@@ -8966,7 +8971,7 @@ export interface components {
                 /** Format: int64 */
                 seq: number;
                 /** @enum {string} */
-                kind: "changed" | "deleted" | "chain";
+                kind: "changed" | "deleted" | "chain" | "archive_changed" | "archive_missing";
                 action?: string;
             }[];
             /**

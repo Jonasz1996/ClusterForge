@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 90 | Echtheid: ook gearchiveerde maanden nakijken tegen de zegels | security | M | Nu telt "in het archief" zonder controle als in orde |
 | 91 | API-token bewerken: naam, rem en clusters aanpassen zonder nieuw geheim | feature | M | Nu moet je een nieuw token maken en het oude intrekken |
 | 92 | Meldingen: uitkomst van de test naast het kanaal | ux | L | De uitkomst staat nu onderaan, ver van de knop |
 | 93 | /metrics: geremde aanvragen per token | feature | M | Een scraper ziet niet welk token tegen de rem loopt |
@@ -146,4 +145,5 @@ zelf beter zichtbaar.
 | 86 | Herinnering elke 24 uur herhalen (keuze) | #320 |
 | 87 | API-gids: /health en hashketen; openapi.yaml-link hersteld | #321 |
 | 88 | Rem per API-token: normaal of ruim (migratie 00204) | #324 |
-| 89 | Vijf routes in openapi.yaml; lijst uit #317 korter | PR_NR |
+| 89 | Vijf routes in openapi.yaml; lijst uit #317 korter | #327 |
+| 90 | Archief nagekeken per regel; archive_changed/archive_missing | PR_NR |

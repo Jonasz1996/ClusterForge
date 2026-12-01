@@ -14,13 +14,14 @@ import { call } from "@/lib/replace";
 type Problem = {
   event_id: number;
   seq: number;
-  kind: "changed" | "deleted" | "chain";
+  kind: "changed" | "deleted" | "chain" | "archive_changed" | "archive_missing";
   action?: string;
 };
 type Result = {
   checked_at: string;
   sealed: number;
   archived: number;
+  archive_verified: number;
   unsealed: number;
   head: string;
   head_seq: number;
@@ -35,6 +36,8 @@ const kindText: Record<Problem["kind"], string> = {
   changed: "gewijzigd",
   deleted: "verwijderd",
   chain: "zegel aangepast",
+  archive_changed: "gewijzigd in het archief",
+  archive_missing: "ontbreekt in het archief",
 };
 
 export function IntegrityButton() {
@@ -90,7 +93,7 @@ function IntegrityModal({ onClose }: { onClose: () => void }) {
                 Nagekeken {formatWhen(r.checked_at)}:{" "}
                 {r.sealed.toLocaleString("nl-BE")} gezegelde regels
                 {r.archived > 0 &&
-                  `, waarvan ${r.archived.toLocaleString("nl-BE")} in het archief`}
+                  `, waarvan ${r.archived.toLocaleString("nl-BE")} in het archief (${r.archive_verified.toLocaleString("nl-BE")} nagekeken tegen het archief)`}
                 .
               </span>
             </p>

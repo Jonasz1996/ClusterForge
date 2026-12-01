@@ -173,10 +173,12 @@ func (s *Service) sealBatch(ctx context.Context) (int, error) {
 
 // Problem is één regel waar de keten niet klopt.
 type Problem struct {
-	EventID int64  `json:"event_id"`
-	Seq     int64  `json:"seq"`
-	Kind    string `json:"kind"` // changed, deleted, chain
-	Action  string `json:"action,omitempty"`
+	EventID int64 `json:"event_id"`
+	Seq     int64 `json:"seq"`
+	// changed, deleted, chain; archive_changed en archive_missing voor
+	// regels in een gearchiveerde maand (backlog 90).
+	Kind   string `json:"kind"`
+	Action string `json:"action,omitempty"`
 }
 
 // Result is de uitkomst van Verify.
@@ -186,6 +188,8 @@ type Result struct {
 	// Archived: gezegelde events die met het archief uit het logboek
 	// gingen; dat hoort zo.
 	Archived int64 `json:"archived"`
+	// ArchiveVerified: daarvan nagekeken tegen de inhoud van het archief.
+	ArchiveVerified int64 `json:"archive_verified"`
 	// Unsealed: events ouder dan vijf minuten zonder zegel.
 	Unsealed int64     `json:"unsealed"`
 	Head     string    `json:"head"`
@@ -202,28 +206,29 @@ const maxProblems = 20
 // elk event dat nog bestaat moet dezelfde digest geven als bij het zegelen.
 func (s *Service) Verify(ctx context.Context) (Result, error) {
 	res := Result{CheckedAt: time.Now(), Problems: []Problem{}}
-	type arch struct{ first, last int64 }
-	var archived []arch
-	ar, err := s.pool.Query(ctx, `SELECT first_id, last_id FROM events_archive`)
+	archives, err := loadArchiveRanges(ctx, s.pool)
 	if err != nil {
 		return res, err
 	}
-	for ar.Next() {
-		var a arch
-		if err := ar.Scan(&a.first, &a.last); err != nil {
-			ar.Close()
-			return res, err
-		}
-		archived = append(archived, a)
-	}
-	ar.Close()
-	isArchived := func(id int64) bool {
-		for _, a := range archived {
-			if id >= a.first && id <= a.last {
-				return true
+	// Zegels lopen op in id, dus de maanden komen na elkaar: één maand
+	// tegelijk in het geheugen volstaat.
+	var cur *archiveMonth
+	archived := func(id int64) (*archiveMonth, error) {
+		for i := range archives {
+			a := &archives[i]
+			if id < a.first || id > a.last {
+				continue
 			}
+			if cur == nil || cur.month != a.month {
+				m, err := loadArchiveMonth(ctx, s.pool, a.month)
+				if err != nil {
+					return nil, err
+				}
+				cur = m
+			}
+			return cur, nil
 		}
-		return false
+		return nil, nil
 	}
 	problem := func(p Problem) {
 		if len(res.Problems) < maxProblems {
@@ -262,9 +267,25 @@ func (s *Service) Verify(ctx context.Context) (Result, error) {
 			}
 			prev = hash
 			res.Head, res.HeadSeq = hex.EncodeToString(hash), seq
+			var am *archiveMonth
+			if !exists {
+				if am, err = archived(eventID); err != nil {
+					rows.Close()
+					return res, err
+				}
+			}
 			switch {
-			case !exists && isArchived(eventID):
+			case am != nil:
 				res.Archived++
+				d, ok := am.digests[eventID]
+				switch {
+				case !ok:
+					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_missing"})
+				case !bytes.Equal(d.digest, digest):
+					problem(Problem{EventID: eventID, Seq: seq, Kind: "archive_changed", Action: d.action})
+				default:
+					res.ArchiveVerified++
+				}
 			case !exists:
 				problem(Problem{EventID: eventID, Seq: seq, Kind: "deleted"})
 			case !bytes.Equal(Digest(r), digest):

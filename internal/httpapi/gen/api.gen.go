@@ -374,14 +374,20 @@ func (e AuditEntryActorType) Valid() bool {
 
 // Defines values for AuditIntegrityResultProblemsKind.
 const (
-	AuditIntegrityResultProblemsKindChain   AuditIntegrityResultProblemsKind = "chain"
-	AuditIntegrityResultProblemsKindChanged AuditIntegrityResultProblemsKind = "changed"
-	AuditIntegrityResultProblemsKindDeleted AuditIntegrityResultProblemsKind = "deleted"
+	AuditIntegrityResultProblemsKindArchiveChanged AuditIntegrityResultProblemsKind = "archive_changed"
+	AuditIntegrityResultProblemsKindArchiveMissing AuditIntegrityResultProblemsKind = "archive_missing"
+	AuditIntegrityResultProblemsKindChain          AuditIntegrityResultProblemsKind = "chain"
+	AuditIntegrityResultProblemsKindChanged        AuditIntegrityResultProblemsKind = "changed"
+	AuditIntegrityResultProblemsKindDeleted        AuditIntegrityResultProblemsKind = "deleted"
 )
 
 // Valid indicates whether the value is a known member of the AuditIntegrityResultProblemsKind enum.
 func (e AuditIntegrityResultProblemsKind) Valid() bool {
 	switch e {
+	case AuditIntegrityResultProblemsKindArchiveChanged:
+		return true
+	case AuditIntegrityResultProblemsKindArchiveMissing:
+		return true
 	case AuditIntegrityResultProblemsKindChain:
 		return true
 	case AuditIntegrityResultProblemsKindChanged:
@@ -5738,6 +5744,9 @@ type AuditIntegrity struct {
 
 // AuditIntegrityResult defines model for AuditIntegrityResult.
 type AuditIntegrityResult struct {
+	// ArchiveVerified Daarvan nagekeken tegen de inhoud van het archief
+	ArchiveVerified int64 `json:"archive_verified"`
+
 	// Archived Gezegelde regels die met het archief uit het logboek gingen
 	Archived  int64     `json:"archived"`
 	CheckedAt time.Time `json:"checked_at"`
