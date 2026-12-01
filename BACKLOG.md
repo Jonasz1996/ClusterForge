@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 49 | Dagoverzicht: de langst openstaande regels met "sinds" | UX | L | Wat blijft hangen, valt op |
 | 50 | Meldingen: herinnering voor een rode regel die langer dan X uur openstaat | feature | M | Eén melding wordt makkelijk vergeten |
 | 51 | Tests: elke route uit openapi.yaml heeft een handler en wordt in een test aangeroepen | tests | L | Een vergeten route valt nu pas in de webinterface op |
 | 52 | Authentik: rol bij elke login opnieuw uit de groepen halen | SSO | M | Wie uit de admingroep gaat, blijft nu admin |
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 46 | Rate limit per API-token | #274 |
 | 47 | Weekrapport vergelijkt met de week ervoor | #275 |
 | 48 | Zoeken en groeperen in Wat moet ik doen | #276 |
+| 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
