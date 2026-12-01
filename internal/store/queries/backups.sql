@@ -147,3 +147,26 @@ INSERT INTO backup_policies (cluster_id, max_age_hours, updated_by)
 VALUES ($1, $2, $3)
 ON CONFLICT (cluster_id) DO UPDATE
 SET max_age_hours = EXCLUDED.max_age_hours, updated_by = EXCLUDED.updated_by, updated_at = now();
+
+-- name: ListClusterMemberBackups :many
+-- Back-ups van nodes van een cluster sinds since, met de Proxmox-host waar
+-- de gast nu staat (testronde 30/11, punt 14: back-up-overlap).
+SELECT cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env, n.id AS node_id, n.hostname,
+       coalesce(r.pve_node, '')::text AS pve_node, b.ctime
+FROM proxmox_backups b
+JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid
+JOIN clusters cl ON cl.id = n.cluster_id
+LEFT JOIN proxmox_resources r ON r.connection_id = b.connection_id AND r.vmid = b.vmid AND r.type IN ('lxc', 'qemu')
+WHERE n.lifecycle = 'active' AND b.ctime > sqlc.arg('since')::timestamptz
+ORDER BY cl.name, cl.id, b.ctime;
+
+-- name: ListClusterGuests :many
+-- De nodes van clusters die een Proxmox-gast zijn, om back-ups gespreid te
+-- plannen.
+SELECT cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env, n.hostname,
+       n.proxmox_id::uuid AS connection_id, n.pve_vmid::integer AS vmid, coalesce(r.pve_node, '')::text AS pve_node
+FROM nodes n
+JOIN clusters cl ON cl.id = n.cluster_id
+LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('lxc', 'qemu')
+WHERE n.lifecycle = 'active' AND n.proxmox_id IS NOT NULL AND n.pve_vmid IS NOT NULL
+ORDER BY cl.name, n.hostname;

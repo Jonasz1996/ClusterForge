@@ -6,6 +6,7 @@ import { askConfirm } from "@/components/Confirm";
 import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { when } from "@/components/pve/Backups";
 import { ActionMenu, useCallRunner } from "@/components/pve/bits";
+import { BackupOverlapAlert, SpreadDialog } from "@/components/pve/BackupSpread";
 import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
@@ -54,6 +55,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
   const missing = usePveGet<{ vmid: number; name?: string; type: string }[]>(dc.id, "/cluster/backup-info/not-backed-up", { refetch: 60_000 });
   const { run, pending, banner } = useCallRunner(dc.id);
   const [edit, setEdit] = useState<PveBackupJob | "new" | null>(null);
+  const [spread, setSpread] = useState(false);
   const guests = res.filter((r) => r.type === "qemu" || r.type === "lxc");
 
   const runNow = async (j: PveBackupJob) => {
@@ -86,6 +88,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
   return (
     <div className="space-y-6">
       {banner}
+      <BackupOverlapAlert res={res} jobs={jobs.data ?? []} />
       {(missing.data ?? []).length > 0 && (
         <Alert kind="info">
           Geen back-upjob voor:{" "}
@@ -112,9 +115,14 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
           <span className="flex items-center justify-between gap-2">
             <span>Back-upjobs</span>
             {isAdmin && (
-              <Button variant="secondary" disabled={pending} onClick={() => setEdit("new")}>
-                Job toevoegen
-              </Button>
+              <span className="flex flex-wrap gap-2">
+                <Button variant="secondary" disabled={pending} onClick={() => setSpread(true)}>
+                  Clusterleden gespreid plannen
+                </Button>
+                <Button variant="secondary" disabled={pending} onClick={() => setEdit("new")}>
+                  Job toevoegen
+                </Button>
+              </span>
             )}
           </span>
         }
@@ -175,6 +183,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
           )}
         </QueryState>
       </Card>
+      {spread && <SpreadDialog res={res} jobs={jobs.data ?? []} run={run} pending={pending} onClose={() => setSpread(false)} />}
       {edit && <JobDialog res={res} job={edit === "new" ? null : edit} run={run} pending={pending} onClose={() => setEdit(null)} />}
     </div>
   );

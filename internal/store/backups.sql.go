@@ -362,6 +362,107 @@ func (q *Queries) ListBackupWatch(ctx context.Context) ([]BackupWatch, error) {
 	return items, nil
 }
 
+const listClusterGuests = `-- name: ListClusterGuests :many
+SELECT cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env, n.hostname,
+       n.proxmox_id::uuid AS connection_id, n.pve_vmid::integer AS vmid, coalesce(r.pve_node, '')::text AS pve_node
+FROM nodes n
+JOIN clusters cl ON cl.id = n.cluster_id
+LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('lxc', 'qemu')
+WHERE n.lifecycle = 'active' AND n.proxmox_id IS NOT NULL AND n.pve_vmid IS NOT NULL
+ORDER BY cl.name, n.hostname
+`
+
+type ListClusterGuestsRow struct {
+	ClusterID    uuid.UUID
+	ClusterName  string
+	ClusterEnv   Environment
+	Hostname     string
+	ConnectionID uuid.UUID
+	Vmid         int32
+	PveNode      string
+}
+
+// De nodes van clusters die een Proxmox-gast zijn, om back-ups gespreid te
+// plannen.
+func (q *Queries) ListClusterGuests(ctx context.Context) ([]ListClusterGuestsRow, error) {
+	rows, err := q.db.Query(ctx, listClusterGuests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClusterGuestsRow{}
+	for rows.Next() {
+		var i ListClusterGuestsRow
+		if err := rows.Scan(
+			&i.ClusterID,
+			&i.ClusterName,
+			&i.ClusterEnv,
+			&i.Hostname,
+			&i.ConnectionID,
+			&i.Vmid,
+			&i.PveNode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClusterMemberBackups = `-- name: ListClusterMemberBackups :many
+SELECT cl.id AS cluster_id, cl.name AS cluster_name, cl.environment AS cluster_env, n.id AS node_id, n.hostname,
+       coalesce(r.pve_node, '')::text AS pve_node, b.ctime
+FROM proxmox_backups b
+JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid
+JOIN clusters cl ON cl.id = n.cluster_id
+LEFT JOIN proxmox_resources r ON r.connection_id = b.connection_id AND r.vmid = b.vmid AND r.type IN ('lxc', 'qemu')
+WHERE n.lifecycle = 'active' AND b.ctime > $1::timestamptz
+ORDER BY cl.name, cl.id, b.ctime
+`
+
+type ListClusterMemberBackupsRow struct {
+	ClusterID   uuid.UUID
+	ClusterName string
+	ClusterEnv  Environment
+	NodeID      uuid.UUID
+	Hostname    string
+	PveNode     string
+	Ctime       time.Time
+}
+
+// Back-ups van nodes van een cluster sinds since, met de Proxmox-host waar
+// de gast nu staat (testronde 30/11, punt 14: back-up-overlap).
+func (q *Queries) ListClusterMemberBackups(ctx context.Context, since time.Time) ([]ListClusterMemberBackupsRow, error) {
+	rows, err := q.db.Query(ctx, listClusterMemberBackups, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClusterMemberBackupsRow{}
+	for rows.Next() {
+		var i ListClusterMemberBackupsRow
+		if err := rows.Scan(
+			&i.ClusterID,
+			&i.ClusterName,
+			&i.ClusterEnv,
+			&i.NodeID,
+			&i.Hostname,
+			&i.PveNode,
+			&i.Ctime,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDueBackupVerifies = `-- name: ListDueBackupVerifies :many
 SELECT bp.cluster_id, bp.next_run_at, c.name AS cluster_name
 FROM backup_policies bp
