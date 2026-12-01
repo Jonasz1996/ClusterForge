@@ -191,3 +191,34 @@ func TestPromBackups(t *testing.T) {
 		t.Errorf("zonder back-up:\n%s", out)
 	}
 }
+
+// Backlog 143: snapshots van vóór een update.
+func TestPromUpdateSnapshots(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var host, web uuid.UUID
+	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('i9') RETURNING id`).Scan(&host); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('web01') RETURNING id`).Scan(&web); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Unix(time.Now().Add(-72*time.Hour).Unix(), 0)
+	if _, err := e.pool.Exec(ctx, `INSERT INTO update_snapshots (node_id, host_node_id, guest_type, vmid, name, taken_at, deleted_at) VALUES
+		($1, $2, 'lxc', 101, 'cf-update-1', $3, NULL), ($1, $2, 'lxc', 101, 'cf-update-2', now(), NULL), ($1, $2, 'lxc', 101, 'cf-update-0', $3 - interval '1 day', now())`,
+		web, host, old); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promUpdateSnapshots(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		"clusterforge_update_snapshots_total 2",
+		`clusterforge_update_snapshots{cluster="",host="i9",node="web01"} 2`,
+		fmt.Sprintf(`clusterforge_update_snapshot_oldest_timestamp_seconds{cluster="",host="i9",node="web01"} %g`, float64(old.Unix())),
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+}
