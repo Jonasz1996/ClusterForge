@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 345 | Accounts: nog te koppelen | #622 |
 | 346 | Notitie per account (migratie 00224) | #623 |
 | 347 | Sessies van een ander account afmelden | #624 |
-| 348 | Accounts: uitleg voor een kijker | PR_NR |
+| 348 | Accounts: uitleg voor een kijker | #625 |
