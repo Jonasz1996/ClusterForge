@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 297 | Docs: aanmelden (lokaal, Authentik als toevoeging, koppelen, noodweg) | docs | M | Het SSO-principe op één plek. |
 | 298 | Weekrapport: aantal keer Toepassen per cluster en mislukte snapshots vooraf | rapport | L | Hoe vaak er bijgewerkt werd. |
 | 299 | Update-snapshots: in Wat moet ik doen als er snapshots ouder dan 14 dagen staan (geen verwijderen, alleen tonen) | web | L | Oude snapshots houden ruimte vast. |
 | 300 | API-gids: metrieken, tabellen en alarmen van ronde 24, en lijst ronde 25 | docs | L | Elke ronde afsluiten. |
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 294 | Aanmelden: na geweigerde Authentik-login meteen lokaal | #570 |
 | 295 | Datatabel users | #571 |
 | 296 | Prometheus: accounts zonder 2FA en gekoppeld | #572 |
+| 297 | Docs: aanmelden | PR_NR |
