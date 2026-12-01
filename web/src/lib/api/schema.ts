@@ -16966,6 +16966,15 @@ export interface components {
              * @enum {string}
              */
             reminders?: "auto" | "always" | "never";
+            last?: components["schemas"]["NotifyChannelLast"];
+        };
+        /** @description Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt */
+        NotifyChannelLast: {
+            /** Format: date-time */
+            at: string;
+            ok: boolean;
+            error?: string;
+            test?: boolean;
         };
         CrowdSecNotify: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];

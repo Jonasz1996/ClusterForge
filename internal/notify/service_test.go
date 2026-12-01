@@ -176,6 +176,11 @@ func TestNotify(t *testing.T) {
 	if _, err := s.Test(ctx, "bestaat-niet"); err == nil || len(h.take()) != 0 {
 		t.Fatalf("onbekend kanaal: %v", err)
 	}
+	// Backlog 92: de laatste aflevering staat bij het kanaal.
+	st, _ = s.Settings(ctx)
+	if l, ok := st.Status[st.Channels[0].ID]; !ok || !l.OK || !l.Test || !l.At.Equal(clock) {
+		t.Fatalf("status: %+v", st.Status)
+	}
 }
 
 func TestSendNtfy(t *testing.T) {

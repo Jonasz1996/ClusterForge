@@ -32,6 +32,27 @@ type Row = {
   reminders: Choice;
 };
 type Choice = "auto" | "always" | "never";
+type Last = NonNullable<NotifySettings["channels"][number]["last"]>;
+
+// LastLine toont de laatste aflevering naar een kanaal (backlog 92).
+function LastLine({ last }: { last?: Last }) {
+  if (!last) return null;
+  const when = new Date(last.at).toLocaleString("nl-BE", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const what = last.test ? "Laatste test" : "Laatste melding";
+  return (
+    <p
+      className={`w-full text-xs ${last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
+    >
+      {what} {when}:{" "}
+      {last.ok ? "aangekomen" : `mislukt (${last.error ?? "onbekende fout"})`}
+    </p>
+  );
+}
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   {
@@ -108,6 +129,10 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
       now.mutate(kind);
   };
   const [rows, setRows] = useState<Row[]>(rowsOf(n));
+  // Een test van daarnet, tot de pagina opnieuw laadt.
+  const [tested, setTested] = useState<Record<string, Last>>({});
+  const lastOf = (id?: string) =>
+    id ? (tested[id] ?? n.channels.find((c) => c.id === id)?.last) : undefined;
   const [r, setR] = useState<NotifyRules>({
     ...n.rules,
     link:
@@ -282,7 +307,22 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   variant="secondary"
                   disabled={test.isPending}
                   title="Stuurt een testmelding naar alleen dit kanaal, zoals het bewaard is"
-                  onClick={() => test.mutate(x.id)}
+                  onClick={() =>
+                    test.mutate(x.id, {
+                      onSuccess: (res) => {
+                        const err = Object.values(res)[0] ?? "";
+                        setTested({
+                          ...tested,
+                          [x.id!]: {
+                            at: new Date().toISOString(),
+                            ok: err === "",
+                            error: err || undefined,
+                            test: true,
+                          },
+                        });
+                      },
+                    })
+                  }
                 >
                   Test
                 </Button>
@@ -295,6 +335,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   Weghalen
                 </Button>
               )}
+              <LastLine last={lastOf(x.id)} />
             </div>
           );
         })}
