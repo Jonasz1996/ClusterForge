@@ -130,6 +130,7 @@ LEFT JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN node_facts f ON f.node_id = n.id
 LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc')
+ORDER BY n.id
 `
 
 type ListNodeStatusInputsRow struct {
@@ -152,6 +153,7 @@ type ListNodeStatusInputsRow struct {
 }
 
 // Alles wat de statusregels per node nodig hebben.
+// Backlog 342: vaste volgorde van sloten (op id), zoals de uitrol.
 func (q *Queries) ListNodeStatusInputs(ctx context.Context) ([]ListNodeStatusInputsRow, error) {
 	rows, err := q.db.Query(ctx, listNodeStatusInputs)
 	if err != nil {
