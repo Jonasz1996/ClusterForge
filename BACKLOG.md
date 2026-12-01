@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 299 | Update-snapshots: in Wat moet ik doen als er snapshots ouder dan 14 dagen staan (geen verwijderen, alleen tonen) | web | L | Oude snapshots houden ruimte vast. |
 | 300 | API-gids: metrieken, tabellen en alarmen van ronde 24, en lijst ronde 25 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 296 | Prometheus: accounts zonder 2FA en gekoppeld | #572 |
 | 297 | Docs: aanmelden | #573 |
 | 298 | Weekrapport: Toepassen en mislukte snapshots | #574 |
+| 299 | Wat moet ik doen: oude update-snapshots met leeftijd | PR_NR |
