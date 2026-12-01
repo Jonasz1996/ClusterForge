@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -36,5 +37,23 @@ func TestDataReads(t *testing.T) {
 	}
 	if strings.Contains(out, "onbekend") {
 		t.Errorf("afkappen zonder lezing telt mee:\n%s", out)
+	}
+}
+
+// Backlog 228: een tabel die eerder gelezen werd, twee dagen niet meer.
+func TestDataStaleAttention(t *testing.T) {
+	s := &Server{}
+	if items := s.dataStaleAttention(context.Background()); items != nil {
+		t.Fatalf("nooit gelezen: %+v", items)
+	}
+	s.dataReads.note("uptime_daily", time.Now().Add(-time.Hour))
+	if items := s.dataStaleAttention(context.Background()); items != nil {
+		t.Fatalf("recent: %+v", items)
+	}
+	s.dataReads.note("jobs", time.Now().Add(-49*time.Hour))
+	s.dataReads.note("incidents", time.Now().Add(-72*time.Hour))
+	items := s.dataStaleAttention(context.Background())
+	if len(items) != 1 || items[0].Id != "data-stale" || items[0].Count != 2 || !strings.HasPrefix(items[0].Detail, "incidents, jobs:") || items[0].Help == nil {
+		t.Fatalf("oud: %+v", items)
 	}
 }

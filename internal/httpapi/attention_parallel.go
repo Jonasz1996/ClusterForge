@@ -48,6 +48,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"auditIntegrity", s.auditIntegrityAttention},
 		{"routeErrors", s.routeErrorsAttention},
 		{"metricsStale", s.metricsStaleAttention},
+		// Backlog 228: een rapport dat /data niet meer leest.
+		{"dataStale", s.dataStaleAttention},
 		// Backlog 101: een meldingskanaal dat niets meer aflevert.
 		{"notifyChannel", s.notifyChannelAttention},
 		// Backlog 104: een token dat vaak geremd wordt.
