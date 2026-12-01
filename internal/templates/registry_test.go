@@ -1,6 +1,8 @@
 package templates
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -209,6 +211,31 @@ func TestVersionParamsRebuild(t *testing.T) {
 			}
 			if !p.Rebuild {
 				t.Errorf("%s: een versieparameter zonder rebuild: true bouwt en herstart niet bij Toepassen", key)
+			}
+		}
+	}
+}
+
+// TestRestartStepsUnlessUnchanged (backlog 275): Toepassen neemt een stap
+// "herstarten na een wijziging" mee als een bestand verandert, en herkent
+// hem aan unless "… unchanged". Elke restart-if-changed moet dat dus hebben.
+func TestRestartStepsUnlessUnchanged(t *testing.T) {
+	files, err := filepath.Glob("builtin/*/*/template.yaml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("templates: %v", err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(string(b), "\n")
+		for i, l := range lines {
+			if !strings.Contains(l, "run:") || !strings.Contains(l, "restart-if-changed") {
+				continue
+			}
+			if i+1 >= len(lines) || !strings.Contains(lines[i+1], "unless:") || !strings.HasSuffix(strings.TrimSpace(lines[i+1]), " unchanged") {
+				t.Errorf("%s regel %d: restart-if-changed zonder unless … unchanged op de volgende regel", f, i+1)
 			}
 		}
 	}

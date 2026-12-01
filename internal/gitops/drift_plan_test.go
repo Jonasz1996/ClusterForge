@@ -41,3 +41,31 @@ func TestWithDrift(t *testing.T) {
 		t.Fatalf("zonder drift: %+v", none)
 	}
 }
+
+// TestWithRestart (backlog 275): verandert een bestand, dan loopt de stap
+// "herstarten na een wijziging" mee; zonder gewijzigd bestand niet.
+func TestWithRestart(t *testing.T) {
+	cmd := func(run, unless string) templates.Step {
+		return templates.Step{Step: protocol.Step{Command: &protocol.CommandStep{Run: run, Unless: unless}}, Title: "app herstarten na een wijziging"}
+	}
+	restart := cmd("/usr/local/lib/clusterforge/app-ctl.sh restart-if-changed", "/usr/local/lib/clusterforge/app-ctl.sh unchanged")
+	build := cmd("/usr/local/lib/clusterforge/app-ctl.sh bouwen", "/usr/local/lib/clusterforge/app-ctl.sh gebouwd")
+	after := []templates.Step{build, restart}
+	fileChange := StepChange{Step: "file:/etc/app/base.env", IDs: []string{"file:/etc/app/base.env"}, Change: "changed"}
+	got := withRestart([]StepChange{fileChange}, after)
+	if len(got) != 2 || got[1].Summary != restartSummary || got[1].IDs[0] != drift.StepIDs(restart)[0] {
+		t.Fatalf("met een bestand: %+v", got)
+	}
+	// Al in het plan: niet dubbel.
+	if again := withRestart(got, after); len(again) != 2 {
+		t.Fatalf("dubbel: %+v", again)
+	}
+	pkg := StepChange{Step: "package:curl", IDs: []string{"package:curl"}, Change: "added"}
+	if none := withRestart([]StepChange{pkg}, after); len(none) != 1 {
+		t.Fatalf("zonder bestand: %+v", none)
+	}
+	gone := StepChange{Step: "file:/etc/oud", IDs: []string{"file:/etc/oud"}, Change: "removed"}
+	if none := withRestart([]StepChange{gone}, after); len(none) != 1 {
+		t.Fatalf("weggehaald bestand: %+v", none)
+	}
+}

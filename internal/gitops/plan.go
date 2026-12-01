@@ -320,6 +320,34 @@ func driftSteps(raw []byte) []string {
 	return out
 }
 
+// restartSummary staat bij een herstartstap die meeloopt omdat een bestand
+// veranderde.
+const restartSummary = "loopt mee omdat een bestand veranderde; herstart alleen als de app daardoor anders draait"
+
+// withRestart (backlog 275): verandert er op een node een bestand, dan loopt
+// elke stap "herstarten na een wijziging" mee: een commando met unless
+// "… unchanged" (de vingerafdruk van de app). Anders schreef Toepassen een
+// nieuwe instelling (base.env, zoals de hostnaam van het dashboard) weg
+// zonder dat de app ze las. De stap kijkt zelf of er iets te doen is.
+func withRestart(changes []StepChange, after []templates.Step) []StepChange {
+	if !slices.ContainsFunc(changes, func(sc StepChange) bool { return sc.Change != "removed" && strings.HasPrefix(sc.Step, "file:") }) {
+		return changes
+	}
+	for _, ts := range after {
+		if ts.Command == nil || !strings.HasSuffix(strings.TrimSpace(ts.Command.Unless), " unchanged") {
+			continue
+		}
+		ids := drift.StepIDs(ts)
+		if slices.ContainsFunc(changes, func(sc StepChange) bool {
+			return slices.ContainsFunc(sc.IDs, func(id string) bool { return slices.Contains(ids, id) })
+		}) {
+			continue
+		}
+		changes = append(changes, StepChange{Step: stepKey(ts), IDs: ids, Title: titleOf(ts), Change: "changed", Summary: restartSummary})
+	}
+	return changes
+}
+
 // withDrift zet de stappen uit after met een afwijking bij de wijzigingen,
 // als ze er nog niet in staan.
 func withDrift(changes []StepChange, after []templates.Step, drifted []string) []StepChange {
@@ -389,7 +417,7 @@ func nodeDiffs(oldTpl, newTpl *templates.Template, old, next deploy.Spec, states
 			warnings = append(warnings, fmt.Sprintf("De nieuwe stappen van %s zijn niet te renderen: %v.", n.Hostname, err))
 			continue
 		}
-		out[n.NodeID] = nodeDiff{Steps: compareSteps(n.Hostname, before, after, revision, commit), After: after}
+		out[n.NodeID] = nodeDiff{Steps: withRestart(compareSteps(n.Hostname, before, after, revision, commit), after), After: after}
 	}
 	return out, warnings
 }

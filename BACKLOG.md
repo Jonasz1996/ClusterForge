@@ -126,7 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 275 | Recepten: een gewijzigde instelling (base.env, zoals Dashboard-host) herstart de app niet bij Toepassen; een stap "herstarten na een wijziging" moet meelopen als een bestand van de app verandert | recept | H | Zelfde soort fout als de versie (269/274). |
 | 276 | Homepage-recept: back-up vóór een nieuwe versie en terugzetten, zoals cssthema en VaultX | recept | H | Elke update terug te draaien. |
 | 277 | Authentik-recept: database-dump vóór een nieuw image (migraties zijn eenrichting) | recept | H | Snapshot van één node draait Patroni niet terug. |
 | 278 | Toepassen: snapshot vooraf per cluster uit te zetten (opslag of bind mounts zonder snapshots) | recept | M | Nu alleen een melding in de stap. |
@@ -417,3 +416,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 273 | cssthema: cssthema-account op elke node | #548 |
 | 267 | Data: tabel `attention_daily` | #549 |
 | 268 | API-gids ronde 22 en ronde 23 | #550 |
+| 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | #551 |
