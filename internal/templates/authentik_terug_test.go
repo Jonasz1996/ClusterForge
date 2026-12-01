@@ -126,6 +126,11 @@ esac
 	if out, err := n.run(nil, "up"); err == nil || !strings.Contains(out, "teruggezet") {
 		t.Fatalf("up: %v %s", err, out)
 	}
+	// Backlog 310: status zegt waarom Authentik niet start.
+	if out, _ := n.run(nil, "status"); !strings.Contains(out, "LET OP:     de database is teruggezet naar Authentik 2026.2.1") ||
+		!strings.Contains(out, "draait:") || !strings.Contains(out, "van vóór een update") {
+		t.Errorf("status na terugzetten:\n%s", out)
+	}
 	// De stand van vóór het terugzetten is bewaard.
 	if out, _ := n.run(nil, "backups"); !strings.Contains(out, "-voor-terugzetten") {
 		t.Errorf("backups: %s", out)

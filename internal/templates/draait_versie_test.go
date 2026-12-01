@@ -93,3 +93,30 @@ func TestAuthentikDraaitVersie(t *testing.T) {
 		t.Errorf("geen herstart:\n%s", n.log())
 	}
 }
+
+// TestAuthentikStatusImage (backlog 310): status zegt welk image de server
+// van het cluster draait, tegenover het recept.
+func TestAuthentikStatusImage(t *testing.T) {
+	tpl, c := akContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newAKNode(t, files["/usr/local/lib/clusterforge/authentik-ctl.sh"], "ak-01", "")
+	img := fmt.Sprintf("ghcr.io/goauthentik/server:%v", c.Params["version"])
+	stub := func(ps string) {
+		write(t, map[string]string{filepath.Join(n.bin, "docker"): "#!/bin/sh\n[ \"$1\" = ps ] && printf '" + ps + "'\nexit 0\n"})
+		if err := os.Chmod(filepath.Join(n.bin, "docker"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub(img + " cf-authentik server\\n" + img + " cf-authentik worker\\n")
+	if out, _ := n.run(nil, "status"); !strings.Contains(out, "draait:     "+img+" (zoals het recept)") {
+		t.Errorf("zelfde image:\n%s", out)
+	}
+	stub("ghcr.io/goauthentik/server:2024.1 cf-authentik server\\n")
+	if out, _ := n.run(nil, "status"); !strings.Contains(out, "NIET "+img) {
+		t.Errorf("ander image:\n%s", out)
+	}
+	stub("")
+	if out, _ := n.run(nil, "status"); !strings.Contains(out, "geen server van het cluster") {
+		t.Errorf("geen server:\n%s", out)
+	}
+}

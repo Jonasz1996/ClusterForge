@@ -138,7 +138,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 310 | Authentik status: draaiend image tegenover het recept, en de vergrendeling na terugzetten | recept | M | Na een terugzetting meteen zien waarom Authentik niet start. |
 | 311 | cssthema en VaultX status: draait de gebouwde commit en is hij gezond (draait-versie zonder wachten) | recept | L | Hetzelfde antwoord als na Toepassen, maar op vraag. |
 | 312 | API-gids: metrieken, tabellen en alarmen van ronde 25, en lijst ronde 26 | docs | L | Elke ronde afsluiten. |
 
@@ -455,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 307 | Data rollouts: failed_step en failed_node | #583 |
 | 308 | Prometheus: rollouts_7d | #584 |
 | 309 | Weekmelding: beheerders zonder 2FA | #585 |
+| 310 | Authentik status: image en vergrendeling | PR_NR |
