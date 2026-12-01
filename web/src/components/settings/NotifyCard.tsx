@@ -761,8 +761,25 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
               >
                 <td className="py-1">
                   {s.label}
-                  {s.example && (
-                    <span className="block text-slate-500">{s.example}</span>
+                  {/* Backlog 219: de luidste titels, zodat je ziet wat je
+                      zou dempen. */}
+                  {(s.titles?.length ?? 0) > 1 ? (
+                    <details className="text-slate-500">
+                      <summary className="cursor-pointer">
+                        {s.titles?.length} titels, de luidste eerst
+                      </summary>
+                      <ul className="ml-4 list-disc">
+                        {s.titles?.map((t) => (
+                          <li key={t.title}>
+                            {t.title} ({t.count}×)
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : (
+                    s.example && (
+                      <span className="block text-slate-500">{s.example}</span>
+                    )
                   )}
                 </td>
                 <td className="py-1 text-right">{s.total}</td>

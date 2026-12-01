@@ -14408,10 +14408,20 @@ type NotifyNoiseSource struct {
 	Mutable bool `json:"mutable"`
 	Muted   bool `json:"muted"`
 	Sent    int  `json:"sent"`
-	Total   int  `json:"total"`
+
+	// Titles De luidste titels van deze soort, hoogstens 5
+	Titles *[]NotifyNoiseTitle `json:"titles,omitempty"`
+	Total  int                 `json:"total"`
 
 	// Until Tot wanneer gedempt; ontbreekt bij voor altijd
 	Until *time.Time `json:"until,omitempty"`
+}
+
+// NotifyNoiseTitle defines model for NotifyNoiseTitle.
+type NotifyNoiseTitle struct {
+	Count int       `json:"count"`
+	Last  time.Time `json:"last"`
+	Title string    `json:"title"`
 }
 
 // NotifyRules defines model for NotifyRules.

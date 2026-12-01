@@ -115,6 +115,11 @@ func TestNoise(t *testing.T) {
 	if len(n.Sources) == 0 || n.Sources[0].Event != "job.failed" || n.Sources[0].Total != 7 || n.Sources[0].Label == "job.failed" {
 		t.Errorf("luidste soort: %+v", n.Sources)
 	}
+	// Backlog 219: hoogstens 5 titels, de luidste eerst (A en B twee keer).
+	if ts := n.Sources[0].Titles; len(ts) != 5 || ts[0].Count != 2 || ts[1].Count != 2 || ts[2].Count != 1 ||
+		!strings.HasPrefix(ts[0].Title, "Mislukt: ") {
+		t.Errorf("titels: %+v", ts)
+	}
 	if len(n.Muted) != 1 || n.Muted[0].Event != "vip.flapping" || !n.Muted[0].Muted {
 		t.Errorf("gedempt: %+v", n.Muted)
 	}

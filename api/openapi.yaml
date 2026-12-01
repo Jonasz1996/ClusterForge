@@ -20055,6 +20055,17 @@ components:
         until: { type: string, format: date-time, description: "Tot wanneer gedempt; ontbreekt bij voor altijd" }
         example: { type: string, description: De titel van de laatste }
         last: { type: string, format: date-time }
+        titles:
+          type: array
+          description: De luidste titels van deze soort, hoogstens 5
+          items: { $ref: "#/components/schemas/NotifyNoiseTitle" }
+    NotifyNoiseTitle:
+      type: object
+      required: [title, count, last]
+      properties:
+        title: { type: string }
+        count: { type: integer }
+        last: { type: string, format: date-time }
     AuditArchive:
       type: object
       required: [keep_months, min_months, max_months, events, months]

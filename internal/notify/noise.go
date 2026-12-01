@@ -249,7 +249,20 @@ type NoiseSource struct {
 	// Example is de titel van de laatste.
 	Example string    `json:"example"`
 	Last    time.Time `json:"last"`
+	// Titles (backlog 219): de luidste titels van deze soort, hoogstens
+	// noiseTitles, zodat je ziet wat je zou dempen.
+	Titles []NoiseTitle `json:"titles,omitempty"`
 }
+
+// NoiseTitle is één titel binnen een soort, met hoe vaak en wanneer laatst.
+type NoiseTitle struct {
+	Title string    `json:"title"`
+	Count int       `json:"count"`
+	Last  time.Time `json:"last"`
+}
+
+// noiseTitles: zoveel titels per soort onder Ruis.
+const noiseTitles = 5
 
 // Noise is wat de meldingen de laatste dagen deden.
 type Noise struct {
@@ -312,6 +325,10 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
+		return Noise{}, err
+	}
+	rows.Close()
+	if err := s.noiseTitles(ctx, by, days); err != nil {
 		return Noise{}, err
 	}
 	for _, src := range by {
@@ -469,4 +486,31 @@ func noiseSummary(o map[string]int, days int) string {
 		parts = append(parts, fmt.Sprintf("%d tegengehouden (%s)", held, strings.Join(why, ", ")))
 	}
 	return when + ", meldingen: " + strings.Join(parts, ", ") + ". Zie Instellingen → Meldingen."
+}
+
+// noiseTitles vult per soort de luidste titels (backlog 219).
+func (s *Service) noiseTitles(ctx context.Context, by map[string]*NoiseSource, days int) error {
+	if len(by) == 0 {
+		return nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT event, title, n, last FROM (
+			SELECT event, title, count(*)::int AS n, max(ts) AS last,
+				row_number() OVER (PARTITION BY event ORDER BY count(*) DESC, max(ts) DESC) AS r
+			FROM notify_log WHERE ts > $1 GROUP BY event, title) x
+		WHERE r <= $2 ORDER BY event, r`, s.Now().AddDate(0, 0, -days), noiseTitles)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ev string
+		var t NoiseTitle
+		if err := rows.Scan(&ev, &t.Title, &t.Count, &t.Last); err != nil {
+			return err
+		}
+		if src := by[ev]; src != nil {
+			src.Titles = append(src.Titles, t)
+		}
+	}
+	return rows.Err()
 }

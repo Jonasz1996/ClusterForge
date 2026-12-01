@@ -19249,6 +19249,14 @@ export interface components {
       example: string;
       /** Format: date-time */
       last: string;
+      /** @description De luidste titels van deze soort, hoogstens 5 */
+      titles?: components["schemas"]["NotifyNoiseTitle"][];
+    };
+    NotifyNoiseTitle: {
+      title: string;
+      count: number;
+      /** Format: date-time */
+      last: string;
     };
     AuditArchive: {
       /** @description 0 = uit */
