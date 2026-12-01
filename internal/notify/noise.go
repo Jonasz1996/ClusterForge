@@ -474,8 +474,38 @@ func (s *Service) withNoise(ctx context.Context, m Message, days int) Message {
 			m.Body += "\n"
 		}
 		m.Body += l
+		// Backlog 223: het weekrapport noemt ook de luidste titel.
+		if days >= 7 {
+			if t := loudestTitle(n); t != "" {
+				m.Body += " " + t
+			}
+		}
 	}
 	return m
+}
+
+// loudestMin: zo vaak moet een titel komen om in het weekrapport te staan.
+const loudestMin = 5
+
+// loudestTitle geeft een zin over de titel die het vaakst kwam, buiten de
+// overzichten en herinneringen; leeg als geen titel loudestMin haalt.
+func loudestTitle(n Noise) string {
+	var best NoiseTitle
+	var label string
+	for _, src := range n.Sources {
+		if standalone[src.Event] {
+			continue
+		}
+		for _, t := range src.Titles {
+			if t.Count > best.Count {
+				best, label = t, src.Label
+			}
+		}
+	}
+	if best.Count < loudestMin {
+		return ""
+	}
+	return fmt.Sprintf("Luidste: \"%s\" (%s, %d keer).", best.Title, label, best.Count)
 }
 
 // noiseSummary zegt in één zin wat er met de meldingen gebeurde, maar alleen
