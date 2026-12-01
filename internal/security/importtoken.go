@@ -163,31 +163,46 @@ func importRate(rate string) (string, error) {
 	return "", &FieldError{"Rem: normal of high."}
 }
 
-// SetImportTokenRate zet de rem van een sleutel (backlog 97); het geheim
-// blijft.
-func (s *Service) SetImportTokenRate(ctx context.Context, actor events.Actor, id uuid.UUID, rate string) (ImportToken, error) {
-	if rate == "" {
-		return ImportToken{}, &FieldError{"Rem: normal of high."}
-	}
-	rate, err := importRate(rate)
-	if err != nil {
-		return ImportToken{}, err
-	}
-	var old string
-	if err := s.pool.QueryRow(ctx, `SELECT rate FROM security_import_tokens WHERE id = $1`, id).Scan(&old); errors.Is(err, pgx.ErrNoRows) {
+// UpdateImportToken wijzigt naam (backlog 107) of rem (backlog 97) van een
+// sleutel; nil laat het veld staan. Het geheim blijft.
+func (s *Service) UpdateImportToken(ctx context.Context, actor events.Actor, id uuid.UUID, name, rate *string) (ImportToken, error) {
+	var oldName, oldRate string
+	if err := s.pool.QueryRow(ctx, `SELECT name, rate FROM security_import_tokens WHERE id = $1`, id).Scan(&oldName, &oldRate); errors.Is(err, pgx.ErrNoRows) {
 		return ImportToken{}, ErrNotFound
 	} else if err != nil {
 		return ImportToken{}, err
 	}
-	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET rate = $2 WHERE id = $1 RETURNING `+importCols, id, rate), time.Now())
+	newName, newRate := oldName, oldRate
+	if name != nil {
+		newName = strings.TrimSpace(*name)
+		if newName == "" || len(newName) > 60 {
+			return ImportToken{}, &FieldError{"Geef de sleutel een naam van hoogstens 60 tekens."}
+		}
+	}
+	if rate != nil {
+		if *rate == "" {
+			return ImportToken{}, &FieldError{"Rem: normal of high."}
+		}
+		r, err := importRate(*rate)
+		if err != nil {
+			return ImportToken{}, err
+		}
+		newRate = r
+	}
+	t, err := scanImportToken(s.pool.QueryRow(ctx, `UPDATE security_import_tokens SET name = $2, rate = $3 WHERE id = $1 RETURNING `+importCols,
+		id, newName, newRate), time.Now())
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ImportToken{}, ErrNotFound
 	}
 	if err != nil {
 		return ImportToken{}, err
 	}
-	if old != rate {
-		s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_updated", map[string]any{"name": t.Name, "rate": rate})
+	if newName != oldName || newRate != oldRate {
+		p := map[string]any{"name": t.Name, "rate": newRate}
+		if newName != oldName {
+			p["old_name"] = oldName
+		}
+		s.event(ctx, actor, "security_import_token", id.String(), nil, "security.import_token_updated", p)
 	}
 	return t, nil
 }

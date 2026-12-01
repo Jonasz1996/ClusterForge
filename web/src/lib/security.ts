@@ -674,8 +674,8 @@ export function useRotateImportToken() {
 export function useImportTokenRate() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async ({ id, rate }: { id: string; rate: "normal" | "high" }) =>
-      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate } })),
+    mutationFn: async ({ id, rate, name }: { id: string; rate?: "normal" | "high"; name?: string }) =>
+      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate, name } })),
     onSuccess: done,
   });
 }

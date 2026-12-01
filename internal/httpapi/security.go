@@ -598,19 +598,21 @@ func (s *Server) CreateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusCreated, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
 }
 
-// UpdateSecurityImportToken zet de rem van een importsleutel (backlog 97).
+// UpdateSecurityImportToken wijzigt naam of rem van een importsleutel
+// (backlog 97, 107).
 func (s *Server) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok || !s.securityReady(w) {
 		return
 	}
 	var in struct {
-		Rate string `json:"rate"`
+		Name *string `json:"name"`
+		Rate *string `json:"rate"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := s.security.SetImportTokenRate(r.Context(), events.User(p.User.ID), id, in.Rate)
+	t, err := s.security.UpdateImportToken(r.Context(), events.User(p.User.ID), id, in.Name, in.Rate)
 	if err != nil {
 		s.securityError(w, r, err)
 		return

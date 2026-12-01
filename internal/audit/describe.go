@@ -376,6 +376,9 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	case "security.import_token_rotated":
 		return "Importsleutel " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer" + tokenDays(p)
 	case "security.import_token_updated":
+		if o := str(p, "old_name"); o != "" {
+			return "Importsleutel " + o + " hernoemd naar " + str(p, "name")
+		}
 		if str(p, "rate") == "high" {
 			return "Importsleutel " + str(p, "name") + " krijgt de ruime rem (300 meteen, 10 per seconde)"
 		}

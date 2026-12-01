@@ -7152,7 +7152,10 @@ export interface paths {
         delete: operations["revokeSecurityImportToken"];
         options?: never;
         head?: never;
-        /** Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97) */
+        /**
+         * Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
+         * @description Rem: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde). Een veld dat ontbreekt, blijft.
+         */
         patch: operations["updateSecurityImportToken"];
         trace?: never;
     };
@@ -29502,8 +29505,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    name?: string;
                     /** @enum {string} */
-                    rate: "normal" | "high";
+                    rate?: "normal" | "high";
                 };
             };
         };

@@ -181,4 +181,22 @@ func TestImportTokenRateLimit(t *testing.T) {
 	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'security.import_token_updated'`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("logboek: %d %v", n, err)
 	}
+	// Backlog 107: hernoemen, het geheim en de rem blijven.
+	var ren struct {
+		Token struct {
+			Name string `json:"name"`
+			Rate string `json:"rate"`
+		} `json:"token"`
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"name": " "}, nil); s != http.StatusBadRequest {
+		t.Fatalf("lege naam: %d", s)
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"name": "orchestrator"}, &ren); s != http.StatusOK ||
+		ren.Token.Name != "orchestrator" || ren.Token.Rate != "high" {
+		t.Fatalf("hernoemen: %d %+v", s, ren)
+	}
+	var old string
+	if err := e.pool.QueryRow(context.Background(), `SELECT payload->>'old_name' FROM events WHERE action = 'security.import_token_updated' ORDER BY id DESC LIMIT 1`).Scan(&old); err != nil || old != "snel" {
+		t.Fatalf("logboek hernoemen: %q %v", old, err)
+	}
 }
