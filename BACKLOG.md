@@ -418,4 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 282 | Grafana: Wat moet ik doen per dag | #561 |
 | 283 | Grafana: VIP-wissels | #561 |
 | 284 | Docs: recepten bijwerken en terugdraaien | #562 |
-| 285 | Data: tabel rollouts | PR_NR |
+| 285 | Data: tabel rollouts | #563 |
