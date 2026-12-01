@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 80 | Weekmelding met de kop van de logboekketen | security | M | De kop moet buiten ClusterForge bewaard worden om herrekenen te zien |
 | 81 | /metrics: stand van de logboekketen (klopt, ongezegeld) | feature | M | Een scraper kan dan zelf alarmeren |
 | 82 | Wat moet ik doen: zegelen loopt achter | bug | M | Als het zegelen stilvalt, merkt niemand het tot de dagcontrole |
 | 83 | ClusterForge zelf: de traagste API-routes | feature | M | De histogram uit #297 is nu alleen voor een scraper zichtbaar |
@@ -130,3 +129,4 @@ gaten in meldingen en bewaking.
 | 77 | API-tokens vernieuwen (nieuw geheim, zelfde scope) | #308 |
 | 78 | Testmelding per kanaal | #309 |
 | 79 | Importsleutels tonen N× geremd | #310 |
+| 80 | Kop van de logboekketen in weekmelding en weekrapport | PR_NR |

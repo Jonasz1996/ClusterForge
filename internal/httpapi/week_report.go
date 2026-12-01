@@ -86,6 +86,13 @@ type weekReportOut struct {
 	// Attention (backlog 73): wat in Wat moet ik doen weggezet werd en
 	// waarvoor een herinnering ging.
 	Attention weekAttentionOut `json:"attention"`
+	// Chain (backlog 80): de kop van de hashketen over het logboek nu.
+	Chain weekChain `json:"chain"`
+}
+
+type weekChain struct {
+	Head string `json:"head"`
+	Seq  int64  `json:"seq"`
 }
 
 type weekAttentionOut struct {
@@ -266,6 +273,8 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	if err := s.weekReportAttention(ctx, from, end, &out); err != nil {
 		return out, err
 	}
+	// Zonder zegels (nog niet gestart) blijft de kop leeg.
+	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&out.Chain.Seq, &out.Chain.Head)
 	// Backlog 47: dezelfde cijfers van de week ervoor. Loopt de week nog,
 	// dan is het een vergelijking van een halve week met een hele; de
 	// pagina zegt dat.

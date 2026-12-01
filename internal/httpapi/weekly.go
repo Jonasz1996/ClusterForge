@@ -20,7 +20,9 @@ func (s *Server) weeklyDigest(ctx context.Context, now time.Time) (notify.Weekly
 	if err != nil {
 		return notify.Weekly{}, err
 	}
-	return weeklySummary(rep), nil
+	w := weeklySummary(rep)
+	w.ChainHead, w.ChainSeq = rep.Chain.Head, rep.Chain.Seq
+	return w, nil
 }
 
 // weeklySummary zet het weekrapport in vier regels.

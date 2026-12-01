@@ -1,6 +1,10 @@
 package notify
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 // Backlog 76: per kanaal kiezen of het dagoverzicht, de weekmelding en de
 // herinneringen erheen gaan; zonder keuze volgt het het niveau.
@@ -25,5 +29,16 @@ func TestChannelWantsDigests(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s: %v, wil %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Backlog 80: de weekmelding draagt de kop van de logboekketen naar buiten.
+func TestWeeklyTextChainHead(t *testing.T) {
+	m := weeklyText(Weekly{Week: "2026-11-30", Lines: []string{"Uptime: ok."}, ChainHead: "abc123", ChainSeq: 42}, "", time.Now())
+	if !strings.Contains(m.Body, "kop van de keten na zegel 42 is abc123") {
+		t.Fatalf("%s", m.Body)
+	}
+	if m := weeklyText(Weekly{Week: "2026-11-30"}, "", time.Now()); strings.Contains(m.Body, "keten") {
+		t.Fatalf("zonder kop: %s", m.Body)
 	}
 }

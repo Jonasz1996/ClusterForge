@@ -124,6 +124,11 @@ type Weekly struct {
 	// Problems: iets in de week vraagt aandacht (uitval, mislukte updates
 	// of back-ups, volle schijven).
 	Problems bool
+	// ChainHead en ChainSeq (backlog 80): de kop van de hashketen over het
+	// logboek. In een melding staat hij buiten ClusterForge; wie later de
+	// zegels herrekent, krijgt een andere kop.
+	ChainHead string
+	ChainSeq  int64
 }
 
 // maxPerHour is hoeveel meldingen er hoogstens per uur vertrekken.
@@ -1188,6 +1193,9 @@ func weeklyText(w Weekly, link string, at time.Time) Message {
 		m.Title = "Weekrapport ClusterForge: rustige week"
 	}
 	lines := append([]string{}, w.Lines...)
+	if w.ChainHead != "" {
+		lines = append(lines, fmt.Sprintf("Logboek: kop van de keten na zegel %d is %s. Bewaar deze melding: zo valt een herrekend logboek later op (Logboek → Echtheid).", w.ChainSeq, w.ChainHead))
+	}
 	if link != "" {
 		m.Link = link + "/rapporten/week?week=" + w.Week
 		lines = append(lines, "Het volledige rapport (afdrukbaar): "+m.Link)
