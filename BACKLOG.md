@@ -37,7 +37,6 @@ gaten in meldingen en bewaking.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 82 | Wat moet ik doen: zegelen loopt achter | bug | M | Als het zegelen stilvalt, merkt niemand het tot de dagcontrole |
 | 83 | ClusterForge zelf: de traagste API-routes | feature | M | De histogram uit #297 is nu alleen voor een scraper zichtbaar |
 | 84 | /health: ook NATS | feature | M | Zonder NATS horen de agents niets, en /health zegt "ok" |
 | 85 | Test: elke route staat in openapi.yaml of op een korte uitzonderingslijst | test | M | #279 kijkt alleen de andere richting na |
@@ -129,4 +128,5 @@ gaten in meldingen en bewaking.
 | 78 | Testmelding per kanaal | #309 |
 | 79 | Importsleutels tonen N× geremd | #310 |
 | 80 | Kop van de logboekketen in weekmelding en weekrapport | #311 |
-| 81 | Logboekketen in /metrics | PR_NR |
+| 81 | Logboekketen in /metrics | #312 |
+| 82 | Oranje regel als zegelen een uur achterloopt | PR_NR |

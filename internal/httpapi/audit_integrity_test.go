@@ -50,4 +50,16 @@ func TestAuditIntegrity(t *testing.T) {
 	if items := e.api.auditIntegrityAttention(ctx); len(items) != 1 || items[0].Id != "audit-integrity" || items[0].Tone != "red" {
 		t.Fatalf("aandacht: %+v", items)
 	}
+	// Backlog 82: een regel die al twee uur op een zegel wacht.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload)
+		VALUES ($1, 'system', 'node', 'n2', 'node.created', '{}')`, time.Now().Add(-2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, it := range e.api.auditIntegrityAttention(ctx) {
+		ids[it.Id] = true
+	}
+	if !ids["audit-seal-lag"] || !ids["audit-integrity"] {
+		t.Fatalf("achterstand: %v", ids)
+	}
 }
