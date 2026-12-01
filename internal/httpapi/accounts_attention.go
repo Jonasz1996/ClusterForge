@@ -37,3 +37,74 @@ func (s *Server) adminNo2FAAttention(ctx context.Context) []gen.AttentionItem {
 			"Een koppeling met Authentik vervangt dat niet: de lokale login blijft altijd werken. Instellingen → Accounts toont wie 2FA heeft."),
 	}}
 }
+
+// breakGlassAttention (backlog 328): de lokale noodweg moet werken op de dag
+// dat Authentik plat ligt. Een punt als Authentik aan staat en er geen
+// actief break-glass-account is, als het geen 2FA heeft, of als er al 90 dagen niet mee aangemeld is
+// (een test). Alleen tonen.
+func (s *Server) breakGlassAttention(ctx context.Context) []gen.AttentionItem {
+	rows, err := s.pool.Query(ctx, `SELECT u.username, u.totp_enabled_at IS NOT NULL,
+			coalesce(l.ts, u.created_at) < now() - interval '90 days'
+		FROM users u
+		LEFT JOIN LATERAL (SELECT max(e.ts) AS ts FROM events e
+			WHERE e.action = 'auth.break_glass_login' AND e.subject_type = 'user' AND e.subject_id = u.id::text) l ON true
+		WHERE u.break_glass AND u.disabled_at IS NULL ORDER BY lower(u.username)`)
+	if err != nil {
+		s.log.WarnContext(ctx, "break-glass lezen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	var all, no2fa, stale []string
+	for rows.Next() {
+		var name string
+		var has2fa, old bool
+		if err := rows.Scan(&name, &has2fa, &old); err != nil {
+			s.log.WarnContext(ctx, "break-glass lezen", "err", err)
+			return nil
+		}
+		all = append(all, name)
+		if !has2fa {
+			no2fa = append(no2fa, name)
+		}
+		if old {
+			stale = append(stale, name)
+		}
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	const href = "/instellingen#accounts"
+	if len(all) == 0 {
+		// Zonder Authentik is elk lokaal beheerdersaccount al de noodweg.
+		var sso bool
+		if err := s.pool.QueryRow(ctx, `SELECT coalesce((SELECT enabled FROM oidc_settings), false)`).Scan(&sso); err != nil || !sso {
+			return nil
+		}
+		return []gen.AttentionItem{{
+			Id: "break-glass-missing", Tone: gen.AttentionItemToneAmber, Count: 1, Href: href,
+			Title:  "Er is geen break-glass-account",
+			Detail: "Lokale noodweg als Authentik plat ligt",
+			Help: ptr("Maak bij Instellingen → Accounts een aparte lokale gebruiker aan als beheerder, meld er één keer mee aan om wachtwoord en 2FA in te stellen, " +
+				"en kies dan Break-glass…. Bewaar wachtwoord en 2FA offline. Elke login ermee geeft een kritieke melding."),
+		}}
+	}
+	var out []gen.AttentionItem
+	if len(no2fa) > 0 {
+		out = append(out, gen.AttentionItem{
+			Id: "break-glass-no-2fa", Tone: gen.AttentionItemToneAmber, Count: len(no2fa), Href: href,
+			Title:  "Break-glass zonder tweestapsverificatie",
+			Detail: names(no2fa),
+			Help:   ptr("Meld aan met het break-glass-account en zet 2FA aan bij Instellingen → Tweestapsverificatie. Bewaar de 2FA offline, los van je gewone telefoon."),
+		})
+	}
+	if len(stale) > 0 {
+		out = append(out, gen.AttentionItem{
+			Id: "break-glass-untested", Tone: gen.AttentionItemToneAmber, Count: len(stale), Href: href,
+			Title:  "Break-glass al 90 dagen niet getest",
+			Detail: names(stale),
+			Help: ptr("Meld eens aan met het break-glass-account, in een privévenster, om te zien dat wachtwoord en 2FA nog werken. " +
+				"De kritieke melding die dan komt, is de verwachte test."),
+		})
+	}
+	return out
+}
