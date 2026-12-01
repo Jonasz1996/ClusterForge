@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,5 +57,39 @@ func TestDraaitVersieNaHerstart(t *testing.T) {
 				t.Fatalf("gestopte dienst: %v\n%s", err, out)
 			}
 		})
+	}
+}
+
+// TestAuthentikDraaitVersie (backlog 290): na een herstart wacht Authentik
+// tot de server van het cluster op het nieuwe image draait en
+// /-/health/ready/ antwoordt; anders faalt restart-if-changed.
+func TestAuthentikDraaitVersie(t *testing.T) {
+	tpl, c := akContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	ctl := files["/usr/local/lib/clusterforge/authentik-ctl.sh"]
+	img := fmt.Sprintf("ghcr.io/goauthentik/server:%v", c.Params["version"])
+	n := newAKNode(t, ctl, "ak-01", "")
+	write(t, map[string]string{filepath.Join(n.bin, "curl"): "#!/bin/sh\n[ -f \"$CF_TEST_DIR/gezond\" ]\n"})
+	env := []string{"CF_AK_READY_WAIT=2", "CF_AK_SLEEP=0"}
+	// Gezond, maar nog het oude image: faalt.
+	n.container("srv", map[string]string{"image": "ghcr.io/goauthentik/server:2024.1", "project": "cf-authentik", "running": ""})
+	write(t, map[string]string{filepath.Join(n.dir, "gezond"): ""})
+	if out, err := n.run(env, "restart-if-changed"); err == nil || !strings.Contains(out, "antwoordt niet gezond") {
+		t.Fatalf("oud image moet falen: %v\n%s", err, out)
+	}
+	// Nieuw image, niet gezond: faalt.
+	n.container("srv", map[string]string{"image": img})
+	_ = os.Remove(filepath.Join(n.dir, "gezond"))
+	if out, err := n.run(env, "restart-if-changed"); err == nil {
+		t.Fatalf("ongezond moet falen:\n%s", out)
+	}
+	// Nieuw image en gezond: lukt.
+	write(t, map[string]string{filepath.Join(n.dir, "gezond"): ""})
+	out, err := n.run(env, "restart-if-changed")
+	if err != nil || !strings.Contains(out, "draait en is gezond") {
+		t.Fatalf("gezond: %v\n%s", err, out)
+	}
+	if !strings.Contains(n.log(), "systemctl try-restart cf-authentik") {
+		t.Errorf("geen herstart:\n%s", n.log())
 	}
 }
