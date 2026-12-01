@@ -158,7 +158,10 @@ var Templates = map[string][]portSpec{
 		lbl("syslog", tcp(ClassLAN, "514")), lbl("syslog", udp(ClassLAN, "514"))),
 	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassLAN, "80", "443"))),
 	"media-platform": slices.Concat(lbl("web", tcp(ClassLAN, "80", "443")),
-		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081"))),
+		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),
+		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
+		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
+		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }

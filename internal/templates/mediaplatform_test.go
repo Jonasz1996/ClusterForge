@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -1894,5 +1895,21 @@ func TestMediaPlatformNas(t *testing.T) {
 	n.set(map[string]*string{"src/infra/single/compose.nas.yaml": on("services: {}\n")})
 	if out, err := n.run("compose", "config"); err != nil || strings.Contains(n.composeFiles(), "platform-nas.yaml") {
 		t.Fatalf("zonder NAS_DIR: %v %s %s", err, out, n.composeFiles())
+	}
+}
+
+// TestMediaPlatformSysteemstatus: de app krijgt de instellingen voor
+// /beheer → Systeemstatus (geen rand, de app op poort 80 op één node, de commit).
+func TestMediaPlatformSysteemstatus(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	cl := files["/etc/clusterforge/platform-cluster.yaml"]
+	for _, want := range []string{"PLATFORM_CLUSTER_EDGE_PORT: \"0\"\n", "PLATFORM_CLUSTER_API_PORT: \"80\"\n", "PLATFORM_CLUSTER_APP_ONE_NODE: \"true\"\n", "PLATFORM_COMMIT: ${PLATFORM_COMMIT:-}\n"} {
+		if !strings.Contains(cl, want) {
+			t.Errorf("platform-cluster.yaml mist %q:\n%s", want, cl)
+		}
+	}
+	if !regexp.MustCompile(`\nPLATFORM_COMMIT=\S+\n`).MatchString(files["/etc/clusterforge/platform.env"]) {
+		t.Errorf("platform.env zonder PLATFORM_COMMIT:\n%s", files["/etc/clusterforge/platform.env"])
 	}
 }
