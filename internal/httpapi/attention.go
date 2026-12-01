@@ -125,6 +125,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	items = append(items, causes...)
 	items = append(items, s.stuckAttention(ctx)...)
 	items = append(items, s.lockAttention(ctx)...)
+	items = append(items, s.gameModeAttention(ctx)...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {

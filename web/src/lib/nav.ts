@@ -397,6 +397,13 @@ export const navPlatforms: NavPlatform[] = [
             keywords:
               "pve hypervisor vm ct lxc qemu pct qm snapshot verhuizen migreren",
           },
+          {
+            href: "/proxmox/spelmodus",
+            label: "Spelmodus",
+            adminOnly: true,
+            keywords:
+              "spelmodus game gamen host vrijmaken gasten tijdelijk uitzetten herinnering",
+          },
         ],
       },
       {
