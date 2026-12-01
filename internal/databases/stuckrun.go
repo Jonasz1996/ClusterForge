@@ -262,3 +262,23 @@ func (s *Service) stuckUpgrade(ctx context.Context, key string, o stuckObs) {
 	}
 	s.stuckEvent(ctx, o, "cluster.database_upgrade_ran", map[string]any{"output": out})
 }
+
+// StuckNode is een MariaDB-node die nu vastzit: sinds wanneer en waarom.
+type StuckNode struct {
+	Since  time.Time
+	Reason string
+}
+
+// StuckNow geeft de nodes die nu vastzitten (backlog 356). Na een herstart
+// van ClusterForge is de lijst leeg tot de bewaking ze opnieuw ziet.
+func (s *Service) StuckNow() map[uuid.UUID]StuckNode {
+	s.stuck.mu.Lock()
+	defer s.stuck.mu.Unlock()
+	out := map[uuid.UUID]StuckNode{}
+	for id, t := range s.stuck.tracks {
+		if !t.since.IsZero() {
+			out[id] = StuckNode{Since: t.since, Reason: t.reason}
+		}
+	}
+	return out
+}

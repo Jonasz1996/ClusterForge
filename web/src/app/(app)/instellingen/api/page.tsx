@@ -1189,6 +1189,24 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_db_stuck{"{node,cluster,environment,mode}"}
+              </code>
+              : 1 als een MariaDB-node nu vastzit volgens het zelfherstel; mode is de stand (auto, notify, off). Alarm ClusterForgeMariaDBVast (backlog 356)
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_db_stuck_seconds{"{node,cluster,environment}"}
+              </code>
+              : hoe lang een MariaDB-node al vastzit, in seconden
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_db_stuck_actions_24h{"{cluster,action}"}
+              </code>
+              : ingrepen van het zelfherstel in 24 uur: detected, killed, restarted, alarm. Alarm ClusterForgeMariaDBGeeftOp
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

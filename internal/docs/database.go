@@ -228,8 +228,8 @@ func galeraRunbooks(d *doc, c *Cluster, cp DBComponent, db string) {
 	d.code("sh", "mariadb -e \"SHOW STATUS WHERE Variable_name IN ('wsrep_local_state_comment','wsrep_local_recv_queue','wsrep_flow_control_paused')\"\n"+
 		"mariadb -e \"SELECT ID, USER, TIME, STATE, LEFT(INFO, 80) FROM information_schema.PROCESSLIST WHERE COMMAND <> 'Sleep' ORDER BY TIME DESC\"\n"+
 		"mariadb -e \"SET SESSION wsrep_on=OFF; KILL <id>\"   # zonder wsrep_on=OFF geeft KILL ERROR 1047")
-	d.p("Breek nooit een thread van "+code("system user")+" af: dat is de applier van Galera. ClusterForge zet ook de automatische "+code("mariadb-upgrade")+
-		" bij het starten uit (drop-in "+code("/etc/systemd/system/mariadb.service.d/cf-geen-auto-upgrade.conf")+") en draait hem zelf als de node Synced is, één node tegelijk, met een timeout van 10 minuten.")
+	d.p("Breek nooit een thread van " + code("system user") + " af: dat is de applier van Galera. ClusterForge zet ook de automatische " + code("mariadb-upgrade") +
+		" bij het starten uit (drop-in " + code("/etc/systemd/system/mariadb.service.d/cf-geen-auto-upgrade.conf") + ") en draait hem zelf als de node Synced is, één node tegelijk, met een timeout van 10 minuten.")
 
 	dumpRunbook(d, cp, db)
 
