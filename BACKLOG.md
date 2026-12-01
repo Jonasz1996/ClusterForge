@@ -416,4 +416,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 273 | cssthema: cssthema-account op elke node | #548 |
 | 267 | Data: tabel `attention_daily` | #549 |
 | 268 | API-gids ronde 22 en ronde 23 | #550 |
-| 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | PR_NR |
+| 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | #551 |
