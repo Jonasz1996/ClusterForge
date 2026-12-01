@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 313 | Accounts uitschakelen/inschakelen | #589 |
 | 325 | Lokale gebruiker aanmaken in de GUI | #591 |
 | 326 | Rol wijzigen in de GUI | #593 |
-| 327 | Break-glass-account (migratie 00223) | PR_NR |
+| 327 | Break-glass-account (migratie 00223) | #594 |
