@@ -76,6 +76,9 @@ export default function LoginPage() {
         setError("Onjuiste gebruikersnaam of wachtwoord.");
       } else if (err instanceof ApiError && err.code === "timeout") {
         setError("De server antwoordt niet op tijd. Probeer het zo opnieuw; blijft het zo, herstart dan de server.");
+      } else if (err instanceof ApiError && err.code === "login_blocked") {
+        // Backlog 13: de server zegt hoe lang en voor wie.
+        setError(err.message.charAt(0).toUpperCase() + err.message.slice(1) + ".");
       } else if (err instanceof ApiError && err.status === 429) {
         setError("Te veel pogingen. Probeer het over een minuut opnieuw.");
       } else {

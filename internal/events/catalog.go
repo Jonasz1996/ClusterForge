@@ -75,6 +75,7 @@ var Known = map[string]Spec{
 	"auth.reauth_failed":        {CategorySecurity, "Bevestiging met wachtwoord of code mislukt"},
 	"auth.totp_setup_started":   {CategorySecurity, "Instellen van tweestapsverificatie gestart"},
 	"auth.rate_limited":         {CategorySecurity, "Loginlimiet bereikt"},
+	"auth.login_blocked":        {CategorySecurity, "Inloggen tijdelijk geblokkeerd na mislukte pogingen"},
 	"user.created":              {CategorySecurity, "Gebruiker aangemaakt"},
 	"user.reset":                {CategorySecurity, "Account gereset via de CLI (tijdelijk wachtwoord, TOTP uit)"},
 	"auth.recovery_requested":   {CategorySecurity, "Herstelcode aangevraagd op de loginpagina"},

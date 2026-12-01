@@ -17,7 +17,7 @@ const (
 var classes = map[string]Class{
 	"auth.login": ClassInfo, "auth.login_failed": ClassInfo, "auth.logout": ClassInfo, "auth.session_ended": ClassInfo,
 	"auth.password_changed": ClassInfo, "auth.totp_enabled": ClassInfo, "auth.totp_disabled": ClassInfo, "security.prod_2fa_changed": ClassInfo,
-	"auth.reauth_failed": ClassInfo, "auth.totp_setup_started": ClassInfo, "auth.rate_limited": ClassInfo,
+	"auth.reauth_failed": ClassInfo, "auth.totp_setup_started": ClassInfo, "auth.rate_limited": ClassInfo, "auth.login_blocked": ClassInfo,
 	"security.oidc_changed": ClassInfo, "auth.reauth": ClassInfo, "user.oidc_linked": ClassInfo,
 	"user.created": ClassInfo, "user.disabled": ClassInfo, "user.enabled": ClassInfo, "user.role_changed": ClassInfo,
 	"user.totp_reset": ClassInfo, "user.reset": ClassInfo, "auth.recovery_requested": ClassInfo, "user.sessions_revoked": ClassInfo, "audit.exported": ClassInfo, "audit.archived": ClassInfo, "audit.archive_changed": ClassChange,
