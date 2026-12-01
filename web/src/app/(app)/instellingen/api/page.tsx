@@ -189,7 +189,7 @@ export default function ApiGuidePage() {
           De volledige beschrijving van alle aanvragen en antwoorden van deze
           versie staat in{" "}
           <a
-            href="/api/openapi.yaml"
+            href="/api/v1/openapi.yaml"
             target="_blank"
             rel="noreferrer"
             className="text-brand-600 hover:underline dark:text-sky-300"
@@ -198,7 +198,7 @@ export default function ApiGuidePage() {
           </a>{" "}
           (
           <a
-            href="/api/openapi.yaml?download=1"
+            href="/api/v1/openapi.yaml?download=1"
             className="text-brand-600 hover:underline dark:text-sky-300"
           >
             downloaden
@@ -369,6 +369,62 @@ export default function ApiGuidePage() {
             <h3 className="mb-1 font-medium">Clusters lezen</h3>
             <Code ex={ex.dashboard} lang={lang} />
           </div>
+        </div>
+      </Card>
+
+      <Card title="Gezondheid">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Zonder aanmelden, voor een healthcheck van Docker, HAProxy of je
+            monitoring. Het antwoord zegt per onderdeel ok, unreachable of off
+            (niet ingesteld). Alleen een onbereikbare database geeft HTTP 503;
+            zonder VictoriaMetrics of NATS werkt de webinterface nog, dus dan
+            blijft het 200 met status degraded.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/health",
+                "status (ok of degraded), version, database, metrics (VictoriaMetrics) en nats (de agents).",
+              ],
+            ]}
+          />
+        </div>
+      </Card>
+
+      <Card title="Echtheid van het logboek">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            Elke regel van het logboek krijgt na een halve minuut een zegel: een
+            sha256 van de regel, gekoppeld aan het zegel ervoor. Wie een regel
+            achteraf wijzigt of verwijdert, ook rechtstreeks in de database,
+            breekt die keten. De server kijkt de keten elke dag na; Logboek →
+            Echtheid kijkt meteen na en toont de kop van de keten.
+          </p>
+          <p>
+            De kop staat elke week in de weekmelding en in het weekrapport.
+            Bewaar die: wie later alle zegels herrekent, krijgt een andere kop.
+            Een scraper leest de stand als{" "}
+            <code className="font-mono text-xs">
+              clusterforge_audit_chain_ok
+            </code>
+            .
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/audit/integrity",
+                "De laatste controle (beheerder, met sessie).",
+              ],
+              [
+                "POST",
+                "/api/v1/audit/integrity",
+                "Zegelt wat klaar is en kijkt nu na.",
+              ],
+            ]}
+          />
         </div>
       </Card>
 
