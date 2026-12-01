@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 330 | Test + docs: lokale login als Authentik plat ligt, break-glass | #597 |
 | 331 | Break-glass-logins in het weekrapport | #598 |
 | 315 | Wat moet ik doen: accounts 90 dagen zonder login | #599 |
-| 319 | Prometheus: accounts zonder login in 90 dagen | PR_NR |
+| 319 | Prometheus: accounts zonder login in 90 dagen | #600 |
