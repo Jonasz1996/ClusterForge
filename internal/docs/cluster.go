@@ -1145,6 +1145,7 @@ func runbooks(c *Cluster, o Opts) string {
 	}
 
 	incidentRunbooks(d, c)
+	monitorRunbooks(d, c)
 
 	hosts := hostOutages(c)
 	if len(hosts) > 0 {
