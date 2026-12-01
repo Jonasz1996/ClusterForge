@@ -103,6 +103,15 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"outcome":"ok"`) || !strings.Contains(body, `"outcome":"failed","reason":"bad_password","user":""}`) || strings.Contains(body, "10.9.9.9") {
 		t.Errorf("logins_daily: %s", body)
 	}
+	// Backlog 233: afleveringen per kanaal.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_deliveries (channel_id, channel, kind, event, ok, test) VALUES
+		('c1', 'gsm', 'ntfy', 'job.failed', true, false), ('c1', 'gsm', 'ntfy', 'job.failed', false, false), ('c1', 'gsm', 'ntfy', 'test', true, true)`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/notify_channels", tok.Token)
+	if !strings.Contains(body, `"channel":"gsm"`) || !strings.Contains(body, `"failed":1,"kind":"ntfy","sent":2,"tests":1}`) {
+		t.Errorf("notify_channels: %s", body)
+	}
 	// Backlog 224: per titel, met los en tegengehouden.
 	_, body = getBody(t, c.base+"/api/v1/data/notify_titles", tok.Token)
 	if !strings.Contains(body, `"bundled":0,"count":3,"day":"`) || !strings.Contains(body, `"event":"job.failed","held":2,"sent":1,"title":"t"}`) {

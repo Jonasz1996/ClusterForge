@@ -269,6 +269,11 @@ func (s *Service) send(ctx context.Context, c Channel, sec Secret, m Message, te
 		c.ID, b); uerr != nil {
 		s.log.Warn("meldingen: kanaalstatus bewaren", "err", uerr)
 	}
+	// Backlog 233: elke aflevering, voor de tabel notify_channels.
+	if _, uerr := s.pool.Exec(ctx, `INSERT INTO notify_deliveries (ts, channel_id, channel, kind, event, ok, test) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		st.At, c.ID, c.Name, c.Kind, m.Event, err == nil, test); uerr != nil {
+		s.log.Warn("meldingen: aflevering bewaren", "err", uerr)
+	}
 	return err
 }
 
