@@ -247,6 +247,7 @@ func serve() error {
 	kn := kubenodes.NewService(pool, ev, runner, kub, pve, kinv, dep)
 	// De MariaDB- en PostgreSQL-servers op de nodes, via agentprotocol 9.
 	dbs := databases.NewService(pool, bus, log)
+	dbs.Events = ev
 	// De cronjobs en timers op de nodes, via agentprotocol 16.
 	crons := cronjobs.NewService(pool, bus, ev, log)
 	bus.SetCronRuns(crons.HandleRuns)

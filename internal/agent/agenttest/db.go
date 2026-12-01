@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/Jonasz1996/clusterforge/internal/agent/dbsql"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // MariaDB is een nagespeelde MariaDB-server. Down: hij antwoordt niet op
@@ -37,6 +38,13 @@ type MariaDB struct {
 	Replicas  []string
 	Databases []Database
 	Clients   []Client
+	// Threads zijn de threads in de processlist die niet slapen; een KILL
+	// haalt er een weg (protocol.DBStuck).
+	Threads []protocol.DBThread
+	// UpgradeOutput is wat mariadb-upgrade zegt; NoDebianStart: de unit
+	// draait geen debian-start (geen automatische upgrade bij het starten).
+	UpgradeOutput string
+	NoDebianStart bool
 	// Recovered is wat galera_recovery vindt als MariaDB stilstaat, zoals
 	// uuid:seqno; leeg laat galera_recovery mislukken.
 	Recovered string
@@ -297,6 +305,19 @@ func (h *Host) mariaExec(args []string) ([]byte, error) {
 				[]string{"wsrep_local_state", strconv.Itoa(g.State)}, []string{"wsrep_local_state_comment", g.Comment},
 				[]string{"wsrep_ready", onOff(g.Ready)})
 		}
+	case dbsql.MariaStuckStatus:
+		rows = [][]string{{"Uptime", strconv.FormatInt(m.Uptime, 10)}}
+		if g := m.Galera; g != nil {
+			rows = append(rows,
+				[]string{"wsrep_cluster_size", strconv.Itoa(g.Size)}, []string{"wsrep_cluster_state_uuid", g.UUID},
+				[]string{"wsrep_cluster_status", g.Status}, []string{"wsrep_local_state", strconv.Itoa(g.State)},
+				[]string{"wsrep_local_state_comment", g.Comment}, []string{"wsrep_ready", onOff(g.Ready)},
+				[]string{"wsrep_local_recv_queue", strconv.Itoa(g.RecvQueue)}, []string{"wsrep_flow_control_paused_ns", strconv.FormatInt(g.FlowPausedNs, 10)})
+		}
+	case dbsql.MariaThreads:
+		for _, t := range m.Threads {
+			rows = append(rows, []string{strconv.FormatInt(t.ID, 10), t.User, t.Host, t.DB, t.Command, strconv.FormatInt(t.Time, 10), t.State, t.Info})
+		}
 	case dbsql.MariaPosition:
 		if g := m.Galera; g != nil {
 			rows = [][]string{
@@ -376,6 +397,18 @@ func (h *Host) mariaExec(args []string) ([]byte, error) {
 			}
 		}
 	default:
+		if r := killRe.FindStringSubmatch(q); r != nil {
+			if m.Galera != nil && r[1] == "" && m.Galera.State != 4 {
+				return []byte("ERROR 1047 (08S01): WSREP has not yet prepared node for application use\n"), errExit1
+			}
+			id, _ := strconv.ParseInt(r[2], 10, 64)
+			i := slices.IndexFunc(m.Threads, func(t protocol.DBThread) bool { return t.ID == id })
+			if i < 0 {
+				return []byte(fmt.Sprintf("ERROR 1094 (HY000): Unknown thread id: %d\n", id)), errExit1
+			}
+			m.Threads = slices.Delete(m.Threads, i, i+1)
+			break
+		}
 		if isProbe(q) {
 			prows, failed := h.mariaProbe(q)
 			if failed != nil {
@@ -418,6 +451,9 @@ func (h *Host) mariaExec(args []string) ([]byte, error) {
 }
 
 func grantee(u MariaUser) string { return "'" + u.User + "'@'" + u.Host + "'" }
+
+// killRe is dbsql.Kill: met of zonder wsrep_on=OFF ervoor.
+var killRe = regexp.MustCompile(`^(SET SESSION wsrep_on=OFF; )?KILL (\d+)$`)
 
 // De opdrachten uit dbsql.Ensure en dbsql.Drop.
 var (

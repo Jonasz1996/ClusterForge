@@ -965,6 +965,13 @@ type DbMigration struct {
 	RetireMessage  string
 }
 
+type DbSelfheal struct {
+	ClusterID uuid.UUID
+	Mode      string
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
 type DbServer struct {
 	NodeID         uuid.UUID
 	Engine         string

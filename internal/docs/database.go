@@ -220,6 +220,17 @@ func galeraRunbooks(d *doc, c *Cluster, cp DBComponent, db string) {
 		"Doe het nooit op de enige node die Synced is. Met de hand, op die node:")
 	d.code("sh", "systemctl stop mariadb\nrm -f /var/lib/mysql/grastate.dat\nsystemctl start mariadb\nmariadb -e \"SHOW STATUS LIKE 'wsrep_local_state_comment'\"   # Synced")
 
+	d.h3("Een node die vastloopt")
+	d.p("Blijft een node Joined met een wachtrij die niet daalt, staat flow control bijna altijd aan, of wachten query's op "+code("Waiting for table metadata lock")+
+		" of "+code("Waiting for certification commit")+", dan schrijft het hele cluster niet meer. ClusterForge ziet dat binnen 10 minuten (een query na 15 minuten),",
+		"breekt de query af die op de metadata lock wacht, herstart daarna MariaDB op die ene node als de andere nodes Synced zijn en een meerderheid hebben,",
+		"en geeft anders een alarm. Instellen kan per cluster bij Databases: zelf herstellen, alleen melden of uit. Met de hand, op de vastgelopen node:")
+	d.code("sh", "mariadb -e \"SHOW STATUS WHERE Variable_name IN ('wsrep_local_state_comment','wsrep_local_recv_queue','wsrep_flow_control_paused')\"\n"+
+		"mariadb -e \"SELECT ID, USER, TIME, STATE, LEFT(INFO, 80) FROM information_schema.PROCESSLIST WHERE COMMAND <> 'Sleep' ORDER BY TIME DESC\"\n"+
+		"mariadb -e \"SET SESSION wsrep_on=OFF; KILL <id>\"   # zonder wsrep_on=OFF geeft KILL ERROR 1047")
+	d.p("Breek nooit een thread van "+code("system user")+" af: dat is de applier van Galera. ClusterForge zet ook de automatische "+code("mariadb-upgrade")+
+		" bij het starten uit (drop-in "+code("/etc/systemd/system/mariadb.service.d/cf-geen-auto-upgrade.conf")+") en draait hem zelf als de node Synced is, één node tegelijk, met een timeout van 10 minuten.")
+
 	dumpRunbook(d, cp, db)
 
 	d.h3("Overschakelen")

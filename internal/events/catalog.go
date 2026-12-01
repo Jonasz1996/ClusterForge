@@ -130,6 +130,7 @@ var Known = map[string]Spec{
 	"cluster.heal_done":                {CategoryInventory, "Zelfherstel van een database gelukt"},
 	"cluster.heal_failed":              {CategoryInventory, "Zelfherstel van een database mislukt"},
 	"cluster.heal_auto_changed":        {CategoryInventory, "Zelfherstel vanzelf aan- of uitgezet"},
+	"cluster.db_selfheal_changed":      {CategoryInventory, "Vastgelopen MariaDB herstellen: stand gewijzigd"},
 	"cluster.heal_auto_paused":         {CategoryInventory, "Zelfherstel vanzelf gepauzeerd na mislukte pogingen"},
 	"node.heal_started":                {CategoryInventory, "Zelfherstel van een losse database gestart"},
 	"node.heal_done":                   {CategoryInventory, "Zelfherstel van een losse database gelukt"},
@@ -473,6 +474,15 @@ var Known = map[string]Spec{
 	"cluster.database_restarted":      {CategoryStatus, "Database op een node herstart"},
 	"cluster.database_failover":       {CategoryStatus, "Failover van de database"},
 	"cluster.database_state_transfer": {CategoryStatus, "Databasenode haalt data bij een andere"},
+	// Vastgelopen MariaDB zelf herstellen (opdracht Jonas 1/12).
+	"cluster.database_stuck":            {CategoryStatus, "MariaDB vastgelopen"},
+	"cluster.database_stuck_killed":     {CategoryStatus, "Vastgelopen MariaDB: query afgebroken"},
+	"cluster.database_stuck_restarted":  {CategoryStatus, "Vastgelopen MariaDB: herstart"},
+	"cluster.database_stuck_alarm":      {CategoryStatus, "Vastgelopen MariaDB: alarm"},
+	"cluster.database_stuck_resolved":   {CategoryStatus, "MariaDB niet meer vastgelopen"},
+	"cluster.database_auto_upgrade_off": {CategoryStatus, "Automatische mariadb-upgrade bij het starten uitgezet"},
+	"cluster.database_upgrade_ran":      {CategoryStatus, "mariadb-upgrade gedraaid"},
+	"cluster.database_upgrade_failed":   {CategoryStatus, "mariadb-upgrade mislukt"},
 
 	"incident.opened":       {CategoryIncident, "Incident geopend"},
 	"incident.escalated":    {CategoryIncident, "Incident erger geworden"},

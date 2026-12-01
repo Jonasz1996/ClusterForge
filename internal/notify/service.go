@@ -762,6 +762,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
 	// login met het break-glass-account ook (backlog 327).
 	actions = append(actions, "zabbix.problem_escalated", "auth.break_glass_login")
+	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
+	// alarm, altijd.
+	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -832,6 +835,28 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"key"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if strings.HasPrefix(e.Action, "cluster.database_stuck_") {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		m.Body = e.Summary
+		switch e.Action {
+		case "cluster.database_stuck_alarm":
+			m.Title = "MariaDB vastgelopen op " + host
+			m.Body = "MariaDB op " + host + " zit vast: " + reason + ". ClusterForge grijpt niet meer vanzelf in; kijk naar de processlist " +
+				"en de wsrep-status van die node (draaiboek van de database)."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		case "cluster.database_stuck_killed":
+			m.Title = "MariaDB op " + host + ": vastgelopen query afgebroken"
+			m.Tags = []string{"wrench"}
+		case "cluster.database_stuck_restarted":
+			m.Title = "MariaDB op " + host + " herstart omdat hij vastzat"
+			m.Tags = []string{"arrows_counterclockwise"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
 		}
 		return m, true
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -62,8 +63,12 @@ type Service struct {
 	// Timeout is hoe lang een node mag doen over zijn antwoord.
 	Timeout time.Duration
 	Now     func() time.Time
+	// Events schrijft de stappen bij een vastgelopen MariaDB (stuck.go);
+	// nil schrijft niets.
+	Events *events.Writer
 
-	kick chan struct{}
+	kick  chan struct{}
+	stuck stuckState
 }
 
 func NewService(pool *pgxpool.Pool, bus Requester, log *slog.Logger) *Service {
@@ -92,6 +97,9 @@ func (s *Service) Run(ctx context.Context) {
 	for {
 		if err := s.SyncAll(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("databases lezen mislukt", "err", err)
+		}
+		if err := s.CheckStuck(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("vastgelopen MariaDB bekijken mislukt", "err", err)
 		}
 		select {
 		case <-ctx.Done():

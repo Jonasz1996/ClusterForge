@@ -96,6 +96,8 @@ func (a *Agent) handleDB(data []byte) protocol.DBResponse {
 		timeout = protocol.DBPatroniTimeout
 	case req.Op == protocol.DBImport:
 		timeout = protocol.DBImportTimeout
+	case req.Op == protocol.DBStuck:
+		timeout = protocol.StuckTimeout
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -156,6 +158,8 @@ func (a *Agent) dbOp(ctx context.Context, req protocol.DBRequest) protocol.DBRes
 		res = a.dbHeal(ctx, req.Heal)
 	case protocol.DBImport:
 		res = a.dbImport(ctx, req.Import)
+	case protocol.DBStuck:
+		res = a.dbStuck(ctx, req.Stuck)
 	default:
 		res = protocol.DBResponse{Error: "onbekend databaseverzoek " + req.Op, Servers: []protocol.DBServer{}}
 	}

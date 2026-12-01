@@ -494,6 +494,40 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.database_node_out":
 		return fmt.Sprintf("%s doet niet mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name) + colon(str(p, "reason"))
+	case "cluster.database_stuck":
+		return fmt.Sprintf("MariaDB op %s zit vast", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_stuck_killed":
+		s := fmt.Sprintf("Vastgelopen MariaDB op %s: query %s van %s afgebroken", str(p, "hostname"), num(p["thread"]), str(p, "user"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s + colon(str(p, "query"))
+	case "cluster.database_stuck_restarted":
+		s := fmt.Sprintf("Vastgelopen MariaDB op %s herstart", str(p, "hostname"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s + colon(str(p, "reason"))
+	case "cluster.database_stuck_alarm":
+		return fmt.Sprintf("Alarm: MariaDB op %s zit vast en ClusterForge grijpt niet meer in", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_stuck_resolved":
+		s := fmt.Sprintf("MariaDB op %s zit niet meer vast", str(p, "hostname"))
+		if d := str(p, "did"); d != "" {
+			s += " (" + d + ")"
+		}
+		return s
+	case "cluster.database_auto_upgrade_off":
+		s := fmt.Sprintf("Automatische mariadb-upgrade bij het starten uitgezet op %s", str(p, "hostname"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s
+	case "cluster.database_upgrade_ran":
+		return fmt.Sprintf("mariadb-upgrade gedraaid op %s", str(p, "hostname"))
+	case "cluster.database_upgrade_failed":
+		return fmt.Sprintf("mariadb-upgrade mislukt op %s", str(p, "hostname")) + colon(str(p, "error"))
+	case "cluster.db_selfheal_changed":
+		return fmt.Sprintf("Vastgelopen MariaDB herstellen op cluster %s: %s", name, selfHealWord(str(p, "mode")))
 	case "cluster.database_node_back":
 		return fmt.Sprintf("%s doet weer mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name)
 	case "cluster.database_restarted":
@@ -1831,4 +1865,17 @@ func tokenDays(p map[string]any) string {
 		return fmt.Sprintf(", geldig %d dagen", int(d))
 	}
 	return ""
+}
+
+// selfHealWord zegt de stand van "vastgelopen MariaDB herstellen" in woorden.
+func selfHealWord(mode string) string {
+	switch mode {
+	case "auto":
+		return "zelf herstellen"
+	case "notify":
+		return "alleen melden"
+	case "off":
+		return "uit"
+	}
+	return mode
 }

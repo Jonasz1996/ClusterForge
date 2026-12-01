@@ -5375,6 +5375,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/clusters/{clusterId}/db-selfheal": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    /** Hoe ClusterForge een vastgelopen MariaDB in dit cluster behandelt */
+    get: operations["getDbSelfHeal"];
+    /**
+     * Vastgelopen MariaDB herstellen instellen op een cluster (admin)
+     * @description Opdracht Jonas 1/12. auto (standaard): een query die op een metadata lock blijft wachten afbreken, daarna MariaDB
+     *     op die node herstarten als de rest van het Galera-cluster zonder hem een meerderheid heeft, daarna alarm. notify:
+     *     alleen het alarm. off: niets. auto zet ook de automatische mariadb-upgrade bij het starten uit en draait
+     *     mariadb-upgrade zelf als de node Synced is.
+     */
+    put: operations["setDbSelfHeal"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/clusters/{clusterId}/heal-auto": {
     parameters: {
       query?: never;
@@ -12874,6 +12900,13 @@ export interface components {
       /** @description Zelfherstel vanzelf van het cluster, ook voor een losse server in een cluster; null bij een node zonder cluster. */
       auto: components["schemas"]["HealAuto"] | null;
     };
+    DbSelfHeal: {
+      /**
+       * @description auto: zelf herstellen; notify: alleen melden; off: uit
+       * @enum {string}
+       */
+      mode: "auto" | "notify" | "off";
+    };
     HealAutoSetting: {
       enabled: boolean;
       /**
@@ -16005,7 +16038,8 @@ export interface components {
         | "app"
         | "cron"
         | "cron_job"
-        | "unit";
+        | "unit"
+        | "db_stuck";
       /** Format: uuid */
       id: string;
       name: string;
@@ -30007,6 +30041,60 @@ export interface operations {
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
       409: components["responses"]["Error"];
+    };
+  };
+  getDbSelfHeal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DbSelfHeal"];
+        };
+      };
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  setDbSelfHeal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        clusterId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DbSelfHeal"];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DbSelfHeal"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   setHealAuto: {

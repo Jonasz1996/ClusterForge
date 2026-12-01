@@ -163,7 +163,7 @@ Authentik begeleiden, accounts verder beheren en Toepassen meten in tijd.
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per account, 00223 break-glass, 00222 Authentik koppelen in de instellingen, 00221 snapshot vóór Toepassen per cluster, 00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
+hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen MariaDB, 00224 notitie per account, 00223 break-glass, 00222 Authentik koppelen in de instellingen, 00221 snapshot vóór Toepassen per cluster, 00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
 
 ## Open
 
