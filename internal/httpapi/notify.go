@@ -245,11 +245,12 @@ func (s *Server) MuteNotify(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Event string `json:"event"`
 		Mute  bool   `json:"mute"`
+		Hours int    `json:"hours"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	if err := s.notify.SetMuted(r.Context(), events.User(p.User.ID), in.Event, in.Mute); err != nil {
+	if err := s.notify.SetMuted(r.Context(), events.User(p.User.ID), in.Event, in.Mute, in.Hours); err != nil {
 		s.notifyError(w, r, err)
 		return
 	}

@@ -19228,6 +19228,11 @@ export interface components {
       muted: boolean;
       /** @description Mag gedempt worden (dienst plat en overzichten niet) */
       mutable: boolean;
+      /**
+       * Format: date-time
+       * @description Tot wanneer gedempt; ontbreekt bij voor altijd
+       */
+      until?: string;
       /** @description De titel van de laatste */
       example: string;
       /** Format: date-time */
@@ -31282,6 +31287,11 @@ export interface operations {
           /** @description De soort */
           event: string;
           mute: boolean;
+          /**
+           * @description Hoe lang gedempt: 0 is voor altijd, 24 of 168 uur (backlog 199)
+           * @enum {integer}
+           */
+          hours?: 0 | 24 | 168;
         };
       };
     };

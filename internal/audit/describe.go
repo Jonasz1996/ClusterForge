@@ -715,6 +715,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	case "zabbix.maintenance_ended":
 		return "Onderhoud in Zabbix weggehaald voor " + name
 	case "notify.muted":
+		switch h, _ := p["hours"].(float64); h {
+		case 24:
+			return "Melding \"" + str(p, "label") + "\" voor 24 uur gedempt, behalve als ze kritiek is"
+		case 168:
+			return "Melding \"" + str(p, "label") + "\" voor 7 dagen gedempt, behalve als ze kritiek is"
+		}
 		return "Melding \"" + str(p, "label") + "\" gedempt: ze komt niet meer, behalve als ze kritiek is"
 	case "notify.unmuted":
 		return "Melding \"" + str(p, "label") + "\" weer aangezet"

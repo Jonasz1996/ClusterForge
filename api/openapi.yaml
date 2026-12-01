@@ -7158,6 +7158,7 @@ paths:
               properties:
                 event: { type: string, description: De soort, zoals job.failed of vip.flapping }
                 mute: { type: boolean }
+                hours: { type: integer, enum: [0, 24, 168], description: "Hoe lang gedempt: 0 is voor altijd, 24 of 168 uur (backlog 199)" }
       responses:
         "204": { description: Bewaard }
         "400": { $ref: "#/components/responses/Error" }
@@ -20048,6 +20049,7 @@ components:
         level: { type: string }
         muted: { type: boolean }
         mutable: { type: boolean, description: "Mag gedempt worden (dienst plat en overzichten niet)" }
+        until: { type: string, format: date-time, description: "Tot wanneer gedempt; ontbreekt bij voor altijd" }
         example: { type: string, description: De titel van de laatste }
         last: { type: string, format: date-time }
     AuditArchive:

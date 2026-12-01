@@ -97,7 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 199 | Dempen voor een tijd (24 uur, 7 dagen) naast voor altijd | meldingen | M | Een storing die je kent, wil je even stil; niet voorgoed vergeten. |
 | 200 | Wat moet ik doen: één soort melding meer dan 50 keer per dag | meldingen | M | Ruis valt op, met een knop naar Instellingen → Meldingen. |
 | 201 | Stille uren per kanaal | meldingen | M | Telefoon 's nachts stil, Discord altijd. |
 | 202 | Data-export: set `notify_log` (meldingen per dag per uitkomst) | data | L | Ruis ook in Power BI. |
@@ -310,3 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 196 | API-gids ronde 16 | #471 |
 | 197 | Prometheus: meldingen per uitkomst | #472 |
 | 198 | Overzichten noemen de meldingsruis | #473 |
+| 199 | Dempen voor 24 uur of 7 dagen | PR_NR |

@@ -78,7 +78,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 		switch {
 		case quiet:
 			s.logOutcome(ctx, m, OutcomeQuiet, 0)
-		case slices.Contains(st.Rules.Muted, m.Event):
+		case st.Rules.MutedAt(m.Event, s.Now()):
 			s.logOutcome(ctx, m, OutcomeMuted, 0)
 		case !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
@@ -234,6 +234,9 @@ type NoiseSource struct {
 	Level    string `json:"level"`
 	Muted    bool   `json:"muted"`
 	Mutable  bool   `json:"mutable"`
+	// Until (backlog 199): tot wanneer een soort gedempt is; nil is voor
+	// altijd.
+	Until *time.Time `json:"until,omitempty"`
 	// Example is de titel van de laatste.
 	Example string    `json:"example"`
 	Last    time.Time `json:"last"`
@@ -254,6 +257,7 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 	if err != nil {
 		return Noise{}, err
 	}
+	now := s.Now()
 	out := Noise{Days: days, Outcomes: map[string]int{}, Sources: []NoiseSource{}, Muted: []NoiseSource{}}
 	for _, o := range []string{OutcomeSent, OutcomeBundled, OutcomeRepeat, OutcomeMuted, OutcomeLimited, OutcomeQuiet} {
 		out.Outcomes[o] = 0
@@ -276,7 +280,7 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 		out.Outcomes[outcome] += n
 		src := by[ev]
 		if src == nil {
-			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Level: level, Muted: slices.Contains(st.Rules.Muted, ev), Mutable: Mutable(ev)}
+			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Level: level, Muted: st.Rules.MutedAt(ev, now), Mutable: Mutable(ev)}
 			by[ev] = src
 		}
 		src.Total += n
@@ -311,9 +315,15 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 		return out.Sources[i].Event < out.Sources[j].Event
 	})
 	for _, ev := range st.Rules.Muted {
+		if !st.Rules.MutedAt(ev, now) {
+			continue
+		}
 		src, ok := by[ev]
 		if !ok {
 			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Muted: true, Mutable: true}
+		}
+		if until, ok := st.Rules.MutedUntil[ev]; ok {
+			src.Until = &until
 		}
 		out.Muted = append(out.Muted, *src)
 	}
@@ -330,7 +340,7 @@ func Mutable(event string) bool {
 	return event != "service.down" && event != "zabbix.problem_escalated"
 }
 
-func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string, mute bool) error {
+func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string, mute bool, hours int) error {
 	event = strings.TrimSpace(event)
 	if event == "" || len(event) > 100 || standalone[event] && event != "certificates" {
 		return &FieldError{"deze soort melding kun je niet dempen"}
@@ -338,23 +348,43 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 	if !Mutable(event) {
 		return &FieldError{"een dienst die plat ligt en een doorgegeven Zabbix-probleem komen altijd"}
 	}
+	if !slices.Contains(MuteHours, hours) {
+		return &FieldError{"dempen: kies voor altijd, 24 uur of 7 dagen"}
+	}
 	st, err := s.Settings(ctx)
 	if err != nil {
 		return err
 	}
 	r := st.Rules
 	has := slices.Contains(r.Muted, event)
-	switch {
-	case mute && !has:
+	until := map[string]time.Time{}
+	for k, v := range r.MutedUntil {
+		// Een verlopen tijdelijke demping ruimen we hier mee op.
+		if s.Now().Before(v) && slices.Contains(r.Muted, k) {
+			until[k] = v
+		}
+	}
+	r.Muted = slices.DeleteFunc(slices.Clone(r.Muted), func(e string) bool {
+		_, timed := r.MutedUntil[e]
+		_, still := until[e]
+		return timed && !still
+	})
+	has = has && r.MutedAt(event, s.Now())
+	if !mute && !has {
+		return nil
+	}
+	r.Muted = slices.DeleteFunc(r.Muted, func(e string) bool { return e == event })
+	delete(until, event)
+	if mute {
 		if len(r.Muted) >= 50 {
 			return &FieldError{"hoogstens 50 gedempte soorten"}
 		}
-		r.Muted = append(slices.Clone(r.Muted), event)
-	case !mute && has:
-		r.Muted = slices.DeleteFunc(slices.Clone(r.Muted), func(e string) bool { return e == event })
-	default:
-		return nil
+		r.Muted = append(r.Muted, event)
+		if hours > 0 {
+			until[event] = s.Now().Add(time.Duration(hours) * time.Hour).UTC().Truncate(time.Second)
+		}
 	}
+	r.MutedUntil = until
 	if r.Muted == nil {
 		r.Muted = []string{}
 	}
@@ -362,12 +392,19 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 		return err
 	}
 	action := "notify.unmuted"
+	payload := map[string]any{"event": event, "label": EventLabel(event)}
 	if mute {
 		action = "notify.muted"
+		if hours > 0 {
+			payload["hours"] = hours
+		}
 	}
 	return s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "notify", Action: action,
-		Payload: map[string]any{"event": event, "label": EventLabel(event)}})
+		Payload: payload})
 }
+
+// MuteHours zijn de keuzes bij dempen (backlog 199); 0 is voor altijd.
+var MuteHours = []int{0, 24, 168}
 
 func (s *Service) saveRules(ctx context.Context, r Rules) error {
 	b, err := json.Marshal(r)
