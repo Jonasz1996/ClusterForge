@@ -210,16 +210,33 @@ func TestPromUpdateSnapshots(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := &promWriter{}
+	// Backlog 281: een mislukte snapshot vóór Toepassen; een oude telt niet,
+	// een cluster met de snapshot uit staat er niet in.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('snap', 'Snap', 'generic', 'lab'), ('uit', 'Uit', 'generic', 'lab')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE clusters SET apply_snapshot = false WHERE slug = 'uit'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, cluster_id, action, payload)
+		SELECT x.ts, 'system', 'node', 'n', c.id, 'cluster.apply_snapshot_failed', '{}' FROM clusters c,
+		(VALUES (now()), (now() - interval '2 days')) x(ts) WHERE c.slug IN ('snap', 'uit')`); err != nil {
+		t.Fatal(err)
+	}
 	e.api.promUpdateSnapshots(ctx, m)
 	out := m.b.String()
 	for _, want := range []string{
 		"clusterforge_update_snapshots_total 2",
 		`clusterforge_update_snapshots{cluster="",host="i9",node="web01"} 2`,
 		fmt.Sprintf(`clusterforge_update_snapshot_oldest_timestamp_seconds{cluster="",host="i9",node="web01"} %g`, float64(old.Unix())),
+		`clusterforge_apply_snapshot_failed_24h{cluster="Snap",environment="lab"} 1`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, `cluster="Uit"`) {
+		t.Errorf("cluster met de snapshot uit:\n%s", out)
 	}
 }
 

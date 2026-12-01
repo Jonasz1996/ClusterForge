@@ -1147,6 +1147,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_apply_snapshot_failed_24h{"{cluster,environment}"}
+              </code>
+              : snapshots vóór Toepassen die de voorbije 24 uur mislukten, per cluster met de snapshot aan (Toepassen gaat dan door zonder)
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

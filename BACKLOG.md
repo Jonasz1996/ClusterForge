@@ -126,7 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 281 | Prometheus: snapshots die vóór Toepassen mislukten (teller per cluster) | metrics | M | Een stille fout zichtbaar maken. |
 | 282 | Grafana-dashboard: paneel Wat moet ik doen per dag (attention_daily) | docs | L | Is het rustiger? |
 | 283 | Grafana-dashboard: paneel VIP-wissels (vips) | docs | L | Flappende VIP's. |
 | 284 | Docs: recepten bijwerken en terugdraaien (versie, back-up, snapshot, terugzetten) | docs | M | Eén pagina voor Jonas' nieuwe werkwijze. |
@@ -419,3 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 288 | SSO: Authentik alleen expliciet koppelen | #557 |
 | 279 | Update-snapshots: per cluster + taak opruimen | #558 |
 | 280 | Data: tabel update_snapshots | #559 |
+| 281 | Prometheus: mislukte snapshots vóór Toepassen | #560 |
