@@ -309,4 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 194 | Voorbeeldalarmen als bestand | #465 |
 | 195 | Handleiding Prometheus | #466 |
 | 196 | API-gids ronde 16 | #471 |
-| 197 | Prometheus: meldingen per uitkomst | PR_NR |
+| 197 | Prometheus: meldingen per uitkomst | #472 |
