@@ -106,6 +106,12 @@ export const promAlerts: PromAlert[] = [
     summary: "Veel mislukte logins het voorbije etmaal.",
   },
   {
+    alert: "ClusterForgeBeheerderZonder2FA",
+    expr: 'clusterforge_accounts{kind="admin_without_2fa"} > 0',
+    severity: "warning",
+    summary: "Een actief beheerdersaccount heeft geen tweestapsverificatie.",
+  },
+  {
     alert: "ClusterForgeLoginGolf",
     expr: "clusterforge_login_blocked_24h > 5",
     severity: "warning",

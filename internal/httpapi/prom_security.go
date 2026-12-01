@@ -19,3 +19,20 @@ func (s *Server) promLogins(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_logins_24h", "gauge", "Logins de voorbije 24 uur per uitkomst (new_ip: vanaf een nog onbekend adres, de eerste login niet meegeteld).")
 	m.counts("logins_24h", "outcome", map[string]int{"success": ok, "failed": failed, "new_ip": newIP})
 }
+
+// promAccounts schrijft hoeveel actieve accounts er zijn, hoeveel zonder
+// 2FA (ook alleen de beheerders) en hoeveel aan Authentik gekoppeld
+// (backlog 296). Elke soort staat erin, ook met 0.
+func (s *Server) promAccounts(ctx context.Context, m *promWriter) {
+	var total, no2fa, adminNo2fa, linked int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int,
+			count(*) FILTER (WHERE totp_enabled_at IS NULL)::int,
+			count(*) FILTER (WHERE totp_enabled_at IS NULL AND role = 'admin')::int,
+			count(*) FILTER (WHERE oidc_subject IS NOT NULL)::int
+		FROM users WHERE disabled_at IS NULL`).Scan(&total, &no2fa, &adminNo2fa, &linked); err != nil {
+		s.log.WarnContext(ctx, "metrics: accounts", "err", err)
+		return
+	}
+	m.help("clusterforge_accounts", "gauge", "Actieve accounts: total, without_2fa, admin_without_2fa en authentik_linked.")
+	m.counts("accounts", "kind", map[string]int{"total": total, "without_2fa": no2fa, "admin_without_2fa": adminNo2fa, "authentik_linked": linked})
+}
