@@ -40,6 +40,7 @@ import {
   thClass,
 } from "@/components/inventory/bits";
 import { AskButton } from "@/components/assistant/AskButton";
+import { ClusterMutedBanner } from "@/components/notify/ClusterMuted";
 import { Alert, Button, Card, Input, PageHeader, Select } from "@/components/ui";
 import {
   grafanaLink,
@@ -132,6 +133,7 @@ function ClusterDetailInner() {
             }
           />
           <SectionNav views />
+          <ClusterMutedBanner clusterId={id} />
 
           {deleting && (
             <ConfirmDelete
