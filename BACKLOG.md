@@ -74,7 +74,6 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 172 | API-gids ronde 14 | docs | L | De nieuwe metrieken en alarmen erbij. |
 
 ## Klaar
 
@@ -250,4 +249,5 @@ en verhuizen de volgende groepen routes naar de OpenAPI.
 | 168 | OpenAPI zabbix-problem en auto-changes | #435 |
 | 169 | OpenAPI deploy/failed en deploy/network | #436 |
 | 170 | OpenAPI mailrelay en params/reveal | #437 |
-| 171 | OpenAPI nodes/{id}/pentest | PR_NR |
+| 171 | OpenAPI nodes/{id}/pentest | #438 |
+| 172 | API-gids ronde 14 | PR_NR |

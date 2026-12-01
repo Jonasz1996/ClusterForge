@@ -715,6 +715,46 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_database_health{"{database,engine,health}"}
+              </code>
+              : 1 voor de toestand van elke database zoals Databases ze toont
+              (ok, warning, down, unknown); daarnaast
+              clusterforge_database_server_ok en
+              clusterforge_database_server_connections per server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_vip_owner_changes_24h{"{address,cluster}"}
+              </code>
+              : keren dat een VIP de voorbije 24 uur van eigenaar wisselde; een
+              VIP zonder wissel staat er niet in.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_syslog_forward_ok
+              </code>
+              : 1 als het doorsturen naar syslog lukt; alleen als het aanstaat
+              (clusterforge_syslog_forward_enabled), met _behind, _sent_total en
+              _failing_since_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_login_blocks{"{by}"}
+              </code>
+              : lopende blokkades van inloggen per gebruikersnaam (user) of IP
+              (ip); clusterforge_login_blocked_24h telt de nieuwe van de
+              voorbije 24 uur.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_verify_ok{"{cluster,result}"}
+              </code>
+              : 1 als de laatste herstelrepetitie van het cluster slaagde;
+              clusterforge_backup_verify_last_timestamp_seconds zegt wanneer ze
+              afliep.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -801,6 +841,17 @@ export default function ApiGuidePage() {
   expr: clusterforge_haproxy_backend_down == 1
 - alert: ClusterForgeAgentStil
   expr: time() - clusterforge_agent_last_seen_timestamp_seconds > 900
+- alert: ClusterForgeDatabasePlat
+  expr: clusterforge_database_health{health="down"} == 1
+- alert: ClusterForgeVIPWisselt
+  expr: clusterforge_vip_owner_changes_24h > 2
+- alert: ClusterForgeSyslog
+  expr: clusterforge_syslog_forward_ok == 0
+  for: 15m
+- alert: ClusterForgeLoginGolf
+  expr: clusterforge_login_blocked_24h > 5
+- alert: ClusterForgeHerstelrepetitieOud
+  expr: time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
 - alert: ClusterForgeWeg
