@@ -8,6 +8,10 @@ Wat waar staat. De [README](../README.md) bovenaan de repo legt uit wat ClusterF
 - [Agents werken zichzelf bij](design/agent-zelfupdate.md).
 - [Recepten bijwerken en terugdraaien](recepten-bijwerken.md): versie, back-up per recept, snapshot vooraf en terugzetten.
 
+## Aanmelden
+
+- [Aanmelden: lokaal, 2FA en Authentik](aanmelden.md): de lokale login blijft altijd, Authentik koppelen en ontkoppelen, accounts beheren.
+
 ## Meldingen
 
 - [Meldingen](meldingen.md): kanalen, wat een melding geeft, bundelen, stille uren, ruis en dempen.
