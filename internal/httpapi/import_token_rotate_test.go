@@ -139,4 +139,46 @@ func TestImportTokenRateLimit(t *testing.T) {
 	if len(list.Items) != 2 || total != 1 {
 		t.Fatalf("geremd in de lijst: %+v", list.Items)
 	}
+
+	// Backlog 97: met de ruime rem een eigen, grotere emmer.
+	e.api.importLimiterHigh = newIPLimiter(time.Hour, 4)
+	var made struct {
+		Secret string `json:"secret"`
+		Token  struct {
+			ID   string `json:"id"`
+			Rate string `json:"rate"`
+		} `json:"token"`
+	}
+	if s := c.do("POST", "/api/v1/security/import-tokens", map[string]any{"name": "snel", "rate": "turbo"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("onbekende rem: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/security/import-tokens", map[string]any{"name": "snel"}, &made); s != http.StatusCreated || made.Token.Rate != "normal" {
+		t.Fatalf("maken: %d %+v", s, made)
+	}
+	var upd struct {
+		Token struct {
+			Rate string `json:"rate"`
+		} `json:"token"`
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"rate": "high"}, &upd); s != http.StatusOK || upd.Token.Rate != "high" {
+		t.Fatalf("rem wijzigen: %d %+v", s, upd)
+	}
+	for i := range 4 {
+		if r := runs(made.Secret); r.StatusCode != http.StatusOK {
+			t.Fatalf("ruim %d: %d", i, r.StatusCode)
+		}
+	}
+	if r := runs(made.Secret); r.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("ruim vijfde: %d", r.StatusCode)
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/"+made.Token.ID, map[string]any{"rate": ""}, nil); s != http.StatusBadRequest {
+		t.Fatalf("lege rem: %d", s)
+	}
+	if s := c.do("PATCH", "/api/v1/security/import-tokens/00000000-0000-0000-0000-000000000000", map[string]any{"rate": "high"}, nil); s != http.StatusNotFound {
+		t.Fatalf("onbekend: %d", s)
+	}
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'security.import_token_updated'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("logboek: %d %v", n, err)
+	}
 }

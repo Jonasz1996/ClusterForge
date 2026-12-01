@@ -584,16 +584,38 @@ func (s *Server) CreateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 		Name string `json:"name"`
 		// Days: geldigheid in dagen, 0 of weg = verloopt niet (backlog 16).
 		Days int `json:"days"`
+		// Rate: normal (weg) of high (backlog 97).
+		Rate string `json:"rate"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name, in.Days)
+	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name, in.Days, in.Rate)
 	if err != nil {
 		s.securityError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
+}
+
+// UpdateSecurityImportToken zet de rem van een importsleutel (backlog 97).
+func (s *Server) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	var in struct {
+		Rate string `json:"rate"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	t, err := s.security.SetImportTokenRate(r.Context(), events.User(p.User.ID), id, in.Rate)
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": t})
 }
 
 // rotateImportToken (backlog 16): een nieuw geheim voor een bestaande
@@ -661,7 +683,11 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 	}
 	// Backlog 69: een pentestsysteem dat in een lus blijft vragen, remt
 	// alleen zichzelf; andere sleutels en de GUI merken er niets van.
-	if s.importLimiter != nil && !s.importLimiter.allow(t.ID.String()) {
+	limiter := s.importLimiter
+	if t.Rate == "high" && s.importLimiterHigh != nil {
+		limiter = s.importLimiterHigh
+	}
+	if limiter != nil && !limiter.allow(t.ID.String()) {
 		if s.tokenLimited != nil && s.tokenLimited.add(t.ID, time.Now()) {
 			// Backlog 74: hoogstens één keer per uur per sleutel in het logboek.
 			_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "import_token", SubjectID: t.ID.String(),

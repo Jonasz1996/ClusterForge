@@ -639,6 +639,8 @@ export type ImportToken = {
   expired: boolean;
   // Backlog 79: aanvragen met 429 de voorbije 24 uur.
   limited_24h?: number;
+  // Backlog 97: de rem.
+  rate?: "normal" | "high";
 };
 
 export function useImportTokens() {
@@ -651,8 +653,8 @@ export function useImportTokens() {
 export function useCreateImportToken() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async ({ name, days }: { name: string; days: number }) =>
-      unwrap(await api.POST("/security/import-tokens", { body: { name, days } })) as unknown as { token: ImportToken; secret: string; path: string },
+    mutationFn: async ({ name, days, rate }: { name: string; days: number; rate?: "normal" | "high" }) =>
+      unwrap(await api.POST("/security/import-tokens", { body: { name, days, rate } })) as unknown as { token: ImportToken; secret: string; path: string },
     onSuccess: done,
   });
 }
@@ -664,6 +666,16 @@ export function useRotateImportToken() {
   return useMutation({
     mutationFn: async ({ id, days }: { id: string; days: number }) =>
       call<{ token: ImportToken; secret: string; path: string }>("POST", `/security/import-tokens/${id}/rotate`, { days }),
+    onSuccess: done,
+  });
+}
+
+// useImportTokenRate zet de rem van een sleutel (backlog 97); het geheim blijft.
+export function useImportTokenRate() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, rate }: { id: string; rate: "normal" | "high" }) =>
+      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate } })),
     onSuccess: done,
   });
 }

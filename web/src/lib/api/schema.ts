@@ -7112,7 +7112,8 @@ export interface paths {
         delete: operations["revokeSecurityImportToken"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97) */
+        patch: operations["updateSecurityImportToken"];
         trace?: never;
     };
     "/security/scans/{scanId}": {
@@ -29394,6 +29395,39 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateSecurityImportToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    rate: "normal" | "high";
+                };
+            };
+        };
+        responses: {
+            /** @description De sleutel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

@@ -5097,6 +5097,24 @@ func (e ListSecurityFindingsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for UpdateSecurityImportTokenJSONBodyRate.
+const (
+	UpdateSecurityImportTokenJSONBodyRateHigh   UpdateSecurityImportTokenJSONBodyRate = "high"
+	UpdateSecurityImportTokenJSONBodyRateNormal UpdateSecurityImportTokenJSONBodyRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSecurityImportTokenJSONBodyRate enum.
+func (e UpdateSecurityImportTokenJSONBodyRate) Valid() bool {
+	switch e {
+	case UpdateSecurityImportTokenJSONBodyRateHigh:
+		return true
+	case UpdateSecurityImportTokenJSONBodyRateNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSocParamsWindow.
 const (
 	SocWindowParam24h GetSocParamsWindow = "24h"
@@ -17212,6 +17230,14 @@ type ListSecurityFindingsParams struct {
 // ListSecurityFindingsParamsStatus defines parameters for ListSecurityFindings.
 type ListSecurityFindingsParamsStatus string
 
+// UpdateSecurityImportTokenJSONBody defines parameters for UpdateSecurityImportToken.
+type UpdateSecurityImportTokenJSONBody struct {
+	Rate UpdateSecurityImportTokenJSONBodyRate `json:"rate"`
+}
+
+// UpdateSecurityImportTokenJSONBodyRate defines parameters for UpdateSecurityImportToken.
+type UpdateSecurityImportTokenJSONBodyRate string
+
 // TestOidcSettingsJSONBody defines parameters for TestOidcSettings.
 type TestOidcSettingsJSONBody struct {
 	Issuer string `json:"issuer"`
@@ -17799,6 +17825,9 @@ type ApplySecurityFixesJSONRequestBody = SecurityFixInput
 
 // CreateSecurityImportTokenJSONRequestBody defines body for CreateSecurityImportToken for application/json ContentType.
 type CreateSecurityImportTokenJSONRequestBody = SecurityObject
+
+// UpdateSecurityImportTokenJSONRequestBody defines body for UpdateSecurityImportToken for application/json ContentType.
+type UpdateSecurityImportTokenJSONRequestBody UpdateSecurityImportTokenJSONBody
 
 // SetOidcSettingsJSONRequestBody defines body for SetOidcSettings for application/json ContentType.
 type SetOidcSettingsJSONRequestBody = OidcSettingsInput
@@ -19203,6 +19232,9 @@ type ServerInterface interface {
 	// RevokeSecurityImportToken Importsleutel intrekken (admin)
 	// (DELETE /security/import-tokens/{tokenId})
 	RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// UpdateSecurityImportToken Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97)
+	// (PATCH /security/import-tokens/{tokenId})
+	UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// GetOidcSettings Instellingen van inloggen via Authentik (admin)
 	// (GET /security/oidc)
 	GetOidcSettings(w http.ResponseWriter, r *http.Request)
@@ -22050,6 +22082,12 @@ func (_ Unimplemented) CreateSecurityImportToken(w http.ResponseWriter, r *http.
 // RevokeSecurityImportToken Importsleutel intrekken (admin)
 // (DELETE /security/import-tokens/{tokenId})
 func (_ Unimplemented) RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSecurityImportToken Rem van een importsleutel: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde); het geheim blijft (admin, backlog 97)
+// (PATCH /security/import-tokens/{tokenId})
+func (_ Unimplemented) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34594,6 +34632,32 @@ func (siw *ServerInterfaceWrapper) RevokeSecurityImportToken(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateSecurityImportToken operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSecurityImportToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOidcSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -37577,6 +37641,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/security/import-tokens/{tokenId}", wrapper.RevokeSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/security/import-tokens/{tokenId}", wrapper.UpdateSecurityImportToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/security/scans/{scanId}", wrapper.DeleteSecurityScan)
