@@ -547,4 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 359 | Wat moet ik doen: mariadb-upgrade mislukt | #637 |
 | 360 | Data db_stuck | #638 |
 | 361 | Weekrapport: vastgelopen MariaDB per cluster | #639 |
-| 362 | Grafana: vastgelopen MariaDB | PR_NR |
+| 362 | Grafana: vastgelopen MariaDB | #640 |
