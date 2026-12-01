@@ -134,3 +134,29 @@ func TestPromDrift(t *testing.T) {
 	}
 	checkPromText(t, out)
 }
+
+// Backlog 183: de laatste failovertest per cluster in Prometheus.
+func TestPromFailoverTests(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('db', 'DB', 'generic', 'prod') RETURNING id`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, restored, created_at, finished_at) VALUES
+		('failover.test', $1, '{}', 'fail', false, now() - interval '3 days', now() - interval '3 days'),
+		('failover.test', $1, '{}', 'pass', true, now() - interval '1 day', now() - interval '1 day'),
+		('backup.verify', $1, '{}', 'fail', NULL, now(), now())`, cid); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promFailoverTests(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_failover_test_ok{cluster="DB",result="pass"} 1`, `clusterforge_failover_test_unrestored{cluster="DB"} 1`,
+		`clusterforge_failover_test_last_timestamp_seconds{cluster="DB"} `} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	checkPromText(t, out)
+}

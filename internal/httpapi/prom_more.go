@@ -6,6 +6,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
+	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
@@ -258,5 +259,49 @@ func (s *Server) promDrift(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_drift_checked_timestamp_seconds", "gauge", "Laatste driftcontrole van de node.")
 	for _, r := range all {
 		m.line("clusterforge_drift_checked_timestamp_seconds", r.labels, float64(r.checked.Unix()))
+	}
+}
+
+// promFailoverTests schrijft per cluster de laatste afgeronde failovertest
+// (backlog 183), en hoeveel tests het cluster niet terugzetten zoals het
+// was (restored = false). Een cluster zonder test staat er niet in.
+func (s *Server) promFailoverTests(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT c.name, l.result, l.finished_at,
+			(SELECT count(*)::int FROM test_runs u WHERE u.cluster_id = c.id AND u.kind = $1 AND u.restored = false)
+		FROM (SELECT DISTINCT ON (r.cluster_id) r.cluster_id, r.result, r.finished_at FROM test_runs r
+			WHERE r.kind = $1 AND r.finished_at IS NOT NULL AND r.result IN ('pass', 'warning', 'fail', 'error')
+			ORDER BY r.cluster_id, r.finished_at DESC) l
+		JOIN clusters c ON c.id = l.cluster_id ORDER BY c.name`, failover.KindTest)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: failovertests", "err", err)
+		return
+	}
+	type last struct {
+		cluster, result string
+		at              time.Time
+		unrestored      int
+	}
+	var all []last
+	for rows.Next() {
+		var l last
+		if rows.Scan(&l.cluster, &l.result, &l.at, &l.unrestored) == nil {
+			all = append(all, l)
+		}
+	}
+	rows.Close()
+	if rows.Err() != nil || len(all) == 0 {
+		return
+	}
+	m.help("clusterforge_failover_test_ok", "gauge", "1 als de laatste failovertest van het cluster slaagde (ook met waarschuwing).")
+	for _, l := range all {
+		m.line("clusterforge_failover_test_ok", map[string]string{"cluster": l.cluster, "result": l.result}, boolGauge(l.result == "pass" || l.result == "warning"))
+	}
+	m.help("clusterforge_failover_test_last_timestamp_seconds", "gauge", "Einde van de laatste failovertest van het cluster.")
+	for _, l := range all {
+		m.line("clusterforge_failover_test_last_timestamp_seconds", map[string]string{"cluster": l.cluster}, float64(l.at.Unix()))
+	}
+	m.help("clusterforge_failover_test_unrestored", "gauge", "Failovertests die het cluster niet terugzetten zoals het was.")
+	for _, l := range all {
+		m.line("clusterforge_failover_test_unrestored", map[string]string{"cluster": l.cluster}, float64(l.unrestored))
 	}
 }
