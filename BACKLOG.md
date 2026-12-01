@@ -360,4 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 231 | API-gids: alarmen per groep | #503 |
 | 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | #505 |
 | 233 | Data: tabel notify_channels | #506 |
-| 234 | Data: tabel backups_daily | PR_NR |
+| 234 | Data: tabel backups_daily | #507 |
