@@ -34,8 +34,13 @@ func snapshotName(t time.Time) string { return "cfupd" + t.UTC().Format("2006010
 // Toepassen toch door: anders zou zo'n cluster nooit meer een wijziging
 // krijgen. Recepten met een eigen back-up vóór een nieuwe versie (cssthema)
 // hebben die dan nog.
-func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, n *PlanNode) error {
+func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uuid.UUID, n *PlanNode) error {
 	if s.Snaps == nil || n.NodeID == uuid.Nil {
+		return nil
+	}
+	// Per cluster uit te zetten (backlog 278); zonder antwoord: wel.
+	on := true
+	if err := s.pool.QueryRow(ctx, `SELECT apply_snapshot FROM clusters WHERE id = $1`, clusterID).Scan(&on); err == nil && !on {
 		return nil
 	}
 	return j.Step(ctx, "Snapshot van "+n.Hostname+" vooraf", func(ctx context.Context, st *jobs.Step) error {
