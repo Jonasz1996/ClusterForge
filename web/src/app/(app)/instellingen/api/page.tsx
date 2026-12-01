@@ -111,6 +111,10 @@ const dataSetGuide: [string, string][] = [
     "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden).",
   ],
   [
+    "logins_daily",
+    "logins per dag en gebruiker: gelukt of mislukt, met de manier of de reden.",
+  ],
+  [
     "notify_titles",
     "meldingen per dag en titel: welke VM of taak het meeste lawaai maakt.",
   ],

@@ -88,6 +88,19 @@ var dataSets = []dataSet{
 			FROM events WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2 ORDER BY 1, 2`,
 	},
 	{
+		// Backlog 225: logins over maanden. Geen adressen en niets van wat
+		// er getypt werd; een mislukte poging zonder bekende gebruiker heeft
+		// een lege user.
+		Name: "logins_daily", Description: "Logins per dag, gebruiker en uitkomst (ok of failed), met de manier (wachtwoord, Authentik) of de reden van mislukken.", Timed: true,
+		Columns: []string{"day", "user", "outcome", "method", "reason", "count"},
+		sql: `SELECT (date_trunc('day', e.ts AT TIME ZONE $3))::date::text, coalesce(u.username, ''),
+				CASE e.action WHEN 'auth.login' THEN 'ok' ELSE 'failed' END,
+				coalesce(e.payload->>'method', ''), coalesce(e.payload->>'reason', ''), count(*)::bigint
+			FROM events e LEFT JOIN users u ON u.id::text = e.subject_id
+			WHERE e.action IN ('auth.login', 'auth.login_failed') AND e.ts >= $1 AND e.ts < $2
+			GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3, 4, 5`,
+	},
+	{
 		// Backlog 202: de ruis van de meldingen (Jonas 1/12, punt 3).
 		Name: "notify_daily", Description: "Meldingen per dag, soort en uitkomst: los gestuurd, gebundeld of tegengehouden (herhaling, gedempt, grens, stille uren).", Timed: true,
 		Columns: []string{"day", "event", "level", "outcome", "count"},

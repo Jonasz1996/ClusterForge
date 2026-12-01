@@ -18,6 +18,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `incidents` | incident dat in de periode begon, met duur en wat geraakt was | periode |
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
+| `logins_daily` | dag, gebruiker en uitkomst van de logins (`ok`, `failed`), met manier of reden; geen adressen | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
 | `notify_titles` | dag, soort en titel van de meldingen, met aantal, los, gebundeld en tegengehouden | periode |
 | `attention` | regel van Wat moet ik doen nu, met kleur (`tone`), aantal en sinds wanneer hij er staat | nu |
