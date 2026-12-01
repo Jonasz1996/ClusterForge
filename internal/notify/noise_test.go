@@ -293,3 +293,19 @@ func TestQuietPerChannel(t *testing.T) {
 		t.Errorf("uitkomsten: %+v", n.Outcomes)
 	}
 }
+
+// Backlog 223: de luidste titel, zonder overzichten en onder de drempel niets.
+func TestLoudestTitle(t *testing.T) {
+	n := Noise{Sources: []NoiseSource{
+		{Event: "daily", Label: "Dagoverzicht", Titles: []NoiseTitle{{Title: "Dagoverzicht", Count: 9}}},
+		{Event: "job.failed", Label: "Taak mislukt", Titles: []NoiseTitle{{Title: "Mislukt: back-up vm-x", Count: 6}, {Title: "Mislukt: y", Count: 2}}},
+		{Event: "vip.flapping", Label: "VIP wisselt", Titles: []NoiseTitle{{Title: "VIP 10.0.0.5", Count: 5}}},
+	}}
+	if got, want := loudestTitle(n), `Luidste: "Mislukt: back-up vm-x" (Taak mislukt, 6 keer).`; got != want {
+		t.Errorf("luidste:\n%q\n%q", got, want)
+	}
+	n.Sources = n.Sources[:1]
+	if got := loudestTitle(n); got != "" {
+		t.Errorf("alleen overzichten: %q", got)
+	}
+}
