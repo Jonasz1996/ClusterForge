@@ -5137,7 +5137,10 @@ type ApiToken struct {
 	Id           openapi_types.UUID           `json:"id"`
 	LastUsedAt   nullable.Nullable[time.Time] `json:"last_used_at"`
 	LastUsedIp   string                       `json:"last_used_ip"`
-	Name         string                       `json:"name"`
+
+	// Limited24h Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server
+	Limited24h *int   `json:"limited_24h,omitempty"`
+	Name       string `json:"name"`
 
 	// Prefix Het begin van het token
 	Prefix string `json:"prefix"`

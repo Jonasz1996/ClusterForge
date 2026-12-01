@@ -8840,6 +8840,8 @@ export interface components {
             /** Format: date-time */
             last_used_at: string | null;
             last_used_ip: string;
+            /** @description Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server */
+            limited_24h?: number;
         };
         ApiTokenInput: {
             name: string;

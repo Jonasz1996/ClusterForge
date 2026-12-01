@@ -156,6 +156,8 @@ type Server struct {
 	// tokenLimiter remt per API-token (backlog 46): een dashboard of
 	// scraper die op hol slaat, kan de server niet platleggen.
 	tokenLimiter *ipLimiter
+	// tokenLimited telt per token de geremde aanvragen (backlog 58).
+	tokenLimited *hourCounter
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
 	// en van de sessiecontrole voor elke API-call. Een volle pool of een slot
 	// in PostgreSQL geeft dan een fout in plaats van een request die blijft
@@ -364,6 +366,7 @@ func New(d Deps) *Server {
 		loginLimiter: newIPLimiter(6*time.Second, 10),
 		// 60 aanvragen direct, daarna twee per seconde per API-token.
 		tokenLimiter:   newIPLimiter(time.Second/2, 60),
+		tokenLimited:   newHourCounter(),
 		loginTimeout:   20 * time.Second,
 		sessionTimeout: 10 * time.Second,
 		enrollLimiter:  newIPLimiter(6*time.Second, 20),

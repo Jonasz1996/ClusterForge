@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // TestPromMetrics: /api/v1/metrics alleen met de scope 'metrics' en voor
@@ -118,5 +120,45 @@ func TestAPITokenRateLimit(t *testing.T) {
 	}
 	if r := get(b); r.StatusCode != http.StatusOK {
 		t.Fatalf("ander token: %d", r.StatusCode)
+	}
+	// Backlog 58: de lijst toont de scope en hoe vaak het token geremd werd.
+	var list struct {
+		Items []struct {
+			Name       string   `json:"name"`
+			Scopes     []string `json:"scopes"`
+			Limited24h int      `json:"limited_24h"`
+		} `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/api-tokens", nil, &list); s != http.StatusOK {
+		t.Fatalf("lijst: %d", s)
+	}
+	got := map[string]int{}
+	for _, it := range list.Items {
+		if len(it.Scopes) != 1 || it.Scopes[0] != "metrics" {
+			t.Errorf("%s: scopes %v", it.Name, it.Scopes)
+		}
+		got[it.Name] = it.Limited24h
+	}
+	if got["a"] != 1 || got["b"] != 0 {
+		t.Fatalf("geremd: %v", got)
+	}
+}
+
+func TestHourCounter(t *testing.T) {
+	c := newHourCounter()
+	id := uuid.New()
+	now := time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)
+	c.add(id, now.Add(-30*time.Hour))
+	c.add(id, now.Add(-23*time.Hour))
+	c.add(id, now)
+	c.add(id, now)
+	if n := c.count(id, now); n != 3 {
+		t.Fatalf("%d", n)
+	}
+	if n := c.count(uuid.New(), now); n != 0 {
+		t.Fatalf("onbekend: %d", n)
+	}
+	if n := c.count(id, now.Add(25*time.Hour)); n != 0 {
+		t.Fatalf("later: %d", n)
 	}
 }

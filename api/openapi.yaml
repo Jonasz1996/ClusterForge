@@ -9638,6 +9638,7 @@ components:
         created_by: { type: string }
         last_used_at: { type: string, format: date-time, nullable: true }
         last_used_ip: { type: string }
+        limited_24h: { type: integer, description: "Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server" }
     ApiTokenInput:
       type: object
       required: [name]

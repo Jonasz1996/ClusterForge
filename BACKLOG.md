@@ -28,7 +28,6 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 58 | Tokenlijst: geweigerde aanvragen (429) per token, laatste 24 uur | UX | L | Zien welk dashboard te vaak vraagt |
 | 59 | Weekrapport als CSV downloaden | feature | L | Om in een spreadsheet bij te houden |
 | 60 | Wat moet ik doen: "Kopieer als tekst" voor een ticket of chat | UX | L | Snel doorgeven wat er openstaat |
 | 61 | Wat moet ik doen: sneltoets / voor het zoekveld en betere aria | UX | L | Sneller met het toetsenbord |
@@ -97,3 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 55 | API-handleiding met metrics en rate limit | #284 |
 | 56 | Dagoverzicht kijkt een week vooruit | #285 |
 | 57 | Tests voor de migraties, met rondrit | #286 |
+| 58 | Tokenlijst toont geremde aanvragen; scopes-bug opgelost | #287 |
