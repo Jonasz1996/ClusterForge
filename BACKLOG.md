@@ -137,6 +137,13 @@ een eerlijkere status bij Authentik, cssthema en VaultX. 313 tot 324 zijn
 de nieuwe lijst: accounts verder beheren vanuit de GUI en Toepassen per
 node opvolgen.
 
+Lokale gebruikers met rollen (Jonas 1/12, voorrang): ClusterForge heeft
+enkel de lokale gebruiker jonas. Voor break-glass en de overstap naar SSO
+zijn meerdere lokale gebruikers met rollen nodig (beheerder, alleen-lezen,
+break-glass). 325 tot 331 gaan vóór de rest van ronde 26; 314 gaat op in
+329. Principe: Authentik is een toevoeging, de lokale login blijft altijd
+werken, ook als Authentik plat ligt.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -146,7 +153,13 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 314 | Accounts: de 2FA van een ander account wissen (beheerder, eigen wachtwoord, bevestiging) | web | M | Authenticator kwijt zonder de CLI-reset. |
+| 325 | Lokale gebruiker aanmaken in de GUI: naam, rol (beheerder of alleen-lezen), eenmalig tijdelijk wachtwoord; bij de eerste login verplicht een eigen wachtwoord en 2FA | web | H | Meer dan één lokale gebruiker zonder de CLI. |
+| 326 | Rol van een lokale gebruiker wijzigen in de GUI (beheerder of alleen-lezen), nooit de laatste beheerder | web | H | Rollen beheren zonder database. |
+| 327 | Break-glass-account (migratie 00223): altijd beheerder, nooit aan Authentik te koppelen, de Authentik-groepen veranderen de rol niet, elke login is een kritieke melding | auth | H | Een noodweg die werkt als Authentik plat ligt, en die opvalt als iemand hem gebruikt. |
+| 328 | Wat moet ik doen en metriek: geen actief break-glass-account, break-glass zonder 2FA, of break-glass 90 dagen niet getest | aandacht | H | De noodweg moet werken op de dag dat je hem nodig hebt. |
+| 329 | Herstel van een ander account in de GUI: tijdelijk wachtwoord en 2FA opnieuw instellen (beheerder, eigen wachtwoord, bevestiging); vervangt 314 | web | M | Authenticator kwijt zonder de CLI-reset. |
+| 330 | Test en docs: lokale login werkt als Authentik onbereikbaar is; procedure break-glass in docs/aanmelden.md | docs | M | Het SSO-principe vastgelegd en getest. |
+| 331 | Accounts: kolom Soort (gewoon of break-glass) en de laatste break-glass-login in het weekrapport | web | L | Zien wie de noodweg gebruikte. |
 | 315 | Wat moet ik doen: actieve accounts zonder login in 90 dagen (alleen tonen) | aandacht | M | Ongebruikte accounts zijn een risico. |
 | 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen van dit cluster, met de node waar ze stopte | web | M | Voor je opnieuw toepast, zie je wat de vorige keer misliep. |
