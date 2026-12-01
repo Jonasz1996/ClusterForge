@@ -48,6 +48,22 @@ export function AccountsCard() {
       toast(v.disabled ? "Account uitgeschakeld; de sessies zijn afgemeld." : "Account weer ingeschakeld.");
     },
   });
+  // Backlog 326: de rol van een ander account wijzigen.
+  const setRole = useMutation({
+    mutationFn: async (v: { id: string; role: "admin" | "viewer" }) =>
+      unwrap(
+        await api.PUT("/auth/accounts/{userId}/role", {
+          params: { path: { userId: v.id } },
+          body: { role: v.role, password: password || undefined, totp_code: code || undefined },
+        }),
+      ),
+    onSuccess: (_d, v) => {
+      setPassword("");
+      setCode("");
+      void qc.invalidateQueries({ queryKey: accountsKey });
+      toast(v.role === "admin" ? "Rol gewijzigd naar beheerder." : "Rol gewijzigd naar kijker (alleen-lezen).");
+    },
+  });
   // Backlog 325: een lokale gebruiker aanmaken met een tijdelijk wachtwoord.
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState<"admin" | "viewer">("viewer");
@@ -68,7 +84,7 @@ export function AccountsCard() {
     },
   });
   const errOf = (e: unknown) => (e instanceof ApiError ? e.message : null);
-  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error);
+  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error) ?? errOf(setRole.error);
   const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
@@ -122,6 +138,32 @@ export function AccountsCard() {
                       )}
                     </td>
                     <td className="space-x-2 whitespace-nowrap py-1.5 text-right">
+                      {me && a.id !== me.user.id && !a.disabled && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!confirmed || setRole.isPending}
+                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          onClick={async () => {
+                            const naar = a.role === "admin" ? "viewer" : "admin";
+                            if (
+                              await askConfirm(`${a.username} ${naar === "admin" ? "beheerder maken" : "alleen-lezen maken"}?`, {
+                                confirmLabel: "Rol wijzigen",
+                                what:
+                                  naar === "admin"
+                                    ? `${a.username} kan daarna alles wijzigen, ook andere accounts.`
+                                    : `${a.username} kan daarna alleen nog kijken; lopende sessies krijgen meteen de nieuwe rol.`,
+                                undo: a.authentik_linked
+                                  ? "Terugzetten kan hier. Met Authentik-groepen ingesteld kan de volgende login via Authentik de rol opnieuw zetten."
+                                  : "Terugzetten kan hier.",
+                              })
+                            )
+                              setRole.mutate({ id: a.id, role: naar });
+                          }}
+                        >
+                          {a.role === "admin" ? "Alleen-lezen…" : "Beheerder…"}
+                        </Button>
+                      )}
                       {me && a.id !== me.user.id && (
                         <Button
                           type="button"

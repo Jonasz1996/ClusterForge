@@ -426,6 +426,35 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/role:
+    put:
+      operationId: setAccountRole
+      summary: De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Backlog 326. Beheerder of kijker (alleen-lezen). Niet je eigen account, en nooit het laatste actieve
+        beheerdersaccount. Staan Authentik-groepen ingesteld, dan kan een gekoppeld account bij de volgende login via
+        Authentik een andere rol krijgen.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [admin, viewer] }
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "204": { description: Gewijzigd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback

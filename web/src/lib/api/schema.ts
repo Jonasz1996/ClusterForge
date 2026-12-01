@@ -419,6 +419,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts/{userId}/role": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * De rol van een ander account wijzigen (admin, bevestigd met je wachtwoord of code)
+     * @description Backlog 326. Beheerder of kijker (alleen-lezen). Niet je eigen account, en nooit het laatste actieve
+     *     beheerdersaccount. Staan Authentik-groepen ingesteld, dan kan een gekoppeld account bij de volgende login via
+     *     Authentik een andere rol krijgen.
+     */
+    put: operations["setAccountRole"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -21660,6 +21682,43 @@ export interface operations {
       content: {
         "application/json": {
           disabled: boolean;
+          /** @description Je eigen wachtwoord (zonder 2FA) */
+          password?: string;
+          /** @description Je code (met 2FA) */
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Gewijzigd */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      409: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  setAccountRole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @enum {string} */
+          role: "admin" | "viewer";
           /** @description Je eigen wachtwoord (zonder 2FA) */
           password?: string;
           /** @description Je code (met 2FA) */

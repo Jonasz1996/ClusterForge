@@ -984,3 +984,75 @@ func (s *Server) CreateAccount(w http.ResponseWriter, r *http.Request) {
 		"temp_password": res.TempPassword, "expires_at": res.ExpiresAt.UTC(),
 	})
 }
+
+// SetAccountRole (backlog 326): de rol van een ander account wijzigen.
+func (s *Server) SetAccountRole(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.SetAccountRoleJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	role := store.UserRole(in.Role)
+	if role != store.UserRoleAdmin && role != store.UserRoleViewer {
+		writeError(w, http.StatusBadRequest, "validation", "rol moet admin of viewer zijn")
+		return
+	}
+	ctx := r.Context()
+	var username, cur string
+	err := s.pool.QueryRow(ctx, `SELECT username, role::text FROM users WHERE id = $1`, userID).Scan(&username, &cur)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if userID == p.User.ID {
+		writeError(w, http.StatusConflict, "own_account", "je eigen rol kan je niet wijzigen; laat een andere beheerder het doen")
+		return
+	}
+	if cur == string(role) {
+		writeError(w, http.StatusConflict, "unchanged", "dit account heeft die rol al")
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_role")) {
+		return
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if cur == "admin" {
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT id FROM users WHERE role = 'admin' AND disabled_at IS NULL FOR UPDATE) a`).Scan(&n); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if n <= 1 {
+			writeError(w, http.StatusConflict, "last_admin", "dit is het laatste actieve beheerdersaccount")
+			return
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE users SET role = $2, updated_at = now() WHERE id = $1`, userID, role); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := s.ev.Write(ctx, s.q.WithTx(tx), events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "user.role_changed", Payload: map[string]any{"username": username, "from": cur, "to": string(role), "via": "gui"},
+	}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
