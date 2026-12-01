@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 252 | Grafana-dashboard: paneel Back-ups per dag (backups_daily) | docs | L | De back-uptrend naast de rest. |
 | 253 | Ruis: per titel het laatste tijdstip tonen | meldingen | L | Weten of iets nog speelt voor je dempt. |
 | 254 | Zabbix-dashboards: probleempaneel als CSV | zabbix | L | Zoals grafiek en tabel. |
 | 255 | Docs: wat er in de meldingsinstellingen staat, in één pagina (docs/meldingen.md) | docs | M | Bundelen, dempen en stille uren uitgelegd. |
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 249 | Data: tabel certificates | #523 |
 | 250 | Prometheus: gedempt per soort demping | #524 |
 | 251 | Grafana-dashboard: afleveringen per kanaal | #525 |
+| 252 | Grafana-dashboard: back-ups per dag | #526 |
