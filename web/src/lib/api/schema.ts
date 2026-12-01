@@ -31304,7 +31304,7 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": {
-          /** @description De soort */
+          /** @description De soort, zoals job.failed of vip.flapping; of soort|titel om alleen die titel te dempen */
           event: string;
           mute: boolean;
           /**

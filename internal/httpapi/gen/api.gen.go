@@ -19050,7 +19050,7 @@ type GetNodeTimelineParams struct {
 
 // MuteNotifyJSONBody defines parameters for MuteNotify.
 type MuteNotifyJSONBody struct {
-	// Event De soort
+	// Event De soort, zoals job.failed of vip.flapping; of soort|titel om alleen die titel te dempen
 	Event string `json:"event"`
 
 	// Hours Hoe lang gedempt: 0 is voor altijd, 24 of 168 uur (backlog 199)

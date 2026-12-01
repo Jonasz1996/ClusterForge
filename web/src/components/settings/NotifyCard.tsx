@@ -772,6 +772,23 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
                         {s.titles?.map((t) => (
                           <li key={t.title}>
                             {t.title} ({t.count}×)
+                            {/* Backlog 221: alleen deze titel dempen. */}
+                            {isAdmin && s.mutable && !s.muted && (
+                              <button
+                                type="button"
+                                className="ml-2 text-brand-700 underline dark:text-brand-300"
+                                disabled={mute.isPending}
+                                onClick={() =>
+                                  void set(
+                                    `${s.event}|${t.title}`,
+                                    `${s.label}: ${t.title}`,
+                                    true,
+                                  )
+                                }
+                              >
+                                alleen deze dempen…
+                              </button>
+                            )}
                           </li>
                         ))}
                       </ul>

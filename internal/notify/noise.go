@@ -85,7 +85,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 		switch {
 		case quiet:
 			s.logOutcome(ctx, m, OutcomeQuiet, 0)
-		case st.Rules.MutedAt(m.Event, s.Now()):
+		case st.Rules.MutedAt(m.Event, s.Now()) || st.Rules.MutedAt(k, s.Now()):
 			s.logOutcome(ctx, m, OutcomeMuted, 0)
 		case !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
@@ -345,6 +345,14 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 			continue
 		}
 		src, ok := by[ev]
+		if kind, title, one := strings.Cut(ev, "|"); one {
+			// Backlog 221: één titel gedempt; tel wat ervan tegengehouden werd.
+			src, ok = &NoiseSource{Event: ev, Label: MuteLabel(ev), Muted: true, Mutable: true, Example: title}, true
+			if err := s.pool.QueryRow(ctx, `SELECT count(*)::int FROM notify_log WHERE ts > $1 AND event = $2 AND title = $3 AND outcome = 'muted'`,
+				now.AddDate(0, 0, -days), kind, title).Scan(&src.Held); err != nil {
+				return Noise{}, err
+			}
+		}
 		if !ok {
 			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Muted: true, Mutable: true}
 		}
@@ -356,7 +364,6 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 	return out, nil
 }
 
-// SetMuted dempt een soort melding, of zet ze weer aan.
 // Mutable zegt of een soort gedempt mag worden: overzichten, testen en wat
 // altijd moet komen (dienst plat, doorgegeven Zabbix-probleem) niet.
 func Mutable(event string) bool {
@@ -366,12 +373,24 @@ func Mutable(event string) bool {
 	return event != "service.down" && event != "zabbix.problem_escalated"
 }
 
+// MuteLabel geeft de naam van wat gedempt is: een soort, of (backlog 221)
+// "soort: titel" voor één titel (sleutel "soort|titel").
+func MuteLabel(key string) string {
+	if kind, title, one := strings.Cut(key, "|"); one {
+		return EventLabel(kind) + ": " + title
+	}
+	return EventLabel(key)
+}
+
+// SetMuted dempt een soort (event) of één titel van een soort
+// ("event|titel", backlog 221), of zet ze weer aan.
 func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string, mute bool, hours int) error {
 	event = strings.TrimSpace(event)
-	if event == "" || len(event) > 100 || standalone[event] && event != "certificates" {
+	kind, title, one := strings.Cut(event, "|")
+	if kind == "" || len(kind) > 100 || len(title) > 300 || one && strings.TrimSpace(title) == "" || standalone[kind] && kind != "certificates" {
 		return &FieldError{"deze soort melding kun je niet dempen"}
 	}
-	if !Mutable(event) {
+	if !Mutable(kind) {
 		return &FieldError{"een dienst die plat ligt en een doorgegeven Zabbix-probleem komen altijd"}
 	}
 	if !slices.Contains(MuteHours, hours) {
@@ -418,7 +437,7 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 		return err
 	}
 	action := "notify.unmuted"
-	payload := map[string]any{"event": event, "label": EventLabel(event)}
+	payload := map[string]any{"event": event, "label": MuteLabel(event)}
 	if mute {
 		action = "notify.muted"
 		if hours > 0 {
