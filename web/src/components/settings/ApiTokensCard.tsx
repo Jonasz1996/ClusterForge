@@ -253,6 +253,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                       </button>
                     </span>
                   )}
+                  <UsageBars days={t.usage_14d} />
                   {!!t.limited_24h && (
                     <span
                       className="ml-2"
@@ -743,4 +744,31 @@ function scrapeYaml(origin: string, token: string) {
     "  static_configs:",
     `    - targets: ["${u ? u.host : origin}"]`,
   ].join("\n");
+}
+
+// UsageBars toont de aanvragen per dag van de laatste 14 dagen (backlog
+// 117), oudste links en vandaag rechts.
+function UsageBars({ days }: { days?: number[] }) {
+  const total = (days ?? []).reduce((a, b) => a + b, 0);
+  if (!days || total === 0) return null;
+  const max = Math.max(...days);
+  return (
+    <span
+      className="mt-1 flex h-4 items-end gap-px"
+      title={`${total.toLocaleString("nl-BE")} aanvragen in 14 dagen; vandaag ${days[days.length - 1].toLocaleString("nl-BE")}`}
+      aria-label={`${total} aanvragen in 14 dagen`}
+    >
+      {days.map((n, i) => (
+        <span
+          key={i}
+          className={
+            n > 0 ? "w-1.5 bg-sky-500" : "w-1.5 bg-slate-200 dark:bg-slate-700"
+          }
+          style={{
+            height: n > 0 ? `${Math.max(15, (n / max) * 100)}%` : "2px",
+          }}
+        />
+      ))}
+    </span>
+  );
 }

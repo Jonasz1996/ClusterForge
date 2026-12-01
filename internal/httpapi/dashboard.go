@@ -64,6 +64,11 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	usage, err := s.tokenUsageDays(r.Context(), usageDays)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	items := make([]gen.ApiToken, 0, len(rows))
 	for _, t := range rows {
 		items = append(items, toAPIToken(store.ApiToken{
@@ -74,6 +79,12 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		// Backlog 58: hoe vaak dit token de voorbije 24 uur geremd werd.
 		n := s.tokenLimited.count(t.ID, time.Now())
 		items[len(items)-1].Limited24h = &n
+		// Backlog 117: aanvragen per dag, oudste eerst, vandaag laatst.
+		u := usage[t.ID]
+		if u == nil {
+			u = make([]int64, usageDays)
+		}
+		items[len(items)-1].Usage14d = &u
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "base_path": dashboardBase})
 }

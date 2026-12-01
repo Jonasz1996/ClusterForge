@@ -84,3 +84,49 @@ func TestTokenUsageFlush(t *testing.T) {
 		t.Fatalf("dubbel: %d", n)
 	}
 }
+
+// Backlog 117: de tokenlijst geeft het gebruik per dag van 14 dagen.
+func TestTokenUsageList(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	var id uuid.UUID
+	if err := e.pool.QueryRow(ctx, `INSERT INTO api_tokens (name, token_hash, prefix) VALUES ('homepage', '\\x02', 'b') RETURNING id`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO api_token_usage (token_id, day, requests) VALUES
+		($1, current_date, 9), ($1, current_date - 13, 4), ($1, current_date - 14, 100)`, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO api_tokens (name, token_hash, prefix) VALUES ('stil', '\\x03', 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	var out struct {
+		Items []struct {
+			Name     string  `json:"name"`
+			Usage14d []int64 `json:"usage_14d"`
+		} `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/api-tokens", nil, &out); s != 200 || len(out.Items) != 2 {
+		t.Fatalf("lijst: %d %+v", s, out)
+	}
+	for _, it := range out.Items {
+		u := it.Usage14d
+		if len(u) != 14 {
+			t.Fatalf("%s: %v", it.Name, u)
+		}
+		var sum int64
+		for _, n := range u {
+			sum += n
+		}
+		switch it.Name {
+		case "homepage":
+			if u[0] != 4 || u[13] != 9 || sum != 13 {
+				t.Errorf("homepage: %v", u)
+			}
+		case "stil":
+			if sum != 0 {
+				t.Errorf("stil: %v", u)
+			}
+		}
+	}
+}
