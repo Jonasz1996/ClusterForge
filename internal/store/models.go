@@ -2364,6 +2364,7 @@ type SecurityImportToken struct {
 	ExpiresAt  *time.Time
 	RotatedAt  *time.Time
 	Rate       string
+	KnownIps   []string
 }
 
 type SecurityInventory struct {
