@@ -111,6 +111,10 @@ const dataSetGuide: [string, string][] = [
     "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden).",
   ],
   [
+    "notify_titles",
+    "meldingen per dag en titel: welke VM of taak het meeste lawaai maakt.",
+  ],
+  [
     "attention",
     "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer.",
   ],

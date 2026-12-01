@@ -85,6 +85,11 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `{"count":2,"day":"`) || !strings.Contains(body, `"event":"job.failed","level":"warning","outcome":"repeat"}`) {
 		t.Errorf("notify_daily: %s", body)
 	}
+	// Backlog 224: per titel, met los en tegengehouden.
+	_, body = getBody(t, c.base+"/api/v1/data/notify_titles", tok.Token)
+	if !strings.Contains(body, `"bundled":0,"count":3,"day":"`) || !strings.Contains(body, `"event":"job.failed","held":2,"sent":1,"title":"t"}`) {
+		t.Errorf("notify_titles: %s", body)
+	}
 	// Backlog 212: Wat moet ik doen, met sinds wanneer (de luide meldingen
 	// van backlog 200 geven een regel).
 	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_log (event, level, title, key, outcome)

@@ -95,6 +95,15 @@ var dataSets = []dataSet{
 			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
 	},
 	{
+		// Backlog 224: welke titel het meeste lawaai maakt, per dag.
+		Name: "notify_titles", Description: "Meldingen per dag, soort en titel: hoeveel er kwamen, los gingen, gebundeld of tegengehouden werden.", Timed: true,
+		Columns: []string{"day", "event", "title", "count", "sent", "bundled", "held"},
+		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, event, title, count(*)::bigint,
+				count(*) FILTER (WHERE outcome = 'sent')::bigint, count(*) FILTER (WHERE outcome = 'bundled')::bigint,
+				count(*) FILTER (WHERE outcome NOT IN ('sent', 'bundled'))::bigint
+			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC, 2, 3`,
+	},
+	{
 		// Backlog 212: Wat moet ik doen, nu.
 		Name: "attention", Description: "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer hij er staat. Wat weggezet is, staat er niet in.",
 		Columns: []string{"id", "tone", "title", "detail", "count", "since", "href"},

@@ -19,6 +19,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
+| `notify_titles` | dag, soort en titel van de meldingen, met aantal, los, gebundeld en tegengehouden | periode |
 | `attention` | regel van Wat moet ik doen nu, met kleur (`tone`), aantal en sinds wanneer hij er staat | nu |
 | `capacity` | schijf, datastore of host: bezetting nu, groei per week en dagen tot vol (leeg zonder groei) | nu |
 | `capacity_daily` | schijf, datastore of host per dag: gebruikt en totaal in bytes | periode |
@@ -60,6 +61,7 @@ Handige eerste rapporten:
 - Uptime per cluster per maand: `uptime_daily`, gemiddelde van `uptime_percent` per maand van `day`.
 - Waar het verkeer naartoe gaat: `flows_hourly`, som van `count` per `src_name` en `dst_name` (een Sankey-visual werkt goed), gefilterd op `action`.
 - Wat het vaakst misloopt: `jobs_daily` met `status = failed`, per `kind`.
+- Wie het meeste lawaai maakt: `notify_titles`, som van `count` per `title`, aflopend.
 
 ## Voorbeeld: een maandrapport
 
