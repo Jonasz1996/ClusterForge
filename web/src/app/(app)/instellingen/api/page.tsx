@@ -850,7 +850,7 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_opnsense_node_master{"{firewall,node}"}
               </code>
-              : 1 als deze firewall MASTER is voor al zijn CARP-VIP's.
+              : 1 als deze firewall MASTER is voor al zijn CARP-VIP&apos;s.
             </li>
             <li>
               <code className="font-mono text-xs">
