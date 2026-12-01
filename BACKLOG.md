@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 319 | Prometheus: accounts zonder login in 90 dagen | #600 |
 | 316 | Homepage status: draait de gebouwde commit | #601 |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen | #602 |
-| 318 | Taken: filter Toepassen | PR_NR |
+| 318 | Taken: filter Toepassen | #603 |
