@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 145 | Dagoverzicht: mislukte logins | meldingen | M | Wat 's nachts geprobeerd werd |
 | 146 | Sessies: label bij een sessie vanaf een nieuw adres | web | L | Bouwt op #392 |
 | 147 | Volgende routes in openapi.yaml | docs | M | Ratchet verder laten krimpen |
 | 148 | API-gids: metrics van ronde 12 | docs | L | Na 138-143 |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 141 | Prometheus agents met oudere versie | #405 |
 | 142 | Prometheus laatste geslaagde back-up | #406 |
 | 143 | Prometheus update-snapshots | #407 |
-| 144 | Weekrapport logins nieuwe adressen | PR_NR |
+| 144 | Weekrapport logins nieuwe adressen | #408 |
+| 145 | Dagoverzicht mislukte logins | PR_NR |

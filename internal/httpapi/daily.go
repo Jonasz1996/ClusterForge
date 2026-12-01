@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
@@ -170,6 +171,33 @@ func (s *Server) dailyAPI(ctx context.Context, now time.Time) []string {
 		}
 	} else {
 		s.log.WarnContext(ctx, "dagoverzicht: nieuwe adressen", "err", err)
+	}
+	// Backlog 145: mislukte logins van 24 uur, per naam; een naam die niet
+	// bestaat telt samen als "onbekende naam".
+	rows, err = s.pool.Query(ctx, `SELECT coalesce(u.username, 'onbekende naam'), count(*)::int
+		FROM events e LEFT JOIN users u ON u.id::text = e.subject_id
+		WHERE e.action = 'auth.login_failed' AND e.ts >= $1
+		GROUP BY 1 ORDER BY 2 DESC, 1`, now.Add(-24*time.Hour))
+	if err == nil {
+		var who []string
+		total := 0
+		for rows.Next() {
+			var name string
+			var n int
+			if rows.Scan(&name, &n) != nil {
+				continue
+			}
+			total += n
+			if len(who) < 5 {
+				who = append(who, fmt.Sprintf("%s %d", name, n))
+			}
+		}
+		rows.Close()
+		if total > 0 {
+			out = append(out, fmt.Sprintf("mislukte logins: %d (%s)", total, strings.Join(who, ", ")))
+		}
+	} else {
+		s.log.WarnContext(ctx, "dagoverzicht: mislukte logins", "err", err)
 	}
 	if s.routes != nil {
 		var failing []string
