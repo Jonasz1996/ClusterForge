@@ -145,6 +145,8 @@ type WeekReport = {
     snapshot_failed: number;
     lines: Line[];
     failed_by_cluster?: { cluster: string; failed: number; total: number }[];
+    // Backlog 353: duur van de geslaagde Toepassen per cluster.
+    durations?: { cluster: string; count: number; avg_seconds: number; max_seconds: number }[];
   };
   // Backlog 187: Zabbix-problemen van de week.
   zabbix?: {
@@ -880,6 +882,15 @@ function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
           .
         </p>
       )}
+      {(ro.durations ?? []).length > 0 && (
+        <p className="mt-3 text-sm">
+          Duur (gemiddeld, langste):{" "}
+          {(ro.durations ?? [])
+            .map((d) => `${d.cluster} ${mins(d.avg_seconds)} / ${mins(d.max_seconds)}`)
+            .join(", ")}
+          .
+        </p>
+      )}
       <Lines items={ro.lines} />
       <p className="mt-3 text-xs text-slate-500">
         {ro.succeeded} gelukt op {ro.clusters}{" "}
@@ -888,6 +899,11 @@ function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
       </p>
     </Card>
   );
+}
+
+// mins: seconden als "45 s" of "3,5 min".
+function mins(sec: number): string {
+  return sec < 60 ? `${Math.round(sec)} s` : `${(sec / 60).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} min`;
 }
 
 // ApiWeekCard: per API-token hoeveel het gevraagd werd (backlog 98), met

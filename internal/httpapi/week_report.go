@@ -154,6 +154,16 @@ type weekRollouts struct {
 	// FailedByCluster (backlog 323): de clusters met de meeste mislukte
 	// Toepassen in de week (top 5).
 	FailedByCluster []weekRolloutCluster `json:"failed_by_cluster"`
+	// Durations (backlog 353): per cluster de gemiddelde en langste duur
+	// van de geslaagde Toepassen in de week, de langste eerst (top 5).
+	Durations []weekRolloutDuration `json:"durations"`
+}
+
+type weekRolloutDuration struct {
+	Cluster    string  `json:"cluster"`
+	Count      int     `json:"count"`
+	AvgSeconds float64 `json:"avg_seconds"`
+	MaxSeconds float64 `json:"max_seconds"`
 }
 
 type weekRolloutCluster struct {
@@ -372,6 +382,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.FailoverTests = []weekVerifyCluster{}
 	out.Rollouts.Lines = []weekLine{}
 	out.Rollouts.FailedByCluster = []weekRolloutCluster{}
+	out.Rollouts.Durations = []weekRolloutDuration{}
 	out.AdminsNo2FA = []string{}
 	out.BreakGlass = []weekLine{}
 	out.BreakGlassUntested = []string{}
@@ -1041,7 +1052,30 @@ func (s *Server) weekReportRollouts(ctx context.Context, from, end time.Time, ou
 		}
 		ro.FailedByCluster = append(ro.FailedByCluster, r)
 	}
-	return cl.Err()
+	if err := cl.Err(); err != nil {
+		return err
+	}
+	cl.Close()
+	// Backlog 353: hoe lang Toepassen duurde, om uitrollen te zien die
+	// steeds langer duren.
+	du, err := s.pool.Query(ctx, `SELECT coalesce(c.name, j.params->>'cluster', '?') AS name, count(*)::int,
+			avg(extract(epoch FROM j.finished_at - j.started_at))::float8, max(extract(epoch FROM j.finished_at - j.started_at))::float8
+		FROM jobs j LEFT JOIN clusters c ON c.id = j.cluster_id
+		WHERE j.kind = 'cluster.apply' AND j.status = 'succeeded' AND j.started_at IS NOT NULL AND j.finished_at IS NOT NULL
+			AND j.created_at >= $1 AND j.created_at < $2
+		GROUP BY 1 ORDER BY 4 DESC, 1 LIMIT 5`, from, end)
+	if err != nil {
+		return err
+	}
+	defer du.Close()
+	for du.Next() {
+		var r weekRolloutDuration
+		if err := du.Scan(&r.Cluster, &r.Count, &r.AvgSeconds, &r.MaxSeconds); err != nil {
+			return err
+		}
+		ro.Durations = append(ro.Durations, r)
+	}
+	return du.Err()
 }
 
 // weekReportAdmins2FA (backlog 309): de actieve beheerders zonder 2FA nu.

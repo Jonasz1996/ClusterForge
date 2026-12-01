@@ -10962,6 +10962,13 @@ export interface components {
           failed: number;
           total: number;
         }[];
+        /** @description Per cluster de gemiddelde en langste duur van de geslaagde Toepassen in de week, de langste eerst (backlog 353, top 5) */
+        durations?: {
+          cluster: string;
+          count: number;
+          avg_seconds: number;
+          max_seconds: number;
+        }[];
       };
       /** @description Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309) */
       admins_no_2fa?: string[];
