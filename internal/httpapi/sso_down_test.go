@@ -45,6 +45,10 @@ func TestLocalLoginWhenAuthentikDown(t *testing.T) {
 	if d := time.Since(start); d > 5*time.Second {
 		t.Fatalf("lokale login wacht op Authentik: %s", d)
 	}
+	// Backlog 333: Wat moet ik doen zegt het ook.
+	if items := e.api.authentikDownAttention(ctx); len(items) != 1 || items[0].Id != "authentik-unreachable" {
+		t.Fatalf("aandacht: %+v", items)
+	}
 	// Naar Authentik gaan mislukt netjes: terug naar /login met een fout.
 	if loc := e.browser().location("/api/v1/auth/oidc/start"); !strings.HasPrefix(loc, "/login?oidc_fout=") {
 		t.Fatalf("start stuurt naar %q", loc)

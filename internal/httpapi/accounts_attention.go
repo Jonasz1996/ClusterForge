@@ -143,3 +143,23 @@ func (s *Server) staleAccountsAttention(ctx context.Context) []gen.AttentionItem
 			"(er wordt niets verwijderd en Inschakelen… kan altijd). Sluimer het punt als het account bewust blijft."),
 	}}
 }
+
+// authentikDownAttention (backlog 333): inloggen via Authentik staat aan,
+// maar Authentik antwoordt niet. De controle is dezelfde als die van de
+// loginpagina (hoogstens één per minuut).
+func (s *Server) authentikDownAttention(ctx context.Context) []gen.AttentionItem {
+	o, err := s.loadOIDC(ctx)
+	if err != nil || !o.Enabled || o.Issuer == "" || o.ClientID == "" {
+		return nil
+	}
+	if s.oidcReachable(ctx, o.Issuer) {
+		return nil
+	}
+	return []gen.AttentionItem{{
+		Id: "authentik-unreachable", Tone: gen.AttentionItemToneRed, Count: 1, Href: "/instellingen#authentik",
+		Title:  "Authentik antwoordt niet",
+		Detail: o.Issuer,
+		Help: ptr("Inloggen via Authentik lukt nu niet; de loginpagina opent vanzelf de lokale login. Meld lokaal aan (of met het break-glass-account) " +
+			"en kijk naar het Authentik-cluster: draait cf-authentik, antwoordt nginx of NPM ervoor, klopt de issuer bij Instellingen → Inloggen via Authentik (Testen)."),
+	}}
+}
