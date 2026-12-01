@@ -47,6 +47,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		// Backlog 75: de hashketen over het logboek klopt niet.
 		{"auditIntegrity", s.auditIntegrityAttention},
 		{"routeErrors", s.routeErrorsAttention},
+		{"metricsStale", s.metricsStaleAttention},
 		// Backlog 101: een meldingskanaal dat niets meer aflevert.
 		{"notifyChannel", s.notifyChannelAttention},
 		// Backlog 104: een token dat vaak geremd wordt.

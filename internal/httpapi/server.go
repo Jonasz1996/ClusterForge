@@ -171,6 +171,8 @@ type Server struct {
 	importLimiterHigh *ipLimiter
 	// routes meet per API-route de duur van de aanvragen (backlog 67).
 	routes *routeStats
+	// metricsRead: de laatste lezing van /metrics (backlog 122).
+	metricsRead metricsReads
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
 	// en van de sessiecontrole voor elke API-call. Een volle pool of een slot
 	// in PostgreSQL geeft dan een fout in plaats van een request die blijft
