@@ -114,6 +114,9 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		row("toepassen", "snapshots vooraf", ro.Snapshots, "", "")
 		row("toepassen", "snapshots mislukt", ro.SnapshotFailed, "", "")
 	}
+	if n := len(r.AdminsNo2FA); n > 0 {
+		row("2fa", "beheerders zonder", n, "", strings.Join(r.AdminsNo2FA, ", "))
+	}
 	if b := r.LoginBlocks; b.Total > 0 {
 		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
 		for _, k := range b.Top {
