@@ -790,6 +790,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 
 func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[string]string) (Message, bool) {
 	m := Message{Body: e.Summary, At: e.Ts, Level: "warning", Event: e.Action}
+	if e.Cluster != nil {
+		m.Cluster = e.Cluster.ID
+	}
 	if r.Link != "" {
 		m.Link = r.Link + "/logboek"
 	}

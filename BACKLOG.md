@@ -112,7 +112,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 236 | Meldingen: per cluster dempen (bv. een labcluster een week) | meldingen | M | Onderhoud aan één cluster zonder de rest te dempen. |
 | 237 | Meldingen: in Ruis een knop naar het logboek met die soort gefilterd | meldingen | L | Van de cijfers naar de gebeurtenissen. |
 | 238 | Wat moet ik doen: een gedempte titel die al 30 dagen gedempt is, terug voorstellen | meldingen | L | Vergeten dempingen opruimen. |
 | 239 | Grafana-dashboard: paneel Meldingsruis per titel (notify_titles) | docs | L | Ook in Grafana zien wie lawaai maakt. |
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 233 | Data: tabel notify_channels | #506 |
 | 234 | Data: tabel backups_daily | #507 |
 | 235 | Data: incidents met notitie over de oorzaak | #508 |
+| 236 | Meldingen: per cluster dempen | #509 |

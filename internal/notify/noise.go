@@ -85,7 +85,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 		switch {
 		case quiet:
 			s.logOutcome(ctx, m, OutcomeQuiet, 0)
-		case st.Rules.MutedAt(m.Event, s.Now()) || st.Rules.MutedAt(k, s.Now()):
+		case st.Rules.MutedAt(m.Event, s.Now()) || st.Rules.MutedAt(k, s.Now()) || m.Cluster != "" && st.Rules.MutedAt(ClusterMuteKey(m.Cluster), s.Now()):
 			s.logOutcome(ctx, m, OutcomeMuted, 0)
 		case !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
@@ -356,6 +356,12 @@ func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
 				return Noise{}, err
 			}
 		}
+		if id, isCluster := strings.CutPrefix(ev, clusterMutePrefix); isCluster {
+			// Backlog 236: een gedempt cluster, met zijn naam.
+			name := id
+			_ = s.pool.QueryRow(ctx, `SELECT name FROM clusters WHERE id::text = $1`, id).Scan(&name)
+			src, ok = &NoiseSource{Event: ev, Label: "Cluster " + name, Muted: true, Mutable: true}, true
+		}
 		if !ok {
 			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Muted: true, Mutable: true}
 		}
@@ -376,6 +382,13 @@ func Mutable(event string) bool {
 	return event != "service.down" && event != "zabbix.problem_escalated"
 }
 
+// clusterMutePrefix: een gedempt cluster staat bij de gedempte soorten als
+// "cluster:<id>" (backlog 236). Kritiek komt ook dan door.
+const clusterMutePrefix = "cluster:"
+
+// ClusterMuteKey is de sleutel om een cluster te dempen.
+func ClusterMuteKey(id string) string { return clusterMutePrefix + id }
+
 // MuteLabel geeft de naam van wat gedempt is: een soort, of (backlog 221)
 // "soort: titel" voor één titel (sleutel "soort|titel").
 func MuteLabel(key string) string {
@@ -389,6 +402,15 @@ func MuteLabel(key string) string {
 // ("event|titel", backlog 221), of zet ze weer aan.
 func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string, mute bool, hours int) error {
 	event = strings.TrimSpace(event)
+	label := MuteLabel(event)
+	// Backlog 236: een heel cluster dempen ("cluster:<id>").
+	if id, ok := strings.CutPrefix(event, clusterMutePrefix); ok {
+		var name string
+		if err := s.pool.QueryRow(ctx, `SELECT name FROM clusters WHERE id::text = $1`, id).Scan(&name); err != nil {
+			return &FieldError{"dit cluster bestaat niet"}
+		}
+		label = "Cluster " + name
+	}
 	kind, title, one := strings.Cut(event, "|")
 	if kind == "" || len(kind) > 100 || len(title) > 300 || one && strings.TrimSpace(title) == "" || standalone[kind] && kind != "certificates" {
 		return &FieldError{"deze soort melding kun je niet dempen"}
@@ -440,7 +462,7 @@ func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string
 		return err
 	}
 	action := "notify.unmuted"
-	payload := map[string]any{"event": event, "label": MuteLabel(event)}
+	payload := map[string]any{"event": event, "label": label}
 	if mute {
 		action = "notify.muted"
 		if hours > 0 {
