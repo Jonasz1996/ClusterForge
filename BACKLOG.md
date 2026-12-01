@@ -326,4 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 212 | Data-export: Wat moet ik doen | #484 |
 | 213 | Data-export: capaciteit | #485 |
 | 214 | Data-export: kolommen kiezen | #486 |
-| 215 | Handleiding: ClusterForge in Grafana | PR_NR |
+| 215 | Handleiding: ClusterForge in Grafana | #487 |
