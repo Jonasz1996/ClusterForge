@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 317 | Toepassen-venster: de laatste mislukte Toepassen | #602 |
 | 318 | Taken: filter Toepassen | #603 |
 | 320 | Grafana: mislukte Toepassen per node | #604 |
-| 321 | Docs: status-commando's en health-check na herstart | PR_NR |
+| 321 | Docs: status-commando's en health-check na herstart | #605 |
