@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 38 | Ongebruikte API-tokens en importsleutels (90 dagen niet gebruikt) in Wat moet ik doen, met intrekken | security | L | Een vergeten sleutel is een open deur. |
 | 39 | Draaiboek: hoofdstukken Authentik-outpost dood, syslog loopt achter en HAProxy-backend down | docs | L | Bij elke nieuwe melding hoort wat je dan doet. |
 | 40 | Logboek: export ook als CSV (naast NDJSON), voor een rekenblad | UX | L | Om een maand aan iemand door te sturen die geen jq gebruikt. |
 
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 35 | CI: httpapi-tests in drie delen naast elkaar; nieuwe push stopt de vorige run | #262 |
 | 36 | Sinds per regel in Wat moet ik doen (migratie 00201) | #263 |
 | 37 | Dagoverzicht en weekmelding meteen sturen, met bevestiging | #264 |
+| 38 | API-tokens en importsleutels die 90 dagen niet gebruikt zijn in Wat moet ik doen | #265 |
