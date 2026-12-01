@@ -140,6 +140,44 @@ var dataSets = []dataSet{
 			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC, 2, 3`,
 	},
 	{
+		// Backlog 248: elke agent met zijn versie tegenover wat de server
+		// aanbiedt, zoals Nodes → Agents bijwerken ze toont.
+		Name: "agents", Description: "Elke agent: node, cluster, versie, architectuur, online, laatst gezien en zijn toestand tegenover de agent die de server aanbiedt (current, outdated, failed, manual, newer, unknown).",
+		Columns: []string{"node", "cluster", "environment", "version", "arch", "online", "last_seen_at", "state", "why", "auto"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			out := [][]any{}
+			if s.upgrades == nil {
+				return out, nil
+			}
+			ov, err := s.upgrades.Overview(ctx)
+			if err != nil {
+				return nil, err
+			}
+			seen := map[string]*time.Time{}
+			rows, err := s.pool.Query(ctx, `SELECT node_id::text, last_seen_at FROM agents WHERE revoked_at IS NULL`)
+			if err != nil {
+				return nil, err
+			}
+			for rows.Next() {
+				var id string
+				var at *time.Time
+				if err := rows.Scan(&id, &at); err != nil {
+					rows.Close()
+					return nil, err
+				}
+				seen[id] = at
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			for _, a := range ov.Agents {
+				out = append(out, []any{a.Hostname, a.ClusterName, a.ClusterEnv, a.Version, a.Arch, a.Online, seen[a.NodeID.String()], a.State, a.Why, a.Auto})
+			}
+			return out, nil
+		},
+	},
+	{
 		// Backlog 247: wat nu gedempt is (soort, titel of cluster).
 		Name: "muted", Description: "Wat nu gedempt is: een soort melding, één titel of een cluster, met sinds en tot wanneer (leeg is voor altijd) en hoeveel er de laatste 24 uur tegengehouden werd.",
 		Columns: []string{"key", "label", "since", "until", "held_24h"},

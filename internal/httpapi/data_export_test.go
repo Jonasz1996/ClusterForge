@@ -135,6 +135,11 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, "I9,101,2,1500,1") {
 		t.Errorf("backups_daily: %s", body)
 	}
+	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
+	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {
+		t.Errorf("agents: %d %s", st, body)
+	}
 	// Backlog 247: wat gedempt is.
 	if err := e.api.notify.SetMuted(ctx, events.System(), "backup.failed", true, 24); err != nil {
 		t.Fatal(err)
