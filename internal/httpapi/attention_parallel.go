@@ -48,6 +48,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"databases", s.databaseAttention},
 		// Backlog 357: MariaDB met een agent te oud voor het zelfherstel.
 		{"dbSelfHealOldAgent", s.dbSelfHealOldAgentAttention},
+		// Backlog 359: een mislukte mariadb-upgrade.
+		{"dbUpgradeFailed", s.dbUpgradeFailedAttention},
 		// Backlog 38: sleutels die al 90 dagen niemand gebruikt.
 		{"unusedToken", s.unusedTokenAttention},
 		// Backlog 71: API-tokens die (bijna) verlopen.

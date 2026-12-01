@@ -31,3 +31,30 @@ func TestDBSelfHealOldAgentAttention(t *testing.T) {
 		t.Fatalf("%+v", items)
 	}
 }
+
+// Backlog 359: de laatste mariadb-upgrade van een node mislukte; een
+// geslaagde daarna haalt de node weg.
+func TestDBUpgradeFailedAttention(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO nodes (hostname) VALUES ('up1'), ('up2'), ('up3')`)
+	ev := func(host, action, ago, errText string) {
+		exec(`INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload)
+			SELECT now() - $3::interval, 'system', 'node', id::text, $2, jsonb_build_object('hostname', hostname, 'error', $4::text) FROM nodes WHERE hostname = $1`,
+			host, action, ago, errText)
+	}
+	ev("up1", "cluster.database_upgrade_failed", "1 hour", "exit status 124")
+	ev("up2", "cluster.database_upgrade_failed", "2 hours", "x")
+	ev("up2", "cluster.database_upgrade_ran", "1 hour", "")
+	ev("up3", "cluster.database_upgrade_failed", "10 days", "oud")
+	items := e.api.dbUpgradeFailedAttention(ctx)
+	if len(items) != 1 || items[0].Count != 1 || items[0].Detail != "up1 (exit status 124)" {
+		t.Fatalf("%+v", items)
+	}
+}

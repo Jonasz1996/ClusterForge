@@ -256,9 +256,15 @@ func (s *Service) stuckUpgrade(ctx context.Context, key string, o stuckObs) {
 		s.stuckEvent(ctx, o, "cluster.database_upgrade_failed", map[string]any{"error": err.Error(), "output": out})
 		return
 	}
-	// Niets te doen: geen event.
+	// Niets te doen: geen event, behalve als de vorige keer mislukte: dan
+	// verdwijnt die uit Wat moet ik doen (backlog 359).
 	if strings.Contains(out, "already upgraded") || strings.Contains(out, "no need to run") {
-		return
+		var last string
+		_ = s.pool.QueryRow(ctx, `SELECT action FROM events WHERE subject_type = 'node' AND subject_id = $1
+			AND action IN ('cluster.database_upgrade_ran', 'cluster.database_upgrade_failed') ORDER BY ts DESC, id DESC LIMIT 1`, o.NodeID.String()).Scan(&last)
+		if last != "cluster.database_upgrade_failed" {
+			return
+		}
 	}
 	s.stuckEvent(ctx, o, "cluster.database_upgrade_ran", map[string]any{"output": out})
 }
