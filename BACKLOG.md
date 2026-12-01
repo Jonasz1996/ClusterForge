@@ -83,16 +83,32 @@ OpenAPI. Deze ronde brengt de overige bewaakte systemen (publicatie,
 CrowdSec, Kubernetes, OPNsense) naar Prometheus, zet Zabbix en
 failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
+Ronde 17 (1/12 nacht): punt 196 is klaar; eerst kwam Jonas' eigen ronde
+(#467 stapel naar main, #468 data voor Power BI, #469 Zabbix-dashboards,
+#470 meldingen zonder ruis). 197 tot 208 zijn de nieuwe lijst: ze werken
+die drie punten verder af.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00217.
+hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldingenlogboek van #470).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 196 | API-gids: metrieken en alarmen van ronde 16 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 197 | Prometheus: `clusterforge_notify_outcomes_total{outcome}` uit het meldingenlogboek | metrics | M | Zien hoeveel er gebundeld of tegengehouden wordt, ook buiten ClusterForge. |
+| 198 | Dag- en weekoverzicht: hoeveel meldingen gebundeld, herhaald of gedempt waren | meldingen | L | Wie het overzicht leest, ziet dat er ruis tegengehouden is. |
+| 199 | Dempen voor een tijd (24 uur, 7 dagen) naast voor altijd | meldingen | M | Een storing die je kent, wil je even stil; niet voorgoed vergeten. |
+| 200 | Wat moet ik doen: één soort melding meer dan 50 keer per dag | meldingen | M | Ruis valt op, met een knop naar Instellingen → Meldingen. |
+| 201 | Stille uren per kanaal | meldingen | M | Telefoon 's nachts stil, Discord altijd. |
+| 202 | Data-export: set `notify_log` (meldingen per dag per uitkomst) | data | L | Ruis ook in Power BI. |
+| 203 | OpenAPI: `/data` en `/data/{set}` beschrijven | api | M | Nu staan ze nog in de lijst met onbeschreven routes. |
+| 204 | Handleiding Power BI: voorbeeld van een maandrapport | docs | L | Van tabel naar rapport in een paar stappen. |
+| 205 | Zabbix-dashboards: paneel "status" met drempels (groen, oranje, rood) | zabbix | M | Zoals een stat-paneel in Grafana. |
+| 206 | Zabbix-dashboards: exporteren en importeren als JSON | zabbix | M | Een dashboard bewaren of kopiëren. |
+| 207 | Zabbix: van een host meteen naar het dashboard "Eén host" | zabbix | L | De hostkeuze staat al in de URL. |
+| 208 | API-gids: metrieken en alarmen van ronde 17 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -292,4 +308,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00217.
 | 192 | Prometheus OPNsense CARP | #462 |
 | 193 | Wat moet ik doen: back-upcontrole | #463 |
 | 194 | Voorbeeldalarmen als bestand | #465 |
-| 195 | Handleiding Prometheus | PR_NR |
+| 195 | Handleiding Prometheus | #466 |
+| 196 | API-gids ronde 16 | PR_NR |
