@@ -189,8 +189,10 @@ func bundleMessage(ms []Message, link string, at time.Time) Message {
 	}
 	b.WriteString("Kritieke meldingen komen altijd apart.")
 	m := Message{Title: fmt.Sprintf("%d meldingen", len(ms)), Body: b.String(), Level: level, Event: "bundle", Tags: []string{"bell"}, At: at}
+	// Backlog 218: van de gsm meteen naar Wat moet ik doen, waar alles uit
+	// de bundel nog staat zolang het speelt.
 	if link != "" {
-		m.Link = link + "/logboek"
+		m.Link = link + "/#attention-list"
 	}
 	return m
 }
