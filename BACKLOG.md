@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 93 | /metrics: geremde aanvragen per token | feature | M | Een scraper ziet niet welk token tegen de rem loopt |
 | 94 | ClusterForge zelf: gezondheid (database, VictoriaMetrics, NATS) bovenaan | ux | M | /health weet het, de pagina toont het niet |
 | 95 | Logboek: API-token gebruikt vanaf een nieuw IP-adres | security | M | Een uitgelekt token valt zo sneller op |
 | 96 | Herinnering: zeg hoe lang de regel al rood is | bug | M | Met herhalen (#320) klopt "na N uur" niet meer |
@@ -146,4 +145,5 @@ zelf beter zichtbaar.
 | 89 | Vijf routes in openapi.yaml; lijst uit #317 korter | #327 |
 | 90 | Archief nagekeken per regel; archive_changed/archive_missing | #328 |
 | 91 | PATCH /api-tokens/{id} + knop Wijzigen | #329 |
-| 92 | Status per kanaal (migratie 00205) | PR_NR |
+| 92 | Status per kanaal (migratie 00205) | #334 |
+| 93 | Counter api_token_rate_limited_total | PR_NR |

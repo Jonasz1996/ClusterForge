@@ -496,6 +496,13 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_api_token_rate_limited_total{"{token,kind}"}
+              </code>
+              : hoe vaak een API-token (kind api) of importsleutel (kind import)
+              geremd werd sinds de start van de server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

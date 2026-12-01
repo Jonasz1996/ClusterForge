@@ -102,6 +102,19 @@ func TestPromMetrics(t *testing.T) {
 	}
 }
 
+func getBody(t *testing.T, url, tok string) (int, string) {
+	t.Helper()
+	req, _ := http.NewRequest("GET", url, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
 func TestPromEscape(t *testing.T) {
 	if got := promEscape("a\"b\\c\nd"); got != `a\"b\\c\nd` {
 		t.Fatalf("%s", got)
@@ -164,6 +177,13 @@ func TestAPITokenRateLimit(t *testing.T) {
 	}
 	if got["a"] != 1 || got["b"] != 0 {
 		t.Fatalf("geremd: %v", got)
+	}
+	// Backlog 93: de teller staat ook in /metrics.
+	if r, body := getBody(t, c.base+"/api/v1/metrics", b); r != http.StatusOK ||
+		!strings.Contains(body, "# TYPE clusterforge_api_token_rate_limited_total counter") ||
+		!strings.Contains(body, `clusterforge_api_token_rate_limited_total{kind="api",token="a"} 1`) ||
+		strings.Contains(body, `token="b"`) {
+		t.Fatalf("metrics: %d\n%s", r, body)
 	}
 	// Backlog 88: een token met rem high heeft een eigen, ruimere emmer.
 	e.api.tokenLimiterHigh = newIPLimiter(time.Hour, 5)
