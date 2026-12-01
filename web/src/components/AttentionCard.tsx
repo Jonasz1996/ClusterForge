@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { RestartService } from "@/components/RestartService";
 import { RunCommandAction } from "@/components/RunCommandAction";
-import { Alert, Badge, Card, cx } from "@/components/ui";
-import { useAttention, type AttentionItem } from "@/lib/attention";
+import { Modal } from "@/components/Modal";
+import { Alert, Badge, Button, Card, Field, Input, Select, cx } from "@/components/ui";
+import { useAttention, useAttentionSnoozes, useSnoozeAttention, useUnsnoozeAttention, type AttentionItem } from "@/lib/attention";
+import { askConfirm } from "@/components/Confirm";
 import { useMe } from "@/lib/auth";
 
 type Action = NonNullable<AttentionItem["actions"]>[number];
@@ -22,6 +24,10 @@ export function AttentionCard() {
   const [open, setOpen] = useState<string | null>(null);
   const [restart, setRestart] = useState<{ unit: string; nodeIds: string[] } | null>(null);
   const [command, setCommand] = useState<{ title: string; script: string; nodeIds: string[] } | null>(null);
+  const [snooze, setSnooze] = useState<AttentionItem | null>(null);
+  const snoozes = useAttentionSnoozes(q.isSuccess);
+  const unsnooze = useUnsnoozeAttention();
+  const away = snoozes.data?.items ?? [];
   const now = items.filter((i) => i.tone === "red");
   const later = items.filter((i) => i.tone !== "red");
 
@@ -83,6 +89,15 @@ export function AttentionCard() {
             >
               Openen ›
             </Link>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setSnooze(it)}
+                className="rounded-md px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
+              >
+                Wegzetten…
+              </button>
+            )}
             {it.help && (
               <button
                 type="button"
@@ -124,8 +139,81 @@ export function AttentionCard() {
           <ul className="-mx-2 space-y-0.5">{later.map(row)}</ul>
         </section>
       )}
+      {away.length > 0 && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer text-xs text-slate-500">Weggezet ({away.length})</summary>
+          <ul className="mt-1 space-y-1">
+            {away.map((z) => (
+              <li key={z.item_id} className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600 dark:text-slate-300">
+                <span className="font-medium">{z.title}</span>
+                <span className="text-slate-500">
+                  tot {new Date(z.until).toLocaleString("nl-BE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}
+                  , door {z.created_by || "?"}: {z.reason}
+                </span>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="text-brand-700 underline dark:text-sky-300"
+                    disabled={unsnooze.isPending}
+                    onClick={async () => {
+                      if (await askConfirm(`'${z.title}' terugzetten in Wat moet ik doen?`, { title: "Terugzetten", confirmLabel: "Terugzetten" }))
+                        unsnooze.mutate(z.item_id);
+                    }}
+                  >
+                    terugzetten
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {snooze && <SnoozeModal item={snooze} onClose={() => setSnooze(null)} />}
       {restart && <RestartService unit={restart.unit} nodeIds={restart.nodeIds} onClose={() => setRestart(null)} />}
       {command && <RunCommandAction title={command.title} script={command.script} nodeIds={command.nodeIds} onClose={() => setCommand(null)} />}
     </Card>
+  );
+}
+
+// SnoozeModal zet een regel tijdelijk weg (backlog 17), met een reden. Ze
+// komt vanzelf terug na de gekozen tijd, of eerder als er meer bij komt.
+function SnoozeModal({ item, onClose }: { item: AttentionItem; onClose: () => void }) {
+  const m = useSnoozeAttention();
+  const [days, setDays] = useState<1 | 7>(1);
+  const [reason, setReason] = useState("");
+  return (
+    <Modal title="Regel wegzetten" onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!reason.trim()) return;
+          m.mutate({ id: item.id, days, reason: reason.trim() }, { onSuccess: onClose });
+        }}
+      >
+        <p className="text-sm">
+          <span className="font-medium">{item.title}</span> verdwijnt uit Wat moet ik doen en uit de tellers in het menu. Ze komt vanzelf terug na de
+          gekozen tijd, of meteen als er meer bij komt dan nu ({item.count}). Wie wegzet en waarom, staat in het logboek.
+        </p>
+        <Field label="Hoe lang" htmlFor="snooze-days">
+          <Select id="snooze-days" value={days} onChange={(e) => setDays(Number(e.target.value) as 1 | 7)}>
+            <option value={1}>1 dag</option>
+            <option value={7}>1 week</option>
+          </Select>
+        </Field>
+        <Field label="Reden" htmlFor="snooze-reason" hint="Bv. nieuwe SSD besteld, levering vrijdag">
+          <Input id="snooze-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} required />
+        </Field>
+        {m.isError && <Alert>{(m.error as Error).message}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Annuleren
+          </Button>
+          <Button type="submit" disabled={m.isPending || !reason.trim()}>
+            Wegzetten
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

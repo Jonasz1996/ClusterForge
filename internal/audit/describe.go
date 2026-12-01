@@ -320,6 +320,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Instellen van tweestapsverificatie gestart" + vanaf(e)
 	case "auth.rate_limited":
 		return "Loginlimiet bereikt" + vanaf(e)
+	case "attention.snoozed":
+		d := "1 dag"
+		if v, _ := p["days"].(float64); v == 7 {
+			d = "1 week"
+		}
+		return fmt.Sprintf("'%s' weggezet uit Wat moet ik doen voor %s: %s", str(p, "title"), d, str(p, "reason"))
+	case "attention.unsnoozed":
+		return fmt.Sprintf("'%s' teruggezet in Wat moet ik doen", str(p, "title"))
 	case "security.import_token_created":
 		return "Importsleutel " + str(p, "name") + " gemaakt" + tokenDays(p)
 	case "security.import_token_rotated":

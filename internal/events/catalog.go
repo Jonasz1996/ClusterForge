@@ -77,6 +77,8 @@ var Known = map[string]Spec{
 	"auth.rate_limited":             {CategorySecurity, "Loginlimiet bereikt"},
 	"auth.login_blocked":            {CategorySecurity, "Inloggen tijdelijk geblokkeerd na mislukte pogingen"},
 	"security.import_token_created": {CategorySecurity, "Importsleutel (cfi_) gemaakt"},
+	"attention.snoozed":             {CategorySecurity, "Regel van Wat moet ik doen weggezet"},
+	"attention.unsnoozed":           {CategorySecurity, "Weggezette regel teruggezet"},
 	"security.import_token_rotated": {CategorySecurity, "Importsleutel (cfi_) vernieuwd"},
 	"security.import_token_revoked": {CategorySecurity, "Importsleutel (cfi_) ingetrokken"},
 	"user.created":                  {CategorySecurity, "Gebruiker aangemaakt"},
