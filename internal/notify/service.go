@@ -89,6 +89,9 @@ type Rules struct {
 	// MutedUntil (backlog 199): een soort die maar voor een tijd gedempt
 	// is, met het einde. Na dat einde komt ze gewoon weer.
 	MutedUntil map[string]time.Time `json:"muted_until,omitempty"`
+	// MutedSince (backlog 238): sinds wanneer iets gedempt is. Ontbreekt
+	// bij wat voor deze versie gedempt werd.
+	MutedSince map[string]time.Time `json:"muted_since,omitempty"`
 }
 
 // MutedAt zegt of een soort melding op dat moment gedempt is.
@@ -409,6 +412,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 	}
 	if rules.MutedUntil == nil {
 		rules.MutedUntil = st.Rules.MutedUntil
+	}
+	if rules.MutedSince == nil {
+		rules.MutedSince = st.Rules.MutedSince
 	}
 	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
 		return Settings{}, &FieldError{"het adres van ClusterForge begint met http:// of https://"}

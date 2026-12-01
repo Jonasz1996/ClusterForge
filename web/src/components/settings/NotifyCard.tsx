@@ -892,6 +892,8 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
                 {s.until
                   ? `, tot ${new Date(s.until).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}`
                   : ", voor altijd"}
+                {s.since &&
+                  `, sinds ${new Date(s.since).toLocaleDateString("nl-BE")}`}
                 )
               </span>
               {isAdmin && (

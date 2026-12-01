@@ -19245,6 +19245,11 @@ export interface components {
        * @description Tot wanneer gedempt; ontbreekt bij voor altijd
        */
       until?: string;
+      /**
+       * Format: date-time
+       * @description Sinds wanneer gedempt; ontbreekt bij een demping van voor deze versie
+       */
+      since?: string;
       /** @description De titel van de laatste */
       example: string;
       /** Format: date-time */

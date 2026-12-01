@@ -14430,6 +14430,9 @@ type NotifyNoiseSource struct {
 	Muted   bool `json:"muted"`
 	Sent    int  `json:"sent"`
 
+	// Since Sinds wanneer gedempt; ontbreekt bij een demping van voor deze versie
+	Since *time.Time `json:"since,omitempty"`
+
 	// Titles De luidste titels van deze soort, hoogstens 5
 	Titles *[]NotifyNoiseTitle `json:"titles,omitempty"`
 	Total  int                 `json:"total"`
