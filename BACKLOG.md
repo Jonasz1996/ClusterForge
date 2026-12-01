@@ -138,7 +138,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 301 | Wat moet ik doen: actieve beheerder zonder 2FA (alleen tonen, link naar Accounts) | aandacht | H | Naast het alarm in Prometheus ook in ClusterForge zelf zichtbaar. |
 | 302 | Accounts: laatste login per account en "nooit aangemeld" | web | M | Oude accounts opruimen kan pas als je ziet welke niet meer gebruikt worden. |
 | 303 | Logboek: snelfilter Aanmelden (auth.* en user.oidc_*) | web | L | Koppelen en ontkoppelen terugvinden zonder zoeken. |
 | 304 | Taakdetail: bij een mislukte herstart na een nieuwe versie het commando om de back-up van vóór de update terug te zetten tonen | web | H | Wie de fout ziet, moet meteen de weg terug zien. |
@@ -455,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 298 | Weekrapport: Toepassen en mislukte snapshots | #574 |
 | 299 | Wat moet ik doen: oude update-snapshots met leeftijd | #575 |
 | 300 | API-gids ronde 24 + lijst ronde 25 | #576 |
+| 301 | Wat moet ik doen: beheerder zonder 2FA | PR_NR |

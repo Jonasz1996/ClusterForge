@@ -34,6 +34,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"updateSnapshot", s.updateSnapshotAttention},
 		{"capacity", s.capacityAttention},
 		{"loginBlock", s.loginBlockAttention},
+		// Backlog 301: beheerders zonder 2FA.
+		{"adminNo2FA", s.adminNo2FAAttention},
 		{"syslog", s.syslogAttention},
 		{"importToken", s.importTokenAttention},
 		// Backlog 42: VIP's die vaak van eigenaar wisselen.
