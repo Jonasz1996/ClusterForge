@@ -377,4 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 248 | Data: tabel agents | #522 |
 | 249 | Data: tabel certificates | #523 |
 | 250 | Prometheus: gedempt per soort demping | #524 |
-| 251 | Grafana-dashboard: afleveringen per kanaal | PR_NR |
+| 251 | Grafana-dashboard: afleveringen per kanaal | #525 |
