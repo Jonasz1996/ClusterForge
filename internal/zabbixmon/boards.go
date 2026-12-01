@@ -76,6 +76,9 @@ type Panel struct {
 	// Limit en Order: table, hoeveel hosts en desc (hoogste eerst) of asc.
 	Limit int    `json:"limit,omitempty"`
 	Order string `json:"order,omitempty"`
+	// Below (backlog 205): de grenzen gelden naar beneden, zoals vrije
+	// schijfruimte: oranje vanaf Warn en lager, rood vanaf Crit en lager.
+	Below bool `json:"below,omitempty"`
 }
 
 // BoardInput is wat de gebruiker bewaart (en wat een export bevat).
@@ -174,6 +177,13 @@ func (p *Panel) normalize() error {
 			return &FieldError{"ongeldige grens"}
 		}
 	}
+	// Rood ligt voorbij oranje, in de richting van de grenzen.
+	if p.Warn != nil && p.Crit != nil && (!p.Below && *p.Crit < *p.Warn || p.Below && *p.Crit > *p.Warn) {
+		if p.Below {
+			return &FieldError{"rood ligt bij \"lager is slechter\" onder oranje"}
+		}
+		return &FieldError{"rood ligt boven oranje"}
+	}
 	// Wat niet bij de soort hoort, valt weg; zo blijft een export proper.
 	keep := func(items, rng, limits, problems, text bool) {
 		if !items {
@@ -184,6 +194,9 @@ func (p *Panel) normalize() error {
 		}
 		if !limits {
 			p.Warn, p.Crit, p.Max = nil, nil, nil
+		}
+		if p.Warn == nil && p.Crit == nil {
+			p.Below = false
 		}
 		if !problems {
 			p.MinSeverity, p.HostID = 0, ""

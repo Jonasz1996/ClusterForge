@@ -18671,6 +18671,8 @@ export interface components {
       limit?: number;
       /** @description table: desc (hoogste eerst) of asc */
       order?: string;
+      /** @description Backlog 205: lager is slechter (zoals vrije ruimte): oranje vanaf warn en lager, rood vanaf crit en lager */
+      below?: boolean;
     };
     ZabbixDashboardInput: {
       name: string;

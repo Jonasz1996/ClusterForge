@@ -19515,6 +19515,7 @@ components:
         text: { type: string, description: "text: de tekst" }
         limit: { type: integer, description: "table: hoeveel hosts (1-50)" }
         order: { type: string, description: "table: desc (hoogste eerst) of asc" }
+        below: { type: boolean, description: "Backlog 205: lager is slechter (zoals vrije ruimte): oranje vanaf warn en lager, rood vanaf crit en lager" }
     ZabbixDashboardInput:
       type: object
       required: [name, description, refresh, panels]
