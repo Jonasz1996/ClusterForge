@@ -103,6 +103,11 @@ Ronde 20 (1/12 vroeg): punten 221 tot 232 zijn klaar (#493 tot #505;
 de data verder afronden, meldingen per cluster en het dashboard in Grafana
 uitbreiden.
 
+Ronde 21 (1/12 ochtend): punten 233 tot 244 zijn klaar (#506 tot #517).
+245 tot 256 zijn de nieuwe lijst: de stille kant van het dempen zichtbaar
+maken, meer uit de bestaande data halen en wat Jonas bij de test van deze
+rondes het eerst zal tegenkomen.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -112,7 +117,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 244 | API-gids: metrieken, tabellen en alarmen van ronde 20 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 245 | Meldingen: een gedempt cluster tonen op de clusterpagina (balk "meldingen gedempt tot …") | meldingen | L | Niet vergeten dat het stil is. |
+| 246 | Meldingen: dagoverzicht noemt wat er gedempt is | meldingen | L | Dempen blijft zichtbaar zonder de instellingen te openen. |
+| 247 | Data: tabel `muted` (wat nu gedempt is, sinds en tot wanneer) | data | L | Dempen in het maandrapport. |
+| 248 | Data: tabel `agents` (versie, laatst gezien, per node) | data | L | Achterblijvende agents in Power BI. |
+| 249 | Data: tabel `certificates` (naam, waar, vervaldatum) | data | L | Vervaldata in één overzicht. |
+| 250 | Prometheus: aantal gedempte clusters en titels apart | metrics | L | Alarm op een cluster dat te lang gedempt is. |
+| 251 | Grafana-dashboard: paneel Afleveringen per kanaal (notify_channels) | docs | L | Een stilvallend kanaal zien. |
+| 252 | Grafana-dashboard: paneel Back-ups per dag (backups_daily) | docs | L | De back-uptrend naast de rest. |
+| 253 | Ruis: per titel het laatste tijdstip tonen | meldingen | L | Weten of iets nog speelt voor je dempt. |
+| 254 | Zabbix-dashboards: probleempaneel als CSV | zabbix | L | Zoals grafiek en tabel. |
+| 255 | Docs: wat er in de meldingsinstellingen staat, in één pagina (docs/meldingen.md) | docs | M | Bundelen, dempen en stille uren uitgelegd. |
+| 256 | API-gids: metrieken, tabellen en alarmen van ronde 21 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -361,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 241 | Prometheus: duur van /data per tabel | #514 |
 | 242 | Zabbix-dashboards: tabel als CSV | #515 |
 | 243 | Docs: maandrapport met jobs, logins en ruis per titel | #516 |
+| 244 | API-gids ronde 20 (Meldingen en ruis) en ronde 21 | PR_NR |
