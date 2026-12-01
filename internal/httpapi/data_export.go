@@ -84,6 +84,14 @@ var dataSets = []dataSet{
 			ORDER BY array_position(ARRAY['kritiek','hoog','middel','laag','info'], f.severity), f.first_seen`,
 	},
 	{
+		// Backlog 267: Wat moet ik doen per dag en kleur (red, amber): het
+		// hoogste aantal regels tegelijk en het laatste van de dag.
+		Name: "attention_daily", Description: "Wat moet ik doen per dag en kleur (red, amber): het hoogste aantal regels tegelijk die dag en het laatste aantal. Begint bij deze versie.", Timed: true,
+		Columns: []string{"day", "tone", "max_count", "last_count"},
+		sql: `SELECT day::text, tone, max_count, last_count
+			FROM attention_daily WHERE day >= ($1 AT TIME ZONE $3)::date AND day < ($2 AT TIME ZONE $3)::date + 1 ORDER BY day, tone`,
+	},
+	{
 		Name: "uptime_daily", Description: "Per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.", Timed: true,
 		Columns: []string{"day", "cluster_id", "cluster", "environment", "uptime_percent", "down_seconds", "degraded_seconds", "outages"},
 		rows:    dataUptimeDaily,

@@ -115,13 +115,12 @@ het Grafana-dashboard aanvullen en de meldingen per kanaal beter volgen.
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
+hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
 | 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
@@ -400,3 +399,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 274 | App-recepten: versie bouwt rolling met back-up (vaultx, authentik, test) | #546 |
 | 272 | cssthema: parameter Aanmelden (geen, lokaal, oidc) | #547 |
 | 273 | cssthema: cssthema-account op elke node | #548 |
+| 267 | Data: tabel `attention_daily` | #549 |

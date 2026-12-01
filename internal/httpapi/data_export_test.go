@@ -182,6 +182,12 @@ func TestDataExport(t *testing.T) {
 		!strings.Contains(body, ",port,web,,,,hoog,Poort 23 open,open,") || strings.Contains(body, "Al dicht") {
 		t.Errorf("findings: %d %s", st, body)
 	}
+	// Backlog 267: Wat moet ik doen per dag; de lijst is hierboven al
+	// berekend (rood: het incident, oranje: de mislukte taak).
+	if st, body := getBody(t, c.base+"/api/v1/data/attention_daily?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "day,tone,max_count,last_count") || !strings.Contains(body, time.Now().Format("2006-01-02")+",red,") {
+		t.Errorf("attention_daily: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {
