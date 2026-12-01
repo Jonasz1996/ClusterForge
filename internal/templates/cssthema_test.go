@@ -561,3 +561,36 @@ func TestCssthemaOvernemen(t *testing.T) {
 		t.Fatalf("voorstart na terug: %v\n%s", err, out)
 	}
 }
+
+// Jonas 1/12: cssthema-account op elke node, met de instellingen en de venv
+// van het cluster.
+func TestCssthemaAccount(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	script, ok := files["/usr/local/sbin/cssthema-account"]
+	if !ok {
+		t.Fatal("/usr/local/sbin/cssthema-account ontbreekt")
+	}
+	dir := t.TempDir()
+	venv := filepath.Join(dir, "venv")
+	write(t, map[string]string{
+		filepath.Join(dir, "cssthema-account"):         script,
+		filepath.Join(dir, "cssthema.env"):             "AUTH_MODE=lokaal\nPOSTGRES_HOST=192.0.2.161\n",
+		filepath.Join(venv, "bin", "cssthema-account"): "#!/bin/sh\necho \"$AUTH_MODE $POSTGRES_HOST $*\"\n",
+	})
+	if err := os.Chmod(filepath.Join(venv, "bin", "cssthema-account"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(env ...string) (string, error) {
+		cmd := exec.Command("/bin/sh", filepath.Join(dir, "cssthema-account"), "nieuw", "jonas@example.be", "--rol", "admin")
+		cmd.Env = append(os.Environ(), append([]string{"CF_CT_TEST=1", "CF_CT_ACCOUNT_VENV=" + venv}, env...)...)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "cssthema.env")); err != nil || strings.TrimSpace(out) != "lokaal 192.0.2.161 nieuw jonas@example.be --rol admin" {
+		t.Fatalf("account: %v %q", err, out)
+	}
+	if out, err := run("CF_CT_ACCOUNT_ENV=" + filepath.Join(dir, "geen.env")); err == nil || !strings.Contains(out, "start cssthema eerst") {
+		t.Fatalf("zonder env: %v %q", err, out)
+	}
+}
