@@ -77,6 +77,8 @@ type AKRead struct {
 	Outposts     []AKOutpost       `json:"outposts"`
 	AuthFlows    []AKFlow          `json:"authorization_flows"`
 	InvalFlows   []AKFlow          `json:"invalidation_flows"`
+	// Health: outposts en certificaten (backlog 24); nil in een oude lezing.
+	Health *AKHealth `json:"health,omitempty"`
 }
 
 // EmbeddedOutpost geeft de ingebouwde outpost; nil zonder.
@@ -209,6 +211,7 @@ func (s *Service) readAuthentik(ctx context.Context, st Settings) (*AKRead, erro
 	// De invalidatieflow bestaat sinds 2024.10; een oudere Authentik geeft
 	// een lege lijst.
 	out.InvalFlows, _ = akList[AKFlow](ctx, s, st, node, "/flows/instances/?designation=invalidation")
+	out.Health = s.readAKHealth(ctx, st, node, out.Outposts)
 	for _, l := range []*[]AKApplication{&out.Applications} {
 		if *l == nil {
 			*l = []AKApplication{}
