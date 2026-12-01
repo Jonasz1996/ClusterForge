@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
 
 // Backlog 178: syslog dat faalt in het dagoverzicht.
@@ -31,5 +33,24 @@ func TestDailyDuration(t *testing.T) {
 		if got := dailyDuration(d); got != want {
 			t.Errorf("%v: %q", d, got)
 		}
+	}
+}
+
+// Backlog 186: nieuwe Zabbix-problemen van ernst hoog en ramp.
+func TestDailyZabbixFrom(t *testing.T) {
+	now := time.Now()
+	if got := dailyZabbixFrom(nil, now); got != nil {
+		t.Fatalf("nil: %v", got)
+	}
+	snap := &zabbixmon.Snapshot{Problems: []zabbixmon.Problem{
+		{Name: "Schijf vol", Severity: 4, Since: now.Add(-time.Hour), Hosts: []zabbixmon.HostRef{{Name: "db1"}}},
+		{Name: "Host weg", Severity: 5, Since: now.Add(-2 * time.Hour), Acknowledged: true},
+		{Name: "Oud", Severity: 5, Since: now.Add(-48 * time.Hour)},
+		{Name: "Onderdrukt", Severity: 5, Since: now.Add(-time.Hour), Suppressed: true},
+		{Name: "Gemiddeld", Severity: 3, Since: now.Add(-time.Hour)},
+	}}
+	got := strings.Join(dailyZabbixFrom(snap, now), "|")
+	if got != "Zabbix ramp: Host weg|Zabbix hoog: Schijf vol (db1), niet bevestigd" {
+		t.Fatalf("%q", got)
 	}
 }

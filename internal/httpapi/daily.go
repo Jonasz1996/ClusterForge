@@ -14,6 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/servicedown"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
 
 // dailyAttention is hoeveel regels van Wat moet ik doen in het
@@ -73,6 +74,11 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	d.API = s.dailyAPI(ctx, now)
 	d.Security = s.dailySecurity(ctx, now)
 	d.Monitoring = s.dailyMonitoring(ctx, now)
+	if s.zabbixMon != nil {
+		if snap, _, ok := s.zabbixMon.Current(); ok {
+			d.Monitoring = append(d.Monitoring, dailyZabbixFrom(snap, now)...)
+		}
+	}
 	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
 	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
@@ -354,4 +360,49 @@ func dailyDuration(d time.Duration) string {
 		return plural(int(d.Hours()), "uur", "uur")
 	}
 	return plural(int(d.Hours()/24), "dag", "dagen")
+}
+
+// dailyZabbixFrom (backlog 186): Zabbix-problemen van ernst hoog of ramp die
+// de voorbije 24 uur begonnen en nog open staan, zonder onderdrukte; de
+// ernstigste eerst, hoogstens vijf regels.
+func dailyZabbixFrom(snap *zabbixmon.Snapshot, now time.Time) []string {
+	if snap == nil {
+		return nil
+	}
+	var ps []zabbixmon.Problem
+	for _, p := range snap.Problems {
+		if !p.Suppressed && p.Severity >= 4 && now.Sub(p.Since) < 24*time.Hour {
+			ps = append(ps, p)
+		}
+	}
+	slices.SortStableFunc(ps, func(a, b zabbixmon.Problem) int {
+		if a.Severity != b.Severity {
+			return b.Severity - a.Severity
+		}
+		return a.Since.Compare(b.Since)
+	})
+	var out []string
+	for i, p := range ps {
+		if i == dailySecurityMax {
+			out = append(out, fmt.Sprintf("… en nog %d Zabbix-problemen", len(ps)-i))
+			break
+		}
+		word := "hoog"
+		if p.Severity >= 5 {
+			word = "ramp"
+		}
+		line := "Zabbix " + word + ": " + p.Name
+		var hosts []string
+		for _, h := range p.Hosts {
+			hosts = append(hosts, h.Name)
+		}
+		if len(hosts) > 0 {
+			line += " (" + strings.Join(hosts, ", ") + ")"
+		}
+		if !p.Acknowledged {
+			line += ", niet bevestigd"
+		}
+		out = append(out, line)
+	}
+	return out
 }
