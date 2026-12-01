@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestDraaitVersieNaHerstart (backlog 289): cssthema en VaultX wachten na
@@ -118,5 +119,44 @@ func TestAuthentikStatusImage(t *testing.T) {
 	stub("")
 	if out, _ := n.run(nil, "status"); !strings.Contains(out, "geen server van het cluster") {
 		t.Errorf("geen server:\n%s", out)
+	}
+}
+
+// TestStatusDraaitGebouwd (backlog 311): status van cssthema en VaultX zegt
+// of de dienst na de laatste build gestart is.
+func TestStatusDraaitGebouwd(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	ct := newCTNode(t, files[ctCtl], files[ctBase], "SECRET_KEY="+ctSecret+"\n", "abc123", "cssthema", 5433)
+	vtpl, vc := vxContext(t, nil)
+	vfiles, _ := npmFiles(t, vtpl, vc)
+	vx := newVXNode(t, vfiles[vxCtl], "", vfiles[vxBase], "SECRET_KEY="+vxSecret+"\n", "abc123", "", "vaultx")
+	for _, n := range []struct {
+		naam, dir string
+		run       func(...string) (string, error)
+	}{{"cssthema", ct.dir, ct.run}, {"vaultx", vx.dir, vx.run}} {
+		t.Run(n.naam, func(t *testing.T) {
+			stub := filepath.Join(n.dir, "bin", "systemctl")
+			setStart := func(when string) {
+				write(t, map[string]string{stub: "#!/bin/sh\ncase \"$*\" in\n\"show -p ActiveEnterTimestamp --value \"*) echo '" + when + "' ;;\nesac\nexit 0\n"})
+				if err := os.Chmod(stub, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Gestart een uur voor de build: herstart nodig.
+			gebouwd := filepath.Join(n.dir, "state", "gebouwd")
+			now := time.Now()
+			if err := os.Chtimes(gebouwd, now, now); err != nil {
+				t.Fatal(err)
+			}
+			setStart(now.Add(-time.Hour).Format("Mon 2006-01-02 15:04:05 MST"))
+			if out, _ := n.run("status"); !strings.Contains(out, "gebouwd na de laatste start") {
+				t.Errorf("start voor de build:\n%s", out)
+			}
+			setStart(now.Add(time.Minute).Format("Mon 2006-01-02 15:04:05 MST"))
+			if out, _ := n.run("status"); !strings.Contains(out, "de gebouwde commit, gestart") {
+				t.Errorf("start na de build:\n%s", out)
+			}
+		})
 	}
 }
