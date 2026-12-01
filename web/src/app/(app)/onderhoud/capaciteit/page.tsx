@@ -17,7 +17,7 @@ import { call } from "@/lib/replace";
 
 type Point = { day: string; used_bytes: number; size_bytes: number };
 type Item = {
-  kind: "node" | "storage" | "memory" | "cpu";
+  kind: "node" | "storage" | "memory" | "cpu" | "pbs";
   key: string;
   label: string;
   location: string;
@@ -75,7 +75,7 @@ function cpuGrowth(perWeek: number) {
 }
 
 function kindLabel(kind: Item["kind"]) {
-  return kind === "node" ? "bestandssysteem" : kind === "memory" ? "geheugen" : kind === "cpu" ? "processor" : "Proxmox-opslag";
+  return kind === "node" ? "bestandssysteem" : kind === "memory" ? "geheugen" : kind === "cpu" ? "processor" : kind === "pbs" ? "PBS-datastore" : "Proxmox-opslag";
 }
 
 function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
@@ -152,7 +152,7 @@ export default function CapacityPage() {
   });
   const data = q.data;
   const shown = weeks ?? String(data?.weeks ?? "");
-  const disks = data?.items.filter((i) => i.kind === "node" || i.kind === "storage") ?? [];
+  const disks = data?.items.filter((i) => i.kind === "node" || i.kind === "storage" || i.kind === "pbs") ?? [];
   const mem = data?.items.filter((i) => i.kind === "memory") ?? [];
   const cpu = data?.items.filter((i) => i.kind === "cpu") ?? [];
   const soon = disks.filter((i) => i.soon);
@@ -166,7 +166,7 @@ export default function CapacityPage() {
     <div className="space-y-6">
       <PageHeader
         title="Capaciteit"
-        description="Per schijf hoe snel hij groeit en wanneer hij vol zit, volgens de trend van de laatste weken. ClusterForge meet elk uur de bestandssystemen van de nodes, de Proxmox-opslag en het geheugen en de CPU van de Proxmox-hosts; na vijf dagen metingen komt er een voorspelling."
+        description="Per schijf hoe snel hij groeit en wanneer hij vol zit, volgens de trend van de laatste weken. ClusterForge meet elk uur de bestandssystemen van de nodes, de Proxmox-opslag, de datastores van de Backup Servers en het geheugen en de CPU van de Proxmox-hosts; na vijf dagen metingen komt er een voorspelling."
       />
       <QueryState q={q}>
         {data && (

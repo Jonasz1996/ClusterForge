@@ -47,7 +47,18 @@ const (
 	// de piek van elke dag in procent, bewaard als honderdsten van een
 	// procent tegenover CPUScale.
 	KindCPU = "cpu"
+	// KindPBS is een datastore van een Proxmox Backup Server (backlog 43).
+	KindPBS = "pbs"
 )
+
+// ExtStore is opslag die ClusterForge niet zelf uit de database leest,
+// zoals een PBS-datastore (backlog 43). Days is per dag (00:00 UTC) de
+// hoogste bezetting als fractie, voor de dagen vóór de eerste meting.
+type ExtStore struct {
+	Key, Label, Location, Href string
+	Used, Size                 int64
+	Days                       map[time.Time]float64
+}
 
 // CPUScale is de "grootte" van een CPU-meting: 100 % in honderdsten.
 const CPUScale = 10000
@@ -85,6 +96,8 @@ type Service struct {
 	// Used in honderdsten van een procent en Total CPUScale); nil: de
 	// Proxmox-sync.
 	CPU MemPeaks
+	// PBS leest de datastores van de Proxmox Backup Servers; nil: geen.
+	PBS func(ctx context.Context) ([]ExtStore, error)
 }
 
 func NewService(pool *pgxpool.Pool, log *slog.Logger) *Service {
@@ -183,6 +196,11 @@ func (s *Service) Collect(ctx context.Context) error {
 		return err
 	}
 	day := s.Now().Format("2006-01-02")
+	if s.PBS != nil {
+		if err := s.collectExt(ctx, KindPBS, s.PBS); err != nil {
+			s.log.Warn("PBS-datastores meten mislukt", "err", err)
+		}
+	}
 	if err := s.collectHosts(ctx); err != nil {
 		s.log.Warn("geheugen en CPU van de Proxmox-hosts meten mislukt", "err", err)
 	}
@@ -197,6 +215,41 @@ func (s *Service) Collect(ctx context.Context) error {
 	}
 	_, err = s.pool.Exec(ctx, `DELETE FROM capacity_history WHERE day < $1::date - $2::int`, day, keepDays)
 	return err
+}
+
+// collectExt bewaart opslag van buiten (backlog 43): de geschiedenis per dag
+// voor de dagen die nog ontbreken, en vandaag de huidige bezetting (de
+// hoogste van de dag blijft staan).
+func (s *Service) collectExt(ctx context.Context, kind string, read func(ctx context.Context) ([]ExtStore, error)) error {
+	list, err := read(ctx)
+	if err != nil {
+		return err
+	}
+	now := s.Now()
+	today := now.Format("2006-01-02")
+	for _, x := range list {
+		if x.Size < minSize {
+			continue
+		}
+		for d, f := range x.Days {
+			if day := d.Format("2006-01-02"); day == today || d.Before(now.AddDate(0, 0, -Window)) {
+				continue
+			}
+			if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
+				VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8) ON CONFLICT (kind, key, day) DO NOTHING`,
+				kind, x.Key, d.Format("2006-01-02"), x.Label, x.Location, x.Href, int64(f*float64(x.Size)), x.Size); err != nil {
+				return err
+			}
+		}
+		if _, err := s.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, href, used_bytes, size_bytes)
+			VALUES ($1, $2, $3::date, $4, $5, $6, $7, $8)
+			ON CONFLICT (kind, key, day) DO UPDATE SET label = EXCLUDED.label, location = EXCLUDED.location, href = EXCLUDED.href,
+			used_bytes = greatest(capacity_history.used_bytes, EXCLUDED.used_bytes), size_bytes = EXCLUDED.size_bytes`,
+			kind, x.Key, today, x.Label, x.Location, x.Href, x.Used, x.Size); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // hostKind beschrijft een meting per Proxmox-host: geheugen of CPU.
