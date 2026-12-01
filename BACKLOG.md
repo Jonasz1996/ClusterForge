@@ -33,10 +33,27 @@ Ronde 7 (30/11 nacht): punten 65 tot 76 zijn klaar (#295 tot #306); 77 tot
 buiten brengen, tokens vernieuwen zoals importsleutels) en dichten kleine
 gaten in meldingen en bewaking.
 
+Ronde 8 (30/11 nacht): punten 77 tot 88 zijn klaar (#308 tot #324); 89 tot
+100 zijn de nieuwe lijst. Ze ronden de API-tokens af (bewerken, gebruik
+zien), brengen de hashketen ook over het archief en maken ClusterForge
+zelf beter zichtbaar.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 89 | Routes van ronde 6 en 7 in openapi.yaml (lijst uit #317 korter) | docs | M | Scripts en de typegenerator kennen ze nu niet |
+| 90 | Echtheid: ook gearchiveerde maanden nakijken tegen de zegels | security | M | Nu telt "in het archief" zonder controle als in orde |
+| 91 | API-token bewerken: naam, rem en clusters aanpassen zonder nieuw geheim | feature | M | Nu moet je een nieuw token maken en het oude intrekken |
+| 92 | Meldingen: uitkomst van de test naast het kanaal | ux | L | De uitkomst staat nu onderaan, ver van de knop |
+| 93 | /metrics: geremde aanvragen per token | feature | M | Een scraper ziet niet welk token tegen de rem loopt |
+| 94 | ClusterForge zelf: gezondheid (database, VictoriaMetrics, NATS) bovenaan | ux | M | /health weet het, de pagina toont het niet |
+| 95 | Logboek: API-token gebruikt vanaf een nieuw IP-adres | security | M | Een uitgelekt token valt zo sneller op |
+| 96 | Herinnering: zeg hoe lang de regel al rood is | bug | M | Met herhalen (#320) klopt "na N uur" niet meer |
+| 97 | Rem instelbaar voor importsleutels | feature | L | Zoals bij API-tokens (#324) |
+| 98 | Weekrapport: API-gebruik per token (aanvragen, geremd) | feature | M | Wie de API gebruikt, staat nergens in een overzicht |
+| 99 | Logboek → Echtheid: zegels als CSV downloaden | security | L | Om de keten ook buiten ClusterForge te kunnen nakijken |
+| 100 | Wat moet ik doen: API-route met veel fouten (5xx) | feature | M | De meting uit #297 ziet het, niemand anders |
 
 ## Klaar
 
@@ -129,4 +146,4 @@ gaten in meldingen en bewaking.
 | 85 | Test: route zonder beschrijving faalt (lijst van 78 mag alleen krimpen) | #317 |
 | 86 | Herinnering elke 24 uur herhalen (keuze) | #320 |
 | 87 | API-gids: /health en hashketen; openapi.yaml-link hersteld | #321 |
-| 88 | Rem per API-token: normaal of ruim (migratie 00204) | PR_NR |
+| 88 | Rem per API-token: normaal of ruim (migratie 00204) | #324 |
