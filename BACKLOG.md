@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 228 | Wat moet ik doen: regel als een tabel twee dagen niet meer gelezen werd | aandacht | L | Een stilgevallen Power BI-vernieuwing opmerken zonder Prometheus. |
 | 229 | Grafana: voorbeelddashboard om te importeren (docs/grafana-dashboard.json) | docs | M | In één klik uptime, incidenten en meldingen in Grafana. |
 | 230 | Zabbix-dashboards: de reeks van een paneel als CSV downloaden | zabbix | L | Een grafiek meteen in Excel verder bekijken. |
 | 231 | API-gids: voorbeeldalarmen per groep tonen (meldingen, data, kube, OPNsense) | docs | L | De lijst is lang geworden. |
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 225 | Data: tabel logins_daily | #497 |
 | 226 | Data: tabel jobs | #498 |
 | 227 | Prometheus: afgekapte /data-antwoorden | #499 |
+| 228 | Wat moet ik doen: rapport leest /data niet meer | PR_NR |

@@ -1,9 +1,13 @@
 package httpapi
 
 import (
+	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
 // dataReads telt per tabel hoe vaak /api/v1/data gelezen werd en wanneer
@@ -69,4 +73,42 @@ func (d *dataReads) write(m *promWriter) {
 	for _, k := range names {
 		m.line("clusterforge_data_last_read_timestamp_seconds", map[string]string{"table": k}, float64(d.by[k].last.Unix()))
 	}
+}
+
+// dataStaleAfter: zo lang zonder lezing van een tabel die eerder wel gelezen
+// werd, geeft een regel in Wat moet ik doen (backlog 228). Power BI ververst
+// meestal dagelijks; twee dagen laat één gemiste vernieuwing toe.
+const dataStaleAfter = 48 * time.Hour
+
+// stale geeft de tabellen die al dataStaleAfter niet meer gelezen werden,
+// met hun laatste lezing, op naam.
+func (d *dataReads) stale(now time.Time) (names []string, last time.Time) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for k, r := range d.by {
+		if now.Sub(r.last) >= dataStaleAfter {
+			names = append(names, k)
+			if r.last.After(last) {
+				last = r.last
+			}
+		}
+	}
+	sort.Strings(names)
+	return names, last
+}
+
+// dataStaleAttention: een rapport (Power BI, Grafana) las een tabel eerder
+// wel, maar al twee dagen niet meer. Een tabel die nooit gelezen werd, geeft
+// niets.
+func (s *Server) dataStaleAttention(_ context.Context) []gen.AttentionItem {
+	names, last := s.dataReads.stale(time.Now())
+	if len(names) == 0 {
+		return nil
+	}
+	return []gen.AttentionItem{{Id: "data-stale", Tone: gen.AttentionItemToneAmber, Count: len(names), Href: "/instellingen/api",
+		Title:  "Een rapport leest /data niet meer",
+		Detail: strings.Join(names, ", ") + ": laatst gelezen " + last.Local().Format("2/1 15:04"),
+		Help: ptr("Power BI, Excel of Grafana las deze tabellen eerder, maar al twee dagen niet meer. Kijk of de geplande vernieuwing " +
+			"nog loopt, of de on-premises data gateway draait en of het token nog geldig is (Instellingen → API-tokens). Gebruik je het " +
+			"rapport niet meer, zet de regel dan weg. Na een herstart van ClusterForge begint de telling opnieuw.")}}
 }
