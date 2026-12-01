@@ -70,6 +70,7 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	d.Oldest = dailyOldestOf(a.Items, now)
 	d.Week = s.dailyWeek(ctx, now)
 	d.API = s.dailyAPI(ctx, now)
+	d.Security = s.dailySecurity(ctx, now)
 	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
 	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
@@ -254,3 +255,40 @@ func dailyOldestOf(items []gen.AttentionItem, now time.Time) []notify.DailyOld {
 	}
 	return out
 }
+
+// dailySecurity (backlog 166): bevindingen van ernst kritiek of hoog die de
+// voorbije 24 uur voor het eerst gezien werden en nog open staan, de
+// ernstigste eerst; hoogstens vijf regels en dan hoeveel er nog zijn.
+func (s *Server) dailySecurity(ctx context.Context, now time.Time) []string {
+	rows, err := s.pool.Query(ctx, `SELECT f.severity, f.title, coalesce(n.hostname, f.subject)
+		FROM security_findings f LEFT JOIN nodes n ON n.id = f.node_id
+		WHERE f.status = 'open' AND f.severity IN ('kritiek', 'hoog') AND f.first_seen >= $1
+		ORDER BY f.severity = 'kritiek' DESC, f.first_seen, f.title`, now.Add(-24*time.Hour))
+	if err != nil {
+		s.log.WarnContext(ctx, "dagoverzicht: bevindingen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	n := 0
+	for rows.Next() {
+		var sev, title, where string
+		if rows.Scan(&sev, &title, &where) != nil {
+			continue
+		}
+		n++
+		if len(out) < dailySecurityMax {
+			line := sev + ": " + title
+			if where != "" {
+				line += " (" + where + ")"
+			}
+			out = append(out, line)
+		}
+	}
+	if n > len(out) {
+		out = append(out, fmt.Sprintf("… en nog %d", n-len(out)))
+	}
+	return out
+}
+
+const dailySecurityMax = 5
