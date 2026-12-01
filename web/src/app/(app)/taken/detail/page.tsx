@@ -8,6 +8,7 @@ import { HistoryCard } from "@/components/audit/AuditList";
 import { jobDuration, JobStatusBadge } from "@/components/jobs/JobList";
 import { FailedDeploy } from "@/components/jobs/FailedDeploy";
 import { ResumeUpdate } from "@/components/jobs/ResumeUpdate";
+import { ApplyUnhealthy, applyUnhealthy } from "@/components/jobs/ApplyUnhealthy";
 import { Steps } from "@/components/jobs/Steps";
 import { QueryState } from "@/components/inventory/bits";
 import { Alert, Button, Card, PageHeader } from "@/components/ui";
@@ -85,6 +86,7 @@ function JobDetailInner() {
             }
           />
           {job.data.status === "failed" && job.data.error && <Alert>{job.data.error}</Alert>}
+          {applyUnhealthy(job.data) && <ApplyUnhealthy job={job.data} />}
           {job.data.retryable && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
               Opnieuw proberen gaat verder bij de stap die misliep; wat al gelukt is, wordt overgeslagen.

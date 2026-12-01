@@ -138,7 +138,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 304 | Taakdetail: bij een mislukte herstart na een nieuwe versie het commando om de back-up van vóór de update terug te zetten tonen | web | H | Wie de fout ziet, moet meteen de weg terug zien. |
 | 305 | Draaiboek: per recept een stuk "Terugdraaien na een update" uit pre_update en de commando's | docs | M | Eén plek per cluster, ook op papier. |
 | 306 | Grafana: panelen accounts zonder 2FA en Toepassen per week | grafana | L | De nieuwe metriek en tabel in het dashboard. |
 | 307 | Data rollouts: kolom failed_node (de node waar de uitrol stopte) | data | M | Zien welke node een update telkens tegenhoudt. |
@@ -455,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 301 | Wat moet ik doen: beheerder zonder 2FA | #577 |
 | 302 | Accounts: laatste login en nooit aangemeld | #578 |
 | 303 | Logboek: snelfilter Aanmelden en accounts | #579 |
+| 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | #580 |
