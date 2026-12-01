@@ -185,6 +185,26 @@ func (s *Server) GetZabbixLatest(w http.ResponseWriter, r *http.Request, params 
 	writeJSON(w, http.StatusOK, out)
 }
 
+// GetZabbixByKey geeft één item-key over alle hosts (Jonas 1/12, punt 2).
+func (s *Server) GetZabbixByKey(w http.ResponseWriter, r *http.Request, params gen.GetZabbixByKeyParams) {
+	limit := 10
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+	asc := params.Order != nil && *params.Order == gen.Asc
+	out, err := s.zabbixMon.ByKey(r.Context(), params.Key, limit, asc)
+	if err != nil {
+		var fe *zabbixmon.FieldError
+		if errors.As(err, &fe) {
+			writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
+			return
+		}
+		s.zabbixReadError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // --- eigen dashboards (M4) ---
 
 func (s *Server) zabbixBoardError(w http.ResponseWriter, r *http.Request, err error) {

@@ -5874,6 +5874,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/zabbix/items/by-key": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Eén item-key over alle hosts
+     * @description Jonas 1/12, punt 2: voor het tabelpaneel van een eigen dashboard. Per host die ClusterForge kent de laatste
+     *     waarde van deze key (alleen getallen), de hoogste eerst (of met order=asc de laagste). 30 s gecachet.
+     */
+    get: operations["getZabbixByKey"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/zabbix/dashboards": {
     parameters: {
       query?: never;
@@ -18572,14 +18593,17 @@ export interface components {
       host_name: string;
     };
     ZabbixBoardItem: {
+      /** @description Leeg als key gezet is */
       itemid: string;
+      /** @description Jonas 1/12: een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host */
+      key?: string;
       /** @description Eigen naam in de legende; leeg is de naam uit Zabbix */
       label: string;
     };
     ZabbixPanel: {
       /** @description Leeg bij een nieuw paneel; de server geeft er een */
       id: string;
-      /** @description Een van: graph, stat, gauge, problems, text */
+      /** @description Een van: graph, stat, gauge, problems, text, table */
       type: string;
       title: string;
       /** @description Breedte in kolommen */
@@ -18602,6 +18626,10 @@ export interface components {
       hostid: string;
       /** @description text: de tekst */
       text: string;
+      /** @description table: hoeveel hosts (1-50) */
+      limit?: number;
+      /** @description table: desc (hoogste eerst) of asc */
+      order?: string;
     };
     ZabbixDashboardInput: {
       name: string;
@@ -30114,6 +30142,35 @@ export interface operations {
       query: {
         /** @description Item-id's, met komma's gescheiden */
         itemids: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ZabbixLatestItem"][];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      502: components["responses"]["Error"];
+    };
+  };
+  getZabbixByKey: {
+    parameters: {
+      query: {
+        /** @description De item-key, zoals system.cpu.util of vfs.fs.size[/,pused] */
+        key: string;
+        /** @description Hoeveel hosts (1-50, standaard 10) */
+        limit?: number;
+        order?: "asc" | "desc";
       };
       header?: never;
       path?: never;
