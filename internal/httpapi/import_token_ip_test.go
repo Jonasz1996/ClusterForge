@@ -56,10 +56,11 @@ func TestImportTokenNewIP(t *testing.T) {
 		Items []struct {
 			ID       string   `json:"id"`
 			KnownIPs []string `json:"known_ips"`
+			Usage14d []int64  `json:"usage_14d"`
 		} `json:"items"`
 	}
 	c.do("GET", "/api/v1/security/import-tokens", nil, &list)
-	if len(list.Items) != 1 || len(list.Items[0].KnownIPs) != 2 {
+	if len(list.Items) != 1 || len(list.Items[0].KnownIPs) != 2 || len(list.Items[0].Usage14d) != 14 {
 		t.Fatalf("lijst: %+v", list.Items)
 	}
 	if s := c.do("DELETE", "/api/v1/security/import-tokens/"+list.Items[0].ID+"/known-ips", nil, nil); s != http.StatusNoContent {

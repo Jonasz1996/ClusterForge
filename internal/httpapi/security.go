@@ -573,6 +573,18 @@ func (s *Server) ListSecurityImportTokens(w http.ResponseWriter, r *http.Request
 			list[i].Limited24h = s.tokenLimited.count(list[i].ID, now)
 		}
 	}
+	// Backlog 126: het gebruik per dag, zoals bij API-tokens.
+	usage, err := s.tokenUsageDays(r.Context(), usageDays)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	for i := range list {
+		list[i].Usage14d = usage[list[i].ID]
+		if list[i].Usage14d == nil {
+			list[i].Usage14d = make([]int64, usageDays)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "path": importBase + "/nmap"})
 }
 
