@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 )
 
@@ -80,4 +82,23 @@ func (s *Server) syslogError(w http.ResponseWriter, r *http.Request, err error) 
 		s.internalError(w, r, err)
 	}
 	return true
+}
+
+// syslogAttention (backlog 31): het doorsturen faalt al 10 minuten of loopt
+// ver achter.
+func (s *Server) syslogAttention(ctx context.Context) []gen.AttentionItem {
+	if s.syslog == nil {
+		return nil
+	}
+	title, detail, red, ok := s.syslog.Attention(ctx)
+	if !ok {
+		return nil
+	}
+	tone := gen.AttentionItemToneAmber
+	if red {
+		tone = gen.AttentionItemToneRed
+	}
+	help := "ClusterForge stuurt het logboek door naar de syslog-server of SIEM uit Instellingen → Logboek naar syslog. Lukt dat niet, dan wacht het en " +
+		"probeert het elke 5 seconden opnieuw; niets gaat verloren. Kijk of de server draait, de poort open staat en het certificaat klopt (Testbericht sturen)."
+	return []gen.AttentionItem{{Id: "syslog-forward", Tone: tone, Count: 1, Href: "/instellingen#syslog", Title: title, Detail: detail, Help: &help}}
 }
