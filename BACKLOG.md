@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 245 | Meldingen: een gedempt cluster tonen op de clusterpagina (balk "meldingen gedempt tot …") | meldingen | L | Niet vergeten dat het stil is. |
 | 246 | Meldingen: dagoverzicht noemt wat er gedempt is | meldingen | L | Dempen blijft zichtbaar zonder de instellingen te openen. |
 | 247 | Data: tabel `muted` (wat nu gedempt is, sinds en tot wanneer) | data | L | Dempen in het maandrapport. |
 | 248 | Data: tabel `agents` (versie, laatst gezien, per node) | data | L | Achterblijvende agents in Power BI. |
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 242 | Zabbix-dashboards: tabel als CSV | #515 |
 | 243 | Docs: maandrapport met jobs, logins en ruis per titel | #516 |
 | 244 | API-gids ronde 20 (Meldingen en ruis) en ronde 21 | #517 |
+| 245 | Gedempt cluster op de clusterpagina | #519 |
