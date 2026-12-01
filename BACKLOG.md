@@ -169,7 +169,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 348 | Instellingen: de kaart Accounts alleen voor beheerders, een kijker ziet uitleg in plaats van een fout | web | M | Nu krijgt een kijker "laden mislukte". |
 | 349 | CLI: user create met rol en tijdelijk wachtwoord (naast admin create) | cli | L | Een tweede account zonder webinterface. |
 | 350 | Weekmelding: break-glass 90 dagen niet getest als regel | rapport | L | De noodweg testen staat in de wekelijkse samenvatting. |
 | 351 | Toepassen-venster: hoe lang de vorige Toepassen per node duurde (verwachte duur) | web | M | Weten hoe lang je moet wachten. |
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 345 | Accounts: nog te koppelen | #622 |
 | 346 | Notitie per account (migratie 00224) | #623 |
 | 347 | Sessies van een ander account afmelden | #624 |
+| 348 | Accounts: uitleg voor een kijker | PR_NR |

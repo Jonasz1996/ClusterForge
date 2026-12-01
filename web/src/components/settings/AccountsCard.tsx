@@ -15,11 +15,13 @@ const accountsKey = ["auth", "oidc", "accounts"] as const;
 // wachtwoord; het lokale wachtwoord en de 2FA van dat account blijven.
 export function AccountsCard() {
   const qc = useQueryClient();
+  const me = useMe().data;
+  const isAdmin = me?.user.role === "admin";
   const q = useQuery({
     queryKey: accountsKey,
+    enabled: isAdmin,
     queryFn: async () => unwrap(await api.GET("/auth/oidc/accounts")).items,
   });
-  const me = useMe().data;
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [now] = useState(() => Date.now());
@@ -212,6 +214,18 @@ export function AccountsCard() {
   // Backlog 302: accounts die al 90 dagen (of nooit) aanmeldden.
   const oud = rows.filter((a) => !a.disabled && (!a.last_login_at || now - new Date(a.last_login_at).getTime() > 90 * 86_400_000)).length;
 
+  // Backlog 348: een kijker ziet uitleg in plaats van "laden mislukte".
+  if (me && !isAdmin) {
+    return (
+      <Card title="Accounts">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Alleen een beheerder maakt accounts aan en wijzigt rollen, break-glass en herstel. Je bent aangemeld als kijker (alleen-lezen). Je
+          eigen wachtwoord, 2FA, Authentik-koppeling en sessies staan op deze pagina bij je eigen account. Meer rechten nodig? Vraag het aan
+          een beheerder.
+        </p>
+      </Card>
+    );
+  }
   return (
     <Card title="Accounts">
       <div className="space-y-3 text-sm">
