@@ -250,11 +250,15 @@ runbook:
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
     Naast de dumps van de database: /var/backups/homepage; de sync homepage-backups zet ze op de andere nodes.
+    Een nieuwe Versie van de homepage maakt op elke node eerst een dump (homepage-…dump in /var/backups/homepage/cf-voor-update, met de commit en de versie van TimescaleDB ernaast).
+    Terugdraaien: Versie terug op de commit van die dump en Toepassen, daarna Back-up van vóór de update terugzetten op de node met de primary van de database (de stand van nu gaat eerst in een dump …-voor-terugzetten), en de homepage herstarten op elke node.
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u cf-homepage-api -n 200 --no-pager", on: all }
     - { title: "Back-ups van vóór een update op deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh backups", on: all }
     - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/homepage-ctl.sh voor-update", on: vip }
+    - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit; op de primary van de database)", run: "/usr/local/lib/clusterforge/homepage-ctl.sh terugzetten" }
+    - { title: "Homepage herstarten (na terugzetten)", run: "systemctl restart cf-homepage-api cf-homepage-syslog", on: all }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-

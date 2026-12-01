@@ -572,6 +572,36 @@ func TestHomepageOvernemen(t *testing.T) {
 		t.Errorf("backups: %v\n%s", err, out)
 	}
 
+	// Backlog 287: terugzetten. Met een andere commit gebouwd: weigeren.
+	before, err := doelCount("SELECT count(*) FROM services")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "main ffff\n"})
+	if out, err := n.run("terugzetten"); err == nil || !strings.Contains(out, "Zet eerst Versie") {
+		t.Fatalf("terugzetten met een andere commit: %v\n%s", err, out)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "main " + commit + "\n"})
+	conn, err = pgx.ConnectConfig(ctx, doelCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe(conn, hpn("SET ROLE cf_hp_eigenaar"))
+	exe(conn, "INSERT INTO services (name) VALUES ('na-de-update')")
+	_ = conn.Close(ctx)
+	if out, err := n.run("terugzetten"); err != nil || !strings.Contains(out, "Teruggezet") {
+		t.Fatalf("terugzetten: %v\n%s", err, out)
+	}
+	if after, err := doelCount("SELECT count(*) FROM services"); err != nil || after != before {
+		t.Errorf("services na terugzetten: %d (voor %d): %v", after, before, err)
+	}
+	if out, err := n.run("voorstart"); err != nil {
+		t.Errorf("voorstart na terugzetten (markering?): %v\n%s", err, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(n.dir, "backups", "cf-voor-update", "homepage-*-voor-terugzetten.dump")); len(m) != 1 {
+		t.Errorf("stand van voor het terugzetten: %v", m)
+	}
+
 	// Terugweg: dump van het cluster, markering weg, oude homepage en haar
 	// nginx weer aan.
 	out, err = n.run("terug")
