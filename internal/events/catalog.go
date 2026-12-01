@@ -212,6 +212,8 @@ var Known = map[string]Spec{
 	"crowdsec.notify_changed":        {CategorySecurity, "CrowdSec-meldingen gewijzigd"},
 	"notify.sent_now":                {CategorySecurity, "Dag- of weekoverzicht meteen gestuurd"},
 	"notify.settings_changed":        {CategorySecurity, "Meldingen van ClusterForge gewijzigd"},
+	"notify.muted":                   {CategorySecurity, "Soort melding gedempt"},
+	"notify.unmuted":                 {CategorySecurity, "Soort melding weer aangezet"},
 	"firewall.settings_changed":      {CategorySecurity, "Firewall-instellingen gewijzigd"},
 	"firewall.mode_changed":          {CategorySecurity, "Firewallbeheer van node gewijzigd"},
 	"firewall.applied":               {CategorySecurity, "Firewallregels toegepast op node"},

@@ -1,0 +1,379 @@
+package notify
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+)
+
+// Jonas 1/12, punt 3: belangrijke meldingen mogen niet meer verzuipen onder
+// de ruis. Daarom:
+//
+//   - Kritiek gaat altijd eerst en altijd door: niet gebundeld, niet
+//     gedempt, niet tegengehouden door de grens van 30 per uur.
+//   - Dezelfde melding (soort en titel) die het laatste uur al vertrok, gaat
+//     niet opnieuw; ze telt wel mee in de cijfers.
+//   - Komen er in één ronde meer dan BundleAfter andere meldingen voor een
+//     kanaal, dan krijgt dat kanaal er één bericht met de lijst.
+//   - Een soort die je dempt, komt niet meer (behalve kritiek).
+//   - Wat er met elke melding gebeurde, staat in notify_log; Instellingen →
+//     Meldingen toont de luidste soorten van de laatste 7 dagen.
+
+// BundleAfter: zoveel meldingen per ronde gaan los; meer worden één bericht.
+const BundleAfter = 3
+
+// RepeatWindow: dezelfde melding gaat binnen dit venster maar één keer.
+const RepeatWindow = time.Hour
+
+// logKeep is hoe lang notify_log bewaard blijft.
+const logKeep = 30 * 24 * time.Hour
+
+// Uitkomsten in notify_log.
+const (
+	OutcomeSent    = "sent"
+	OutcomeBundled = "bundled"
+	OutcomeRepeat  = "repeat"
+	OutcomeMuted   = "muted"
+	OutcomeLimited = "limited"
+	OutcomeQuiet   = "quiet"
+)
+
+// standalone zijn meldingen die altijd los gaan: overzichten, herinneringen
+// en "werkt weer" (wie hoorde dat iets plat lag, moet dat meteen zien).
+var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, "service.up": true, "certificates": true, "test": true}
+
+// eventLabels zijn de namen van meldingen die niet uit het logboek komen.
+var eventLabels = map[string]string{
+	"service.down": "Dienst plat", "service.up": "Dienst werkt weer", "daily": "Dagoverzicht", "weekly": "Weekrapport",
+	"remind": "Herinnering Wat moet ik doen", "certificates": "Certificaten die verlopen", "bundle": "Gebundelde meldingen",
+}
+
+// EventLabel geeft de naam van een soort melding voor mensen.
+func EventLabel(event string) string {
+	if l, ok := eventLabels[event]; ok {
+		return l
+	}
+	return events.Lookup(event).Label
+}
+
+func msgKey(m Message) string { return m.Event + "|" + m.Title }
+
+// deliver beslist per melding wat ermee gebeurt en stuurt ze.
+func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secret, msgs []Message) {
+	quiet := s.quiet(st.Rules)
+	var crit, rest []Message
+	seen := map[string]bool{}
+	for _, m := range msgs {
+		if m.Level == "critical" {
+			crit = append(crit, m)
+			continue
+		}
+		k := msgKey(m)
+		switch {
+		case quiet:
+			s.logOutcome(ctx, m, OutcomeQuiet, 0)
+		case slices.Contains(st.Rules.Muted, m.Event):
+			s.logOutcome(ctx, m, OutcomeMuted, 0)
+		case !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
+			s.logOutcome(ctx, m, OutcomeRepeat, 0)
+		default:
+			seen[k] = true
+			rest = append(rest, m)
+		}
+	}
+	// Kritiek eerst, zonder grens.
+	for _, m := range crit {
+		s.logOutcome(ctx, m, OutcomeSent, s.sendAll(ctx, st, sec, m))
+	}
+	bundle := st.Rules.Bundle != "off"
+	var loose, bundled []Message
+	for _, m := range rest {
+		if bundle && !standalone[m.Event] {
+			bundled = append(bundled, m)
+		} else {
+			loose = append(loose, m)
+		}
+	}
+	if len(bundled) <= BundleAfter {
+		loose = append(loose, bundled...)
+		bundled = nil
+	}
+	for _, m := range loose {
+		if !s.allow() {
+			s.log.Warn("melding niet gestuurd: meer dan 30 in een uur", "title", m.Title)
+			s.logOutcome(ctx, m, OutcomeLimited, 0)
+			continue
+		}
+		s.logOutcome(ctx, m, OutcomeSent, s.sendAll(ctx, st, sec, m))
+	}
+	if len(bundled) == 0 {
+		return
+	}
+	if !s.allow() {
+		for _, m := range bundled {
+			s.logOutcome(ctx, m, OutcomeLimited, 0)
+		}
+		return
+	}
+	// Elk kanaal krijgt wat het wil; zijn dat er weinig, dan los.
+	n := 0
+	for _, c := range st.Channels {
+		var want []Message
+		for _, m := range bundled {
+			if c.wants(m) {
+				want = append(want, m)
+			}
+		}
+		switch {
+		case len(want) == 0:
+			continue
+		case len(want) <= BundleAfter:
+			for _, m := range want {
+				s.sendTo(ctx, c, sec, m)
+			}
+		default:
+			s.sendTo(ctx, c, sec, bundleMessage(want, st.Rules.Link, s.Now()))
+		}
+		n++
+	}
+	for _, m := range bundled {
+		s.logOutcome(ctx, m, OutcomeBundled, n)
+	}
+}
+
+func (s *Service) sendAll(ctx context.Context, st Settings, sec map[string]Secret, m Message) int {
+	n := 0
+	for _, c := range st.Channels {
+		if c.wants(m) {
+			s.sendTo(ctx, c, sec, m)
+			n++
+		}
+	}
+	return n
+}
+
+func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, m Message) {
+	if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
+		s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+	}
+}
+
+// bundleMessage zet meldingen in één bericht: de titels, de zwaarste eerst.
+func bundleMessage(ms []Message, link string, at time.Time) Message {
+	sorted := slices.Clone(ms)
+	slices.SortStableFunc(sorted, func(a, b Message) int { return levelRank[b.Level] - levelRank[a.Level] })
+	level := "info"
+	var b strings.Builder
+	for i, m := range sorted {
+		if levelRank[m.Level] > levelRank[level] {
+			level = m.Level
+		}
+		if i == 12 {
+			fmt.Fprintf(&b, "… en nog %d.\n", len(sorted)-i)
+			break
+		}
+		fmt.Fprintf(&b, "• %s\n", m.Title)
+	}
+	b.WriteString("Kritieke meldingen komen altijd apart.")
+	m := Message{Title: fmt.Sprintf("%d meldingen", len(ms)), Body: b.String(), Level: level, Event: "bundle", Tags: []string{"bell"}, At: at}
+	if link != "" {
+		m.Link = link + "/logboek"
+	}
+	return m
+}
+
+// sentRecently zegt of dezelfde melding het laatste uur al vertrok.
+func (s *Service) sentRecently(ctx context.Context, key string) bool {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notify_log WHERE key = $1 AND outcome IN ('sent', 'bundled') AND ts > $2`,
+		key, s.Now().Add(-RepeatWindow)).Scan(&n)
+	return err == nil && n > 0
+}
+
+func (s *Service) logOutcome(ctx context.Context, m Message, outcome string, channels int) {
+	title := m.Title
+	if len(title) > 300 {
+		title = title[:300]
+	}
+	if _, err := s.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		s.Now(), m.Event, m.Level, title, msgKey(m), outcome, channels); err != nil {
+		s.log.Warn("meldingen: logboek van meldingen schrijven mislukt", "err", err)
+	}
+}
+
+// pruneLog ruimt eens per uur notify_log op.
+func (s *Service) pruneLog(ctx context.Context) {
+	now := s.Now()
+	if now.Sub(s.prunedAt) < time.Hour {
+		return
+	}
+	s.prunedAt = now
+	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_log WHERE ts < $1`, now.Add(-logKeep)); err != nil {
+		s.log.Warn("meldingen: oude regels opruimen mislukt", "err", err)
+	}
+}
+
+// NoiseSource is één soort melding met hoeveel er de laatste dagen kwamen.
+type NoiseSource struct {
+	Event string `json:"event"`
+	Label string `json:"label"`
+	// Total: zoveel meldingen van deze soort; Sent: zoveel gingen los weg.
+	Total   int `json:"total"`
+	Sent    int `json:"sent"`
+	Bundled int `json:"bundled"`
+	// Held: niet gestuurd (dezelfde binnen het uur, gedempt, grens of
+	// stille uren).
+	Held     int    `json:"held"`
+	Critical int    `json:"critical"`
+	Level    string `json:"level"`
+	Muted    bool   `json:"muted"`
+	Mutable  bool   `json:"mutable"`
+	// Example is de titel van de laatste.
+	Example string    `json:"example"`
+	Last    time.Time `json:"last"`
+}
+
+// Noise is wat de meldingen de laatste dagen deden.
+type Noise struct {
+	Days     int            `json:"days"`
+	Outcomes map[string]int `json:"outcomes"`
+	Sources  []NoiseSource  `json:"sources"`
+	Muted    []NoiseSource  `json:"muted"`
+}
+
+// Noise telt de meldingen van de laatste days dagen per soort, de luidste
+// eerst.
+func (s *Service) Noise(ctx context.Context, days int) (Noise, error) {
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return Noise{}, err
+	}
+	out := Noise{Days: days, Outcomes: map[string]int{}, Sources: []NoiseSource{}, Muted: []NoiseSource{}}
+	for _, o := range []string{OutcomeSent, OutcomeBundled, OutcomeRepeat, OutcomeMuted, OutcomeLimited, OutcomeQuiet} {
+		out.Outcomes[o] = 0
+	}
+	rows, err := s.pool.Query(ctx, `SELECT event, outcome, level, count(*)::int, max(ts),
+			(array_agg(title ORDER BY ts DESC))[1]
+		FROM notify_log WHERE ts > $1 GROUP BY event, outcome, level`, s.Now().AddDate(0, 0, -days))
+	if err != nil {
+		return Noise{}, err
+	}
+	defer rows.Close()
+	by := map[string]*NoiseSource{}
+	for rows.Next() {
+		var ev, outcome, level, title string
+		var n int
+		var last time.Time
+		if err := rows.Scan(&ev, &outcome, &level, &n, &last, &title); err != nil {
+			return Noise{}, err
+		}
+		out.Outcomes[outcome] += n
+		src := by[ev]
+		if src == nil {
+			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Level: level, Muted: slices.Contains(st.Rules.Muted, ev), Mutable: Mutable(ev)}
+			by[ev] = src
+		}
+		src.Total += n
+		switch outcome {
+		case OutcomeSent:
+			src.Sent += n
+		case OutcomeBundled:
+			src.Bundled += n
+		default:
+			src.Held += n
+		}
+		if level == "critical" {
+			src.Critical += n
+		}
+		if levelRank[level] > levelRank[src.Level] {
+			src.Level = level
+		}
+		if last.After(src.Last) {
+			src.Last, src.Example = last, title
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return Noise{}, err
+	}
+	for _, src := range by {
+		out.Sources = append(out.Sources, *src)
+	}
+	sort.Slice(out.Sources, func(i, j int) bool {
+		if out.Sources[i].Total != out.Sources[j].Total {
+			return out.Sources[i].Total > out.Sources[j].Total
+		}
+		return out.Sources[i].Event < out.Sources[j].Event
+	})
+	for _, ev := range st.Rules.Muted {
+		src, ok := by[ev]
+		if !ok {
+			src = &NoiseSource{Event: ev, Label: EventLabel(ev), Muted: true, Mutable: true}
+		}
+		out.Muted = append(out.Muted, *src)
+	}
+	return out, nil
+}
+
+// SetMuted dempt een soort melding, of zet ze weer aan.
+// Mutable zegt of een soort gedempt mag worden: overzichten, testen en wat
+// altijd moet komen (dienst plat, doorgegeven Zabbix-probleem) niet.
+func Mutable(event string) bool {
+	if standalone[event] && event != "certificates" {
+		return false
+	}
+	return event != "service.down" && event != "zabbix.problem_escalated"
+}
+
+func (s *Service) SetMuted(ctx context.Context, actor events.Actor, event string, mute bool) error {
+	event = strings.TrimSpace(event)
+	if event == "" || len(event) > 100 || standalone[event] && event != "certificates" {
+		return &FieldError{"deze soort melding kun je niet dempen"}
+	}
+	if !Mutable(event) {
+		return &FieldError{"een dienst die plat ligt en een doorgegeven Zabbix-probleem komen altijd"}
+	}
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	r := st.Rules
+	has := slices.Contains(r.Muted, event)
+	switch {
+	case mute && !has:
+		if len(r.Muted) >= 50 {
+			return &FieldError{"hoogstens 50 gedempte soorten"}
+		}
+		r.Muted = append(slices.Clone(r.Muted), event)
+	case !mute && has:
+		r.Muted = slices.DeleteFunc(slices.Clone(r.Muted), func(e string) bool { return e == event })
+	default:
+		return nil
+	}
+	if r.Muted == nil {
+		r.Muted = []string{}
+	}
+	if err := s.saveRules(ctx, r); err != nil {
+		return err
+	}
+	action := "notify.unmuted"
+	if mute {
+		action = "notify.muted"
+	}
+	return s.ev.Write(ctx, nil, events.Event{Actor: actor, SubjectType: "settings", SubjectID: "notify", Action: action,
+		Payload: map[string]any{"event": event, "label": EventLabel(event)}})
+}
+
+func (s *Service) saveRules(ctx context.Context, r Rules) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = s.pool.Exec(ctx, `UPDATE notify_settings SET rules = $1, updated_at = now() WHERE id = 1`, b)
+	return err
+}

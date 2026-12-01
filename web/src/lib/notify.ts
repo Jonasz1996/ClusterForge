@@ -37,3 +37,28 @@ export function useTestNotify() {
       ).results,
   });
 }
+
+// Jonas 1/12, punt 3: wat de meldingen deden en welke soorten het luidst zijn.
+export type NotifyNoise = components["schemas"]["NotifyNoise"];
+export type NotifyNoiseSource = components["schemas"]["NotifyNoiseSource"];
+
+const noiseKey = ["notify", "noise"] as const;
+
+export function useNotifyNoise() {
+  return useQuery({
+    queryKey: noiseKey,
+    queryFn: async () => unwrap(await api.GET("/notify/noise")),
+  });
+}
+
+export function useMuteNotify() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { event: string; mute: boolean }) => {
+      unwrap(await api.POST("/notify/mute", { body }));
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}

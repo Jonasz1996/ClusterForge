@@ -1,0 +1,148 @@
+package notify
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
+)
+
+// Jonas 1/12, punt 3: kritiek gaat eerst en los; veel andere meldingen in
+// één ronde worden één bericht; dezelfde binnen het uur niet opnieuw; een
+// gedempte soort komt niet; Noise toont het.
+func TestNoise(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hook{}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	clock := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, srv.Client()
+	s.Now = func() time.Time { return clock }
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", Name: "hook", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	cluster := func(name string) *uuid.UUID {
+		var id uuid.UUID
+		if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ($1, $2, 'generic', 'prod') RETURNING id`, strings.ToLower(name), name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return &id
+	}
+	write := func(action string, c *uuid.UUID, p map[string]any) {
+		t.Helper()
+		if err := ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "job", SubjectID: uuid.NewString(), ClusterID: c, Action: action, Payload: p}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var cs []*uuid.UUID
+	for _, n := range []string{"A", "B", "C", "D", "E"} {
+		cs = append(cs, cluster(n))
+	}
+	for _, c := range cs {
+		write("job.failed", c, map[string]any{"name": "x"})
+	}
+	write("incident.opened", cs[0], map[string]any{"number": 1, "title": "A ligt plat", "severity": "critical"})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := h.take()
+	if len(got) != 2 || got[0]["level"] != "critical" || got[1]["event"] != "bundle" || got[1]["title"] != "5 meldingen" ||
+		!strings.Contains(got[1]["message"].(string), "• Mislukt: A") || !strings.Contains(got[1]["message"].(string), "Kritieke meldingen komen altijd apart") {
+		t.Fatalf("kritiek eerst, dan één bundel: %+v", got)
+	}
+
+	// Binnen het uur dezelfde twee mislukkingen: niets; een nieuwe wel, los.
+	clock = clock.Add(10 * time.Minute)
+	write("job.failed", cs[0], map[string]any{"name": "x"})
+	write("job.failed", cs[1], map[string]any{"name": "x"})
+	write("vip.flapping", cs[2], map[string]any{"address": "10.0.0.5", "changes": 4, "minutes": 10})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got = h.take()
+	if len(got) != 1 || got[0]["event"] != "vip.flapping" {
+		t.Fatalf("herhaling binnen het uur: %+v", got)
+	}
+
+	// Dempen: vip.flapping komt niet meer; kritiek dempen kan niet.
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetMuted(ctx, events.System(), "service.down", true); err == nil {
+		t.Fatal("dienst plat dempen aanvaard")
+	}
+	// De gewone instellingen bewaren houdt de gedempte soort.
+	if st, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", Name: "hook", URL: srv.URL}}, nil); err != nil || len(st.Rules.Muted) != 1 {
+		t.Fatalf("gedempt na bewaren: %v %+v", err, st.Rules)
+	}
+	clock = clock.Add(2 * time.Hour)
+	write("vip.flapping", cs[3], map[string]any{"address": "10.0.0.6", "changes": 4, "minutes": 10})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("gedempt: %+v", got)
+	}
+
+	n, err := s.Noise(ctx, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Outcomes[OutcomeSent] != 2 || n.Outcomes[OutcomeBundled] != 5 || n.Outcomes[OutcomeRepeat] != 2 || n.Outcomes[OutcomeMuted] != 1 {
+		t.Errorf("uitkomsten: %+v", n.Outcomes)
+	}
+	if len(n.Sources) == 0 || n.Sources[0].Event != "job.failed" || n.Sources[0].Total != 7 || n.Sources[0].Label == "job.failed" {
+		t.Errorf("luidste soort: %+v", n.Sources)
+	}
+	if len(n.Muted) != 1 || n.Muted[0].Event != "vip.flapping" || !n.Muted[0].Muted {
+		t.Errorf("gedempt: %+v", n.Muted)
+	}
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", false); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.Settings(ctx); len(st.Rules.Muted) != 0 {
+		t.Errorf("weer aan: %+v", st.Rules.Muted)
+	}
+}
+
+func TestBundleMessage(t *testing.T) {
+	var ms []Message
+	for i := range 15 {
+		lvl := "info"
+		if i == 14 {
+			lvl = "warning"
+		}
+		ms = append(ms, Message{Title: "m" + string(rune('a'+i)), Level: lvl})
+	}
+	b := bundleMessage(ms, "https://cf", time.Now())
+	if b.Level != "warning" || !strings.HasPrefix(b.Body, "• mo\n") || !strings.Contains(b.Body, "… en nog 3.") || b.Link != "https://cf/logboek" {
+		t.Errorf("bundel: %+v", b)
+	}
+}
+
+func TestMarkCritical(t *testing.T) {
+	if mark(Message{Level: "critical"}) == "" || mark(Message{Level: "warning"}) != "" {
+		t.Error("alleen kritiek krijgt een teken")
+	}
+}

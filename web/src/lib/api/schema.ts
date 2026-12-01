@@ -6412,6 +6412,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/notify/noise": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Wat de meldingen de laatste 7 dagen deden, per soort
+     * @description Jonas 1/12, punt 3: hoeveel meldingen er kwamen, hoeveel los vertrokken, gebundeld werden of tegengehouden
+     *     (dezelfde binnen het uur, gedempt, boven de grens van 30 per uur, stille uren), en de luidste soorten.
+     */
+    get: operations["getNotifyNoise"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/notify/mute": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Een soort melding dempen of weer aanzetten (admin)
+     * @description Een gedempte soort komt niet meer, behalve als een melding kritiek is. Dienst plat kan niet gedempt worden.
+     */
+    post: operations["muteNotify"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/crowdsec/notify": {
     parameters: {
       query?: never;
@@ -19156,6 +19197,41 @@ export interface components {
       quiet_to: number;
       /** @description Het adres van ClusterForge voor de link in een melding; leeg zonder link */
       link: string;
+      /**
+       * @description Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+       * @enum {string}
+       */
+      bundle?: "on" | "off";
+      /** @description Gedempte soorten (alleen lezen; wijzig met POST /notify/mute) */
+      muted?: string[];
+    };
+    NotifyNoise: {
+      days: number;
+      /** @description Aantal per uitkomst: sent, bundled, repeat (dezelfde binnen het uur), muted, limited (boven 30 per uur), quiet (stille uren) */
+      outcomes: {
+        [key: string]: number;
+      };
+      /** @description De soorten */
+      sources: components["schemas"]["NotifyNoiseSource"][];
+      muted: components["schemas"]["NotifyNoiseSource"][];
+    };
+    NotifyNoiseSource: {
+      event: string;
+      label: string;
+      total: number;
+      sent: number;
+      bundled: number;
+      /** @description Niet gestuurd (herhaling, gedempt, grens of stille uren) */
+      held: number;
+      critical: number;
+      level: string;
+      muted: boolean;
+      /** @description Mag gedempt worden (dienst plat en overzichten niet) */
+      mutable: boolean;
+      /** @description De titel van de laatste */
+      example: string;
+      /** Format: date-time */
+      last: string;
     };
     AuditArchive: {
       /** @description 0 = uit */
@@ -31169,6 +31245,58 @@ export interface operations {
       400: components["responses"]["Error"];
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
+    };
+  };
+  getNotifyNoise: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotifyNoise"];
+        };
+      };
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  muteNotify: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description De soort */
+          event: string;
+          mute: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description Bewaard */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   updateCrowdSecNotify: {

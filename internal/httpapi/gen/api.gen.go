@@ -3720,6 +3720,24 @@ func (e NodeLinkGuestType) Valid() bool {
 	}
 }
 
+// Defines values for NotifyRulesBundle.
+const (
+	NotifyRulesBundleOff NotifyRulesBundle = "off"
+	NotifyRulesBundleOn  NotifyRulesBundle = "on"
+)
+
+// Valid indicates whether the value is a known member of the NotifyRulesBundle enum.
+func (e NotifyRulesBundle) Valid() bool {
+	switch e {
+	case NotifyRulesBundleOff:
+		return true
+	case NotifyRulesBundleOn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotifyRulesIncidents.
 const (
 	NotifyRulesIncidentsAll      NotifyRulesIncidents = "all"
@@ -14290,8 +14308,45 @@ type NotifyInput struct {
 	Rules        NotifyRules `json:"rules"`
 }
 
+// NotifyNoise defines model for NotifyNoise.
+type NotifyNoise struct {
+	Days  int                 `json:"days"`
+	Muted []NotifyNoiseSource `json:"muted"`
+
+	// Outcomes Aantal per uitkomst: sent, bundled, repeat (dezelfde binnen het uur), muted, limited (boven 30 per uur), quiet (stille uren)
+	Outcomes map[string]int `json:"outcomes"`
+
+	// Sources De soorten
+	Sources []NotifyNoiseSource `json:"sources"`
+}
+
+// NotifyNoiseSource defines model for NotifyNoiseSource.
+type NotifyNoiseSource struct {
+	Bundled  int    `json:"bundled"`
+	Critical int    `json:"critical"`
+	Event    string `json:"event"`
+
+	// Example De titel van de laatste
+	Example string `json:"example"`
+
+	// Held Niet gestuurd (herhaling, gedempt, grens of stille uren)
+	Held  int       `json:"held"`
+	Label string    `json:"label"`
+	Last  time.Time `json:"last"`
+	Level string    `json:"level"`
+
+	// Mutable Mag gedempt worden (dienst plat en overzichten niet)
+	Mutable bool `json:"mutable"`
+	Muted   bool `json:"muted"`
+	Sent    int  `json:"sent"`
+	Total   int  `json:"total"`
+}
+
 // NotifyRules defines model for NotifyRules.
 type NotifyRules struct {
+	// Bundle Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+	Bundle *NotifyRulesBundle `json:"bundle,omitempty"`
+
 	// Certificates Elke ochtend om 9 uur: certificaten die binnen een week verlopen
 	Certificates bool `json:"certificates"`
 
@@ -14308,8 +14363,11 @@ type NotifyRules struct {
 	Lab bool `json:"lab"`
 
 	// Link Het adres van ClusterForge voor de link in een melding; leeg zonder link
-	Link      string `json:"link"`
-	QuietFrom int    `json:"quiet_from"`
+	Link string `json:"link"`
+
+	// Muted Gedempte soorten (alleen lezen; wijzig met POST /notify/mute)
+	Muted     *[]string `json:"muted,omitempty"`
+	QuietFrom int       `json:"quiet_from"`
 
 	// QuietTo Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is.
 	QuietTo int `json:"quiet_to"`
@@ -14332,6 +14390,9 @@ type NotifyRules struct {
 	// ZabbixFrom Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab.
 	ZabbixFrom *int `json:"zabbix_from,omitempty"`
 }
+
+// NotifyRulesBundle Jonas 1/12: meer dan 3 meldingen in één ronde die niet kritiek zijn, gaan samen in één bericht (on, standaard); off stuurt ze los
+type NotifyRulesBundle string
 
 // NotifyRulesIncidents Laagste ernst van een incident dat een melding geeft
 type NotifyRulesIncidents string
@@ -18902,6 +18963,13 @@ type GetNodeTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// MuteNotifyJSONBody defines parameters for MuteNotify.
+type MuteNotifyJSONBody struct {
+	// Event De soort
+	Event string `json:"event"`
+	Mute  bool   `json:"mute"`
+}
+
 // SendNotifyNowJSONBody defines parameters for SendNotifyNow.
 type SendNotifyNowJSONBody struct {
 	Kind SendNotifyNowJSONBodyKind `json:"kind"`
@@ -19718,6 +19786,9 @@ type SetNodePentestJSONRequestBody SetNodePentestJSONBody
 
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
+
+// MuteNotifyJSONRequestBody defines body for MuteNotify for application/json ContentType.
+type MuteNotifyJSONRequestBody MuteNotifyJSONBody
 
 // SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
 type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
@@ -21077,6 +21148,12 @@ type ServerInterface interface {
 	// UpdateNotify Meldingen en kanalen bewaren (admin)
 	// (PUT /notify)
 	UpdateNotify(w http.ResponseWriter, r *http.Request)
+	// MuteNotify Een soort melding dempen of weer aanzetten (admin)
+	// (POST /notify/mute)
+	MuteNotify(w http.ResponseWriter, r *http.Request)
+	// GetNotifyNoise Wat de meldingen de laatste 7 dagen deden, per soort
+	// (GET /notify/noise)
+	GetNotifyNoise(w http.ResponseWriter, r *http.Request)
 	// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
 	// (POST /notify/send-now)
 	SendNotifyNow(w http.ResponseWriter, r *http.Request)
@@ -23921,6 +23998,18 @@ func (_ Unimplemented) GetNotify(w http.ResponseWriter, r *http.Request) {
 // UpdateNotify Meldingen en kanalen bewaren (admin)
 // (PUT /notify)
 func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MuteNotify Een soort melding dempen of weer aanzetten (admin)
+// (POST /notify/mute)
+func (_ Unimplemented) MuteNotify(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotifyNoise Wat de meldingen de laatste 7 dagen deden, per soort
+// (GET /notify/noise)
+func (_ Unimplemented) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35358,6 +35447,34 @@ func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// MuteNotify operation middleware
+func (siw *ServerInterfaceWrapper) MuteNotify(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MuteNotify(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotifyNoise operation middleware
+func (siw *ServerInterfaceWrapper) GetNotifyNoise(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotifyNoise(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SendNotifyNow operation middleware
 func (siw *ServerInterfaceWrapper) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
 
@@ -41962,6 +42079,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/notify/test", wrapper.TestNotify)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notify/noise", wrapper.GetNotifyNoise)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify/mute", wrapper.MuteNotify)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/crowdsec/notify", wrapper.UpdateCrowdSecNotify)

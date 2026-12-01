@@ -79,6 +79,13 @@ type Rules struct {
 	// Link is het adres van ClusterForge, voor de link in een melding;
 	// leeg zonder link.
 	Link string `json:"link"`
+	// Bundle (Jonas 1/12, punt 3): komen er in één ronde meer dan
+	// BundleAfter meldingen die niet kritiek zijn, dan gaan ze samen in één
+	// bericht. "" is aan (standaard), "off" stuurt ze los.
+	Bundle string `json:"bundle,omitempty"`
+	// Muted zijn soorten meldingen (event) die niet meer komen, behalve als
+	// ze kritiek zijn.
+	Muted []string `json:"muted,omitempty"`
 }
 
 // DefaultRules: incidenten vanaf hoog buiten lab, met opgelost, mislukte
@@ -296,6 +303,8 @@ type Service struct {
 	mu   sync.Mutex
 	sent []time.Time
 	tick sync.Mutex
+	// prunedAt: wanneer notify_log laatst opgeruimd werd.
+	prunedAt time.Time
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
@@ -365,6 +374,18 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		return Settings{}, &FieldError{"Zabbix: kies uit (0), gemiddeld (3), hoog (4) of ramp (5)"}
 	}
 	rules.Link = strings.TrimRight(strings.TrimSpace(rules.Link), "/")
+	switch rules.Bundle {
+	case "", "on":
+		rules.Bundle = ""
+	case "off":
+	default:
+		return Settings{}, &FieldError{"bundelen: kies aan of uit"}
+	}
+	// Wie de regels bewaart zonder gedempte soorten mee te geven (de
+	// gewone instellingen), houdt de gedempte soorten.
+	if rules.Muted == nil {
+		rules.Muted = st.Rules.Muted
+	}
 	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
 		return Settings{}, &FieldError{"het adres van ClusterForge begint met http:// of https://"}
 	}
@@ -617,6 +638,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	msgs = append(msgs, down...)
+	s.pruneLog(ctx)
 	if len(msgs) == 0 || len(st.Channels) == 0 {
 		return nil
 	}
@@ -624,23 +646,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, m := range msgs {
-		if s.quiet(st.Rules) && m.Level != "critical" {
-			continue
-		}
-		if !s.allow() {
-			s.log.Warn("melding niet gestuurd: meer dan 30 in een uur", "title", m.Title)
-			continue
-		}
-		for _, c := range st.Channels {
-			if !c.wants(m) {
-				continue
-			}
-			if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
-				s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
-			}
-		}
-	}
+	s.deliver(ctx, st, sec, msgs)
 	return nil
 }
 

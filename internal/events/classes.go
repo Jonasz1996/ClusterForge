@@ -60,6 +60,8 @@ var classes = map[string]Class{
 	"crowdsec.auto_blocked": ClassInfo, "crowdsec.auto_rules_changed": ClassChange, "crowdsec.notify_changed": ClassChange,
 	"notify.sent_now":               ClassInfo,
 	"notify.settings_changed":       ClassChange,
+	"notify.muted":                  ClassChange,
+	"notify.unmuted":                ClassChange,
 	"crowdsec.console_disconnected": ClassChange, "crowdsec.console_off_changed": ClassChange,
 	"crowdsec.console_key_changed": ClassChange, "crowdsec.console_enrolled": ClassChange, "crowdsec.console_enroll_failed": ClassSymptom,
 	"node.software_updated": ClassChange, "node.software_update_failed": ClassInfo, "node.command_ran": ClassChange,
