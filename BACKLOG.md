@@ -102,7 +102,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 215 | Handleiding: de data in Grafana (Infinity-plugin) | docs | L | Jonas noemde Grafana; zonder extra database. |
 | 216 | Prometheus: `clusterforge_notify_muted{event}` met het einde | metrics | L | Een vergeten demping valt ook buiten ClusterForge op. |
 | 217 | Prometheus: hoe vaak `/data` gelezen wordt, per tabel | metrics | L | Zien of Power BI nog ververst. |
 | 218 | Meldingen: een bundelbericht linkt naar Wat moet ik doen | meldingen | L | Van de gsm meteen naar de lijst. |
@@ -327,3 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 212 | Data-export: Wat moet ik doen | #484 |
 | 213 | Data-export: capaciteit | #485 |
 | 214 | Data-export: kolommen kiezen | #486 |
+| 215 | Handleiding: ClusterForge in Grafana | #487 |
