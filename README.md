@@ -233,6 +233,8 @@ Vanzelf bijwerken staat standaard aan: elke minuut start de server een taak voor
 
 De agent stuurt elke 15 seconden metrics mee over dezelfde verbinding: CPU, load, geheugen, schijven, schijf-I/O, netwerk en temperatuur. De namen volgen node_exporter, en de server voegt de labels `job="clusterforge"`, `instance` en `node` (hostname), `node_id`, `cluster`, `cluster_id` en `env` toe. Bestaande Grafana-dashboards voor node_exporter, zoals Node Exporter Full, werken daardoor met VictoriaMetrics als Prometheus-databron.
 
+De stand van ClusterForge zelf (clusters, back-ups, Wat moet ik doen, Zabbix, …) staat op `/api/v1/metrics` voor je eigen Prometheus: zie [docs/prometheus.md](docs/prometheus.md) voor token, scrape-job en alarmen.
+
 De status van nodes en clusters wordt elke 5 seconden opnieuw berekend:
 
 | Status | Node | Cluster |

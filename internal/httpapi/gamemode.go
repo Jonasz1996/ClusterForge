@@ -15,9 +15,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-// Testronde 30/11, punt 13: spelmodus op een Proxmox-host. Buiten de
-// OpenAPI-spec, zoals /auto-brakes; de webinterface typt de antwoorden in
-// web/src/lib/gamemode.ts.
+// Testronde 30/11, punt 13: spelmodus op een Proxmox-host.
 
 func (s *Server) ListGameModes(w http.ResponseWriter, r *http.Request) {
 	list, err := s.pvehosts.ActiveGameModes(r.Context())
@@ -28,16 +26,11 @@ func (s *Server) ListGameModes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": list})
 }
 
-func (s *Server) gameModeView(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetGameModeView(w http.ResponseWriter, r *http.Request, params gen.GetGameModeViewParams) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
-	id, err := uuid.Parse(r.URL.Query().Get("node"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "geef een node")
-		return
-	}
-	v, err := s.pvehosts.GameView(r.Context(), id)
+	v, err := s.pvehosts.GameView(r.Context(), params.Node)
 	if err != nil {
 		s.pveHostError(w, r, err)
 		return

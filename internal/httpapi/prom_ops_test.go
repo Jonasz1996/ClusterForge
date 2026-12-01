@@ -222,3 +222,26 @@ func TestPromUpdateSnapshots(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 154: update-snapshots in het weekrapport.
+func TestWeekReportUpdateSnapshots(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO nodes (hostname) VALUES ('i9'), ('web01')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO update_snapshots (node_id, host_node_id, guest_type, vmid, name, taken_at)
+		SELECT w.id, h.id, 'lxc', 101, x.name, x.at FROM nodes w, nodes h,
+			(VALUES ('cf-update-1', now() - interval '20 days'), ('cf-update-2', now())) AS x(name, at)
+		WHERE w.hostname = 'web01' AND h.hostname = 'i9'`); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	now := time.Now()
+	if err := e.api.weekReportUpdates(ctx, now.Add(-7*24*time.Hour), now, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Updates.Snapshots != 2 || out.Updates.SnapshotsOld != 1 {
+		t.Fatalf("%+v", out.Updates)
+	}
+}

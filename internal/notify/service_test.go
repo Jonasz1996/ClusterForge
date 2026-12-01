@@ -674,3 +674,19 @@ func TestLoginNewIPMessage(t *testing.T) {
 		t.Fatal("auth.login_new_ip ontbreekt in FailureActions")
 	}
 }
+
+// Backlog 166: de nieuwe bevindingen staan in het dagoverzicht.
+func TestDailyTextSecurity(t *testing.T) {
+	m := dailyText(Daily{Security: []string{"kritiek: Database zonder wachtwoord (db1)"}}, "", time.Now())
+	if !strings.Contains(m.Body, "Nieuwe beveiligingsbevindingen:\n- kritiek: Database zonder wachtwoord (db1)") {
+		t.Fatalf("%s", m.Body)
+	}
+}
+
+// Backlog 178: het blok Bewaking in het dagoverzicht.
+func TestDailyTextMonitoring(t *testing.T) {
+	m := dailyText(Daily{Monitoring: []string{"database db: plat"}}, "", time.Now())
+	if !strings.Contains(m.Body, "Bewaking:\n- database db: plat") {
+		t.Fatalf("%s", m.Body)
+	}
+}

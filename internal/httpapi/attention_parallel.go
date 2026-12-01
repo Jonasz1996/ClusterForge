@@ -55,6 +55,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"manyIPs", s.manyIPsAttention},
 		// Statuscommando's die in de kernel vastzitten (iscsiadm, zpool ...).
 		{"hungCommands", s.hungAttention},
+		// Backlog 193: clusters zonder recente back-upcontrole.
+		{"verifyStale", s.verifyStaleAttention},
 	}}
 	p.results = make([][]gen.AttentionItem, len(p.jobs))
 	p.took = make([]time.Duration, len(p.jobs))

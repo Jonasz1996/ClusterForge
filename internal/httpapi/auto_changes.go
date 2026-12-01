@@ -38,7 +38,7 @@ var autoKinds = map[string][2]string{
 	"updates.queue":  {"Updates: zie de taak", "/updates"},
 }
 
-func (s *Server) autoChanges(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}

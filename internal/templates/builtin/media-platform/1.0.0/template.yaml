@@ -389,6 +389,18 @@ syncs:
     delete: true
     alert: true
     timeout_seconds: 300
+  # De config van qBittorrent, Prowlarr en Lidarr staat op de node met het
+  # VIP (storing 29-11); zo heeft een andere node na een failover die van
+  # hoogstens 15 min geleden.
+  - name: platform-arr
+    schedule: "*/15 * * * *"
+    before: /usr/local/lib/clusterforge/platform-ctl.sh arr-klaar
+    source: /var/lib/cf-platform/arr/
+    target: /var/lib/cf-platform/arr/
+    delete: true
+    exclude: ["MediaCover/", "logs/", "*.pid", "lockfile", "ipc-socket"]
+    alert: true
+    timeout_seconds: 900
   - name: platform-backups
     schedule: "40 4 * * *"
     source: /var/backups/cf-platform/

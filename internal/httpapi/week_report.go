@@ -11,6 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/failover"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 )
 
@@ -40,6 +42,10 @@ type weekUpdatesOut struct {
 	PendingTotal    int      `json:"pending_total"`
 	PendingSecurity int      `json:"pending_security"`
 	Reboot          []string `json:"reboot"`
+	// Snapshots (backlog 154): update-snapshots die nu nog bestaan, en
+	// hoeveel daarvan ouder zijn dan de grens van Wat moet ik doen.
+	Snapshots    int `json:"snapshots"`
+	SnapshotsOld int `json:"snapshots_old"`
 }
 
 type weekBackupsOut struct {
@@ -52,7 +58,22 @@ type weekBackupsOut struct {
 	VerifyFailed  int        `json:"verify_failed"`
 	Fresh         int        `json:"fresh"`
 	Problems      []weekLine `json:"problems"`
+	// Clusters (backlog 180): per cluster de laatste back-upcontrole, ook
+	// van voor de week; Old als ze ouder is dan weekVerifyOld.
+	Clusters []weekVerifyCluster `json:"clusters"`
 }
+
+type weekVerifyCluster struct {
+	ClusterID uuid.UUID `json:"cluster_id"`
+	Name      string    `json:"name"`
+	Result    string    `json:"result"`
+	At        time.Time `json:"at"`
+	Old       bool      `json:"old"`
+}
+
+// weekVerifyOld is vanaf wanneer de laatste back-upcontrole van een cluster
+// te oud is: vijf weken.
+const weekVerifyOld = 35 * 24 * time.Hour
 
 type weekDisk struct {
 	Kind    string  `json:"kind"` // node, storage, ssd
@@ -93,6 +114,37 @@ type weekReportOut struct {
 	// Logins (backlog 144): per gebruiker de logins van de week, mislukte
 	// pogingen op zijn naam en logins vanaf een nieuw adres.
 	Logins []weekLogin `json:"logins"`
+	// LoginBlocks (backlog 179): blokkades van inloggen in de week, per
+	// gebruikersnaam of IP, de meeste eerst (max. 10).
+	LoginBlocks weekLoginBlocks `json:"login_blocks"`
+	// Zabbix (backlog 187): problemen op nodes van ClusterForge die in de
+	// week begonnen, per ernst, en de langste die opgelost werden.
+	Zabbix weekZabbix `json:"zabbix"`
+	// FailoverTests (backlog 188): per cluster de laatste failovertest,
+	// zoals Backups.Clusters.
+	FailoverTests []weekVerifyCluster `json:"failover_tests"`
+}
+
+type weekZabbix struct {
+	// Started per ernst: disaster, high, average, warning, info,
+	// not_classified; elk probleem één keer, ook op meer nodes.
+	Started  map[string]int `json:"started"`
+	Resolved int            `json:"resolved"`
+	// Longest: de vijf langste opgeloste, met hun duur in Detail.
+	Longest []weekLine `json:"longest"`
+}
+
+type weekLoginBlocks struct {
+	Total  int              `json:"total"`
+	ByUser int              `json:"by_user"`
+	ByIP   int              `json:"by_ip"`
+	Top    []weekBlockedKey `json:"top"`
+}
+
+type weekBlockedKey struct {
+	Kind  string `json:"kind"` // user of ip
+	Key   string `json:"key"`
+	Count int    `json:"count"`
 }
 
 type weekLogin struct {
@@ -241,8 +293,12 @@ func clusterUptime(from, to time.Time, start string, changes []statusChange) (do
 	return down, degraded, outages
 }
 
-func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
-	from, to, err := weekBounds(r.URL.Query().Get("week"), time.Now(), time.Local)
+func (s *Server) GetWeekReport(w http.ResponseWriter, r *http.Request, params gen.GetWeekReportParams) {
+	day := ""
+	if params.Week != nil {
+		day = params.Week.Format("2006-01-02")
+	}
+	from, to, err := weekBounds(day, time.Now(), time.Local)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "week is een datum als 2026-11-23")
 		return
@@ -252,7 +308,7 @@ func (s *Server) getWeekReport(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if r.URL.Query().Get("format") == "csv" {
+	if params.Format != nil && *params.Format == gen.GetWeekReportParamsFormatCsv {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="weekrapport-`+from.Format("2006-01-02")+`.csv"`)
 		w.WriteHeader(http.StatusOK)
@@ -273,6 +329,10 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Attention.Lines = []weekLine{}
 	out.API = []weekAPIToken{}
 	out.Logins = []weekLogin{}
+	out.LoginBlocks.Top = []weekBlockedKey{}
+	out.Backups.Clusters = []weekVerifyCluster{}
+	out.Zabbix = weekZabbix{Started: map[string]int{}, Longest: []weekLine{}}
+	out.FailoverTests = []weekVerifyCluster{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -303,6 +363,17 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAPI(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	ft, err := s.weekLastTests(ctx, failover.KindTest, end)
+	if err != nil {
+		return out, err
+	}
+	out.FailoverTests = append(out.FailoverTests, ft...)
+	if err := s.weekReportZabbix(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportLoginBlocks(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	if err := s.weekReportLogins(ctx, from, end, &out); err != nil {
@@ -422,6 +493,16 @@ func (s *Server) weekReportUpdates(ctx context.Context, from, end time.Time, out
 		}
 		out.Updates.Succeeded++
 	}
+	snaps, err := s.q.ListUpdateSnapshots(ctx)
+	if err != nil {
+		return err
+	}
+	for _, x := range snaps {
+		out.Updates.Snapshots++
+		if time.Since(x.TakenAt) >= updateSnapshotOld {
+			out.Updates.SnapshotsOld++
+		}
+	}
 	if s.updates == nil {
 		return nil
 	}
@@ -479,6 +560,9 @@ func (s *Server) weekReportBackups(ctx context.Context, from, end time.Time, out
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return err
+	}
+	if err := s.weekVerifyClusters(ctx, end, out); err != nil {
 		return err
 	}
 	if s.backups == nil {
@@ -732,4 +816,121 @@ func (s *Server) weekReportLogins(ctx context.Context, from, end time.Time, out 
 		out.Logins = append(out.Logins, l)
 	}
 	return rows.Err()
+}
+
+// weekReportLoginBlocks telt de blokkades van inloggen in de week
+// (backlog 179), uit de regels auth.login_blocked van het logboek.
+func (s *Server) weekReportLoginBlocks(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(payload->>'kind', 'user'), coalesce(payload->>'key', ''), count(*)::int
+		FROM events WHERE action = 'auth.login_blocked' AND ts >= $1 AND ts < $2
+		GROUP BY 1, 2 ORDER BY 3 DESC, 2`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k weekBlockedKey
+		if err := rows.Scan(&k.Kind, &k.Key, &k.Count); err != nil {
+			return err
+		}
+		out.LoginBlocks.Total += k.Count
+		if k.Kind == "ip" {
+			out.LoginBlocks.ByIP += k.Count
+		} else {
+			out.LoginBlocks.ByUser += k.Count
+		}
+		if len(out.LoginBlocks.Top) < 10 {
+			out.LoginBlocks.Top = append(out.LoginBlocks.Top, k)
+		}
+	}
+	return rows.Err()
+}
+
+// weekVerifyClusters (backlog 180): per cluster de laatste afgeronde
+// back-upcontrole tot het einde van de week, de oudste eerst.
+func (s *Server) weekVerifyClusters(ctx context.Context, end time.Time, out *weekReportOut) error {
+	list, err := s.weekLastTests(ctx, backups.KindVerify, end)
+	out.Backups.Clusters = append(out.Backups.Clusters, list...)
+	return err
+}
+
+// weekLastTests geeft per cluster de laatste afgeronde test van een soort
+// (back-upcontrole, failovertest) tot end, de oudste eerst; Old als ze
+// ouder is dan weekVerifyOld.
+func (s *Server) weekLastTests(ctx context.Context, kind string, end time.Time) ([]weekVerifyCluster, error) {
+	rows, err := s.pool.Query(ctx, `SELECT * FROM (SELECT DISTINCT ON (r.cluster_id) r.cluster_id, c.name, r.result, r.finished_at
+		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
+		WHERE r.kind = $2 AND r.finished_at IS NOT NULL AND r.finished_at < $1 AND r.result IN ('pass', 'warning', 'fail', 'error')
+		ORDER BY r.cluster_id, r.finished_at DESC) x ORDER BY finished_at, name`, end, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []weekVerifyCluster
+	for rows.Next() {
+		var v weekVerifyCluster
+		if err := rows.Scan(&v.ClusterID, &v.Name, &v.Result, &v.At); err != nil {
+			return nil, err
+		}
+		v.Old = end.Sub(v.At) > weekVerifyOld
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+var zabbixSeverityKeys = [...]string{"not_classified", "info", "warning", "average", "high", "disaster"}
+
+// weekReportZabbix (backlog 187) telt uit het logboek de Zabbix-problemen
+// die in de week begonnen (zabbix.problem_started, één keer per probleem)
+// en de opgeloste, met de vijf langste.
+func (s *Server) weekReportZabbix(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT coalesce((payload->>'severity')::int, 0), count(DISTINCT payload->>'eventid')::int
+		FROM events WHERE action = 'zabbix.problem_started' AND ts >= $1 AND ts < $2 GROUP BY 1`, from, end)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var sev, n int
+		if err := rows.Scan(&sev, &n); err != nil {
+			rows.Close()
+			return err
+		}
+		out.Zabbix.Started[zabbixSeverityKeys[min(max(sev, 0), 5)]] += n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = s.pool.Query(ctx, `SELECT DISTINCT ON (payload->>'eventid') coalesce(payload->>'name', ''), coalesce(payload->>'host', ''),
+			coalesce((payload->>'duration_s')::bigint, 0), ts
+		FROM events WHERE action = 'zabbix.problem_resolved' AND ts >= $1 AND ts < $2
+		ORDER BY payload->>'eventid', ts`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type res struct {
+		name, host string
+		dur        int64
+		at         time.Time
+	}
+	var all []res
+	for rows.Next() {
+		var r res
+		if err := rows.Scan(&r.name, &r.host, &r.dur, &r.at); err != nil {
+			return err
+		}
+		all = append(all, r)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	out.Zabbix.Resolved = len(all)
+	slices.SortFunc(all, func(a, b res) int { return int(b.dur - a.dur) })
+	for _, r := range all[:min(len(all), 5)] {
+		at := r.at
+		out.Zabbix.Longest = append(out.Zabbix.Longest, weekLine{Tone: "grey", Title: r.name + " op " + r.host,
+			Detail: "duurde " + dailyDuration(time.Duration(r.dur)*time.Second), Href: "/monitoring", At: &at})
+	}
+	return nil
 }

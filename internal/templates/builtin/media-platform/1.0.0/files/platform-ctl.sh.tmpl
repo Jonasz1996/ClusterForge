@@ -13,7 +13,9 @@
 #   platform-ctl.sh status [--stil]  de stand op deze node (ook voor ClusterForge)
 #   platform-ctl.sh modellen [--check]
 #                                    de modellen van gezichten en zoeken op beeld
-#   platform-ctl.sh geo [--check]    de bronnen van de plaatsnamen (gedeelde data)
+#   platform-ctl.sh geo [--check|--snel]
+#                                    de bronnen van de plaatsnamen (gedeelde data);
+#                                    --snel kijkt alleen de grootte na
 #   platform-ctl.sh replicatie [--check]
 #                                    bestaande volumes (zonder collectie) naar de
 #                                    replicatie van ClusterForge
@@ -30,8 +32,13 @@
 #   platform-ctl.sh backup-pauze [max-wachten-s] | backup-hervat
 #                                    de mount los voor een back-up van deze CT (vzdump-hook
 #                                    op de Proxmox-host) en daarna terug
-#   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data
+#   platform-ctl.sh mappen           de mappen van het platform op de gedeelde data, en
+#                                    met mediabeheer de config ervan op deze node
 #                                    (arr/ van uid 10001)
+#   platform-ctl.sh mount-debug aan|uit
+#                                    weed mount met pprof (alleen via 127.0.0.1) om
+#                                    de oorzaak van zijn geheugengroei te zien; geheugen
+#                                    toont dan wat de heap vasthoudt
 #   platform-ctl.sh verfris          weed mount (en het platform als het hier draait)
 #                                    netjes herstarten; check doet het zelf als de
 #                                    mount te veel geheugen gebruikt
@@ -74,6 +81,38 @@ VERFRIS=/run/cf-platform-verfris
 VERFRIS_MB=1536
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
+# De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
+# SeaweedFS. Zit een volume vast (een volumeserver die niet antwoordt), dan
+# blijft dat lezen voor altijd hangen en startte het platform niet. Up kijkt
+# daarom alleen de grootte na (metadata van de filer, hoogstens GEO_SNEL s)
+# en doet de sha256, en zo nodig opnieuw ophalen, op de achtergrond, hoogstens
+# GEO_ACHTERGROND s. De uitkomst ("klaar|vast|fout <tijd>") staat in GEO_STAND,
+# wat die run zei in GEO_LOG; status leest die in plaats van zelf de mount.
+GEO_SNEL=${GEO_SNEL:-20}
+GEO_ACHTERGROND=${GEO_ACHTERGROND:-900}
+GEO_STAND=/var/lib/cf-platform/geo-stand
+GEO_LOG=/var/lib/cf-platform/geo-controle.log
+# Waakhond van de mount (storing 29-11): antwoordt weed mount HANG_WACHT s
+# niet (een lookup op de mount blijft hangen), dan doodt check hem. Pas dan
+# geeft de kernel de wachtende processen (D-state) een fout, en start
+# systemd hem opnieuw. Hoogstens eens per 10 min.
+HANGT=/run/cf-platform-mount.hangt
+HANG_KILL=/run/cf-platform-mount.gedood
+HANG_WACHT=60
+# Na een herstart van het cluster (test 30-11): de app kwam op de VIP-node
+# niet gezond op, en de waakhond hierboven telt pas na een eerste gezonde
+# /health. Up wacht daarom eerst hoogstens DB_WACHT s op de database (en
+# stopt anders met een fout; systemd probeert het na 10 s opnieuw). Up zet
+# de tijd van compose up in APP_START. Is de container van de app daarna
+# gestopt (na 60 s), of antwoordt /health START_WACHT s na compose up nog
+# niet (en is de database er wel), dan start check het platform hier
+# opnieuw, hoogstens START_POGINGEN keer; daarna geeft deze node het VIP af.
+# Een gezonde /health of het verlies van het VIP zet de teller terug.
+DB_WACHT=${DB_WACHT:-300}
+APP_START=/run/cf-platform-start
+POGINGEN=/run/cf-platform-startpogingen
+START_WACHT=900
+START_POGINGEN=2
 ENV=/etc/clusterforge/platform.env
 VIP='{{ .params.vip }}'
 CLUSTER='{{ .cluster.slug }}'
@@ -89,6 +128,13 @@ analyse_on() { [ "$(env_get ANALYSE)" = aan ] && [ -f "$SRC/compose.analyse.yaml
 # Mediabeheer (fase 11): qBittorrent en Prowlarr, met ARR=aan en een versie
 # die compose.arr.yaml heeft. De downloads staan op deze node zelf.
 ARR_TORRENTS=/var/lib/cf-platform/torrents
+# De config van qBittorrent, Prowlarr en Lidarr (hun SQLite-databases en
+# fastresume) en de hoofdmap van Lidarr staan ook op deze node (storing
+# 29-11: hun schrijven op de FUSE-mount liet hem vastlopen). De app ziet ze
+# als /data/arr en /data/import/lidarr. De sync platform-arr zet de config
+# elke 15 min op de andere nodes, voor een failover.
+ARR_LOCAL=/var/lib/cf-platform/arr
+LIDARR_MUZIEK=/var/lib/cf-platform/lidarr-muziek
 # arr_start mag starten zolang ARR_MAG er is (up zet het, down haalt het weg);
 # het starten zelf en het stoppen in down wachten op elkaar via ARR_LOCK.
 ARR_MAG=/run/cf-platform-arr.mag
@@ -169,6 +215,30 @@ has_vip() { ip -o addr show | grep -q " $VIP/"; }
 # blokkeert een stat of test daar voor altijd (en keepalived met hem).
 fuse() { timeout -k 2 5 "$@"; }
 gemount() { fuse mountpoint -q "$DATA"; }
+# mount_probe: 0 de mount antwoordt, 1 niet gemount, 124 of meer: hij hangt.
+# Naast mountpoint (de kernel kan de map uit zijn cache beantwoorden) een
+# lookup van een naam die niet bestaat: die gaat altijd naar weed mount.
+mount_probe() {
+  fuse mountpoint -q "$DATA"
+  rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  fuse stat -- "$DATA/.cf-check-$(date +%s%N)" >/dev/null 2>&1
+  rc=$?
+  [ "$rc" -ge 124 ] && return "$rc"
+  return 0
+}
+# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount doden.
+mount_hangt() {
+  nu=$(date +%s)
+  sinds=$(cat "$HANGT" 2>/dev/null)
+  case "$sinds" in '' | *[!0-9]*) echo "$nu" >"$HANGT"; return 0 ;; esac
+  [ $((nu - sinds)) -ge "$HANG_WACHT" ] || return 0
+  [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+  : >"$HANG_KILL"
+  echo "weed mount antwoordt al $((nu - sinds)) s niet: weed mount doden (systemd start hem opnieuw)" >&2
+  systemctl kill -s KILL cf-platform-mount
+  rm -f "$HANGT"
+}
 # Is de overstap gedaan? De lokale markering, of de gedeelde (dan meteen ook
 # lokaal).
 overgestapt() {
@@ -346,6 +416,11 @@ geo() {
   [ -d "$DATA/geo" ] || as_app mkdir -m 0750 "$DATA/geo" || return 1
   missing=0
   echo "$list" | { while read -r name size sha url; do
+      if [ "${1:-}" = --snel ]; then
+        p=$DATA/geo/$name
+        [ ! -L "$p" ] && [ -f "$p" ] && [ "$(stat -c %s -- "$p")" = "$size" ] || missing=1
+        continue
+      fi
       ok "$DATA/geo/$name" "$size" "$sha" && continue
       missing=1
       [ "${1:-}" = --check ] && continue
@@ -361,7 +436,23 @@ geo() {
       fi
       rm -f "$tmp"
     done
-    [ "${1:-}" != --check ] || [ "$missing" = 0 ]; }
+    case ${1:-} in --check | --snel) [ "$missing" = 0 ] ;; esac; }
+}
+# geo_achtergrond: de volledige controle (sha256) en zo nodig opnieuw ophalen,
+# los van up, met een grens. Het platform draait intussen al.
+geo_achtergrond() {
+  mkdir -p "${GEO_STAND%/*}" || return 0
+  (
+    rc=0
+    timeout -k 10 "$GEO_ACHTERGROND" "$0" geo </dev/null >"$GEO_LOG" 2>&1 || rc=$?
+    case $rc in
+      0) st=klaar ;;
+      124 | 137) st=vast
+        echo "Plaatsnamen: de controle duurde langer dan $GEO_ACHTERGROND s en is gestopt (zit een volume van SeaweedFS vast?)" >>"$GEO_LOG" ;;
+      *) st=fout ;;
+    esac
+    echo "$st $(date +%s)" >"$GEO_STAND.tmp" && mv -f "$GEO_STAND.tmp" "$GEO_STAND"
+  ) </dev/null >/dev/null 2>&1 &
 }
 
 # --- modellen van de analyse ------------------------------------------------
@@ -544,6 +635,12 @@ mappen() {
 # opruimen voor de grens van systemd bereikt is. De drie opties van de
 # hotfix staan er altijd; -writeBufferSizeMB alleen als deze weed hem kent.
 MOUNT_CACHE=/var/cache/weed-mount
+# Diagnose van het geheugen van weed mount (mount-debug aan): pprof op deze
+# poort. weed mount luistert dan op alle adressen; een eigen nftables-tabel
+# laat alleen 127.0.0.1 en ::1 toe. Zonder die tabel geen pprof.
+MOUNT_DEBUG=/var/lib/cf-platform/mount-debug
+MOUNT_DEBUG_PORT=6061
+HEAP_LOG=/var/log/cf-platform-heap
 mount_start() {
   until curl -fsS -o /dev/null --max-time 10 http://127.0.0.1:8888/; do sleep 5; done
   # Een back-up van deze CT loopt: pas daarna mounten.
@@ -559,6 +656,14 @@ mount_start() {
   case "$hulp" in *-writeBufferSizeMB*) set -- "$@" -writeBufferSizeMB=1024 ;; esac
   # De buffers van het lezen in het geheugen (standaard 256 MB, 4.47+).
   case "$hulp" in *-readerCacheSizeMB*) set -- "$@" -readerCacheSizeMB=128 ;; esac
+  if [ -f "$MOUNT_DEBUG" ]; then
+    if debug_firewall; then
+      set -- "$@" -debug -debug.port="$MOUNT_DEBUG_PORT"
+      echo "weed mount: pprof op 127.0.0.1:$MOUNT_DEBUG_PORT (mount-debug aan)"
+    else
+      echo "LET OP: mount-debug staat aan, maar de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet; weed mount start zonder pprof" >&2
+    fi
+  fi
   # Staat de grens van de unit (MemoryMax, MemorySwapMax) echt op deze
   # cgroup? In een CT zonder memory-controller doet systemd het stil niet.
   cg=$CGROUP$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null)
@@ -623,17 +728,72 @@ verfris() {
   if [ "$draaide" = 1 ] && has_vip && start_ok; then systemctl start --no-block cf-platform; fi
   echo "verfris: weed mount herstart"
 }
-# Antwoordt de database (het VIP van PostgreSQL) niet? Dan helpt het VIP
-# verhuizen niet: het platform hangt elders net zo. Zonder pg_isready: onbekend.
-db_weg() {
-  command -v pg_isready >/dev/null 2>&1 || return 1
+# db_vraag: pg_isready naar de database van het platform (het VIP van
+# PostgreSQL): 0 klaar, 1 weigert (start nog), 2 of 124 antwoordt niet, 127
+# geen pg_isready op deze node.
+db_vraag() {
+  command -v pg_isready >/dev/null 2>&1 || return 127
   url=$(env_get PLATFORM_DATABASE_URL)
   hostdb=${url#*://}; hostdb=${hostdb#*@}; host=${hostdb%%/*}
   port=${host##*:}; host=${host%:*}
   [ "$port" = "$host" ] && port=5432
   timeout 5 pg_isready -q -h "$host" -p "$port" -t 3 >/dev/null 2>&1
+}
+# Antwoordt de database niet? Dan helpt het VIP verhuizen niet: het platform
+# hangt elders net zo. Zonder pg_isready: onbekend.
+db_weg() {
+  db_vraag
   rc=$?
   [ "$rc" -eq 2 ] || [ "$rc" -eq 124 ]
+}
+# Neemt de database verbindingen aan? Zonder pg_isready: aannemen van wel.
+db_klaar() {
+  db_vraag
+  rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 127 ]
+}
+# Up: wachten tot de database verbindingen aanneemt (na een herstart van het
+# cluster kiest Patroni eerst een leider). Startte de app zonder, dan stopte
+# hij en bleef het platform zonder app staan.
+db_wachten() {
+  db_klaar && return 0
+  echo "Wachten op de database (hoogstens ${DB_WACHT} s)" >&2
+  tot=$(($(date +%s) + DB_WACHT))
+  while [ "$(date +%s)" -lt "$tot" ]; do
+    sleep 5
+    has_vip || { echo "Deze node verloor het VIP terwijl hij op de database wachtte." >&2; exit 3; }
+    db_klaar && { echo "De database is er." >&2; return 0; }
+  done
+  echo "De database neemt na ${DB_WACHT} s nog geen verbindingen aan: up stopt (systemd probeert het opnieuw)" >&2
+  return 1
+}
+# De container van de app is gestopt (60 s of langer na compose up).
+app_gestopt() {
+  b=$(cat "$APP_START" 2>/dev/null)
+  case "$b" in '' | *[!0-9]*) return 1 ;; esac
+  [ $(($(date +%s) - b)) -ge 60 ] || return 1
+  st=$(timeout 5 docker inspect -f '{{"{{"}}.State.Status{{"}}"}}' cf-platform-platform-1 2>/dev/null)
+  [ "$st" = exited ] || [ "$st" = dead ]
+}
+# app_herstart <reden>: het platform hier opnieuw starten, hoogstens
+# START_POGINGEN keer zonder gezonde /health; daarna 1 (VIP afgeven). Is de
+# database weg, dan telt het niet (up wacht op haar).
+app_herstart() {
+  n=$(cat "$POGINGEN" 2>/dev/null)
+  case "$n" in '' | *[!0-9]*) n=0 ;; esac
+  if db_weg; then
+    echo "$1, en de database antwoordt niet: het platform hier opnieuw starten (up wacht op de database)" >&2
+  elif [ "$n" -ge "$START_POGINGEN" ]; then
+    echo "$1; al $n keer opnieuw gestart zonder dat de app gezond werd: VIP afgeven" >&2
+    return 1
+  else
+    n=$((n + 1))
+    echo "$n" >"$POGINGEN"
+    echo "$1: het platform hier opnieuw starten (poging $n van $START_POGINGEN)" >&2
+  fi
+  rm -f "$APP_START"
+  systemctl restart --no-block cf-platform
+  return 0
 }
 # gezond: 1 als de app hier al GEZOND_WACHT s niet antwoordt (zie GEZOND).
 # Het bestand: <start van cf-platform> ok, of <start> fout <sinds epoch>.
@@ -641,12 +801,26 @@ gezond() {
   start=$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)
   if curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:80/health 2>/dev/null; then
     echo "$start ok" >"$GEZOND"
+    rm -f "$POGINGEN"
     return 0
   fi
-  [ -f "$GEZOND" ] || return 0
-  read -r s st sinds <"$GEZOND" || return 0
-  # Sinds deze start nog nooit gezond: het platform start nog.
-  [ "$s" = "$start" ] || return 0
+  if app_gestopt; then
+    app_herstart "De container van de app is gestopt"
+    return
+  fi
+  s=""; st=""; sinds=""
+  [ -f "$GEZOND" ] && read -r s st sinds <"$GEZOND"
+  # Sinds deze start nog nooit gezond: de app start nog (migraties), maar
+  # hoogstens START_WACHT s na compose up.
+  if [ "$s" != "$start" ]; then
+    b=$(cat "$APP_START" 2>/dev/null)
+    case "$b" in '' | *[!0-9]*) return 0 ;; esac
+    nu=$(date +%s)
+    [ $((nu - b)) -ge "$START_WACHT" ] || return 0
+    db_weg && return 0
+    app_herstart "De app antwoordt $((nu - b)) s na zijn start nog niet op /health"
+    return
+  fi
   nu=$(date +%s)
   if [ "$st" = ok ] || db_weg; then
     # Eerste fout, of de database zelf is weg: de klok (opnieuw) starten.
@@ -657,6 +831,65 @@ gezond() {
   [ $((nu - sinds)) -ge "$GEZOND_WACHT" ] || return 0
   echo "De app antwoordt al $((nu - sinds)) s niet op /health (de database wel): VIP afgeven" >&2
   return 1
+}
+# De poort van pprof alleen voor deze node zelf (loopback). Na een herstart
+# van de CT is de tabel weg; mount_start zet hem dan opnieuw.
+debug_firewall() {
+  command -v nft >/dev/null 2>&1 || return 1
+  nft -f - >/dev/null 2>&1 <<NFT
+table inet cf_weed_debug
+delete table inet cf_weed_debug
+table inet cf_weed_debug {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname != "lo" tcp dport $MOUNT_DEBUG_PORT drop
+  }
+}
+NFT
+}
+mount_debug() {
+  case "${1:-}" in
+    aan)
+      command -v nft >/dev/null 2>&1 || fail "nft ontbreekt (apt install nftables); zonder firewallregel zet ik pprof niet aan"
+      debug_firewall || fail "de nftables-regel voor poort $MOUNT_DEBUG_PORT lukt niet"
+      mkdir -p "${MOUNT_DEBUG%/*}" && : >"$MOUNT_DEBUG"
+      say "mount-debug aan: weed mount en het platform herstarten"
+      verfris
+      ;;
+    uit)
+      rm -f "$MOUNT_DEBUG"
+      say "mount-debug uit: weed mount en het platform herstarten"
+      verfris
+      nft delete table inet cf_weed_debug >/dev/null 2>&1 || :
+      ;;
+    *) fail "gebruik: $0 mount-debug aan|uit" ;;
+  esac
+}
+# heap_top: wat de heap van weed mount nu vasthoudt, per functie van
+# SeaweedFS (de eerste regel van de stack in weed/), het grootste eerst. De
+# volledige profielen gaan naar $HEAP_LOG.
+heap_top() {
+  url=http://127.0.0.1:$MOUNT_DEBUG_PORT/debug/pprof
+  mkdir -p "$HEAP_LOG" && chmod 0700 "$HEAP_LOG"
+  t=$(date +%Y%m%d-%H%M%S)
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.txt" "$url/heap?debug=1" 2>/dev/null ||
+    { echo "  pprof antwoordt niet (mount-debug aan, maar weed mount nog niet herstart?)"; rm -f "$HEAP_LOG/heap-$t.txt"; return 0; }
+  curl -fsS --max-time 30 -o "$HEAP_LOG/goroutine-$t.txt" "$url/goroutine?debug=1" 2>/dev/null || :
+  curl -fsS --max-time 30 -o "$HEAP_LOG/heap-$t.pb.gz" "$url/heap" 2>/dev/null || :
+  echo "  goroutines: $(sed -n 's/^goroutine profile: total //p' "$HEAP_LOG/goroutine-$t.txt" 2>/dev/null)"
+  echo "  heap in gebruik per functie (profielen in $HEAP_LOG/*-$t.*):"
+  awk '
+    /^[0-9]+: [0-9]+ \[/ { bytes = $2 + 0; fn = ""; inrec = 1; next }
+    inrec && /^#/ && fn == "" && /seaweedfs\/weed\// { fn = $3 }
+    inrec && /^$/ { if (bytes > 0) sum[fn == "" ? "(buiten weed)" : fn] += bytes; inrec = 0 }
+    END { for (f in sum) printf "%d %s\n", sum[f], f }
+  ' "$HEAP_LOG/heap-$t.txt" | sort -rn | head -n 15 |
+    while read -r b f; do printf '    %10s  %s\n' "$(human "$b")" "$f"; done
+  # Oude profielen weg: de laatste 50 houden.
+  # shellcheck disable=SC2012
+  ls -1t "$HEAP_LOG"/heap-*.txt 2>/dev/null | tail -n +51 | while read -r f; do
+    rm -f "$f" "${f%.txt}.pb.gz" "$HEAP_LOG/goroutine-${f##*/heap-}"
+  done
 }
 # Wat de mount aan geheugen gebruikt. RSS is het proces zelf (vooral de
 # heap van Go); de cgroup van de unit telt ook de cache van de bestanden
@@ -675,6 +908,13 @@ geheugen() {
   fi
   du -sh "$MOUNT_CACHE/write" "$MOUNT_CACHE" 2>/dev/null | sed 's/^/  schijf: /'
   [ -f "$VERFRIS" ] && echo "  laatste verfris: $(date -r "$VERFRIS" '+%F %T')"
+  echo "  open bestanden: $(find "/proc/$pid/fd" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l), draads: $(awk '/^Threads:/ { print $2 }' "/proc/$pid/status" 2>/dev/null)"
+  echo "  $(/usr/local/bin/weed version 2>/dev/null | head -n 1)"
+  if [ -f "$MOUNT_DEBUG" ]; then
+    heap_top
+  else
+    echo "  (de oorzaak per functie: platform-ctl.sh mount-debug aan, en geheugen opnieuw als hij gegroeid is)"
+  fi
   return 0
 }
 
@@ -759,7 +999,47 @@ arr_dirs() {
   [ -L "$ARR_TORRENTS" ] && fail "$ARR_TORRENTS is een symlink"
   mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS" && chmod 0750 "$ARR_TORRENTS" || return 1
   # Het mountpunt in de importmap, van het platform (uid 10001), niet van root.
-  [ -d "$DATA/import/torrents" ] || as_app mkdir -p "$DATA/import/torrents"
+  fuse test -d "$DATA/import/torrents" || fuse setpriv --reuid=10001 --regid=10001 --clear-groups mkdir -p "$DATA/import/torrents" || return 1
+  for d in "$ARR_LOCAL" "$LIDARR_MUZIEK"; do
+    [ -L "$d" ] && fail "$d is een symlink"
+    mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  done
+  for svc in qbittorrent prowlarr lidarr; do
+    arr_lokaal "$svc" || return 1
+  done
+  return 0
+}
+# arr_lokaal <dienst>: de config van een dienst op deze node. De eerste keer
+# (de lokale map is leeg) komt hij van de oude plek op SeaweedFS, zonder de
+# covers en logs. Lukt dat niet, dan start mediabeheer niet (arr_start), en
+# blijft de oude config op SeaweedFS staan.
+arr_lokaal() {
+  d=$ARR_LOCAL/$1
+  [ -L "$d" ] && fail "$d is een symlink"
+  if [ -d "$d" ] && [ -n "$(ls -A "$d" 2>/dev/null)" ]; then return 0; fi
+  mkdir -p "$d" && chown 10001:10001 "$d" && chmod 0750 "$d" || return 1
+  if fuse test -d "$DATA/arr/$1" && [ -n "$(fuse ls -A "$DATA/arr/$1" 2>/dev/null)" ]; then
+    say "Mediabeheer: de config van $1 van SeaweedFS naar $d"
+    if timeout 900 rsync -a --exclude=MediaCover/ --exclude=logs/ --exclude='*.pid' --exclude=lockfile "$DATA/arr/$1/" "$d/"; then
+      date -u +%Y-%m-%dT%H:%M:%SZ >"$d/.cf-van-seaweedfs"
+      rm -f "$ARR_LOCAL/.overzetten-mislukt"
+    else
+      echo "Mediabeheer: de config van $1 overzetten lukte niet; qBittorrent, Prowlarr en Lidarr starten niet (de oude staat nog op $DATA/arr/$1)" >&2
+      find "$d" -mindepth 1 -delete 2>/dev/null
+      : >"$ARR_LOCAL/.overzetten-mislukt"
+    fi
+  fi
+  return 0
+}
+# arr-klaar: voorbereiding van de sync platform-arr. Alleen de node met het
+# VIP stuurt, met mediabeheer aan en het platform draaiend.
+arr_klaar() {
+  has_vip || stuurt_niet "deze node heeft het VIP van het platform ($VIP) niet; alleen die node stuurt de config van mediabeheer"
+  arr_on || stuurt_niet "mediabeheer staat uit"
+  systemctl is-active --quiet cf-platform || stuurt_niet "het platform draait hier niet (cf-platform)"
+  [ -d "$ARR_LOCAL" ] && [ ! -L "$ARR_LOCAL" ] || stuurt_niet "nog geen config van mediabeheer op deze node"
+  [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && stuurt_niet "het overzetten van de config van SeaweedFS lukte niet; eerst dat"
+  return 0
 }
 # Zodra de app antwoordt: arr-koppel zet de gebruiker van qBittorrent en de
 # sleutel van Prowlarr in hun config en in de app (vóór hun eerste start),
@@ -782,6 +1062,10 @@ arr_start() {
     sleep 5
   done
   arr_mag || { echo "$ARR_STOPT; qBittorrent en Prowlarr starten niet" >&2; return 1; }
+  if [ -f "$ARR_LOCAL/.overzetten-mislukt" ]; then
+    echo "Mediabeheer: de config staat nog niet op deze node (overzetten mislukte); qBittorrent en Prowlarr starten niet" >&2
+    return 1
+  fi
   compose exec -T platform python -m app.cli arr-koppel </dev/null ||
     { echo "Mediabeheer: koppelen lukte niet (app.cli arr-koppel); qBittorrent en Prowlarr starten niet" >&2; return 1; }
   (
@@ -995,9 +1279,14 @@ status() {
   [ -n "$mg" ] && val mount_rss "Geheugen van de mount (RSS)" "$(human "$mg")" "$mg"
   if cg=$(mount_cg); then
     gm=$(cat "$cg/memory.max" 2>/dev/null)
-    chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
+    [ -n "$gm" ] && chk mount_grens "Geheugengrens op de mount" "$([ "$gm" != max ] && echo 1 || echo 0)" amber \
       "$([ "$gm" != max ] && echo "$(human "$gm"), eigen $(human "$(mount_anon)")" || echo "geen: MemoryMax werkt niet in deze CT (alleen de verfris van check)")"
   fi
+  # Diagnose van de mount: pprof hoort niet blijvend aan te staan.
+  if [ -f "$MOUNT_DEBUG" ]; then
+    chk mount_debug "Diagnose van de mount (pprof)" 0 amber "staat aan sinds $(date -r "$MOUNT_DEBUG" '+%F %T'); uit met platform-ctl.sh mount-debug uit"
+  fi
+  [ -f "$VERFRIS" ] && val verfris "Laatste verfris van de mount" "$(date -r "$VERFRIS" '+%F %T')"
   sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
   chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"
   vb=$(du -sb /srv/seaweedfs/volume 2>/dev/null | cut -f1)
@@ -1030,9 +1319,36 @@ status() {
       chk containers "Containers gezond" "$([ -z "$bad" ] && echo 1 || echo 0)" red "${bad:-alle containers gezond}"
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
       chk http "App antwoordt (/health)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
+      # De waakhond van check: hoelang /health al faalt (zie gezond).
+      if [ -f "$GEZOND" ] && read -r _ st sinds <"$GEZOND" && [ "$st" = fout ]; then
+        case "$sinds" in '' | *[!0-9]*) ;; *)
+          chk waakhond "Waakhond van de app" 0 amber "/health faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s gaat het VIP naar een andere node" ;;
+        esac
+      fi
+      # De app start nog (nog nooit gezond sinds compose up), of check startte
+      # hem al opnieuw (zie APP_START).
+      gs=$(cut -d' ' -f1 "$GEZOND" 2>/dev/null)
+      if [ "$code" != 200 ] && [ "$gs" != "$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)" ] &&
+        b=$(cat "$APP_START" 2>/dev/null) && [ -n "$b" ]; then
+        case "$b" in *[!0-9]*) ;; *)
+          p=$(cat "$POGINGEN" 2>/dev/null)
+          chk start "Start van de app" 0 amber "/health antwoordt $(($(date +%s) - b)) s na de start nog niet${p:+ (al $p keer opnieuw gestart)}; na ${START_WACHT} s start check het platform opnieuw" ;;
+        esac
+      fi
       if [ "$(env_get PLAATSEN)" != uit ] && [ -f "$SRC/../../api/app/geo/load.py" ]; then
-        g=0; geo --check >/dev/null 2>&1 && g=1
-        chk geo "Plaatsnamen (geo-bronnen)" "$g" amber "$([ "$g" = 1 ] && echo klaar || echo "ontbreken: platform-ctl.sh geo")"
+        # Niet zelf de sha256 op de mount (die hangt bij een vast volume):
+        # de grootte (hoogstens GEO_SNEL s) en de uitkomst van de controle
+        # op de achtergrond van up.
+        st=; read -r st _ <"$GEO_STAND" 2>/dev/null || st=
+        rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+        case $rc:$st in
+          0:klaar) chk geo "Plaatsnamen (geo-bronnen)" 1 amber klaar ;;
+          0:vast) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "de controle liep vast (een volume van SeaweedFS?); zie $GEO_LOG" ;;
+          0:fout) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet in orde; zie $GEO_LOG, dan platform-ctl.sh geo" ;;
+          0:*) chk geo "Plaatsnamen (geo-bronnen)" 1 amber "aanwezig (de controle loopt nog of is nog niet gedaan)" ;;
+          124:* | 137:*) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "niet te lezen binnen $GEO_SNEL s (de mount hangt?)" ;;
+          *) chk geo "Plaatsnamen (geo-bronnen)" 0 amber "ontbreken: platform-ctl.sh geo" ;;
+        esac
       fi
       if analyse_on; then
         h=$(docker inspect -f '{{"{{"}}.State.Health.Status{{"}}"}}' cf-platform-analyse-1 2>/dev/null)
@@ -1065,12 +1381,24 @@ case "${1:-}" in
     # Code 3 telt in cf-platform.service als gewoon gestopt (SuccessExitStatus),
     # zodat de unit niet op failed komt en deze node het VIP later nog kan nemen.
     has_vip || { echo "Deze node heeft het VIP $VIP niet: het platform start hier niet." >&2; exit 3; }
+    rm -f "$APP_START"
     gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; exit 1; }
+    db_wachten || exit 1
     mappen || exit 1
     if analyse_on; then analyse_dirs || exit 1; fi
     if arr_on; then arr_dirs || exit 1; fi
-    # Plaatsnamen: niet fataal; zonder bronnen werkt de rest gewoon.
-    geo --check >/dev/null 2>&1 || timeout 300 "$0" geo || true
+    # Plaatsnamen: niet fataal; zonder bronnen werkt de rest gewoon. Hier
+    # alleen de grootte (zie GEO_SNEL); de sha256 op de achtergrond. Ontbreken
+    # ze (de eerste start), dan eerst ophalen, hoogstens vijf minuten.
+    if [ "$(env_get PLAATSEN)" != uit ]; then
+      rc=0; timeout -k 2 "$GEO_SNEL" "$0" geo --snel >/dev/null 2>&1 || rc=$?
+      case $rc in
+        0) ;;
+        124 | 137) echo "Let op: de plaatsnamen op $DATA/geo zijn niet te lezen binnen $GEO_SNEL s (de mount of een volume van SeaweedFS hangt?); het platform start zonder die controle" >&2 ;;
+        *) timeout -k 5 300 "$0" geo </dev/null || true ;;
+      esac
+      geo_achtergrond
+    fi
     # De regels per map van SeaweedFS (kopieën per bibliotheek), vóór de
     # eerste ronde van het platform: niet fataal, en hoogstens drie minuten.
     # Lukt het niet, dan start het platform zonder te verhuizen: een kopie
@@ -1082,6 +1410,7 @@ case "${1:-}" in
     fi
     fingerprint > "$HASH"
     limits_note
+    date +%s >"$APP_START"
     if arr_on; then
       # Eerst de app (op de voorgrond, zoals zonder mediabeheer); qBittorrent
       # en Prowlarr pas na arr-koppel.
@@ -1098,7 +1427,7 @@ case "${1:-}" in
   down)
     # Eerst arr_start van up laten ophouden; startte het qBittorrent en
     # Prowlarr net, dan wacht down daarop (het slot) en stopt ze daarna.
-    rm -f "$ARR_MAG"
+    rm -f "$ARR_MAG" "$APP_START"
     compose stop
     ( flock -w 60 9 || echo "Mediabeheer: het slot bleef bezet; toch stoppen" >&2
       arr_stop ) 9>"$ARR_LOCK"
@@ -1112,7 +1441,13 @@ case "${1:-}" in
     systemctl is-active --quiet cf-platform-mount || exit 1
     # Een back-up van deze CT: het VIP afgeven, de mount gaat zo los.
     gepauzeerd && exit 1
-    gemount || exit 1
+    mount_probe
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      [ "$rc" -ge 124 ] && mount_hangt
+      exit 1
+    fi
+    rm -f "$HANGT"
     # Gebruikt weed mount te veel geheugen: netjes herstarten (verfris).
     verfris_nodig && exit 0
     overgestapt || exit 0
@@ -1144,6 +1479,7 @@ case "${1:-}" in
     exit 0
     ;;
   backup)
+    rm -f "$POGINGEN"
     systemctl stop --no-block cf-platform
     exit 0
     ;;
@@ -1166,19 +1502,24 @@ case "${1:-}" in
   replicatie) shift; replicatie "$@" ;;
   mapregels) shift; mapregels "$@" ;;
   sleutels-klaar) sleutels_klaar ;;
+  arr-klaar) arr_klaar ;;
   mount) mount_start ;;
   geheugen) geheugen ;;
   verfris) verfris ;;
+  mount-debug) shift; mount_debug "$@" ;;
   backup-pauze) shift; backup_pauze "$@" ;;
   backup-hervat) backup_hervat ;;
-  mappen) mappen ;;
+  mappen)
+    mappen || exit 1
+    if arr_on; then arr_dirs || exit 1; fi
+    ;;
   compose) shift; compose "$@" ;;
   overstap)
     shift
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|verfris|backup-pauze|backup-hervat|mappen" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen" >&2
     exit 2
     ;;
 esac

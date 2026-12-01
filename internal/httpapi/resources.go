@@ -5,11 +5,13 @@ import (
 	"net/http"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 	"github.com/Jonasz1996/clusterforge/internal/resources"
 )
 
-// Testlijst 3, N27: voorstellen voor resources met één klik.
+// Testlijst 3, N27: voorstellen voor resources met één klik. Sinds backlog
+// 157 in de OpenAPI.
 
 func (s *Server) resourcesError(w http.ResponseWriter, r *http.Request, err error) {
 	var fe *resources.FieldError
@@ -26,8 +28,8 @@ func (s *Server) resourcesError(w http.ResponseWriter, r *http.Request, err erro
 	}
 }
 
-func (s *Server) resourcesList(w http.ResponseWriter, r *http.Request) {
-	ps, err := s.resources.Proposals(r.Context(), r.URL.Query().Get("fresh") == "1")
+func (s *Server) ListResourceProposals(w http.ResponseWriter, r *http.Request, params gen.ListResourceProposalsParams) {
+	ps, err := s.resources.Proposals(r.Context(), params.Fresh != nil && string(*params.Fresh) == "1")
 	if err != nil {
 		s.resourcesError(w, r, err)
 		return
@@ -35,7 +37,7 @@ func (s *Server) resourcesList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": ps})
 }
 
-func (s *Server) resourcesApply(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ApplyResourceProposal(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -54,7 +56,7 @@ func (s *Server) resourcesApply(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"job_id": j.ID})
 }
 
-func (s *Server) resourcesSettingsGet(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetResourceSettings(w http.ResponseWriter, r *http.Request) {
 	st, err := s.resources.Settings(r.Context())
 	if err != nil {
 		s.resourcesError(w, r, err)
@@ -63,7 +65,7 @@ func (s *Server) resourcesSettingsGet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-func (s *Server) resourcesSettingsPut(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SetResourceSettings(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

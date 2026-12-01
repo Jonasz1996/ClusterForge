@@ -4,18 +4,15 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
-
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/upkeep"
 )
 
-// Automatisch onderhoud door de agents (fase 46). Buiten de OpenAPI, zoals
-// ClusterForge zelf.
+// Automatisch onderhoud door de agents (fase 46). Sinds backlog 156 in de
+// OpenAPI.
 
 func (s *Server) upkeepError(w http.ResponseWriter, r *http.Request, err error) {
 	var fe *upkeep.FieldError
@@ -32,7 +29,7 @@ func (s *Server) upkeepError(w http.ResponseWriter, r *http.Request, err error) 
 	}
 }
 
-func (s *Server) upkeepOverview(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetUpkeep(w http.ResponseWriter, r *http.Request) {
 	if s.upkeep == nil {
 		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 		return
@@ -47,30 +44,16 @@ func (s *Server) upkeepOverview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) upkeepHistory(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListUpkeepHistory(w http.ResponseWriter, r *http.Request, params gen.ListUpkeepHistoryParams) {
 	if s.upkeep == nil {
 		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 		return
 	}
-	var node, cluster *uuid.UUID
-	if v := r.URL.Query().Get("node"); v != "" {
-		id, err := uuid.Parse(v)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "validation", "ongeldige node")
-			return
-		}
-		node = &id
+	limit := 0
+	if params.Limit != nil {
+		limit = *params.Limit
 	}
-	if v := r.URL.Query().Get("cluster"); v != "" {
-		id, err := uuid.Parse(v)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "validation", "ongeldig cluster")
-			return
-		}
-		cluster = &id
-	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	rows, err := s.upkeep.History(r.Context(), node, cluster, limit)
+	rows, err := s.upkeep.History(r.Context(), params.Node, params.Cluster, limit)
 	if err != nil {
 		s.upkeepError(w, r, err)
 		return
@@ -78,9 +61,13 @@ func (s *Server) upkeepHistory(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"results": rows})
 }
 
-func (s *Server) upkeepSetPolicy(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SetUpkeepPolicy(w http.ResponseWriter, r *http.Request, scope string) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
+		return
+	}
+	if s.upkeep == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 		return
 	}
 	var in struct {
@@ -91,16 +78,20 @@ func (s *Server) upkeepSetPolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := p.User.ID
-	if err := s.upkeep.SetPolicy(r.Context(), events.User(uid), &uid, upkeepScope(r), in.Mode, in.Policy); err != nil {
+	if err := s.upkeep.SetPolicy(r.Context(), events.User(uid), &uid, upkeepScope(scope), in.Mode, in.Policy); err != nil {
 		s.upkeepError(w, r, err)
 		return
 	}
-	s.upkeepOverview(w, r)
+	s.GetUpkeep(w, r)
 }
 
-func (s *Server) upkeepStart(w http.ResponseWriter, r *http.Request) {
+func (s *Server) StartUpkeep(w http.ResponseWriter, r *http.Request, scope string) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
+		return
+	}
+	if s.upkeep == nil {
+		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 		return
 	}
 	var in struct {
@@ -113,7 +104,7 @@ func (s *Server) upkeepStart(w http.ResponseWriter, r *http.Request) {
 	if in.Preview {
 		mode = upkeep.ModePreview
 	}
-	id, err := s.upkeep.Start(r.Context(), events.User(p.User.ID), upkeepScope(r), mode, false)
+	id, err := s.upkeep.Start(r.Context(), events.User(p.User.ID), upkeepScope(scope), mode, false)
 	if err != nil {
 		s.upkeepError(w, r, err)
 		return
@@ -121,11 +112,10 @@ func (s *Server) upkeepStart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"job_id": id})
 }
 
-// upkeepScope leest de scope uit het pad. chi geeft de ruwe waarde als het
-// pad gecodeerde tekens heeft: env%3Alab moet env:lab worden (testlijst 3,
-// N1: "dit beleid bestaat niet").
-func upkeepScope(r *http.Request) string {
-	raw := chi.URLParam(r, "scope")
+// upkeepScope decodeert de scope uit het pad nog eens: env%3Alab moet
+// env:lab worden (testlijst 3, N1: "dit beleid bestaat niet"). Een scope
+// bevat zelf nooit een %, dus twee keer decoderen kan geen kwaad.
+func upkeepScope(raw string) string {
 	if v, err := url.PathUnescape(raw); err == nil {
 		return v
 	}

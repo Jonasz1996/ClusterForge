@@ -60,7 +60,7 @@ func weekSectionOf(id string) string {
 	return "alarms"
 }
 
-func (s *Server) getWeek(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetWeek(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r.Context())
 	rep, err := s.week(r.Context(), p, time.Now())
 	if err != nil {

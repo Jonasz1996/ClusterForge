@@ -1,0 +1,114 @@
+# Runbook: het mediaplatform in het cluster (template media-platform)
+
+Voor storingen op de nodes van het mediaplatform. Alle commando's draaien als
+root op een node. `platform-ctl.sh` staat in `/usr/local/lib/clusterforge/`.
+Draai **nooit** `install.sh` van het platform op een clusternode: dat start
+een losse single met oude data.
+
+## Eerst: waar staat wat?
+
+```sh
+platform-ctl.sh status          # deze node: mount, SeaweedFS, VIP, platform, waakhond
+ip -o addr show | grep secondary # welke VIP's hier staan (app en database)
+journalctl -u keepalived -n 50   # VIP-wissels, check-fouten, verfris, waakhond
+```
+
+Het platform draait alleen op de node met het VIP van de app. De database
+heeft een eigen VIP. Dat kan op een andere node staan, en dat is normaal.
+
+## 504 of de site hangt
+
+1. Kijk op de node met het VIP van de app naar `platform-ctl.sh status`.
+2. Staat **Waakhond van de app** op amber, dan faalt `/health` al een tijd.
+   Na 60 s geeft keepalived het VIP af en start een andere node het platform.
+   Gebeurt dat niet, kijk dan in `journalctl -u keepalived` (zoek op `/health`).
+3. Hangt de mount (`Bestanden gemount` FOUT, of `ls /srv/platform-data`
+   blijft hangen): draai `platform-ctl.sh verfris`. Dat stopt het platform,
+   herstart weed mount en start het platform weer. Het duurt ongeveer een
+   halve minuut.
+4. Is de database weg (`pg_isready -h <db-vip>` faalt), dan helpt een ander
+   VIP niet. De waakhond verhuist dan ook niets. Herstel eerst de database in
+   ClusterForge (Databases).
+
+## Geheugen van weed mount
+
+- `platform-ctl.sh geheugen` toont de RSS, anon, swap en cache van de mount en
+  de grens. Boven 1,5 GB (anon plus swap) herstart `check` de mount zelf,
+  netjes en hoogstens eens per 30 minuten (**verfris**). De laatste verfris
+  staat in `status`.
+- MemoryMax is 2G, zonder swap. Toont `status` **Geheugengrens op de mount:
+  geen**, dan heeft de CT geen memory-controller en werkt alleen de verfris.
+- **Oorzaak zoeken**: `platform-ctl.sh mount-debug aan`. Dat zet een
+  nftables-regel (poort 6061 alleen via `lo`) en herstart de mount met pprof.
+  Wacht tot hij gegroeid is en draai dan `platform-ctl.sh geheugen`: dat toont
+  de heap per functie van SeaweedFS en bewaart de profielen in
+  `/var/log/cf-platform-heap/`. Zet het daarna uit met
+  `platform-ctl.sh mount-debug uit`. Zolang het aanstaat, waarschuwt `status`.
+
+## Back-up van een CT (vzdump) loopt vast
+
+De hook `/usr/local/bin/vzdump-media-platform.sh` op de Proxmox-host maakt de
+mount los voor de snapshot (`platform-ctl.sh backup-pauze`) en daarna weer vast
+(`backup-hervat`). Er staat maar één node tegelijk los.
+
+- Staat de hook niet in `/etc/vzdump.conf` (`script: ...`), dan bevriest
+  vzdump op de FUSE-mount. Zet hem er dan in, zoals in
+  `deploy/proxmox/vzdump-media-platform.sh` staat.
+- Blijft een node los na een afgebroken back-up: `platform-ctl.sh backup-hervat`.
+  Na 6 uur hervat een timer (`cf-platform-backup-hervat`) het ook zelf.
+
+## Cronjobs en syncs falen (`cf-cron@...` rood)
+
+```sh
+systemctl --failed --no-legend 'cf-cron@*'
+journalctl -u 'cf-cron@<id>' -n 60   # oorzaak per doel en de laatste uitvoer
+ls -1t /var/lib/clusterforge/cron/output/<id>/ | head
+```
+
+- Exit **12**: rsync brak af. Meestal weigerde het doel of faalde rsync daar.
+- Exit **255**: ssh naar het doel lukte niet (hostsleutel, sleutel of netwerk).
+- Jobs met `run_on: vip` draaien alleen op de node met het VIP van de app,
+  niet op die met het VIP van de database.
+- Een rode unit van een weggehaalde job: `systemctl reset-failed 'cf-cron@<id>.service'`.
+
+## Een node komt na een herstart niet terug
+
+- De CT start mee met de host (onboot). ClusterForge zet dat bij elke uitrol.
+- `systemctl status cf-platform-mount` wacht op de filer, en de filer wacht
+  op PostgreSQL. Staat de database in ClusterForge op groen, dan komt de mount
+  vanzelf.
+- Het platform start pas op de node met het VIP, nadat de mount er is.
+
+## Het platform komt na een herstart van het cluster niet gezond op
+
+Zo hoort het te lopen (sinds de test van 30-11):
+
+1. `cf-platform` op de VIP-node wacht eerst tot de database verbindingen
+   aanneemt, hoogstens 5 min (`journalctl -u cf-platform`: "Wachten op de
+   database"). Lukt het niet, dan stopt hij met een fout en probeert systemd
+   het na 10 s opnieuw.
+2. Daarna start compose de app. `platform-ctl.sh status` toont **Start van de
+   app** (amber) zolang `/health` nog niet antwoordt.
+3. Stopt de container van de app (`docker ps -a`, `cf-platform-platform-1`
+   staat op Exited), of antwoordt `/health` 15 min na de start nog niet, dan
+   start check het platform op deze node opnieuw. Dat gebeurt hoogstens 2 keer.
+   Daarna geeft de node het VIP af en probeert een andere node het. Is de
+   database weg, dan telt dat niet mee en wacht hij gewoon.
+4. In de log: `journalctl -u keepalived | grep -i 'opnieuw starten'`.
+
+Komt hij ook dan niet op, kijk dan naar `docker logs cf-platform-platform-1`
+op de VIP-node: daar staat waarom de app stopt of blijft hangen.
+
+## Het platform start niet: `platform-ctl.sh up` hangt op de mount
+
+- Zit een volume van SeaweedFS vast (een volumeserver op een andere node
+  antwoordt niet), dan blijft lezen van bestanden op `/srv/platform-data`
+  hangen. Up leest daarom bij het starten niets meer van de plaatsnamen
+  (`geo/`): het kijkt alleen de grootte na, hoogstens 20 s, en doet de
+  sha256 op de achtergrond, hoogstens 15 minuten.
+- De uitkomst staat in `/var/lib/cf-platform/geo-stand` (`klaar`, `vast` of
+  `fout`) en wat die run zei in `/var/lib/cf-platform/geo-controle.log`;
+  `platform-ctl.sh status` toont het bij "Plaatsnamen".
+- `vast`: kijk welk volume niet antwoordt (`weed shell`, `volume.list`, of
+  `systemctl status cf-seaweedfs` op elke node). Is het volume terug:
+  `platform-ctl.sh geo` (of `systemctl restart cf-platform`).

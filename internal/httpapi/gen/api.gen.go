@@ -135,6 +135,24 @@ func (e AgentUpgradeAgentState) Valid() bool {
 	}
 }
 
+// Defines values for AivWarningLevel.
+const (
+	AivWarningLevelCritical AivWarningLevel = "critical"
+	AivWarningLevelWarning  AivWarningLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the AivWarningLevel enum.
+func (e AivWarningLevel) Valid() bool {
+	switch e {
+	case AivWarningLevelCritical:
+		return true
+	case AivWarningLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApiTokenRate.
 const (
 	ApiTokenRateHigh   ApiTokenRate = "high"
@@ -432,6 +450,24 @@ func (e AuditIntegrityResultProblemsKind) Valid() bool {
 	case AuditIntegrityResultProblemsKindChanged:
 		return true
 	case AuditIntegrityResultProblemsKindDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AutoChangeStatus.
+const (
+	AutoChangeStatusFailed    AutoChangeStatus = "failed"
+	AutoChangeStatusSucceeded AutoChangeStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the AutoChangeStatus enum.
+func (e AutoChangeStatus) Valid() bool {
+	switch e {
+	case AutoChangeStatusFailed:
+		return true
+	case AutoChangeStatusSucceeded:
 		return true
 	default:
 		return false
@@ -1178,16 +1214,16 @@ func (e CronWarningLevel) Valid() bool {
 
 // Defines values for CrowdSecDecisionInputScope.
 const (
-	Ip    CrowdSecDecisionInputScope = "ip"
-	Range CrowdSecDecisionInputScope = "range"
+	CrowdSecDecisionInputScopeIp    CrowdSecDecisionInputScope = "ip"
+	CrowdSecDecisionInputScopeRange CrowdSecDecisionInputScope = "range"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecDecisionInputScope enum.
 func (e CrowdSecDecisionInputScope) Valid() bool {
 	switch e {
-	case Ip:
+	case CrowdSecDecisionInputScopeIp:
 		return true
-	case Range:
+	case CrowdSecDecisionInputScopeRange:
 		return true
 	default:
 		return false
@@ -3210,6 +3246,27 @@ func (e LogSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for MailRelayNodeRelay.
+const (
+	MailRelayNodeRelayClosed MailRelayNodeRelay = "closed"
+	MailRelayNodeRelayError  MailRelayNodeRelay = "error"
+	MailRelayNodeRelayOpen   MailRelayNodeRelay = "open"
+)
+
+// Valid indicates whether the value is a known member of the MailRelayNodeRelay enum.
+func (e MailRelayNodeRelay) Valid() bool {
+	switch e {
+	case MailRelayNodeRelayClosed:
+		return true
+	case MailRelayNodeRelayError:
+		return true
+	case MailRelayNodeRelayOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ManagedCronJobKind.
 const (
 	ManagedCronJobKindCommand ManagedCronJobKind = "command"
@@ -3681,6 +3738,27 @@ func (e NotifyRulesIncidents) Valid() bool {
 	case NotifyRulesIncidentsHigh:
 		return true
 	case NotifyRulesIncidentsOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PentestNodeNodeType.
+const (
+	PentestNodeNodeTypeProduction    PentestNodeNodeType = "production"
+	PentestNodeNodeTypeTemplateClone PentestNodeNodeType = "template-clone"
+	PentestNodeNodeTypeUnknown       PentestNodeNodeType = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the PentestNodeNodeType enum.
+func (e PentestNodeNodeType) Valid() bool {
+	switch e {
+	case PentestNodeNodeTypeProduction:
+		return true
+	case PentestNodeNodeTypeTemplateClone:
+		return true
+	case PentestNodeNodeTypeUnknown:
 		return true
 	default:
 		return false
@@ -4349,19 +4427,19 @@ func (e SocState) Valid() bool {
 
 // Defines values for SpecRevisionSource.
 const (
-	Api SpecRevisionSource = "api"
-	Git SpecRevisionSource = "git"
-	Ui  SpecRevisionSource = "ui"
+	SpecRevisionSourceApi SpecRevisionSource = "api"
+	SpecRevisionSourceGit SpecRevisionSource = "git"
+	SpecRevisionSourceUi  SpecRevisionSource = "ui"
 )
 
 // Valid indicates whether the value is a known member of the SpecRevisionSource enum.
 func (e SpecRevisionSource) Valid() bool {
 	switch e {
-	case Api:
+	case SpecRevisionSourceApi:
 		return true
-	case Git:
+	case SpecRevisionSourceGit:
 		return true
-	case Ui:
+	case SpecRevisionSourceUi:
 		return true
 	default:
 		return false
@@ -4758,6 +4836,30 @@ func (e UpdatePoliciesClustersMode) Valid() bool {
 	}
 }
 
+// Defines values for VipAdviceFirewallItemsOp.
+const (
+	VipAdviceFirewallItemsOpAdd      VipAdviceFirewallItemsOp = "add"
+	VipAdviceFirewallItemsOpConflict VipAdviceFirewallItemsOp = "conflict"
+	VipAdviceFirewallItemsOpDel      VipAdviceFirewallItemsOp = "del"
+	VipAdviceFirewallItemsOpSet      VipAdviceFirewallItemsOp = "set"
+)
+
+// Valid indicates whether the value is a known member of the VipAdviceFirewallItemsOp enum.
+func (e VipAdviceFirewallItemsOp) Valid() bool {
+	switch e {
+	case VipAdviceFirewallItemsOpAdd:
+		return true
+	case VipAdviceFirewallItemsOpConflict:
+		return true
+	case VipAdviceFirewallItemsOpDel:
+		return true
+	case VipAdviceFirewallItemsOpSet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VmAction.
 const (
 	VmActionMigrate  VmAction = "migrate"
@@ -4782,6 +4884,114 @@ func (e VmAction) Valid() bool {
 	case VmActionStart:
 		return true
 	case VmActionStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekAPITokenKind.
+const (
+	WeekAPITokenKindApi    WeekAPITokenKind = "api"
+	WeekAPITokenKindImport WeekAPITokenKind = "import"
+)
+
+// Valid indicates whether the value is a known member of the WeekAPITokenKind enum.
+func (e WeekAPITokenKind) Valid() bool {
+	switch e {
+	case WeekAPITokenKindApi:
+		return true
+	case WeekAPITokenKindImport:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekDiskKind.
+const (
+	WeekDiskKindNode    WeekDiskKind = "node"
+	WeekDiskKindSsd     WeekDiskKind = "ssd"
+	WeekDiskKindStorage WeekDiskKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the WeekDiskKind enum.
+func (e WeekDiskKind) Valid() bool {
+	switch e {
+	case WeekDiskKindNode:
+		return true
+	case WeekDiskKindSsd:
+		return true
+	case WeekDiskKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekLastTestResult.
+const (
+	WeekLastTestResultError   WeekLastTestResult = "error"
+	WeekLastTestResultFail    WeekLastTestResult = "fail"
+	WeekLastTestResultPass    WeekLastTestResult = "pass"
+	WeekLastTestResultWarning WeekLastTestResult = "warning"
+)
+
+// Valid indicates whether the value is a known member of the WeekLastTestResult enum.
+func (e WeekLastTestResult) Valid() bool {
+	switch e {
+	case WeekLastTestResultError:
+		return true
+	case WeekLastTestResultFail:
+		return true
+	case WeekLastTestResultPass:
+		return true
+	case WeekLastTestResultWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekLineTone.
+const (
+	WeekLineToneAmber   WeekLineTone = "amber"
+	WeekLineToneGreen   WeekLineTone = "green"
+	WeekLineToneGrey    WeekLineTone = "grey"
+	WeekLineToneRed     WeekLineTone = "red"
+	WeekLineToneSnoozed WeekLineTone = "snoozed"
+)
+
+// Valid indicates whether the value is a known member of the WeekLineTone enum.
+func (e WeekLineTone) Valid() bool {
+	switch e {
+	case WeekLineToneAmber:
+		return true
+	case WeekLineToneGreen:
+		return true
+	case WeekLineToneGrey:
+		return true
+	case WeekLineToneRed:
+		return true
+	case WeekLineToneSnoozed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WeekReportLoginBlocksTopKind.
+const (
+	WeekReportLoginBlocksTopKindIp   WeekReportLoginBlocksTopKind = "ip"
+	WeekReportLoginBlocksTopKindUser WeekReportLoginBlocksTopKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the WeekReportLoginBlocksTopKind enum.
+func (e WeekReportLoginBlocksTopKind) Valid() bool {
+	switch e {
+	case WeekReportLoginBlocksTopKindIp:
+		return true
+	case WeekReportLoginBlocksTopKindUser:
 		return true
 	default:
 		return false
@@ -4835,16 +5045,16 @@ func (e AuditActorType) Valid() bool {
 
 // Defines values for SnoozeAttentionJSONBodyDays.
 const (
-	N1 SnoozeAttentionJSONBodyDays = 1
-	N7 SnoozeAttentionJSONBodyDays = 7
+	SnoozeAttentionJSONBodyDaysN1 SnoozeAttentionJSONBodyDays = 1
+	SnoozeAttentionJSONBodyDaysN7 SnoozeAttentionJSONBodyDays = 7
 )
 
 // Valid indicates whether the value is a known member of the SnoozeAttentionJSONBodyDays enum.
 func (e SnoozeAttentionJSONBodyDays) Valid() bool {
 	switch e {
-	case N1:
+	case SnoozeAttentionJSONBodyDaysN1:
 		return true
-	case N7:
+	case SnoozeAttentionJSONBodyDaysN7:
 		return true
 	default:
 		return false
@@ -4874,16 +5084,16 @@ func (e ListAuditParamsActorType) Valid() bool {
 
 // Defines values for ExportAuditParamsFormat.
 const (
-	Csv    ExportAuditParamsFormat = "csv"
-	Ndjson ExportAuditParamsFormat = "ndjson"
+	ExportAuditParamsFormatCsv    ExportAuditParamsFormat = "csv"
+	ExportAuditParamsFormatNdjson ExportAuditParamsFormat = "ndjson"
 )
 
 // Valid indicates whether the value is a known member of the ExportAuditParamsFormat enum.
 func (e ExportAuditParamsFormat) Valid() bool {
 	switch e {
-	case Csv:
+	case ExportAuditParamsFormatCsv:
 		return true
-	case Ndjson:
+	case ExportAuditParamsFormatNdjson:
 		return true
 	default:
 		return false
@@ -4929,6 +5139,21 @@ func (e StartOidcLoginParamsMode) Valid() bool {
 	}
 }
 
+// Defines values for GetMailRelayStatusParamsFresh.
+const (
+	GetMailRelayStatusParamsFreshN1 GetMailRelayStatusParamsFresh = "1"
+)
+
+// Valid indicates whether the value is a known member of the GetMailRelayStatusParamsFresh enum.
+func (e GetMailRelayStatusParamsFresh) Valid() bool {
+	switch e {
+	case GetMailRelayStatusParamsFreshN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDependencyGraphParamsLevel.
 const (
 	GetDependencyGraphParamsLevelCluster GetDependencyGraphParamsLevel = "cluster"
@@ -4941,6 +5166,27 @@ func (e GetDependencyGraphParamsLevel) Valid() bool {
 	case GetDependencyGraphParamsLevelCluster:
 		return true
 	case GetDependencyGraphParamsLevelService:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecideHomeAppDoubtJSONBodyChoice.
+const (
+	DecideHomeAppDoubtJSONBodyChoiceApp    DecideHomeAppDoubtJSONBodyChoice = "app"
+	DecideHomeAppDoubtJSONBodyChoiceEmpty  DecideHomeAppDoubtJSONBodyChoice = ""
+	DecideHomeAppDoubtJSONBodyChoiceIgnore DecideHomeAppDoubtJSONBodyChoice = "ignore"
+)
+
+// Valid indicates whether the value is a known member of the DecideHomeAppDoubtJSONBodyChoice enum.
+func (e DecideHomeAppDoubtJSONBodyChoice) Valid() bool {
+	switch e {
+	case DecideHomeAppDoubtJSONBodyChoiceApp:
+		return true
+	case DecideHomeAppDoubtJSONBodyChoiceEmpty:
+		return true
+	case DecideHomeAppDoubtJSONBodyChoiceIgnore:
 		return true
 	default:
 		return false
@@ -4998,6 +5244,27 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetNodePentestJSONBodyNodeType.
+const (
+	SetNodePentestJSONBodyNodeTypeProduction    SetNodePentestJSONBodyNodeType = "production"
+	SetNodePentestJSONBodyNodeTypeTemplateClone SetNodePentestJSONBodyNodeType = "template-clone"
+	SetNodePentestJSONBodyNodeTypeUnknown       SetNodePentestJSONBodyNodeType = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the SetNodePentestJSONBodyNodeType enum.
+func (e SetNodePentestJSONBodyNodeType) Valid() bool {
+	switch e {
+	case SetNodePentestJSONBodyNodeTypeProduction:
+		return true
+	case SetNodePentestJSONBodyNodeTypeTemplateClone:
+		return true
+	case SetNodePentestJSONBodyNodeTypeUnknown:
 		return true
 	default:
 		return false
@@ -5106,6 +5373,21 @@ func (e GetPublishTrafficParamsWindow) Valid() bool {
 	}
 }
 
+// Defines values for ListResourceProposalsParamsFresh.
+const (
+	ListResourceProposalsParamsFreshN1 ListResourceProposalsParamsFresh = "1"
+)
+
+// Valid indicates whether the value is a known member of the ListResourceProposalsParamsFresh enum.
+func (e ListResourceProposalsParamsFresh) Valid() bool {
+	switch e {
+	case ListResourceProposalsParamsFreshN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListSecurityFindingsParamsStatus.
 const (
 	ListSecurityFindingsParamsStatusAanvaard ListSecurityFindingsParamsStatus = "aanvaard"
@@ -5163,6 +5445,60 @@ func (e GetSocParamsWindow) Valid() bool {
 	case SocWindowParam24h:
 		return true
 	case SocWindowParam7d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetTrueNASOverview200JSONResponseBodyWarningsLevel.
+const (
+	GetTrueNASOverview200JSONResponseBodyWarningsLevelCritical GetTrueNASOverview200JSONResponseBodyWarningsLevel = "critical"
+	GetTrueNASOverview200JSONResponseBodyWarningsLevelWarning  GetTrueNASOverview200JSONResponseBodyWarningsLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the GetTrueNASOverview200JSONResponseBodyWarningsLevel enum.
+func (e GetTrueNASOverview200JSONResponseBodyWarningsLevel) Valid() bool {
+	switch e {
+	case GetTrueNASOverview200JSONResponseBodyWarningsLevelCritical:
+		return true
+	case GetTrueNASOverview200JSONResponseBodyWarningsLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetUpkeepPolicyJSONBodyMode.
+const (
+	SetUpkeepPolicyJSONBodyModeInherit SetUpkeepPolicyJSONBodyMode = "inherit"
+	SetUpkeepPolicyJSONBodyModeOff     SetUpkeepPolicyJSONBodyMode = "off"
+	SetUpkeepPolicyJSONBodyModeOwn     SetUpkeepPolicyJSONBodyMode = "own"
+)
+
+// Valid indicates whether the value is a known member of the SetUpkeepPolicyJSONBodyMode enum.
+func (e SetUpkeepPolicyJSONBodyMode) Valid() bool {
+	switch e {
+	case SetUpkeepPolicyJSONBodyModeInherit:
+		return true
+	case SetUpkeepPolicyJSONBodyModeOff:
+		return true
+	case SetUpkeepPolicyJSONBodyModeOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetWeekReportParamsFormat.
+const (
+	GetWeekReportParamsFormatCsv GetWeekReportParamsFormat = "csv"
+)
+
+// Valid indicates whether the value is a known member of the GetWeekReportParamsFormat enum.
+func (e GetWeekReportParamsFormat) Valid() bool {
+	switch e {
+	case GetWeekReportParamsFormatCsv:
 		return true
 	default:
 		return false
@@ -5407,6 +5743,131 @@ type AgentUpgradeStarted struct {
 	QueuedProd []string `json:"queued_prod"`
 	Skipped    []string `json:"skipped"`
 }
+
+// AivExt defines model for AivExt.
+type AivExt struct {
+	// Bundled De versie die ClusterForge meebrengt
+	Bundled   string     `json:"bundled"`
+	Installed bool       `json:"installed"`
+	PushError *string    `json:"push_error,omitempty"`
+	PushedAt  *time.Time `json:"pushed_at,omitempty"`
+	Rules     int        `json:"rules"`
+
+	// Stand Wat ext56 na de laatste context bewaarde
+	Stand   interface{} `json:"stand,omitempty"`
+	Update  bool        `json:"update"`
+	Version *string     `json:"version,omitempty"`
+}
+
+// AivInstance defines model for AivInstance.
+type AivInstance struct {
+	Address      *string `json:"address,omitempty"`
+	AgentVersion *string `json:"agent_version,omitempty"`
+	Facts        struct {
+		DataUsedPct *float32   `json:"data_used_pct,omitempty"`
+		Dir         string     `json:"dir"`
+		Model       *string    `json:"model,omitempty"`
+		Paired      bool       `json:"paired"`
+		Reachable   bool       `json:"reachable"`
+		Units       *[]AivUnit `json:"units,omitempty"`
+		Url         string     `json:"url"`
+		Version     *string    `json:"version,omitempty"`
+	} `json:"facts"`
+	HeartbeatAt *time.Time         `json:"heartbeat_at,omitempty"`
+	Hostname    string             `json:"hostname"`
+	NodeId      openapi_types.UUID `json:"node_id"`
+	Online      bool               `json:"online"`
+	Protocol    int                `json:"protocol"`
+	Units       []AivUnit          `json:"units"`
+
+	// Why Waarom ClusterForge AI-verslag niet kan lezen; leeg als het kan
+	Why *string `json:"why,omitempty"`
+}
+
+// AivOverview defines model for AivOverview.
+type AivOverview struct {
+	// App /api/app van AI-verslag
+	App      interface{}       `json:"app,omitempty"`
+	Errors   map[string]string `json:"errors"`
+	Ext      *AivExt           `json:"ext,omitempty"`
+	Instance AivInstance       `json:"instance"`
+
+	// Runinfo De laatste run
+	Runinfo interface{} `json:"runinfo,omitempty"`
+
+	// Start /api/start van AI-verslag
+	Start interface{} `json:"start,omitempty"`
+	State *struct {
+		Busy []string `json:"busy"`
+		Cats []struct {
+			Actie  int     `json:"actie"`
+			Err    *string `json:"err,omitempty"`
+			Hoog   int     `json:"hoog"`
+			Id     string  `json:"id"`
+			Laag   int     `json:"laag"`
+			Label  string  `json:"label"`
+			Midden int     `json:"midden"`
+			Model  *string `json:"model,omitempty"`
+		} `json:"cats"`
+		Last    *string `json:"last,omitempty"`
+		Running bool    `json:"running"`
+		Summary *string `json:"summary,omitempty"`
+		Top     []struct {
+			Actie      string      `json:"actie"`
+			ActieNodig bool        `json:"actie_nodig"`
+			Cat        string      `json:"cat"`
+			Count      int64       `json:"count"`
+			Ev         int64       `json:"ev"`
+			First      interface{} `json:"first,omitempty"`
+			Fix        bool        `json:"fix"`
+			Id         int64       `json:"id"`
+			Last       interface{} `json:"last,omitempty"`
+			Ond        *string     `json:"ond,omitempty"`
+			Sev        string      `json:"sev"`
+			Status     string      `json:"status"`
+			Titel      string      `json:"titel"`
+			Uitleg     string      `json:"uitleg"`
+			Vervalt    interface{} `json:"vervalt,omitempty"`
+		} `json:"top"`
+	} `json:"state,omitempty"`
+	Warnings []AivWarning `json:"warnings"`
+}
+
+// AivSummary defines model for AivSummary.
+type AivSummary struct {
+	At         time.Time    `json:"at"`
+	Error      *string      `json:"error,omitempty"`
+	Ext        *AivExt      `json:"ext,omitempty"`
+	Incidenten int          `json:"incidenten"`
+	Instance   AivInstance  `json:"instance"`
+	LastRun    *int64       `json:"last_run,omitempty"`
+	Niveau     *string      `json:"niveau,omitempty"`
+	OpenHoog   int          `json:"open_hoog"`
+	Redenen    *[]string    `json:"redenen,omitempty"`
+	Score      *float32     `json:"score,omitempty"`
+	Unseen     int          `json:"unseen"`
+	Warnings   []AivWarning `json:"warnings"`
+}
+
+// AivUnit defines model for AivUnit.
+type AivUnit struct {
+	Active string  `json:"active"`
+	Name   string  `json:"name"`
+	Result *string `json:"result,omitempty"`
+
+	// Since Unix-seconden
+	Since *int64  `json:"since,omitempty"`
+	Sub   *string `json:"sub,omitempty"`
+}
+
+// AivWarning defines model for AivWarning.
+type AivWarning struct {
+	Level AivWarningLevel `json:"level"`
+	Text  string          `json:"text"`
+}
+
+// AivWarningLevel defines model for AivWarning.Level.
+type AivWarningLevel string
 
 // ApiToken defines model for ApiToken.
 type ApiToken struct {
@@ -5927,6 +6388,25 @@ type AutoBrake struct {
 	TargetId   openapi_types.UUID  `json:"target_id"`
 	TargetName string              `json:"target_name"`
 }
+
+// AutoChange defines model for AutoChange.
+type AutoChange struct {
+	At       time.Time           `json:"at"`
+	Cluster  *string             `json:"cluster,omitempty"`
+	Hostname *string             `json:"hostname,omitempty"`
+	JobId    openapi_types.UUID  `json:"job_id"`
+	Kind     string              `json:"kind"`
+	NodeId   *openapi_types.UUID `json:"node_id,omitempty"`
+	Status   AutoChangeStatus    `json:"status"`
+	Title    string              `json:"title"`
+
+	// Undo Waar je de wijziging terugdraait
+	Undo     string `json:"undo"`
+	UndoHref string `json:"undo_href"`
+}
+
+// AutoChangeStatus defines model for AutoChange.Status.
+type AutoChangeStatus string
 
 // BackupClusterState defines model for BackupClusterState.
 type BackupClusterState struct {
@@ -9433,6 +9913,31 @@ type DeployInput struct {
 	Template  string        `json:"template"`
 }
 
+// DeployNetHint defines model for DeployNetHint.
+type DeployNetHint struct {
+	Bridge *string   `json:"bridge,omitempty"`
+	Dns    *[]string `json:"dns,omitempty"`
+
+	// FirstIp Adres met prefix, zoals 192.168.105.20/24
+	FirstIp   *string  `json:"first_ip,omitempty"`
+	Free      []string `json:"free"`
+	FreeCount int      `json:"free_count"`
+	Gateway   *string  `json:"gateway,omitempty"`
+
+	// Interface Interface op de firewall met dit subnet
+	Interface *string `json:"interface,omitempty"`
+
+	// Prefix Het subnet, zoals 192.168.105.0/24
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Source Per veld de bron: firewall, uitrol of regel
+	Source map[string]string `json:"source"`
+	Vlan   *int              `json:"vlan,omitempty"`
+
+	// Wan Publiek adres van de firewall
+	Wan *string `json:"wan,omitempty"`
+}
+
 // DeployPlacement defines model for DeployPlacement.
 type DeployPlacement struct {
 	// Address Vast IPv4-adres zonder prefix; leeg is het volgende vrije na first_ip
@@ -10614,6 +11119,51 @@ type Facts struct {
 	Virtualization string `json:"virtualization"`
 }
 
+// FailedDeploy defines model for FailedDeploy.
+type FailedDeploy struct {
+	CanClean bool `json:"can_clean"`
+
+	// CleanupJobId De laatste opruimtaak van deze uitrol
+	CleanupJobId  *openapi_types.UUID `json:"cleanup_job_id,omitempty"`
+	ClusterExists bool                `json:"cluster_exists"`
+	ClusterId     openapi_types.UUID  `json:"cluster_id"`
+	ClusterName   string              `json:"cluster_name"`
+	Error         string              `json:"error"`
+	JobId         openapi_types.UUID  `json:"job_id"`
+	Nodes         []FailedDeployNode  `json:"nodes"`
+
+	// Request De aanvraag zoals de wizard hem invult
+	Request map[string]interface{} `json:"request"`
+
+	// Secrets Namen van de geheimen die opnieuw moeten
+	Secrets []string `json:"secrets"`
+	Slug    string   `json:"slug"`
+	Status  string   `json:"status"`
+	Vip     *string  `json:"vip,omitempty"`
+
+	// Why Waarom Opruimen niet kan
+	Why *string `json:"why,omitempty"`
+}
+
+// FailedDeployNode defines model for FailedDeployNode.
+type FailedDeployNode struct {
+	Address *string `json:"address,omitempty"`
+
+	// Existing Bestond al; gaat alleen uit het cluster
+	Existing bool `json:"existing"`
+
+	// Gone Al uit ClusterForge
+	Gone bool `json:"gone"`
+
+	// Host Proxmox-host van de CT of VM die de uitrol maakte
+	Host      *string            `json:"host,omitempty"`
+	Hostname  string             `json:"hostname"`
+	Id        openapi_types.UUID `json:"id"`
+	Lifecycle string             `json:"lifecycle"`
+	Role      string             `json:"role"`
+	Vmid      *int               `json:"vmid,omitempty"`
+}
+
 // FailoverDefinition defines model for FailoverDefinition.
 type FailoverDefinition struct {
 	Description        string `json:"description"`
@@ -10962,6 +11512,44 @@ type GameMode struct {
 	RemindAt  time.Time          `json:"remind_at"`
 	StartedAt time.Time          `json:"started_at"`
 	Vmids     []int              `json:"vmids"`
+}
+
+// GameModeView defines model for GameModeView.
+type GameModeView struct {
+	Active *GameMode `json:"active,omitempty"`
+	Guests []struct {
+		Cluster *struct {
+			Environment string             `json:"environment"`
+			Id          openapi_types.UUID `json:"id"`
+			Members     int                `json:"members"`
+			Name        string             `json:"name"`
+			Node        string             `json:"node"`
+			Running     int                `json:"running"`
+		} `json:"cluster,omitempty"`
+		Name   string `json:"name"`
+		Onboot bool   `json:"onboot"`
+
+		// Previous Stond in de vorige spelmodus van deze host
+		Previous bool      `json:"previous"`
+		Status   string    `json:"status"`
+		Tags     *[]string `json:"tags,omitempty"`
+		Type     string    `json:"type"`
+		Vmid     int       `json:"vmid"`
+	} `json:"guests"`
+	Host struct {
+		AgentVersion   *string             `json:"agent_version,omitempty"`
+		Cluster        *string             `json:"cluster,omitempty"`
+		ConnectionId   *openapi_types.UUID `json:"connection_id,omitempty"`
+		ConnectionName *string             `json:"connection_name,omitempty"`
+		HeartbeatAt    *time.Time          `json:"heartbeat_at,omitempty"`
+		Hostname       string              `json:"hostname"`
+		NodeId         openapi_types.UUID  `json:"node_id"`
+		Online         bool                `json:"online"`
+		Protocol       int                 `json:"protocol"`
+		PveNode        string              `json:"pve_node"`
+		Supported      bool                `json:"supported"`
+		Version        *string             `json:"version,omitempty"`
+	} `json:"host"`
 }
 
 // GitApproveInput defines model for GitApproveInput.
@@ -11449,6 +12037,99 @@ type HeartbeatStatus struct {
 	ReceivedAt    time.Time         `json:"received_at"`
 	Services      map[string]string `json:"services"`
 	UptimeSeconds int64             `json:"uptime_seconds"`
+}
+
+// HomeApp defines model for HomeApp.
+type HomeApp struct {
+	ActiveNode *string `json:"active_node,omitempty"`
+	Authentik  *string `json:"authentik,omitempty"`
+	Catalog    *string `json:"catalog,omitempty"`
+	Cluster    *struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+		Slug string             `json:"slug"`
+	} `json:"cluster,omitempty"`
+	Domains   []string   `json:"domains"`
+	FirstSeen *time.Time `json:"first_seen,omitempty"`
+	FoundBy   string     `json:"found_by"`
+	Gone      bool       `json:"gone"`
+	Group     string     `json:"group"`
+	Hidden    bool       `json:"hidden"`
+	Icon      string     `json:"icon"`
+	Instances []struct {
+		Container  *string            `json:"container,omitempty"`
+		HttpStatus *int               `json:"http_status,omitempty"`
+		Image      *string            `json:"image,omitempty"`
+		Ip         *string            `json:"ip,omitempty"`
+		Kind       *string            `json:"kind,omitempty"`
+		Node       string             `json:"node"`
+		NodeId     openapi_types.UUID `json:"node_id"`
+		Online     bool               `json:"online"`
+		Port       *int               `json:"port,omitempty"`
+		Unit       *string            `json:"unit,omitempty"`
+	} `json:"instances"`
+	InternalUrl *string `json:"internal_url,omitempty"`
+
+	// Key Vast: <catalogus-slug of naam>@<cluster-slug of node>
+	Key      string          `json:"key"`
+	LastSeen *time.Time      `json:"last_seen,omitempty"`
+	Name     string          `json:"name"`
+	Override HomeAppOverride `json:"override"`
+	Ports    []int           `json:"ports"`
+	Problems []string        `json:"problems"`
+	Reason   *string         `json:"reason,omitempty"`
+
+	// ReasonCode target_unknown, target_dead, npm_problem of leeg
+	ReasonCode  *string `json:"reason_code,omitempty"`
+	Slug        string  `json:"slug"`
+	Sort        int     `json:"sort"`
+	Stats       *string `json:"stats,omitempty"`
+	Status      string  `json:"status"`
+	StatusLabel string  `json:"status_label"`
+	Target      *string `json:"target,omitempty"`
+	Url         *string `json:"url,omitempty"`
+	Version     *string `json:"version,omitempty"`
+	Vip         *string `json:"vip,omitempty"`
+}
+
+// HomeAppOverride defines model for HomeAppOverride.
+type HomeAppOverride struct {
+	Fields *[]string `json:"fields,omitempty"`
+	Group  *string   `json:"group,omitempty"`
+	Hidden *bool     `json:"hidden,omitempty"`
+	Icon   *string   `json:"icon,omitempty"`
+	Name   *string   `json:"name,omitempty"`
+	Sort   *int      `json:"sort,omitempty"`
+
+	// Url Begint met http:// of https://
+	Url *string `json:"url,omitempty"`
+}
+
+// HomeAppsAdmin defines model for HomeAppsAdmin.
+type HomeAppsAdmin struct {
+	Apps          []HomeApp `json:"apps"`
+	BasePath      string    `json:"base_path"`
+	DefaultFields []string  `json:"default_fields"`
+	Doubts        []struct {
+		Cluster *string `json:"cluster,omitempty"`
+		Image   *string `json:"image,omitempty"`
+		Key     string  `json:"key"`
+		Kind    string  `json:"kind"`
+		Name    string  `json:"name"`
+		Node    *string `json:"node,omitempty"`
+		Port    int     `json:"port"`
+		Title   *string `json:"title,omitempty"`
+		Unit    *string `json:"unit,omitempty"`
+	} `json:"doubts"`
+	Fields map[string]struct {
+		Format *string `json:"format,omitempty"`
+		Label  string  `json:"label"`
+	} `json:"fields"`
+	GeneratedAt time.Time `json:"generated_at"`
+	Groups      []string  `json:"groups"`
+
+	// Values Per app-slug de waarden van de tegelvelden
+	Values map[string]interface{} `json:"values"`
 }
 
 // HostInterface defines model for HostInterface.
@@ -12932,6 +13613,33 @@ type LogoutResult struct {
 	EndSessionUrl *string `json:"end_session_url,omitempty"`
 }
 
+// MailRelayNode defines model for MailRelayNode.
+type MailRelayNode struct {
+	Active    bool               `json:"active"`
+	At        time.Time          `json:"at"`
+	Cluster   string             `json:"cluster"`
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Deferred  int                `json:"deferred"`
+	Error     *string            `json:"error,omitempty"`
+
+	// Growing De wachtrij groeide de laatste drie metingen
+	Growing   bool               `json:"growing"`
+	Hostname  string             `json:"hostname"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	Online    bool               `json:"online"`
+	Queue     int                `json:"queue"`
+	QueueWarn int                `json:"queue_warn"`
+
+	// Relay closed is goed; error: de test lukte niet
+	Relay MailRelayNodeRelay `json:"relay"`
+
+	// Vip Deze node heeft het VIP
+	Vip bool `json:"vip"`
+}
+
+// MailRelayNodeRelay closed is goed; error: de test lukte niet
+type MailRelayNodeRelay string
+
 // ManagedCronJob defines model for ManagedCronJob.
 type ManagedCronJob struct {
 	Alert              bool               `json:"alert"`
@@ -13756,6 +14464,44 @@ type PbsOrphans struct {
 	Tags []string `json:"tags"`
 }
 
+// PentestNode Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item.
+type PentestNode struct {
+	ClonedFrom  string                                `json:"cloned_from"`
+	Cluster     string                                `json:"cluster"`
+	ClusterId   nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	Environment string                                `json:"environment"`
+	Hostname    string                                `json:"hostname"`
+	Id          openapi_types.UUID                    `json:"id"`
+	Ips         []string                              `json:"ips"`
+	Lifecycle   string                                `json:"lifecycle"`
+
+	// NodeType unknown telt als productie; een node in een prodcluster is altijd production
+	NodeType PentestNodeNodeType `json:"node_type"`
+
+	// PentestAllowed Op een niet-kloon altijd false
+	PentestAllowed bool   `json:"pentest_allowed"`
+	PentestWindow  string `json:"pentest_window"`
+	PrimaryIp      string `json:"primary_ip"`
+	Proxmox        nullable.Nullable[struct {
+		ConnectionId *openapi_types.UUID `json:"connection_id,omitempty"`
+		Host         string              `json:"host"`
+
+		// MatchedByName Via de naam gevonden
+		MatchedByName *bool  `json:"matched_by_name,omitempty"`
+		Status        string `json:"status"`
+		Type          string `json:"type"`
+		Vmid          int    `json:"vmid"`
+	}] `json:"proxmox"`
+	Role string `json:"role"`
+
+	// RollbackAllowed Op een niet-kloon altijd false
+	RollbackAllowed bool     `json:"rollback_allowed"`
+	Tags            []string `json:"tags"`
+}
+
+// PentestNodeNodeType unknown telt als productie; een node in een prodcluster is altijd production
+type PentestNodeNodeType string
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -14387,9 +15133,88 @@ type RemediationStepChoice struct {
 	Step string `json:"step"`
 }
 
+// Replacement defines model for Replacement.
+type Replacement struct {
+	CleanupJob  *openapi_types.UUID `json:"cleanup_job,omitempty"`
+	ClusterId   openapi_types.UUID  `json:"cluster_id"`
+	ClusterName string              `json:"cluster_name"`
+	CreatedAt   time.Time           `json:"created_at"`
+	Due         bool                `json:"due"`
+
+	// DueAt Vanaf dan stelt ClusterForge voor op te ruimen
+	DueAt time.Time `json:"due_at"`
+
+	// Guest De oude node is een Proxmox-gast (vzdump vooraf)
+	Guest       bool                `json:"guest"`
+	Id          openapi_types.UUID  `json:"id"`
+	JobId       *openapi_types.UUID `json:"job_id,omitempty"`
+	KeepDays    int                 `json:"keep_days"`
+	Note        *string             `json:"note,omitempty"`
+	OldAddress  string              `json:"old_address"`
+	OldHostname *string             `json:"old_hostname,omitempty"`
+	OldNodeId   *openapi_types.UUID `json:"old_node_id,omitempty"`
+
+	// OldOnline De agent van de oude node is verbonden
+	OldOnline bool    `json:"old_online"`
+	Reason    string  `json:"reason"`
+	State     string  `json:"state"`
+	Vip       *string `json:"vip,omitempty"`
+}
+
 // ResetPasswordRequest defines model for ResetPasswordRequest.
 type ResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
+}
+
+// ResourceProposal defines model for ResourceProposal.
+type ResourceProposal struct {
+	Detail      *string `json:"detail,omitempty"`
+	Environment string  `json:"environment"`
+	Fix         *struct {
+		Container  *string             `json:"container,omitempty"`
+		DockerNode *openapi_types.UUID `json:"docker_node,omitempty"`
+		HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+		Label      string              `json:"label"`
+
+		// Pve De actie op de Proxmox-host
+		Pve *map[string]interface{} `json:"pve,omitempty"`
+
+		// Undo Hoe je het terugdraait
+		Undo string `json:"undo"`
+	} `json:"fix,omitempty"`
+	Href *string `json:"href,omitempty"`
+	Id   string  `json:"id"`
+
+	// Kind disk, swap, memory, cpu, restarts, dependency of tip
+	Kind  string `json:"kind"`
+	Level string `json:"level"`
+
+	// NoFix Waarom er geen knop is
+	NoFix  *string            `json:"no_fix,omitempty"`
+	Node   string             `json:"node"`
+	NodeId openapi_types.UUID `json:"node_id"`
+	Title  string             `json:"title"`
+}
+
+// ResourceSettings Drempels per omgeving (lab, test, prod)
+type ResourceSettings map[string]ResourceThresholds
+
+// ResourceThresholds defines model for ResourceThresholds.
+type ResourceThresholds struct {
+	// DiskDays Of als ze volgens de trend binnen zoveel dagen vol is
+	DiskDays int `json:"disk_days"`
+
+	// DiskPct Een schijf vanaf zoveel procent krijgt een voorstel
+	DiskPct int `json:"disk_pct"`
+
+	// LoadRatio Gemiddelde load15 gedeeld door het aantal kernen
+	LoadRatio float32 `json:"load_ratio"`
+
+	// MemPct Geheugengebruik (p95 over zeven dagen)
+	MemPct int `json:"mem_pct"`
+
+	// SwapPct Gemiddeld swapgebruik over zeven dagen
+	SwapPct int `json:"swap_pct"`
 }
 
 // RiskAcceptance defines model for RiskAcceptance.
@@ -14705,6 +15530,31 @@ type RiskWhatIfInput struct {
 // Role defines model for Role.
 type Role string
 
+// RunbookSteps defines model for RunbookSteps.
+type RunbookSteps struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Nodes     []struct {
+		Hostname  string             `json:"hostname"`
+		Id        openapi_types.UUID `json:"id"`
+		Online    bool               `json:"online"`
+		VipHolder bool               `json:"vip_holder"`
+	} `json:"nodes"`
+	Prod  bool   `json:"prod"`
+	Slug  string `json:"slug"`
+	Steps []struct {
+		Key string `json:"key"`
+
+		// NodeIds Leeg bij een node naar keuze of als geen node het VIP heeft
+		NodeIds  []openapi_types.UUID `json:"node_ids"`
+		Note     *string              `json:"note,omitempty"`
+		On       string               `json:"on"`
+		ReadOnly bool                 `json:"read_only"`
+		Script   string               `json:"script"`
+		Section  string               `json:"section"`
+		Title    string               `json:"title"`
+	} `json:"steps"`
+}
+
 // SeaweedFacts SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
 type SeaweedFacts struct {
 	Configs *[]struct {
@@ -14859,6 +15709,56 @@ type SelfGuest struct {
 
 // SelfGuestType defines model for SelfGuest.Type.
 type SelfGuestType string
+
+// SelfHostInfo defines model for SelfHostInfo.
+type SelfHostInfo struct {
+	Cluster    *SelfHostTarget     `json:"cluster,omitempty"`
+	Export     bool                `json:"export"`
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+	Hosts      []SelfHostNode      `json:"hosts"`
+	Image      string              `json:"image"`
+	Jobs       []struct {
+		CreatedAt  time.Time          `json:"created_at"`
+		Error      *string            `json:"error,omitempty"`
+		FinishedAt *time.Time         `json:"finished_at,omitempty"`
+		Id         openapi_types.UUID `json:"id"`
+		Kind       string             `json:"kind"`
+		Status     string             `json:"status"`
+		Title      string             `json:"title"`
+	} `json:"jobs"`
+	MasterKey bool           `json:"master_key"`
+	Mode      string         `json:"mode"`
+	Offline   []SelfHostNode `json:"offline"`
+	Protocol  int            `json:"protocol"`
+	Repo      string         `json:"repo"`
+
+	// Stragglers Online agents te oud om om te zetten
+	Stragglers []SelfHostNode `json:"stragglers"`
+
+	// Targets Clusters met de template clusterforge
+	Targets []SelfHostTarget `json:"targets"`
+	Version string           `json:"version"`
+}
+
+// SelfHostNode defines model for SelfHostNode.
+type SelfHostNode struct {
+	Address  *string            `json:"address,omitempty"`
+	Hostname string             `json:"hostname"`
+	Id       openapi_types.UUID `json:"id"`
+	Online   bool               `json:"online"`
+	Protocol int                `json:"protocol"`
+}
+
+// SelfHostTarget defines model for SelfHostTarget.
+type SelfHostTarget struct {
+	Environment string             `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	Nodes       []SelfHostNode     `json:"nodes"`
+	Slug        string             `json:"slug"`
+	Status      string             `json:"status"`
+	Vip         *string            `json:"vip,omitempty"`
+}
 
 // SelfLocation defines model for SelfLocation.
 type SelfLocation struct {
@@ -15781,6 +16681,26 @@ type TotpSetup struct {
 	Secret     string `json:"secret"`
 }
 
+// TrueNASServer defines model for TrueNASServer.
+type TrueNASServer struct {
+	Address      *string            `json:"address,omitempty"`
+	AgentVersion *string            `json:"agent_version,omitempty"`
+	HeartbeatAt  *time.Time         `json:"heartbeat_at,omitempty"`
+	Hostname     string             `json:"hostname"`
+	NodeId       openapi_types.UUID `json:"node_id"`
+	Online       bool               `json:"online"`
+	Persistent   bool               `json:"persistent"`
+	Pools        []struct {
+		Health string `json:"health"`
+		Name   string `json:"name"`
+	} `json:"pools"`
+	Protocol int     `json:"protocol"`
+	Version  *string `json:"version,omitempty"`
+
+	// Why Waarom ClusterForge de TrueNAS niet kan beheren; leeg als het kan
+	Why *string `json:"why,omitempty"`
+}
+
 // UpdateAllInput defines model for UpdateAllInput.
 type UpdateAllInput struct {
 	Apt *struct {
@@ -16042,6 +16962,127 @@ type UpdateSnapshot struct {
 	Vmid int    `json:"vmid"`
 }
 
+// UpkeepOverview defines model for UpkeepOverview.
+type UpkeepOverview struct {
+	// Defaults Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Defaults UpkeepPolicy  `json:"defaults"`
+	Scopes   []UpkeepScope `json:"scopes"`
+	Timezone string        `json:"timezone"`
+}
+
+// UpkeepPolicy Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+type UpkeepPolicy struct {
+	Apt              *bool `json:"apt,omitempty"`
+	Coredumps        *bool `json:"coredumps,omitempty"`
+	DbAnalyze        *bool `json:"db_analyze,omitempty"`
+	DbOptimize       *bool `json:"db_optimize,omitempty"`
+	DockerBuildCache *bool `json:"docker_build_cache,omitempty"`
+	DockerImageDays  *int  `json:"docker_image_days,omitempty"`
+	DockerImages     *bool `json:"docker_images,omitempty"`
+	DockerLogsMb     *int  `json:"docker_logs_mb,omitempty"`
+	Enabled          *bool `json:"enabled,omitempty"`
+	Journal          *bool `json:"journal,omitempty"`
+	JournalMb        *int  `json:"journal_mb,omitempty"`
+	Logrotate        *bool `json:"logrotate,omitempty"`
+	OldLogs          *bool `json:"old_logs,omitempty"`
+	OldLogsDays      *int  `json:"old_logs_days,omitempty"`
+	OptimizeMinMb    *int  `json:"optimize_min_mb,omitempty"`
+	OptimizeMinPct   *int  `json:"optimize_min_pct,omitempty"`
+	PauseSeconds     *int  `json:"pause_seconds,omitempty"`
+	Tmp              *bool `json:"tmp,omitempty"`
+	TmpDays          *int  `json:"tmp_days,omitempty"`
+	Urgent           *bool `json:"urgent,omitempty"`
+
+	// Window Venster, zoals dagelijks 01:30-03:30
+	Window *string `json:"window,omitempty"`
+}
+
+// UpkeepResult defines model for UpkeepResult.
+type UpkeepResult struct {
+	Db []struct {
+		Action string `json:"action"`
+		Count  int    `json:"count"`
+		Engine string `json:"engine"`
+		Note   string `json:"note"`
+		Role   string `json:"role"`
+	} `json:"db"`
+	Freed int64 `json:"freed"`
+	Items []struct {
+		Bytes int64   `json:"bytes"`
+		Id    string  `json:"id"`
+		Note  *string `json:"note,omitempty"`
+
+		// Status ok, fail, skip of plan
+		Status string `json:"status"`
+		Title  string `json:"title"`
+	} `json:"items"`
+	Order   *int    `json:"order,omitempty"`
+	Skipped *string `json:"skipped,omitempty"`
+	Tables  []struct {
+		Engine string `json:"engine"`
+		Free   int64  `json:"free"`
+		Name   string `json:"name"`
+		Size   int64  `json:"size"`
+	} `json:"tables"`
+	UsedAfter  int64   `json:"used_after"`
+	UsedBefore int64   `json:"used_before"`
+	Why        *string `json:"why,omitempty"`
+}
+
+// UpkeepResultRow defines model for UpkeepResultRow.
+type UpkeepResultRow struct {
+	At        time.Time           `json:"at"`
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+	Freed     int64               `json:"freed"`
+	Hostname  string              `json:"hostname"`
+	Id        int64               `json:"id"`
+	JobId     openapi_types.UUID  `json:"job_id"`
+	Mode      string              `json:"mode"`
+	NodeId    openapi_types.UUID  `json:"node_id"`
+	Ok        bool                `json:"ok"`
+	Result    UpkeepResult        `json:"result"`
+}
+
+// UpkeepScope defines model for UpkeepScope.
+type UpkeepScope struct {
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+
+	// Effective Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Effective   UpkeepPolicy `json:"effective"`
+	Environment *string      `json:"environment,omitempty"`
+	Kind        string       `json:"kind"`
+	LastRun     *struct {
+		JobId     *openapi_types.UUID `json:"job_id,omitempty"`
+		Note      *string             `json:"note,omitempty"`
+		StartedAt time.Time           `json:"started_at"`
+	} `json:"last_run,omitempty"`
+	Mode      string     `json:"mode"`
+	Name      string     `json:"name"`
+	NextStart *time.Time `json:"next_start,omitempty"`
+	Nodes     []struct {
+		DbEngine     *string            `json:"db_engine,omitempty"`
+		DbRole       *string            `json:"db_role,omitempty"`
+		GaleraExpect *int               `json:"galera_expect,omitempty"`
+		Hostname     string             `json:"hostname"`
+		Last         *UpkeepResultRow   `json:"last,omitempty"`
+		Lifecycle    string             `json:"lifecycle"`
+		NodeId       openapi_types.UUID `json:"node_id"`
+		Online       bool               `json:"online"`
+		Order        int                `json:"order"`
+		Preview      *UpkeepResultRow   `json:"preview,omitempty"`
+		VipHolder    bool               `json:"vip_holder"`
+		Why          string             `json:"why"`
+	} `json:"nodes"`
+
+	// Own Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Own        *UpkeepPolicy       `json:"own,omitempty"`
+	RunningJob *openapi_types.UUID `json:"running_job,omitempty"`
+	Scope      string              `json:"scope"`
+	Slug       *string             `json:"slug,omitempty"`
+	UpdatedAt  *time.Time          `json:"updated_at,omitempty"`
+	UpdatedBy  *string             `json:"updated_by,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -16097,6 +17138,39 @@ type Vip struct {
 	Vrid          nullable.Nullable[int]                `json:"vrid"`
 }
 
+// VipAdvice defines model for VipAdvice.
+type VipAdvice struct {
+	Firewall []struct {
+		Cluster    string `json:"cluster"`
+		Confirm    string `json:"confirm"`
+		FirewallId string `json:"firewall_id"`
+		Items      []struct {
+			Detail  *string                  `json:"detail,omitempty"`
+			Ignored bool                     `json:"ignored"`
+			Key     string                   `json:"key"`
+			Kind    string                   `json:"kind"`
+			Manual  *bool                    `json:"manual,omitempty"`
+			Op      VipAdviceFirewallItemsOp `json:"op"`
+			Title   string                   `json:"title"`
+		} `json:"items"`
+		Prod bool `json:"prod"`
+	} `json:"firewall"`
+	FirewallError *string `json:"firewall_error,omitempty"`
+	Hosts         []struct {
+		From  string   `json:"from"`
+		Hosts []string `json:"hosts"`
+		To    string   `json:"to"`
+		Why   string   `json:"why"`
+	} `json:"hosts"`
+
+	// HostsToVip Proxy hosts die al naar het VIP wijzen
+	HostsToVip *int     `json:"hosts_to_vip,omitempty"`
+	Vips       []string `json:"vips"`
+}
+
+// VipAdviceFirewallItemsOp defines model for VipAdvice.Firewall.Items.Op.
+type VipAdviceFirewallItemsOp string
+
 // VipInput defines model for VipInput.
 type VipInput struct {
 	Address     string                 `json:"address"`
@@ -16135,6 +17209,225 @@ type VmActionInput struct {
 
 	// Vmstate Ook het geheugen in de snapshot (alleen VM's die draaien)
 	Vmstate *bool `json:"vmstate,omitempty"`
+}
+
+// WeekAPIToken defines model for WeekAPIToken.
+type WeekAPIToken struct {
+	Kind         WeekAPITokenKind `json:"kind"`
+	LimitedHours int              `json:"limited_hours"`
+	Name         string           `json:"name"`
+	NewIps       int              `json:"new_ips"`
+	Requests     int64            `json:"requests"`
+	Revoked      bool             `json:"revoked"`
+}
+
+// WeekAPITokenKind defines model for WeekAPIToken.Kind.
+type WeekAPITokenKind string
+
+// WeekCapacity defines model for WeekCapacity.
+type WeekCapacity struct {
+	DaysLeft float32 `json:"days_left"`
+	Href     string  `json:"href"`
+	Kind     string  `json:"kind"`
+	Label    string  `json:"label"`
+	Location string  `json:"location"`
+	Percent  float32 `json:"percent"`
+}
+
+// WeekDisk defines model for WeekDisk.
+type WeekDisk struct {
+	Detail  *string      `json:"detail,omitempty"`
+	Href    *string      `json:"href,omitempty"`
+	Kind    WeekDiskKind `json:"kind"`
+	Name    string       `json:"name"`
+	Percent float32      `json:"percent"`
+	Where   *string      `json:"where,omitempty"`
+}
+
+// WeekDiskKind defines model for WeekDisk.Kind.
+type WeekDiskKind string
+
+// WeekLastTest defines model for WeekLastTest.
+type WeekLastTest struct {
+	At        time.Time          `json:"at"`
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Name      string             `json:"name"`
+
+	// Old Ouder dan vijf weken
+	Old    bool               `json:"old"`
+	Result WeekLastTestResult `json:"result"`
+}
+
+// WeekLastTestResult defines model for WeekLastTest.Result.
+type WeekLastTestResult string
+
+// WeekLine defines model for WeekLine.
+type WeekLine struct {
+	At     *time.Time `json:"at,omitempty"`
+	Detail *string    `json:"detail,omitempty"`
+	Href   *string    `json:"href,omitempty"`
+	Title  string     `json:"title"`
+
+	// Tone red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)
+	Tone WeekLineTone `json:"tone"`
+}
+
+// WeekLineTone red: moet je doen; amber: bekijken; green: gelukt; grey: ter info; snoozed: weggezet (alleen in het weekrapport)
+type WeekLineTone string
+
+// WeekLogin defines model for WeekLogin.
+type WeekLogin struct {
+	Failed int `json:"failed"`
+
+	// Ips Die nieuwe adressen
+	Ips    []string `json:"ips"`
+	Logins int      `json:"logins"`
+
+	// NewIps Logins vanaf een nog onbekend adres
+	NewIps   int    `json:"new_ips"`
+	Username string `json:"username"`
+}
+
+// WeekOverview defines model for WeekOverview.
+type WeekOverview struct {
+	GeneratedAt time.Time     `json:"generated_at"`
+	Sections    []WeekSection `json:"sections"`
+	Since       time.Time     `json:"since"`
+}
+
+// WeekReport defines model for WeekReport.
+type WeekReport struct {
+	Api       []WeekAPIToken `json:"api"`
+	Attention struct {
+		Lines    []WeekLine `json:"lines"`
+		Reminded int        `json:"reminded"`
+		Snoozed  int        `json:"snoozed"`
+	} `json:"attention"`
+	Backups struct {
+		// Clusters Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst
+		Clusters      []WeekLastTest `json:"clusters"`
+		Fresh         int            `json:"fresh"`
+		Made          int            `json:"made"`
+		MadeBytes     int64          `json:"made_bytes"`
+		Problems      []WeekLine     `json:"problems"`
+		VerifyFailed  int            `json:"verify_failed"`
+		VerifyPass    int            `json:"verify_pass"`
+		VerifyWarning int            `json:"verify_warning"`
+	} `json:"backups"`
+	Capacity      []WeekCapacity `json:"capacity"`
+	CapacityWeeks int            `json:"capacity_weeks"`
+	Chain         struct {
+		Head string `json:"head"`
+		Seq  int64  `json:"seq"`
+	} `json:"chain"`
+	Compare *struct {
+		Previous WeekTotals `json:"previous"`
+		This     WeekTotals `json:"this"`
+	} `json:"compare,omitempty"`
+
+	// Complete false: de week loopt nog
+	Complete bool       `json:"complete"`
+	Disks    []WeekDisk `json:"disks"`
+
+	// FailoverTests Per cluster de laatste failovertest tot het einde van de week, de oudste eerst
+	FailoverTests []WeekLastTest `json:"failover_tests"`
+	From          time.Time      `json:"from"`
+	GeneratedAt   time.Time      `json:"generated_at"`
+	LoginBlocks   struct {
+		ByIp   int `json:"by_ip"`
+		ByUser int `json:"by_user"`
+
+		// Top Per gebruikersnaam of IP, de meeste eerst, hoogstens tien
+		Top []struct {
+			Count int                          `json:"count"`
+			Key   string                       `json:"key"`
+			Kind  WeekReportLoginBlocksTopKind `json:"kind"`
+		} `json:"top"`
+		Total int `json:"total"`
+	} `json:"login_blocks"`
+	Logins   []WeekLogin `json:"logins"`
+	Security struct {
+		Critical int `json:"critical"`
+		High     int `json:"high"`
+		New      int `json:"new"`
+
+		// Open Nu nog open
+		Open     int `json:"open"`
+		Resolved int `json:"resolved"`
+
+		// Top De ernstigste nieuwe
+		Top []WeekLine `json:"top"`
+	} `json:"security"`
+	To      time.Time `json:"to"`
+	Updates struct {
+		Failed          []WeekLine `json:"failed"`
+		PendingNodes    int        `json:"pending_nodes"`
+		PendingSecurity int        `json:"pending_security"`
+		PendingTotal    int        `json:"pending_total"`
+		Reboot          []string   `json:"reboot"`
+
+		// Snapshots Update-snapshots die nu nog bestaan
+		Snapshots int `json:"snapshots"`
+
+		// SnapshotsOld Daarvan ouder dan de grens van Wat moet ik doen
+		SnapshotsOld int `json:"snapshots_old"`
+		Succeeded    int `json:"succeeded"`
+	} `json:"updates"`
+	Uptime []WeekUptime `json:"uptime"`
+
+	// Weeks De maandagen van de laatste 12 weken
+	Weeks  []openapi_types.Date `json:"weeks"`
+	Zabbix struct {
+		// Longest De vijf langste opgeloste
+		Longest  []WeekLine `json:"longest"`
+		Resolved int        `json:"resolved"`
+
+		// Started Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified)
+		Started map[string]int `json:"started"`
+	} `json:"zabbix"`
+}
+
+// WeekReportLoginBlocksTopKind defines model for WeekReport.LoginBlocks.Top.Kind.
+type WeekReportLoginBlocksTopKind string
+
+// WeekSection defines model for WeekSection.
+type WeekSection struct {
+	Items []WeekLine `json:"items"`
+	Key   string     `json:"key"`
+
+	// Open Rode en oranje regels
+	Open  int    `json:"open"`
+	Title string `json:"title"`
+}
+
+// WeekTotals defines model for WeekTotals.
+type WeekTotals struct {
+	BackupsMade      int   `json:"backups_made"`
+	DownSeconds      int64 `json:"down_seconds"`
+	Outages          int   `json:"outages"`
+	SecurityNew      int   `json:"security_new"`
+	SecurityResolved int   `json:"security_resolved"`
+	UpdatesFailed    int   `json:"updates_failed"`
+	UpdatesOk        int   `json:"updates_ok"`
+
+	// UptimeAvg Gemiddelde van de clusters; -1 zonder clusters
+	UptimeAvg    float32 `json:"uptime_avg"`
+	VerifyFailed int     `json:"verify_failed"`
+}
+
+// WeekUptime defines model for WeekUptime.
+type WeekUptime struct {
+	ClusterId       openapi_types.UUID `json:"cluster_id"`
+	DegradedSeconds int64              `json:"degraded_seconds"`
+	DownSeconds     int64              `json:"down_seconds"`
+	Env             string             `json:"env"`
+	Name            string             `json:"name"`
+	Outages         int                `json:"outages"`
+
+	// Percent Tijd dat het cluster niet plat lag
+	Percent float32 `json:"percent"`
+	Slug    string  `json:"slug"`
+	Status  string  `json:"status"`
 }
 
 // ZabbixAckInput defines model for ZabbixAckInput.
@@ -16637,6 +17930,22 @@ type ZabbixProblem struct {
 	Triggerid string `json:"triggerid"`
 }
 
+// ZabbixProblemDetail defines model for ZabbixProblemDetail.
+type ZabbixProblemDetail struct {
+	Changes     []AuditEntry `json:"changes"`
+	ChangesFrom time.Time    `json:"changes_from"`
+	ChangesTo   time.Time    `json:"changes_to"`
+	History     []struct {
+		Actions []string  `json:"actions"`
+		At      time.Time `json:"at"`
+		Message *string   `json:"message,omitempty"`
+		User    string    `json:"user"`
+	} `json:"history"`
+	Open       bool                         `json:"open"`
+	Problem    ZabbixProblem                `json:"problem"`
+	ResolvedAt nullable.Nullable[time.Time] `json:"resolved_at"`
+}
+
 // ZabbixProxy defines model for ZabbixProxy.
 type ZabbixProxy struct {
 	// Compatibility Een van: current, outdated, unsupported of leeg
@@ -16838,6 +18147,22 @@ type SetAgentUpgradeProdAutoJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// GetAiverslagApiParams defines parameters for GetAiverslagApi.
+type GetAiverslagApiParams struct {
+	// Path Zoals /api/state
+	Path string `form:"path" json:"path"`
+}
+
+// CallAiverslagJSONBody defines parameters for CallAiverslag.
+type CallAiverslagJSONBody struct {
+	// Body Wat naar AI-verslag gaat
+	Body interface{} `json:"body,omitempty"`
+
+	// Confirm Wat je overtikte bij een aanroep die dat vraagt
+	Confirm *string `json:"confirm,omitempty"`
+	Path    string  `json:"path"`
+}
+
 // ListAssistantConversationsParams defines parameters for ListAssistantConversations.
 type ListAssistantConversationsParams struct {
 	// All Ook die van anderen (admin)
@@ -16992,6 +18317,21 @@ type SetHealAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// GetMailRelayStatusParams defines parameters for GetMailRelayStatus.
+type GetMailRelayStatusParams struct {
+	// Fresh 1: nu opnieuw meten
+	Fresh *GetMailRelayStatusParamsFresh `form:"fresh,omitempty" json:"fresh,omitempty"`
+}
+
+// GetMailRelayStatusParamsFresh defines parameters for GetMailRelayStatus.
+type GetMailRelayStatusParamsFresh string
+
+// SendMailRelayTestMailJSONBody defines parameters for SendMailRelayTestMail.
+type SendMailRelayTestMailJSONBody struct {
+	// To E-mailadres
+	To string `json:"to"`
+}
+
 // GetClusterMetricsParams defines parameters for GetClusterMetrics.
 type GetClusterMetricsParams struct {
 	Range *MetricsRange `form:"range,omitempty" json:"range,omitempty"`
@@ -16999,6 +18339,16 @@ type GetClusterMetricsParams struct {
 	// From Een vast venster in plaats van range, samen met to; hoogstens 7 dagen
 	From *MetricsFrom `form:"from,omitempty" json:"from,omitempty"`
 	To   *MetricsTo   `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// RevealClusterParamJSONBody defines parameters for RevealClusterParam.
+type RevealClusterParamJSONBody struct {
+	// Name Naam van de parameter in de template
+	Name string `json:"name"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
 }
 
 // GetClusterSpecEditParams defines parameters for GetClusterSpecEdit.
@@ -17126,6 +18476,23 @@ type GetDependencyGraphParams struct {
 // GetDependencyGraphParamsLevel defines parameters for GetDependencyGraph.
 type GetDependencyGraphParamsLevel string
 
+// CleanupFailedDeployJSONBody defines parameters for CleanupFailedDeploy.
+type CleanupFailedDeployJSONBody struct {
+	// Confirm De slug van het cluster
+	Confirm string `json:"confirm"`
+
+	// Guests Ook de CT's en VM's die de uitrol maakte verwijderen
+	Guests *bool `json:"guests,omitempty"`
+}
+
+// GetDeployNetworkParams defines parameters for GetDeployNetwork.
+type GetDeployNetworkParams struct {
+	Ip *string `form:"ip,omitempty" json:"ip,omitempty"`
+
+	// Want Hoeveel vrije adressen; standaard 1
+	Want *int `form:"want,omitempty" json:"want,omitempty"`
+}
+
 // GetDockerAllParams defines parameters for GetDockerAll.
 type GetDockerAllParams struct {
 	Path string `form:"path" json:"path"`
@@ -17204,6 +18571,11 @@ type ListFirewallTrafficParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetGameModeViewParams defines parameters for GetGameModeView.
+type GetGameModeViewParams struct {
+	Node openapi_types.UUID `form:"node" json:"node"`
+}
+
 // EndGameModeJSONBody defines parameters for EndGameMode.
 type EndGameModeJSONBody struct {
 	NodeId openapi_types.UUID `json:"node_id"`
@@ -17228,6 +18600,22 @@ type ListGitChangesParams struct {
 	Status    *GitChangeStatus    `form:"status,omitempty" json:"status,omitempty"`
 	ClusterId *openapi_types.UUID `form:"cluster_id,omitempty" json:"cluster_id,omitempty"`
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// DecideHomeAppDoubtJSONBody defines parameters for DecideHomeAppDoubt.
+type DecideHomeAppDoubtJSONBody struct {
+	Choice *DecideHomeAppDoubtJSONBodyChoice `json:"choice,omitempty"`
+	Key    string                            `json:"key"`
+	Name   *string                           `json:"name,omitempty"`
+}
+
+// DecideHomeAppDoubtJSONBodyChoice defines parameters for DecideHomeAppDoubt.
+type DecideHomeAppDoubtJSONBodyChoice string
+
+// SaveHomeAppOverrideJSONBody defines parameters for SaveHomeAppOverride.
+type SaveHomeAppOverrideJSONBody struct {
+	Key      string          `json:"key"`
+	Override HomeAppOverride `json:"override"`
 }
 
 // GetImpactParams defines parameters for GetImpact.
@@ -17458,6 +18846,19 @@ type GetNodeMetricsParams struct {
 	To   *MetricsTo   `form:"to,omitempty" json:"to,omitempty"`
 }
 
+// SetNodePentestJSONBody defines parameters for SetNodePentest.
+type SetNodePentestJSONBody struct {
+	NodeType       SetNodePentestJSONBodyNodeType `json:"node_type"`
+	PentestAllowed *bool                          `json:"pentest_allowed,omitempty"`
+
+	// PentestWindow Zoals :45-:00 of 01:00-05:00, of leeg
+	PentestWindow   *string `json:"pentest_window,omitempty"`
+	RollbackAllowed *bool   `json:"rollback_allowed,omitempty"`
+}
+
+// SetNodePentestJSONBodyNodeType defines parameters for SetNodePentest.
+type SetNodePentestJSONBodyNodeType string
+
 // GetNodeTimelineParams defines parameters for GetNodeTimeline.
 type GetNodeTimelineParams struct {
 	// From Vanaf dit tijdstip; standaard 24 uur geleden
@@ -17584,10 +18985,57 @@ type GetPveApiParams struct {
 	Params *string `form:"params,omitempty" json:"params,omitempty"`
 }
 
+// ListReplacementsParams defines parameters for ListReplacements.
+type ListReplacementsParams struct {
+	// Cluster Alleen die van dit cluster
+	Cluster *openapi_types.UUID `form:"cluster,omitempty" json:"cluster,omitempty"`
+}
+
+// CreateReplacementJSONBody defines parameters for CreateReplacement.
+type CreateReplacementJSONBody struct {
+	ClusterId  openapi_types.UUID  `json:"cluster_id"`
+	KeepDays   *int                `json:"keep_days,omitempty"`
+	OldAddress *string             `json:"old_address,omitempty"`
+	OldNodeId  *openapi_types.UUID `json:"old_node_id,omitempty"`
+
+	// Takeover true: overnamescript draaien (antwoord 202 met de taak); false: alleen vastleggen
+	Takeover *bool `json:"takeover,omitempty"`
+}
+
+// KeepReplacementJSONBody defines parameters for KeepReplacement.
+type KeepReplacementJSONBody struct {
+	// Keep true: niet voorstellen om op te ruimen
+	Keep     *bool `json:"keep,omitempty"`
+	KeepDays *int  `json:"keep_days,omitempty"`
+}
+
+// CleanupReplacementJSONBody defines parameters for CleanupReplacement.
+type CleanupReplacementJSONBody struct {
+	// Confirm De naam of het adres van de oude installatie
+	Confirm string `json:"confirm"`
+
+	// Storage Proxmox-storage voor de vzdump vooraf
+	Storage *string `json:"storage,omitempty"`
+}
+
 // GetRecoveryReportParams defines parameters for GetRecoveryReport.
 type GetRecoveryReportParams struct {
 	// Month JJJJ-MM; zonder is het deze maand
 	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// ListResourceProposalsParams defines parameters for ListResourceProposals.
+type ListResourceProposalsParams struct {
+	// Fresh 1: opnieuw berekenen in plaats van de cache van een paar minuten
+	Fresh *ListResourceProposalsParamsFresh `form:"fresh,omitempty" json:"fresh,omitempty"`
+}
+
+// ListResourceProposalsParamsFresh defines parameters for ListResourceProposals.
+type ListResourceProposalsParamsFresh string
+
+// ApplyResourceProposalJSONBody defines parameters for ApplyResourceProposal.
+type ApplyResourceProposalJSONBody struct {
+	Id string `json:"id"`
 }
 
 // GetRiskHistoryParams defines parameters for GetRiskHistory.
@@ -17595,6 +19043,11 @@ type GetRiskHistoryParams struct {
 	// Cluster Een cluster; zonder is het het geheel
 	Cluster *openapi_types.UUID `form:"cluster,omitempty" json:"cluster,omitempty"`
 	Days    *int                `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// ListRunbookStepsParams defines parameters for ListRunbookSteps.
+type ListRunbookStepsParams struct {
+	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
 }
 
 // ListSecurityFindingsParams defines parameters for ListSecurityFindings.
@@ -17632,6 +19085,37 @@ type GetSecurityReportParams struct {
 	ScopeId openapi_types.UUID `form:"scope_id" json:"scope_id"`
 }
 
+// CheckSelfImageJSONBody defines parameters for CheckSelfImage.
+type CheckSelfImageJSONBody struct {
+	// Image Een tag zoals :916eb16, of een volledig image
+	Image string `json:"image"`
+}
+
+// MoveSelfHostJSONBody defines parameters for MoveSelfHost.
+type MoveSelfHostJSONBody struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Force     *bool              `json:"force,omitempty"`
+
+	// HostNodeId De node waarop ClusterForge nu draait
+	HostNodeId openapi_types.UUID `json:"host_node_id"`
+
+	// Metrics De metrics meenemen; standaard true
+	Metrics  *bool   `json:"metrics,omitempty"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
+// UpdateSelfHostJSONBody defines parameters for UpdateSelfHost.
+type UpdateSelfHostJSONBody struct {
+	// HostNodeId In een cluster de node om eerst bij te werken
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+	Image      string              `json:"image"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // GetSocParams defines parameters for GetSoc.
 type GetSocParams struct {
 	Window *GetSocParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -17649,9 +19133,81 @@ type ListTestRunsParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetTrueNASApiParams defines parameters for GetTrueNASApi.
+type GetTrueNASApiParams struct {
+	Method string `form:"method" json:"method"`
+
+	// Args JSON-lijst met de argumenten
+	Args *string `form:"args,omitempty" json:"args,omitempty"`
+}
+
+// CallTrueNASJSONBody defines parameters for CallTrueNAS.
+type CallTrueNASJSONBody struct {
+	// Args Elk element wordt één argument
+	Args *[]interface{} `json:"args,omitempty"`
+
+	// Confirm Wat overgetikt werd bij een gevaarlijke aanroep
+	Confirm *string `json:"confirm,omitempty"`
+	Method  string  `json:"method"`
+}
+
+// GetTrueNASOverview200JSONResponseBodyWarningsLevel defines parameters for GetTrueNASOverview.
+type GetTrueNASOverview200JSONResponseBodyWarningsLevel string
+
 // DeleteUpdateSnapshotsJSONBody defines parameters for DeleteUpdateSnapshots.
 type DeleteUpdateSnapshotsJSONBody struct {
 	Ids []openapi_types.UUID `json:"ids"`
+}
+
+// ListUpkeepHistoryParams defines parameters for ListUpkeepHistory.
+type ListUpkeepHistoryParams struct {
+	Node    *openapi_types.UUID `form:"node,omitempty" json:"node,omitempty"`
+	Cluster *openapi_types.UUID `form:"cluster,omitempty" json:"cluster,omitempty"`
+	Limit   *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SetUpkeepPolicyJSONBody defines parameters for SetUpkeepPolicy.
+type SetUpkeepPolicyJSONBody struct {
+	Mode SetUpkeepPolicyJSONBodyMode `json:"mode"`
+
+	// Policy Wat het onderhoud mag doen; Docker-volumes blijven altijd staan
+	Policy *UpkeepPolicy `json:"policy,omitempty"`
+}
+
+// SetUpkeepPolicyJSONBodyMode defines parameters for SetUpkeepPolicy.
+type SetUpkeepPolicyJSONBodyMode string
+
+// StartUpkeepJSONBody defines parameters for StartUpkeep.
+type StartUpkeepJSONBody struct {
+	Preview *bool `json:"preview,omitempty"`
+}
+
+// GetVipAdviceParams defines parameters for GetVipAdvice.
+type GetVipAdviceParams struct {
+	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
+}
+
+// GetWeekReportParams defines parameters for GetWeekReport.
+type GetWeekReportParams struct {
+	// Week Een dag in de week (maandag tot zondag, lokale tijd); leeg: de vorige volledige week
+	Week *openapi_types.Date `form:"week,omitempty" json:"week,omitempty"`
+
+	// Format csv: als bestand weekrapport-<maandag>.csv
+	Format *GetWeekReportParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetWeekReportParamsFormat defines parameters for GetWeekReport.
+type GetWeekReportParamsFormat string
+
+// GetZabbixProblemParams defines parameters for GetZabbixProblem.
+type GetZabbixProblemParams struct {
+	Eventid string `form:"eventid" json:"eventid"`
+}
+
+// EscalateZabbixProblemJSONBody defines parameters for EscalateZabbixProblem.
+type EscalateZabbixProblemJSONBody struct {
+	Eventid string  `json:"eventid"`
+	Note    *string `json:"note,omitempty"`
 }
 
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
@@ -17707,6 +19263,9 @@ type ClaimAgentJSONRequestBody = ClaimRequest
 
 // EnrollAgentJSONRequestBody defines body for EnrollAgent for application/json ContentType.
 type EnrollAgentJSONRequestBody = EnrollRequest
+
+// CallAiverslagJSONRequestBody defines body for CallAiverslag for application/json ContentType.
+type CallAiverslagJSONRequestBody CallAiverslagJSONBody
 
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody = ApiTokenInput
@@ -17861,6 +19420,12 @@ type ReapplyClusterGitJSONRequestBody = GitReapplyInput
 // SetHealAutoJSONRequestBody defines body for SetHealAuto for application/json ContentType.
 type SetHealAutoJSONRequestBody SetHealAutoJSONBody
 
+// SendMailRelayTestMailJSONRequestBody defines body for SendMailRelayTestMail for application/json ContentType.
+type SendMailRelayTestMailJSONRequestBody SendMailRelayTestMailJSONBody
+
+// RevealClusterParamJSONRequestBody defines body for RevealClusterParam for application/json ContentType.
+type RevealClusterParamJSONRequestBody RevealClusterParamJSONBody
+
 // SetRecoveryTargetsJSONRequestBody defines body for SetRecoveryTargets for application/json ContentType.
 type SetRecoveryTargetsJSONRequestBody = RecoveryTargetsInput
 
@@ -17975,6 +19540,9 @@ type CreateDependencyJSONRequestBody = DependencyInput
 // UpdateDependencyJSONRequestBody defines body for UpdateDependency for application/json ContentType.
 type UpdateDependencyJSONRequestBody = DependencyPatch
 
+// CleanupFailedDeployJSONRequestBody defines body for CleanupFailedDeploy for application/json ContentType.
+type CleanupFailedDeployJSONRequestBody CleanupFailedDeployJSONBody
+
 // DeployClusterJSONRequestBody defines body for DeployCluster for application/json ContentType.
 type DeployClusterJSONRequestBody = DeployInput
 
@@ -18041,6 +19609,12 @@ type ProbeGitRepoJSONRequestBody = GitRepoInput
 // RunHealJSONRequestBody defines body for RunHeal for application/json ContentType.
 type RunHealJSONRequestBody = HealRunInput
 
+// DecideHomeAppDoubtJSONRequestBody defines body for DecideHomeAppDoubt for application/json ContentType.
+type DecideHomeAppDoubtJSONRequestBody DecideHomeAppDoubtJSONBody
+
+// SaveHomeAppOverrideJSONRequestBody defines body for SaveHomeAppOverride for application/json ContentType.
+type SaveHomeAppOverrideJSONRequestBody SaveHomeAppOverrideJSONBody
+
 // SetIncidentNoteJSONRequestBody defines body for SetIncidentNote for application/json ContentType.
 type SetIncidentNoteJSONRequestBody = IncidentNote
 
@@ -18097,6 +19671,9 @@ type ToggleNodeCronJSONRequestBody ToggleNodeCronJSONBody
 
 // CleanupNodeDiskJSONRequestBody defines body for CleanupNodeDisk for application/json ContentType.
 type CleanupNodeDiskJSONRequestBody CleanupNodeDiskJSONBody
+
+// SetNodePentestJSONRequestBody defines body for SetNodePentest for application/json ContentType.
+type SetNodePentestJSONRequestBody SetNodePentestJSONBody
 
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
@@ -18224,6 +19801,21 @@ type SaveRecipeJSONRequestBody = RecipeSource
 // CheckRecipeJSONRequestBody defines body for CheckRecipe for application/json ContentType.
 type CheckRecipeJSONRequestBody = RecipeSource
 
+// CreateReplacementJSONRequestBody defines body for CreateReplacement for application/json ContentType.
+type CreateReplacementJSONRequestBody CreateReplacementJSONBody
+
+// KeepReplacementJSONRequestBody defines body for KeepReplacement for application/json ContentType.
+type KeepReplacementJSONRequestBody KeepReplacementJSONBody
+
+// CleanupReplacementJSONRequestBody defines body for CleanupReplacement for application/json ContentType.
+type CleanupReplacementJSONRequestBody CleanupReplacementJSONBody
+
+// ApplyResourceProposalJSONRequestBody defines body for ApplyResourceProposal for application/json ContentType.
+type ApplyResourceProposalJSONRequestBody ApplyResourceProposalJSONBody
+
+// SetResourceSettingsJSONRequestBody defines body for SetResourceSettings for application/json ContentType.
+type SetResourceSettingsJSONRequestBody = ResourceSettings
+
 // AcceptRiskFindingJSONRequestBody defines body for AcceptRiskFinding for application/json ContentType.
 type AcceptRiskFindingJSONRequestBody = RiskAcceptanceInput
 
@@ -18278,6 +19870,15 @@ type SetSecurityToolScheduleJSONRequestBody = SecurityToolSchedule
 // SetSelfLocationJSONRequestBody defines body for SetSelfLocation for application/json ContentType.
 type SetSelfLocationJSONRequestBody = SelfLocationInput
 
+// CheckSelfImageJSONRequestBody defines body for CheckSelfImage for application/json ContentType.
+type CheckSelfImageJSONRequestBody CheckSelfImageJSONBody
+
+// MoveSelfHostJSONRequestBody defines body for MoveSelfHost for application/json ContentType.
+type MoveSelfHostJSONRequestBody MoveSelfHostJSONBody
+
+// UpdateSelfHostJSONRequestBody defines body for UpdateSelfHost for application/json ContentType.
+type UpdateSelfHostJSONRequestBody UpdateSelfHostJSONBody
+
 // CreateServiceJSONRequestBody defines body for CreateService for application/json ContentType.
 type CreateServiceJSONRequestBody = ServiceInput
 
@@ -18292,6 +19893,9 @@ type TestSyslogJSONRequestBody = SyslogSettings
 
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
+
+// CallTrueNASJSONRequestBody defines body for CallTrueNAS for application/json ContentType.
+type CallTrueNASJSONRequestBody CallTrueNASJSONBody
 
 // DeleteUpdateSnapshotsJSONRequestBody defines body for DeleteUpdateSnapshots for application/json ContentType.
 type DeleteUpdateSnapshotsJSONRequestBody DeleteUpdateSnapshotsJSONBody
@@ -18320,6 +19924,12 @@ type SetEnvUpdatePolicyJSONRequestBody = UpdatePolicyInput
 // ResumeUpdateJSONRequestBody defines body for ResumeUpdate for application/json ContentType.
 type ResumeUpdateJSONRequestBody = UpdateResumeInput
 
+// SetUpkeepPolicyJSONRequestBody defines body for SetUpkeepPolicy for application/json ContentType.
+type SetUpkeepPolicyJSONRequestBody SetUpkeepPolicyJSONBody
+
+// StartUpkeepJSONRequestBody defines body for StartUpkeep for application/json ContentType.
+type StartUpkeepJSONRequestBody StartUpkeepJSONBody
+
 // UpdateVipJSONRequestBody defines body for UpdateVip for application/json ContentType.
 type UpdateVipJSONRequestBody = VipPatch
 
@@ -18328,6 +19938,9 @@ type SetZabbixAgentNodesJSONRequestBody = ZabbixAgentNodesInput
 
 // UpdateZabbixAgentSettingsJSONRequestBody defines body for UpdateZabbixAgentSettings for application/json ContentType.
 type UpdateZabbixAgentSettingsJSONRequestBody = ZabbixAgentSettingsInput
+
+// EscalateZabbixProblemJSONRequestBody defines body for EscalateZabbixProblem for application/json ContentType.
+type EscalateZabbixProblemJSONRequestBody EscalateZabbixProblemJSONBody
 
 // CreateZabbixDashboardJSONRequestBody defines body for CreateZabbixDashboard for application/json ContentType.
 type CreateZabbixDashboardJSONRequestBody = ZabbixDashboardInput
@@ -18382,6 +19995,24 @@ type ServerInterface interface {
 	// RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 	// (POST /agents/{agentId}/revoke)
 	RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID)
+	// ListAiverslag De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+	// (GET /aiverslag)
+	ListAiverslag(w http.ResponseWriter, r *http.Request)
+	// GetAiverslagSummary De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+	// (GET /aiverslag/summary)
+	GetAiverslagSummary(w http.ResponseWriter, r *http.Request)
+	// GetAiverslagApi Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+	// (GET /aiverslag/{node}/api)
+	GetAiverslagApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetAiverslagApiParams)
+	// CallAiverslag Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+	// (POST /aiverslag/{node}/call)
+	CallAiverslag(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// InstallAiverslagExt De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+	// (POST /aiverslag/{node}/install)
+	InstallAiverslagExt(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// GetAiverslagOverview Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+	// (GET /aiverslag/{node}/overview)
+	GetAiverslagOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
 	// ListApiTokens API-tokens voor een eigen dashboard (admin)
 	// (GET /api-tokens)
 	ListApiTokens(w http.ResponseWriter, r *http.Request)
@@ -18535,6 +20166,9 @@ type ServerInterface interface {
 	// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 	// (POST /auto-brakes/resume)
 	ResumeAutoBrake(w http.ResponseWriter, r *http.Request)
+	// ListAutoChanges Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+	// (GET /auto-changes)
+	ListAutoChanges(w http.ResponseWriter, r *http.Request)
 	// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
 	// (GET /backup-plan)
 	GetBackupPlan(w http.ResponseWriter, r *http.Request)
@@ -18724,9 +20358,18 @@ type ServerInterface interface {
 	// SetHealAuto Zelfherstel vanzelf aan- of uitzetten op een cluster (admin)
 	// (PUT /clusters/{clusterId}/heal-auto)
 	SetHealAuto(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetMailRelayStatus De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+	// (GET /clusters/{clusterId}/mailrelay)
+	GetMailRelayStatus(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetMailRelayStatusParams)
+	// SendMailRelayTestMail Een testmail via de relay van het cluster sturen, als taak (admin)
+	// (POST /clusters/{clusterId}/mailrelay/testmail)
+	SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// GetClusterMetrics Grafieken van een cluster, met een lijn per node
 	// (GET /clusters/{clusterId}/metrics)
 	GetClusterMetrics(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetClusterMetricsParams)
+	// RevealClusterParam Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+	// (POST /clusters/{clusterId}/params/reveal)
+	RevealClusterParam(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// SetRecoveryTargets De RTO- en RPO-doelen van een cluster zetten (admin)
 	// (PUT /clusters/{clusterId}/recovery-targets)
 	SetRecoveryTargets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -18943,6 +20586,15 @@ type ServerInterface interface {
 	// GetDependencyGraph De afhankelijkheidsgraaf in één aanroep
 	// (GET /dependency-graph)
 	GetDependencyGraph(w http.ResponseWriter, r *http.Request, params GetDependencyGraphParams)
+	// GetFailedDeploy Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+	// (GET /deploy/failed/{id})
+	GetFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CleanupFailedDeploy Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+	// (POST /deploy/failed/{id}/cleanup)
+	CleanupFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetDeployNetwork Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+	// (GET /deploy/network)
+	GetDeployNetwork(w http.ResponseWriter, r *http.Request, params GetDeployNetworkParams)
 	// DeployCluster Een nieuw cluster uitrollen uit een template (admin)
 	// (POST /deployments)
 	DeployCluster(w http.ResponseWriter, r *http.Request)
@@ -19090,6 +20742,9 @@ type ServerInterface interface {
 	// ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 	// (GET /firewall/traffic)
 	ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams)
+	// GetGameModeView De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+	// (GET /game-mode)
+	GetGameModeView(w http.ResponseWriter, r *http.Request, params GetGameModeViewParams)
 	// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
 	// (POST /game-mode/end)
 	EndGameMode(w http.ResponseWriter, r *http.Request)
@@ -19138,6 +20793,15 @@ type ServerInterface interface {
 	// GetHealth Gezondheid van de server en de database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+	// (GET /home-apps)
+	ListHomeApps(w http.ResponseWriter, r *http.Request)
+	// DecideHomeAppDoubt Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+	// (POST /home-apps/doubt)
+	DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request)
+	// SaveHomeAppOverride Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+	// (POST /home-apps/override)
+	SaveHomeAppOverride(w http.ResponseWriter, r *http.Request)
 	// GetImpact Wat raakt uitval van een dienst, cluster of node
 	// (GET /impact)
 	GetImpact(w http.ResponseWriter, r *http.Request, params GetImpactParams)
@@ -19357,6 +21021,12 @@ type ServerInterface interface {
 	// GetNodeMetrics Grafieken van één node uit VictoriaMetrics
 	// (GET /nodes/{nodeId}/metrics)
 	GetNodeMetrics(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeMetricsParams)
+	// GetNodePentest De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+	// (GET /nodes/{nodeId}/pentest)
+	GetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// SetNodePentest Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+	// (PUT /nodes/{nodeId}/pentest)
+	SetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// GetNodeTimeline De tijdlijn van een node, oudste eerst
 	// (GET /nodes/{nodeId}/timeline)
 	GetNodeTimeline(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeTimelineParams)
@@ -19612,6 +21282,9 @@ type ServerInterface interface {
 	// GetPveHostInventory Wat de agent op de host ziet - CT's en VM's met configuratie en snapshots, storages, bridges, containertemplates
 	// (GET /pve-hosts/{nodeId}/inventory)
 	GetPveHostInventory(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// AttachPveConsole De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+	// (GET /pve/console/{session})
+	AttachPveConsole(w http.ResponseWriter, r *http.Request, session string)
 	// ListPveDatacenters De Proxmox-clusters (en losse hosts) met hun hosts met een agent (fase 26)
 	// (GET /pve/datacenters)
 	ListPveDatacenters(w http.ResponseWriter, r *http.Request)
@@ -19657,9 +21330,36 @@ type ServerInterface interface {
 	// GetRecipeVersion Eén versie van een recept, met wat ze per node doet
 	// (GET /recipes/{recipeName}/versions/{recipeVersion})
 	GetRecipeVersion(w http.ResponseWriter, r *http.Request, recipeName string, recipeVersion string)
+	// ListReplacements Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+	// (GET /replacements)
+	ListReplacements(w http.ResponseWriter, r *http.Request, params ListReplacementsParams)
+	// CreateReplacement Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+	// (POST /replacements)
+	CreateReplacement(w http.ResponseWriter, r *http.Request)
+	// KeepReplacement Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+	// (PUT /replacements/{id})
+	KeepReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CleanupReplacement De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+	// (POST /replacements/{id}/cleanup)
+	CleanupReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// MoveReplacementHosts De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+	// (POST /replacements/{id}/hosts)
+	MoveReplacementHosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetRecoveryReport Het rapport Herstelbaarheid van een maand
 	// (GET /reports/recovery)
 	GetRecoveryReport(w http.ResponseWriter, r *http.Request, params GetRecoveryReportParams)
+	// ListResourceProposals Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+	// (GET /resources)
+	ListResourceProposals(w http.ResponseWriter, r *http.Request, params ListResourceProposalsParams)
+	// ApplyResourceProposal De oplossing van één voorstel uitvoeren als taak met log (admin)
+	// (POST /resources/apply)
+	ApplyResourceProposal(w http.ResponseWriter, r *http.Request)
+	// GetResourceSettings De drempels van de voorstellen per omgeving (lab, test, prod)
+	// (GET /resources/settings)
+	GetResourceSettings(w http.ResponseWriter, r *http.Request)
+	// SetResourceSettings De drempels per omgeving instellen (admin)
+	// (PUT /resources/settings)
+	SetResourceSettings(w http.ResponseWriter, r *http.Request)
 	// GetRisk De health score van het geheel, de kaart Platform en alle bevindingen
 	// (GET /risk)
 	GetRisk(w http.ResponseWriter, r *http.Request)
@@ -19681,6 +21381,9 @@ type ServerInterface interface {
 	// RiskWhatIf Rekenen wat er gebeurt als onderdelen tegelijk uitvallen
 	// (POST /risk/what-if)
 	RiskWhatIf(w http.ResponseWriter, r *http.Request)
+	// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+	// (GET /runbook-steps)
+	ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams)
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
@@ -19792,6 +21495,9 @@ type ServerInterface interface {
 	// SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 	// (POST /security/tools/{nodeId}/{tool}/{action})
 	SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string)
+	// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+	// (GET /self)
+	GetSelfHost(w http.ResponseWriter, r *http.Request)
 	// DeleteSelfLocation De ingevulde VM weghalen, zodat ClusterForge zelf zoekt (admin)
 	// (DELETE /self-location)
 	DeleteSelfLocation(w http.ResponseWriter, r *http.Request)
@@ -19801,9 +21507,21 @@ type ServerInterface interface {
 	// SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 	// (PUT /self-location)
 	SetSelfLocation(w http.ResponseWriter, r *http.Request)
+	// CheckSelfImage Nakijken of een image van ClusterForge bestaat in het register (admin)
+	// (POST /self/check-image)
+	CheckSelfImage(w http.ResponseWriter, r *http.Request)
+	// GetSelfMetricsImport Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+	// (GET /self/metrics-import)
+	GetSelfMetricsImport(w http.ResponseWriter, r *http.Request)
+	// MoveSelfHost ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+	// (POST /self/move)
+	MoveSelfHost(w http.ResponseWriter, r *http.Request)
 	// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
 	// (GET /self/routes)
 	GetSelfRoutes(w http.ResponseWriter, r *http.Request)
+	// UpdateSelfHost ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+	// (POST /self/update)
+	UpdateSelfHost(w http.ResponseWriter, r *http.Request)
 	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 	// (GET /service-down)
 	GetServiceDown(w http.ResponseWriter, r *http.Request)
@@ -19852,6 +21570,18 @@ type ServerInterface interface {
 	// RestoreTestRun Opnieuw herstellen (admin)
 	// (POST /test-runs/{runId}/restore)
 	RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ListTrueNAS TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+	// (GET /truenas)
+	ListTrueNAS(w http.ResponseWriter, r *http.Request)
+	// GetTrueNASApi Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+	// (GET /truenas/{node}/api)
+	GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams)
+	// CallTrueNAS Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+	// (POST /truenas/{node}/call)
+	CallTrueNAS(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// GetTrueNASOverview Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+	// (GET /truenas/{node}/overview)
+	GetTrueNASOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
 	// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
 	// (GET /update-snapshots)
 	ListUpdateSnapshots(w http.ResponseWriter, r *http.Request)
@@ -19891,15 +21621,36 @@ type ServerInterface interface {
 	// ResumeUpdate Een gestopte clusterupdate hervatten (admin, fase 47)
 	// (POST /updates/resume/{jobId})
 	ResumeUpdate(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// GetUpkeep Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+	// (GET /upkeep)
+	GetUpkeep(w http.ResponseWriter, r *http.Request)
+	// ListUpkeepHistory Wat het onderhoud per node deed, nieuwste eerst
+	// (GET /upkeep/history)
+	ListUpkeepHistory(w http.ResponseWriter, r *http.Request, params ListUpkeepHistoryParams)
+	// SetUpkeepPolicy Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+	// (PUT /upkeep/scopes/{scope})
+	SetUpkeepPolicy(w http.ResponseWriter, r *http.Request, scope string)
+	// StartUpkeep Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+	// (POST /upkeep/scopes/{scope}/start)
+	StartUpkeep(w http.ResponseWriter, r *http.Request, scope string)
 	// ListUsers Actieve gebruikers, voor bijvoorbeeld de keuze van owners
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
+	// GetVipAdvice Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+	// (GET /vip-advice)
+	GetVipAdvice(w http.ResponseWriter, r *http.Request, params GetVipAdviceParams)
 	// DeleteVip VIP verwijderen (admin)
 	// (DELETE /vips/{vipId})
 	DeleteVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID)
 	// UpdateVip VIP wijzigen (admin)
 	// (PATCH /vips/{vipId})
 	UpdateVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID)
+	// GetWeek Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+	// (GET /week)
+	GetWeek(w http.ResponseWriter, r *http.Request)
+	// GetWeekReport Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+	// (GET /week-report)
+	GetWeekReport(w http.ResponseWriter, r *http.Request, params GetWeekReportParams)
 	// GetZabbixAgents Zabbix-agents op alle nodes
 	// (GET /zabbix-agents)
 	GetZabbixAgents(w http.ResponseWriter, r *http.Request)
@@ -19912,6 +21663,12 @@ type ServerInterface interface {
 	// TestZabbixAgentAPI De Zabbix API proberen met de bewaarde instellingen (admin)
 	// (POST /zabbix-agents/test)
 	TestZabbixAgentAPI(w http.ResponseWriter, r *http.Request)
+	// GetZabbixProblem Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+	// (GET /zabbix-problem)
+	GetZabbixProblem(w http.ResponseWriter, r *http.Request, params GetZabbixProblemParams)
+	// EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+	// (POST /zabbix-problem/escalate)
+	EscalateZabbixProblem(w http.ResponseWriter, r *http.Request)
 	// ListZabbixDashboards Eigen Zabbix-dashboards
 	// (GET /zabbix/dashboards)
 	ListZabbixDashboards(w http.ResponseWriter, r *http.Request)
@@ -20038,6 +21795,42 @@ func (_ Unimplemented) EnrollAgent(w http.ResponseWriter, r *http.Request) {
 // RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 // (POST /agents/{agentId}/revoke)
 func (_ Unimplemented) RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiverslag De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+// (GET /aiverslag)
+func (_ Unimplemented) ListAiverslag(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagSummary De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+// (GET /aiverslag/summary)
+func (_ Unimplemented) GetAiverslagSummary(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagApi Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+// (GET /aiverslag/{node}/api)
+func (_ Unimplemented) GetAiverslagApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetAiverslagApiParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CallAiverslag Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+// (POST /aiverslag/{node}/call)
+func (_ Unimplemented) CallAiverslag(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InstallAiverslagExt De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+// (POST /aiverslag/{node}/install)
+func (_ Unimplemented) InstallAiverslagExt(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagOverview Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+// (GET /aiverslag/{node}/overview)
+func (_ Unimplemented) GetAiverslagOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20344,6 +22137,12 @@ func (_ Unimplemented) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
 // ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 // (POST /auto-brakes/resume)
 func (_ Unimplemented) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAutoChanges Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+// (GET /auto-changes)
+func (_ Unimplemented) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20725,9 +22524,27 @@ func (_ Unimplemented) SetHealAuto(w http.ResponseWriter, r *http.Request, clust
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMailRelayStatus De Postfix-relay per node van het cluster, wachtrij en of hij open staat (testlijst 3, N30)
+// (GET /clusters/{clusterId}/mailrelay)
+func (_ Unimplemented) GetMailRelayStatus(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetMailRelayStatusParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendMailRelayTestMail Een testmail via de relay van het cluster sturen, als taak (admin)
+// (POST /clusters/{clusterId}/mailrelay/testmail)
+func (_ Unimplemented) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetClusterMetrics Grafieken van een cluster, met een lijn per node
 // (GET /clusters/{clusterId}/metrics)
 func (_ Unimplemented) GetClusterMetrics(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, params GetClusterMetricsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealClusterParam Een versleutelde parameter van een cluster uit een template tonen, na je code; komt in het logboek (admin, fase 48)
+// (POST /clusters/{clusterId}/params/reveal)
+func (_ Unimplemented) RevealClusterParam(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21163,6 +22980,24 @@ func (_ Unimplemented) GetDependencyGraph(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetFailedDeploy Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+// (GET /deploy/failed/{id})
+func (_ Unimplemented) GetFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CleanupFailedDeploy Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+// (POST /deploy/failed/{id}/cleanup)
+func (_ Unimplemented) CleanupFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDeployNetwork Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+// (GET /deploy/network)
+func (_ Unimplemented) GetDeployNetwork(w http.ResponseWriter, r *http.Request, params GetDeployNetworkParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeployCluster Een nieuw cluster uitrollen uit een template (admin)
 // (POST /deployments)
 func (_ Unimplemented) DeployCluster(w http.ResponseWriter, r *http.Request) {
@@ -21457,6 +23292,12 @@ func (_ Unimplemented) ListFirewallTraffic(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetGameModeView De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+// (GET /game-mode)
+func (_ Unimplemented) GetGameModeView(w http.ResponseWriter, r *http.Request, params GetGameModeViewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
 // (POST /game-mode/end)
 func (_ Unimplemented) EndGameMode(w http.ResponseWriter, r *http.Request) {
@@ -21550,6 +23391,24 @@ func (_ Unimplemented) RunHeal(w http.ResponseWriter, r *http.Request) {
 // GetHealth Gezondheid van de server en de database
 // (GET /health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+// (GET /home-apps)
+func (_ Unimplemented) ListHomeApps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideHomeAppDoubt Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+// (POST /home-apps/doubt)
+func (_ Unimplemented) DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveHomeAppOverride Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+// (POST /home-apps/override)
+func (_ Unimplemented) SaveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21988,6 +23847,18 @@ func (_ Unimplemented) GetNodeLogSources(w http.ResponseWriter, r *http.Request,
 // GetNodeMetrics Grafieken van één node uit VictoriaMetrics
 // (GET /nodes/{nodeId}/metrics)
 func (_ Unimplemented) GetNodeMetrics(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetNodeMetricsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNodePentest De pentestinstellingen van een node, zoals de orchestrator ze ziet (admin, testlijst 3 N18)
+// (GET /nodes/{nodeId}/pentest)
+func (_ Unimplemented) GetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetNodePentest Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin)
+// (PUT /nodes/{nodeId}/pentest)
+func (_ Unimplemented) SetNodePentest(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22501,6 +24372,12 @@ func (_ Unimplemented) GetPveHostInventory(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AttachPveConsole De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+// (GET /pve/console/{session})
+func (_ Unimplemented) AttachPveConsole(w http.ResponseWriter, r *http.Request, session string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPveDatacenters De Proxmox-clusters (en losse hosts) met hun hosts met een agent (fase 26)
 // (GET /pve/datacenters)
 func (_ Unimplemented) ListPveDatacenters(w http.ResponseWriter, r *http.Request) {
@@ -22591,9 +24468,63 @@ func (_ Unimplemented) GetRecipeVersion(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListReplacements Vervangingen van een losse installatie door een cluster (fase 48), met wanneer de oude opgeruimd mag worden
+// (GET /replacements)
+func (_ Unimplemented) ListReplacements(w http.ResponseWriter, r *http.Request, params ListReplacementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateReplacement Een vervanging vastleggen, of met takeover het overnamescript van de template laten draaien (admin)
+// (POST /replacements)
+func (_ Unimplemented) CreateReplacement(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepReplacement Hoe lang de oude installatie blijft staan, of ze voorlopig houden (admin)
+// (PUT /replacements/{id})
+func (_ Unimplemented) KeepReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CleanupReplacement De oude installatie opruimen (admin, taak); vraagt de naam als bevestiging, een Proxmox-gast krijgt eerst een vzdump
+// (POST /replacements/{id}/cleanup)
+func (_ Unimplemented) CleanupReplacement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveReplacementHosts De proxy hosts die nog naar het oude adres wijzen naar het VIP zetten (admin, taak)
+// (POST /replacements/{id}/hosts)
+func (_ Unimplemented) MoveReplacementHosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetRecoveryReport Het rapport Herstelbaarheid van een maand
 // (GET /reports/recovery)
 func (_ Unimplemented) GetRecoveryReport(w http.ResponseWriter, r *http.Request, params GetRecoveryReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListResourceProposals Voorstellen voor resources (schijf, swap, geheugen, CPU, herstarts), met waar het kan een oplossing met één klik (testlijst 3, N27)
+// (GET /resources)
+func (_ Unimplemented) ListResourceProposals(w http.ResponseWriter, r *http.Request, params ListResourceProposalsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyResourceProposal De oplossing van één voorstel uitvoeren als taak met log (admin)
+// (POST /resources/apply)
+func (_ Unimplemented) ApplyResourceProposal(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetResourceSettings De drempels van de voorstellen per omgeving (lab, test, prod)
+// (GET /resources/settings)
+func (_ Unimplemented) GetResourceSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetResourceSettings De drempels per omgeving instellen (admin)
+// (PUT /resources/settings)
+func (_ Unimplemented) SetResourceSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22636,6 +24567,12 @@ func (_ Unimplemented) ListRiskSPOFs(w http.ResponseWriter, r *http.Request) {
 // RiskWhatIf Rekenen wat er gebeurt als onderdelen tegelijk uitvallen
 // (POST /risk/what-if)
 func (_ Unimplemented) RiskWhatIf(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+// (GET /runbook-steps)
+func (_ Unimplemented) ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22861,6 +24798,12 @@ func (_ Unimplemented) SecurityToolAction(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+// (GET /self)
+func (_ Unimplemented) GetSelfHost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteSelfLocation De ingevulde VM weghalen, zodat ClusterForge zelf zoekt (admin)
 // (DELETE /self-location)
 func (_ Unimplemented) DeleteSelfLocation(w http.ResponseWriter, r *http.Request) {
@@ -22879,9 +24822,33 @@ func (_ Unimplemented) SetSelfLocation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CheckSelfImage Nakijken of een image van ClusterForge bestaat in het register (admin)
+// (POST /self/check-image)
+func (_ Unimplemented) CheckSelfImage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSelfMetricsImport Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+// (GET /self/metrics-import)
+func (_ Unimplemented) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveSelfHost ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+// (POST /self/move)
+func (_ Unimplemented) MoveSelfHost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
 // (GET /self/routes)
 func (_ Unimplemented) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSelfHost ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+// (POST /self/update)
+func (_ Unimplemented) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22981,6 +24948,30 @@ func (_ Unimplemented) RestoreTestRun(w http.ResponseWriter, r *http.Request, ru
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListTrueNAS TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+// (GET /truenas)
+func (_ Unimplemented) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrueNASApi Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+// (GET /truenas/{node}/api)
+func (_ Unimplemented) GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CallTrueNAS Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+// (POST /truenas/{node}/call)
+func (_ Unimplemented) CallTrueNAS(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrueNASOverview Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+// (GET /truenas/{node}/overview)
+func (_ Unimplemented) GetTrueNASOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
 // (GET /update-snapshots)
 func (_ Unimplemented) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
@@ -23059,9 +25050,39 @@ func (_ Unimplemented) ResumeUpdate(w http.ResponseWriter, r *http.Request, jobI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetUpkeep Automatisch onderhoud door de agents (fase 46) - de beleiden per omgeving, cluster en losse nodes, met de volgorde van de nodes
+// (GET /upkeep)
+func (_ Unimplemented) GetUpkeep(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUpkeepHistory Wat het onderhoud per node deed, nieuwste eerst
+// (GET /upkeep/history)
+func (_ Unimplemented) ListUpkeepHistory(w http.ResponseWriter, r *http.Request, params ListUpkeepHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetUpkeepPolicy Het beleid van een omgeving, cluster of de losse nodes instellen (admin); geeft het overzicht terug
+// (PUT /upkeep/scopes/{scope})
+func (_ Unimplemented) SetUpkeepPolicy(w http.ResponseWriter, r *http.Request, scope string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartUpkeep Een onderhoudsbeurt nu starten, of met preview alleen tonen wat ze zou doen (admin)
+// (POST /upkeep/scopes/{scope}/start)
+func (_ Unimplemented) StartUpkeep(w http.ResponseWriter, r *http.Request, scope string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUsers Actieve gebruikers, voor bijvoorbeeld de keuze van owners
 // (GET /users)
 func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVipAdvice Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+// (GET /vip-advice)
+func (_ Unimplemented) GetVipAdvice(w http.ResponseWriter, r *http.Request, params GetVipAdviceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23074,6 +25095,18 @@ func (_ Unimplemented) DeleteVip(w http.ResponseWriter, r *http.Request, vipId o
 // UpdateVip VIP wijzigen (admin)
 // (PATCH /vips/{vipId})
 func (_ Unimplemented) UpdateVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWeek Deze week, per blok wat nog iets van je vraagt en wat lukte (fase 50)
+// (GET /week)
+func (_ Unimplemented) GetWeek(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWeekReport Het weekrapport in cijfers (backlog 2), als JSON of als CSV
+// (GET /week-report)
+func (_ Unimplemented) GetWeekReport(w http.ResponseWriter, r *http.Request, params GetWeekReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23098,6 +25131,18 @@ func (_ Unimplemented) UpdateZabbixAgentSettings(w http.ResponseWriter, r *http.
 // TestZabbixAgentAPI De Zabbix API proberen met de bewaarde instellingen (admin)
 // (POST /zabbix-agents/test)
 func (_ Unimplemented) TestZabbixAgentAPI(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZabbixProblem Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+// (GET /zabbix-problem)
+func (_ Unimplemented) GetZabbixProblem(w http.ResponseWriter, r *http.Request, params GetZabbixProblemParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+// (POST /zabbix-problem/escalate)
+func (_ Unimplemented) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23383,6 +25428,154 @@ func (siw *ServerInterfaceWrapper) RevokeAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiverslag operation middleware
+func (siw *ServerInterfaceWrapper) ListAiverslag(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiverslag(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagSummary(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagSummary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagApi operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagApi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAiverslagApiParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagApi(w, r, node, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CallAiverslag operation middleware
+func (siw *ServerInterfaceWrapper) CallAiverslag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CallAiverslag(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallAiverslagExt operation middleware
+func (siw *ServerInterfaceWrapper) InstallAiverslagExt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallAiverslagExt(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagOverview(w, r, node)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24611,6 +26804,20 @@ func (siw *ServerInterfaceWrapper) ResumeAutoBrake(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeAutoBrake(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAutoChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAutoChanges(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26466,6 +28673,74 @@ func (siw *ServerInterfaceWrapper) SetHealAuto(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetMailRelayStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMailRelayStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMailRelayStatusParams
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fresh", r.URL.Query(), &params.Fresh, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMailRelayStatus(w, r, clusterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendMailRelayTestMail operation middleware
+func (siw *ServerInterfaceWrapper) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendMailRelayTestMail(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetClusterMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetClusterMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -26525,6 +28800,32 @@ func (siw *ServerInterfaceWrapper) GetClusterMetrics(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetClusterMetrics(w, r, clusterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealClusterParam operation middleware
+func (siw *ServerInterfaceWrapper) RevealClusterParam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealClusterParam(w, r, clusterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28411,6 +30712,104 @@ func (siw *ServerInterfaceWrapper) GetDependencyGraph(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetFailedDeploy operation middleware
+func (siw *ServerInterfaceWrapper) GetFailedDeploy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFailedDeploy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanupFailedDeploy operation middleware
+func (siw *ServerInterfaceWrapper) CleanupFailedDeploy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanupFailedDeploy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeployNetwork operation middleware
+func (siw *ServerInterfaceWrapper) GetDeployNetwork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDeployNetworkParams
+
+	// ------------- Optional query parameter "ip" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ip", r.URL.Query(), &params.Ip, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ip"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ip", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "want" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "want", r.URL.Query(), &params.Want, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "want"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "want", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeployNetwork(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeployCluster operation middleware
 func (siw *ServerInterfaceWrapper) DeployCluster(w http.ResponseWriter, r *http.Request) {
 
@@ -29736,6 +32135,39 @@ func (siw *ServerInterfaceWrapper) ListFirewallTraffic(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetGameModeView operation middleware
+func (siw *ServerInterfaceWrapper) GetGameModeView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGameModeViewParams
+
+	// ------------- Required query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGameModeView(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EndGameMode operation middleware
 func (siw *ServerInterfaceWrapper) EndGameMode(w http.ResponseWriter, r *http.Request) {
 
@@ -30032,6 +32464,48 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHomeApps operation middleware
+func (siw *ServerInterfaceWrapper) ListHomeApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHomeApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideHomeAppDoubt operation middleware
+func (siw *ServerInterfaceWrapper) DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideHomeAppDoubt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveHomeAppOverride operation middleware
+func (siw *ServerInterfaceWrapper) SaveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveHomeAppOverride(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -32673,6 +35147,58 @@ func (siw *ServerInterfaceWrapper) GetNodeMetrics(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetNodePentest operation middleware
+func (siw *ServerInterfaceWrapper) GetNodePentest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNodePentest(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetNodePentest operation middleware
+func (siw *ServerInterfaceWrapper) SetNodePentest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetNodePentest(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetNodeTimeline operation middleware
 func (siw *ServerInterfaceWrapper) GetNodeTimeline(w http.ResponseWriter, r *http.Request) {
 
@@ -34779,6 +37305,32 @@ func (siw *ServerInterfaceWrapper) GetPveHostInventory(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// AttachPveConsole operation middleware
+func (siw *ServerInterfaceWrapper) AttachPveConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "session" -------------
+	var session string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "session", chi.URLParam(r, "session"), &session, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AttachPveConsole(w, r, session)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPveDatacenters operation middleware
 func (siw *ServerInterfaceWrapper) ListPveDatacenters(w http.ResponseWriter, r *http.Request) {
 
@@ -35156,6 +37708,131 @@ func (siw *ServerInterfaceWrapper) GetRecipeVersion(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListReplacements operation middleware
+func (siw *ServerInterfaceWrapper) ListReplacements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReplacementsParams
+
+	// ------------- Optional query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReplacements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReplacement operation middleware
+func (siw *ServerInterfaceWrapper) CreateReplacement(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReplacement(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepReplacement operation middleware
+func (siw *ServerInterfaceWrapper) KeepReplacement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepReplacement(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanupReplacement operation middleware
+func (siw *ServerInterfaceWrapper) CleanupReplacement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanupReplacement(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveReplacementHosts operation middleware
+func (siw *ServerInterfaceWrapper) MoveReplacementHosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveReplacementHosts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRecoveryReport operation middleware
 func (siw *ServerInterfaceWrapper) GetRecoveryReport(w http.ResponseWriter, r *http.Request) {
 
@@ -35180,6 +37857,81 @@ func (siw *ServerInterfaceWrapper) GetRecoveryReport(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRecoveryReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListResourceProposals operation middleware
+func (siw *ServerInterfaceWrapper) ListResourceProposals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListResourceProposalsParams
+
+	// ------------- Optional query parameter "fresh" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fresh", r.URL.Query(), &params.Fresh, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fresh"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fresh", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListResourceProposals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyResourceProposal operation middleware
+func (siw *ServerInterfaceWrapper) ApplyResourceProposal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyResourceProposal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetResourceSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetResourceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetResourceSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetResourceSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetResourceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetResourceSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35322,6 +38074,39 @@ func (siw *ServerInterfaceWrapper) RiskWhatIf(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RiskWhatIf(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRunbookSteps operation middleware
+func (siw *ServerInterfaceWrapper) ListRunbookSteps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRunbookStepsParams
+
+	// ------------- Required query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRunbookSteps(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36132,6 +38917,20 @@ func (siw *ServerInterfaceWrapper) SecurityToolAction(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfHost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSelfLocation operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSelfLocation(w http.ResponseWriter, r *http.Request) {
 
@@ -36174,11 +38973,67 @@ func (siw *ServerInterfaceWrapper) SetSelfLocation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// CheckSelfImage operation middleware
+func (siw *ServerInterfaceWrapper) CheckSelfImage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckSelfImage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSelfMetricsImport operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfMetricsImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) MoveSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveSelfHost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSelfRoutes operation middleware
 func (siw *ServerInterfaceWrapper) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSelfRoutes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSelfHost(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36586,6 +39441,127 @@ func (siw *ServerInterfaceWrapper) RestoreTestRun(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListTrueNAS operation middleware
+func (siw *ServerInterfaceWrapper) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrueNAS(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrueNASApi operation middleware
+func (siw *ServerInterfaceWrapper) GetTrueNASApi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTrueNASApiParams
+
+	// ------------- Required query parameter "method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "method", r.URL.Query(), &params.Method, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "args" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "args", r.URL.Query(), &params.Args, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "args"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "args", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrueNASApi(w, r, node, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CallTrueNAS operation middleware
+func (siw *ServerInterfaceWrapper) CallTrueNAS(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CallTrueNAS(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrueNASOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetTrueNASOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrueNASOverview(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdateSnapshots operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 
@@ -36816,11 +39792,169 @@ func (siw *ServerInterfaceWrapper) ResumeUpdate(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetUpkeep operation middleware
+func (siw *ServerInterfaceWrapper) GetUpkeep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpkeep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpkeepHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListUpkeepHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpkeepHistoryParams
+
+	// ------------- Optional query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpkeepHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetUpkeepPolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetUpkeepPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetUpkeepPolicy(w, r, scope)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartUpkeep operation middleware
+func (siw *ServerInterfaceWrapper) StartUpkeep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scope" -------------
+	var scope string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scope", chi.URLParam(r, "scope"), &scope, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartUpkeep(w, r, scope)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVipAdvice operation middleware
+func (siw *ServerInterfaceWrapper) GetVipAdvice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVipAdviceParams
+
+	// ------------- Required query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVipAdvice(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36882,6 +40016,66 @@ func (siw *ServerInterfaceWrapper) UpdateVip(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetWeek operation middleware
+func (siw *ServerInterfaceWrapper) GetWeek(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWeek(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWeekReport operation middleware
+func (siw *ServerInterfaceWrapper) GetWeekReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetWeekReportParams
+
+	// ------------- Optional query parameter "week" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "week", r.URL.Query(), &params.Week, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "week"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWeekReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetZabbixAgents operation middleware
 func (siw *ServerInterfaceWrapper) GetZabbixAgents(w http.ResponseWriter, r *http.Request) {
 
@@ -36929,6 +40123,53 @@ func (siw *ServerInterfaceWrapper) TestZabbixAgentAPI(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestZabbixAgentAPI(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetZabbixProblem operation middleware
+func (siw *ServerInterfaceWrapper) GetZabbixProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetZabbixProblemParams
+
+	// ------------- Required query parameter "eventid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "eventid", r.URL.Query(), &params.Eventid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "eventid"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventid", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZabbixProblem(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EscalateZabbixProblem operation middleware
+func (siw *ServerInterfaceWrapper) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EscalateZabbixProblem(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37610,6 +40851,150 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/backup-plan", wrapper.GetBackupPlan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/replacements", wrapper.ListReplacements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements", wrapper.CreateReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/replacements/{id}", wrapper.KeepReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements/{id}/hosts", wrapper.MoveReplacementHosts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/replacements/{id}/cleanup", wrapper.CleanupReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/upkeep", wrapper.GetUpkeep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/upkeep/history", wrapper.ListUpkeepHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/upkeep/scopes/{scope}", wrapper.SetUpkeepPolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/upkeep/scopes/{scope}/start", wrapper.StartUpkeep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/week", wrapper.GetWeek)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/week-report", wrapper.GetWeekReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auto-changes", wrapper.ListAutoChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zabbix-problem", wrapper.GetZabbixProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zabbix-problem/escalate", wrapper.EscalateZabbixProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/deploy/failed/{id}", wrapper.GetFailedDeploy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/deploy/failed/{id}/cleanup", wrapper.CleanupFailedDeploy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/deploy/network", wrapper.GetDeployNetwork)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/clusters/{clusterId}/params/reveal", wrapper.RevealClusterParam)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/clusters/{clusterId}/mailrelay", wrapper.GetMailRelayStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.GetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.SetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self", wrapper.GetSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self/metrics-import", wrapper.GetSelfMetricsImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/check-image", wrapper.CheckSelfImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/update", wrapper.UpdateSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/move", wrapper.MoveSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag", wrapper.ListAiverslag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/summary", wrapper.GetAiverslagSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/{node}/overview", wrapper.GetAiverslagOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/{node}/api", wrapper.GetAiverslagApi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/aiverslag/{node}/call", wrapper.CallAiverslag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/aiverslag/{node}/install", wrapper.InstallAiverslagExt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/runbook-steps", wrapper.ListRunbookSteps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/vip-advice", wrapper.GetVipAdvice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/game-mode", wrapper.GetGameModeView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pve/console/{session}", wrapper.AttachPveConsole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/resources/apply", wrapper.ApplyResourceProposal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resources/settings", wrapper.GetResourceSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/resources/settings", wrapper.SetResourceSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/home-apps", wrapper.ListHomeApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/home-apps/override", wrapper.SaveHomeAppOverride)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/home-apps/doubt", wrapper.DecideHomeAppDoubt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas", wrapper.ListTrueNAS)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas/{node}/overview", wrapper.GetTrueNASOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas/{node}/api", wrapper.GetTrueNASApi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/truenas/{node}/call", wrapper.CallTrueNAS)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

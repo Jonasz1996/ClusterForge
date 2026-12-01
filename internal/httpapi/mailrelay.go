@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 )
 
@@ -25,25 +25,20 @@ func (s *Server) mailrelayError(w http.ResponseWriter, r *http.Request, err erro
 	}
 }
 
-func (s *Server) mailrelayCluster(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+func (s *Server) mailrelayAvailable(w http.ResponseWriter) bool {
 	if s.mailrelay == nil {
 		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
-		return uuid.Nil, false
+		return false
 	}
-	id, err := uuid.Parse(chi.URLParam(r, "clusterId"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "validation", "ongeldig id")
-		return uuid.Nil, false
-	}
-	return id, true
+	return true
 }
 
-func (s *Server) mailrelayStatus(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.mailrelayCluster(w, r)
-	if !ok {
+func (s *Server) GetMailRelayStatus(w http.ResponseWriter, r *http.Request, id uuid.UUID, params gen.GetMailRelayStatusParams) {
+	if !s.mailrelayAvailable(w) {
 		return
 	}
-	st, err := s.mailrelay.Status(r.Context(), id, r.URL.Query().Get("fresh") == "1")
+	fresh := params.Fresh != nil && string(*params.Fresh) == "1"
+	st, err := s.mailrelay.Status(r.Context(), id, fresh)
 	if err != nil {
 		s.mailrelayError(w, r, err)
 		return
@@ -51,13 +46,12 @@ func (s *Server) mailrelayStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"nodes": st})
 }
 
-func (s *Server) mailrelayTestMail(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id, ok := s.mailrelayCluster(w, r)
-	if !ok {
+	if !s.mailrelayAvailable(w) {
 		return
 	}
 	var in struct {

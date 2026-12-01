@@ -10,9 +10,11 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
+	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/servicedown"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
 
 // dailyAttention is hoeveel regels van Wat moet ik doen in het
@@ -70,6 +72,13 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	d.Oldest = dailyOldestOf(a.Items, now)
 	d.Week = s.dailyWeek(ctx, now)
 	d.API = s.dailyAPI(ctx, now)
+	d.Security = s.dailySecurity(ctx, now)
+	d.Monitoring = s.dailyMonitoring(ctx, now)
+	if s.zabbixMon != nil {
+		if snap, _, ok := s.zabbixMon.Current(); ok {
+			d.Monitoring = append(d.Monitoring, dailyZabbixFrom(snap, now)...)
+		}
+	}
 	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
 	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
@@ -251,6 +260,149 @@ func dailyOldestOf(items []gen.AttentionItem, now time.Time) []notify.DailyOld {
 	slices.SortStableFunc(out, func(a, b notify.DailyOld) int { return a.Since.Compare(b.Since) })
 	if len(out) > dailyOldest {
 		out = out[:dailyOldest]
+	}
+	return out
+}
+
+// dailySecurity (backlog 166): bevindingen van ernst kritiek of hoog die de
+// voorbije 24 uur voor het eerst gezien werden en nog open staan, de
+// ernstigste eerst; hoogstens vijf regels en dan hoeveel er nog zijn.
+func (s *Server) dailySecurity(ctx context.Context, now time.Time) []string {
+	rows, err := s.pool.Query(ctx, `SELECT f.severity, f.title, coalesce(n.hostname, f.subject)
+		FROM security_findings f LEFT JOIN nodes n ON n.id = f.node_id
+		WHERE f.status = 'open' AND f.severity IN ('kritiek', 'hoog') AND f.first_seen >= $1
+		ORDER BY f.severity = 'kritiek' DESC, f.first_seen, f.title`, now.Add(-24*time.Hour))
+	if err != nil {
+		s.log.WarnContext(ctx, "dagoverzicht: bevindingen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	var out []string
+	n := 0
+	for rows.Next() {
+		var sev, title, where string
+		if rows.Scan(&sev, &title, &where) != nil {
+			continue
+		}
+		n++
+		if len(out) < dailySecurityMax {
+			line := sev + ": " + title
+			if where != "" {
+				line += " (" + where + ")"
+			}
+			out = append(out, line)
+		}
+	}
+	if n > len(out) {
+		out = append(out, fmt.Sprintf("… en nog %d", n-len(out)))
+	}
+	return out
+}
+
+const dailySecurityMax = 5
+
+// dailyMonitoring (backlog 178): het doorsturen naar syslog als dat faalt,
+// en elke database die niet in orde is, zoals Databases ze toont. Wat niet
+// te lezen is, valt weg.
+func (s *Server) dailyMonitoring(ctx context.Context, now time.Time) []string {
+	var out []string
+	if s.syslog != nil {
+		if st, err := s.syslog.Get(ctx); err == nil && st.Enabled && st.FailingSince != nil {
+			line := "syslog: doorsturen naar " + st.Address + " faalt al " + dailyDuration(now.Sub(*st.FailingSince))
+			if st.Behind > 0 {
+				line += fmt.Sprintf(", %d regels wachten", st.Behind)
+			}
+			out = append(out, line)
+		} else if err != nil {
+			s.log.WarnContext(ctx, "dagoverzicht: syslog", "err", err)
+		}
+	}
+	if s.databases != nil {
+		groups, err := s.databases.Overview(ctx)
+		if err != nil {
+			s.log.WarnContext(ctx, "dagoverzicht: databases", "err", err)
+			return out
+		}
+		for _, g := range groups {
+			if g.Health == databases.HealthOK {
+				continue
+			}
+			name := g.ClusterName
+			if name == "" && len(g.Servers) > 0 {
+				name = g.Servers[0].Hostname
+			}
+			line := "database " + name + ": " + dailyHealthWord(g.Health)
+			if g.Summary != "" {
+				line += " (" + g.Summary + ")"
+			}
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func dailyHealthWord(h string) string {
+	switch h {
+	case databases.HealthDown:
+		return "plat"
+	case databases.HealthWarning:
+		return "waarschuwing"
+	}
+	return "onbekend"
+}
+
+// dailyDuration zegt een duur kort: 40 minuten, 3 uur, 2 dagen.
+func dailyDuration(d time.Duration) string {
+	switch {
+	case d < time.Hour:
+		return plural(max(1, int(d.Minutes())), "minuut", "minuten")
+	case d < 48*time.Hour:
+		return plural(int(d.Hours()), "uur", "uur")
+	}
+	return plural(int(d.Hours()/24), "dag", "dagen")
+}
+
+// dailyZabbixFrom (backlog 186): Zabbix-problemen van ernst hoog of ramp die
+// de voorbije 24 uur begonnen en nog open staan, zonder onderdrukte; de
+// ernstigste eerst, hoogstens vijf regels.
+func dailyZabbixFrom(snap *zabbixmon.Snapshot, now time.Time) []string {
+	if snap == nil {
+		return nil
+	}
+	var ps []zabbixmon.Problem
+	for _, p := range snap.Problems {
+		if !p.Suppressed && p.Severity >= 4 && now.Sub(p.Since) < 24*time.Hour {
+			ps = append(ps, p)
+		}
+	}
+	slices.SortStableFunc(ps, func(a, b zabbixmon.Problem) int {
+		if a.Severity != b.Severity {
+			return b.Severity - a.Severity
+		}
+		return a.Since.Compare(b.Since)
+	})
+	var out []string
+	for i, p := range ps {
+		if i == dailySecurityMax {
+			out = append(out, fmt.Sprintf("… en nog %d Zabbix-problemen", len(ps)-i))
+			break
+		}
+		word := "hoog"
+		if p.Severity >= 5 {
+			word = "ramp"
+		}
+		line := "Zabbix " + word + ": " + p.Name
+		var hosts []string
+		for _, h := range p.Hosts {
+			hosts = append(hosts, h.Name)
+		}
+		if len(hosts) > 0 {
+			line += " (" + strings.Join(hosts, ", ") + ")"
+		}
+		if !p.Acknowledged {
+			line += ", niet bevestigd"
+		}
+		out = append(out, line)
 	}
 	return out
 }

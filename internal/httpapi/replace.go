@@ -5,18 +5,18 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/replace"
 )
 
 // Fase 48: een losse installatie vervangen door een cluster, de oude later
-// opruimen, en de voorstellen naar het VIP (firewall en NPM). Buiten de
-// OpenAPI, zoals /self; de webinterface typt ze in web/src/lib/replace.ts.
+// opruimen, en de voorstellen naar het VIP (firewall en NPM). De routes van
+// /replacements staan sinds backlog 155 in de OpenAPI; /vip-advice nog niet.
 
 func (s *Server) replaceError(w http.ResponseWriter, r *http.Request, err error) {
 	var ve replace.ValidationError
@@ -36,34 +36,20 @@ func (s *Server) replaceError(w http.ResponseWriter, r *http.Request, err error)
 	}
 }
 
-func (s *Server) replaceID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+func (s *Server) replaceAvailable(w http.ResponseWriter) bool {
 	if s.replace == nil {
 		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
-		return uuid.Nil, false
+		return false
 	}
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "validation", "ongeldig id")
-		return uuid.Nil, false
-	}
-	return id, true
+	return true
 }
 
-func (s *Server) listReplacements(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListReplacements(w http.ResponseWriter, r *http.Request, params gen.ListReplacementsParams) {
 	if s.replace == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"items": []any{}})
 		return
 	}
-	var cluster *uuid.UUID
-	if c := r.URL.Query().Get("cluster"); c != "" {
-		id, err := uuid.Parse(c)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "validation", "ongeldig cluster")
-			return
-		}
-		cluster = &id
-	}
-	list, err := s.replace.List(r.Context(), cluster)
+	list, err := s.replace.List(r.Context(), params.Cluster)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -71,7 +57,7 @@ func (s *Server) listReplacements(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "default_keep_days": replace.DefaultKeepDays})
 }
 
-func (s *Server) createReplacement(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CreateReplacement(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -102,13 +88,12 @@ func (s *Server) createReplacement(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"replacement": rep})
 }
 
-func (s *Server) keepReplacement(w http.ResponseWriter, r *http.Request) {
+func (s *Server) KeepReplacement(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id, ok := s.replaceID(w, r)
-	if !ok {
+	if !s.replaceAvailable(w) {
 		return
 	}
 	var in struct {
@@ -126,13 +111,12 @@ func (s *Server) keepReplacement(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, rep)
 }
 
-func (s *Server) moveReplacementHosts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) MoveReplacementHosts(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id, ok := s.replaceID(w, r)
-	if !ok {
+	if !s.replaceAvailable(w) {
 		return
 	}
 	j, err := s.replace.MoveHosts(r.Context(), events.User(p.User.ID), id)
@@ -143,13 +127,12 @@ func (s *Server) moveReplacementHosts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }
 
-func (s *Server) cleanupReplacement(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CleanupReplacement(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id, ok := s.replaceID(w, r)
-	if !ok {
+	if !s.replaceAvailable(w) {
 		return
 	}
 	var in struct {
@@ -167,16 +150,12 @@ func (s *Server) cleanupReplacement(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }
 
-// vipAdvice geeft voor een cluster de voorstellen naar zijn VIP: regels en
+// GetVipAdvice geeft voor een cluster de voorstellen naar zijn VIP: regels en
 // port forwards op de firewall, en proxy hosts die nog naar een oud adres
 // of een node wijzen.
-func (s *Server) vipAdvice(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetVipAdvice(w http.ResponseWriter, r *http.Request, params gen.GetVipAdviceParams) {
 	ctx := r.Context()
-	cid, err := uuid.Parse(r.URL.Query().Get("cluster"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "validation", "ongeldig cluster")
-		return
-	}
+	cid := params.Cluster
 	var vips []string
 	rows, err := s.pool.Query(ctx, `SELECT host(address) FROM vips WHERE cluster_id = $1 ORDER BY created_at`, cid)
 	if err != nil {

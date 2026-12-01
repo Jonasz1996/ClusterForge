@@ -452,58 +452,13 @@ func (s *Server) Handler() http.Handler {
 		api.Use(middleware.NoCache)
 		api.Use(s.clearAttentionOnWrite)
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
-		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/home-apps", s.listHomeApps)
-		api.With(s.requireSession).Post("/home-apps/override", s.saveHomeAppOverride)
-		api.With(s.requireSession).Post("/home-apps/doubt", s.decideHomeAppDoubt)
 		// TrueNAS (fase 37), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/truenas", s.listTrueNAS)
-		api.With(s.requireSession).Get("/truenas/{node}/overview", s.trueNASOverview)
-		api.With(s.requireSession).Get("/truenas/{node}/api", s.trueNASGet)
-		api.With(s.requireSession).Post("/truenas/{node}/call", s.trueNASCall)
 		// AI-verslag (fase 38), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/aiverslag", s.listAIV)
-		api.With(s.requireSession).Get("/aiverslag/summary", s.aivSummary)
-		api.With(s.requireSession).Get("/aiverslag/{node}/overview", s.aivOverview)
-		api.With(s.requireSession).Get("/aiverslag/{node}/api", s.aivGet)
-		api.With(s.requireSession).Post("/aiverslag/{node}/call", s.aivCall)
-		api.With(s.requireSession).Post("/aiverslag/{node}/install", s.aivInstall)
 		// ClusterForge zelf (fase 45), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/self", s.selfInfo)
-		api.With(s.requireSession).Get("/self/metrics-import", s.selfMetricsImport)
-		api.With(s.requireSession).Post("/self/check-image", s.selfCheckImage)
-		api.With(s.requireSession).Post("/self/update", s.selfUpdate)
-		api.With(s.requireSession).Post("/self/move", s.selfMove)
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/replacements", s.listReplacements)
-		api.With(s.requireSession).Post("/replacements", s.createReplacement)
-		api.With(s.requireSession).Put("/replacements/{id}", s.keepReplacement)
-		api.With(s.requireSession).Post("/replacements/{id}/hosts", s.moveReplacementHosts)
-		api.With(s.requireSession).Post("/replacements/{id}/cleanup", s.cleanupReplacement)
-		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
-		api.With(s.requireSession).Get("/deploy/failed/{id}", s.getFailedDeploy)
-		api.With(s.requireSession).Post("/deploy/failed/{id}/cleanup", s.cleanupFailedDeploy)
-		api.With(s.requireSession).Get("/deploy/network", s.deployNetwork)
-		api.With(s.requireSession).Post("/clusters/{clusterId}/params/reveal", s.revealParam)
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/upkeep", s.upkeepOverview)
-		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
-		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
-		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
-		api.With(s.requireSession).Get("/zabbix-problem", s.zabbixProblem)
-		api.With(s.requireSession).Post("/zabbix-problem/escalate", s.zabbixEscalate)
-		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
-		api.With(s.requireSession).Get("/week", s.getWeek)
-		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
-		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
-		api.With(s.requireSession).Get("/resources", s.resourcesList)
-		api.With(s.requireSession).Post("/resources/apply", s.resourcesApply)
-		api.With(s.requireSession).Get("/resources/settings", s.resourcesSettingsGet)
-		api.With(s.requireSession).Put("/resources/settings", s.resourcesSettingsPut)
-		api.With(s.requireSession).Get("/nodes/{nodeId}/pentest", s.pentestGet)
-		api.With(s.requireSession).Put("/nodes/{nodeId}/pentest", s.pentestSet)
 		// Pentest-inventaris voor de orchestrator, achter een los alleen-lezen
 		// API-token (cfa_) i.p.v. de sessiecookie of de cfi_-importsleutel.
 		// Least-privilege: enkel lezen (requireAPIToken dwingt GET-only af),
@@ -514,9 +469,6 @@ func (s *Server) Handler() http.Handler {
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
-		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
-		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
-		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)
 		gen.HandlerWithOptions(s, gen.ChiServerOptions{
 			BaseRouter:  api,
 			Middlewares: []gen.MiddlewareFunc{s.requireSession},

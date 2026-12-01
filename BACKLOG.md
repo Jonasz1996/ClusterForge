@@ -58,6 +58,31 @@ vervallen); 137 tot 148 zijn de nieuwe lijst. Ze ronden de logins af
 (adressen per gebruiker, cijfers) en brengen capaciteit, schijfslijtage,
 agents en back-ups naar Prometheus.
 
+Ronde 13 (1/12 nacht): punten 137 tot 148 zijn klaar (#401 tot #412); 149
+tot 160 zijn de nieuwe lijst. Ze brengen de laatste stukken bewaking naar
+Prometheus (beveiliging, updates, HAProxy, agents), laten vergeten
+update-snapshots opvallen en verhuizen vijf groepen routes naar de
+OpenAPI-beschrijving.
+
+Ronde 14 (1/12 nacht): punten 149 tot 160 zijn klaar (#414 tot #426, 153
+vervallen); 161 tot 172 zijn de nieuwe lijst. Ze brengen wat Wat moet ik
+doen al bewaakt (databases, VIP's, syslog, loginblokkades, back-upcontroles)
+ook naar Prometheus, zetten nieuwe kritieke bevindingen in het dagoverzicht
+en verhuizen de volgende groepen routes naar de OpenAPI.
+
+Ronde 15 (1/12 nacht): punten 161 tot 172 zijn klaar (#428 tot #439); 173
+tot 184 zijn de nieuwe lijst. De stapel tot en met ronde 12 staat sinds #440
+op main. Deze ronde bewaakt /metrics zelf (een fout als het dubbele
+voorvoegsel van #431 mag niet meer kunnen), verhuist de laatste routes met
+een sessie naar de OpenAPI en brengt Zabbix, drift en failovertests naar
+Prometheus.
+
+Ronde 16 (1/12 nacht): punten 173 tot 184 zijn klaar (#442 tot #453);
+185 tot 196 zijn de nieuwe lijst. Alle sessieroutes staan nu in de
+OpenAPI. Deze ronde brengt de overige bewaakte systemen (publicatie,
+CrowdSec, Kubernetes, OPNsense) naar Prometheus, zet Zabbix en
+failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -67,6 +92,7 @@ hieronder zijn de oude). De volgende vrije migratie is 00217.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 196 | API-gids: metrieken en alarmen van ronde 16 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -219,4 +245,51 @@ hieronder zijn de oude). De volgende vrije migratie is 00217.
 | 145 | Dagoverzicht mislukte logins | #409 |
 | 146 | Sessies label nieuw adres | #410 |
 | 147 | Volgende routes openapi | #411 |
-| 148 | API-gids ronde 12 | PR_NR |
+| 148 | API-gids ronde 12 | #422 (was #412) |
+| 149 | Prometheus open beveiligingsbevindingen | #414 |
+| 150 | Prometheus openstaande updates per node | #415 |
+| 151 | Prometheus HAProxy-backends per stand | #416 |
+| 152 | Prometheus seconden sinds een agent zich meldde | #417 |
+| 153 | Wat moet ik doen: oude update-snapshots (bestond al: regel update-snapshots, ouder dan twee weken) | vervalt |
+| 154 | Weekrapport update-snapshots die bleven staan | #418 |
+| 155 | Routes in openapi: vervangingen | #423 (was #419) |
+| 156 | Routes in openapi: onderhoud | #420 |
+| 157 | Routes in openapi: resources | #421 |
+| 158 | Routes in openapi: thuisapps | #424 |
+| 159 | Routes in openapi: TrueNAS | #425 |
+| 160 | API-gids ronde 13 | #426 |
+| 161 | Prometheus databaseclusters | #428 |
+| 162 | Prometheus VIP-wissels per cluster | #429 |
+| 163 | Prometheus syslog-doorsturen dat faalt | #430 |
+| 164 | Prometheus loginblokkades | #431 |
+| 165 | Prometheus herstelrepetitie per cluster | #432 |
+| 166 | Dagoverzicht nieuwe bevindingen | #433 |
+| 167 | OpenAPI week en weekrapport | #434 |
+| 168 | OpenAPI zabbix-problem en auto-changes | #435 |
+| 169 | OpenAPI deploy/failed en deploy/network | #436 |
+| 170 | OpenAPI mailrelay en params/reveal | #437 |
+| 171 | OpenAPI nodes/{id}/pentest | #438 |
+| 172 | API-gids ronde 14 | #442 |
+| 173 | Test Prometheus-tekst | #442 |
+| 174 | OpenAPI /self | #443 |
+| 175 | OpenAPI aiverslag | #444 |
+| 176 | OpenAPI runbook-steps, vip-advice, game-mode | #445 |
+| 177 | OpenAPI pve/console | #446 |
+| 178 | Dagoverzicht bewaking | #447 |
+| 179 | Weekrapport loginblokkades | #448 |
+| 180 | Weekrapport back-upcontrole per cluster | #449 |
+| 181 | Prometheus Zabbix | #450 |
+| 182 | Prometheus drift | #451 |
+| 183 | Prometheus failovertest | #452 |
+| 184 | API-gids ronde 15 | #453 |
+| 185 | Test metrieken in API-gids | #455 |
+| 186 | Dagoverzicht Zabbix | #456 |
+| 187 | Weekrapport Zabbix | #457 |
+| 188 | Weekrapport failovertest per cluster | #458 |
+| 189 | Prometheus publicatie | #459 |
+| 190 | Prometheus CrowdSec | #460 |
+| 191 | Prometheus Kubernetes | #461 |
+| 192 | Prometheus OPNsense CARP | #462 |
+| 193 | Wat moet ik doen: back-upcontrole | #463 |
+| 194 | Voorbeeldalarmen als bestand | #465 |
+| 195 | Handleiding Prometheus | PR_NR |
