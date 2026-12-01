@@ -258,6 +258,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	// De databases leest een test zelf met SyncAll.
 	dbs := databases.NewService(pool, bus, log)
 	dbs.Interval, dbs.Timeout = 0, 5*time.Second
+	dbs.Events = ev
 	// De cronjobs ook.
 	crons := cronjobs.NewService(pool, bus, ev, log)
 	crons.Interval, crons.Timeout = 0, 5*time.Second

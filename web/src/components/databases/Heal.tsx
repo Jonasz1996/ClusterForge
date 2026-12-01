@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { ProdConfirm, prodConfirmed, useProdTotp } from "@/components/ProdConfirm";
 import { Alert, Badge, Button, cx } from "@/components/ui";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
+import { api, unwrap } from "@/lib/api/client";
 import { sinceFmt } from "@/lib/components";
 import { healRunning, useRunHeal, useSetHealAuto, type HealAuto, type HealPlan, type HealReport, type HealRun } from "@/lib/heal";
 import { useIsAdmin } from "@/lib/inventory";
@@ -19,7 +21,16 @@ export function HealPanel({ r }: { r?: HealReport }) {
   const admin = useIsAdmin();
   const [open, setOpen] = useState(false);
   if (!r) return null;
-  const auto = r.auto && r.cluster_id && (admin || r.auto.enabled) ? <AutoToggle clusterId={r.cluster_id} a={r.auto} admin={admin} /> : null;
+  const healAuto =
+    r.auto && r.cluster_id && (admin || r.auto.enabled) ? <AutoToggle clusterId={r.cluster_id} a={r.auto} admin={admin} /> : null;
+  const stuck = r.cluster_id && r.engine === "mariadb" ? <StuckMode clusterId={r.cluster_id} admin={admin} /> : null;
+  const auto =
+    healAuto || stuck ? (
+      <div className="space-y-3">
+        {healAuto}
+        {stuck}
+      </div>
+    ) : null;
   const quiet = r.problems.length === 0 && !r.plan;
   if (quiet && !r.last_run && !auto) return null;
   if (quiet)
@@ -101,11 +112,51 @@ function AutoToggle({ clusterId, a, admin }: { clusterId: string; a: HealAuto; a
       </label>
       {paused && (
         <Alert>
-          Gepauzeerd sinds {sinceFmt.format(new Date(a.paused_at!))}: {a.paused_reason}. Zet het opnieuw aan om het weer te laten
-          proberen.
+          Gepauzeerd sinds {sinceFmt.format(new Date(a.paused_at!))}: {a.paused_reason}. Zet het opnieuw aan om het weer te laten proberen.
         </Alert>
       )}
       {a.note && !paused && a.enabled && <p className="text-slate-600 dark:text-slate-400">{a.note}</p>}
+      {set.isError && <Alert>{set.error.message}</Alert>}
+    </div>
+  );
+}
+
+// StuckMode (opdracht Jonas 1/12): wat ClusterForge doet met een MariaDB
+// die vastloopt, zoals een mariadb-upgrade die op een metadata lock wacht.
+function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) {
+  const qc = useQueryClient();
+  const key = ["clusters", clusterId, "db-selfheal"];
+  const q = useQuery({
+    queryKey: key,
+    queryFn: async () => unwrap(await api.GET("/clusters/{clusterId}/db-selfheal", { params: { path: { clusterId } } })),
+  });
+  const set = useMutation({
+    mutationFn: async (mode: "auto" | "notify" | "off") =>
+      unwrap(await api.PUT("/clusters/{clusterId}/db-selfheal", { params: { path: { clusterId } }, body: { mode } })),
+    onSuccess: (d) => qc.setQueryData(key, d),
+  });
+  if (!q.data) return null;
+  return (
+    <div className="space-y-1 text-sm">
+      <label className="flex flex-wrap items-center gap-2">
+        <span>Vastgelopen MariaDB:</span>
+        <select
+          className="rounded border border-slate-300 bg-transparent px-2 py-1 dark:border-slate-700"
+          value={set.isPending && set.variables ? set.variables : q.data.mode}
+          disabled={!admin || set.isPending}
+          onChange={(e) => set.mutate(e.target.value as "auto" | "notify" | "off")}
+        >
+          <option value="auto">zelf herstellen</option>
+          <option value="notify">alleen melden</option>
+          <option value="off">uit</option>
+        </select>
+      </label>
+      <p className="text-slate-500">
+        Zelf herstellen: blijft een node 10 minuten hangen (niet Synced met een wachtrij die niet daalt, flow control, of een query die 15
+        minuten op een metadata lock wacht), dan breekt ClusterForge die query af. Helpt dat niet, dan herstart het MariaDB op die node,
+        alleen als de andere nodes Synced zijn en een meerderheid hebben, en nooit twee tegelijk. Daarna een alarm. Het zet ook de
+        automatische mariadb-upgrade bij het starten uit en draait die zelf, met een timeout, als de node Synced is.
+      </p>
       {set.isError && <Alert>{set.error.message}</Alert>}
     </div>
   );
@@ -119,7 +170,12 @@ function LastRun({ run }: { run: HealRun }) {
   );
   const at = sinceFmt.format(new Date(run.finished_at ?? run.created_at));
   if (healRunning(run)) return <Alert kind="info">Zelfherstel is bezig ({job}).</Alert>;
-  if (run.status === "succeeded") return <Alert kind="success">Zelfherstel herstelde deze database op {at} ({job}).</Alert>;
+  if (run.status === "succeeded")
+    return (
+      <Alert kind="success">
+        Zelfherstel herstelde deze database op {at} ({job}).
+      </Alert>
+    );
   return (
     <Alert>
       Zelfherstel {run.status === "canceled" ? "werd geannuleerd" : "mislukte"} op {at}
@@ -152,8 +208,8 @@ function RunDialog({ r, p, onClose }: { r: HealReport; p: HealPlan; onClose: () 
         )}
         {begins && (
           <p className="text-slate-600 dark:text-slate-400">
-            Het cluster begint alleen opnieuw op de node met de nieuwste data. Komt er intussen een node in een Primary component,
-            dan sluiten de andere daar aan en begint ClusterForge niets.
+            Het cluster begint alleen opnieuw op de node met de nieuwste data. Komt er intussen een node in een Primary component, dan
+            sluiten de andere daar aan en begint ClusterForge niets.
           </p>
         )}
         {prod && <ProdConfirm slug={r.cluster_slug} value={confirm} onChange={setConfirm} />}

@@ -1737,6 +1737,27 @@ func (e DatabaseRetireRuleState) Valid() bool {
 	}
 }
 
+// Defines values for DbSelfHealMode.
+const (
+	DbSelfHealModeAuto   DbSelfHealMode = "auto"
+	DbSelfHealModeNotify DbSelfHealMode = "notify"
+	DbSelfHealModeOff    DbSelfHealMode = "off"
+)
+
+// Valid indicates whether the value is a known member of the DbSelfHealMode enum.
+func (e DbSelfHealMode) Valid() bool {
+	switch e {
+	case DbSelfHealModeAuto:
+		return true
+	case DbSelfHealModeNotify:
+		return true
+	case DbSelfHealModeOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepGroupKind.
 const (
 	DepGroupKindCluster  DepGroupKind = "cluster"
@@ -2796,6 +2817,7 @@ const (
 	IncidentSubjectTypeCluster IncidentSubjectType = "cluster"
 	IncidentSubjectTypeCron    IncidentSubjectType = "cron"
 	IncidentSubjectTypeCronJob IncidentSubjectType = "cron_job"
+	IncidentSubjectTypeDbStuck IncidentSubjectType = "db_stuck"
 	IncidentSubjectTypeNode    IncidentSubjectType = "node"
 	IncidentSubjectTypeService IncidentSubjectType = "service"
 	IncidentSubjectTypeTestRun IncidentSubjectType = "test_run"
@@ -2812,6 +2834,8 @@ func (e IncidentSubjectType) Valid() bool {
 	case IncidentSubjectTypeCron:
 		return true
 	case IncidentSubjectTypeCronJob:
+		return true
+	case IncidentSubjectTypeDbStuck:
 		return true
 	case IncidentSubjectTypeNode:
 		return true
@@ -9929,6 +9953,15 @@ type DatabaseUser struct {
 	// Nodes De hostnames, of de adressen die ClusterForge niet kent
 	Nodes []string `json:"nodes"`
 }
+
+// DbSelfHeal defines model for DbSelfHeal.
+type DbSelfHeal struct {
+	// Mode auto: zelf herstellen; notify: alleen melden; off: uit
+	Mode DbSelfHealMode `json:"mode"`
+}
+
+// DbSelfHealMode auto: zelf herstellen; notify: alleen melden; off: uit
+type DbSelfHealMode string
 
 // DepEdge defines model for DepEdge.
 type DepEdge struct {
@@ -19970,6 +20003,9 @@ type SetComponentUserPasswordJSONRequestBody = ComponentConfirmInput
 // RevealClusterConnectionSecretJSONRequestBody defines body for RevealClusterConnectionSecret for application/json ContentType.
 type RevealClusterConnectionSecretJSONRequestBody = ConnectionRevealInput
 
+// SetDbSelfHealJSONRequestBody defines body for SetDbSelfHeal for application/json ContentType.
+type SetDbSelfHealJSONRequestBody = DbSelfHeal
+
 // CreateDisasterScenarioJSONRequestBody defines body for CreateDisasterScenario for application/json ContentType.
 type CreateDisasterScenarioJSONRequestBody = DisasterScenarioInput
 
@@ -20923,6 +20959,12 @@ type ServerInterface interface {
 	// RevealClusterConnectionSecret Het wachtwoord van een databasegebruiker tonen (admin)
 	// (POST /clusters/{clusterId}/connection/reveal)
 	RevealClusterConnectionSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetDbSelfHeal Hoe ClusterForge een vastgelopen MariaDB in dit cluster behandelt
+	// (GET /clusters/{clusterId}/db-selfheal)
+	GetDbSelfHeal(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// SetDbSelfHeal Vastgelopen MariaDB herstellen instellen op een cluster (admin)
+	// (PUT /clusters/{clusterId}/db-selfheal)
+	SetDbSelfHeal(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// ListDisasterScenarios Rampoefeningen van een cluster met hun laatste run
 	// (GET /clusters/{clusterId}/disaster-scenarios)
 	ListDisasterScenarios(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -23125,6 +23167,18 @@ func (_ Unimplemented) GetClusterConnection(w http.ResponseWriter, r *http.Reque
 // RevealClusterConnectionSecret Het wachtwoord van een databasegebruiker tonen (admin)
 // (POST /clusters/{clusterId}/connection/reveal)
 func (_ Unimplemented) RevealClusterConnectionSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDbSelfHeal Hoe ClusterForge een vastgelopen MariaDB in dit cluster behandelt
+// (GET /clusters/{clusterId}/db-selfheal)
+func (_ Unimplemented) GetDbSelfHeal(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetDbSelfHeal Vastgelopen MariaDB herstellen instellen op een cluster (admin)
+// (PUT /clusters/{clusterId}/db-selfheal)
+func (_ Unimplemented) SetDbSelfHeal(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29303,6 +29357,58 @@ func (siw *ServerInterfaceWrapper) RevealClusterConnectionSecret(w http.Response
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevealClusterConnectionSecret(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDbSelfHeal operation middleware
+func (siw *ServerInterfaceWrapper) GetDbSelfHeal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDbSelfHeal(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDbSelfHeal operation middleware
+func (siw *ServerInterfaceWrapper) SetDbSelfHeal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDbSelfHeal(w, r, clusterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42835,6 +42941,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/components/{componentId}/recover/plan", wrapper.PlanRecoverClusterComponent)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/clusters/{clusterId}/db-selfheal", wrapper.GetDbSelfHeal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/clusters/{clusterId}/db-selfheal", wrapper.SetDbSelfHeal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/clusters/{clusterId}/heal-auto", wrapper.SetHealAuto)

@@ -28,6 +28,8 @@ func Title(p Problem) string {
 		return "Cronjob " + p.Name + " mislukt"
 	case SubjectUnit:
 		return p.Name + " zit in een herstartlus"
+	case SubjectDBStuck:
+		return p.Name + " zit vast"
 	case SubjectTestRun:
 		if p.Status == "error" {
 			return p.Name + " gaf een fout"

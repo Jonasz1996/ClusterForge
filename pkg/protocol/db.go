@@ -436,6 +436,8 @@ type DBRequest struct {
 	Heal *DBHealRequest `json:"heal,omitempty"`
 	// Import hoort bij DBImport.
 	Import *DBImportRequest `json:"import,omitempty"`
+	// Stuck hoort bij DBStuck.
+	Stuck *DBStuckRequest `json:"stuck,omitempty"`
 }
 
 // DBImportTimeout is hoe lang de agent een schema mag laden.
@@ -868,6 +870,8 @@ type DBResponse struct {
 	Heal *DBHealResult `json:"heal,omitempty"`
 	// Import is het antwoord op DBImport.
 	Import *DBImportResult `json:"import,omitempty"`
+	// Stuck is het antwoord op DBStuck.
+	Stuck *DBStuckResult `json:"stuck,omitempty"`
 }
 
 // DBServer is één MariaDB of PostgreSQL op een node.

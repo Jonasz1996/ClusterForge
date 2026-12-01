@@ -21,6 +21,7 @@ Een kanaal is ntfy, Discord, Slack of een eigen webhook (hoogstens 10). Per kana
 - **Mislukte taken en acties** (bijwerken, agentupdate, dump, GitOps, onderhoud).
 - **Dienst plat** (kritiek) en weer werkend.
 - **Zabbix-problemen** op ClusterForge-nodes vanaf een ernst; een probleem dat iemand escaleert, komt altijd.
+- **Vastgelopen MariaDB** (altijd): elke ingreep van ClusterForge (query afgebroken, MariaDB herstart) en het alarm als het niet meer ingrijpt (kritiek).
 - **Certificaten** die binnen een week verlopen, elke ochtend om 9 uur.
 - **Herinnering** als een rode regel van Wat moet ik doen een aantal uur openstaat, eenmaal of elke 24 uur.
 - **Dagoverzicht** om 8 uur en **weekmelding** op maandag om 8 uur (standaard uit). Met **nu sturen** krijg je ze meteen.

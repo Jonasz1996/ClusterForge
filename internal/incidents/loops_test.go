@@ -58,3 +58,39 @@ func TestRestartLoopIncident(t *testing.T) {
 		t.Fatalf("titel: %s", Title(p))
 	}
 }
+
+// Opdracht Jonas 1/12: een alarm voor een vastgelopen MariaDB is een
+// incident tot de node weer gezond is.
+func TestDBStuckIncident(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var a, b uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('zabbix-server-01') RETURNING id`).Scan(&a); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, `INSERT INTO nodes (hostname) VALUES ('zabbix-server-02') RETURNING id`).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	ev := func(node uuid.UUID, action string, ago time.Duration) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload)
+			VALUES (now() - $1::interval, 'system', 'node', $2, $3, '{"reason": "query 14 wacht op een metadata lock"}')`,
+			ago.String(), node.String(), action); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ev(a, "cluster.database_stuck_alarm", time.Minute)
+	ev(b, "cluster.database_stuck_alarm", time.Hour)
+	ev(b, "cluster.database_stuck_resolved", 30*time.Minute)
+	var w World
+	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		w = World{Hosts: map[Key][]string{}, Related: map[[2]uuid.UUID]bool{}, Status: map[Key]string{}}
+		return dbStuck(ctx, tx, &w, time.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Problems) != 1 || w.Problems[0].Key != (Key{SubjectDBStuck, a}) || Title(w.Problems[0]) != "MariaDB op zabbix-server-01 zit vast" {
+		t.Fatalf("problemen: %+v", w.Problems)
+	}
+}

@@ -64,3 +64,36 @@ func restartLoops(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error
 	}
 	return rows.Err()
 }
+
+// dbStuck (opdracht Jonas 1/12): een MariaDB waarvoor ClusterForge alarm gaf
+// (cluster.database_stuck_alarm) en die sindsdien niet weer gezond werd
+// (cluster.database_stuck_resolved), is een incident met de reden.
+func dbStuck(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (e.subject_id) n.id, n.hostname, n.cluster_id, coalesce(cl.environment::text, ''),
+			e.action, coalesce(e.payload->>'reason', ''), e.ts
+		FROM events e JOIN nodes n ON n.id::text = e.subject_id LEFT JOIN clusters cl ON cl.id = n.cluster_id
+		WHERE e.subject_type = 'node' AND e.action IN ('cluster.database_stuck_alarm', 'cluster.database_stuck_resolved') AND e.ts > $1
+		ORDER BY e.subject_id, e.ts DESC`, now.Add(-7*24*time.Hour))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var nodeID uuid.UUID
+		var host, env, action, reason string
+		var clusterID *uuid.UUID
+		var at time.Time
+		if err := rows.Scan(&nodeID, &host, &clusterID, &env, &action, &reason, &at); err != nil {
+			return err
+		}
+		if action != "cluster.database_stuck_alarm" {
+			continue
+		}
+		k := Key{SubjectDBStuck, nodeID}
+		p := Problem{Key: k, Name: "MariaDB op " + host, ClusterID: clusterID, Env: env, Status: "fail", Reason: clip(reason, 300), Since: at, Primary: true}
+		w.Status[k] = "fail"
+		w.Hosts[k] = []string{host}
+		w.Problems = append(w.Problems, p)
+	}
+	return rows.Err()
+}

@@ -499,6 +499,14 @@ func (h *Host) exec(name string, args []string) ([]byte, error) {
 		return h.wsrepRecover(args)
 	case "my_print_defaults", "mariadb-print-defaults":
 		return h.printDefaults()
+	case "timeout":
+		// timeout <sec> mariadb-upgrade ... (protocol.DBStuck).
+		if len(args) > 1 && args[1] == "mariadb-upgrade" {
+			if h.MariaDB == nil || h.MariaDB.Down {
+				return []byte("mariadb-upgrade: Got error: 2002\n"), errExit1
+			}
+			return []byte(h.MariaDB.UpgradeOutput), nil
+		}
 	}
 	return nil, fmt.Errorf("onbekend commando %s", name)
 }
@@ -840,6 +848,15 @@ func (h *Host) systemctl(args []string) ([]byte, error) {
 	}
 	verb, name := args[0], strings.TrimSuffix(args[len(args)-1], ".service")
 	u, ok := h.units[name]
+	if verb == "cat" && ok {
+		// Zoals de unit van MariaDB op Debian: debian-start na het starten,
+		// tenzij de drop-in van ClusterForge er is.
+		out := "# /usr/lib/systemd/system/" + name + ".service\n[Service]\nExecStartPost=/etc/mysql/debian-start\n"
+		if h.MariaDB != nil && h.MariaDB.NoDebianStart {
+			out = "# /usr/lib/systemd/system/" + name + ".service\n[Service]\n"
+		}
+		return []byte(out), nil
+	}
 	if verb == "is-active" {
 		switch {
 		case ok && u.Failed:

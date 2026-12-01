@@ -32,6 +32,7 @@ export const subjectTypes: Record<IncidentSubject["type"], string> = {
   cron: "Cronjob",
   cron_job: "Beheerde cronjob",
   unit: "Dienst in herstartlus",
+  db_stuck: "Vastgelopen MariaDB",
 };
 
 // statusLabel is een status van een onderwerp in het Nederlands; een test
@@ -66,6 +67,8 @@ export function subjectHref(s: IncidentSubject): string | null {
       return `/cronjobs/job?id=${s.id}`;
     case "unit":
       return "/logs";
+    case "db_stuck":
+      return `/nodes/detail?id=${s.id}`;
     case "app":
       return s.cluster_id && s.app ? objectHref(s.cluster_id, refOf(s.app.kind, s.app.namespace, s.app.name)) : null;
   }
