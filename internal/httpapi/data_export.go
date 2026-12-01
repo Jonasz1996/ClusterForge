@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"math"
 	"net/http"
 	"os"
 	"strconv"
@@ -107,6 +108,37 @@ var dataSets = []dataSet{
 			}
 			return out, nil
 		},
+	},
+	{
+		// Backlog 213: capaciteit nu, met de trend.
+		Name: "capacity", Description: "Per schijf, datastore en host de bezetting nu, de groei per week en over hoeveel dagen hij vol zit (leeg zonder groei).",
+		Columns: []string{"kind", "name", "location", "used_bytes", "size_bytes", "percent", "per_week_bytes", "days_left", "soon"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			if s.capacity == nil {
+				return nil, nil
+			}
+			items, _, err := s.capacity.List(ctx)
+			if err != nil {
+				return nil, err
+			}
+			round := func(v *float64) any {
+				if v == nil {
+					return nil
+				}
+				return math.Round(*v*10) / 10
+			}
+			out := make([][]any, 0, len(items))
+			for _, it := range items {
+				out = append(out, []any{it.Kind, it.Label, it.Location, it.Used, it.Size, math.Round(it.Percent*10) / 10, round(it.PerWeek), round(it.DaysLeft), it.Soon})
+			}
+			return out, nil
+		},
+	},
+	{
+		Name: "capacity_daily", Description: "Per dag de bezetting van elke schijf, datastore en host, voor een eigen trend.", Timed: true,
+		Columns: []string{"day", "kind", "name", "location", "used_bytes", "size_bytes"},
+		sql: `SELECT day::text, kind, label, location, used_bytes, size_bytes
+			FROM capacity_history WHERE day >= ($1 AT TIME ZONE $3)::date AND day < ($2 AT TIME ZONE $3)::date + 1 ORDER BY day, kind, label`,
 	},
 	{
 		Name: "backups", Description: "Per bewaakte VM de nieuwste back-up en of die vers is.",

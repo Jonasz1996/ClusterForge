@@ -108,6 +108,8 @@ const dataSetGuide: [string, string][] = [
   ["events_daily", "regels in het logboek per dag en soort."],
   ["notify_daily", "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden)."],
   ["attention", "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer."],
+  ["capacity", "per schijf, datastore en host de bezetting, de groei per week en de dagen tot vol."],
+  ["capacity_daily", "per dag de bezetting van elke schijf, datastore en host."],
   ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
   [
     "tests",
