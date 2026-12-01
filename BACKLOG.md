@@ -326,4 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | #479 |
 | 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |
 | 207 | Zabbix: van een host naar zijn dashboard | #480 |
-| 208 | API-gids ronde 17 | PR_NR |
+| 208 | API-gids ronde 17 | #481 |
