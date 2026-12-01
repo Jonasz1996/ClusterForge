@@ -85,6 +85,13 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("logins", l.Username, l.Logins, "logins", note)
 	}
+	for _, v := range r.Backups.Clusters {
+		note := v.At.In(loc).Format("2006-01-02")
+		if v.Old {
+			note += ", ouder dan vijf weken"
+		}
+		row("back-upcontrole", v.Name, v.Result, "", note)
+	}
 	if b := r.LoginBlocks; b.Total > 0 {
 		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
 		for _, k := range b.Top {

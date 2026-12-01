@@ -166,3 +166,31 @@ func TestWeekReportCSVCells(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 180: per cluster de laatste back-upcontrole, ook van voor de week.
+func TestWeekVerifyClusters(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var a, b string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('a', 'Alfa', 'generic', 'prod') RETURNING id`).Scan(&a); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('b', 'Beta', 'generic', 'lab') RETURNING id`).Scan(&b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
+		('backup.verify', $1, '{}', 'fail', now() - interval '60 days', now() - interval '60 days'),
+		('backup.verify', $2, '{}', 'fail', now() - interval '9 days', now() - interval '9 days'),
+		('backup.verify', $2, '{}', 'pass', now() - interval '2 days', now() - interval '2 days'),
+		('dr.rehearsal', $2, '{}', 'fail', now() - interval '1 days', now() - interval '1 days')`, a, b); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	if err := e.api.weekVerifyClusters(ctx, time.Now(), &out); err != nil {
+		t.Fatal(err)
+	}
+	c := out.Backups.Clusters
+	if len(c) != 2 || c[0].Name != "Alfa" || !c[0].Old || c[0].Result != "fail" || c[1].Name != "Beta" || c[1].Old || c[1].Result != "pass" {
+		t.Fatalf("%+v", c)
+	}
+}

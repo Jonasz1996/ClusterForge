@@ -71,6 +71,14 @@ type WeekReport = {
     verify_failed: number;
     fresh: number;
     problems: Line[];
+    // Backlog 180: per cluster de laatste back-upcontrole.
+    clusters?: {
+      cluster_id: string;
+      name: string;
+      result: "pass" | "warning" | "fail" | "error";
+      at: string;
+      old: boolean;
+    }[];
   };
   disks: Disk[];
   // Backlog 33: wat vol loopt en de beveiliging van de week.
@@ -482,6 +490,44 @@ function BackupsCard({ r }: { r: WeekReport }) {
         <Stat label="VM's met verse back-up" value={b.fresh} />
       </div>
       <Lines items={b.problems} />
+      {(b.clusters ?? []).length > 0 && (
+        <table className="mt-3 w-full text-left text-sm">
+          <thead className="text-xs text-slate-500">
+            <tr>
+              <th className="py-1 pr-3 font-medium">Cluster</th>
+              <th className="py-1 pr-3 font-medium">Laatste controle</th>
+              <th className="py-1 font-medium">Uitslag</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(b.clusters ?? []).map((c) => (
+              <tr key={c.cluster_id}>
+                <td className="py-1 pr-3">{c.name}</td>
+                <td
+                  className={`py-1 pr-3 ${c.old ? "text-amber-700 dark:text-amber-300" : ""}`}
+                  title={c.old ? "Ouder dan vijf weken" : undefined}
+                >
+                  {new Date(c.at).toLocaleDateString("nl-BE")}
+                  {c.old && " (oud)"}
+                </td>
+                <td className="py-1">
+                  <Badge
+                    tone={
+                      c.result === "pass"
+                        ? "green"
+                        : c.result === "warning"
+                          ? "amber"
+                          : "red"
+                    }
+                  >
+                    {verifyWords[c.result]}
+                  </Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <p className="mt-3 text-xs print:hidden">
         <Link href="/back-ups" className={linkClass}>
           Naar Back-ups
@@ -490,6 +536,13 @@ function BackupsCard({ r }: { r: WeekReport }) {
     </Card>
   );
 }
+
+const verifyWords = {
+  pass: "geslaagd",
+  warning: "waarschuwing",
+  fail: "mislukt",
+  error: "fout",
+} as const;
 
 const diskKinds: Record<Disk["kind"], string> = {
   node: "Node",

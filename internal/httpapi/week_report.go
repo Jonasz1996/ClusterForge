@@ -57,7 +57,22 @@ type weekBackupsOut struct {
 	VerifyFailed  int        `json:"verify_failed"`
 	Fresh         int        `json:"fresh"`
 	Problems      []weekLine `json:"problems"`
+	// Clusters (backlog 180): per cluster de laatste back-upcontrole, ook
+	// van voor de week; Old als ze ouder is dan weekVerifyOld.
+	Clusters []weekVerifyCluster `json:"clusters"`
 }
+
+type weekVerifyCluster struct {
+	ClusterID uuid.UUID `json:"cluster_id"`
+	Name      string    `json:"name"`
+	Result    string    `json:"result"`
+	At        time.Time `json:"at"`
+	Old       bool      `json:"old"`
+}
+
+// weekVerifyOld is vanaf wanneer de laatste back-upcontrole van een cluster
+// te oud is: vijf weken.
+const weekVerifyOld = 35 * 24 * time.Hour
 
 type weekDisk struct {
 	Kind    string  `json:"kind"` // node, storage, ssd
@@ -299,6 +314,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.API = []weekAPIToken{}
 	out.Logins = []weekLogin{}
 	out.LoginBlocks.Top = []weekBlockedKey{}
+	out.Backups.Clusters = []weekVerifyCluster{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -518,6 +534,9 @@ func (s *Server) weekReportBackups(ctx context.Context, from, end time.Time, out
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return err
+	}
+	if err := s.weekVerifyClusters(ctx, end, out); err != nil {
 		return err
 	}
 	if s.backups == nil {
@@ -797,6 +816,28 @@ func (s *Server) weekReportLoginBlocks(ctx context.Context, from, end time.Time,
 		if len(out.LoginBlocks.Top) < 10 {
 			out.LoginBlocks.Top = append(out.LoginBlocks.Top, k)
 		}
+	}
+	return rows.Err()
+}
+
+// weekVerifyClusters (backlog 180): per cluster de laatste afgeronde
+// back-upcontrole tot het einde van de week, de oudste eerst.
+func (s *Server) weekVerifyClusters(ctx context.Context, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT * FROM (SELECT DISTINCT ON (r.cluster_id) r.cluster_id, c.name, r.result, r.finished_at
+		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
+		WHERE r.kind = 'backup.verify' AND r.finished_at IS NOT NULL AND r.finished_at < $1 AND r.result IN ('pass', 'warning', 'fail', 'error')
+		ORDER BY r.cluster_id, r.finished_at DESC) x ORDER BY finished_at, name`, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v weekVerifyCluster
+		if err := rows.Scan(&v.ClusterID, &v.Name, &v.Result, &v.At); err != nil {
+			return err
+		}
+		v.Old = end.Sub(v.At) > weekVerifyOld
+		out.Backups.Clusters = append(out.Backups.Clusters, v)
 	}
 	return rows.Err()
 }

@@ -4956,6 +4956,30 @@ func (e WeekLineTone) Valid() bool {
 	}
 }
 
+// Defines values for WeekReportBackupsClustersResult.
+const (
+	WeekReportBackupsClustersResultError   WeekReportBackupsClustersResult = "error"
+	WeekReportBackupsClustersResultFail    WeekReportBackupsClustersResult = "fail"
+	WeekReportBackupsClustersResultPass    WeekReportBackupsClustersResult = "pass"
+	WeekReportBackupsClustersResultWarning WeekReportBackupsClustersResult = "warning"
+)
+
+// Valid indicates whether the value is a known member of the WeekReportBackupsClustersResult enum.
+func (e WeekReportBackupsClustersResult) Valid() bool {
+	switch e {
+	case WeekReportBackupsClustersResultError:
+		return true
+	case WeekReportBackupsClustersResultFail:
+		return true
+	case WeekReportBackupsClustersResultPass:
+		return true
+	case WeekReportBackupsClustersResultWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WeekReportLoginBlocksTopKind.
 const (
 	WeekReportLoginBlocksTopKindIp   WeekReportLoginBlocksTopKind = "ip"
@@ -17266,6 +17290,16 @@ type WeekReport struct {
 		Snoozed  int        `json:"snoozed"`
 	} `json:"attention"`
 	Backups struct {
+		// Clusters Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst
+		Clusters []struct {
+			At        time.Time          `json:"at"`
+			ClusterId openapi_types.UUID `json:"cluster_id"`
+			Name      string             `json:"name"`
+
+			// Old Ouder dan vijf weken
+			Old    bool                            `json:"old"`
+			Result WeekReportBackupsClustersResult `json:"result"`
+		} `json:"clusters"`
 		Fresh         int        `json:"fresh"`
 		Made          int        `json:"made"`
 		MadeBytes     int64      `json:"made_bytes"`
@@ -17335,6 +17369,9 @@ type WeekReport struct {
 	// Weeks De maandagen van de laatste 12 weken
 	Weeks []openapi_types.Date `json:"weeks"`
 }
+
+// WeekReportBackupsClustersResult defines model for WeekReport.Backups.Clusters.Result.
+type WeekReportBackupsClustersResult string
 
 // WeekReportLoginBlocksTopKind defines model for WeekReport.LoginBlocks.Top.Kind.
 type WeekReportLoginBlocksTopKind string

@@ -10507,6 +10507,18 @@ export interface components {
         verify_failed: number;
         fresh: number;
         problems: components["schemas"]["WeekLine"][];
+        /** @description Per cluster de laatste back-upcontrole tot het einde van de week, de oudste eerst */
+        clusters: {
+          /** Format: uuid */
+          cluster_id: string;
+          name: string;
+          /** @enum {string} */
+          result: "pass" | "warning" | "fail" | "error";
+          /** Format: date-time */
+          at: string;
+          /** @description Ouder dan vijf weken */
+          old: boolean;
+        }[];
       };
       disks: components["schemas"]["WeekDisk"][];
       capacity: components["schemas"]["WeekCapacity"][];
