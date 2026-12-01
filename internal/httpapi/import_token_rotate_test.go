@@ -88,3 +88,41 @@ func TestImportTokenExpiryAndRotate(t *testing.T) {
 		t.Fatalf("lijst: %+v", list)
 	}
 }
+
+// Backlog 69: per importsleutel een rem; een andere sleutel merkt niets.
+func TestImportTokenRateLimit(t *testing.T) {
+	e, c := adminClient(t)
+	e.api.importLimiter = newIPLimiter(time.Hour, 2)
+	mint := func() string {
+		var m struct {
+			Secret string `json:"secret"`
+		}
+		if s := c.do("POST", "/api/v1/security/import-tokens", map[string]any{"name": "pentest", "days": 30}, &m); s != http.StatusCreated {
+			t.Fatalf("maken: %d", s)
+		}
+		return m.Secret
+	}
+	runs := func(secret string) *http.Response {
+		t.Helper()
+		req, _ := http.NewRequest("GET", c.base+importBase+"/runs", nil)
+		req.Header.Set("Authorization", "Bearer "+secret)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp
+	}
+	a, b := mint(), mint()
+	for i := range 2 {
+		if r := runs(a); r.StatusCode != http.StatusOK {
+			t.Fatalf("aanvraag %d: %d", i, r.StatusCode)
+		}
+	}
+	if r := runs(a); r.StatusCode != http.StatusTooManyRequests || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("derde: %d", r.StatusCode)
+	}
+	if r := runs(b); r.StatusCode != http.StatusOK {
+		t.Fatalf("andere sleutel: %d", r.StatusCode)
+	}
+}
