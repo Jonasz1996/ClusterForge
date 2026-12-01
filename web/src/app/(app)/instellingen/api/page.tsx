@@ -515,7 +515,15 @@ export default function ApiGuidePage() {
                 clusterforge_audit_unsealed
               </code>
               : de hashketen over het logboek (1 = klopt) en hoeveel regels al
-              vijf minuten op een zegel wachten.
+              vijf minuten op een zegel wachten. Daarnaast{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_chain_problems
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_chain_checked_timestamp_seconds
+              </code>{" "}
+              van de laatste controle.
             </li>
             <li>
               <code className="font-mono text-xs">
@@ -557,6 +565,21 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_notify_channel_ok{"{channel,kind}"}
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_notify_channel_failures{"{channel,kind}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_notify_channel_last_timestamp_seconds
+              </code>
+              : per meldingskanaal of de laatste aflevering lukte, hoeveel keer
+              na elkaar het mislukte en wanneer.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -580,6 +603,16 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_victoriametrics_up
               </code>{" "}
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_database_connections{"{state}"}
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">clusterforge_goroutines</code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_build_info{"{version}"}
+              </code>{" "}
               en{" "}
               <code className="font-mono text-xs">
                 clusterforge_process_start_time_seconds
@@ -598,11 +631,19 @@ export default function ApiGuidePage() {
             </li>
           </ul>
           <div>
-            <h3 className="mb-1 font-medium">
-              Voorbeeld: alarm als een cluster plat ligt
-            </h3>
+            <h3 className="mb-1 font-medium">Voorbeelden van alarmen</h3>
             <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">{`- alert: ClusterForgeClusterDown
   expr: clusterforge_cluster_down == 1
+  for: 5m
+- alert: ClusterForgeMeldingenFalen
+  expr: clusterforge_notify_channel_failures >= 3
+- alert: ClusterForgeRouteFouten
+  expr: sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1
+  for: 15m
+- alert: ClusterForgeLogboekketen
+  expr: clusterforge_audit_chain_ok == 0
+- alert: ClusterForgeWeg
+  expr: up{job="clusterforge"} == 0
   for: 5m`}</pre>
           </div>
         </div>
