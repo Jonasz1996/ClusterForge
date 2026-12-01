@@ -80,6 +80,11 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if len(n.VIPs) > 0 {
 			name += " (VIP-eigenaar)"
 		}
+		if p.Mode == ModeChange {
+			if err := s.snapshotBefore(ctx, j, n); err != nil {
+				return err
+			}
+		}
 		if err := j.Step(ctx, name, func(ctx context.Context, st *jobs.Step) error {
 			return step(ctx, j, st, p, n)
 		}); err != nil {
