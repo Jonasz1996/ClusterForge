@@ -66,6 +66,9 @@ type Rules struct {
 	// en met Resolved ook als het opgelost is; 0 is uit (backlog 7).
 	// Labclusters alleen met Lab.
 	ZabbixFrom int `json:"zabbix_from"`
+	// RemindRed (backlog 50): staat een rode regel van Wat moet ik doen
+	// zoveel uur onafgebroken open, dan één herinnering; 0 is uit.
+	RemindRed int `json:"remind_red"`
 	// QuietFrom en QuietTo zijn de stille uren (lokale tijd, 0-23); dan
 	// komt alleen wat kritiek is. Gelijk is uit.
 	QuietFrom int `json:"quiet_from"`
@@ -211,6 +214,9 @@ type Service struct {
 	dailyMu sync.Mutex
 	daily   func(ctx context.Context) (Daily, error)
 	weekly  func(ctx context.Context, now time.Time) (Weekly, error)
+	// remind geeft de rode regels die al after openstaan en nog geen
+	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
+	remind func(ctx context.Context, after time.Duration) ([]string, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -274,6 +280,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 	}
 	if rules.QuietFrom < 0 || rules.QuietFrom > 23 || rules.QuietTo < 0 || rules.QuietTo > 23 {
 		return Settings{}, &FieldError{"stille uren zijn 0 tot 23"}
+	}
+	if !slices.Contains(RemindRedHours, rules.RemindRed) {
+		return Settings{}, &FieldError{"herinnering: kies uit (0), 2, 4, 8 of 24 uur"}
 	}
 	if rules.ZabbixFrom != 0 && (rules.ZabbixFrom < 3 || rules.ZabbixFrom > 5) {
 		return Settings{}, &FieldError{"Zabbix: kies uit (0), gemiddeld (3), hoog (4) of ramp (5)"}
@@ -494,6 +503,11 @@ func (s *Service) Tick(ctx context.Context) error {
 	}
 	if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
 		s.log.Warn("weekrapport-melding maken mislukt", "err", err)
+	} else if ok {
+		msgs = append(msgs, m)
+	}
+	if m, ok, err := s.remindMessage(ctx, st); err != nil {
+		s.log.Warn("herinnering maken mislukt", "err", err)
 	} else if ok {
 		msgs = append(msgs, m)
 	}
@@ -1042,6 +1056,51 @@ func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool,
 		return Message{}, false, err
 	}
 	return dailyText(d, st.Rules.Link, s.Now()), true, nil
+}
+
+// RemindRedHours zijn de keuzes voor Rules.RemindRed; 0 is uit.
+var RemindRedHours = []int{0, 2, 4, 8, 24}
+
+// SetRemind zet de bron van de herinneringen (backlog 50).
+func (s *Service) SetRemind(f func(ctx context.Context, after time.Duration) ([]string, error)) {
+	s.dailyMu.Lock()
+	s.remind = f
+	s.dailyMu.Unlock()
+}
+
+// remindMessage geeft één melding met de rode regels die al RemindRed uur
+// openstaan. De bron zet ze meteen op herinnerd, zodat er per regel maar
+// één herinnering komt, ook met twee servers.
+func (s *Service) remindMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.remind
+	s.dailyMu.Unlock()
+	if st.Rules.RemindRed <= 0 || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	titles, err := src(ctx, time.Duration(st.Rules.RemindRed)*time.Hour)
+	if err != nil || len(titles) == 0 {
+		return Message{}, false, err
+	}
+	return remindText(titles, st.Rules.RemindRed, st.Rules.Link, s.Now()), true, nil
+}
+
+func remindText(titles []string, hours int, link string, at time.Time) Message {
+	m := Message{Level: "warning", Event: "remind", Tags: []string{"hourglass"}, At: at,
+		Title: fmt.Sprintf("Nog altijd rood na %d uur", hours)}
+	if len(titles) > 1 {
+		m.Title = fmt.Sprintf("%d regels nog altijd rood na %d uur", len(titles), hours)
+	}
+	lines := make([]string, 0, len(titles)+1)
+	for _, t := range titles {
+		lines = append(lines, "- "+t)
+	}
+	lines = append(lines, "Zie Wat moet ik doen; je kunt een regel daar ook wegzetten.")
+	m.Body = strings.Join(lines, "\n")
+	if link != "" {
+		m.Link = link + "/"
+	}
+	return m
 }
 
 // SetWeekly zet de bron van de weekmelding (backlog 26).
