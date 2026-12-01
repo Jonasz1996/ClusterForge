@@ -336,3 +336,20 @@ func TestLoudestTitle(t *testing.T) {
 		t.Errorf("alleen overzichten: %q", got)
 	}
 }
+
+// Backlog 246: het overzicht noemt wat gedempt is.
+func TestMutedSummary(t *testing.T) {
+	if got := mutedSummary(nil); got != "" {
+		t.Errorf("niets gedempt: %q", got)
+	}
+	var ms []NoiseSource
+	for _, l := range []string{"Taak mislukt", "Cluster Lab", "VIP wisselt", "a", "b", "c", "d"} {
+		ms = append(ms, NoiseSource{Label: l})
+	}
+	if got, want := mutedSummary(ms[:2]), "Gedempt (kritiek komt toch): Taak mislukt, Cluster Lab."; got != want {
+		t.Errorf("twee:\n%q\n%q", got, want)
+	}
+	if got := mutedSummary(ms); !strings.HasSuffix(got, "a, b, en nog 2.") {
+		t.Errorf("zeven: %q", got)
+	}
+}
