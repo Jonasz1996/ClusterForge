@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 224 | Data: tabel `notify_titles` (meldingen per dag en titel) | data | L | In Power BI zien welke VM het meeste lawaai maakt. |
 | 225 | Data: tabel `logins_daily` (logins per dag, gebruiker en uitkomst) | data | L | Mislukte logins over maanden volgen. |
 | 226 | Data: tabel `jobs` (één rij per taak met duur) | data | M | De traagste taken vinden, niet alleen het gemiddelde. |
 | 227 | Prometheus: afgekapte /data-antwoorden per tabel | metrics | L | Zien dat een rapport te veel rijen vraagt. |
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 221 | Meldingen: één titel dempen | #493 |
 | 222 | Ruis: periode 24 uur, 7 of 30 dagen | #494 |
 | 223 | Weekrapport noemt de luidste titel | #495 |
+| 224 | Data: tabel notify_titles | PR_NR |
