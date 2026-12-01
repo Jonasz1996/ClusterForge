@@ -128,6 +128,9 @@ type weekReportOut struct {
 	Rollouts weekRollouts `json:"rollouts"`
 	// AdminsNo2FA (backlog 309): actieve beheerders zonder 2FA, de stand nu.
 	AdminsNo2FA []string `json:"admins_no_2fa"`
+	// BreakGlass (backlog 331): elke login met een break-glass-account in
+	// de week, de nieuwste eerst.
+	BreakGlass []weekLine `json:"break_glass"`
 }
 
 type weekRollouts struct {
@@ -351,6 +354,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.FailoverTests = []weekVerifyCluster{}
 	out.Rollouts.Lines = []weekLine{}
 	out.AdminsNo2FA = []string{}
+	out.BreakGlass = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -401,6 +405,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAdmins2FA(ctx, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportBreakGlass(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -1006,6 +1013,27 @@ func (s *Server) weekReportAdmins2FA(ctx context.Context, out *weekReportOut) er
 			return err
 		}
 		out.AdminsNo2FA = append(out.AdminsNo2FA, name)
+	}
+	return rows.Err()
+}
+
+// weekReportBreakGlass (backlog 331): de logins met een break-glass-account
+// in de week. Elke login is opvallend: gepland (test, Authentik plat) of niet.
+func (s *Server) weekReportBreakGlass(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT ts, coalesce(payload->>'username', ''), coalesce(payload->>'ip', '')
+		FROM events WHERE action = 'auth.break_glass_login' AND ts >= $1 AND ts < $2 ORDER BY ts DESC LIMIT 20`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var at time.Time
+		var user, ip string
+		if err := rows.Scan(&at, &user, &ip); err != nil {
+			return err
+		}
+		out.BreakGlass = append(out.BreakGlass, weekLine{Tone: "red", Title: "Break-glass gebruikt: " + user, Detail: "vanaf " + ip,
+			Href: "/logboek?category=security", At: &at})
 	}
 	return rows.Err()
 }

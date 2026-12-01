@@ -119,6 +119,13 @@ type WeekReport = {
   failover_tests?: LastTest[];
   // Backlog 309: actieve beheerders zonder 2FA, de stand nu.
   admins_no_2fa?: string[];
+  break_glass?: {
+    tone: string;
+    title: string;
+    detail?: string;
+    href?: string;
+    at?: string;
+  }[];
   // Backlog 298: Toepassen en de snapshots vooraf.
   rollouts?: {
     total: number;
@@ -344,6 +351,32 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.break_glass ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Break-glass gebruikt">
+              <ul className="space-y-1 text-sm">
+                {(r.break_glass ?? []).map((l, i) => (
+                  <li key={i}>
+                    <span className="font-medium text-red-700 dark:text-red-300">
+                      {l.title}
+                    </span>{" "}
+                    {l.detail}
+                    {l.at && (
+                      <span className="text-slate-500">
+                        {" "}
+                        ({new Date(l.at).toLocaleString("nl-BE")})
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                Was een login niet gepland, schakel het account dan uit bij
+                Instellingen → Accounts en kijk in het logboek.
+              </p>
+            </Card>
           </div>
         )}
         {(r.admins_no_2fa ?? []).length > 0 && (
@@ -781,11 +814,7 @@ function AttentionWeekCard({ r }: { r: WeekReport }) {
 
 // RolloutsWeekCard: hoe vaak Toepassen liep, hoe het afliep en de
 // snapshots vooraf (backlog 298).
-function RolloutsWeekCard({
-  ro,
-}: {
-  ro: NonNullable<WeekReport["rollouts"]>;
-}) {
+function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
   return (
     <Card title="Toepassen">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -805,8 +834,8 @@ function RolloutsWeekCard({
       <Lines items={ro.lines} />
       <p className="mt-3 text-xs text-slate-500">
         {ro.succeeded} gelukt op {ro.clusters}{" "}
-        {ro.clusters === 1 ? "cluster" : "clusters"}. Snapshots bekijk en
-        zet je terug bij Updates → Snapshots.
+        {ro.clusters === 1 ? "cluster" : "clusters"}. Snapshots bekijk en zet je
+        terug bij Updates → Snapshots.
       </p>
     </Card>
   );

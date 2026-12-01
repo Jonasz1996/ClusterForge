@@ -308,3 +308,25 @@ func TestWeekReportAdmins2FA(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// Backlog 331: logins met het break-glass-account in de week.
+func TestWeekReportBreakGlass(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, action, payload) VALUES
+		(now() - interval '1 hour', 'system', 'user', 'x', 'auth.break_glass_login', '{"username": "nood", "ip": "192.168.90.5"}'),
+		(now() - interval '30 days', 'system', 'user', 'x', 'auth.break_glass_login', '{"username": "nood", "ip": "1.2.3.4"}')`); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{BreakGlass: []weekLine{}}
+	if err := e.api.weekReportBreakGlass(ctx, time.Now().Add(-7*24*time.Hour), time.Now(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.BreakGlass) != 1 || out.BreakGlass[0].Title != "Break-glass gebruikt: nood" || out.BreakGlass[0].Detail != "vanaf 192.168.90.5" {
+		t.Fatalf("%+v", out.BreakGlass)
+	}
+	w := weeklySummary(out)
+	if !w.Problems || !strings.Contains(strings.Join(w.Lines, "\n"), "Break-glass: 1 login met het noodaccount.") {
+		t.Fatalf("%+v", w)
+	}
+}

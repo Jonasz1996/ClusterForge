@@ -12074,6 +12074,10 @@ components:
           type: array
           items: { type: string }
           description: Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309)
+        break_glass:
+          type: array
+          items: { $ref: "#/components/schemas/WeekLine" }
+          description: Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20)
         zabbix:
           type: object
           required: [started, resolved, longest]

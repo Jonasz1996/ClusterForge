@@ -10898,6 +10898,8 @@ export interface components {
       };
       /** @description Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309) */
       admins_no_2fa?: string[];
+      /** @description Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20) */
+      break_glass?: components["schemas"]["WeekLine"][];
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {
