@@ -2,8 +2,12 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 // Backlog 131: open incidenten per ernst, zonder failovertests.
@@ -143,5 +147,47 @@ func TestPromDiskWear(t *testing.T) {
 	}
 	if strings.Contains(out, `wear_used_ratio{device="/dev/sdc"`) {
 		t.Errorf("zonder SMART-waarde:\n%s", out)
+	}
+}
+
+// Backlog 142: nieuwste back-up per VM.
+func TestPromBackups(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	conn := uuid.New()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO proxmox_connections (id, name, api_url, token_id, token_secret_enc, key_id) VALUES ($1, 'I9', 'https://i9:8006', 't', 'x', 'k')`, conn)
+	exec(`UPDATE proxmox_connections SET backup_checked_at = now() WHERE id = $1`, conn)
+	var cl uuid.UUID
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('media', 'Media', 'generic', 'prod', 'healthy') RETURNING id`).Scan(&cl); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(time.Now().Add(-2*time.Hour).Unix(), 0)
+	for i, h := range []string{"media1", "media2"} {
+		exec(`INSERT INTO nodes (hostname, role, proxmox_id, pve_vmid, cluster_id) VALUES ($1, 'node', $2, $3, $4)`, h, conn, 101+i, cl)
+		exec(`INSERT INTO proxmox_resources (connection_id, pve_id, type, pve_node, vmid, name, status, data, synced_at) VALUES ($1, $2, 'lxc', 'i9', $3, $4, 'running', '{}', now())`,
+			conn, "lxc/"+h, 101+i, "ct-"+h)
+	}
+	exec(`INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, ctime, synced_at) VALUES ($1, 'pbs:backup/ct/101', 'pbs', 'i9', 101, $2, now())`, conn, at)
+	m := &promWriter{}
+	e.api.promBackups(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		`clusterforge_backup_guests{freshness="ok"} 1`,
+		`clusterforge_backup_guests{freshness="missing"} 1`,
+		fmt.Sprintf(`clusterforge_backup_last_timestamp_seconds{cluster="Media",connection="I9",name="ct-media1",node="media1",vmid="101"} %g`, float64(at.Unix())),
+		`clusterforge_backup_max_age_seconds{cluster="Media",connection="I9",name="ct-media2",node="media2",vmid="102"} 108000`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `last_timestamp_seconds{cluster="Media",connection="I9",name="ct-media2"`) {
+		t.Errorf("zonder back-up:\n%s", out)
 	}
 }

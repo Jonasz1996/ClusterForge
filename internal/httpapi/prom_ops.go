@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
+	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 )
 
@@ -170,5 +171,50 @@ func (s *Server) promAgents(ctx context.Context, m *promWriter) {
 		}
 		m.line("clusterforge_agent_outdated", map[string]string{"node": a.Hostname, "cluster": a.ClusterSlug, "version": a.Version, "state": a.State,
 			"auto": strconv.FormatBool(a.Auto)}, 1)
+	}
+}
+
+// promBackups schrijft per bewaakte VM het tijdstip van de nieuwste
+// back-up en de maximale leeftijd, en het aantal VM's per stand (backlog
+// 142), zoals de pagina Back-ups ze toont. Een VM zonder back-up heeft
+// geen timestamp-regel maar telt als missing.
+func (s *Server) promBackups(ctx context.Context, m *promWriter) {
+	if s.backups == nil {
+		return
+	}
+	ov, err := s.backups.Overview(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: back-ups", "err", err)
+		return
+	}
+	c := map[string]int{string(backups.OK): 0, string(backups.Stale): 0, string(backups.Missing): 0, string(backups.Unknown): 0}
+	for _, it := range ov.Items {
+		c[string(it.Freshness)]++
+	}
+	m.help("clusterforge_backup_guests", "gauge", "Bewaakte VM's en containers per stand van hun back-up.")
+	m.counts("backup_guests", "freshness", c)
+	labels := func(it backups.Item) map[string]string {
+		name := it.Name
+		if it.Label != "" {
+			name = it.Label
+		}
+		l := map[string]string{"connection": it.ConnectionName, "vmid": strconv.Itoa(it.VMID), "name": name, "node": "", "cluster": ""}
+		if it.Node != nil {
+			l["node"] = it.Node.Name
+		}
+		if it.Cluster != nil {
+			l["cluster"] = it.Cluster.Name
+		}
+		return l
+	}
+	m.help("clusterforge_backup_last_timestamp_seconds", "gauge", "Tijdstip (unix) van de nieuwste back-up per bewaakte VM of container.")
+	for _, it := range ov.Items {
+		if it.Latest != nil {
+			m.line("clusterforge_backup_last_timestamp_seconds", labels(it), float64(it.Latest.Time.Unix()))
+		}
+	}
+	m.help("clusterforge_backup_max_age_seconds", "gauge", "Hoe oud de nieuwste back-up hoogstens mag zijn (beleid van het cluster, standaard 30 uur).")
+	for _, it := range ov.Items {
+		m.line("clusterforge_backup_max_age_seconds", labels(it), float64(it.MaxAgeHours*3600))
 	}
 }
