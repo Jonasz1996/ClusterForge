@@ -11867,6 +11867,8 @@ export interface components {
             link_by_username: boolean;
             /** @description Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token */
             trust_mfa: boolean;
+            /** @description Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint) */
+            logout_at_provider: boolean;
             /** @description CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) */
             can_store_secret: boolean;
             /** Format: date-time */
@@ -11887,10 +11889,16 @@ export interface components {
             auto_create: boolean;
             link_by_username: boolean;
             trust_mfa: boolean;
+            /** @description Leeg = ongewijzigd laten */
+            logout_at_provider?: boolean;
             /** @description Ter bevestiging (zonder tweestapsverificatie) */
             password?: string;
             /** @description Ter bevestiging (met tweestapsverificatie) */
             totp_code?: string;
+        };
+        LogoutResult: {
+            /** @description Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen */
+            end_session_url?: string;
         };
         OidcTestResult: {
             ok: boolean;
@@ -17908,11 +17916,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Uitgelogd */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LogoutResult"];
+                };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];

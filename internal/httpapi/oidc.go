@@ -78,12 +78,12 @@ func (s *Server) oidcProvider(ctx context.Context, issuer string) (oidc.Provider
 func (s *Server) loadOIDC(ctx context.Context) (store.OidcSetting, error) {
 	var o store.OidcSetting
 	err := s.pool.QueryRow(ctx, `SELECT id, enabled, issuer, client_id, client_secret, client_secret_key, redirect_url,
-		button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, updated_at, updated_by
+		button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, logout_at_provider, updated_at, updated_by
 		FROM oidc_settings WHERE id`).Scan(&o.ID, &o.Enabled, &o.Issuer, &o.ClientID, &o.ClientSecret, &o.ClientSecretKey,
 		&o.RedirectUrl, &o.ButtonLabel, &o.AdminGroup, &o.ViewerGroup, &o.AutoCreate, &o.LinkByUsername, &o.TrustMfa,
-		&o.UpdatedAt, &o.UpdatedBy)
+		&o.LogoutAtProvider, &o.UpdatedAt, &o.UpdatedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return store.OidcSetting{ButtonLabel: "Inloggen met Authentik", AutoCreate: true, LinkByUsername: true}, nil
+		return store.OidcSetting{ButtonLabel: "Inloggen met Authentik", AutoCreate: true, LinkByUsername: true, LogoutAtProvider: true}, nil
 	}
 	return o, err
 }
@@ -523,7 +523,7 @@ func (s *Server) oidcSettingsOut(r *http.Request, o store.OidcSetting) gen.OidcS
 		Enabled: o.Enabled, Issuer: o.Issuer, ClientId: o.ClientID, HasClientSecret: len(o.ClientSecret) > 0,
 		RedirectUrl: o.RedirectUrl, EffectiveRedirectUrl: s.oidcRedirectURL(r, o), ButtonLabel: o.ButtonLabel,
 		AdminGroup: o.AdminGroup, ViewerGroup: o.ViewerGroup, AutoCreate: o.AutoCreate, LinkByUsername: o.LinkByUsername,
-		TrustMfa: o.TrustMfa, CanStoreSecret: s.box != nil, UpdatedAt: nullable.NewNullNullable[time.Time](),
+		TrustMfa: o.TrustMfa, LogoutAtProvider: o.LogoutAtProvider, CanStoreSecret: s.box != nil, UpdatedAt: nullable.NewNullNullable[time.Time](),
 	}
 	if o.UpdatedAt != nil {
 		out.UpdatedAt = nullable.NewNullableWithValue(*o.UpdatedAt)
@@ -594,6 +594,10 @@ func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	secret, keyID := cur.ClientSecret, cur.ClientSecretKey
+	logoutAt := cur.LogoutAtProvider
+	if in.LogoutAtProvider != nil {
+		logoutAt = *in.LogoutAtProvider
+	}
 	if deref(in.ClearClientSecret) {
 		secret, keyID = nil, ""
 	}
@@ -605,13 +609,13 @@ func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
 		secret, keyID = s.box.Seal([]byte(v), []byte(oidcSecretAAD)), s.box.KeyID
 	}
 	_, err = s.pool.Exec(ctx, `INSERT INTO oidc_settings (id, enabled, issuer, client_id, client_secret, client_secret_key, redirect_url,
-			button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, updated_at, updated_by)
-		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now(), $13)
+			button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, logout_at_provider, updated_at, updated_by)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $14, now(), $13)
 		ON CONFLICT (id) DO UPDATE SET enabled = $1, issuer = $2, client_id = $3, client_secret = $4, client_secret_key = $5,
 			redirect_url = $6, button_label = $7, admin_group = $8, viewer_group = $9, auto_create = $10,
-			link_by_username = $11, trust_mfa = $12, updated_at = now(), updated_by = $13`,
+			link_by_username = $11, trust_mfa = $12, logout_at_provider = $14, updated_at = now(), updated_by = $13`,
 		in.Enabled, in.Issuer, in.ClientId, secret, keyID, in.RedirectUrl, in.ButtonLabel,
-		strings.TrimSpace(in.AdminGroup), strings.TrimSpace(in.ViewerGroup), in.AutoCreate, in.LinkByUsername, in.TrustMfa, p.User.ID)
+		strings.TrimSpace(in.AdminGroup), strings.TrimSpace(in.ViewerGroup), in.AutoCreate, in.LinkByUsername, in.TrustMfa, p.User.ID, logoutAt)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -624,7 +628,7 @@ func (s *Server) SetOidcSettings(w http.ResponseWriter, r *http.Request) {
 		Payload: map[string]any{
 			"enabled": in.Enabled, "issuer": in.Issuer, "client_id": in.ClientId, "admin_group": in.AdminGroup,
 			"viewer_group": in.ViewerGroup, "auto_create": in.AutoCreate, "link_by_username": in.LinkByUsername,
-			"trust_mfa": in.TrustMfa, "secret_changed": deref(in.ClientSecret) != "" || deref(in.ClearClientSecret),
+			"trust_mfa": in.TrustMfa, "logout_at_provider": logoutAt, "secret_changed": deref(in.ClientSecret) != "" || deref(in.ClearClientSecret),
 		},
 	})
 	o, err := s.loadOIDC(ctx)
@@ -655,4 +659,29 @@ func (s *Server) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
 		msg += " (let op: zonder https gaat het token onversleuteld over het netwerk)"
 	}
 	writeJSON(w, http.StatusOK, gen.OidcTestResult{Ok: true, Message: msg, Issuer: &p.Issuer, AuthorizationEndpoint: &p.AuthURL})
+}
+
+// endSessionURL is het adres om ook bij Authentik uit te loggen (backlog
+// 10), of "" als dat niet kan of niet gewenst is. Een fout bij de discovery
+// houdt het uitloggen in ClusterForge niet tegen.
+func (s *Server) endSessionURL(ctx context.Context) string {
+	o, err := s.loadOIDC(ctx)
+	if err != nil || !o.Enabled || !o.LogoutAtProvider || o.Issuer == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	prov, err := s.oidcProvider(ctx, o.Issuer)
+	if err != nil {
+		s.log.Warn("oidc: uitloggen bij Authentik niet mogelijk", "err", err)
+		return ""
+	}
+	u, err := url.Parse(prov.EndSessionURL)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return ""
+	}
+	q := u.Query()
+	q.Set("client_id", o.ClientID)
+	u.RawQuery = q.Encode()
+	return u.String()
 }

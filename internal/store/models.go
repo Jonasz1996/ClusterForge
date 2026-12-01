@@ -1739,21 +1739,22 @@ type OidcLoginState struct {
 }
 
 type OidcSetting struct {
-	ID              bool
-	Enabled         bool
-	Issuer          string
-	ClientID        string
-	ClientSecret    []byte
-	ClientSecretKey string
-	RedirectUrl     string
-	ButtonLabel     string
-	AdminGroup      string
-	ViewerGroup     string
-	AutoCreate      bool
-	LinkByUsername  bool
-	TrustMfa        bool
-	UpdatedAt       *time.Time
-	UpdatedBy       *uuid.UUID
+	ID               bool
+	Enabled          bool
+	Issuer           string
+	ClientID         string
+	ClientSecret     []byte
+	ClientSecretKey  string
+	RedirectUrl      string
+	ButtonLabel      string
+	AdminGroup       string
+	ViewerGroup      string
+	AutoCreate       bool
+	LinkByUsername   bool
+	TrustMfa         bool
+	UpdatedAt        *time.Time
+	UpdatedBy        *uuid.UUID
+	LogoutAtProvider bool
 }
 
 type OpnsenseAuto struct {

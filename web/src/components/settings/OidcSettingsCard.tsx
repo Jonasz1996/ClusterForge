@@ -42,6 +42,7 @@ function Form({ initial }: { initial: OidcSettings }) {
     auto_create: initial.auto_create,
     link_by_username: initial.link_by_username,
     trust_mfa: initial.trust_mfa,
+    logout_at_provider: initial.logout_at_provider,
   });
   const [secret, setSecret] = useState("");
   const [clearSecret, setClearSecret] = useState(false);
@@ -86,7 +87,7 @@ function Form({ initial }: { initial: OidcSettings }) {
     }
   }
 
-  const check = (id: string, k: "enabled" | "auto_create" | "link_by_username" | "trust_mfa", label: string, hint?: string) => (
+  const check = (id: string, k: "enabled" | "auto_create" | "link_by_username" | "trust_mfa" | "logout_at_provider", label: string, hint?: string) => (
     <label htmlFor={id} className="flex items-start gap-2 text-sm">
       <input id={id} type="checkbox" className="mt-0.5" checked={v[k]} onChange={(e) => set(k, e.target.checked)} />
       <span>
@@ -159,6 +160,12 @@ function Form({ initial }: { initial: OidcSettings }) {
         "trust_mfa",
         "Authentik dwingt MFA af",
         "Aan: elke Authentik-login telt als tweestapsverificatie (voor prodacties). Uit: alleen als Authentik 'mfa' meldt in het token.",
+      )}
+      {check(
+        "oidc-logout",
+        "logout_at_provider",
+        "Bij uitloggen ook uitloggen bij Authentik",
+        "Aan: na een login via Authentik stuurt Uitloggen je ook naar het uitlogscherm van Authentik, zodat de volgende niet zonder wachtwoord binnenkomt.",
       )}
       <details className="text-sm">
         <summary className="cursor-pointer text-slate-600 dark:text-slate-400">Meer</summary>
