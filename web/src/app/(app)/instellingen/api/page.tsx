@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/components/Toast";
-import { Card, PageHeader } from "@/components/ui";
+import { Button, Card, PageHeader } from "@/components/ui";
+import { copyText } from "@/lib/clipboard";
+import { downloadPromAlerts, promAlertsYAML } from "@/lib/promAlerts";
 
 // Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
 // gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
@@ -919,68 +921,33 @@ export default function ApiGuidePage() {
             </li>
           </ul>
           <div>
-            <h3 className="mb-1 font-medium">Voorbeelden van alarmen</h3>
-            <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">{`- alert: ClusterForgeClusterDown
-  expr: clusterforge_cluster_down == 1
-  for: 5m
-- alert: ClusterForgeMeldingenFalen
-  expr: clusterforge_notify_channel_failures >= 3
-- alert: ClusterForgeRouteFouten
-  expr: sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1
-  for: 15m
-- alert: ClusterForgeKritiekIncident
-  expr: clusterforge_incidents_open{severity="critical"} > 0
-- alert: ClusterForgeTakenMislukt
-  expr: clusterforge_jobs_finished_24h{status="failed"} > 0
-- alert: ClusterForgeSleutelVerloopt
-  expr: clusterforge_api_token_expiry_seconds < 7 * 86400
-- alert: ClusterForgeSchijfBijnaVol
-  expr: clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14
-- alert: ClusterForgeSchijfDefect
-  expr: clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9
-- alert: ClusterForgeBackupTeOud
-  expr: clusterforge_backup_guests{freshness=~"stale|missing"} > 0
-  for: 1h
-- alert: ClusterForgeMislukteLogins
-  expr: clusterforge_logins_24h{outcome="failed"} > 20
-- alert: ClusterForgeAgentVast
-  expr: clusterforge_agents{state=~"failed|manual"} > 0
-- alert: ClusterForgeKritiekeBevinding
-  expr: clusterforge_security_findings_open{severity="kritiek"} > 0
-- alert: ClusterForgeBeveiligingsupdates
-  expr: clusterforge_updates_pending{kind="security"} > 0
-  for: 3d
-- alert: ClusterForgeHAProxyBackendPlat
-  expr: clusterforge_haproxy_backend_down == 1
-- alert: ClusterForgeAgentStil
-  expr: time() - clusterforge_agent_last_seen_timestamp_seconds > 900
-- alert: ClusterForgeDatabasePlat
-  expr: clusterforge_database_health{health="down"} == 1
-- alert: ClusterForgeVIPWisselt
-  expr: clusterforge_vip_owner_changes_24h > 2
-- alert: ClusterForgeSyslog
-  expr: clusterforge_syslog_forward_ok == 0
-  for: 15m
-- alert: ClusterForgeLoginGolf
-  expr: clusterforge_login_blocked_24h > 5
-- alert: ClusterForgeBackupcontroleOud
-  expr: time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400
-- alert: ClusterForgeZabbixRamp
-  expr: clusterforge_zabbix_problems{severity="disaster"} > 0
-- alert: ClusterForgeZabbixNietGelezen
-  expr: time() - clusterforge_zabbix_updated_timestamp_seconds > 600
-- alert: ClusterForgeDrift
-  expr: clusterforge_drift_findings > 0
-  for: 1d
-- alert: ClusterForgeFailovertestMislukt
-  expr: clusterforge_failover_test_ok == 0
-- alert: ClusterForgeNietTeruggezet
-  expr: clusterforge_failover_test_unrestored > 0
-- alert: ClusterForgeLogboekketen
-  expr: clusterforge_audit_chain_ok == 0
-- alert: ClusterForgeWeg
-  expr: up{job="clusterforge"} == 0
-  for: 5m`}</pre>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-medium">Voorbeelden van alarmen</h3>
+              <div className="flex gap-2 print:hidden">
+                <Button
+                  variant="secondary"
+                  className="px-2 py-1 text-xs"
+                  onClick={() => void copyText(promAlertsYAML())}
+                >
+                  Kopiëren
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="px-2 py-1 text-xs"
+                  onClick={downloadPromAlerts}
+                >
+                  Downloaden als clusterforge-alerts.yml
+                </Button>
+              </div>
+            </div>
+            <p className="mb-2 text-xs text-slate-500">
+              Een regelbestand voor Prometheus: zet het naast prometheus.yml en
+              voeg het toe onder <code className="font-mono">rule_files</code>.
+              Pas de drempels gerust aan.
+            </p>
+            <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">
+              {promAlertsYAML()}
+            </pre>
           </div>
         </div>
       </Card>

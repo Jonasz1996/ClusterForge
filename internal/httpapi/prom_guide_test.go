@@ -20,31 +20,7 @@ func TestPromMetricsInGuide(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := string(guide)
-	files, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	helpRe := regexp.MustCompile(`m\.help\("(clusterforge_[a-z0-9_]+)"`)
-	countsRe := regexp.MustCompile(`m\.counts\("([a-z0-9_]+)"`)
-	names := map[string]bool{}
-	for _, f := range files {
-		if !strings.HasPrefix(f.Name(), "prom") || strings.HasSuffix(f.Name(), "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(f.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range helpRe.FindAllStringSubmatch(string(b), -1) {
-			names[m[1]] = true
-		}
-		for _, m := range countsRe.FindAllStringSubmatch(string(b), -1) {
-			names["clusterforge_"+m[1]] = true
-		}
-	}
-	if len(names) < 40 {
-		t.Fatalf("maar %d namen gevonden; klopt de zoekopdracht nog?", len(names))
-	}
+	names := promNamesInSource(t)
 	var missing []string
 	for n := range names {
 		if inGuide(g, n) {
@@ -85,4 +61,36 @@ func TestInGuide(t *testing.T) {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
+}
+
+// promNamesInSource geeft elke metriek die de prom-bestanden schrijven:
+// elke m.help("clusterforge_…") en elke m.counts("…").
+func promNamesInSource(t *testing.T) map[string]bool {
+	t.Helper()
+	files, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	helpRe := regexp.MustCompile(`\("(clusterforge_[a-z0-9_]+)", "(?:gauge|counter|histogram)"`)
+	countsRe := regexp.MustCompile(`m\.counts\("([a-z0-9_]+)"`)
+	names := map[string]bool{}
+	for _, f := range files {
+		if !strings.HasPrefix(f.Name(), "prom") || strings.HasSuffix(f.Name(), "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range helpRe.FindAllStringSubmatch(string(b), -1) {
+			names[m[1]] = true
+		}
+		for _, m := range countsRe.FindAllStringSubmatch(string(b), -1) {
+			names["clusterforge_"+m[1]] = true
+		}
+	}
+	if len(names) < 40 {
+		t.Fatalf("maar %d namen gevonden; klopt de zoekopdracht nog?", len(names))
+	}
+	return names
 }

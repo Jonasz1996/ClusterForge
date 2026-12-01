@@ -87,7 +87,6 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 194 | Instellingen → API: voorbeeldalarmen als bestand downloaden | UX | L | Kopiëren uit de pagina is foutgevoelig. |
 | 195 | Handleiding: Prometheus koppelen (scrape-config met token, scope metrics) | docs | L | Hoe je begint, staat nergens bij elkaar. |
 | 196 | API-gids: metrieken en alarmen van ronde 16 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -287,4 +286,5 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 | 190 | Prometheus CrowdSec | #460 |
 | 191 | Prometheus Kubernetes | #461 |
 | 192 | Prometheus OPNsense CARP | #462 |
-| 193 | Wat moet ik doen: back-upcontrole | PR_NR |
+| 193 | Wat moet ik doen: back-upcontrole | #463 |
+| 194 | Voorbeeldalarmen als bestand | PR_NR |
