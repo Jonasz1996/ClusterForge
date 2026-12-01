@@ -17632,6 +17632,9 @@ type WeekOverview struct {
 
 // WeekReport defines model for WeekReport.
 type WeekReport struct {
+	// Accounts Wijzigingen aan accounts in de week (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste eerst, met wie het deed (backlog 337, max. 30)
+	Accounts *[]WeekLine `json:"accounts,omitempty"`
+
 	// AdminsNo2fa Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309)
 	AdminsNo2fa *[]string      `json:"admins_no_2fa,omitempty"`
 	Api         []WeekAPIToken `json:"api"`

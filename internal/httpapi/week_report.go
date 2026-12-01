@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
@@ -131,6 +132,10 @@ type weekReportOut struct {
 	// BreakGlass (backlog 331): elke login met een break-glass-account in
 	// de week, de nieuwste eerst.
 	BreakGlass []weekLine `json:"break_glass"`
+	// Accounts (backlog 337): wat er in de week aan accounts veranderde
+	// (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste
+	// eerst, met wie het deed.
+	Accounts []weekLine `json:"accounts"`
 }
 
 type weekRollouts struct {
@@ -365,6 +370,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Rollouts.FailedByCluster = []weekRolloutCluster{}
 	out.AdminsNo2FA = []string{}
 	out.BreakGlass = []weekLine{}
+	out.Accounts = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -418,6 +424,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportBreakGlass(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportAccounts(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -1067,4 +1076,28 @@ func (s *Server) weekReportBreakGlass(ctx context.Context, from, end time.Time, 
 			Href: "/logboek?category=security", At: &at})
 	}
 	return rows.Err()
+}
+
+// accountActions zijn de wijzigingen aan accounts in het weekrapport.
+var accountActions = []string{"user.created", "user.role_changed", "user.reset", "user.disabled", "user.enabled", "user.break_glass_changed", "user.totp_reset"}
+
+// weekReportAccounts (backlog 337): de wijzigingen aan accounts in de week,
+// met de zin uit het logboek en wie het deed.
+func (s *Server) weekReportAccounts(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	if s.audit == nil {
+		return nil
+	}
+	items, _, err := s.audit.List(ctx, audit.Filter{From: &from, To: &end, Actions: accountActions, Limit: 30})
+	if err != nil {
+		return err
+	}
+	for _, e := range items {
+		at := e.Ts
+		detail := ""
+		if e.Actor.Name != "" {
+			detail = "door " + e.Actor.Name
+		}
+		out.Accounts = append(out.Accounts, weekLine{Tone: "grey", Title: e.Summary, Detail: detail, Href: "/logboek?category=security", At: &at})
+	}
+	return nil
 }

@@ -334,3 +334,25 @@ func TestWeekReportBreakGlass(t *testing.T) {
 		t.Fatalf("%+v", w)
 	}
 }
+
+// Backlog 337: wijzigingen aan accounts in de week.
+func TestWeekReportAccounts(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	if s := c.do("POST", "/api/v1/auth/accounts", map[string]any{"username": "nieuw", "role": "viewer", "password": "een-lang-wachtwoord"}, nil); s != 201 {
+		t.Fatalf("aanmaken: %d", s)
+	}
+	out := weekReportOut{Accounts: []weekLine{}}
+	now := time.Now()
+	if err := e.api.weekReportAccounts(ctx, now.Add(-24*time.Hour), now.Add(time.Minute), &out); err != nil {
+		t.Fatal(err)
+	}
+	// De nieuwste eerst; de beheerder van de test zelf staat er ook in.
+	if len(out.Accounts) != 2 || out.Accounts[0].Title != "Gebruiker nieuw aangemaakt als kijker" || out.Accounts[0].Detail != "door admin" {
+		t.Fatalf("%+v", out.Accounts)
+	}
+	w := weeklySummary(out)
+	if !strings.Contains(strings.Join(w.Lines, "\n"), "Accounts: 2 wijzigingen") {
+		t.Fatalf("%+v", w)
+	}
+}

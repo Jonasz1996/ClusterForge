@@ -10906,6 +10906,8 @@ export interface components {
       admins_no_2fa?: string[];
       /** @description Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20) */
       break_glass?: components["schemas"]["WeekLine"][];
+      /** @description Wijzigingen aan accounts in de week (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste eerst, met wie het deed (backlog 337, max. 30) */
+      accounts?: components["schemas"]["WeekLine"][];
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {

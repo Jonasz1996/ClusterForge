@@ -12089,6 +12089,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/WeekLine" }
           description: Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20)
+        accounts:
+          type: array
+          items: { $ref: "#/components/schemas/WeekLine" }
+          description: "Wijzigingen aan accounts in de week (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste eerst, met wie het deed (backlog 337, max. 30)"
         zabbix:
           type: object
           required: [started, resolved, longest]
