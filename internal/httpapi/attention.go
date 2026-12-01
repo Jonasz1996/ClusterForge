@@ -510,6 +510,10 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
 	}
 
+	// Backlog 36: sinds wanneer elke regel er staat.
+	if err := s.attentionSince(ctx, items); err != nil {
+		s.log.WarnContext(ctx, "sinds van Wat moet ik doen bijhouden", "err", err)
+	}
 	t.done(s.log)
 	return items, nil
 }
