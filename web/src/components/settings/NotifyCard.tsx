@@ -32,6 +32,8 @@ type Row = {
   // Backlog 76: overzicht en herinneringen apart, auto volgt het niveau.
   digests: Choice;
   reminders: Choice;
+  // Backlog 201: stille uren volgen of niet.
+  quiet: "follow" | "off";
 };
 type Choice = "auto" | "always" | "never";
 type Last = NonNullable<NotifySettings["channels"][number]["last"]>;
@@ -91,6 +93,7 @@ const rowsOf = (n: NotifySettings): Row[] =>
     min_level: c.min_level ?? "all",
     digests: c.digests ?? "auto",
     reminders: c.reminders ?? "auto",
+    quiet: c.quiet ?? "follow",
   }));
 
 export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
@@ -160,6 +163,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
         min_level: x.min_level,
         digests: x.digests,
         reminders: x.reminders,
+        quiet: x.quiet,
       })),
     });
   const check = (
@@ -307,6 +311,22 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                   <option value="never">Nooit</option>
                 </Select>
               </Field>
+              {quiet && (
+                <Field label="Stille uren" htmlFor={`nt-quiet-${i}`}>
+                  <Select
+                    id={`nt-quiet-${i}`}
+                    className="w-full sm:w-40"
+                    value={x.quiet}
+                    disabled={!isAdmin}
+                    onChange={(e) =>
+                      upd(i, { quiet: e.target.value as Row["quiet"] })
+                    }
+                  >
+                    <option value="follow">Volgen</option>
+                    <option value="off">Ook dan alles</option>
+                  </Select>
+                </Field>
+              )}
               {isAdmin && x.id && (
                 <Button
                   variant="secondary"
@@ -359,6 +379,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                     min_level: "all",
                     digests: "auto",
                     reminders: "auto",
+                    quiet: "follow",
                   },
                 ])
               }
@@ -510,7 +531,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           <span>
             <span className="font-medium">Stille uren</span>
             <span className="block text-xs text-slate-500">
-              Dan komt alleen wat kritiek is.
+              Dan komt alleen wat kritiek is, behalve op een kanaal met Dan komt
+              alleen wat kritiek is.quot;Ook dan alles Dan komt alleen wat
+              kritiek is.quot;.
             </span>
           </span>
         </label>

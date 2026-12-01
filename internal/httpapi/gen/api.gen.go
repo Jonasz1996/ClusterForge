@@ -1356,6 +1356,24 @@ func (e CrowdSecNotifyChannelMinLevel) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelQuiet.
+const (
+	CrowdSecNotifyChannelQuietFollow CrowdSecNotifyChannelQuiet = "follow"
+	CrowdSecNotifyChannelQuietOff    CrowdSecNotifyChannelQuiet = "off"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelQuiet enum.
+func (e CrowdSecNotifyChannelQuiet) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelQuietFollow:
+		return true
+	case CrowdSecNotifyChannelQuietOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelReminders.
 const (
 	CrowdSecNotifyChannelRemindersAlways CrowdSecNotifyChannelReminders = "always"
@@ -1440,6 +1458,24 @@ func (e CrowdSecNotifyChannelInputMinLevel) Valid() bool {
 	case CrowdSecNotifyChannelInputMinLevelCritical:
 		return true
 	case CrowdSecNotifyChannelInputMinLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputQuiet.
+const (
+	CrowdSecNotifyChannelInputQuietFollow CrowdSecNotifyChannelInputQuiet = "follow"
+	CrowdSecNotifyChannelInputQuietOff    CrowdSecNotifyChannelInputQuiet = "off"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputQuiet enum.
+func (e CrowdSecNotifyChannelInputQuiet) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputQuietFollow:
+		return true
+	case CrowdSecNotifyChannelInputQuietOff:
 		return true
 	default:
 		return false
@@ -8744,6 +8780,9 @@ type CrowdSecNotifyChannel struct {
 	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
 	Name     string                         `json:"name"`
 
+	// Quiet Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+	Quiet *CrowdSecNotifyChannelQuiet `json:"quiet,omitempty"`
+
 	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
 	Reminders *CrowdSecNotifyChannelReminders `json:"reminders,omitempty"`
 
@@ -8760,6 +8799,9 @@ type CrowdSecNotifyChannelKind string
 // CrowdSecNotifyChannelMinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
 type CrowdSecNotifyChannelMinLevel string
 
+// CrowdSecNotifyChannelQuiet Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+type CrowdSecNotifyChannelQuiet string
+
 // CrowdSecNotifyChannelReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
 type CrowdSecNotifyChannelReminders string
 
@@ -8773,6 +8815,9 @@ type CrowdSecNotifyChannelInput struct {
 	// MinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
 	MinLevel *CrowdSecNotifyChannelInputMinLevel `json:"min_level,omitempty"`
 	Name     *string                             `json:"name,omitempty"`
+
+	// Quiet Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+	Quiet *CrowdSecNotifyChannelInputQuiet `json:"quiet,omitempty"`
 
 	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
 	Reminders *CrowdSecNotifyChannelInputReminders `json:"reminders,omitempty"`
@@ -8792,6 +8837,9 @@ type CrowdSecNotifyChannelInputKind string
 
 // CrowdSecNotifyChannelInputMinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
 type CrowdSecNotifyChannelInputMinLevel string
+
+// CrowdSecNotifyChannelInputQuiet Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
+type CrowdSecNotifyChannelInputQuiet string
 
 // CrowdSecNotifyChannelInputReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
 type CrowdSecNotifyChannelInputReminders string

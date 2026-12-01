@@ -183,6 +183,9 @@ type Channel struct {
 	// MinLevel, "always" altijd, "never" nooit.
 	Digests   string `json:"digests,omitempty"`
 	Reminders string `json:"reminders,omitempty"`
+	// Quiet (backlog 201): "" volgt de stille uren, "off" krijgt ook
+	// tijdens de stille uren alles (bijvoorbeeld Discord, niet de gsm).
+	Quiet string `json:"quiet,omitempty"`
 }
 
 var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
@@ -220,6 +223,7 @@ type ChannelInput struct {
 	ID, Kind, Name, URL, Token string
 	MinLevel                   string
 	Digests, Reminders         string
+	Quiet                      string
 }
 
 // Settings zijn de meldingen.
@@ -452,9 +456,16 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 				return Settings{}, &FieldError{"kanaal " + c.Name + ": kies volgens het niveau, altijd of nooit"}
 			}
 		}
+		switch c.Quiet {
+		case "", "follow":
+			c.Quiet = ""
+		case "off":
+		default:
+			return Settings{}, &FieldError{"kanaal " + c.Name + ": stille uren volgen of niet"}
+		}
 		sec[c.ID] = v
 		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL), MinLevel: c.MinLevel,
-			Digests: c.Digests, Reminders: c.Reminders})
+			Digests: c.Digests, Reminders: c.Reminders, Quiet: c.Quiet})
 	}
 	var enc []byte
 	keyID := ""

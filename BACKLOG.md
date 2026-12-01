@@ -97,7 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 201 | Stille uren per kanaal | meldingen | M | Telefoon 's nachts stil, Discord altijd. |
 | 202 | Data-export: set `notify_log` (meldingen per dag per uitkomst) | data | L | Ruis ook in Power BI. |
 | 203 | OpenAPI: `/data` en `/data/{set}` beschrijven | api | M | Nu staan ze nog in de lijst met onbeschreven routes. |
 | 204 | Handleiding Power BI: voorbeeld van een maandrapport | docs | L | Van tabel naar rapport in een paar stappen. |
@@ -310,3 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 198 | Overzichten noemen de meldingsruis | #473 |
 | 199 | Dempen voor 24 uur of 7 dagen | #474 |
 | 200 | Wat moet ik doen: melding te vaak | #475 |
+| 201 | Stille uren per kanaal | PR_NR |
