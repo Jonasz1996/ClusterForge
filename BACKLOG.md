@@ -112,7 +112,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 243 | Docs: maandrapport met de nieuwe tabellen (jobs, logins, ruis per titel) | docs | L | Het voorbeeld bijwerken. |
 | 244 | API-gids: metrieken, tabellen en alarmen van ronde 20 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 240 | Grafana-dashboard: logins | #513 |
 | 241 | Prometheus: duur van /data per tabel | #514 |
 | 242 | Zabbix-dashboards: tabel als CSV | #515 |
+| 243 | Docs: maandrapport met jobs, logins en ruis per titel | #516 |
