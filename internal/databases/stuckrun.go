@@ -65,9 +65,13 @@ func (s *Service) SetSelfHealMode(ctx context.Context, actor events.Actor, clust
 		if s.Events == nil {
 			return nil
 		}
+		payload := map[string]any{"name": name, "mode": mode, "old": old}
+		if actor.Type == store.ActorTypeSystem {
+			payload["via"] = "cli"
+		}
 		return s.Events.Write(ctx, store.New(tx), events.Event{
 			Actor: actor, SubjectType: "cluster", SubjectID: clusterID.String(), ClusterID: &clusterID,
-			Action: "cluster.db_selfheal_changed", Payload: map[string]any{"name": name, "mode": mode, "old": old},
+			Action: "cluster.db_selfheal_changed", Payload: payload,
 		})
 	})
 }
@@ -287,4 +291,40 @@ func (s *Service) StuckNow() map[uuid.UUID]StuckNode {
 		}
 	}
 	return out
+}
+
+// SelfHealRow is een cluster met MariaDB en zijn stand (backlog 363).
+type SelfHealRow struct {
+	ID    uuid.UUID
+	Slug  string
+	Name  string
+	Mode  string
+	Nodes int
+}
+
+// SelfHealList geeft elk cluster met MariaDB en de stand van het
+// zelfherstel, voor de CLI.
+func (s *Service) SelfHealList(ctx context.Context) ([]SelfHealRow, error) {
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.slug, c.name, coalesce(h.mode, 'auto'), count(*)::int
+		FROM db_servers d JOIN nodes n ON n.id = d.node_id JOIN clusters c ON c.id = n.cluster_id
+		LEFT JOIN db_selfheal h ON h.cluster_id = c.id
+		WHERE d.engine = 'mariadb' GROUP BY c.id, c.slug, c.name, h.mode ORDER BY lower(c.name)`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (SelfHealRow, error) {
+		var x SelfHealRow
+		err := r.Scan(&x.ID, &x.Slug, &x.Name, &x.Mode, &x.Nodes)
+		return x, err
+	})
+}
+
+// ClusterBySlug zoekt een cluster op slug of naam (hoofdletters maken niet uit).
+func (s *Service) ClusterBySlug(ctx context.Context, key string) (uuid.UUID, error) {
+	var id uuid.UUID
+	err := s.pool.QueryRow(ctx, `SELECT id FROM clusters WHERE slug = $1 OR lower(name) = lower($1) ORDER BY slug = $1 DESC LIMIT 1`, key).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return id, fmt.Errorf("cluster %q niet gevonden", key)
+	}
+	return id, err
 }

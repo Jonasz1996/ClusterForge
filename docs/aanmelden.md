@@ -82,6 +82,7 @@ Zonder webinterface, op de server in `/opt/clusterforge/deploy`:
 docker compose exec server clusterforge-server user create nood -rol admin  # tijdelijk wachtwoord; eerste login: eigen wachtwoord + 2FA
 docker compose exec server clusterforge-server user list                    # rol, 2FA, break-glass, Authentik, laatste login
 docker compose exec server clusterforge-server user break-glass nood aan    # of uit
+docker compose exec server clusterforge-server db selfheal zabbix notify   # MariaDB-zelfherstel: auto, notify of off
 docker compose exec -it server clusterforge-server user reset -gebruiker nood   # tijdelijk wachtwoord, 2FA opnieuw
 ```
 

@@ -230,6 +230,9 @@ func galeraRunbooks(d *doc, c *Cluster, cp DBComponent, db string) {
 		"mariadb -e \"SET SESSION wsrep_on=OFF; KILL <id>\"   # zonder wsrep_on=OFF geeft KILL ERROR 1047")
 	d.p("Breek nooit een thread van " + code("system user") + " af: dat is de applier van Galera. ClusterForge zet ook de automatische " + code("mariadb-upgrade") +
 		" bij het starten uit (drop-in " + code("/etc/systemd/system/mariadb.service.d/cf-geen-auto-upgrade.conf") + ") en draait hem zelf als de node Synced is, één node tegelijk, met een timeout van 10 minuten.")
+	d.p("Zonder webinterface zet je de stand op de ClusterForge-server:")
+	d.code("sh", "docker compose exec server clusterforge-server db selfheal                  # alle clusters met MariaDB en hun stand\n"+
+		"docker compose exec server clusterforge-server db selfheal "+c.Slug+" notify   # of auto, off")
 
 	dumpRunbook(d, cp, db)
 
