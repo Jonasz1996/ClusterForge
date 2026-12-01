@@ -106,10 +106,22 @@ const dataSetGuide: [string, string][] = [
   ],
   ["jobs_daily", "taken per dag, soort en uitkomst, met de gemiddelde duur."],
   ["events_daily", "regels in het logboek per dag en soort."],
-  ["notify_daily", "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden)."],
-  ["attention", "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer."],
-  ["capacity", "per schijf, datastore en host de bezetting, de groei per week en de dagen tot vol."],
-  ["capacity_daily", "per dag de bezetting van elke schijf, datastore en host."],
+  [
+    "notify_daily",
+    "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden).",
+  ],
+  [
+    "attention",
+    "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer.",
+  ],
+  [
+    "capacity",
+    "per schijf, datastore en host de bezetting, de groei per week en de dagen tot vol.",
+  ],
+  [
+    "capacity_daily",
+    "per dag de bezetting van elke schijf, datastore en host.",
+  ],
   ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
   [
     "tests",
@@ -530,7 +542,13 @@ export default function ApiGuidePage() {
             <code className="font-mono text-xs">from</code> en{" "}
             <code className="font-mono text-xs">to</code> (2026-11-01 of een RFC
             3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden
-            staan in UTC.
+            staan in UTC. Grafana leest dezelfde tabellen met de Infinity-plugin
+            (docs/grafana.md in de repo); of een rapport nog ververst, zie je in
+            /metrics aan{" "}
+            <code className="font-mono text-xs">
+              clusterforge_data_last_read_timestamp_seconds
+            </code>
+            .
           </p>
           <Endpoints
             rows={[
@@ -969,31 +987,38 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_notify_outcomes_24h{"{outcome}"}
               </code>
-              : meldingen van de laatste 24 uur per uitkomst: sent (los weg), bundled (in een bundelbericht), repeat (dezelfde binnen het uur), muted (gedempt), limited (boven 30 per uur) of quiet (stille uren). Alleen met een meldingskanaal.
+              : meldingen van de laatste 24 uur per uitkomst: sent (los weg),
+              bundled (in een bundelbericht), repeat (dezelfde binnen het uur),
+              muted (gedempt), limited (boven 30 per uur) of quiet (stille
+              uren). Alleen met een meldingskanaal.
             </li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_muted{"{event}"}
               </code>
-              : 1 per soort melding die nu gedempt is (Instellingen → Meldingen → Ruis). Kritieke meldingen komen toch.
+              : 1 per soort melding die nu gedempt is (Instellingen → Meldingen
+              → Ruis). Kritieke meldingen komen toch.
             </li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_notify_muted_until_timestamp_seconds{"{event}"}
               </code>
-              : tot wanneer een soort tijdelijk gedempt is (Unix-tijd); ontbreekt als ze voor altijd gedempt is.
+              : tot wanneer een soort tijdelijk gedempt is (Unix-tijd);
+              ontbreekt als ze voor altijd gedempt is.
             </li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_reads_total{"{table}"}
               </code>
-              : Hoe vaak /api/v1/data deze tabel las sinds de start van de server. Ververst Power BI of Grafana nog?
+              : Hoe vaak /api/v1/data deze tabel las sinds de start van de
+              server. Ververst Power BI of Grafana nog?
             </li>
             <li>
               <code className="font-mono text-xs">
                 clusterforge_data_last_read_timestamp_seconds{"{table}"}
               </code>
-              : Wanneer de tabel het laatst gelezen werd (Unix-tijd); alarm ClusterForgeDataNietGelezen na twee dagen stilte.
+              : Wanneer de tabel het laatst gelezen werd (Unix-tijd); alarm
+              ClusterForgeDataNietGelezen na twee dagen stilte.
             </li>
             <li>
               <code className="font-mono text-xs">
