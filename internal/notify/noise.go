@@ -520,7 +520,30 @@ func (s *Service) withNoise(ctx context.Context, m Message, days int) Message {
 			}
 		}
 	}
+	// Backlog 246: wat gedempt is, staat er altijd bij, ook zonder ruis.
+	if l := mutedSummary(n.Muted); l != "" {
+		if m.Body != "" {
+			m.Body += "\n"
+		}
+		m.Body += l
+	}
 	return m
+}
+
+// mutedSummary noemt in één zin wat nu gedempt is, hoogstens vijf namen.
+func mutedSummary(muted []NoiseSource) string {
+	if len(muted) == 0 {
+		return ""
+	}
+	var names []string
+	for i, src := range muted {
+		if i == 5 {
+			names = append(names, fmt.Sprintf("en nog %d", len(muted)-5))
+			break
+		}
+		names = append(names, src.Label)
+	}
+	return "Gedempt (kritiek komt toch): " + strings.Join(names, ", ") + "."
 }
 
 // loudestMin: zo vaak moet een titel komen om in het weekrapport te staan.
