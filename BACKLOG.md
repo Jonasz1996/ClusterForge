@@ -377,4 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 251 | Grafana-dashboard: afleveringen per kanaal | #525 |
 | 252 | Grafana-dashboard: back-ups per dag | #526 |
 | 253 | Ruis: laatste tijdstip per titel | #527 |
-| 254 | Zabbix-dashboards: probleempaneel als CSV | PR_NR |
+| 254 | Zabbix-dashboards: probleempaneel als CSV | #528 |
