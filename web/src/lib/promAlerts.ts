@@ -103,7 +103,16 @@ export const promAlerts: PromAlert[] = [
     alert: "ClusterForgeToepassenMislukt",
     expr: 'clusterforge_rollouts_7d{status="failed"} > 2',
     severity: "warning",
-    summary: "Toepassen mislukte deze week meer dan twee keer op {{ $labels.cluster }}.",
+    summary:
+      "Toepassen mislukte deze week meer dan twee keer op {{ $labels.cluster }}.",
+  },
+  // Backlog 355: Toepassen dat ineens veel langer duurt.
+  {
+    alert: "ClusterForgeToepassenTraag",
+    expr: "clusterforge_rollout_last_duration_seconds > 1800",
+    severity: "warning",
+    summary:
+      "De laatste Toepassen op {{ $labels.cluster }} duurde langer dan een halfuur.",
   },
   {
     alert: "ClusterForgeMislukteLogins",
@@ -123,21 +132,24 @@ export const promAlerts: PromAlert[] = [
     expr: 'clusterforge_oidc{kind="enabled"} == 1 and on() clusterforge_oidc{kind="reachable"} == 0',
     for: "5m",
     severity: "warning",
-    summary: "Inloggen via Authentik staat aan, maar Authentik antwoordt niet; lokaal aanmelden werkt.",
+    summary:
+      "Inloggen via Authentik staat aan, maar Authentik antwoordt niet; lokaal aanmelden werkt.",
   },
   {
     alert: "ClusterForgeGeenBreakGlass",
     expr: 'clusterforge_accounts{kind="break_glass"} == 0 and on() clusterforge_oidc{kind="enabled"} == 1',
     for: "1h",
     severity: "warning",
-    summary: "Inloggen via Authentik staat aan, maar er is geen break-glass-account.",
+    summary:
+      "Inloggen via Authentik staat aan, maar er is geen break-glass-account.",
   },
   {
     alert: "ClusterForgeBreakGlassNietGetest",
     expr: 'clusterforge_accounts{kind="break_glass_untested"} > 0',
     for: "1h",
     severity: "warning",
-    summary: "Een break-glass-account is al 90 dagen niet gebruikt; test de noodweg.",
+    summary:
+      "Een break-glass-account is al 90 dagen niet gebruikt; test de noodweg.",
   },
   {
     alert: "ClusterForgeLoginGolf",

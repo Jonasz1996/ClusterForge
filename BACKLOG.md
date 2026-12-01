@@ -160,6 +160,14 @@ break-glass, een test houdt kijkers alleen-lezen, en een zeldzame deadlock
 bij uitrollen is weg. 344 tot 355 zijn de nieuwe lijst: de overstap naar
 Authentik begeleiden, accounts verder beheren en Toepassen meten in tijd.
 
+Ronde 29 (1/12 namiddag): punten 344 tot 355 zijn klaar (#621 tot #632 en
+deze). De overstap naar Authentik heeft een stappenplan, accounts hebben een
+notitie, sessies van een ander account kunnen eruit, de CLI maakt accounts
+aan, Toepassen wordt gemeten in tijd (venster, metriek, alarm, weekrapport)
+en account_events staat in de data. Tussendoor kwam op vraag van Jonas het
+zelfherstel van vastgelopen MariaDB (#631). 356 tot 367 zijn de nieuwe
+lijst: dat zelfherstel zichtbaar en meetbaar maken.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -169,7 +177,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 355 | API-gids: metrieken, tabellen en alarmen van ronde 28, en lijst ronde 29 | docs | L | Elke ronde afsluiten. |
+| 356 | Prometheus: clusterforge_db_stuck per node, met alarm | metrics | H | Een vastgelopen MariaDB ook in Prometheus en Alertmanager zien. |
+| 357 | Wat moet ik doen: MariaDB-node met een agent te oud voor zelfherstel | gui | H | Zonder agentprotocol 59 grijpt ClusterForge stil niet in. |
+| 358 | Herstel-paneel: de laatste ingrepen (kill, herstart, alarm) tonen | gui | M | Zien wat ClusterForge deed zonder het logboek te doorzoeken. |
+| 359 | Wat moet ik doen: mariadb-upgrade mislukt | gui | M | Een mislukte upgrade blijft anders alleen in het logboek. |
+| 360 | Data: tabel db_stuck (elke episode met duur en wat hielp) | data | M | Over maanden zien welke node en welke query vastloopt. |
+| 361 | Weekrapport: vastgelopen MariaDB per cluster | rapport | M | Elke week weten hoe vaak er ingegrepen werd. |
+| 362 | Grafana: paneel vastgelopen MariaDB | grafana | L | Naast de bestaande Galera-panelen. |
+| 363 | CLI: db selfheal (stand per cluster tonen en zetten) | cli | L | De noodweg zonder GUI. |
+| 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
+| 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
+| 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |
+| 367 | API-gids: metrieken, tabellen en alarmen van ronde 29, en lijst ronde 30 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -528,3 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 352 | Metric duur laatste Toepassen | #629 |
 | 353 | Weekrapport: duur Toepassen | #630 |
 | 354 | Data account_events | #632 |
+| 355 | API-gids ronde 28 en lijst ronde 29 | #633 |
