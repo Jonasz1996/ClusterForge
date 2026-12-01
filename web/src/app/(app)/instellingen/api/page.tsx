@@ -578,7 +578,9 @@ export default function ApiGuidePage() {
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-300">
             Met een sessie, zoals de webinterface ze gebruikt. Dempen kan alleen
-            een beheerder; kritieke meldingen komen altijd door.
+            een beheerder; kritieke meldingen komen altijd door. Hoe bundelen,
+            dempen en stille uren samenwerken, staat in docs/meldingen.md in de
+            repo.
           </p>
           <Endpoints
             rows={[
