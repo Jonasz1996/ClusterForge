@@ -38,8 +38,18 @@ func TestPromNotify(t *testing.T) {
 		(now(), 'job.failed', 'warning', 'a', 'k1', 'repeat', 0), (now() - interval '2 days', 'job.failed', 'warning', 'a', 'k1', 'sent', 1)`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 216: gedempt, voor altijd en voor een tijd.
+	if err := e.api.notify.SetMuted(ctx, events.System(), "job.failed", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.api.notify.SetMuted(ctx, events.System(), "vip.flapping", true, 24); err != nil {
+		t.Fatal(err)
+	}
 	out := render()
 	for _, want := range []string{
+		`clusterforge_notify_muted{event="job.failed"} 1`,
+		`clusterforge_notify_muted{event="vip.flapping"} 1`,
+		`clusterforge_notify_muted_until_timestamp_seconds{event="vip.flapping"} `,
 		`clusterforge_notify_outcomes_24h{outcome="sent"} 1`,
 		`clusterforge_notify_outcomes_24h{outcome="repeat"} 2`,
 		`clusterforge_notify_outcomes_24h{outcome="muted"} 0`,
@@ -53,6 +63,9 @@ func TestPromNotify(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)
 		}
+	}
+	if strings.Contains(out, `until_timestamp_seconds{event="job.failed"}`) {
+		t.Errorf("voor altijd met een einde:\n%s", out)
 	}
 	if strings.Contains(out, `channel="stil"`) {
 		t.Errorf("kanaal zonder aflevering:\n%s", out)

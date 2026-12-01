@@ -65,6 +65,19 @@ func (s *Server) promNotifyNoise(ctx context.Context, m *promWriter) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	// Backlog 216: wat gedempt is, en tot wanneer.
+	if len(n.Muted) > 0 {
+		m.help("clusterforge_notify_muted", "gauge", "1 per soort melding die nu gedempt is (kritiek komt toch).")
+		for _, src := range n.Muted {
+			m.line("clusterforge_notify_muted", map[string]string{"event": src.Event}, 1)
+		}
+		m.help("clusterforge_notify_muted_until_timestamp_seconds", "gauge", "Tot wanneer een soort tijdelijk gedempt is (Unix-tijd); ontbreekt bij voor altijd.")
+		for _, src := range n.Muted {
+			if src.Until != nil {
+				m.line("clusterforge_notify_muted_until_timestamp_seconds", map[string]string{"event": src.Event}, float64(src.Until.Unix()))
+			}
+		}
+	}
 	m.help("clusterforge_notify_outcomes_24h", "gauge", "Meldingen van de laatste 24 uur per uitkomst: sent (los), bundled, repeat (zelfde binnen het uur), muted, limited (boven 30 per uur), quiet (stille uren).")
 	for _, k := range keys {
 		m.line("clusterforge_notify_outcomes_24h", map[string]string{"outcome": k}, float64(n.Outcomes[k]))

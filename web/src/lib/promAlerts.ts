@@ -207,6 +207,14 @@ export const promAlerts: PromAlert[] = [
       "Er gingen meldingen niet weg omdat er meer dan 30 per uur waren; kijk bij Instellingen → Meldingen wat zo luid is.",
   },
   {
+    alert: "ClusterForgeMeldingLangGedempt",
+    expr: "clusterforge_notify_muted == 1 unless on (event) clusterforge_notify_muted_until_timestamp_seconds",
+    for: "7d",
+    severity: "warning",
+    summary:
+      "De melding {{ $labels.event }} is al een week voor altijd gedempt; is dat nog nodig?",
+  },
+  {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",
