@@ -28,7 +28,6 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 55 | API-handleiding: metrics, scopes en rate limit | docs | M | #273 en #274 staan nog niet in de handleiding |
 | 56 | Dagoverzicht: wat binnen een week vol zit en certificaten die verlopen | feature | M | Het dagoverzicht is het eerste wat Jonas leest |
 | 57 | Test: elke migratie heeft een Down en de nummers lopen op zonder dubbels | tests | M | Twee threads die tegelijk een migratie maken, botsen anders pas bij de uitrol |
 | 58 | Tokenlijst: geweigerde aanvragen (429) per token, laatste 24 uur | UX | L | Zien welk dashboard te vaak vraagt |
@@ -97,3 +96,4 @@ meer, en de nieuwe API-functies staan nog niet in de handleiding.
 | 52 | Authentik-groepen: weigering beëindigt open sessies | #280 |
 | 53 | Let's Encrypt dat niet vernieuwt in Wat moet ik doen | #282 |
 | 54 | Metrics per cluster, VIP en certificaat | #283 |
+| 55 | API-handleiding met metrics en rate limit | #284 |
