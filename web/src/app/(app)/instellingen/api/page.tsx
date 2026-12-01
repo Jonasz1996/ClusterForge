@@ -146,6 +146,10 @@ const dataSetGuide: [string, string][] = [
     "Wat moet ik doen per dag en kleur: het hoogste en het laatste aantal regels.",
   ],
   [
+    "rollouts",
+    "Elke Toepassen: cluster, versie, revisie, wie, uitkomst, nodes, snapshots en duur.",
+  ],
+  [
     "update_snapshots",
     "Elke snapshot die ClusterForge nam vóór een update of Toepassen: node, gast, taak, genomen, teruggezet en verwijderd.",
   ],

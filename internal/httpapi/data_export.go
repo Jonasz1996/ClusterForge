@@ -141,6 +141,19 @@ var dataSets = []dataSet{
 			WHERE j.created_at >= $1 AND j.created_at < $2 ORDER BY j.created_at`,
 	},
 	{
+		// Backlog 285: elke Toepassen (cluster.apply) die in de periode begon.
+		Name: "rollouts", Description: "Elke Toepassen (cluster.apply) die in de periode begon: cluster, template, versie, revisie, soort, wie, uitkomst, aantal nodes, snapshots, duur en de fout ingekort tot 300 tekens.", Timed: true,
+		Columns: []string{"job_id", "created_at", "cluster", "environment", "template", "version", "revision", "mode", "all_steps", "requested_by", "status", "nodes", "snapshots", "started_at", "finished_at", "duration_seconds", "error"},
+		sql: `SELECT j.id::text, j.created_at, coalesce(c.name, j.params->>'cluster', ''), coalesce(c.environment::text, j.params->>'environment', ''),
+				coalesce(j.params->>'template', ''), coalesce(j.params->>'version', ''), coalesce((j.params->>'revision')::int, 0),
+				coalesce(j.params->>'mode', ''), coalesce((j.params->>'all')::boolean, false), coalesce(u.username, ''), j.status::text,
+				coalesce(jsonb_array_length(CASE WHEN jsonb_typeof(j.params->'nodes') = 'array' THEN j.params->'nodes' END), 0),
+				(SELECT count(*) FROM update_snapshots s WHERE s.job_id = j.id),
+				j.started_at, j.finished_at, round(extract(epoch FROM j.finished_at - j.started_at))::bigint, left(j.error, 300)
+			FROM jobs j LEFT JOIN clusters c ON c.id = j.cluster_id LEFT JOIN users u ON u.id = j.requested_by
+			WHERE j.kind = 'cluster.apply' AND j.created_at >= $1 AND j.created_at < $2 ORDER BY j.created_at`,
+	},
+	{
 		Name: "events_daily", Description: "Regels in het logboek per dag en soort: wat er gebeurde, hoe vaak.", Timed: true,
 		Columns: []string{"day", "action", "count"},
 		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, action, count(*)::bigint
