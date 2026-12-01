@@ -126,8 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 282 | Grafana-dashboard: paneel Wat moet ik doen per dag (attention_daily) | docs | L | Is het rustiger? |
-| 283 | Grafana-dashboard: paneel VIP-wissels (vips) | docs | L | Flappende VIP's. |
 | 284 | Docs: recepten bijwerken en terugdraaien (versie, back-up, snapshot, terugzetten) | docs | M | Eén pagina voor Jonas' nieuwe werkwijze. |
 | 285 | Data: tabel `rollouts` (Toepassen per cluster: wanneer, wie, revisie, uitkomst, duur) | data | M | Hoe vaak en hoe lang bijwerken duurt. |
 | 286 | API-gids: metrieken, tabellen en alarmen van ronde 23, en lijst ronde 24 | docs | L | Elke ronde afsluiten. |
@@ -419,3 +417,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 279 | Update-snapshots: per cluster + taak opruimen | #558 |
 | 280 | Data: tabel update_snapshots | #559 |
 | 281 | Prometheus: mislukte snapshots vóór Toepassen | #560 |
+| 282 | Grafana: Wat moet ik doen per dag | PR_NR |
+| 283 | Grafana: VIP-wissels | PR_NR |
