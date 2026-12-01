@@ -146,3 +146,18 @@ func TestMarkCritical(t *testing.T) {
 		t.Error("alleen kritiek krijgt een teken")
 	}
 }
+
+// Backlog 198: het overzicht noemt de ruis, en alleen als er ruis was.
+func TestNoiseSummary(t *testing.T) {
+	if got := noiseSummary(map[string]int{OutcomeSent: 4}, 1); got != "" {
+		t.Errorf("zonder ruis: %q", got)
+	}
+	got := noiseSummary(map[string]int{OutcomeSent: 1, OutcomeBundled: 5, OutcomeRepeat: 3, OutcomeQuiet: 2}, 1)
+	want := "Voorbije 24 uur, meldingen: 1 melding los, 5 gebundeld, 5 tegengehouden (3 herhaling, 2 stille uren). Zie Instellingen → Meldingen."
+	if got != want {
+		t.Errorf("dag:\n%q\n%q", got, want)
+	}
+	if got := noiseSummary(map[string]int{OutcomeMuted: 2}, 7); !strings.HasPrefix(got, "Voorbije 7 dagen, meldingen: 0 meldingen los, 2 tegengehouden (2 gedempt)") {
+		t.Errorf("week: %q", got)
+	}
+}
