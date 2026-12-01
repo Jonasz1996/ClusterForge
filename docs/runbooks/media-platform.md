@@ -112,3 +112,22 @@ op de VIP-node: daar staat waarom de app stopt of blijft hangen.
 - `vast`: kijk welk volume niet antwoordt (`weed shell`, `volume.list`, of
   `systemctl status cf-seaweedfs` op elke node). Is het volume terug:
   `platform-ctl.sh geo` (of `systemctl restart cf-platform`).
+
+## De NAS-share (NAS-sync en bibliotheken op de NAS)
+
+Optioneel en standaard uit (Specificatie → **NAS-share (map in de CT)**, leeg = uit). Alleen met
+een platformversie met `compose.nas.yaml`. Uitleg van de sync zelf: `docs/runbooks/nas-sync.md`
+in de repo van het platform.
+
+1. Op TrueNAS: een dataset met een NFS-export naar de drie Proxmox-hosts, **Mapall User/Group**
+   op uid/gid 10001.
+2. Op elke Proxmox-host: de export mounten (bijv. `/mnt/nas-platform` in `/etc/fstab`, met
+   `soft,timeo=150,retrans=3,_netdev`) en als mountpoint aan de CT geven, op hetzelfde pad in
+   elke CT: `pct set <ct> -mp1 /mnt/nas-platform,mp=/mnt/nas/platform`. Een unprivileged CT
+   kan zelf geen NFS mounten.
+3. In ClusterForge: Wijzigen… → **NAS-share** `/mnt/nas/platform` → Toepassen. De app op de
+   VIP-node krijgt de share als `/nas` (`PLATFORM_NAS_DIR=/nas`); de mediaworker en de analyse
+   hebben hem niet nodig.
+4. `platform-ctl.sh status` toont **NAS-share**: `gemount`. Ontbreekt de map bij de start, dan
+   start de app zonder `/nas` (journal: "start zonder /nas"); mount de share en draai
+   `systemctl restart cf-platform` op de VIP-node.

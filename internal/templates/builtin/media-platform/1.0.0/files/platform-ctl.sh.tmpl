@@ -148,6 +148,17 @@ arr_svcs() { if lidarr_on; then echo qbittorrent prowlarr lidarr; else echo qbit
 # De YouTube-module (fixlijst 26-11, punt 7): met YOUTUBE=aan en een versie
 # die compose.youtube.yaml heeft. De helper start met de app mee.
 youtube_on() { [ "$(env_get YOUTUBE)" = aan ] && [ -f "$SRC/compose.youtube.yaml" ]; }
+# De share van de NAS in de app op /nas (NAS-sync, bibliotheken op de NAS):
+# met NAS_DIR in platform.env en een versie met compose.nas.yaml.
+nas_on() { [ -n "$(env_get NAS_DIR)" ] && [ -f "$SRC/compose.nas.yaml" ]; }
+# Staat de share er (een map die antwoordt; NFS kan blijven hangen)? 0 ja,
+# 1 de map ontbreekt, 2 geen mountpoint (de share is niet gemount).
+nas_stand() {
+  d=$(env_get NAS_DIR)
+  timeout -k 2 5 test -d "$d" || return 1
+  timeout -k 2 5 mountpoint -q "$d" || return 2
+  return 0
+}
 # Kan Docker hier geheugen- en cpu-grenzen zetten? Zonder die cgroups (een
 # LXC) start een container met grenzen niet; dan zonder (regel van install.sh).
 limits_ok() {
@@ -164,6 +175,10 @@ limits_use() { [ -n "$limits" ] && [ -f "$1" ] && limits_fit "$1"; }
 compose() {
   if youtube_on; then
     set -- -f "$SRC/compose.youtube.yaml" -f /etc/clusterforge/platform-youtube.yaml "$@"
+  fi
+  # NAS_UIT: up vond de map van de share niet; de app start dan zonder /nas.
+  if nas_on && [ -z "${NAS_UIT:-}" ]; then
+    set -- -f /etc/clusterforge/platform-nas.yaml "$@"
   fi
   if arr_on; then
     if lidarr_on; then set -- -f /etc/clusterforge/platform-lidarr.yaml "$@"; fi
@@ -208,6 +223,7 @@ fingerprint() {
     if arr_on; then cat /etc/clusterforge/platform-arr.yaml; fi
     if lidarr_on; then cat /etc/clusterforge/platform-lidarr.yaml; fi
     if youtube_on; then cat /etc/clusterforge/platform-youtube.yaml; fi
+    if nas_on; then cat /etc/clusterforge/platform-nas.yaml; fi
     docker image inspect -f '{{"{{"}}.Id{{"}}"}}' cf-platform:local 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
 has_vip() { ip -o addr show | grep -q " $VIP/"; }
@@ -1287,6 +1303,11 @@ status() {
     chk mount_debug "Diagnose van de mount (pprof)" 0 amber "staat aan sinds $(date -r "$MOUNT_DEBUG" '+%F %T'); uit met platform-ctl.sh mount-debug uit"
   fi
   [ -f "$VERFRIS" ] && val verfris "Laatste verfris van de mount" "$(date -r "$VERFRIS" '+%F %T')"
+  if nas_on; then
+    nas_stand; ns=$?
+    chk nas "NAS-share ($(env_get NAS_DIR))" "$([ "$ns" = 0 ] && echo 1 || echo 0)" amber \
+      "$(case $ns in 0) echo gemount ;; 1) echo "de map ontbreekt of antwoordt niet" ;; *) echo "geen mountpoint: de share is niet gemount" ;; esac)"
+  fi
   sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
   chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"
   vb=$(du -sb /srv/seaweedfs/volume 2>/dev/null | cut -f1)
@@ -1407,6 +1428,14 @@ case "${1:-}" in
     if split_on && ! timeout 180 "$0" mapregels; then
       echo "Let op: de regels per map van SeaweedFS staan niet goed; het platform start toch, maar verhuist niets naar blobs-r1/ tot blobs-r3/ tot de regels er zijn (platform-ctl.sh mapregels, dan systemctl restart cf-platform)" >&2
       export PLATFORM_BLOB_SPLIT=false
+    fi
+    if nas_on; then
+      nas_stand
+      case $? in
+        1) echo "Let op: de map van de NAS-share ($(env_get NAS_DIR)) ontbreekt of antwoordt niet; de app start zonder /nas (NAS-sync en bibliotheken op de NAS werken niet)" >&2
+           export NAS_UIT=1 ;;
+        2) echo "Let op: $(env_get NAS_DIR) is geen mountpoint (de share van de NAS is niet gemount); de NAS-sync van de app staat dan stil" >&2 ;;
+      esac
     fi
     fingerprint > "$HASH"
     limits_note
