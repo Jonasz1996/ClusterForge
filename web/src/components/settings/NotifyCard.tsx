@@ -49,7 +49,9 @@ function LastLine({ last }: { last?: Last }) {
       className={`w-full text-xs ${last.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
     >
       {what} {when}:{" "}
-      {last.ok ? "aangekomen" : `mislukt (${last.error ?? "onbekende fout"})`}
+      {last.ok
+        ? "aangekomen"
+        : `mislukt (${last.error ?? "onbekende fout"})${(last.fails ?? 0) > 1 ? `, ${last.fails} keer na elkaar` : ""}`}
     </p>
   );
 }

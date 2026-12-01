@@ -13362,8 +13362,11 @@ type NodeRuntime struct {
 type NotifyChannelLast struct {
 	At    time.Time `json:"at"`
 	Error *string   `json:"error,omitempty"`
-	Ok    bool      `json:"ok"`
-	Test  *bool     `json:"test,omitempty"`
+
+	// Fails Backlog 101: zoveel afleveringen na elkaar mislukten
+	Fails *int  `json:"fails,omitempty"`
+	Ok    bool  `json:"ok"`
+	Test  *bool `json:"test,omitempty"`
 }
 
 // NotifyInput defines model for NotifyInput.

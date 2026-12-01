@@ -47,6 +47,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		// Backlog 75: de hashketen over het logboek klopt niet.
 		{"auditIntegrity", s.auditIntegrityAttention},
 		{"routeErrors", s.routeErrorsAttention},
+		// Backlog 101: een meldingskanaal dat niets meer aflevert.
+		{"notifyChannel", s.notifyChannelAttention},
 	}}
 	p.results = make([][]gen.AttentionItem, len(p.jobs))
 	p.took = make([]time.Duration, len(p.jobs))
