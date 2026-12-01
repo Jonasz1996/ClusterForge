@@ -803,7 +803,7 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_kube_api_ok{(cluster, env)}
+                clusterforge_kube_api_ok{"{cluster,env}"}
               </code>
               : 1 als de Kubernetes-API bij de laatste samenvatting antwoordde.
             </li>
@@ -815,7 +815,7 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_kube_pods{state}
+                clusterforge_kube_pods{"{state}"}
               </code>
               : pods die draaien (running), wachten (pending) of aandacht vragen
               (problem: blijven herstarten, image niet te halen).
@@ -834,21 +834,21 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_opnsense_problems{(firewall, level)}
+                clusterforge_opnsense_problems{"{firewall,level}"}
               </code>
               : problemen die ClusterForge op het firewallcluster ziet, per
               niveau (crit of warn).
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_opnsense_carp_master_ok{firewall}
+                clusterforge_opnsense_carp_master_ok{"{firewall}"}
               </code>
               : 1 als precies één node MASTER is voor elke CARP-VIP; alleen voor
               HA-paren.
             </li>
             <li>
               <code className="font-mono text-xs">
-                clusterforge_opnsense_node_master{(firewall, node)}
+                clusterforge_opnsense_node_master{"{firewall,node}"}
               </code>
               : 1 als deze firewall MASTER is voor al zijn CARP-VIP's.
             </li>
