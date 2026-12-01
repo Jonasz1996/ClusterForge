@@ -15,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/certs"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -138,6 +139,31 @@ var dataSets = []dataSet{
 				count(*) FILTER (WHERE outcome = 'sent')::bigint, count(*) FILTER (WHERE outcome = 'bundled')::bigint,
 				count(*) FILTER (WHERE outcome NOT IN ('sent', 'bundled'))::bigint
 			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC, 2, 3`,
+	},
+	{
+		// Backlog 249: alle certificaten die ClusterForge ziet, zoals de
+		// pagina Certificaten ze toont.
+		Name: "certificates", Description: "Elk certificaat (op nodes, in NPM en in Proxmox): naam, waar, bron, uitgever, vervaldatum, dagen nog geldig en status.",
+		Columns: []string{"name", "where", "cluster", "source", "issuer", "not_after", "days_left", "status", "lets_encrypt", "self_signed"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			src, err := certs.Read(ctx, s.q, s.publish)
+			if err != nil {
+				return nil, err
+			}
+			out := [][]any{}
+			for _, it := range certs.Build(src, time.Now()).Items {
+				cl := ""
+				if it.Cluster != nil {
+					cl = it.Cluster.Name
+				}
+				var days any
+				if it.NotAfter != nil {
+					days = it.Days
+				}
+				out = append(out, []any{it.Name, it.Where, cl, it.Source, it.Issuer, it.NotAfter, days, it.Status, it.LetsEncrypt, it.SelfSigned})
+			}
+			return out, nil
+		},
 	},
 	{
 		// Backlog 248: elke agent met zijn versie tegenover wat de server

@@ -117,7 +117,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 249 | Data: tabel `certificates` (naam, waar, vervaldatum) | data | L | Vervaldata in één overzicht. |
 | 250 | Prometheus: aantal gedempte clusters en titels apart | metrics | L | Alarm op een cluster dat te lang gedempt is. |
 | 251 | Grafana-dashboard: paneel Afleveringen per kanaal (notify_channels) | docs | L | Een stilvallend kanaal zien. |
 | 252 | Grafana-dashboard: paneel Back-ups per dag (backups_daily) | docs | L | De back-uptrend naast de rest. |
@@ -378,3 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 246 | Overzichten noemen wat gedempt is | #520 |
 | 247 | Data: tabel muted | #521 |
 | 248 | Data: tabel agents | #522 |
+| 249 | Data: tabel certificates | PR_NR |
