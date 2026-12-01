@@ -72,3 +72,28 @@ export function attentionByTopic(
         a.topic.localeCompare(b.topic, "nl"),
     );
 }
+
+// attentionText maakt van de lijst platte tekst voor een ticket of chat
+// (backlog 60): rood eerst, met detail, sinds wanneer en het adres.
+export function attentionText(
+  items: AttentionItem[],
+  origin: string,
+  now = Date.now(),
+): string {
+  const red = items.filter((i) => i.tone === "red");
+  const rest = items.filter((i) => i.tone !== "red");
+  const line = (it: AttentionItem) => {
+    const parts = [`${it.tone === "red" ? "[ROOD]" : "[ORANJE]"} ${it.title}`];
+    if (it.detail) parts.push(`  ${it.detail}`);
+    const extra: string[] = [];
+    if (it.since)
+      extra.push(
+        `open sinds ${new Date(it.since).toLocaleString("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`,
+      );
+    if (it.href) extra.push(origin + it.href);
+    if (extra.length) parts.push(`  ${extra.join(" · ")}`);
+    return parts.join("\n");
+  };
+  const head = `Wat moet ik doen (${new Date(now).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}): ${red.length} rood, ${rest.length} oranje`;
+  return [head, "", ...[...red, ...rest].map(line)].join("\n");
+}

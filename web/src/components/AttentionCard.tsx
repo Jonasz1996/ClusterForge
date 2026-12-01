@@ -25,7 +25,12 @@ import {
 import { askConfirm } from "@/components/Confirm";
 import { useMe } from "@/lib/auth";
 import { since } from "@/lib/zabbixMonitoring";
-import { attentionByTopic, attentionMatches } from "@/lib/attentionGroup";
+import {
+  attentionByTopic,
+  attentionMatches,
+  attentionText,
+} from "@/lib/attentionGroup";
+import { copyText } from "@/lib/clipboard";
 
 // Zoeken en groeperen verschijnen pas vanaf zoveel regels (backlog 48).
 const toolsFrom = 6;
@@ -277,6 +282,22 @@ export function AttentionCard() {
             </section>
           )}
         </>
+      )}
+      {shown.length > 0 && (
+        <div className="mt-3 print:hidden">
+          <button
+            type="button"
+            onClick={() =>
+              void copyText(
+                attentionText(shown, window.location.origin),
+                "Lijst gekopieerd als tekst",
+              )
+            }
+            className="rounded-md px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
+          >
+            Kopieer als tekst
+          </button>
+        </div>
       )}
       {away.length > 0 && (
         <details className="mt-4 text-sm">
