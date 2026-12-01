@@ -398,4 +398,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 265 | Data: zabbix_problems met tags | #539 |
 | 266 | docs/README.md | #540 |
 | 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | #541 |
-| 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | PR_NR |
+| 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | #543 |
