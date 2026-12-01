@@ -70,14 +70,18 @@ export function emptyPanel(type: PanelType = "graph"): ZabbixPanel {
 // het dashboard gekozen is (Jonas 1/12, punt 2; zoals een variabele in
 // Grafana). Een tabel toont de key over alle hosts en telt niet mee.
 export function usesHostChoice(panels: ZabbixPanel[]) {
-  return panels.some((p) => p.type !== "table" && p.items.some((i) => !!i.key));
+  return panels.some((p) => (p.type === "problems" ? p.hostid === chosenHost : p.type !== "table" && p.items.some((i) => !!i.key)));
 }
+
+// chosenHost als host van een problemenpaneel: de gekozen host (backlog 209).
+export const chosenHost = "$host";
 
 // resolvePanels zet de keys om in de items van de gekozen host, en legt
 // het venster van het dashboard op elke grafiek als dat gekozen is.
-function resolvePanels(panels: ZabbixPanel[], byKey: Map<string, string>, range: ZabbixRange | "") {
+function resolvePanels(panels: ZabbixPanel[], byKey: Map<string, string>, range: ZabbixRange | "", host: string) {
   return panels.map((p) => ({
     ...p,
+    hostid: p.type === "problems" && p.hostid === chosenHost ? host : p.hostid,
     range: p.type === "graph" && range ? range : p.range,
     items: p.type === "table" ? p.items : p.items.map((i) => (i.key ? { ...i, itemid: byKey.get(i.key) ?? "" } : i)),
   }));
@@ -127,7 +131,7 @@ export function BoardGrid({
   const needHost = usesHostChoice(raw);
   const hostItems = useZabbixHostItems(needHost ? host || undefined : undefined);
   const byKey = useMemo(() => new Map((hostItems.data?.items ?? []).map((it) => [it.key, it.itemid])), [hostItems.data]);
-  const panels = useMemo(() => resolvePanels(raw, byKey, range), [raw, byKey, range]);
+  const panels = useMemo(() => resolvePanels(raw, byKey, range, host ?? ""), [raw, byKey, range, host]);
   const ids = panels.filter((p) => p.type === "stat" || p.type === "gauge").flatMap((p) => p.items.map((i) => i.itemid).filter(Boolean));
   const latest = useZabbixLatest(ids);
   const byId = useMemo(() => new Map((latest.data ?? []).map((it) => [it.itemid, it])), [latest.data]);
@@ -616,6 +620,7 @@ function PanelDialog({ initial, o, onClose, onSave }: { initial: ZabbixPanel; o:
             <Field label="Host" htmlFor="panel-host">
               <Select id="panel-host" value={p.hostid} onChange={(e) => set({ hostid: e.target.value })}>
                 <option value="">Alle hosts</option>
+                <option value={chosenHost}>De host die bovenaan gekozen is</option>
                 {hosts.map((h) => (
                   <option key={h.hostid} value={h.hostid}>
                     {h.node?.hostname ?? h.name}
@@ -847,7 +852,7 @@ export const boardTemplates: BoardTemplate[] = [
         tpl("graph", "CPU en geheugen", 2, 2, { items: [k("system.cpu.util", "CPU"), k("vm.memory.utilization", "Geheugen")], range: "24h" }),
         tpl("graph", "Load", 2, 2, { items: [k("system.cpu.load[all,avg1]", "1 min"), k("system.cpu.load[all,avg5]", "5 min"), k("system.cpu.load[all,avg15]", "15 min")], range: "24h" }),
         tpl("graph", "Schijfgebruik", 2, 2, { items: [k("vfs.fs.size[/,pused]", "/")], range: "7d" }),
-        tpl("problems", "Open problemen", 2, 2, { min_severity: 2 }),
+        tpl("problems", "Open problemen", 2, 2, { min_severity: 2, hostid: chosenHost }),
       ],
     },
   },

@@ -949,3 +949,15 @@ func TestBoardBelow(t *testing.T) {
 		t.Errorf("zonder grenzen blijft below niet: %v %+v", err, in.Panels[0])
 	}
 }
+
+// Backlog 209: een problemenpaneel kan de gekozen host volgen.
+func TestBoardProblemsChosenHost(t *testing.T) {
+	in := BoardInput{Name: "x", Panels: []Panel{{Type: PanelProblems, HostID: " $host "}}}
+	if err := in.Normalize(); err != nil || in.Panels[0].HostID != ChosenHost {
+		t.Fatalf("gekozen host: %v %+v", err, in.Panels[0])
+	}
+	in = BoardInput{Name: "x", Panels: []Panel{{Type: PanelProblems, HostID: "$andere"}}}
+	if err := in.Normalize(); err == nil {
+		t.Error("onbekende variabele aanvaard")
+	}
+}

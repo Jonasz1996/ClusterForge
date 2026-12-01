@@ -18022,13 +18022,16 @@ type ZabbixOverview struct {
 
 // ZabbixPanel defines model for ZabbixPanel.
 type ZabbixPanel struct {
+	// Below Backlog 205: lager is slechter (zoals vrije ruimte): oranje vanaf warn en lager, rood vanaf crit en lager
+	Below *bool `json:"below,omitempty"`
+
 	// Crit stat en gauge: vanaf hier rood
 	Crit nullable.Nullable[float32] `json:"crit"`
 
 	// H Hoogte
 	H int `json:"h"`
 
-	// Hostid problems: alleen deze host; leeg is alle
+	// Hostid problems: alleen deze host; leeg is alle; $host is de host die bovenaan gekozen is (backlog 209)
 	Hostid string `json:"hostid"`
 
 	// Id Leeg bij een nieuw paneel; de server geeft er een

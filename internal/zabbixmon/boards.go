@@ -34,6 +34,10 @@ const (
 	PanelTable = "table"
 )
 
+// ChosenHost (backlog 209) als HostID van een problemenpaneel: de host die
+// bovenaan het dashboard gekozen is.
+const ChosenHost = "$host"
+
 // Grenzen van een dashboard.
 const (
 	MaxPanels     = 48
@@ -228,7 +232,7 @@ func (p *Panel) normalize() error {
 	case PanelProblems:
 		p.MinSeverity = min(max(p.MinSeverity, 0), 5)
 		p.HostID = strings.TrimSpace(p.HostID)
-		if p.HostID != "" {
+		if p.HostID != "" && p.HostID != ChosenHost {
 			if _, err := strconv.ParseUint(p.HostID, 10, 64); err != nil {
 				return &FieldError{"ongeldige host"}
 			}
