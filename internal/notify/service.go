@@ -669,7 +669,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping",
+	"vip.flapping", "auth.login_new_ip",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -761,6 +761,24 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"no_entry"}
 		if r.Link != "" {
 			m.Link = r.Link + "/"
+		}
+		return m, true
+	}
+	if e.Action == "auth.login_new_ip" {
+		// Backlog 129: een login vanaf een adres dat de gebruiker nog niet
+		// gebruikte. De eerste login ooit (of na de update) niet: dan is
+		// elk adres nieuw.
+		if first, _ := e.Payload["first"].(bool); first {
+			return m, false
+		}
+		user, _ := e.Payload["username"].(string)
+		ip, _ := e.Payload["ip"].(string)
+		m.Title = "Login vanaf een nieuw adres: " + user
+		m.Body = user + " logde in vanaf " + ip + ", een adres dat nog niet gebruikt werd. Was jij het niet, wijzig dan meteen het " +
+			"wachtwoord en beëindig de andere sessies (Instellingen → Wachtwoord en Sessies)."
+		m.Tags = []string{"key"}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek?category=security"
 		}
 		return m, true
 	}
