@@ -507,4 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 339 | Data: users met break_glass en tijdelijk wachtwoord | #616 |
 | 340 | Grafana: break-glass-logins en accounts | #617 |
 | 341 | Docs: rollen, en een test dat een kijker niets wijzigt | #618 |
-| 342 | Deadlock bij uitrollen (vips en nodes) opgelost | PR_NR |
+| 342 | Deadlock bij uitrollen (vips en nodes) opgelost | #619 |
