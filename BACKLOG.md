@@ -399,4 +399,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 274 | App-recepten: versie bouwt rolling met back-up (vaultx, authentik, test) | #546 |
 | 272 | cssthema: parameter Aanmelden (geen, lokaal, oidc) | #547 |
 | 273 | cssthema: cssthema-account op elke node | #548 |
-| 267 | Data: tabel `attention_daily` | PR_NR |
+| 267 | Data: tabel `attention_daily` | #549 |
