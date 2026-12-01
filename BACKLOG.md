@@ -156,7 +156,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen van dit cluster, met de node waar ze stopte | web | M | Voor je opnieuw toepast, zie je wat de vorige keer misliep. |
 | 318 | Taken: filter Toepassen met uitkomst | web | L | Mislukte uitrollen snel terugvinden. |
-| 319 | Prometheus: accounts zonder login in 90 dagen (clusterforge_accounts{kind="stale"}) | metriek | L | Zelfde cijfer als 315, voor Grafana. |
 | 320 | Grafana: paneel mislukte Toepassen per node (rollouts.failed_node) | grafana | L | Welke node houdt updates tegen. |
 | 321 | Docs: recepten-bijwerken, de status-commando's en de health-check na een herstart uitleggen | docs | M | Wat "LET OP" in Stand van deze node betekent. |
 | 322 | Draaiboek: alarm "nieuwe versie start niet gezond" per app-recept, met wat je doet | docs | M | Het alarm staat waar je het zoekt. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 330 | Test + docs: lokale login als Authentik plat ligt, break-glass | #597 |
 | 331 | Break-glass-logins in het weekrapport | #598 |
 | 315 | Wat moet ik doen: accounts 90 dagen zonder login | #599 |
+| 319 | Prometheus: accounts zonder login in 90 dagen | #600 |
