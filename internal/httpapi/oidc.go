@@ -847,7 +847,8 @@ func (s *Server) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.pool.Query(r.Context(), `
 SELECT u.id, u.username, u.role::text, u.totp_enabled_at IS NOT NULL, u.oidc_subject IS NOT NULL, u.disabled_at IS NOT NULL, u.created_at,
-	l.ts, coalesce(l.method, ''), u.break_glass
+	l.ts, coalesce(l.method, ''), u.break_glass,
+	CASE WHEN u.must_change_password AND u.temp_password_used_at IS NULL THEN u.temp_password_expires_at END
 FROM users u
 LEFT JOIN LATERAL (SELECT e.ts, e.payload->>'method' AS method FROM events e
 	WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text ORDER BY e.ts DESC LIMIT 1) l ON true
@@ -861,9 +862,9 @@ ORDER BY u.disabled_at IS NOT NULL, lower(u.username)`)
 	for rows.Next() {
 		var a gen.OidcAccount
 		var role string
-		var last *time.Time
+		var last, tempUntil *time.Time
 		var method string
-		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method, &a.BreakGlass); err != nil {
+		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method, &a.BreakGlass, &tempUntil); err != nil {
 			s.internalError(w, r, err)
 			return
 		}
@@ -875,6 +876,10 @@ ORDER BY u.disabled_at IS NOT NULL, lower(u.username)`)
 		}
 		if method != "" {
 			a.LastLoginMethod = &method
+		}
+		a.TempPasswordExpiresAt = nullable.NewNullNullable[time.Time]()
+		if tempUntil != nil {
+			a.TempPasswordExpiresAt = nullable.NewNullableWithValue(*tempUntil)
 		}
 		items = append(items, a)
 	}

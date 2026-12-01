@@ -36,6 +36,26 @@ func TestCreateAccount(t *testing.T) {
 	if s := c.do("POST", "/api/v1/auth/accounts", map[string]any{"username": "x", "role": "viewer", "password": "een-lang-wachtwoord"}, &er); s != http.StatusBadRequest {
 		t.Fatalf("te korte naam: %d %+v", s, er)
 	}
+	// Backlog 335: de lijst toont het openstaande tijdelijke wachtwoord.
+	tempOpen := func() bool {
+		var list struct {
+			Items []struct {
+				Username string     `json:"username"`
+				Temp     *time.Time `json:"temp_password_expires_at"`
+			} `json:"items"`
+		}
+		c.do("GET", "/api/v1/auth/oidc/accounts", nil, &list)
+		for _, a := range list.Items {
+			if a.Username == "lezer" {
+				return a.Temp != nil
+			}
+		}
+		t.Fatal("lezer staat niet in de lijst")
+		return false
+	}
+	if !tempOpen() {
+		t.Fatal("tijdelijk wachtwoord staat niet open")
+	}
 	// De nieuwe gebruiker meldt aan met het tijdelijke wachtwoord en moet
 	// eerst een eigen wachtwoord en 2FA instellen.
 	l := e.client()
@@ -52,6 +72,9 @@ func TestCreateAccount(t *testing.T) {
 	}
 	if s, _, _ := e.client().login("lezer", res.TempPassword, ""); s == http.StatusOK {
 		t.Fatal("tijdelijk wachtwoord werkt twee keer")
+	}
+	if tempOpen() {
+		t.Fatal("gebruikt tijdelijk wachtwoord staat nog open")
 	}
 	var role store.UserRole
 	var actor string
