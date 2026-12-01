@@ -298,8 +298,9 @@ WHERE ($1::uuid IS NULL OR j.node_id = $1)
   AND ($4::uuid IS NULL OR j.requested_by = $4)
   AND (NOT $5::boolean OR j.requested_by IS NOT NULL)
   AND ($6::text IS NULL OR j.status::text = $6)
+  AND ($7::text IS NULL OR j.kind = $7)
 ORDER BY j.created_at DESC
-LIMIT $7
+LIMIT $8
 `
 
 type ListJobsParams struct {
@@ -309,6 +310,7 @@ type ListJobsParams struct {
 	RequestedBy *uuid.UUID
 	PeopleOnly  bool
 	Status      *string
+	Kind        *string
 	MaxRows     int32
 }
 
@@ -325,6 +327,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]ListJobsR
 		arg.RequestedBy,
 		arg.PeopleOnly,
 		arg.Status,
+		arg.Kind,
 		arg.MaxRows,
 	)
 	if err != nil {

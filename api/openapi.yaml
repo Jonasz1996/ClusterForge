@@ -4148,6 +4148,7 @@ paths:
           description: "Fase 47: me is wat jij startte, people wat een gebruiker startte (geen automatische taken), all is alles"
           schema: { type: string, enum: [me, people, all], default: all }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/JobStatus" } }
+        - { name: kind, in: query, description: "Backlog 317: alleen taken van deze soort, bv. cluster.apply (Toepassen)", schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         "200":

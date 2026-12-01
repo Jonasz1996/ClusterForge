@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { PlanFields, PlanNewNodes, PlanOrder } from "@/components/gitops/Plan";
@@ -7,7 +9,7 @@ import { Modal } from "@/components/Modal";
 import { ProdConfirm, prodConfirmed, useProdTotp } from "@/components/ProdConfirm";
 import { fieldId, ParamInput, paramHint } from "@/components/inventory/ParamInput";
 import { Alert, Button, Label, Select } from "@/components/ui";
-import { ApiError } from "@/lib/api/client";
+import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
 
@@ -266,6 +268,7 @@ function PlanStep({
       <PlanFields plan={pl} />
       <PlanNewNodes plan={pl} kind="update" />
       <PlanOrder plan={pl} />
+      <LastFailedApply clusterId={cluster.id} />
       {p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />}
       <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
         <p className="font-medium">Back-up van de app vooraf</p>
@@ -333,6 +336,35 @@ function PlanStep({
 }
 
 // SnapshotToggle: de snapshot vóór Toepassen, per cluster (backlog 278).
+// LastFailedApply (backlog 317): mislukte de vorige Toepassen van dit
+// cluster, dan zie je voor je opnieuw toepast waar en waarom.
+function LastFailedApply({ clusterId }: { clusterId: string }) {
+  const last = useQuery({
+    queryKey: ["jobs", "last-apply", clusterId],
+    queryFn: async () =>
+      unwrap(await api.GET("/jobs", { params: { query: { cluster_id: clusterId, kind: "cluster.apply", limit: 1 } } })).items[0] ?? null,
+  });
+  const job = last.data?.status === "failed" ? last.data : null;
+  const detail = useQuery({
+    queryKey: ["jobs", job?.id],
+    enabled: !!job,
+    queryFn: async () => unwrap(await api.GET("/jobs/{jobId}", { params: { path: { jobId: job!.id } } })),
+  });
+  if (!job) return null;
+  const step = detail.data?.steps.find((s) => s.status === "failed");
+  const when = new Date(job.finished_at ?? job.created_at).toLocaleString("nl-BE");
+  return (
+    <Alert kind="info">
+      De vorige Toepassen op dit cluster ({when}) mislukte{step ? ` bij "${step.name}"` : ""}
+      {job.error ? `: ${job.error.slice(0, 200)}` : "."} Kijk eerst wat er misliep;{" "}
+      <Link href={`/taken/detail?id=${job.id}`} className="underline">
+        de taak openen
+      </Link>
+      .
+    </Alert>
+  );
+}
+
 function SnapshotToggle({ clusterId, on }: { clusterId: string; on: boolean }) {
   const set = useApplySnapshot(clusterId);
   const value = set.isPending && set.variables !== undefined ? set.variables : on;
