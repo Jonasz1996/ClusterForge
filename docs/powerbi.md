@@ -22,6 +22,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `logins_daily` | dag, gebruiker en uitkomst van de logins (`ok`, `failed`), met manier of reden; geen adressen | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
 | `notify_channels` | dag en meldingskanaal: afleveringen gelukt, mislukt en tests | periode (30 dagen bewaard) |
+| `muted` | wat nu gedempt is (soort, titel of cluster), sinds, tot wanneer en hoeveel er de laatste 24 uur tegengehouden werd | nu |
 | `notify_titles` | dag, soort en titel van de meldingen, met aantal, los, gebundeld en tegengehouden | periode |
 | `attention` | regel van Wat moet ik doen nu, met kleur (`tone`), aantal en sinds wanneer hij er staat | nu |
 | `capacity` | schijf, datastore of host: bezetting nu, groei per week en dagen tot vol (leeg zonder groei) | nu |

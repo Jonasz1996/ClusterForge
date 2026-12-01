@@ -129,6 +129,10 @@ const dataSetGuide: [string, string][] = [
     "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
   ],
   [
+    "muted",
+    "wat nu gedempt is (soort, titel of cluster), sinds en tot wanneer.",
+  ],
+  [
     "notify_titles",
     "meldingen per dag en titel: welke VM of taak het meeste lawaai maakt.",
   ],
