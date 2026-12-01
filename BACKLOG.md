@@ -309,4 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 201 | Stille uren per kanaal | #476 |
 | 202 | Data-export: meldingen per dag | #477 |
 | 203 | OpenAPI: /data beschrijven | vervallen: de OpenAPI beschrijft de routes met een sessie; tokenroutes zoals /metrics en /pentest/nodes staan in de API-gids en docs/powerbi.md |
-| 204 | Handleiding Power BI: maandrapport | PR_NR |
+| 204 | Handleiding Power BI: maandrapport | #478 |
