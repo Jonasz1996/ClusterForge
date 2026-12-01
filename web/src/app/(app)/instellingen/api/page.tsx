@@ -566,7 +566,8 @@ export default function ApiGuidePage() {
             <code className="font-mono text-xs">to</code> (2026-11-01 of een RFC
             3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden
             staan in UTC. Grafana leest dezelfde tabellen met de Infinity-plugin
-            (docs/grafana.md in de repo); of een rapport nog ververst, zie je in
+            (docs/grafana.md in de repo, met een klaar dashboard in
+            docs/grafana-dashboard.json); of een rapport nog ververst, zie je in
             /metrics aan{" "}
             <code className="font-mono text-xs">
               clusterforge_data_last_read_timestamp_seconds
