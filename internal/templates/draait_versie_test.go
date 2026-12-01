@@ -160,3 +160,36 @@ func TestStatusDraaitGebouwd(t *testing.T) {
 		})
 	}
 }
+
+// TestHomepageStatusDraait (backlog 316): status van de homepage zegt of de
+// api na de laatste build gestart is en of het versiebestand klopt.
+func TestHomepageStatusDraait(t *testing.T) {
+	tpl, c := hpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	commit := "0123456789abcdef0123456789abcdef01234567"
+	n := newHPNode(t, files[hpCtl], "POSTGRES_HOST=127.0.0.1\nPOSTGRES_PORT=1\nPOSTGRES_USER=x\nPOSTGRES_PASSWORD=Wacht~woord.123\nPOSTGRES_DB=x\n", "", commit, "x", 1)
+	stub := filepath.Join(n.dir, "bin", "sysctl-start")
+	setStart := func(when string) {
+		write(t, map[string]string{stub: "#!/bin/sh\ncase \"$*\" in\n\"show -p ActiveEnterTimestamp --value \"*) echo '" + when + "' ;;\nis-active*) exit 3 ;;\nesac\nexit 0\n"})
+		if err := os.Chmod(stub, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n.env = append(n.env, "CF_HP_SYSTEMCTL="+stub)
+	write(t, map[string]string{filepath.Join(n.dir, "etc", "versie"): "versie=main\ncommit=" + commit + "\n"})
+	gebouwd := filepath.Join(n.dir, "state", "gebouwd")
+	now := time.Now()
+	if err := os.Chtimes(gebouwd, now, now); err != nil {
+		t.Fatal(err)
+	}
+	setStart(now.Add(-time.Hour).Format("Mon 2006-01-02 15:04:05 MST"))
+	if out, _ := n.run("status"); !strings.Contains(out, "gebouwd na de laatste start") || strings.Contains(out, "versiebestand:") {
+		t.Errorf("start voor de build:\n%s", out)
+	}
+	setStart(now.Add(time.Minute).Format("Mon 2006-01-02 15:04:05 MST"))
+	write(t, map[string]string{filepath.Join(n.dir, "etc", "versie"): "versie=main\ncommit=oud\n"})
+	out, _ := n.run("status")
+	if !strings.Contains(out, "de gebouwde commit, gestart") || !strings.Contains(out, "versiebestand: LET OP: zegt commit oud") {
+		t.Errorf("start na de build, oud versiebestand:\n%s", out)
+	}
+}
