@@ -39,7 +39,32 @@ Zegt de loginpagina dat de gebruikersnaam al bestaat, dan toont ze meteen de lok
 
 ## Accounts beheren (beheerder)
 
-**Instellingen → Accounts** toont per account de rol, of 2FA aan staat en of het aan Authentik gekoppeld is. **Ontkoppelen…** maakt de koppeling van een ander account los, met je eigen wachtwoord en een bevestiging. Het lokale wachtwoord en de 2FA van dat account blijven; zijn sessies worden afgemeld. Opnieuw koppelen doet de gebruiker zelf.
+**Instellingen → Accounts** toont per account de rol, of 2FA aan staat, of het aan Authentik gekoppeld is en wanneer het laatst aanmeldde. Elke knop vraagt je eigen wachtwoord (of je code als 2FA aan staat) en een bevestiging; niets wordt verwijderd.
+
+| Knop | Wat |
+| --- | --- |
+| **Lokale gebruiker toevoegen → Aanmaken…** | nieuwe gebruiker als beheerder of alleen-lezen (kijker); je ziet één keer een tijdelijk wachtwoord dat 24 uur werkt, en bij de eerste login kiest de gebruiker een eigen wachtwoord en stelt 2FA in |
+| **Beheerder… / Alleen-lezen…** | de rol wijzigen; niet je eigen rol en nooit de laatste beheerder |
+| **Herstellen…** | wachtwoord of authenticator kwijt: tijdelijk wachtwoord (1 uur), 2FA opnieuw instellen, sessies afgemeld |
+| **Uitschakelen… / Inschakelen…** | aanmelden blokkeren of weer toelaten; alles blijft bewaard |
+| **Break-glass…** | dit account wordt de noodweg (zie hieronder) |
+| **Ontkoppelen…** | de Authentik-koppeling van een ander account losmaken; het lokale wachtwoord en de 2FA blijven, opnieuw koppelen doet de gebruiker zelf |
+
+Staan Authentik-groepen ingesteld, dan zet de volgende Authentik-login van een gekoppeld account de rol opnieuw volgens die groepen.
+
+## Break-glass: als Authentik plat ligt
+
+Een break-glass-account is een apart lokaal beheerdersaccount dat je alleen in nood gebruikt. ClusterForge bewaakt dat het zo blijft: het is altijd beheerder, het kan nooit aan Authentik gekoppeld worden, de Authentik-groepen veranderen de rol niet, en elke login ermee geeft **altijd** een kritieke melding.
+
+Instellen:
+
+1. **Instellingen → Accounts → Lokale gebruiker toevoegen**: bijvoorbeeld `nood`, rol beheerder.
+2. Meld in een privévenster aan met het tijdelijke wachtwoord en stel een sterk wachtwoord en 2FA in. Bewaar beide offline, los van je gewone telefoon (bijvoorbeeld op papier in de kluis en een tweede authenticator).
+3. Terug als jezelf: **Break-glass…** bij `nood` en bevestig.
+
+Gebruiken als Authentik plat ligt: open de loginpagina, kies **Lokaal inloggen (noodweg)** en meld aan met `nood`, wachtwoord en code. De kritieke melding die volgt, is verwacht. Zet daarna Authentik recht; je gewone lokale account werkt intussen ook gewoon.
+
+Testen: meld elke drie maanden eens aan met het account. **Wat moet ik doen** toont een punt als Authentik aan staat en er geen break-glass-account is, als het geen 2FA heeft, of als er 90 dagen niet mee aangemeld is.
 
 ## Gevoelige acties met Authentik
 
@@ -47,6 +72,6 @@ Wie via Authentik aanmeldde, bevestigt een gevoelige wijziging die meer dan vijf
 
 ## Opvolgen
 
-- Prometheus: `clusterforge_logins_24h{outcome}` en `clusterforge_accounts{kind}` (`without_2fa`, `admin_without_2fa`, `authentik_linked`), met het alarm **ClusterForgeBeheerderZonder2FA** ([prometheus.md](prometheus.md)).
+- Prometheus: `clusterforge_logins_24h{outcome}` en `clusterforge_accounts{kind}` (`without_2fa`, `admin_without_2fa`, `authentik_linked`, `break_glass`, `break_glass_untested`), met het alarm **ClusterForgeBeheerderZonder2FA** ([prometheus.md](prometheus.md)).
 - Power BI en Excel: de tabellen `users` en `logins_daily` ([powerbi.md](powerbi.md)).
-- Het logboek: `user.oidc_linked`, `user.oidc_unlinked`, `auth.login` en `auth.login_failed`.
+- Het logboek (**Logboek → Aanmelden en accounts**): `user.created`, `user.role_changed`, `user.reset`, `user.disabled`, `user.enabled`, `user.break_glass_changed`, `auth.break_glass_login`, `user.oidc_linked`, `user.oidc_unlinked`, `auth.login` en `auth.login_failed`.
