@@ -142,6 +142,15 @@ type weekRollouts struct {
 	SnapshotFailed int `json:"snapshot_failed"`
 	// Lines: de mislukte Toepassen, de nieuwste eerst (max. 10).
 	Lines []weekLine `json:"lines"`
+	// FailedByCluster (backlog 323): de clusters met de meeste mislukte
+	// Toepassen in de week (top 5).
+	FailedByCluster []weekRolloutCluster `json:"failed_by_cluster"`
+}
+
+type weekRolloutCluster struct {
+	Cluster string `json:"cluster"`
+	Failed  int    `json:"failed"`
+	Total   int    `json:"total"`
 }
 
 type weekZabbix struct {
@@ -353,6 +362,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Zabbix = weekZabbix{Started: map[string]int{}, Longest: []weekLine{}}
 	out.FailoverTests = []weekVerifyCluster{}
 	out.Rollouts.Lines = []weekLine{}
+	out.Rollouts.FailedByCluster = []weekRolloutCluster{}
 	out.AdminsNo2FA = []string{}
 	out.BreakGlass = []weekLine{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
@@ -996,7 +1006,28 @@ func (s *Server) weekReportRollouts(ctx context.Context, from, end time.Time, ou
 		}
 		ro.Lines = append(ro.Lines, weekLine{Tone: "red", Title: "Toepassen op " + title + " mislukte", Detail: detail, Href: "/taken/detail?id=" + id, At: &at})
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	cl, err := s.pool.Query(ctx, `SELECT coalesce(c.name, j.params->>'cluster', '?') AS name,
+			count(*) FILTER (WHERE j.status = 'failed')::int AS failed, count(*)::int
+		FROM jobs j LEFT JOIN clusters c ON c.id = j.cluster_id
+		WHERE j.kind = 'cluster.apply' AND j.created_at >= $1 AND j.created_at < $2
+		GROUP BY 1 HAVING count(*) FILTER (WHERE j.status = 'failed') > 0
+		ORDER BY 2 DESC, 1 LIMIT 5`, from, end)
+	if err != nil {
+		return err
+	}
+	defer cl.Close()
+	for cl.Next() {
+		var r weekRolloutCluster
+		if err := cl.Scan(&r.Cluster, &r.Failed, &r.Total); err != nil {
+			return err
+		}
+		ro.FailedByCluster = append(ro.FailedByCluster, r)
+	}
+	return cl.Err()
 }
 
 // weekReportAdmins2FA (backlog 309): de actieve beheerders zonder 2FA nu.
