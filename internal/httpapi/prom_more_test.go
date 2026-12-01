@@ -102,3 +102,35 @@ func TestPromZabbixFrom(t *testing.T) {
 	}
 	checkPromText(t, out)
 }
+
+// Backlog 182: drift per node in Prometheus.
+func TestPromDrift(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT INTO clusters (slug, name, type, environment) VALUES ('web', 'Web', 'generic', 'lab')`,
+		`INSERT INTO nodes (hostname, cluster_id) SELECT h, (SELECT id FROM clusters WHERE slug = 'web') FROM (VALUES ('web1'), ('web2'), ('web3'), ('web4')) AS v(h)`,
+		`INSERT INTO drift_checks (node_id, status, source, findings, checked_at, drift_since)
+			SELECT id, 'drift', 'template', '[{"key":"a"},{"key":"b"}]', now(), now() - interval '2 days' FROM nodes WHERE hostname = 'web1'`,
+		`INSERT INTO drift_checks (node_id, status, source, checked_at) SELECT id, 'in_sync', 'template', now() FROM nodes WHERE hostname = 'web2'`,
+		`INSERT INTO drift_checks (node_id, status, source, checked_at, error) SELECT id, 'error', 'template', now(), 'agent offline' FROM nodes WHERE hostname = 'web3'`,
+		`INSERT INTO drift_checks (node_id, status, source, checked_at) SELECT id, 'none', 'template', now() FROM nodes WHERE hostname = 'web4'`,
+	} {
+		if _, err := e.pool.Exec(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	m := &promWriter{}
+	e.api.promDrift(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_drift_findings{cluster="Web",node="web1"} 2`, `clusterforge_drift_findings{cluster="Web",node="web2"} 0`,
+		`clusterforge_drift_check_failed{cluster="Web",node="web3"} 1`, `clusterforge_drift_since_timestamp_seconds{cluster="Web",node="web1"} `} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "web4") || strings.Contains(out, `drift_findings{cluster="Web",node="web3"}`) {
+		t.Errorf("web4 of web3 te veel:\n%s", out)
+	}
+	checkPromText(t, out)
+}

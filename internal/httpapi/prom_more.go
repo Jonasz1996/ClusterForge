@@ -202,3 +202,61 @@ func promZabbixFrom(m *promWriter, snap *zabbixmon.Snapshot, st zabbixmon.State,
 	m.help("clusterforge_zabbix_updated_timestamp_seconds", "gauge", "Wanneer ClusterForge Zabbix laatst las.")
 	m.line("clusterforge_zabbix_updated_timestamp_seconds", nil, float64(snap.At.Unix()))
 }
+
+// promDrift schrijft per actieve node met een driftcontrole hoeveel
+// afwijkingen er zijn en sinds wanneer (backlog 182); een controle die niet
+// lukt, staat apart. Een node zonder controle (none) staat er niet in.
+func (s *Server) promDrift(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT n.hostname, coalesce(c.name, ''), d.status, jsonb_array_length(d.findings), d.drift_since, d.checked_at
+		FROM drift_checks d JOIN nodes n ON n.id = d.node_id LEFT JOIN clusters c ON c.id = n.cluster_id
+		WHERE n.lifecycle = 'active' AND d.status IN ('in_sync', 'drift', 'error')
+		ORDER BY n.hostname`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: drift", "err", err)
+		return
+	}
+	type row struct {
+		labels   map[string]string
+		status   string
+		findings int
+		since    *time.Time
+		checked  time.Time
+	}
+	var all []row
+	for rows.Next() {
+		var host, cluster string
+		var r row
+		if rows.Scan(&host, &cluster, &r.status, &r.findings, &r.since, &r.checked) == nil {
+			r.labels = map[string]string{"node": host, "cluster": cluster}
+			all = append(all, r)
+		}
+	}
+	rows.Close()
+	if rows.Err() != nil || len(all) == 0 {
+		return
+	}
+	m.help("clusterforge_drift_findings", "gauge", "Afwijkingen van de gewenste staat per node; 0 als de node in orde is.")
+	for _, r := range all {
+		if r.status != "error" {
+			n := 0
+			if r.status == "drift" {
+				n = r.findings
+			}
+			m.line("clusterforge_drift_findings", r.labels, float64(n))
+		}
+	}
+	m.help("clusterforge_drift_check_failed", "gauge", "1 als de driftcontrole van de node niet lukt.")
+	for _, r := range all {
+		m.line("clusterforge_drift_check_failed", r.labels, boolGauge(r.status == "error"))
+	}
+	m.help("clusterforge_drift_since_timestamp_seconds", "gauge", "Sinds wanneer de node afwijkt (alleen nodes met drift).")
+	for _, r := range all {
+		if r.status == "drift" && r.since != nil {
+			m.line("clusterforge_drift_since_timestamp_seconds", r.labels, float64(r.since.Unix()))
+		}
+	}
+	m.help("clusterforge_drift_checked_timestamp_seconds", "gauge", "Laatste driftcontrole van de node.")
+	for _, r := range all {
+		m.line("clusterforge_drift_checked_timestamp_seconds", r.labels, float64(r.checked.Unix()))
+	}
+}

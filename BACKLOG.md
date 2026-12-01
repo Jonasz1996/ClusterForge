@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 182 | Prometheus: drift per cluster | bewaking | M | Afwijkende bestanden staan alleen in de GUI. |
 | 183 | Prometheus: laatste failovertest per cluster | bewaking | M | Zelfde reden als de herstelrepetitie (#432). |
 | 184 | API-gids: metrieken en alarmen van ronde 15 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -269,4 +268,5 @@ Prometheus.
 | 178 | Dagoverzicht bewaking | #447 |
 | 179 | Weekrapport loginblokkades | #448 |
 | 180 | Weekrapport back-upcontrole per cluster | #449 |
-| 181 | Prometheus Zabbix | PR_NR |
+| 181 | Prometheus Zabbix | #450 |
+| 182 | Prometheus drift | PR_NR |
