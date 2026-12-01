@@ -196,6 +196,9 @@ function PlanStep({
 }) {
   const router = useRouter();
   const plan = useSpecPlan(cluster.id, edit);
+  // Welke back-up het recept vóór een nieuwe versie zelf maakt (backlog 291).
+  const form = useSpecEditForm(cluster.id, edit.version ?? "");
+  const preUpdate = form.data?.pre_update;
   const apply = useApplySpec(cluster.id);
   const totp = useProdTotp();
   const [confirm, setConfirm] = useState("");
@@ -264,6 +267,14 @@ function PlanStep({
       <PlanNewNodes plan={pl} kind="update" />
       <PlanOrder plan={pl} />
       {p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />}
+      <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
+        <p className="font-medium">Back-up van de app vooraf</p>
+        <p className="mt-1 text-slate-600 dark:text-slate-400">
+          {preUpdate
+            ? `Bij een nieuwe versie: ${preUpdate}`
+            : "Dit recept maakt zelf geen back-up vóór een nieuwe versie; alleen de snapshot hierboven (als die aanstaat)."}
+        </p>
+      </div>
       {prod && <ProdConfirm slug={cluster.slug} value={confirm} onChange={setConfirm} />}
       {err && (
         <Alert>

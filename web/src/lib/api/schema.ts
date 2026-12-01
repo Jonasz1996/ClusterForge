@@ -18561,6 +18561,8 @@ export interface components {
       params: components["schemas"]["SpecEditParam"][];
       /** @description Waarom de spec hier niet te wijzigen is, zoals bij een cluster dat Git volgt; leeg als het kan */
       blocked: string;
+      /** @description Welke back-up het recept vóór een nieuwe versie zelf maakt en waar; leeg zonder eigen back-up (alleen de snapshot vooraf) */
+      pre_update?: string;
     };
     SpecEditInput: {
       /** @description De templateversie; leeg houdt de huidige */

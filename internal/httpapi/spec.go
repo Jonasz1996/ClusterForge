@@ -24,6 +24,9 @@ func (s *Server) GetClusterSpecEdit(w http.ResponseWriter, r *http.Request, id u
 		return
 	}
 	out := gen.SpecEditForm{Template: f.Template, Version: f.Version, Versions: f.Versions, Params: []gen.SpecEditParam{}, Blocked: f.Blocked}
+	if f.PreUpdate != "" {
+		out.PreUpdate = &f.PreUpdate
+	}
 	for _, p := range f.Params {
 		v := nullable.NewNullNullable[any]()
 		if p.Value != nil {

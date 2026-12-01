@@ -16295,10 +16295,13 @@ type SpecChange struct {
 // SpecEditForm defines model for SpecEditForm.
 type SpecEditForm struct {
 	// Blocked Waarom de spec hier niet te wijzigen is, zoals bij een cluster dat Git volgt; leeg als het kan
-	Blocked  string          `json:"blocked"`
-	Params   []SpecEditParam `json:"params"`
-	Template string          `json:"template"`
-	Version  string          `json:"version"`
+	Blocked string          `json:"blocked"`
+	Params  []SpecEditParam `json:"params"`
+
+	// PreUpdate Welke back-up het recept vóór een nieuwe versie zelf maakt en waar; leeg zonder eigen back-up (alleen de snapshot vooraf)
+	PreUpdate *string `json:"pre_update,omitempty"`
+	Template  string  `json:"template"`
+	Version   string  `json:"version"`
 
 	// Versions De versies van de template in deze server
 	Versions []string `json:"versions"`

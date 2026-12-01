@@ -225,6 +225,8 @@ runbook:
     pg_restore --clean van de dump). Media,
     sjablonen en certificaten staan in /opt/cf-authentik/files en gaan met
     de sync Authentik-media naar de andere nodes.
+  pre_update: >-
+    Eerst een dump van de database in /var/lib/cf-authentik/voor-update voor het nieuwe image gehaald wordt; zonder dump blijft het oude image. Terugzetten gaat nog met de hand (draaiboek, docs/recepten-bijwerken.md).
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/authentik-ctl.sh status", on: all }
     - { title: "Logboek van Authentik", run: "journalctl -u cf-authentik -n 200 --no-pager", on: all }

@@ -315,6 +315,8 @@ runbook:
     alleen met dezelfde sleutel als de markering in de database.
   backup: >-
     Naast de dumps van de database: de nachtelijke back-up (cf-cssthema-backup) op de node met het VIP van de database; eigen bestanden in /var/lib/cssthema gaan met de sync cssthema-bestanden naar de andere nodes. Een nieuwe Versie van cssthema maakt op elke node eerst een back-up (cssthema-…-voor-update in /var/backups/cf-cssthema). Terugdraaien: Versie terug op de commit van die back-up en Toepassen, daarna Back-up van vóór de update terugzetten op de node met het VIP en cssthema herstarten op elke node.
+  pre_update: >-
+    Eerst een dump van de database, de eigen bestanden en de commit in /var/backups/cf-cssthema (…-voor-update); zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (VIP-node).
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u cf-cssthema-api -n 200 --no-pager", on: all }

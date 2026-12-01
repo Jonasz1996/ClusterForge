@@ -40,6 +40,9 @@ type EditForm struct {
 	// Blocked zegt waarom de spec hier niet te wijzigen is, zoals bij een
 	// cluster dat Git volgt; leeg als het kan.
 	Blocked string
+	// PreUpdate zegt welke back-up het recept vóór een nieuwe versie zelf
+	// maakt (backlog 291); leeg zonder.
+	PreUpdate string
 }
 
 // EditParam is een parameter met zijn waarde nu.
@@ -115,6 +118,9 @@ func (s *Service) EditForm(ctx context.Context, clusterID uuid.UUID, version str
 		return EditForm{}, ValidationError{Field: "version", Msg: fmt.Sprintf("onbekende versie %s van %s", version, old.Template.Name)}
 	}
 	f := EditForm{Template: tpl.Name, Version: tpl.Version, Versions: s.reg().Versions(tpl.Name), Params: []EditParam{}}
+	if tpl.Runbook != nil {
+		f.PreUpdate = tpl.Runbook.PreUpdate
+	}
 	if ce != nil {
 		f.Blocked = upperFirst(gitManagedMsg) + "."
 	}

@@ -252,6 +252,8 @@ runbook:
     Naast de dumps van de database: /var/backups/homepage; de sync homepage-backups zet ze op de andere nodes.
     Een nieuwe Versie van de homepage maakt op elke node eerst een dump (homepage-…dump in /var/backups/homepage/cf-voor-update, met de commit en de versie van TimescaleDB ernaast).
     Terugdraaien: Versie terug op de commit van die dump en Toepassen, daarna Back-up van vóór de update terugzetten op de node met de primary van de database (de stand van nu gaat eerst in een dump …-voor-terugzetten), en de homepage herstarten op elke node.
+  pre_update: >-
+    Eerst op elke node een dump van de database met de commit en de versie van TimescaleDB in /var/backups/homepage/cf-voor-update; zonder back-up wordt er niet gebouwd. Terug: commando Back-up van vóór de update terugzetten (node met de primary).
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u cf-homepage-api -n 200 --no-pager", on: all }
