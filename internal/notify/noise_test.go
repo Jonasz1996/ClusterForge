@@ -204,6 +204,33 @@ func TestNoise(t *testing.T) {
 		!strings.HasSuffix(n.Muted[0].Label, ": "+muteTitle) || n.Sources[0].Muted {
 		t.Errorf("gedempte titel: %+v", n.Muted)
 	}
+
+	// Backlog 236: een cluster dempen; een ander cluster komt nog.
+	if err := s.SetMuted(ctx, events.System(), ClusterMuteKey(uuid.NewString()), true, 0); err == nil {
+		t.Fatal("onbekend cluster aanvaard")
+	}
+	if err := s.SetMuted(ctx, events.System(), ClusterMuteKey(cs[3].String()), true, 168); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(2 * time.Hour)
+	write("job.failed", cs[3], map[string]any{"name": "x"})
+	write("job.failed", cs[4], map[string]any{"name": "x"})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 1 || strings.Contains(got[0]["title"].(string), "D") {
+		t.Fatalf("cluster D gedempt: %+v", got)
+	}
+	n, _ = s.Noise(ctx, 7)
+	found := false
+	for _, m := range n.Muted {
+		if m.Event == ClusterMuteKey(cs[3].String()) && m.Label == "Cluster D" && m.Until != nil {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("gedempt cluster: %+v", n.Muted)
+	}
 }
 
 func TestBundleMessage(t *testing.T) {

@@ -39,6 +39,9 @@ type Message struct {
 	// Link opent ClusterForge op de juiste plek; leeg zonder.
 	Link string
 	At   time.Time
+	// Cluster is het id van het cluster waar de melding over gaat, als er
+	// één is (backlog 236: per cluster dempen). Gaat niet mee naar buiten.
+	Cluster string
 }
 
 // FieldError is een fout in wat de gebruiker invulde.

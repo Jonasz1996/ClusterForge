@@ -5,6 +5,7 @@ import { useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
+import { useClusters } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import {
   useMuteNotify,
@@ -693,6 +694,8 @@ const outcomeLabel: Record<string, string> = {
 
 function Noise({ isAdmin }: { isAdmin: boolean }) {
   const [days, setDays] = useState<1 | 7 | 30>(7);
+  const clusters = useClusters().data ?? [];
+  const [muteCluster, setMuteCluster] = useState("");
   const q = useNotifyNoise(days);
   const mute = useMuteNotify();
   // Backlog 199: voor altijd, of maar voor een tijd.
@@ -738,20 +741,56 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
           .
         </p>
       )}
-      {isAdmin && d.sources.some((s) => s.mutable && !s.muted) && (
-        <label className="flex items-center gap-2 text-xs">
-          Dempen
-          <Select
-            className="w-36"
-            value={String(hours)}
-            onChange={(e) => setHours(Number(e.target.value) as 0 | 24 | 168)}
-            aria-label="Hoe lang dempen"
-          >
-            <option value="24">voor 24 uur</option>
-            <option value="168">voor 7 dagen</option>
-            <option value="0">voor altijd</option>
-          </Select>
-        </label>
+      {isAdmin && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <label className="flex items-center gap-2">
+            Dempen
+            <Select
+              className="w-36"
+              value={String(hours)}
+              onChange={(e) => setHours(Number(e.target.value) as 0 | 24 | 168)}
+              aria-label="Hoe lang dempen"
+            >
+              <option value="24">voor 24 uur</option>
+              <option value="168">voor 7 dagen</option>
+              <option value="0">voor altijd</option>
+            </Select>
+          </label>
+          {/* Backlog 236: een heel cluster dempen, bv. tijdens onderhoud. */}
+          {clusters.length > 0 && (
+            <>
+              <Select
+                className="w-44"
+                value={muteCluster}
+                onChange={(e) => setMuteCluster(e.target.value)}
+                aria-label="Cluster om te dempen"
+              >
+                <option value="">Cluster kiezen…</option>
+                {clusters
+                  .filter(
+                    (c) => !d.muted.some((m) => m.event === `cluster:${c.id}`),
+                  )
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </Select>
+              <Button
+                variant="secondary"
+                disabled={!muteCluster || mute.isPending}
+                onClick={() => {
+                  const c = clusters.find((x) => x.id === muteCluster);
+                  if (!c) return;
+                  void set(`cluster:${c.id}`, `Cluster ${c.name}`, true);
+                  setMuteCluster("");
+                }}
+              >
+                Cluster dempen…
+              </Button>
+            </>
+          )}
+        </div>
       )}
       {d.sources.length > 0 && (
         <table className="w-full text-left text-xs">
