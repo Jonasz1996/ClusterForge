@@ -98,7 +98,8 @@ SELECT count(*) FROM proxmox_connections;
 -- name: ListStuckNodes :many
 -- Testronde 30/11, punt 10 en 11: nodes waarvan de agent vastzittende
 -- processen of FUSE-mounts meldt, uit facts van na since.
-SELECT n.id, n.hostname, cl.name AS cluster_name, cl.environment AS cluster_env, (f.facts->'stuck')::jsonb AS stuck
+SELECT n.id, n.hostname, cl.name AS cluster_name, cl.environment AS cluster_env, (f.facts->'stuck')::jsonb AS stuck,
+       (f.facts->'proxmox' IS NOT NULL)::boolean AS pve_host
 FROM node_facts f
 JOIN nodes n ON n.id = f.node_id
 LEFT JOIN clusters cl ON cl.id = n.cluster_id
