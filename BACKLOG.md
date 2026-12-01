@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | #580 |
 | 305 | Draaiboek: Terugdraaien na een update | #581 |
 | 306 | Grafana: Accounts en Toepassen per dag | #582 |
-| 307 | Data rollouts: failed_step en failed_node | PR_NR |
+| 307 | Data rollouts: failed_step en failed_node | #583 |
