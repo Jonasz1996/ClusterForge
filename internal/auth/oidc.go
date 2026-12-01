@@ -42,3 +42,40 @@ func (s *Service) CreateOIDCUser(ctx context.Context, username string, role stor
 	})
 	return user, nil
 }
+
+// UnlinkOIDC haalt de koppeling met Authentik weg (backlog 288). Het
+// lokale wachtwoord moet kloppen: zo kan wie ontkoppelt daarna zeker nog
+// lokaal aanmelden (een account dat Authentik maakte, heeft een onbekend
+// wachtwoord tot `clusterforge-server user reset`).
+func (s *Service) UnlinkOIDC(ctx context.Context, p Principal, password string) error {
+	user, err := s.q.GetUserByID(ctx, p.User.ID)
+	if err != nil {
+		return err
+	}
+	if user.OidcSubject == nil {
+		return ValidationError{"dit account is niet aan Authentik gekoppeld"}
+	}
+	if err := s.reauth.allowed(user.ID, s.now()); err != nil {
+		return err
+	}
+	ok, err := VerifyPassword(ctx, password, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.reauthFailed(ctx, user, "oidc_unlink", "bad_password")
+		return ErrInvalidCredentials
+	}
+	s.reauth.succeeded(user.ID)
+	if err := s.q.LinkUserOIDC(ctx, store.LinkUserOIDCParams{ID: user.ID}); err != nil {
+		return err
+	}
+	// Sessies via Authentik van dit account horen er niet meer bij.
+	if err := s.q.DeleteUserSessionsExcept(ctx, store.DeleteUserSessionsExceptParams{UserID: user.ID, ID: p.SessionID}); err != nil {
+		return err
+	}
+	return s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(user.ID), SubjectType: "user", SubjectID: user.ID.String(),
+		Action: "user.oidc_unlinked", Payload: map[string]any{"username": user.Username},
+	})
+}

@@ -335,19 +335,19 @@ func (e AssistantConversationInputSubjectType) Valid() bool {
 
 // Defines values for AttentionActionKind.
 const (
-	Link           AttentionActionKind = "link"
-	RestartService AttentionActionKind = "restart_service"
-	RunCommand     AttentionActionKind = "run_command"
+	AttentionActionKindLink           AttentionActionKind = "link"
+	AttentionActionKindRestartService AttentionActionKind = "restart_service"
+	AttentionActionKindRunCommand     AttentionActionKind = "run_command"
 )
 
 // Valid indicates whether the value is a known member of the AttentionActionKind enum.
 func (e AttentionActionKind) Valid() bool {
 	switch e {
-	case Link:
+	case AttentionActionKindLink:
 		return true
-	case RestartService:
+	case AttentionActionKindRestartService:
 		return true
-	case RunCommand:
+	case AttentionActionKindRunCommand:
 		return true
 	default:
 		return false
@@ -5177,16 +5177,19 @@ func (e ExportAuditParamsActorType) Valid() bool {
 
 // Defines values for StartOidcLoginParamsMode.
 const (
-	Login  StartOidcLoginParamsMode = "login"
-	Reauth StartOidcLoginParamsMode = "reauth"
+	StartOidcLoginParamsModeLink   StartOidcLoginParamsMode = "link"
+	StartOidcLoginParamsModeLogin  StartOidcLoginParamsMode = "login"
+	StartOidcLoginParamsModeReauth StartOidcLoginParamsMode = "reauth"
 )
 
 // Valid indicates whether the value is a known member of the StartOidcLoginParamsMode enum.
 func (e StartOidcLoginParamsMode) Valid() bool {
 	switch e {
-	case Login:
+	case StartOidcLoginParamsModeLink:
 		return true
-	case Reauth:
+	case StartOidcLoginParamsModeLogin:
+		return true
+	case StartOidcLoginParamsModeReauth:
 		return true
 	default:
 		return false
@@ -14012,7 +14015,10 @@ type MapLayerLayer string
 type Me struct {
 	// AuthMethod password = lokale login, oidc = via Authentik
 	AuthMethod MeAuthMethod `json:"auth_method"`
-	CsrfToken  string       `json:"csrf_token"`
+
+	// AuthentikLinked Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)
+	AuthentikLinked *bool  `json:"authentik_linked,omitempty"`
+	CsrfToken       string `json:"csrf_token"`
 
 	// Mfa Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)
 	Mfa              bool      `json:"mfa"`
@@ -14560,7 +14566,7 @@ type OidcSettings struct {
 	// Issuer Bv. https://auth.voorbeeld.be/application/o/clusterforge/
 	Issuer string `json:"issuer"`
 
-	// LinkByUsername Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld
+	// LinkByUsername Vervallen (backlog 288, SSO-principe): altijd false en genegeerd; koppelen gebeurt alleen expliciet in je eigen instellingen
 	LinkByUsername bool `json:"link_by_username"`
 
 	// LogoutAtProvider Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)
@@ -18487,6 +18493,11 @@ type StartOidcLoginParams struct {
 // StartOidcLoginParamsMode defines parameters for StartOidcLogin.
 type StartOidcLoginParamsMode string
 
+// UnlinkOidcJSONBody defines parameters for UnlinkOidc.
+type UnlinkOidcJSONBody struct {
+	Password string `json:"password"`
+}
+
 // ResumeAutoBrakeJSONBody defines parameters for ResumeAutoBrake.
 type ResumeAutoBrakeJSONBody struct {
 	Kind     string             `json:"kind"`
@@ -19557,6 +19568,9 @@ type LoginJSONRequestBody = LoginRequest
 // UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
 type UnblockLoginJSONRequestBody UnblockLoginJSONBody
 
+// UnlinkOidcJSONRequestBody defines body for UnlinkOidc for application/json ContentType.
+type UnlinkOidcJSONRequestBody UnlinkOidcJSONBody
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
 
@@ -20387,9 +20401,12 @@ type ServerInterface interface {
 	// OidcCallback Authentik stuurt de browser hierheen terug (redirect URI)
 	// (GET /auth/oidc/callback)
 	OidcCallback(w http.ResponseWriter, r *http.Request, params OidcCallbackParams)
-	// StartOidcLogin Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+	// StartOidcLogin Naar Authentik om aan te melden (mode=login), een gevoelige actie opnieuw te bevestigen (mode=reauth) of je lokale account te koppelen (mode=link)
 	// (GET /auth/oidc/start)
 	StartOidcLogin(w http.ResponseWriter, r *http.Request, params StartOidcLoginParams)
+	// UnlinkOidc Je eigen account ontkoppelen van Authentik (met je lokale wachtwoord)
+	// (POST /auth/oidc/unlink)
+	UnlinkOidc(w http.ResponseWriter, r *http.Request)
 	// ChangePassword Wachtwoord wijzigen; andere sessies worden beëindigd
 	// (POST /auth/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
@@ -22337,9 +22354,15 @@ func (_ Unimplemented) OidcCallback(w http.ResponseWriter, r *http.Request, para
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// StartOidcLogin Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+// StartOidcLogin Naar Authentik om aan te melden (mode=login), een gevoelige actie opnieuw te bevestigen (mode=reauth) of je lokale account te koppelen (mode=link)
 // (GET /auth/oidc/start)
 func (_ Unimplemented) StartOidcLogin(w http.ResponseWriter, r *http.Request, params StartOidcLoginParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlinkOidc Je eigen account ontkoppelen van Authentik (met je lokale wachtwoord)
+// (POST /auth/oidc/unlink)
+func (_ Unimplemented) UnlinkOidc(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26929,6 +26952,20 @@ func (siw *ServerInterfaceWrapper) StartOidcLogin(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartOidcLogin(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkOidc operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkOidc(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkOidc(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41218,6 +41255,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/start", wrapper.StartOidcLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/oidc/unlink", wrapper.UnlinkOidc)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)

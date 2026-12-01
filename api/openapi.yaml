@@ -284,13 +284,38 @@ paths:
   /auth/oidc/start:
     get:
       operationId: startOidcLogin
-      summary: Naar Authentik om aan te melden (mode=login) of om een gevoelige actie opnieuw te bevestigen (mode=reauth)
+      summary: Naar Authentik om aan te melden (mode=login), een gevoelige actie opnieuw te bevestigen (mode=reauth) of je lokale account te koppelen (mode=link)
+      description: |
+        mode=link (backlog 288): alleen met een lokale sessie van een account dat nog niet gekoppeld is. Na de aanmelding bij
+        Authentik wordt die Authentik-gebruiker aan jouw account gekoppeld; daarna terug naar /instellingen. Een
+        Authentik-gebruiker wordt nooit vanzelf aan een bestaand account gekoppeld.
       security: []
       parameters:
-        - { name: mode, in: query, schema: { type: string, enum: [login, reauth] } }
+        - { name: mode, in: query, schema: { type: string, enum: [login, reauth, link] } }
         - { name: terug, in: query, schema: { type: string }, description: Pad binnen ClusterForge om na het inloggen naar terug te gaan }
       responses:
         "302": { description: Door naar Authentik }
+  /auth/oidc/unlink:
+    post:
+      operationId: unlinkOidc
+      summary: Je eigen account ontkoppelen van Authentik (met je lokale wachtwoord)
+      description: |
+        Vraagt het lokale wachtwoord, zodat je daarna zeker nog lokaal kan aanmelden. Beëindigt je andere sessies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "204": { description: Ontkoppeld }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback
@@ -14893,6 +14918,7 @@ components:
         session_expires_at: { type: string, format: date-time }
         auth_method: { type: string, enum: [password, oidc], description: "password = lokale login, oidc = via Authentik" }
         mfa: { type: boolean, description: "Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)" }
+        authentik_linked: { type: boolean, description: "Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)" }
     Attention:
       type: object
       required: [items, badges]
@@ -14978,7 +15004,7 @@ components:
         admin_group: { type: string, description: Authentik-groep die beheerder wordt; leeg = rol niet uit Authentik }
         viewer_group: { type: string, description: Authentik-groep die kijker wordt }
         auto_create: { type: boolean, description: Onbekende Authentik-gebruikers krijgen meteen een account }
-        link_by_username: { type: boolean, description: Een Authentik-gebruiker met dezelfde gebruikersnaam als een bestaand account wordt eraan gekoppeld }
+        link_by_username: { type: boolean, description: "Vervallen (backlog 288, SSO-principe): altijd false en genegeerd; koppelen gebeurt alleen expliciet in je eigen instellingen" }
         trust_mfa: { type: boolean, description: "Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token" }
         logout_at_provider: { type: boolean, description: "Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint)" }
         can_store_secret: { type: boolean, description: CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) }

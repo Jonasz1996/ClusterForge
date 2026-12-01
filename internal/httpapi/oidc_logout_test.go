@@ -31,6 +31,7 @@ func TestOIDCLogout(t *testing.T) {
 	type out struct {
 		EndSessionURL string `json:"end_session_url"`
 	}
+	oidcLinkLocal(t, e, f, "jonas", "een-lang-wachtwoord", map[string]any{"sub": "s-jonas", "preferred_username": "jonas"})
 	login := func() *client {
 		b := e.browser()
 		oidcLogin(t, b, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-jonas", "preferred_username": "jonas"})

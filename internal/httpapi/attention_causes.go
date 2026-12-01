@@ -98,17 +98,17 @@ func attentionCauses(clusters []store.ListClustersRow, nodes []gen.Node) (items 
 		}
 		ids := slices.Clone(g.ids)
 		actions := []gen.AttentionAction{
-			{Kind: gen.Link, Label: "Logs van " + p.Unit,
+			{Kind: gen.AttentionActionKindLink, Label: "Logs van " + p.Unit,
 				Href: ptr("/logs?node=" + g.ids[0].String() + "&kind=journal&name=" + url.QueryEscape(p.Unit))},
-			{Kind: gen.RestartService, Label: restartLabel(len(ids)), Unit: ptr(p.Unit), NodeIds: &ids},
+			{Kind: gen.AttentionActionKindRestartService, Label: restartLabel(len(ids)), Unit: ptr(p.Unit), NodeIds: &ids},
 		}
 		switch {
 		case p.Unit == "ufw":
-			actions = append(actions, gen.AttentionAction{Kind: gen.Link, Label: "Firewall", Href: ptr("/firewall?tab=nodes")})
+			actions = append(actions, gen.AttentionAction{Kind: gen.AttentionActionKindLink, Label: "Firewall", Href: ptr("/firewall?tab=nodes")})
 		case p.Unit == "crowdsec" || strings.HasPrefix(p.Unit, "crowdsec-"):
-			actions = append(actions, gen.AttentionAction{Kind: gen.Link, Label: "CrowdSec", Href: ptr("/crowdsec")})
+			actions = append(actions, gen.AttentionAction{Kind: gen.AttentionActionKindLink, Label: "CrowdSec", Href: ptr("/crowdsec")})
 		case p.Unit == "docker" || p.Unit == "containerd":
-			actions = append(actions, gen.AttentionAction{Kind: gen.Link, Label: "Docker", Href: ptr("/docker")})
+			actions = append(actions, gen.AttentionAction{Kind: gen.AttentionActionKindLink, Label: "Docker", Href: ptr("/docker")})
 		}
 		it.Actions = &actions
 		items = append(items, it)
@@ -151,7 +151,7 @@ func causeHelp(p status.ServiceProblem, n int, down bool) string {
 // decorate zet de impact en de vaste acties bij de andere regels.
 func decorate(it *gen.AttentionItem) {
 	link := func(label, href string) gen.AttentionAction {
-		return gen.AttentionAction{Kind: gen.Link, Label: label, Href: ptr(href)}
+		return gen.AttentionAction{Kind: gen.AttentionActionKindLink, Label: label, Href: ptr(href)}
 	}
 	set := func(i gen.AttentionItemImpact) {
 		if it.Impact == nil {
@@ -208,7 +208,7 @@ func (s *Server) loginBlockAttention(ctx context.Context) []gen.AttentionItem {
 		"Was het een vergissing, hef de blokkade dan op bij Instellingen → Login-blokkades."
 	return []gen.AttentionItem{{
 		Id: "login-blocked", Tone: gen.AttentionItemToneAmber, Count: len(blocks), Href: "/instellingen#login-blokkades",
-		Actions: &[]gen.AttentionAction{{Kind: gen.Link, Label: "Opheffen…", Href: ptr("/instellingen#login-blokkades")}, {Kind: gen.Link, Label: "Logboek", Href: ptr("/logboek")}},
+		Actions: &[]gen.AttentionAction{{Kind: gen.AttentionActionKindLink, Label: "Opheffen…", Href: ptr("/instellingen#login-blokkades")}, {Kind: gen.AttentionActionKindLink, Label: "Logboek", Href: ptr("/logboek")}},
 		Title:   plural(len(blocks), "blokkade", "blokkades") + " van inloggen na mislukte pogingen",
 		Detail:  names(parts), Help: &help,
 	}}

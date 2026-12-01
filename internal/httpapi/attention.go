@@ -372,7 +372,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 					Detail: "geen VRRP (protocol 112) van " + strings.Join(n.Plan.VRRPMissing, ", "),
 					Help: ptr("keepalived op " + n.Hostname + " hoort de andere node niet en neemt het VIP er ook bij: twee nodes met hetzelfde IP. " +
 						"VRRP toelaten zet per andere node een ufw-regel (ufw allow proto vrrp from <ip>) en verandert verder niets."),
-					Actions: &[]gen.AttentionAction{{Kind: gen.RunCommand, Label: "VRRP toelaten", Title: ptr("VRRP toelaten op " + n.Hostname),
+					Actions: &[]gen.AttentionAction{{Kind: gen.AttentionActionKindRunCommand, Label: "VRRP toelaten", Title: ptr("VRRP toelaten op " + n.Hostname),
 						Script: ptr(firewall.VRRPScript(n.Plan.VRRPMissing)), NodeIds: &[]uuid.UUID{n.NodeID}}}}
 				items = append(items, it)
 			}

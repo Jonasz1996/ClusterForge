@@ -40,7 +40,7 @@ function Form({ initial }: { initial: OidcSettings }) {
     admin_group: initial.admin_group,
     viewer_group: initial.viewer_group,
     auto_create: initial.auto_create,
-    link_by_username: initial.link_by_username,
+    link_by_username: false,
     trust_mfa: initial.trust_mfa,
     logout_at_provider: initial.logout_at_provider,
   });
@@ -153,7 +153,9 @@ function Form({ initial }: { initial: OidcSettings }) {
           <Input id="oidc-viewer" value={v.viewer_group} onChange={(e) => set("viewer_group", e.target.value)} placeholder="clusterforge-viewers" />
         </Field>
       </div>
-      {check("oidc-link", "link_by_username", "Koppelen op gebruikersnaam", "Een Authentik-gebruiker met dezelfde naam als een bestaand account (zoals jonas) wordt eraan gekoppeld.")}
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        Een bestaand account koppelt elke gebruiker zelf, lokaal aangemeld, bij Instellingen → Authentik koppelen. Een Authentik-gebruiker met de naam van een bestaand account komt niet binnen tot die koppeling er is; lokaal aanmelden blijft altijd werken.
+      </p>
       {check("oidc-create", "auto_create", "Nieuwe gebruikers meteen een account geven")}
       {check(
         "oidc-trust",

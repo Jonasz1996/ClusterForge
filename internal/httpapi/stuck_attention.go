@@ -98,9 +98,9 @@ func (s *Server) stuckAttention(ctx context.Context) []gen.AttentionItem {
 			}
 		}
 		id := r.ID
-		actions := []gen.AttentionAction{{Kind: gen.Link, Label: "Node bekijken", Href: ptr("/nodes/detail?id=" + id.String())}}
+		actions := []gen.AttentionAction{{Kind: gen.AttentionActionKindLink, Label: "Node bekijken", Href: ptr("/nodes/detail?id=" + id.String())}}
 		if r.PveHost {
-			actions = append(actions, gen.AttentionAction{Kind: gen.RestartService, Label: "pvestatd herstarten", Unit: ptr("pvestatd"), NodeIds: &[]uuid.UUID{id}})
+			actions = append(actions, gen.AttentionAction{Kind: gen.AttentionActionKindRestartService, Label: "pvestatd herstarten", Unit: ptr("pvestatd"), NodeIds: &[]uuid.UUID{id}})
 		}
 		out = append(out, gen.AttentionItem{
 			Id: "stuck-" + id.String(), Tone: tone, Count: total, Href: "/nodes/detail?id=" + id.String(),

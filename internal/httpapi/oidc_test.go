@@ -6,6 +6,7 @@ import (
 	"net/http/cookiejar"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/oidc/oidctest"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -57,10 +58,26 @@ func oidcLogin(t *testing.T, c *client, f *oidctest.Fake, start string, claims m
 	return c.location(f.Authorize(t, auth, claims))
 }
 
+// oidcLinkLocal meldt lokaal aan en koppelt dat account expliciet aan een
+// Authentik-gebruiker (backlog 288); geeft de lokale browser terug.
+func oidcLinkLocal(t *testing.T, e *testEnv, f *oidctest.Fake, user, pass string, claims map[string]any) *client {
+	t.Helper()
+	l := e.browser()
+	if s, _, _ := l.login(user, pass, ""); s != 200 {
+		t.Fatalf("lokale login %s: %d", user, s)
+	}
+	if loc := oidcLogin(t, l, f, "/api/v1/auth/oidc/start?mode=link", claims); loc != "/instellingen?authentik=gekoppeld" {
+		t.Fatalf("koppelen %s: %q", user, loc)
+	}
+	return l
+}
+
 func TestOIDCLogin(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
 	f := oidctest.New(t, "clusterforge", "geheim")
+	// Meer aanmeldingen dan de grens per IP (koppelen telt mee).
+	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
 	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
 	e.createUser("tweede", "een-lang-wachtwoord", store.UserRoleAdmin)
 	admin := e.client()
@@ -104,7 +121,32 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("test: %d %+v", s, test)
 	}
 
-	// Jonas meldt aan via Authentik met MFA: gekoppeld aan zijn account.
+	// Backlog 288: Jonas' Authentik-gebruiker heeft dezelfde naam als zijn
+	// account, maar wordt nooit vanzelf gekoppeld.
+	jonasClaims := map[string]any{"sub": "s-jonas", "preferred_username": "Jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"}}
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", jonasClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") || !strings.Contains(loc, "koppel") {
+		t.Fatalf("niet gekoppeld: %q", loc)
+	}
+	// Koppelen zonder lokale sessie kan niet.
+	if loc := e.browser().location("/api/v1/auth/oidc/start?mode=link"); loc != "/instellingen?authentik_fout=niet+ingelogd" {
+		t.Fatalf("koppelen zonder sessie: %q", loc)
+	}
+	// Lokaal aangemeld en zelf koppelen.
+	local := oidcLinkLocal(t, e, f, "jonas", "een-lang-wachtwoord", jonasClaims)
+	var lm struct {
+		AuthentikLinked bool `json:"authentik_linked"`
+	}
+	if s := local.do("GET", "/api/v1/auth/me", nil, &lm); s != 200 || !lm.AuthentikLinked {
+		t.Fatalf("me na koppelen: %d %+v", s, lm)
+	}
+	// Dezelfde Authentik-gebruiker aan een tweede account: geweigerd.
+	tw := e.browser()
+	tw.login("tweede", "een-lang-wachtwoord", "")
+	if loc := oidcLogin(t, tw, f, "/api/v1/auth/oidc/start?mode=link", jonasClaims); !strings.HasPrefix(loc, "/instellingen?authentik_fout=") {
+		t.Fatalf("tweede koppeling: %q", loc)
+	}
+
+	// Jonas meldt aan via Authentik met MFA: zijn gekoppelde account.
 	b := e.browser()
 	if loc := oidcLogin(t, b, f, "/api/v1/auth/oidc/start?terug=/nodes", map[string]any{
 		"sub": "s-jonas", "preferred_username": "Jonas", "groups": []string{"cf-admins"}, "amr": []string{"pwd", "mfa"},
@@ -175,6 +217,7 @@ func TestOIDCLogin(t *testing.T) {
 		t.Fatalf("logboek: %d %v", revoked, err)
 	}
 	// Uit de admingroep: de rol volgt Authentik.
+	oidcLinkLocal(t, e, f, "tweede", "een-lang-wachtwoord", map[string]any{"sub": "s-tweede", "preferred_username": "tweede", "groups": []string{"cf-admins"}})
 	t2 := e.browser()
 	oidcLogin(t, t2, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-tweede", "preferred_username": "tweede", "groups": []string{"cf-viewers"}})
 	t2.do("GET", "/api/v1/auth/me", nil, &m)
@@ -195,5 +238,22 @@ func TestOIDCLogin(t *testing.T) {
 	// De lokale login blijft werken als noodweg.
 	if s, _, _ := e.client().login("jonas", "een-lang-wachtwoord", ""); s != 200 {
 		t.Fatalf("lokale login: %d", s)
+	}
+
+	// Ontkoppelen vraagt het lokale wachtwoord en beëindigt de andere sessies.
+	if s := local.do("POST", "/api/v1/auth/oidc/unlink", map[string]any{"password": "fout-wachtwoord"}, &er); s != http.StatusBadRequest || er.Code != "invalid_credentials" {
+		t.Fatalf("ontkoppelen met fout wachtwoord: %d %+v", s, er)
+	}
+	if s := local.do("POST", "/api/v1/auth/oidc/unlink", map[string]any{"password": "een-lang-wachtwoord"}, nil); s != http.StatusNoContent {
+		t.Fatalf("ontkoppelen: %d", s)
+	}
+	if s := local.do("GET", "/api/v1/auth/me", nil, &lm); s != 200 || lm.AuthentikLinked {
+		t.Fatalf("me na ontkoppelen: %d %+v", s, lm)
+	}
+	if s := b.do("GET", "/api/v1/auth/me", nil, nil); s != http.StatusUnauthorized {
+		t.Fatalf("Authentik-sessie na ontkoppelen: %d", s)
+	}
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", jonasClaims); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+		t.Fatalf("na ontkoppelen weer vanzelf gekoppeld: %q", loc)
 	}
 }

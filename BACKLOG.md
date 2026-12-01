@@ -126,7 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 288 | SSO-principe (Jonas 1/12): Authentik nooit automatisch aan een bestaand account koppelen. "Koppelen op gebruikersnaam" weg; "Koppelen aan Authentik" en "Ontkoppelen" in je eigen profiel (lokaal ingelogd, dan Authentik en bevestigen); een niet-gekoppelde SSO-login met een bestaande naam weigeren met uitleg | auth | H | Lokale login blijft altijd; koppelen alleen expliciet. |
 | 279 | Update-snapshots: filter per cluster en "alles van deze taak verwijderen…" | web | M | Na elke Toepassen komen er snapshots bij. |
 | 280 | Data: tabel `update_snapshots` (node, gast, genomen, teruggezet, verwijderd) | data | L | Snapshots opvolgen in Power BI. |
 | 281 | Prometheus: snapshots die vóór Toepassen mislukten (teller per cluster) | metrics | M | Een stille fout zichtbaar maken. |
@@ -419,3 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 277 | Authentik: dump vóór nieuw image | #553 |
 | 287 | Homepage: dump terugzetten | #554 |
 | 278 | Snapshot vóór Toepassen per cluster | #555 |
+| 288 | SSO: Authentik alleen expliciet koppelen | #557 |
