@@ -129,6 +129,14 @@ afgewerkt (accounts, aanmeldpagina, data, metriek en docs). 301 tot 312
 zijn de nieuwe lijst: wat er na een mislukte update te doen is zichtbaar
 maken, 2FA opvolgen en Toepassen meten.
 
+Ronde 26 (1/12 middag): punten 301 tot 312 zijn klaar (#577 tot #587 en
+deze). Beheerders zonder 2FA in Wat moet ik doen en de weekmelding, de
+laatste login per account, de weg terug na een mislukte update op de
+taak en in het draaiboek, Toepassen gemeten (data, metriek, Grafana) en
+een eerlijkere status bij Authentik, cssthema en VaultX. 313 tot 324 zijn
+de nieuwe lijst: accounts verder beheren vanuit de GUI en Toepassen per
+node opvolgen.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -138,7 +146,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 312 | API-gids: metrieken, tabellen en alarmen van ronde 25, en lijst ronde 26 | docs | L | Elke ronde afsluiten. |
+| 313 | Accounts: een account uitschakelen of weer inschakelen (beheerder, met bevestiging; nooit het laatste actieve beheerdersaccount) | web | H | Oude accounts opruimen zonder CLI; niets wordt verwijderd. |
+| 314 | Accounts: de 2FA van een ander account wissen (beheerder, eigen wachtwoord, bevestiging) | web | M | Authenticator kwijt zonder de CLI-reset. |
+| 315 | Wat moet ik doen: actieve accounts zonder login in 90 dagen (alleen tonen) | aandacht | M | Ongebruikte accounts zijn een risico. |
+| 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
+| 317 | Toepassen-venster: de laatste mislukte Toepassen van dit cluster, met de node waar ze stopte | web | M | Voor je opnieuw toepast, zie je wat de vorige keer misliep. |
+| 318 | Taken: filter Toepassen met uitkomst | web | L | Mislukte uitrollen snel terugvinden. |
+| 319 | Prometheus: accounts zonder login in 90 dagen (clusterforge_accounts{kind="stale"}) | metriek | L | Zelfde cijfer als 315, voor Grafana. |
+| 320 | Grafana: paneel mislukte Toepassen per node (rollouts.failed_node) | grafana | L | Welke node houdt updates tegen. |
+| 321 | Docs: recepten-bijwerken, de status-commando's en de health-check na een herstart uitleggen | docs | M | Wat "LET OP" in Stand van deze node betekent. |
+| 322 | Draaiboek: alarm "nieuwe versie start niet gezond" per app-recept, met wat je doet | docs | M | Het alarm staat waar je het zoekt. |
+| 323 | Weekrapport: per cluster de mislukte Toepassen (top 5) | rapport | L | Zien welk cluster steeds misloopt. |
+| 324 | API-gids: metrieken, tabellen en alarmen van ronde 26, en lijst ronde 27 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -455,3 +474,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 309 | Weekmelding: beheerders zonder 2FA | #585 |
 | 310 | Authentik status: image en vergrendeling | #586 |
 | 311 | cssthema en VaultX status: draait de gebouwde commit | #587 |
+| 312 | API-gids ronde 25 + lijst ronde 26 | #588 |
