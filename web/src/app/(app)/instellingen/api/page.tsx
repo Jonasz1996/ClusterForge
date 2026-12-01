@@ -150,6 +150,10 @@ const dataSetGuide: [string, string][] = [
     "Elke Toepassen: cluster, versie, revisie, wie, uitkomst, nodes, snapshots en duur.",
   ],
   [
+    "users",
+    "Elk account: rol, 2FA, aan Authentik gekoppeld, uitgeschakeld, laatste login en logins in 30 dagen; geen geheimen.",
+  ],
+  [
     "update_snapshots",
     "Elke snapshot die ClusterForge nam vóór een update of Toepassen: node, gast, taak, genomen, teruggezet en verwijderd.",
   ],
