@@ -114,6 +114,9 @@ type Daily struct {
 	// in de weekmelding; leeg zonder zegels.
 	ChainHead string
 	ChainSeq  int64
+	// API (backlog 120): geremde sleutels van de voorbije 24 uur en routes
+	// met veel 5xx in het laatste uur, één regel per soort.
+	API []string
 }
 
 // DailyOld is een regel van Wat moet ik doen met sinds wanneer ze er staat.
@@ -1310,6 +1313,12 @@ func dailyText(d Daily, link string, at time.Time) Message {
 		lines = append(lines, "Staat het langst open:")
 		for _, o := range d.Oldest {
 			lines = append(lines, "- "+o.Title+" (sinds "+daysAgo(at.Sub(o.Since))+")")
+		}
+	}
+	if len(d.API) > 0 {
+		lines = append(lines, "API:")
+		for _, a := range d.API {
+			lines = append(lines, "- "+a)
 		}
 	}
 	if d.ChainHead != "" {

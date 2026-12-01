@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -67,6 +68,7 @@ func (s *Server) dailyDigest(ctx context.Context) (notify.Daily, error) {
 	}
 	d.Oldest = dailyOldestOf(a.Items, now)
 	d.Week = s.dailyWeek(ctx, now)
+	d.API = s.dailyAPI(ctx, now)
 	// Backlog 111: elke dag de kop van de logboekketen buiten ClusterForge.
 	_ = s.pool.QueryRow(ctx, `SELECT seq, encode(hash, 'hex') FROM event_seals ORDER BY seq DESC LIMIT 1`).Scan(&d.ChainSeq, &d.ChainHead)
 	return d, nil
@@ -113,6 +115,45 @@ func (s *Server) dailyWeek(ctx context.Context, now time.Time) []string {
 		}
 	} else {
 		s.log.WarnContext(ctx, "dagoverzicht: sleutels", "err", err)
+	}
+	return out
+}
+
+// dailyAPI (backlog 120): welke sleutels de voorbije 24 uur geremd werden
+// (uren met remming, uit het logboek) en welke routes nu veel 5xx geven,
+// zoals de regel api-route-errors. Wat niet te lezen is, valt weg.
+func (s *Server) dailyAPI(ctx context.Context, now time.Time) []string {
+	var out []string
+	rows, err := s.pool.Query(ctx, `SELECT payload->>'name', coalesce(payload->>'kind', 'api'), count(*)::int FROM events
+		WHERE action = 'api_token.rate_limited' AND ts >= $1 GROUP BY 1, 2 ORDER BY 3 DESC, 1 LIMIT 5`, now.Add(-24*time.Hour))
+	if err == nil {
+		var limited []string
+		for rows.Next() {
+			var name, kind string
+			var n int
+			if rows.Scan(&name, &kind, &n) != nil {
+				continue
+			}
+			if kind == "import" {
+				name = "importsleutel " + name
+			}
+			limited = append(limited, name+" ("+plural(n, "uur", "uur")+")")
+		}
+		rows.Close()
+		if len(limited) > 0 {
+			out = append(out, "geremd: "+names(limited))
+		}
+	} else {
+		s.log.WarnContext(ctx, "dagoverzicht: geremde sleutels", "err", err)
+	}
+	if s.routes != nil {
+		var failing []string
+		for _, f := range s.routes.failing(now, routeErrMin, routeErrShare) {
+			failing = append(failing, fmt.Sprintf("%s (%d van %d)", f.Route, f.Errors, f.Total))
+		}
+		if len(failing) > 0 {
+			out = append(out, "veel 5xx in het laatste uur: "+names(failing))
+		}
 	}
 	return out
 }

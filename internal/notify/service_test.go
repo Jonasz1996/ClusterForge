@@ -647,3 +647,11 @@ func TestChannelFails(t *testing.T) {
 		t.Fatalf("na gelukt: %+v", l)
 	}
 }
+
+func TestDailyTextAPI(t *testing.T) {
+	at := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
+	m := dailyText(Daily{API: []string{"geremd: homepage (2 uur)"}}, "", at)
+	if !strings.Contains(m.Body, "API:\n- geremd: homepage (2 uur)") {
+		t.Fatalf("%s", m.Body)
+	}
+}
