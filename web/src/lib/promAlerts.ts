@@ -215,6 +215,14 @@ export const promAlerts: PromAlert[] = [
       "De melding {{ $labels.event }} is al een week voor altijd gedempt; is dat nog nodig?",
   },
   {
+    alert: "ClusterForgeDataNietGelezen",
+    expr: "time() - clusterforge_data_last_read_timestamp_seconds > 2 * 86400",
+    for: "1h",
+    severity: "warning",
+    summary:
+      "De tabel {{ $labels.table }} werd al twee dagen niet meer gelezen; ververst Power BI nog?",
+  },
+  {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",

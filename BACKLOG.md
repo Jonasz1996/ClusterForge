@@ -102,7 +102,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 217 | Prometheus: hoe vaak `/data` gelezen wordt, per tabel | metrics | L | Zien of Power BI nog ververst. |
 | 218 | Meldingen: een bundelbericht linkt naar Wat moet ik doen | meldingen | L | Van de gsm meteen naar de lijst. |
 | 219 | Meldingen: bij Ruis de laatste titels per soort tonen | meldingen | L | Beslissen over dempen zonder te zoeken. |
 | 220 | API-gids: metrieken en alarmen van ronde 18 | docs | L | Elke ronde afsluiten in Instellingen → API. |
@@ -327,3 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 214 | Data-export: kolommen kiezen | #486 |
 | 215 | Handleiding: ClusterForge in Grafana | #487 |
 | 216 | Prometheus: gedempte meldingen | #488 |
+| 217 | Prometheus: lezingen van /data per tabel | #489 |
