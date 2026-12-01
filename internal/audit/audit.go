@@ -135,11 +135,15 @@ func (s *Service) List(ctx context.Context, f Filter) ([]Entry, *int64, error) {
 // MaxExport. flush wordt na elke portie aangeroepen. Het geeft het aantal
 // regels terug.
 func (s *Service) Export(ctx context.Context, f Filter, w io.Writer, flush func() error) (int, error) {
+	enc := json.NewEncoder(w)
+	return s.export(ctx, f, func(e Entry) error { return enc.Encode(e) }, flush)
+}
+
+func (s *Service) export(ctx context.Context, f Filter, write func(Entry) error, flush func() error) (int, error) {
 	n, err := s.names(ctx)
 	if err != nil {
 		return 0, err
 	}
-	enc := json.NewEncoder(w)
 	count := 0
 	for count < MaxExport {
 		rows, err := s.q.ListAudit(ctx, params(f, min(exportBatch, MaxExport-count)))
@@ -147,7 +151,7 @@ func (s *Service) Export(ctx context.Context, f Filter, w io.Writer, flush func(
 			return count, err
 		}
 		for _, r := range rows {
-			if err := enc.Encode(describe(r, n)); err != nil {
+			if err := write(describe(r, n)); err != nil {
 				return count, err
 			}
 		}

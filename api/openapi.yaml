@@ -509,11 +509,14 @@ paths:
   /audit/export:
     get:
       operationId: exportAudit
-      summary: Het logboek als NDJSON, met dezelfde filters (alleen admin)
+      summary: Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
       description: |
         Eén AuditEntry per regel, nieuwste eerst, hoogstens 100.000 regels.
         Elke export komt zelf in het logboek als audit.exported.
+        Met format=csv (backlog 40): een CSV-bestand met puntkomma's en een
+        UTF-8-BOM, zodat Excel het met accenten opent; één kolom per veld.
       parameters:
+        - { name: format, in: query, schema: { type: string, enum: [ndjson, csv], default: ndjson } }
         - $ref: "#/components/parameters/AuditFrom"
         - $ref: "#/components/parameters/AuditTo"
         - $ref: "#/components/parameters/AuditUser"
@@ -525,9 +528,11 @@ paths:
         - $ref: "#/components/parameters/AuditQuery"
       responses:
         "200":
-          description: Bijlage met NDJSON
+          description: Bijlage met NDJSON of CSV
           content:
             application/x-ndjson:
+              schema: { type: string, format: binary }
+            text/csv:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }

@@ -4620,6 +4620,24 @@ func (e ListAuditParamsActorType) Valid() bool {
 	}
 }
 
+// Defines values for ExportAuditParamsFormat.
+const (
+	Csv    ExportAuditParamsFormat = "csv"
+	Ndjson ExportAuditParamsFormat = "ndjson"
+)
+
+// Valid indicates whether the value is a known member of the ExportAuditParamsFormat enum.
+func (e ExportAuditParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Ndjson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportAuditParamsActorType.
 const (
 	ExportAuditParamsActorTypeAgent  ExportAuditParamsActorType = "agent"
@@ -16151,6 +16169,8 @@ type ListAuditParamsActorType string
 
 // ExportAuditParams defines parameters for ExportAudit.
 type ExportAuditParams struct {
+	Format *ExportAuditParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+
 	// From Vanaf dit tijdstip
 	From *AuditFrom `form:"from,omitempty" json:"from,omitempty"`
 
@@ -16174,6 +16194,9 @@ type ExportAuditParams struct {
 	// Q Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
 	Q *AuditQuery `form:"q,omitempty" json:"q,omitempty"`
 }
+
+// ExportAuditParamsFormat defines parameters for ExportAudit.
+type ExportAuditParamsFormat string
 
 // ExportAuditParamsActorType defines parameters for ExportAudit.
 type ExportAuditParamsActorType string
@@ -17567,7 +17590,7 @@ type ServerInterface interface {
 	// DownloadAuditArchive Eén gearchiveerde maand als gzip met één event per regel (alleen admin)
 	// (GET /audit/archive/{month})
 	DownloadAuditArchive(w http.ResponseWriter, r *http.Request, month string)
-	// ExportAudit Het logboek als NDJSON, met dezelfde filters (alleen admin)
+	// ExportAudit Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
 	// (GET /audit/export)
 	ExportAudit(w http.ResponseWriter, r *http.Request, params ExportAuditParams)
 	// GetAuditInfo Soorten, gebruikers en verwijderde onderwerpen voor de filters van het logboek (alleen admin)
@@ -19181,7 +19204,7 @@ func (_ Unimplemented) DownloadAuditArchive(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportAudit Het logboek als NDJSON, met dezelfde filters (alleen admin)
+// ExportAudit Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
 // (GET /audit/export)
 func (_ Unimplemented) ExportAudit(w http.ResponseWriter, r *http.Request, params ExportAuditParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -22716,6 +22739,19 @@ func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Re
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ExportAuditParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "from" -------------
 

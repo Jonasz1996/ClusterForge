@@ -504,9 +504,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Het logboek als NDJSON, met dezelfde filters (alleen admin)
+         * Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
          * @description Eén AuditEntry per regel, nieuwste eerst, hoogstens 100.000 regels.
          *     Elke export komt zelf in het logboek als audit.exported.
+         *     Met format=csv (backlog 40): een CSV-bestand met puntkomma's en een
+         *     UTF-8-BOM, zodat Excel het met accenten opent; één kolom per veld.
          */
         get: operations["exportAudit"];
         put?: never;
@@ -18658,6 +18660,7 @@ export interface operations {
     exportAudit: {
         parameters: {
             query?: {
+                format?: "ndjson" | "csv";
                 /** @description Vanaf dit tijdstip */
                 from?: components["parameters"]["AuditFrom"];
                 /** @description Tot (niet tot en met) dit tijdstip */
@@ -18681,13 +18684,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Bijlage met NDJSON */
+            /** @description Bijlage met NDJSON of CSV */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/x-ndjson": string;
+                    "text/csv": string;
                 };
             };
             400: components["responses"]["Error"];
