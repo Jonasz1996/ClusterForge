@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -72,7 +73,8 @@ func TestRenderMediaPlatform(t *testing.T) {
 			"MODELLEN_ROOT=/opt/cf-platform/modellen\n", "SLEUTELS_ROOT=/var/lib/cf-platform/sleutels/gezichten\n",
 			"ANALYSE_WORKER_KEY=" + sha256hex("analyse mediasleutel1") + "\n", "\nARR=uit\n", "\nPLATFORM_BLOB_SPLIT=false\n",
 			"\nPLATFORM_BLOB_DEFAULT_COPIES=2\n"},
-		"/etc/clusterforge/platform-arr.yaml": {"qbittorrent:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/torrents:/downloads\n",
+		"/etc/clusterforge/platform-arr.yaml": {"qbittorrent:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/qbittorrent:/config\n      - /var/lib/cf-platform/torrents:/downloads\n",
+			"      - /var/lib/cf-platform/arr:/data/arr\n", "prowlarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/prowlarr:/config\n",
 			"prowlarr:\n    restart: \"no\"\n", "platform:\n    volumes:\n      - /var/lib/cf-platform/torrents:/data/import/torrents\n"},
 		"/etc/clusterforge/platform-analyse.yaml":      {"analyse:\n    image: cf-platform:local", "analyse-omzetten:", "PLATFORM_ANALYSE_POSTGRES: \"true\""},
 		"/etc/systemd/system/cf-platform-status.timer": {"OnUnitActiveSec=60"},
@@ -138,14 +140,18 @@ func TestRenderMediaPlatform(t *testing.T) {
 func TestMediaPlatformSyncs(t *testing.T) {
 	tpl, c := mpContext(t, nil)
 	syncs, err := tpl.RenderSyncs(c)
-	if err != nil || len(syncs) != 2 {
+	if err != nil || len(syncs) != 3 {
 		t.Fatalf("syncs: %+v %v", syncs, err)
 	}
 	if s := syncs[0]; s.Name != "platform-sleutels" || s.Source != "/var/lib/cf-platform/sleutels/" || s.Target != s.Source ||
 		!s.Delete || s.Before != "/usr/local/lib/clusterforge/platform-ctl.sh sleutels-klaar" || !s.Alert {
 		t.Errorf("sync van de sleutels: %+v", s)
 	}
-	if s := syncs[1]; s.Name != "platform-backups" || s.Delete || s.Before != "" {
+	if s := syncs[1]; s.Name != "platform-arr" || s.Source != "/var/lib/cf-platform/arr/" || s.Target != s.Source || !s.Delete ||
+		s.Before != "/usr/local/lib/clusterforge/platform-ctl.sh arr-klaar" || !slices.Contains(s.Exclude, "MediaCover/") {
+		t.Errorf("sync van mediabeheer: %+v", s)
+	}
+	if s := syncs[2]; s.Name != "platform-backups" || s.Delete || s.Before != "" {
 		t.Errorf("sync van de back-ups: %+v", s)
 	}
 }
@@ -214,8 +220,11 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-arr.", dir+"/run-arr.",
 		"/run/cf-platform-backup.", dir+"/run-backup.",
 		"/run/cf-platform-gezond", dir+"/run-gezond",
+		"/run/cf-platform-mount.", dir+"/run-mount.",
+		"/run/cf-platform-start", dir+"/run-start",
 		"/run/cf-platform-verfris", dir+"/run-verfris",
 		"/sys/fs/cgroup", dir+"/cg",
+		"/var/log/cf-platform-heap", dir+"/heaplog",
 		"/var/backups/cf-platform", dir+"/backups",
 		"/var/lib/clusterforge", dir+"/varlib",
 		"/var/lib/cf-platform", dir+"/cfp",
@@ -252,6 +261,7 @@ case "$*" in
 *ExecMainStartTimestampMonotonic*) cat "$CF_TEST_DIR/mount-start" 2>/dev/null; exit 0;;
 *ActiveEnterTimestampMonotonic*) cat "$CF_TEST_DIR/platform-start" 2>/dev/null; exit 0;;
 *ControlGroup*) cat "$CF_TEST_DIR/mount-cg" 2>/dev/null; exit 0;;
+*MainPID*) cat "$CF_TEST_DIR/mount-pid" 2>/dev/null; exit 0;;
 "show "*) exit 0;;
 "stop cf-platform-mount") rm -f "$CF_TEST_DIR/mounted";;
 "start --no-block cf-platform-mount") : > "$CF_TEST_DIR/mounted";;
@@ -259,6 +269,7 @@ esac
 echo "systemctl $*" >> "$CF_TEST_DIR/log"`,
 		"hostname":    `echo media-02`,
 		"pg_isready":  `[ -f "$CF_TEST_DIR/db-weg" ] && exit 2; exit 0`,
+		"nft":         `cat > /dev/null; echo "nft $*" >> "$CF_TEST_DIR/log"; [ ! -f "$CF_TEST_DIR/nft-fails" ]`,
 		"systemd-run": `echo "systemd-run $*" >> "$CF_TEST_DIR/log"`,
 		"sha256sum": `case "$*" in */geo/*) [ -f "$CF_TEST_DIR/geo-sha-hangs" ] && exec ` + realSleep + ` 60;; esac
 exec ` + realSha + ` "$@"`,
@@ -274,6 +285,9 @@ while case "$1" in --*) true;; *) false;; esac; do shift; done; exec "$@"`,
 */health*) [ -f "$CF_TEST_DIR/healthy" ] && [ -f "$CF_TEST_DIR/app-up" ] || exit 1
   [ -f "$CF_TEST_DIR/health-drops-vip" ] && rm -f "$CF_TEST_DIR/vip"; exit 0;;
 */vol/status*) cat "$CF_TEST_DIR/vol-status";;
+*/debug/pprof/*) [ -f "$CF_TEST_DIR/pprof-up" ] || exit 7
+  o=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done
+  case "$o" in *goroutine-*) echo "goroutine profile: total 4321" > "$o";; *.txt) cat "$CF_TEST_DIR/pprof-heap" > "$o";; *) echo gz > "$o";; esac;;
 */cluster/status*) if [ -s "$CF_TEST_DIR/leader" ]; then cat "$CF_TEST_DIR/leader"
   elif [ -f "$CF_TEST_DIR/leader" ]; then echo '{"IsLeader":true}'
   elif [ -f "$CF_TEST_DIR/follower" ]; then echo '{"Leader":"192.168.10.148:9333","Peers":["192.168.10.146:9333"]}'
@@ -287,6 +301,7 @@ while [ $# -gt 0 ]; do [ "$1" = -f ] && echo dump > "$2"; shift; done`,
 w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep + ` 0.025; i=$((i + 1)); done; }
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
+inspect) cat "$CF_TEST_DIR/app-state" 2>/dev/null;;
 ps) [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
   case "$*" in *service=qbittorrent*) echo qbit1;; *service=prowlarr*) echo prowl1;; esac;;
 compose) case "$*" in
@@ -1451,7 +1466,7 @@ func TestMediaPlatformMappen(t *testing.T) {
 	}
 	// Al van 10001: niets te doen.
 	n.set(map[string]*string{"uid": on("10001")})
-	if out, err := n.run("mappen"); err != nil || strings.Contains(n.log(), "chown") || strings.Contains(n.log(), "mkdir") {
+	if out, err := n.run("mappen"); err != nil || strings.Contains(n.log(), "chown -h") || strings.Contains(n.log(), "clear-groups mkdir") {
 		t.Errorf("mappen opnieuw: %v %s\n%s", err, out, n.log())
 	}
 }
@@ -1464,7 +1479,8 @@ func TestMediaPlatformLidarrYoutube(t *testing.T) {
 	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nYOUTUBE=aan\nYOUTUBE_KEY="+sha256hex("youtube mediasleutel1")+"\n") {
 		t.Errorf("platform.env: %s", files["/etc/clusterforge/platform.env"])
 	}
-	if !strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "lidarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/torrents:/downloads\n") ||
+	if !strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "lidarr:\n    restart: \"no\"\n    volumes:\n      - /var/lib/cf-platform/arr/lidarr:/config\n      - /var/lib/cf-platform/torrents:/downloads\n      - /var/lib/cf-platform/lidarr-muziek:/music\n") ||
+		!strings.Contains(files["/etc/clusterforge/platform-lidarr.yaml"], "  platform:\n    volumes:\n      - /var/lib/cf-platform/lidarr-muziek:/data/import/lidarr\n") ||
 		!strings.Contains(files["/etc/clusterforge/platform-youtube.yaml"], "youtube:\n    image: cf-platform:local\n    restart: \"no\"\n") {
 		t.Errorf("lidarr/youtube:\n%s\n%s", files["/etc/clusterforge/platform-lidarr.yaml"], files["/etc/clusterforge/platform-youtube.yaml"])
 	}
@@ -1544,6 +1560,11 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 		t.Fatalf("check na een nieuwe start: %v %s", err, out)
 	}
 
+	// De status toont de waakhond die telt,.
+	n.set(map[string]*string{"healthy": nil, "run-gezond": on(fmt.Sprintf("600 fout %d\n", time.Now().Unix()-30))})
+	if out, _ := n.run("status"); !strings.Contains(out, "/health faalt al 3") {
+		t.Errorf("status met een falende app:\n%s", out)
+	}
 	// Geheugen van de mount: veel cache is goed, veel anon niet.
 	cg := "cg/system.slice/cf-platform-mount.service/"
 	n.set(map[string]*string{
@@ -1558,6 +1579,9 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 		t.Fatalf("check met te veel anon en swap: %v %s\n%s", err, out, n.log())
 	}
 	// Hoogstens eens per 30 min.
+	if out, _ := n.run("status"); !strings.Contains(out, "Laatste verfris van de mount") {
+		t.Errorf("status na een verfris:\n%s", out)
+	}
 	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "verfris") {
 		t.Fatalf("tweede verfris binnen 30 min: %v %s\n%s", err, out, n.log())
 	}
@@ -1584,5 +1608,241 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 	n.set(map[string]*string{cg + "memory.max": on("max\n")})
 	if out, _ := n.run("status"); !strings.Contains(out, "MemoryMax werkt niet") {
 		t.Errorf("status zonder geheugengrens:\n%s", out)
+	}
+}
+
+// TestMediaPlatformMountDebug: pprof van weed mount alleen met de
+// firewallregel, en geheugen toont dan wat de heap vasthoudt.
+func TestMediaPlatformMountDebug(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{"mounted": on(""), "mount-pid": on("1\n")})
+
+	// Zonder firewallregel: niet aanzetten.
+	n.set(map[string]*string{"nft-fails": on("")})
+	if out, err := n.run("mount-debug", "aan"); err == nil || !strings.Contains(out, "nftables") {
+		t.Fatalf("mount-debug zonder nft: %v %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(n.dir, "cfp/mount-debug")); err == nil {
+		t.Fatal("mount-debug aan zonder firewallregel")
+	}
+	n.set(map[string]*string{"nft-fails": nil})
+	out, err := n.run("mount-debug", "aan")
+	if err != nil || !strings.Contains(n.log(), "nft -f -") || !strings.Contains(n.log(), "systemctl restart cf-platform-mount") {
+		t.Fatalf("mount-debug aan: %v %s\n%s", err, out, n.log())
+	}
+
+	// geheugen: per functie van weed, het grootste eerst.
+	heap := "heap profile: 3: 300 [9: 900] @ heap/1048576\n" +
+		"1: 209715200 [1: 209715200] @ 0x1 0x2\n" +
+		"#\t0x1\truntime.malg+0x1\t/go/proc.go:1\n" +
+		"#\t0x2\tgithub.com/seaweedfs/seaweedfs/weed/mount.(*InodeToPath).Lookup+0x2\t/w/inode.go:2\n\n" +
+		"1: 1048576 [1: 1048576] @ 0x3\n" +
+		"#\t0x3\tgithub.com/seaweedfs/seaweedfs/weed/filer.NewReader+0x3\t/w/reader.go:3\n\n" +
+		"# runtime.MemStats\n# Alloc = 1\n"
+	n.set(map[string]*string{"pprof-up": on(""), "pprof-heap": on(heap)})
+	out, err = n.run("geheugen")
+	if err != nil || !strings.Contains(out, "goroutines: 4321") {
+		t.Fatalf("geheugen: %v\n%s", err, out)
+	}
+	i, j := strings.Index(out, "(*InodeToPath).Lookup"), strings.Index(out, "filer.NewReader")
+	if i < 0 || j < 0 || i > j || !strings.Contains(out, "200M") {
+		t.Errorf("heap per functie:\n%s", out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(n.dir, "heaplog/heap-*.txt")); len(m) != 1 {
+		t.Errorf("profielen: %v", m)
+	}
+
+	// Zolang het aanstaat, meldt de status het.
+	if out, _ := n.run("status"); !strings.Contains(out, "Diagnose van de mount (pprof)") {
+		t.Errorf("status met mount-debug aan:\n%s", out)
+	}
+	// Uit: firewallregel weg, mount herstart, en geheugen haalt geen heap meer.
+	if out, err := n.run("mount-debug", "uit"); err != nil || !strings.Contains(n.log(), "nft delete table inet cf_weed_debug") {
+		t.Fatalf("mount-debug uit: %v %s\n%s", err, out, n.log())
+	}
+	if out, _ := n.run("geheugen"); strings.Contains(out, "goroutines") || !strings.Contains(out, "mount-debug aan") {
+		t.Errorf("geheugen zonder debug:\n%s", out)
+	}
+}
+
+// TestMediaPlatformMountHangt: hangt weed mount (een lookup antwoordt niet),
+// dan geeft check het VIP af en doodt hij na 60 s weed mount, hoogstens eens
+// per 10 min (storing 29-11).
+func TestMediaPlatformMountHangt(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	var ee *exec.ExitError
+	hangt := filepath.Join(n.dir, "run-mount.hangt")
+	n.set(map[string]*string{"active-cf-platform-mount": on(""), "mounted": on(""), "mount-hangs": on("")})
+	if _, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || strings.Contains(n.log(), "kill") {
+		t.Fatalf("eerste keer hangen: %v\n%s", err, n.log())
+	}
+	if _, err := os.Stat(hangt); err != nil {
+		t.Fatal("geen begin van het hangen")
+	}
+	// 2 min later nog altijd: doden.
+	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
+	out, err := n.run("check")
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s KILL cf-platform-mount\n") || !strings.Contains(out, "antwoordt al") {
+		t.Fatalf("na 2 min: %v %s\n%s", err, out, n.log())
+	}
+	// Meteen weer: niet nog eens doden.
+	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
+	if _, _ = n.run("check"); strings.Contains(n.log(), "kill") {
+		t.Errorf("twee keer gedood binnen 10 min:\n%s", n.log())
+	}
+	// Antwoordt hij weer: de klok weg.
+	n.set(map[string]*string{"mount-hangs": nil})
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("check met een gezonde mount: %v %s", err, out)
+	}
+	if _, err := os.Stat(hangt); err == nil {
+		t.Error("de klok van het hangen bleef staan")
+	}
+}
+
+// TestMediaPlatformArrLokaal: de config van mediabeheer gaat de eerste keer
+// van SeaweedFS naar deze node; arr-klaar laat de sync alleen op de VIP-node
+// sturen (storing 29-11).
+func TestMediaPlatformArrLokaal(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"arr": true})
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{
+		"mounted": on(""), "src/infra/single/compose.arr.yaml": on("services:\n  qbittorrent:\n    image: q\n"),
+		"data/arr/prowlarr/prowlarr.db": on("db"), "data/arr/prowlarr/MediaCover/x.jpg": on("jpg"),
+		"data/arr/qbittorrent/qBittorrent/qBittorrent.conf": on("conf"),
+	})
+	if _, err := exec.LookPath("rsync"); err != nil {
+		t.Skip("rsync staat niet op deze machine")
+	}
+	if out, err := n.run("mappen"); err != nil {
+		t.Fatalf("mappen: %v %s", err, out)
+	}
+	local := filepath.Join(n.dir, "cfp/arr")
+	if b, err := os.ReadFile(filepath.Join(local, "prowlarr/prowlarr.db")); err != nil || string(b) != "db" {
+		t.Errorf("prowlarr.db niet overgezet: %v %q", err, b)
+	}
+	if _, err := os.Stat(filepath.Join(local, "prowlarr/MediaCover")); err == nil {
+		t.Error("MediaCover mee overgezet")
+	}
+	if _, err := os.Stat(filepath.Join(local, "qbittorrent/qBittorrent/qBittorrent.conf")); err != nil {
+		t.Error("qBittorrent.conf niet overgezet")
+	}
+	if _, err := os.Stat(filepath.Join(local, "prowlarr/.cf-van-seaweedfs")); err != nil {
+		t.Error("geen merkteken van het overzetten")
+	}
+	// Een tweede keer: de lokale config blijft (geen kopie over de nieuwe).
+	n.set(map[string]*string{"cfp/arr/prowlarr/prowlarr.db": on("nieuw"), "data/arr/prowlarr/prowlarr.db": on("oud")})
+	if out, err := n.run("mappen"); err != nil {
+		t.Fatalf("mappen: %v %s", err, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(local, "prowlarr/prowlarr.db")); string(b) != "nieuw" {
+		t.Errorf("lokale config overschreven: %q", b)
+	}
+
+	// arr-klaar: alleen de VIP-node met het platform draaiend stuurt.
+	var ee *exec.ExitError
+	if _, err := n.run("arr-klaar"); !errors.As(err, &ee) || ee.ExitCode() != protocol.SyncBeforeSkip {
+		t.Errorf("arr-klaar zonder VIP: %v", err)
+	}
+	n.set(map[string]*string{"vip": on(""), "active-cf-platform": on("")})
+	if out, err := n.run("arr-klaar"); err != nil {
+		t.Errorf("arr-klaar op de VIP-node: %v %s", err, out)
+	}
+	n.set(map[string]*string{"cfp/arr/.overzetten-mislukt": on("")})
+	if _, err := n.run("arr-klaar"); !errors.As(err, &ee) || ee.ExitCode() != protocol.SyncBeforeSkip {
+		t.Errorf("arr-klaar na een mislukt overzetten: %v", err)
+	}
+}
+
+// TestMediaPlatformStartWaakhond: na een herstart van het cluster komt de
+// app vanzelf gezond op (test 30-11). Up wacht op de database; check start
+// het platform opnieuw als de app na zijn start niet gezond wordt of zijn
+// container stopt, en geeft pas daarna het VIP af.
+func TestMediaPlatformStartWaakhond(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	var ee *exec.ExitError
+	start := filepath.Join(n.dir, "run-start")
+	pogingen := filepath.Join(n.dir, "run-startpogingen")
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "vip": on(""),
+		"data/.cf-platform-active": on("x\n"), "platform-start": on("500\n"), "mount-start": on("400\n"),
+		"services": on("platform\n"),
+	})
+
+	// Up zonder database: niet starten, een fout (systemd probeert opnieuw).
+	t.Setenv("DB_WACHT", "0")
+	n.set(map[string]*string{"db-weg": on("")})
+	if out, err := n.run("up"); !errors.As(err, &ee) || ee.ExitCode() != 1 || strings.Contains(n.log(), " up --no-build") || !strings.Contains(out, "database") {
+		t.Fatalf("up zonder database: %v %s\n%s", err, out, n.log())
+	}
+	// Met de database: compose up, en de tijd van de start.
+	n.set(map[string]*string{"db-weg": nil})
+	if out, err := n.run("up"); err != nil || !strings.Contains(n.log(), " up --no-build") {
+		t.Fatalf("up: %v %s\n%s", err, out, n.log())
+	}
+	if _, err := os.Stat(start); err != nil {
+		t.Fatal("up zette de tijd van de start niet")
+	}
+
+	n.set(map[string]*string{"active-cf-platform": on(""), "app-up": nil, "healthy": nil})
+	oud := func(s int64) *string { return on(fmt.Sprintf("%d\n", time.Now().Unix()-s)) }
+	// Net gestart: niets doen.
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check net na de start: %v %s\n%s", err, out, n.log())
+	}
+	// 20 min na de start nog niet gezond, de database is weg: wachten.
+	n.set(map[string]*string{"run-start": oud(1200), "db-weg": on("")})
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check zonder database: %v %s\n%s", err, out, n.log())
+	}
+	n.set(map[string]*string{"db-weg": nil})
+	// Met de database: twee keer opnieuw starten, dan het VIP afgeven.
+	for i := 1; i <= 2; i++ {
+		n.set(map[string]*string{"run-start": oud(1200)})
+		out, err := n.run("check")
+		if err != nil || !strings.Contains(n.log(), "systemctl restart --no-block cf-platform\n") || !strings.Contains(out, fmt.Sprintf("poging %d van 2", i)) {
+			t.Fatalf("check %d: %v %s\n%s", i, err, out, n.log())
+		}
+		if _, err := os.Stat(start); err == nil {
+			t.Fatal("de tijd van de start bleef staan na de herstart")
+		}
+	}
+	n.set(map[string]*string{"run-start": oud(1200)})
+	if out, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, "VIP afgeven") || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check na 2 pogingen: %v %s\n%s", err, out, n.log())
+	}
+	if out, _ := n.run("status"); !strings.Contains(out, "Start van de app") || !strings.Contains(out, "al 2 keer opnieuw gestart") {
+		t.Errorf("status tijdens de start:\n%s", out)
+	}
+	// Het VIP kwijt: de teller terug.
+	if _, err := n.run("backup"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pogingen); err == nil {
+		t.Error("de teller bleef staan na backup")
+	}
+
+	// De container van de app stopte (een minuut na de start): opnieuw starten.
+	n.set(map[string]*string{"run-start": oud(90), "app-state": on("exited\n")})
+	if out, err := n.run("check"); err != nil || !strings.Contains(n.log(), "systemctl restart --no-block cf-platform\n") || !strings.Contains(out, "container") {
+		t.Fatalf("check met een gestopte container: %v %s\n%s", err, out, n.log())
+	}
+	// Gezond: de teller terug.
+	n.set(map[string]*string{"app-state": on("running\n"), "app-up": on(""), "healthy": on(""), "run-start": oud(90)})
+	if out, err := n.run("check"); err != nil || strings.Contains(n.log(), "restart") {
+		t.Fatalf("check gezond: %v %s\n%s", err, out, n.log())
+	}
+	if _, err := os.Stat(pogingen); err == nil {
+		t.Error("de teller bleef staan na een gezonde /health")
+	}
+	if out, _ := n.run("status"); strings.Contains(out, "Start van de app") {
+		t.Errorf("status meldt de start van een gezonde app:\n%s", out)
 	}
 }

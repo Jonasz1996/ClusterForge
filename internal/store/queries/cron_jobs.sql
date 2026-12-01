@@ -34,7 +34,7 @@ RETURNING *;
 DELETE FROM cron_jobs WHERE id = $1;
 
 -- name: ListCronVIPs :many
-SELECT cluster_id, address, owner_node_id FROM vips ORDER BY address;
+SELECT id, cluster_id, address, owner_node_id FROM vips ORDER BY address;
 
 -- name: ListCronNodeSets :many
 SELECT * FROM cron_node_sets;

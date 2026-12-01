@@ -561,10 +561,11 @@ func (q *Queries) ListCronSyncNodes(ctx context.Context) ([]CronSyncNode, error)
 }
 
 const listCronVIPs = `-- name: ListCronVIPs :many
-SELECT cluster_id, address, owner_node_id FROM vips ORDER BY address
+SELECT id, cluster_id, address, owner_node_id FROM vips ORDER BY address
 `
 
 type ListCronVIPsRow struct {
+	ID          uuid.UUID
 	ClusterID   uuid.UUID
 	Address     netip.Addr
 	OwnerNodeID *uuid.UUID
@@ -579,7 +580,12 @@ func (q *Queries) ListCronVIPs(ctx context.Context) ([]ListCronVIPsRow, error) {
 	items := []ListCronVIPsRow{}
 	for rows.Next() {
 		var i ListCronVIPsRow
-		if err := rows.Scan(&i.ClusterID, &i.Address, &i.OwnerNodeID); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClusterID,
+			&i.Address,
+			&i.OwnerNodeID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
