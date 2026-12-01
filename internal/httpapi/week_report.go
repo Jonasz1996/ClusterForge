@@ -90,6 +90,19 @@ type weekReportOut struct {
 	Chain weekChain `json:"chain"`
 	// API (backlog 98): gebruik per API-token in de week.
 	API []weekAPIToken `json:"api"`
+	// Logins (backlog 144): per gebruiker de logins van de week, mislukte
+	// pogingen op zijn naam en logins vanaf een nieuw adres.
+	Logins []weekLogin `json:"logins"`
+}
+
+type weekLogin struct {
+	Username string `json:"username"`
+	Logins   int    `json:"logins"`
+	Failed   int    `json:"failed"`
+	// NewIPs: logins vanaf een nog onbekend adres, de eerste niet meegeteld.
+	NewIPs int `json:"new_ips"`
+	// IPs zijn die nieuwe adressen, hoogstens 5.
+	IPs []string `json:"ips"`
 }
 
 type weekAPIToken struct {
@@ -259,6 +272,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Security.Top = []weekLine{}
 	out.Attention.Lines = []weekLine{}
 	out.API = []weekAPIToken{}
+	out.Logins = []weekLogin{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -289,6 +303,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAPI(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportLogins(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -687,6 +704,32 @@ func (s *Server) weekReportAPI(ctx context.Context, from, end time.Time, out *we
 			a.Name = "ingetrokken token"
 		}
 		out.API = append(out.API, a)
+	}
+	return rows.Err()
+}
+
+// weekReportLogins telt per gebruiker de logins van de week (backlog 144).
+// Een mislukte poging op een naam die niet bestaat, telt niet: die staat
+// al bij de inbraakpogingen.
+func (s *Server) weekReportLogins(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT u.username,
+			count(*) FILTER (WHERE e.action = 'auth.login')::int,
+			count(*) FILTER (WHERE e.action = 'auth.login_failed')::int,
+			count(*) FILTER (WHERE e.action = 'auth.login_new_ip' AND coalesce(e.payload->>'first', '') <> 'true')::int,
+			coalesce((array_agg(DISTINCT e.payload->>'ip') FILTER (WHERE e.action = 'auth.login_new_ip' AND coalesce(e.payload->>'first', '') <> 'true'))[1:5], '{}')
+		FROM events e JOIN users u ON u.id::text = e.subject_id
+		WHERE e.subject_type = 'user' AND e.action IN ('auth.login', 'auth.login_failed', 'auth.login_new_ip') AND e.ts >= $1 AND e.ts < $2
+		GROUP BY u.username ORDER BY 4 DESC, 3 DESC, 1`, from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var l weekLogin
+		if err := rows.Scan(&l.Username, &l.Logins, &l.Failed, &l.NewIPs, &l.IPs); err != nil {
+			return err
+		}
+		out.Logins = append(out.Logins, l)
 	}
 	return rows.Err()
 }

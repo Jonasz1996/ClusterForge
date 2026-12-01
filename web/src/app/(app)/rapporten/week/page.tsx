@@ -94,6 +94,14 @@ type WeekReport = {
     limited_hours: number;
     revoked: boolean;
   }[];
+  // Backlog 144: logins per gebruiker.
+  logins?: {
+    username: string;
+    logins: number;
+    failed: number;
+    new_ips: number;
+    ips: string[];
+  }[];
   security?: {
     new: number;
     critical: number;
@@ -268,6 +276,11 @@ function Report({ r }: { r: WeekReport }) {
         {(r.api ?? []).length > 0 && (
           <div className="mt-6">
             <ApiWeekCard items={r.api ?? []} />
+          </div>
+        )}
+        {(r.logins ?? []).length > 0 && (
+          <div className="mt-6">
+            <LoginsWeekCard items={r.logins ?? []} />
           </div>
         )}
       </section>
@@ -708,6 +721,58 @@ function ApiWeekCard({ items }: { items: NonNullable<WeekReport["api"]> }) {
         Een nieuw adres staat ook in het logboek. Een token dat vaak geremd
         wordt, vraagt te snel; geef het de ruime rem of laat het minder vaak
         vragen.
+      </p>
+    </Card>
+  );
+}
+
+// LoginsWeekCard: per gebruiker de logins van de week (backlog 144), met
+// mislukte pogingen en logins vanaf een nieuw adres.
+function LoginsWeekCard({
+  items,
+}: {
+  items: NonNullable<WeekReport["logins"]>;
+}) {
+  return (
+    <Card title="Logins">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th className="py-1 pr-3 font-medium">Gebruiker</th>
+            <th className="py-1 pr-3 text-right font-medium">Logins</th>
+            <th className="py-1 pr-3 text-right font-medium">Mislukt</th>
+            <th className="py-1 text-right font-medium">Nieuw adres</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+          {items.map((l) => (
+            <tr key={l.username}>
+              <td className="py-1 pr-3">{l.username}</td>
+              <td className="py-1 pr-3 text-right tabular-nums">{l.logins}</td>
+              <td
+                className={`py-1 pr-3 text-right tabular-nums ${l.failed > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+              >
+                {l.failed}
+              </td>
+              <td
+                className={`py-1 text-right tabular-nums ${l.new_ips > 0 ? "text-amber-700 dark:text-amber-300" : ""}`}
+                title={l.ips.join(", ")}
+              >
+                {l.new_ips}
+                {l.ips.length > 0 && (
+                  <span className="ml-1 text-xs text-slate-500">
+                    ({l.ips.join(", ")})
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-3 text-xs text-slate-500">
+        Mislukte pogingen op een naam die niet bestaat staan hier niet; die vind
+        je in het logboek. Herken je een nieuw adres niet, wijzig dan je
+        wachtwoord en beëindig de andere sessies.
       </p>
     </Card>
   );

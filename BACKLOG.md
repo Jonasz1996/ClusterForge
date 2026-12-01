@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 144 | Weekrapport: logins vanaf nieuwe adressen | rapport | M | Naast de sleutels (#343) |
 | 145 | Dagoverzicht: mislukte logins | meldingen | M | Wat 's nachts geprobeerd werd |
 | 146 | Sessies: label bij een sessie vanaf een nieuw adres | web | L | Bouwt op #392 |
 | 147 | Volgende routes in openapi.yaml | docs | M | Ratchet verder laten krimpen |
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 140 | Prometheus schijfslijtage | #404 |
 | 141 | Prometheus agents met oudere versie | #405 |
 | 142 | Prometheus laatste geslaagde back-up | #406 |
-| 143 | Prometheus update-snapshots | PR_NR |
+| 143 | Prometheus update-snapshots | #407 |
+| 144 | Weekrapport logins nieuwe adressen | PR_NR |

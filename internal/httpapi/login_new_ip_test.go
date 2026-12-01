@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"testing"
+	"time"
 )
 
 // Backlog 128: de eerste login vanaf een adres geeft één regel; nog eens
@@ -64,5 +65,34 @@ func TestClearMyKnownIPs(t *testing.T) {
 	// Nog eens: niets te wissen, geen tweede regel.
 	if s := c.do("DELETE", "/api/v1/auth/known-ips", nil, &del); s != 200 || del.Cleared != 0 {
 		t.Fatalf("leeg: %d %+v", s, del)
+	}
+}
+
+// Backlog 144: logins per gebruiker in het weekrapport.
+func TestWeekReportLogins(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var id string
+	if err := e.pool.QueryRow(ctx, `SELECT id::text FROM users WHERE username = 'admin'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'user', $1, 'auth.login_failed', '{"ip": "203.0.113.9"}'),
+		('system', 'user', $1, 'auth.login_new_ip', '{"ip": "198.51.100.7", "first": false}'),
+		('system', 'user', $1, 'auth.login', '{}'),
+		('system', 'user', 'onbekend', 'auth.login_failed', '{}')`, id); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	now := time.Now()
+	if err := e.api.weekReportLogins(ctx, now.Add(-time.Hour), now.Add(time.Hour), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Logins) != 1 {
+		t.Fatalf("%+v", out.Logins)
+	}
+	l := out.Logins[0]
+	if l.Username != "admin" || l.Logins != 2 || l.Failed != 1 || l.NewIPs != 1 || len(l.IPs) != 1 || l.IPs[0] != "198.51.100.7" {
+		t.Fatalf("%+v", l)
 	}
 }
