@@ -749,7 +749,7 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_backup_verify_ok{"{cluster,result}"}
               </code>
-              : 1 als de laatste herstelrepetitie van het cluster slaagde;
+              : 1 als de laatste back-upcontrole van het cluster slaagde;
               clusterforge_backup_verify_last_timestamp_seconds zegt wanneer ze
               afliep.
             </li>
@@ -850,7 +850,7 @@ export default function ApiGuidePage() {
   for: 15m
 - alert: ClusterForgeLoginGolf
   expr: clusterforge_login_blocked_24h > 5
-- alert: ClusterForgeHerstelrepetitieOud
+- alert: ClusterForgeBackupcontroleOud
   expr: time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
