@@ -91,6 +91,42 @@ _ = json.NewDecoder(res.Body).Decode(&clusters)`,
   return { importNmap, importRun, dashboard };
 }
 
+// dataSetGuide zijn de tabellen van /api/v1/data (Jonas 1/12, punt 1). Een
+// Go-test kijkt na dat elke tabel hier staat.
+const dataSetGuide: [string, string][] = [
+  ["clusters", "elk cluster met zijn toestand nu."],
+  ["nodes", "elke node met cluster, adres, agent en toestand nu."],
+  [
+    "uptime_daily",
+    "per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.",
+  ],
+  [
+    "incidents",
+    "elk incident dat in de periode begon, met duur en wat geraakt was.",
+  ],
+  ["jobs_daily", "taken per dag, soort en uitkomst, met de gemiddelde duur."],
+  ["events_daily", "regels in het logboek per dag en soort."],
+  ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
+  [
+    "tests",
+    "back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.",
+  ],
+  ["zabbix_problems", "Zabbix-problemen op ClusterForge-nodes, met duur."],
+  [
+    "flows_hourly",
+    "verkeer door de OPNsense-firewalls per uur: van, naar, poort, doorgelaten of geblokkeerd, met de namen van nodes, VIP's en netten.",
+  ],
+];
+
+function powerQuery(origin: string) {
+  return `let
+    Bron = Json.Document(Web.Contents("${origin || "http://192.168.113.153:8080"}/api/v1/data/uptime_daily",
+        [Query = [from = "2026-01-01"], Headers = [Authorization = "Bearer cfa_..."]])),
+    Tabel = Table.FromRecords(Bron)
+in
+    Tabel`;
+}
+
 function Code({ ex, lang }: { ex: Example; lang: Lang }) {
   const text = ex[lang];
   return (
@@ -476,6 +512,55 @@ export default function ApiGuidePage() {
               ],
             ]}
           />
+        </div>
+      </Card>
+
+      <Card title="Data (Power BI, Excel)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Waar /metrics de stand van nu geeft, geeft /data de geschiedenis als
+            tabellen: één rij per cluster, dag, incident, taak of stroom door de
+            firewall. Met hetzelfde token als voor Prometheus (scope{" "}
+            <code className="font-mono text-xs">metrics</code>, alle clusters).
+            Standaard de laatste 30 dagen; kies zelf met{" "}
+            <code className="font-mono text-xs">from</code> en{" "}
+            <code className="font-mono text-xs">to</code> (2026-11-01 of een RFC
+            3339-tijd), hoogstens 400 dagen en 50.000 rijen per aanvraag. Tijden
+            staan in UTC.
+          </p>
+          <Endpoints
+            rows={[
+              ["GET", "/api/v1/data", "De tabellen met hun kolommen."],
+              [
+                "GET",
+                "/api/v1/data/{tabel}",
+                "Eén tabel als JSON (een lijst rijen); ?format=csv voor CSV met komma's.",
+              ],
+            ]}
+          />
+          <ul className="list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+            {dataSetGuide.map(([name, what]) => (
+              <li key={name}>
+                <code className="font-mono text-xs">{name}</code>: {what}
+              </li>
+            ))}
+          </ul>
+          <div>
+            <h3 className="mb-1 font-medium">In Power BI</h3>
+            <p className="mb-2 text-slate-600 dark:text-slate-300">
+              Gegevens ophalen → Lege query → Geavanceerde editor, en plak dit
+              (vervang het token). Herhaal per tabel.
+            </p>
+            <Code
+              ex={{
+                curl: powerQuery(origin),
+                python: "",
+                powershell: "",
+                go: "",
+              }}
+              lang="curl"
+            />
+          </div>
         </div>
       </Card>
 
@@ -867,6 +952,14 @@ export default function ApiGuidePage() {
                 clusterforge_opnsense_node_online
               </code>
               : 1 als de agent op de firewall recent iets liet horen.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_flows_recent{"{firewall,action}"}
+              </code>
+              : pakketten door de firewall in het vorige en het lopende uur, per
+              actie (pass, block, reject). De stromen zelf, per uur en met
+              namen, geeft /api/v1/data/flows_hourly.
             </li>
             <li>
               <code className="font-mono text-xs">

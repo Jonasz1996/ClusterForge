@@ -1,0 +1,107 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Jonas 1/12, punt 1: de tabellen voor Power BI.
+func TestDataExport(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, status) VALUES ('media', 'Media', 'generic', 'prod', 'healthy') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, action, cluster_id, subject_type, subject_id, payload)
+		VALUES (now() - interval '2 hours', 'system', 'zabbix.problem_started', $1::uuid, 'node', $1::text, '{"eventid":"77","name":"Schijf vol","host":"media1","severity":4,"severity_label":"high"}')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	var tok, dash struct {
+		Token string `json:"token"`
+	}
+	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "powerbi", "scopes": []string{"metrics"}}, &tok); s != http.StatusCreated {
+		t.Fatalf("token: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "dash", "scopes": []string{"dashboard"}}, &dash); s != http.StatusCreated {
+		t.Fatalf("dashboardtoken: %d", s)
+	}
+	if s, _ := getBody(t, c.base+"/api/v1/data", dash.Token); s != http.StatusForbidden {
+		t.Fatalf("dashboardtoken mag geen data: %d", s)
+	}
+	s, body := getBody(t, c.base+"/api/v1/data", tok.Token)
+	var idx struct {
+		Sets []struct {
+			Name    string   `json:"name"`
+			Columns []string `json:"columns"`
+		} `json:"sets"`
+	}
+	if s != http.StatusOK || json.Unmarshal([]byte(body), &idx) != nil || len(idx.Sets) != len(dataSets) {
+		t.Fatalf("index: %d %s", s, body)
+	}
+	for _, set := range idx.Sets {
+		s, body := getBody(t, c.base+"/api/v1/data/"+set.Name, tok.Token)
+		var rows []map[string]any
+		if s != http.StatusOK || json.Unmarshal([]byte(body), &rows) != nil {
+			t.Fatalf("%s json: %d %s", set.Name, s, body)
+		}
+		for _, r := range rows {
+			if len(r) != len(set.Columns) {
+				t.Errorf("%s: rij met %d kolommen, %d verwacht: %v", set.Name, len(r), len(set.Columns), r)
+			}
+		}
+		s, body = getBody(t, c.base+"/api/v1/data/"+set.Name+"?format=csv", tok.Token)
+		recs, err := csv.NewReader(strings.NewReader(body)).ReadAll()
+		if s != http.StatusOK || err != nil || len(recs) != len(rows)+1 || strings.Join(recs[0], ",") != strings.Join(set.Columns, ",") {
+			t.Errorf("%s csv: %d %v %d rijen voor %d", set.Name, s, err, len(recs), len(rows))
+		}
+	}
+	// Inhoud: het cluster, zijn uptime per dag en het Zabbix-probleem.
+	_, body = getBody(t, c.base+"/api/v1/data/clusters", tok.Token)
+	if !strings.Contains(body, `"name":"Media"`) || !strings.Contains(body, `"nodes":0`) {
+		t.Errorf("clusters: %s", body)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/uptime_daily?from="+time.Now().AddDate(0, 0, -2).Format("2006-01-02"), tok.Token)
+	if !strings.Contains(body, `"day":"`+time.Now().Format("2006-01-02")+`"`) || !strings.Contains(body, `"uptime_percent":100`) {
+		t.Errorf("uptime_daily: %s", body)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/zabbix_problems", tok.Token)
+	if !strings.Contains(body, `"name":"Schijf vol"`) || !strings.Contains(body, `"severity":4`) || !strings.Contains(body, `"resolved_at":null`) {
+		t.Errorf("zabbix_problems: %s", body)
+	}
+	for _, q := range []string{"/data/clusters?format=xml", "/data/incidents?from=gisteren", "/data/incidents?from=2026-01-02&to=2026-01-01", "/data/incidents?from=2020-01-01&to=2026-01-01"} {
+		if s, _ := getBody(t, c.base+"/api/v1"+q, tok.Token); s != http.StatusBadRequest {
+			t.Errorf("%s: %d, 400 verwacht", q, s)
+		}
+	}
+	if s, _ := getBody(t, c.base+"/api/v1/data/geheim", tok.Token); s != http.StatusNotFound {
+		t.Errorf("onbekende tabel: %d", s)
+	}
+}
+
+func TestDataCSVFormulas(t *testing.T) {
+	out := string(dataCSV([]string{"a", "b", "c"}, [][]any{{"=1+1", 1.5, nil}}))
+	if out != "a,b,c\n'=1+1,1.5,\n" {
+		t.Errorf("csv: %q", out)
+	}
+}
+
+// Elke tabel staat in de API-gids (Instellingen → API → Data).
+func TestDataSetsInGuide(t *testing.T) {
+	b, err := os.ReadFile("../../web/src/app/(app)/instellingen/api/page.tsx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range dataSets {
+		if !regexp.MustCompile(`\[\s*"` + d.Name + `",`).Match(b) {
+			t.Errorf("tabel %s staat niet in dataSetGuide", d.Name)
+		}
+	}
+}

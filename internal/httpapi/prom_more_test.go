@@ -284,3 +284,20 @@ func TestPromOPNsenseFrom(t *testing.T) {
 	}
 	checkPromText(t, out)
 }
+
+// Jonas 1/12, punt 1: verkeer door de firewalls in Prometheus.
+func TestPromFlowsFrom(t *testing.T) {
+	m := &promWriter{}
+	promFlowsFrom(m, nil)
+	if m.b.Len() != 0 {
+		t.Fatalf("zonder verkeer: %s", m.b.String())
+	}
+	promFlowsFrom(m, map[[2]string]int64{{"fw", "block"}: 12, {"fw", "pass"}: 3400})
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_opnsense_flows_recent{action="block",firewall="fw"} 12`, `clusterforge_opnsense_flows_recent{action="pass",firewall="fw"} 3400`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	checkPromText(t, out)
+}
