@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 98 | Weekrapport: API-gebruik per token (aanvragen, geremd) | feature | M | Wie de API gebruikt, staat nergens in een overzicht |
 | 99 | Logboek → Echtheid: zegels als CSV downloaden | security | L | Om de keten ook buiten ClusterForge te kunnen nakijken |
 | 100 | Wat moet ik doen: API-route met veel fouten (5xx) | feature | M | De meting uit #297 ziet het, niemand anders |
 
@@ -146,4 +145,5 @@ zelf beter zichtbaar.
 | 94 | Drie badges bovenaan ClusterForge zelf | #336 |
 | 95 | known_ips (migratie 00206) + api_token.new_ip | #337 |
 | 96 | "(al 5 uur rood)" achter elke regel | #338 |
-| 97 | Ruime rem voor cfi_ (migratie 00207) | PR_NR |
+| 97 | Ruime rem voor cfi_ (migratie 00207) | #341 |
+| 98 | Kaart API-tokens + CSV (migratie 00208) | PR_NR |

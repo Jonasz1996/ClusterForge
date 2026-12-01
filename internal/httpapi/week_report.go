@@ -88,6 +88,18 @@ type weekReportOut struct {
 	Attention weekAttentionOut `json:"attention"`
 	// Chain (backlog 80): de kop van de hashketen over het logboek nu.
 	Chain weekChain `json:"chain"`
+	// API (backlog 98): gebruik per API-token in de week.
+	API []weekAPIToken `json:"api"`
+}
+
+type weekAPIToken struct {
+	Name     string `json:"name"`
+	Requests int64  `json:"requests"`
+	// NewIPs: keren dat het token vanaf een nieuw adres kwam (backlog 95).
+	NewIPs int `json:"new_ips"`
+	// LimitedHours: uren waarin het token geremd werd (backlog 74).
+	LimitedHours int  `json:"limited_hours"`
+	Revoked      bool `json:"revoked"`
 }
 
 type weekChain struct {
@@ -244,6 +256,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		Uptime: []weekUptime{}, Disks: []weekDisk{}, Weeks: []string{}, Capacity: []weekCapacity{}}
 	out.Security.Top = []weekLine{}
 	out.Attention.Lines = []weekLine{}
+	out.API = []weekAPIToken{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -271,6 +284,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportAttention(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportAPI(ctx, from, end, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -630,6 +646,41 @@ func (s *Server) weekReportAttention(ctx context.Context, from, end time.Time, o
 			return err
 		}
 		a.Lines = append(a.Lines, weekLine{Tone: "snoozed", Title: title, Detail: reason, At: &at})
+	}
+	return rows.Err()
+}
+
+// weekReportAPI: per API-token de aanvragen in de week, nieuwe adressen en
+// uren met remming (backlog 98). Hoogstens 20 tokens, drukste eerst.
+func (s *Server) weekReportAPI(ctx context.Context, from, end time.Time, out *weekReportOut) error {
+	loc := from.Location()
+	rows, err := s.pool.Query(ctx, `WITH use AS (
+			SELECT token_id, sum(requests)::bigint AS requests FROM api_token_usage
+			WHERE day >= $1::date AND day <= $2::date GROUP BY token_id),
+		ev AS (
+			SELECT subject_id::uuid AS token_id,
+				count(*) FILTER (WHERE action = 'api_token.new_ip')::int AS new_ips,
+				count(*) FILTER (WHERE action = 'api_token.rate_limited')::int AS limited
+			FROM events WHERE subject_type = 'api_token' AND action IN ('api_token.new_ip', 'api_token.rate_limited')
+				AND ts >= $3 AND ts < $4 GROUP BY subject_id)
+		SELECT coalesce(t.name, ''), t.id IS NULL, coalesce(u.requests, 0), coalesce(e.new_ips, 0), coalesce(e.limited, 0)
+		FROM use u FULL JOIN ev e ON e.token_id = u.token_id
+		LEFT JOIN api_tokens t ON t.id = coalesce(u.token_id, e.token_id)
+		ORDER BY 3 DESC, 1 LIMIT 20`,
+		from.In(loc).Format("2006-01-02"), end.In(loc).Format("2006-01-02"), from, end)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a weekAPIToken
+		if err := rows.Scan(&a.Name, &a.Revoked, &a.Requests, &a.NewIPs, &a.LimitedHours); err != nil {
+			return err
+		}
+		if a.Revoked {
+			a.Name = "ingetrokken token"
+		}
+		out.API = append(out.API, a)
 	}
 	return rows.Err()
 }
