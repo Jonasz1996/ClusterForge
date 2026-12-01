@@ -23,11 +23,18 @@ func TestDailyAPI(t *testing.T) {
 		('system', 'api_token', 'c', 'api_token.rate_limited', '{"name": "oud", "kind": "api"}', now() - interval '30 hours')`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload, ts) VALUES
+		('system', 'user', 'u', 'auth.login_new_ip', '{"username": "jonas", "ip": "203.0.113.5", "first": false}', now() - interval '1 hour'),
+		('system', 'user', 'u', 'auth.login_new_ip', '{"username": "jonas", "ip": "10.0.0.5", "first": true}', now() - interval '2 hours'),
+		('system', 'api_token', 'a', 'api_token.new_ip', '{"name": "homepage", "ip": "10.0.0.9", "first": false}', now() - interval '3 hours')`); err != nil {
+		t.Fatal(err)
+	}
 	for i := range 40 {
 		e.api.routes.note("GET /clusters", i%2 == 0, now)
 	}
 	got := strings.Join(e.api.dailyAPI(ctx, now), "\n")
-	for _, want := range []string{"geremd: homepage (2 uur), importsleutel pentest (1 uur)", "veel 5xx in het laatste uur: GET /clusters (20 van 40)"} {
+	for _, want := range []string{"geremd: homepage (2 uur), importsleutel pentest (1 uur)", "veel 5xx in het laatste uur: GET /clusters (20 van 40)",
+		"nieuwe adressen: login jonas (1), token homepage (1)"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("mist %q in:\n%s", want, got)
 		}
