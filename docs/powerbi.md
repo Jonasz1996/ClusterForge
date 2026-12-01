@@ -27,6 +27,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `capacity` | schijf, datastore of host: bezetting nu, groei per week en dagen tot vol (leeg zonder groei) | nu |
 | `capacity_daily` | schijf, datastore of host per dag: gebruikt en totaal in bytes | periode |
 | `backups` | bewaakte VM, met de nieuwste back-up en of die vers is | nu |
+| `backups_daily` | dag, Proxmox, opslag en VM: aantal back-ups, grootte en mislukte PBS-verificaties (wat Proxmox nog bewaart) | periode |
 | `tests` | back-upcontrole, failovertest, rampoefening of herstelrepetitie | periode |
 | `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur | periode |
 | `flows_hourly` | stroom door een OPNsense-firewall per uur: van, naar, poort, actie, aantal, met namen | periode (30 dagen bewaard) |
