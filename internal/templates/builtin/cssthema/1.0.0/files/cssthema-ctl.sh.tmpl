@@ -13,6 +13,8 @@
 #                                      sleutel nakijken, configuratie schrijven
 #   cssthema-ctl.sh check              keepalived: antwoordt cssthema hier gezond?
 #   cssthema-ctl.sh master | vip-weg   keepalived: worker starten / stoppen
+#   cssthema-ctl.sh worker-bijsturen   (check, op de achtergrond) worker in de
+#                                      stand van het VIP brengen
 #   cssthema-ctl.sh status             wat er op deze node staat
 #   cssthema-ctl.sh voorbereiden | voorbereid
 #                                      (uitrol) de oude cssthema op deze node: zijn
@@ -327,6 +329,23 @@ worker_start() {
   echo "worker starten ($WORKER)"
   sysctl_ start --no-block "$WORKER"
   return 0
+}
+# worker_bijsturen: de check van keepalived (elke 3 s) brengt de worker in
+# de stand van het VIP. master en de api-start komen maar één keer; liep er
+# toen iets mis (database even weg tijdens een update, ExecCondition faalde
+# bij een herstart), dan bleef de worker uit. Hoogstens eens per 30 s een
+# poging, want worker-mag vraagt de database.
+worker_bijsturen() {
+  if ! has_ip "$VIP"; then
+    sysctl_ is-active --quiet "$WORKER" && sysctl_ stop --no-block "$WORKER"
+    return 0
+  fi
+  sysctl_ is-active --quiet "$WORKER" && return 0
+  now=$(date +%s)
+  last=$(cat "$RUN/worker-poging" 2>/dev/null || echo 0)
+  [ $((now - last)) -ge "${CF_CT_WORKER_PAUZE:-30}" ] || return 0
+  mkdir -p "$RUN" && echo "$now" > "$RUN/worker-poging"
+  worker_start
 }
 # worker_ok: op de VIP-node draait de worker; elders hoeft niets.
 worker_ok() { ! worker_mag || sysctl_ is-active --quiet "$WORKER"; }
@@ -783,7 +802,10 @@ case "${1:-}" in
   voorstart) voorstart ;;
   check)
     sysctl_ is-active --quiet nginx || exit 1
-    healthy
+    healthy || exit 1
+    # Op de achtergrond: de check moet binnen de timeout van keepalived blijven.
+    worker_bijsturen </dev/null >/dev/null 2>&1 &
+    exit 0
     ;;
   master) master ;;
   vip-weg)
@@ -797,6 +819,7 @@ case "${1:-}" in
   worker-mag) worker_mag ;;
   worker-start) worker_start ;;
   worker-ok) worker_ok ;;
+  worker-bijsturen) worker_bijsturen ;;
   status) status ;;
   overnemen) overnemen "${2:-}" ;;
   voorbereiden) voorbereiden ;;
@@ -822,7 +845,7 @@ case "${1:-}" in
     exit 0
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|worker-bijsturen|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
     exit 2
     ;;
 esac

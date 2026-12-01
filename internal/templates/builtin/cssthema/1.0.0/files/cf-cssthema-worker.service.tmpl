@@ -18,6 +18,8 @@ WorkingDirectory=/opt/cssthema/backend
 ExecCondition=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-mag
 EnvironmentFile=-/etc/cf-cssthema/cssthema.env
 ExecStart=/usr/local/lib/cssthema/venv/bin/arq cssthema.worker.WorkerSettings
-Restart=on-failure
+# De keepalived-check (worker-bijsturen) zet hem op de VIP-node binnen
+# 30 s terug als hij toch uit staat.
+Restart=always
 RestartSec=5
 NoNewPrivileges=yes

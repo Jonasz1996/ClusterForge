@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -87,7 +88,7 @@ func TestRenderCssthema(t *testing.T) {
 			"uvicorn cssthema.main:app --host 127.0.0.1 --port 8000",
 			"ExecStartPost=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start"},
 		"/etc/systemd/system/cf-cssthema-worker.service": {"ExecCondition=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-mag",
-			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service"},
+			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service", "Restart=always"},
 		"/etc/systemd/system/cf-cssthema-backup.timer":   {"OnCalendar=*-*-* 03:25"},
 		"/etc/systemd/system/cf-cssthema-backup.service": {"cssthema-ctl.sh backup"},
 		ctCtl: {"VIP='192.0.2.160'", "DB_VIP='192.0.2.161'", "INDEX='1'", "VERSION='main'", "NIEUW='false'", "PEERS='192.0.2.155 192.0.2.156 '"},
@@ -259,6 +260,75 @@ func (n *ctNode) run(args ...string) (string, error) {
 		n.t.Errorf("de sleutel staat in de uitvoer van %v", args)
 	}
 	return string(out), err
+}
+
+// TestCssthemaWorkerBijsturen: miste master of de api-start de worker
+// (database even weg), dan zet de keepalived-check hem op de VIP-node terug,
+// hoogstens eens per pauze (Jonas 1/12).
+func TestCssthemaWorkerBijsturen(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newCTNode(t, files[ctCtl], files[ctBase], "SECRET_KEY="+ctSecret+"\n", "abc123", "cssthema", 5433)
+	if err := os.Remove(filepath.Join(n.dir, "oud-actief")); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(n.dir, "bin")
+	write(t, map[string]string{
+		filepath.Join(n.dir, "etc", "cssthema.env"): "SECRET_KEY=x\n",
+		filepath.Join(bin, "psql"):                  "#!/bin/sh\n[ -f \"$CF_TEST_DIR/db-weg\" ] && exit 2\necho 'cf-cssthema key=k ready=1'\n",
+		filepath.Join(bin, "systemctl"): `#!/bin/sh
+echo "systemctl $*" >> "$CF_TEST_DIR/log"
+case "$*" in
+"is-active --quiet cf-cssthema-worker") [ -f "$CF_TEST_DIR/worker-actief" ] ;;
+"start --no-block cf-cssthema-worker") touch "$CF_TEST_DIR/worker-actief" ;;
+"is-enabled --quiet cssthema-api") exit 1 ;;
+*) exit 0 ;;
+esac
+`,
+	})
+	for _, f := range []string{"psql", "systemctl"} {
+		if err := os.Chmod(filepath.Join(bin, f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := func() string {
+		b, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+		_ = os.Remove(filepath.Join(n.dir, "log"))
+		return string(b)
+	}
+	actief := func() bool { return n.exists("worker-actief") }
+
+	write(t, map[string]string{filepath.Join(n.dir, "db-weg"): ""})
+	if _, err := n.run("master"); err != nil || actief() {
+		t.Fatalf("master zonder database startte de worker toch:\n%s", log())
+	}
+	if _, err := n.run("worker-bijsturen"); err != nil || actief() {
+		t.Fatalf("bijsturen zonder database:\n%s", log())
+	}
+	_ = os.Remove(filepath.Join(n.dir, "db-weg"))
+	if _, err := n.run("worker-bijsturen"); err != nil || actief() {
+		t.Fatalf("bijsturen binnen de pauze probeerde opnieuw:\n%s", log())
+	}
+	n.env = append(n.env, "CF_CT_WORKER_PAUZE=0")
+	if out, err := n.run("worker-bijsturen"); err != nil || !actief() {
+		t.Fatalf("bijsturen na de pauze: %v %s\n%s", err, out, log())
+	}
+	log()
+	if _, err := n.run("worker-bijsturen"); err != nil || strings.Contains(log(), "start") {
+		t.Fatal("bijsturen startte een draaiende worker opnieuw")
+	}
+	// check blijft gezond antwoorden en stuurt op de achtergrond bij.
+	_ = os.Remove(filepath.Join(n.dir, "worker-actief"))
+	write(t, map[string]string{filepath.Join(n.dir, "gezond"): ""})
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("check: %v %s", err, out)
+	}
+	for i := 0; i < 50 && !actief(); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !actief() {
+		t.Fatalf("check zette de worker niet terug:\n%s", log())
+	}
 }
 
 func (n *ctNode) exists(p string) bool { _, err := os.Stat(filepath.Join(n.dir, p)); return err == nil }
