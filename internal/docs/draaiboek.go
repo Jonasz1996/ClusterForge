@@ -221,6 +221,28 @@ func draaiboek(c *Cluster, o Opts) string {
 	}
 	d.p("Terugzetten, met de commando's per node: " + link("Runbooks", KindRunbooks+".md#terugzetten-uit-back-up") + ".")
 
+	// --- Terugdraaien na een update (backlog 305) ---
+	if rb != nil && rb.PreUpdate != "" {
+		d.h2("Terugdraaien na een update")
+		d.p("Vóór een nieuwe versie: " + esc(rb.PreUpdate))
+		steps := []string{
+			"Kijk bij Taken naar de mislukte Toepassen: de uitrol stopt op de eerste node die niet gezond terugkomt, de nodes daarna draaien nog de vorige versie.",
+			"Zet **Versie** terug op de vorige waarde (Specificatie wijzigen) en kies Toepassen.",
+		}
+		var back []string
+		for _, cmd := range rb.Commands {
+			t := strings.ToLower(cmd.Title)
+			if strings.Contains(t, "terugzetten") || strings.Contains(t, "vóór een update") || strings.Contains(t, "stoppen (alle") || strings.Contains(t, "starten (alle") {
+				back = append(back, "**"+esc(cmd.Title)+"**")
+			}
+		}
+		if len(back) > 0 {
+			steps = append(steps, "Migreerde de database al naar de nieuwe versie, gebruik dan de commando's hieronder: "+strings.Join(back, ", ")+".")
+		}
+		steps = append(steps, "Helpt dat niet: de snapshot van vóór Toepassen terugzetten bij Updates → Snapshots (alleen die node, alles sindsdien op die node is weg).")
+		d.bullets(steps)
+	}
+
 	// --- Commando's ---
 	if rb != nil && len(rb.Commands) > 0 {
 		d.h2("Handige commando's")

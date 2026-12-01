@@ -12,6 +12,30 @@ import (
 // TestDraaiboek: het draaiboek haalt alles uit wat ClusterForge weet en uit
 // het draaiboek van de template, en laat tekst van de template nooit als
 // Markdown door.
+// Backlog 305: met pre_update een stuk Terugdraaien na een update, met de
+// commando's om terug te zetten.
+func TestDraaiboekTerugdraaien(t *testing.T) {
+	f := fleet()
+	c := &f.Clusters[0]
+	c.Template.Runbook = &templates.Runbook{
+		PreUpdate: "Eerst een dump in /var/backups/x.",
+		Commands: []templates.RunbookCommand{
+			{Title: "Stand van deze node", Run: "x status", On: "all"},
+			{Title: "Back-up van vóór de update terugzetten", Run: "x terugzetten"},
+		},
+	}
+	md := Chapter(c, KindDraaiboek, Opts{Loc: time.UTC})
+	for _, want := range []string{"## Terugdraaien na een update", "Vóór een nieuwe versie: Eerst een dump in /var/backups/x.",
+		"**Back-up van vóór de update terugzetten**", "Updates → Snapshots"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("mist %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "dan de commando's hieronder: **Stand van deze node**") {
+		t.Error("Stand van deze node is geen commando om terug te zetten")
+	}
+}
+
 func TestDraaiboek(t *testing.T) {
 	f := fleet()
 	c := &f.Clusters[0]
@@ -53,6 +77,9 @@ func TestDraaiboek(t *testing.T) {
 		if !strings.Contains(md, want) {
 			t.Errorf("leeg draaiboek mist %q:\n%s", want, md)
 		}
+	}
+	if strings.Contains(md, "Terugdraaien na een update") {
+		t.Error("leeg draaiboek heeft Terugdraaien na een update")
 	}
 	for _, not := range []string{"Split-brain", "Afwijking", "Handige commando's", "Back-up ontbreekt"} {
 		if strings.Contains(md, not) {
