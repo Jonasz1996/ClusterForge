@@ -169,7 +169,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 345 | Accounts: per account zien of het al aan Authentik gekoppeld is, met een teller "nog te koppelen" voor de migratie | web | M | Zien hoe ver de overstap is. |
 | 346 | Accounts: notitie per account (waarvoor, van wie), ook in user list | web | M | Over een jaar nog weten waarom een account bestaat. |
 | 347 | Accounts: de sessies van een ander account bekijken en afmelden (beheerder, bevestiging) | web | M | Een verdachte sessie stoppen zonder het account uit te schakelen. |
 | 348 | Instellingen: de kaart Accounts alleen voor beheerders, een kijker ziet uitleg in plaats van een fout | web | M | Nu krijgt een kijker "laden mislukte". |
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 342 | Deadlock bij uitrollen (vips en nodes) opgelost | #619 |
 | 343 | API-gids ronde 27 en lijst ronde 28 | #620 |
 | 344 | Docs: stappenplan SSO-migratie | #621 |
+| 345 | Accounts: nog te koppelen | PR_NR |
