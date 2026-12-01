@@ -54,3 +54,25 @@ func TestLocalLoginWhenAuthentikDown(t *testing.T) {
 		t.Fatalf("start stuurt naar %q", loc)
 	}
 }
+
+// Backlog 334: /metrics zegt of Authentik aan staat en antwoordt.
+func TestPromOIDC(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	m := &promWriter{}
+	e.api.promOIDC(ctx, m)
+	if out := m.b.String(); !strings.Contains(out, `clusterforge_oidc{kind="enabled"} 0`) || !strings.Contains(out, `clusterforge_oidc{kind="reachable"} 0`) {
+		t.Fatalf("uit:\n%s", out)
+	}
+	dead := httptest.NewServer(http.NotFoundHandler())
+	dead.Close()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO oidc_settings (enabled, issuer, client_id) VALUES (true, $1, 'cf')
+		ON CONFLICT (id) DO UPDATE SET enabled = true, issuer = $1, client_id = 'cf'`, dead.URL); err != nil {
+		t.Fatal(err)
+	}
+	m = &promWriter{}
+	e.api.promOIDC(ctx, m)
+	if out := m.b.String(); !strings.Contains(out, `clusterforge_oidc{kind="enabled"} 1`) || !strings.Contains(out, `clusterforge_oidc{kind="reachable"} 0`) {
+		t.Fatalf("aan, plat:\n%s", out)
+	}
+}

@@ -77,6 +77,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	s.promTokenExpiry(r.Context(), m)
 	s.promLogins(r.Context(), m)
 	s.promAccounts(r.Context(), m)
+	s.promOIDC(r.Context(), m)
 	s.promCapacity(r.Context(), m)
 	s.promDiskWear(r.Context(), m)
 	s.promAgents(r.Context(), m)

@@ -117,6 +117,28 @@ export const promAlerts: PromAlert[] = [
     severity: "warning",
     summary: "Een actief beheerdersaccount heeft geen tweestapsverificatie.",
   },
+  // Backlog 334: de lokale noodweg als Authentik plat ligt.
+  {
+    alert: "ClusterForgeAuthentikOnbereikbaar",
+    expr: 'clusterforge_oidc{kind="enabled"} == 1 and on() clusterforge_oidc{kind="reachable"} == 0',
+    for: "5m",
+    severity: "warning",
+    summary: "Inloggen via Authentik staat aan, maar Authentik antwoordt niet; lokaal aanmelden werkt.",
+  },
+  {
+    alert: "ClusterForgeGeenBreakGlass",
+    expr: 'clusterforge_accounts{kind="break_glass"} == 0 and on() clusterforge_oidc{kind="enabled"} == 1',
+    for: "1h",
+    severity: "warning",
+    summary: "Inloggen via Authentik staat aan, maar er is geen break-glass-account.",
+  },
+  {
+    alert: "ClusterForgeBreakGlassNietGetest",
+    expr: 'clusterforge_accounts{kind="break_glass_untested"} > 0',
+    for: "1h",
+    severity: "warning",
+    summary: "Een break-glass-account is al 90 dagen niet gebruikt; test de noodweg.",
+  },
   {
     alert: "ClusterForgeLoginGolf",
     expr: "clusterforge_login_blocked_24h > 5",

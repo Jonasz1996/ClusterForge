@@ -161,7 +161,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 334 | Prometheus-alarmen ClusterForgeGeenBreakGlass en ClusterForgeBreakGlassNietGetest | metriek | M | Dezelfde bewaking als 328, voor wie in Grafana kijkt. |
 | 335 | Accounts: openstaande tijdelijke wachtwoorden tonen (wacht op eerste login, verloopt om …) | web | M | Zien wie nog niet ingelogd is na aanmaken of herstel. |
 | 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen zonder login (opnieuw herstellen of uitschakelen) | aandacht | M | Een account dat half aangemaakt bleef. |
 | 337 | Weekrapport: accountwijzigingen van de week (aangemaakt, rol, herstel, uit/aan, break-glass) | rapport | M | Wie veranderde wat bij wie. |
@@ -508,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 324 | API-gids ronde 26 en lijst ronde 27 | #608 |
 | 332 | Loginpagina: lokale login open als Authentik niet antwoordt | #609 |
 | 333 | Wat moet ik doen: Authentik antwoordt niet | #610 |
+| 334 | Prometheus-alarmen break-glass en Authentik onbereikbaar | #611 |
