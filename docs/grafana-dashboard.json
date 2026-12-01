@@ -1415,6 +1415,259 @@
           }
         ]
       }
+    },
+    {
+      "id": 15,
+      "title": "Accounts",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_INFINITY}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 65,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Elk account met rol, 2FA, Authentik-koppeling en laatste login (users). totp_enabled false bij een beheerder is rood: zet 2FA aan. De lokale login blijft altijd werken, ook met Authentik.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_INFINITY}"
+          },
+          "type": "csv",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "${cf}/api/v1/data/users?format=csv&columns=username,role,totp_enabled,authentik_linked,disabled,last_login_at,logins_30d",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "username",
+              "text": "username",
+              "type": "string"
+            },
+            {
+              "selector": "role",
+              "text": "role",
+              "type": "string"
+            },
+            {
+              "selector": "totp_enabled",
+              "text": "totp_enabled",
+              "type": "string"
+            },
+            {
+              "selector": "authentik_linked",
+              "text": "authentik_linked",
+              "type": "string"
+            },
+            {
+              "selector": "disabled",
+              "text": "disabled",
+              "type": "string"
+            },
+            {
+              "selector": "last_login_at",
+              "text": "last_login_at",
+              "type": "timestamp"
+            },
+            {
+              "selector": "logins_30d",
+              "text": "logins_30d",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "disabled",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": "true"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "totp_enabled"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "false": {
+                        "color": "red",
+                        "text": "nee"
+                      },
+                      "true": {
+                        "color": "green",
+                        "text": "ja"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "title": "Toepassen per dag",
+      "type": "barchart",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_INFINITY}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 65,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Hoe vaak Toepassen (cluster.apply) per dag liep, per uitkomst (jobs_daily). Rood is mislukt: open de taak voor de weg terug.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_INFINITY}"
+          },
+          "type": "csv",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "${cf}/api/v1/data/jobs_daily?format=csv&columns=day,kind,status,count&from=${__from:date:iso}&to=${__to:date:iso}",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "day",
+              "type": "string"
+            },
+            {
+              "selector": "kind",
+              "text": "kind",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "status",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "count",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "kind",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": "cluster.apply"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "columnField": "status",
+            "rowField": "day",
+            "valueField": "count"
+          }
+        }
+      ],
+      "options": {
+        "stacking": "normal",
+        "xTickLabelRotation": -45
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "succeeded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
