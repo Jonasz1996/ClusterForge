@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 259 | Data: tabel `findings` (open beveiligingsbevindingen met ernst) | data | L | Beveiliging naast beschikbaarheid. |
 | 260 | Grafana-dashboard: paneel Certificaten die verlopen (certificates) | docs | L | Vervaldata zonder de GUI. |
 | 261 | Grafana-dashboard: paneel Agents die bijgewerkt moeten worden (agents) | docs | L | Achterblijvers zien. |
 | 262 | Meldingen: bij een kanaal de laatste 5 afleveringen tonen (uit notify_deliveries) | meldingen | L | Zien wanneer een kanaal begon te falen. |
@@ -394,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 256 | API-gids ronde 21 en ronde 22 | #530 |
 | 257 | Data: tabel `vips` | #531 |
 | 258 | Data: tabel `updates` | #532 |
+| 259 | Data: tabel `findings` | PR_NR |

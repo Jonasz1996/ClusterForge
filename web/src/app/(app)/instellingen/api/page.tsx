@@ -138,6 +138,10 @@ const dataSetGuide: [string, string][] = [
     "openstaande updates per node, waarvan beveiliging, en of een herstart nodig is.",
   ],
   [
+    "findings",
+    "open en aanvaarde beveiligingsbevindingen met ernst en dagen open.",
+  ],
+  [
     "agents",
     "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
   ],
