@@ -294,3 +294,12 @@ func TestZabbixMessage(t *testing.T) {
 		t.Fatal("uit")
 	}
 }
+
+func TestEscalatedMessage(t *testing.T) {
+	s := &Service{}
+	m, ok := s.message(context.Background(), Rules{Link: "https://cf"}, audit.Entry{Action: "zabbix.problem_escalated", Payload: map[string]any{
+		"eventid": "9", "name": "Disk full", "host": "db1", "by": "jonas", "note": "kan iemand kijken?"}}, map[string]string{})
+	if !ok || m.Title != "Geëscaleerd: Disk full" || m.Level != "critical" || m.Body != "jonas vraagt hulp bij dit Zabbix-probleem op db1. kan iemand kijken?" {
+		t.Fatalf("%v %+v", ok, m)
+	}
+}

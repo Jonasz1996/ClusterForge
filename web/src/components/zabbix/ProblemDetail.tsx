@@ -1,10 +1,13 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
 import { Modal } from "@/components/Modal";
-import { Alert, Badge } from "@/components/ui";
+import { toast } from "@/components/Toast";
+import { Alert, Badge, Button, Textarea } from "@/components/ui";
+import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { severityLabel, type ZabbixProblem } from "@/lib/zabbixMonitoring";
 
@@ -95,6 +98,8 @@ export function ProblemDetail({ eventid, name, onClose }: { eventid: string; nam
             )}
           </section>
 
+          {d.open && <Escalate eventid={eventid} name={name} />}
+
           <section>
             <h3 className="font-semibold">Wat ClusterForge vlak ervoor veranderde</h3>
             <p className="text-xs text-slate-500">
@@ -123,5 +128,50 @@ export function ProblemDetail({ eventid, name, onClose }: { eventid: string; nam
         </div>
       )}
     </Modal>
+  );
+}
+
+// Escalate geeft een open probleem door (backlog 8): een bericht bij het
+// probleem in Zabbix en een melding op alle kanalen, na bevestiging.
+function Escalate({ eventid, name }: { eventid: string; name: string }) {
+  const admin = useIsAdmin();
+  const qc = useQueryClient();
+  const [note, setNote] = useState("");
+  const esc = useMutation({
+    mutationFn: () => call<void>("POST", "/zabbix-problem/escalate", { eventid, note }),
+    onSuccess: () => {
+      toast("Geëscaleerd: de melding gaat naar alle kanalen.");
+      setNote("");
+      void qc.invalidateQueries({ queryKey: ["zabbix-problem", eventid] });
+    },
+  });
+  if (!admin) return null;
+  const go = async () => {
+    const ok = await askConfirm(`"${name}" escaleren?`, {
+      confirmLabel: "Escaleren",
+      what: "ClusterForge zet een bericht bij het probleem in Zabbix en stuurt een kritieke melding naar alle kanalen, ook in de stille uren. Het probleem zelf blijft open en onbevestigd.",
+    });
+    if (ok) esc.mutate();
+  };
+  return (
+    <section className="rounded-md border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+      <h3 className="font-semibold">Escaleren</h3>
+      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Vraag hulp: iedereen die de meldingen krijgt, ziet het meteen.</p>
+      <Textarea
+        className="mt-2"
+        rows={2}
+        maxLength={500}
+        placeholder="Toelichting (optioneel), zoals wat je al probeerde"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        aria-label="Toelichting"
+      />
+      {esc.error && <Alert>{esc.error instanceof Error ? esc.error.message : "Escaleren mislukte"}</Alert>}
+      <div className="mt-2 flex justify-end">
+        <Button variant="secondary" disabled={esc.isPending} onClick={() => void go()}>
+          Escaleren…
+        </Button>
+      </div>
+    </section>
   );
 }

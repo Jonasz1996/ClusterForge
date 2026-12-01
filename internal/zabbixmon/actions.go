@@ -156,3 +156,46 @@ func friendlyWrite(err error) error {
 	}
 	return err
 }
+
+// Escalate geeft een probleem door (backlog 8): een bericht bij het
+// probleem in Zabbix ("geëscaleerd door …"), en een event in het logboek
+// dat een melding geeft op alle kanalen, ook in de stille uren. Het probleem
+// zelf verandert niet (niet bevestigd, niet gesloten).
+func (s *Service) Escalate(ctx context.Context, actor events.Actor, who string, p Problem, note string) error {
+	note = strings.TrimSpace(note)
+	if utf8.RuneCountInString(note) > 500 {
+		return &FieldError{"de toelichting is te lang (hoogstens 500 tekens)"}
+	}
+	api, _, err := s.Client(ctx)
+	if err != nil {
+		return err
+	}
+	msg := "Geëscaleerd via ClusterForge door " + who
+	if note != "" {
+		msg += ": " + note
+	}
+	var out struct {
+		EventIDs []zint `json:"eventids"`
+	}
+	if err := api.Call(ctx, "event.acknowledge", map[string]any{"eventids": []string{p.EventID}, "action": ackMessage, "message": msg}, &out); err != nil {
+		return friendlyWrite(err)
+	}
+	sev := min(max(p.Severity, 0), 5)
+	payload := map[string]any{"eventid": p.EventID, "name": p.Name, "severity": sev, "severity_label": severityName[sev], "note": note, "by": who}
+	wrote := false
+	for _, h := range p.Hosts {
+		if h.Node != nil {
+			payload["host"] = h.Node.Hostname
+			s.writeEvent(ctx, events.Event{Actor: actor, SubjectType: "node", SubjectID: h.Node.NodeID.String(), ClusterID: h.Node.ClusterID,
+				Action: "zabbix.problem_escalated", Payload: payload})
+			wrote = true
+		}
+	}
+	if !wrote {
+		if len(p.Hosts) > 0 {
+			payload["host"] = p.Hosts[0].Name
+		}
+		s.writeEvent(ctx, events.Event{Actor: actor, SubjectType: "zabbix_problem", SubjectID: p.EventID, Action: "zabbix.problem_escalated", Payload: payload})
+	}
+	return nil
+}

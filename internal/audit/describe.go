@@ -594,6 +594,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	case "zabbix.problem_resolved":
 		secs, _ := p["duration_s"].(float64)
 		return fmt.Sprintf("Zabbix-probleem op %s opgelost na %s: %s", name, duration(time.Duration(secs)*time.Second), zabbixProblem(p, name))
+	case "zabbix.problem_escalated":
+		s := "Zabbix-probleem geëscaleerd"
+		if name != "" && name != r.SubjectID {
+			s += " op " + name
+		}
+		return s + ": " + zabbixProblem(p, name) + colon(str(p, "note"))
 	case "zabbix.problem_acknowledged":
 		s := "Zabbix-probleem bevestigd"
 		if name != "" && name != r.SubjectID {

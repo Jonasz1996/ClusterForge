@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
@@ -79,4 +80,49 @@ func (s *Server) zabbixProblem(w http.ResponseWriter, r *http.Request) {
 	}
 	slices.SortFunc(out.Changes, func(a, b audit.Entry) int { return a.Ts.Compare(b.Ts) })
 	writeJSON(w, http.StatusOK, out)
+}
+
+// zabbixEscalate geeft een open probleem door (backlog 8): een bericht in
+// Zabbix en een melding op alle kanalen. Het scherm vraagt eerst
+// bevestiging.
+func (s *Server) zabbixEscalate(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if s.zabbixMon == nil {
+		writeError(w, http.StatusConflict, "not_configured", "Zabbix is niet ingesteld")
+		return
+	}
+	var in struct {
+		EventID string `json:"eventid"`
+		Note    string `json:"note"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if !eventIDRe.MatchString(in.EventID) {
+		writeError(w, http.StatusBadRequest, "invalid", "eventid ontbreekt of is ongeldig")
+		return
+	}
+	prob, _, err := s.zabbixMon.AckPlan(r.Context(), in.EventID)
+	if errors.Is(err, zabbixmon.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not_found", "dit probleem staat niet (meer) open in Zabbix")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := s.zabbixMon.Escalate(r.Context(), events.User(p.User.ID), p.User.Username, prob, in.Note); err != nil {
+		var fe *zabbixmon.FieldError
+		if errors.As(err, &fe) {
+			writeError(w, http.StatusBadRequest, "invalid", fe.Msg)
+			return
+		}
+		s.zabbixReadError(w, r, err)
+		return
+	}
+	s.kickZabbixMon()
+	w.WriteHeader(http.StatusNoContent)
 }

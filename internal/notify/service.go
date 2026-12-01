@@ -448,6 +448,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.ZabbixFrom > 0 {
 		actions = append(actions, zabbixActions...)
 	}
+	// Escaleren is een bewuste keuze van iemand: altijd een melding.
+	actions = append(actions, "zabbix.problem_escalated")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -513,6 +515,22 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		}
 		if r.Link != "" {
 			m.Link = r.Link + "/proxmox/slijtage"
+		}
+		return m, true
+	}
+	if e.Action == "zabbix.problem_escalated" {
+		name, _ := e.Payload["name"].(string)
+		host, _ := e.Payload["host"].(string)
+		by, _ := e.Payload["by"].(string)
+		note, _ := e.Payload["note"].(string)
+		m.Title = "Geëscaleerd: " + name
+		m.Body = by + " vraagt hulp bij dit Zabbix-probleem op " + host + "."
+		if note != "" {
+			m.Body += " " + note
+		}
+		m.Level, m.Tags = "critical", []string{"sos"}
+		if r.Link != "" {
+			m.Link = r.Link + "/zabbix/problemen"
 		}
 		return m, true
 	}
