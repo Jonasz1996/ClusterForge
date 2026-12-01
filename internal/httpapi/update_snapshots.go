@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -106,10 +107,12 @@ func (s *Server) updateSnapshotAttention(ctx context.Context) []gen.AttentionIte
 		s.log.WarnContext(ctx, "update-snapshots lezen", "err", err)
 		return nil
 	}
+	// Backlog 299: de oudste eerst, met hun leeftijd.
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].TakenAt.Before(rows[j].TakenAt) })
 	var old []string
 	for _, x := range rows {
-		if time.Since(x.TakenAt) >= updateSnapshotOld {
-			old = append(old, fmt.Sprintf("%s (%s)", x.Hostname, x.Name))
+		if age := time.Since(x.TakenAt); age >= updateSnapshotOld {
+			old = append(old, fmt.Sprintf("%s (%s, %d dagen)", x.Hostname, x.Name, int(age/(24*time.Hour))))
 		}
 	}
 	if len(old) == 0 {
@@ -119,6 +122,6 @@ func (s *Server) updateSnapshotAttention(ctx context.Context) []gen.AttentionIte
 		Id: "update-snapshots", Tone: gen.AttentionItemToneAmber, Count: len(old), Href: "/updates/snapshots",
 		Title:  plural(len(old), "update-snapshot is", "update-snapshots zijn") + " ouder dan twee weken",
 		Detail: names(old),
-		Help:   ptr("Het update-venster nam deze snapshots vóór een update. ClusterForge verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in. Ruim ze op bij Updates → Snapshots als de update goed is."),
+		Help:   ptr("ClusterForge nam deze snapshots vóór een update of vóór Toepassen. Het verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in. Ruim ze op bij Updates → Snapshots als de update goed is: per snapshot, of met Alles van deze taak verwijderen, telkens met bevestiging."),
 	}}
 }
