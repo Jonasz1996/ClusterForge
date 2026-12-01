@@ -54,8 +54,9 @@ params:
   - name: version
     type: string
     label: Versie van Authentik
-    help: De tag van ghcr.io/goauthentik/server, zoals 2026.8.5. Neem je een bestaande Authentik over, geef dan dezelfde jaar.maand als die. Een andere waarde start Authentik op elke node opnieuw.
+    help: De tag van ghcr.io/goauthentik/server, zoals 2026.8.5. Neem je een bestaande Authentik over, geef dan dezelfde jaar.maand als die. Een andere waarde haalt bij Toepassen het nieuwe image en start Authentik op elke node opnieuw, één node tegelijk, met de controle van het cluster na elke node. Vooraf neemt ClusterForge een snapshot van elke node in Proxmox.
     default: 2026.8.5
+    rebuild: true
     pattern: '20[0-9]{2}\.[0-9]{1,2}\.[0-9]+(-rc[0-9]+)?'
   - name: sync_minutes
     type: int

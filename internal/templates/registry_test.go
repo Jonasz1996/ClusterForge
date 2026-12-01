@@ -181,3 +181,35 @@ roles:
 		}
 	}
 }
+
+// TestVersionParamsRebuild (Jonas 1/12, backlog 274): een versie van een
+// app-recept wijzigen moet bij Toepassen bouwen en herstarten, node per
+// node. Zonder rebuild neemt het plan alleen de gewijzigde bestanden mee
+// (bij cssthema en VaultX alleen de VERSION-regel). Een uitzondering staat
+// hieronder met de reden.
+func TestVersionParamsRebuild(t *testing.T) {
+	except := map[string]string{
+		// De stap met de bron van Zabbix bevat de versie zelf, dus hij
+		// verandert mee en draait bij Toepassen.
+		"zabbix/zabbix_version": "stap verandert mee",
+		// Het image staat in de unit, met notify restart.
+		"generic/image": "unit met notify",
+		// Het platform werkt bij met zijn eigen commando (de app-repo van het
+		// mediaproject), niet met Toepassen.
+		"media-platform/platform_ref": "eigen commando",
+	}
+	for _, tpl := range Builtin() {
+		for _, p := range tpl.Params {
+			if p.Name != "version" && p.Name != "image" && !strings.HasSuffix(p.Name, "_version") && !strings.HasSuffix(p.Name, "_ref") {
+				continue
+			}
+			key := tpl.Name + "/" + p.Name
+			if _, ok := except[key]; ok {
+				continue
+			}
+			if !p.Rebuild {
+				t.Errorf("%s: een versieparameter zonder rebuild: true bouwt en herstart niet bij Toepassen", key)
+			}
+		}
+	}
+}
