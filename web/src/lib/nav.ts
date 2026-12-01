@@ -624,7 +624,7 @@ export const navPlatforms: NavPlatform[] = [
           {
             href: "/opnsense/advies",
             label: "Regeladvies",
-            keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen",
+            keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
           },
           {
             href: "/opnsense/automatisch",
