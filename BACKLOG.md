@@ -152,6 +152,14 @@ bewaking en weekrapport, en Toepassen per node en per cluster opgevolgd.
 332 tot 343 zijn de nieuwe lijst: de noodweg ook bewaken als Authentik
 zelf plat ligt, de accounts in data en Grafana, en een flake in de tests.
 
+Ronde 28 (1/12 namiddag): punten 332 tot 343 zijn klaar (#609 tot #619 en
+deze). De loginpagina en Wat moet ik doen weten wanneer Authentik niet
+antwoordt, de noodweg wordt bewaakt (alarmen, Grafana, data), accounts
+tonen openstaande tijdelijke wachtwoorden, de CLI kent user list en user
+break-glass, een test houdt kijkers alleen-lezen, en een zeldzame deadlock
+bij uitrollen is weg. 344 tot 355 zijn de nieuwe lijst: de overstap naar
+Authentik begeleiden, accounts verder beheren en Toepassen meten in tijd.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -161,7 +169,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 343 | API-gids: metrieken, tabellen en alarmen van ronde 27, en lijst ronde 28 | docs | L | Elke ronde afsluiten. |
+| 344 | Docs: stappenplan SSO-migratie (lokaal → Authentik: break-glass eerst, groepen, koppelen, testen, terugweg) | docs | H | De overstap van Jonas stap voor stap, met de lokale login als vangnet. |
+| 345 | Accounts: per account zien of het al aan Authentik gekoppeld is, met een teller "nog te koppelen" voor de migratie | web | M | Zien hoe ver de overstap is. |
+| 346 | Accounts: notitie per account (waarvoor, van wie), ook in user list | web | M | Over een jaar nog weten waarom een account bestaat. |
+| 347 | Accounts: de sessies van een ander account bekijken en afmelden (beheerder, bevestiging) | web | M | Een verdachte sessie stoppen zonder het account uit te schakelen. |
+| 348 | Instellingen: de kaart Accounts alleen voor beheerders, een kijker ziet uitleg in plaats van een fout | web | M | Nu krijgt een kijker "laden mislukte". |
+| 349 | CLI: user create met rol en tijdelijk wachtwoord (naast admin create) | cli | L | Een tweede account zonder webinterface. |
+| 350 | Weekmelding: break-glass 90 dagen niet getest als regel | rapport | L | De noodweg testen staat in de wekelijkse samenvatting. |
+| 351 | Toepassen-venster: hoe lang de vorige Toepassen per node duurde (verwachte duur) | web | M | Weten hoe lang je moet wachten. |
+| 352 | Prometheus: clusterforge_rollout_last_duration_seconds per cluster | metriek | L | Trage uitrollen zien in Grafana. |
+| 353 | Weekrapport: gemiddelde en langste duur van Toepassen per cluster | rapport | L | Uitrollen die steeds langer duren. |
+| 354 | Data: tabel account_events (wijzigingen en logins per account) voor Power BI | data | L | Wie deed wat met welk account, over maanden. |
+| 355 | API-gids: metrieken, tabellen en alarmen van ronde 28, en lijst ronde 29 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -508,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 340 | Grafana: break-glass-logins en accounts | #617 |
 | 341 | Docs: rollen, en een test dat een kijker niets wijzigt | #618 |
 | 342 | Deadlock bij uitrollen (vips en nodes) opgelost | #619 |
+| 343 | API-gids ronde 27 en lijst ronde 28 | PR_NR |
