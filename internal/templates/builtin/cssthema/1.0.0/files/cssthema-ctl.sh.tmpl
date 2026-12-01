@@ -311,6 +311,17 @@ worker_mag() {
   if has_oud && oud_enabled; then return 1; fi
   [ -n "$(metafield "$(db_meta 2>/dev/null)" ready)" ]
 }
+# worker_start start de worker als hij hier mag en nog niet draait (Jonas
+# 1/12: na een herstart van de api bleef hij op alle nodes uit).
+worker_start() {
+  worker_mag || return 0
+  sysctl_ is-active --quiet "$WORKER" && return 0
+  echo "worker starten ($WORKER)"
+  sysctl_ start --no-block "$WORKER"
+  return 0
+}
+# worker_ok: op de VIP-node draait de worker; elders hoeft niets.
+worker_ok() { ! worker_mag || sysctl_ is-active --quiet "$WORKER"; }
 master() {
   worker_mag || return 0
   redis-cli -n 0 FLUSHDB >/dev/null 2>&1
@@ -776,6 +787,8 @@ case "${1:-}" in
   backups) backups ;;
   terugzetten) shift; terugzetten "${1:-}" ;;
   worker-mag) worker_mag ;;
+  worker-start) worker_start ;;
+  worker-ok) worker_ok ;;
   status) status ;;
   overnemen) overnemen "${2:-}" ;;
   voorbereiden) voorbereiden ;;
@@ -796,11 +809,12 @@ case "${1:-}" in
     ;;
   restart-if-changed)
     sysctl_ try-restart "$API"
-    worker_mag && sysctl_ try-restart "$WORKER"
+    # restart, niet try-restart: een gestopte worker start zo ook weer.
+    worker_mag && sysctl_ restart "$WORKER"
     exit 0
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
     exit 2
     ;;
 esac
