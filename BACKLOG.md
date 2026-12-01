@@ -64,10 +64,28 @@ Prometheus (beveiliging, updates, HAProxy, agents), laten vergeten
 update-snapshots opvallen en verhuizen vijf groepen routes naar de
 OpenAPI-beschrijving.
 
+Ronde 14 (1/12 nacht): punten 149 tot 160 zijn klaar (#414 tot #426, 153
+vervallen); 161 tot 172 zijn de nieuwe lijst. Ze brengen wat Wat moet ik
+doen al bewaakt (databases, VIP's, syslog, loginblokkades, back-upcontroles)
+ook naar Prometheus, zetten nieuwe kritieke bevindingen in het dagoverzicht
+en verhuizen de volgende groepen routes naar de OpenAPI.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 161 | Prometheus: databaseclusters (Galera synced, Patroni-achterstand) | bewaking | M | databaseAttention kent ze; /metrics nog niet. |
+| 162 | Prometheus: VIP-wissels per cluster (24 uur) | bewaking | M | vipFlapAttention kent ze; een alarm met eigen drempel kan nu niet. |
+| 163 | Prometheus: syslog-doorsturen dat faalt | bewaking | L | syslogAttention kent het; /metrics niet. |
+| 164 | Prometheus: actieve loginblokkades | bewaking | L | Een golf blokkades is een aanval; nu alleen in Wat moet ik doen. |
+| 165 | Prometheus: laatste back-upcontrole per node | bewaking | M | De herstelrepetitie is de echte test van een back-up; de uitkomst hoort in /metrics. |
+| 166 | Dagoverzicht: nieuwe kritieke en hoge bevindingen | rapport | M | Het dagoverzicht zegt niets over beveiliging. |
+| 167 | Routes in openapi: weekrapport | api | L | Twee routes buiten de beschrijving. |
+| 168 | Routes in openapi: Zabbix-probleem en automatische wijzigingen | api | L | Drie routes buiten de beschrijving. |
+| 169 | Routes in openapi: mislukte deploys en deploynetwerk | api | L | Drie routes buiten de beschrijving. |
+| 170 | Routes in openapi: mailrelay en parameters tonen | api | L | Drie routes buiten de beschrijving. |
+| 171 | Routes in openapi: pentest | api | L | Drie routes buiten de beschrijving. |
+| 172 | API-gids ronde 14 | docs | L | De nieuwe metrieken en alarmen erbij. |
 
 ## Klaar
 
@@ -220,16 +238,16 @@ OpenAPI-beschrijving.
 | 145 | Dagoverzicht mislukte logins | #409 |
 | 146 | Sessies label nieuw adres | #410 |
 | 147 | Volgende routes openapi | #411 |
-| 148 | API-gids ronde 12 | #412 |
+| 148 | API-gids ronde 12 | #422 (was #412) |
 | 149 | Prometheus open beveiligingsbevindingen | #414 |
 | 150 | Prometheus openstaande updates per node | #415 |
 | 151 | Prometheus HAProxy-backends per stand | #416 |
 | 152 | Prometheus seconden sinds een agent zich meldde | #417 |
 | 153 | Wat moet ik doen: oude update-snapshots (bestond al: regel update-snapshots, ouder dan twee weken) | vervalt |
 | 154 | Weekrapport update-snapshots die bleven staan | #418 |
-| 155 | Routes in openapi: vervangingen | #419 |
+| 155 | Routes in openapi: vervangingen | #423 (was #419) |
 | 156 | Routes in openapi: onderhoud | #420 |
 | 157 | Routes in openapi: resources | #421 |
 | 158 | Routes in openapi: thuisapps | #424 |
 | 159 | Routes in openapi: TrueNAS | #425 |
-| 160 | API-gids ronde 13 | PR_NR |
+| 160 | API-gids ronde 13 | #426 |
