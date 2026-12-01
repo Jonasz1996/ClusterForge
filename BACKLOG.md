@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 302 | Accounts: laatste login en nooit aangemeld | #578 |
 | 303 | Logboek: snelfilter Aanmelden en accounts | #579 |
 | 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | #580 |
-| 305 | Draaiboek: Terugdraaien na een update | PR_NR |
+| 305 | Draaiboek: Terugdraaien na een update | #581 |
