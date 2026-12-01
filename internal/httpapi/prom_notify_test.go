@@ -32,8 +32,17 @@ func TestPromNotify(t *testing.T) {
 		`{"`+a+`": {"at": "2026-12-01T08:00:00Z", "ok": false, "error": "404", "fails": 4}, "`+b+`": {"at": "2026-12-01T08:00:00Z", "ok": true}}`); err != nil {
 		t.Fatal(err)
 	}
+	// Backlog 197: uitkomsten van de laatste 24 uur; een oude telt niet.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_log (ts, event, level, title, key, outcome, channels) VALUES
+		(now(), 'job.failed', 'warning', 'a', 'k1', 'sent', 1), (now(), 'job.failed', 'warning', 'a', 'k1', 'repeat', 0),
+		(now(), 'job.failed', 'warning', 'a', 'k1', 'repeat', 0), (now() - interval '2 days', 'job.failed', 'warning', 'a', 'k1', 'sent', 1)`); err != nil {
+		t.Fatal(err)
+	}
 	out := render()
 	for _, want := range []string{
+		`clusterforge_notify_outcomes_24h{outcome="sent"} 1`,
+		`clusterforge_notify_outcomes_24h{outcome="repeat"} 2`,
+		`clusterforge_notify_outcomes_24h{outcome="muted"} 0`,
 		"# TYPE clusterforge_notify_channel_ok gauge",
 		`clusterforge_notify_channel_ok{channel="gsm",kind="webhook"} 0`,
 		`clusterforge_notify_channel_ok{channel="mail",kind="webhook"} 1`,
@@ -45,7 +54,7 @@ func TestPromNotify(t *testing.T) {
 			t.Errorf("mist %q in:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "stil") {
+	if strings.Contains(out, `channel="stil"`) {
 		t.Errorf("kanaal zonder aflevering:\n%s", out)
 	}
 }

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"sort"
 )
 
 // promNotify schrijft per meldingskanaal hoe de laatste aflevering afliep
@@ -21,6 +22,10 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 		ok     bool
 		fails  int
 		at     float64
+	}
+	// Zonder kanalen gaat er niets weg en staat er niets.
+	if len(st.Channels) > 0 {
+		s.promNotifyNoise(ctx, m)
 	}
 	var rows []row
 	for _, c := range st.Channels {
@@ -44,5 +49,24 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_notify_channel_last_timestamp_seconds", "gauge", "Wanneer het laatst naar dit kanaal afgeleverd werd (Unix-tijd).")
 	for _, r := range rows {
 		m.line("clusterforge_notify_channel_last_timestamp_seconds", r.labels, r.at)
+	}
+}
+
+// promNotifyNoise (backlog 197): wat er de laatste 24 uur met de meldingen
+// gebeurde (Jonas 1/12, punt 3), uit het meldingenlogboek.
+func (s *Server) promNotifyNoise(ctx context.Context, m *promWriter) {
+	n, err := s.notify.Noise(ctx, 1)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: meldingsruis", "err", err)
+		return
+	}
+	keys := make([]string, 0, len(n.Outcomes))
+	for k := range n.Outcomes {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	m.help("clusterforge_notify_outcomes_24h", "gauge", "Meldingen van de laatste 24 uur per uitkomst: sent (los), bundled, repeat (zelfde binnen het uur), muted, limited (boven 30 per uur), quiet (stille uren).")
+	for _, k := range keys {
+		m.line("clusterforge_notify_outcomes_24h", map[string]string{"outcome": k}, float64(n.Outcomes[k]))
 	}
 }

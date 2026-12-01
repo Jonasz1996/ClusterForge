@@ -963,6 +963,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_notify_outcomes_24h{"{outcome}"}
+              </code>
+              : meldingen van de laatste 24 uur per uitkomst: sent (los weg), bundled (in een bundelbericht), repeat (dezelfde binnen het uur), muted (gedempt), limited (boven 30 per uur) of quiet (stille uren). Alleen met een meldingskanaal.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
