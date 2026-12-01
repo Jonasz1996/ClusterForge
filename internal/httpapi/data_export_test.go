@@ -22,7 +22,7 @@ func TestDataExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, action, cluster_id, subject_type, subject_id, payload)
-		VALUES (now() - interval '2 hours', 'system', 'zabbix.problem_started', $1::uuid, 'node', $1::text, '{"eventid":"77","name":"Schijf vol","host":"media1","severity":4,"severity_label":"high"}')`, cid); err != nil {
+		VALUES (now() - interval '2 hours', 'system', 'zabbix.problem_started', $1::uuid, 'node', $1::text, '{"eventid":"77","name":"Schijf vol","host":"media1","severity":4,"severity_label":"high","tags":"scope:capacity"}')`, cid); err != nil {
 		t.Fatal(err)
 	}
 	var tok, dash struct {
@@ -74,7 +74,7 @@ func TestDataExport(t *testing.T) {
 		t.Errorf("uptime_daily: %s", body)
 	}
 	_, body = getBody(t, c.base+"/api/v1/data/zabbix_problems", tok.Token)
-	if !strings.Contains(body, `"name":"Schijf vol"`) || !strings.Contains(body, `"severity":4`) || !strings.Contains(body, `"resolved_at":null`) {
+	if !strings.Contains(body, `"name":"Schijf vol"`) || !strings.Contains(body, `"severity":4`) || !strings.Contains(body, `"resolved_at":null`) || !strings.Contains(body, `"tags":"scope:capacity"`) {
 		t.Errorf("zabbix_problems: %s", body)
 	}
 	// Backlog 202: meldingen per dag en uitkomst.

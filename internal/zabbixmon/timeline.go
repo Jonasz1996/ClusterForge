@@ -2,6 +2,7 @@ package zabbixmon
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -79,6 +80,10 @@ func (s *Service) writeProblem(ctx context.Context, action string, p loggedProbl
 			"eventid": p.EventID, "name": p.Name, "severity": sev, "severity_label": severityName[sev],
 			"since": p.Since.UTC().Format(time.RFC3339), "host": n.Hostname,
 		}
+		// Backlog 265: de tags, voor /api/v1/data/zabbix_problems.
+		if t := tagText(p.Tags); t != "" {
+			payload["tags"] = t
+		}
 		if action == "zabbix.problem_resolved" {
 			payload["duration_s"] = int64(now.Sub(p.Since).Seconds())
 		}
@@ -87,4 +92,17 @@ func (s *Service) writeProblem(ctx context.Context, action string, p loggedProbl
 			s.log.Warn("Zabbix-probleem naar het logboek mislukt", "eventid", p.EventID, "err", err)
 		}
 	}
+}
+
+// tagText zet tags als "tag:waarde, tag" in één tekst, zoals Zabbix ze toont.
+func tagText(tags []Tag) string {
+	parts := make([]string, 0, len(tags))
+	for _, t := range tags {
+		if t.Value == "" {
+			parts = append(parts, t.Tag)
+		} else {
+			parts = append(parts, t.Tag+":"+t.Value)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
