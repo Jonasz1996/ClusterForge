@@ -39,9 +39,18 @@ html[data-theme="dark"] {
   html {
     color-scheme: light;
   }
+  /* Backlog 26: rijen en kaarten niet over twee bladen. */
+  tr {
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
 }
 
 @page {
+  size: A4;
   margin: 15mm;
 }
 

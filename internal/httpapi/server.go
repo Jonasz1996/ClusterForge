@@ -380,6 +380,8 @@ func New(d Deps) *Server {
 	// Backlog 19: het dagoverzicht van de meldingen leest Wat moet ik doen.
 	if d.Notify != nil {
 		d.Notify.SetDaily(s.dailyDigest)
+		// Backlog 26: de weekmelding leest het weekrapport.
+		d.Notify.SetWeekly(s.weeklyDigest)
 	}
 	return s
 }

@@ -55,6 +55,9 @@ type Rules struct {
 	Certificates bool `json:"certificates"`
 	// Daily (backlog 19): elke ochtend om DailyHour een dagoverzicht.
 	Daily bool `json:"daily"`
+	// Weekly (backlog 26): elke maandag om DailyHour de link naar het
+	// weekrapport van de week ervoor, met de cijfers in het kort.
+	Weekly bool `json:"weekly"`
 	// ServiceDown: een melding (kritiek) als een dienst plat ligt, en
 	// een als hij weer werkt.
 	ServiceDown bool `json:"service_down"`
@@ -95,6 +98,17 @@ type Daily struct {
 	// Attention: de eerste regels van Wat moet ik doen, en hoeveel er zijn.
 	Attention      []string
 	AttentionTotal int
+}
+
+// Weekly is de samenvatting van het weekrapport (backlog 26).
+type Weekly struct {
+	// Week is de maandag van de week (2006-01-02), voor de link.
+	Week string
+	// Lines zijn de cijfers in het kort, één per onderdeel.
+	Lines []string
+	// Problems: iets in de week vraagt aandacht (uitval, mislukte updates
+	// of back-ups, volle schijven).
+	Problems bool
 }
 
 // maxPerHour is hoeveel meldingen er hoogstens per uur vertrekken.
@@ -187,6 +201,7 @@ type Service struct {
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
 	dailyMu sync.Mutex
 	daily   func(ctx context.Context) (Daily, error)
+	weekly  func(ctx context.Context, now time.Time) (Weekly, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -402,6 +417,11 @@ func (s *Service) Tick(ctx context.Context) error {
 	}
 	if m, ok, err := s.dailyMessage(ctx, st); err != nil {
 		s.log.Warn("dagoverzicht maken mislukt", "err", err)
+	} else if ok {
+		msgs = append(msgs, m)
+	}
+	if m, ok, err := s.weeklyMessage(ctx, st); err != nil {
+		s.log.Warn("weekrapport-melding maken mislukt", "err", err)
 	} else if ok {
 		msgs = append(msgs, m)
 	}
@@ -919,6 +939,53 @@ func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool,
 		return Message{}, false, err
 	}
 	return dailyText(d, st.Rules.Link, s.Now()), true, nil
+}
+
+// SetWeekly zet de bron van de weekmelding (backlog 26).
+func (s *Service) SetWeekly(f func(ctx context.Context, now time.Time) (Weekly, error)) {
+	s.dailyMu.Lock()
+	s.weekly = f
+	s.dailyMu.Unlock()
+}
+
+// weeklyMessage geeft één keer per week, op maandag vanaf DailyHour, de
+// link naar het weekrapport van de week ervoor.
+func (s *Service) weeklyMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.weekly
+	s.dailyMu.Unlock()
+	if !st.Rules.Weekly || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	now := s.Now().In(s.Loc)
+	if now.Weekday() != time.Monday || now.Hour() < DailyHour {
+		return Message{}, false, nil
+	}
+	today := now.Format("2006-01-02")
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET weekly_sent_on = $1::date WHERE id = 1 AND weekly_sent_on IS DISTINCT FROM $1::date`, today)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Message{}, false, err
+	}
+	w, err := src(ctx, s.Now())
+	if err != nil {
+		return Message{}, false, err
+	}
+	return weeklyText(w, st.Rules.Link, s.Now()), true, nil
+}
+
+// weeklyText zet de weekmelding in gewone taal.
+func weeklyText(w Weekly, link string, at time.Time) Message {
+	m := Message{Title: "Weekrapport ClusterForge", Level: "info", Event: "weekly", Tags: []string{"bar_chart"}, At: at}
+	if !w.Problems {
+		m.Title = "Weekrapport ClusterForge: rustige week"
+	}
+	lines := append([]string{}, w.Lines...)
+	if link != "" {
+		m.Link = link + "/rapporten/week?week=" + w.Week
+		lines = append(lines, "Het volledige rapport (afdrukbaar): "+m.Link)
+	}
+	m.Body = strings.Join(lines, "\n")
+	return m
 }
 
 // dailyText zet het dagoverzicht in gewone taal.
