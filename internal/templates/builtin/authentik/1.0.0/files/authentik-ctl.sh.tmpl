@@ -149,6 +149,28 @@ backups() {
 }
 
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1:$HTTP/-/health/ready/" 2>/dev/null; }
+# draait_versie (backlog 290): na een herstart op een nieuw image draaien de
+# migraties bij de eerste start. Pas als de server van het cluster op het
+# nieuwe image draait en /-/health/ready/ antwoordt, is de volgende node aan
+# de beurt; anders faalt de stap en stopt de rollende uitrol hier.
+draait_image() {
+  docker ps --format "${LB}.Image${RB} ${LB}.Label \"com.docker.compose.project\"${RB}" 2>/dev/null |
+    awk -v img="$IMAGE" '$(NF-1) == img && $NF == "cf-authentik" {ok = 1} END {exit !ok}'
+}
+draait_versie() {
+  i=0
+  while [ $i -lt "${CF_AK_READY_WAIT:-100}" ]; do
+    if systemctl is-active --quiet cf-authentik && draait_image && healthy; then
+      echo "Authentik $VERSION draait en is gezond"
+      return 0
+    fi
+    i=$((i + 1))
+    sleep "${CF_AK_SLEEP:-3}"
+  done
+  echo "Authentik $VERSION antwoordt niet gezond op /-/health/ready/ na de herstart; laatste regels van de server:" >&2
+  compose logs --no-color --tail 15 server >&2 2>/dev/null
+  return 1
+}
 fingerprint() {
   { cat "$BASE/compose.yaml" "$ETC/authentik.env"; keyhash
     docker image inspect -f "${LB}.Id${RB}" "$IMAGE" "$REDIS_IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
@@ -511,11 +533,17 @@ case "${1:-}" in
     systemctl is-active --quiet cf-authentik || exit 0
     [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
     ;;
+  draait-versie)
+    draait_versie
+    ;;
   restart-if-changed)
+    actief=0
+    systemctl is-active --quiet cf-authentik && actief=1
     systemctl try-restart cf-authentik
+    [ $actief = 0 ] || draait_versie
     ;;
   *)
-    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed|draait-versie" >&2
     exit 2
     ;;
 esac

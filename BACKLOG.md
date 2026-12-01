@@ -131,7 +131,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 290 | Authentik: na een nieuw image wachten tot /-/health/ready/ antwoordt voor de volgende node aan de beurt is | recept | H | De migraties lopen bij de eerste start; de tweede node mag niet te vroeg. |
 | 291 | Venster Toepassen: per recept tonen welke back-up vooraf gemaakt wordt (of dat er geen is) | web | M | Weten wat je kan terugzetten voor je op Toepassen klikt. |
 | 292 | Authentik: commando Back-up van vóór de update terugzetten, als taak over alle nodes (eerst overal stoppen) | recept | M | Nu alleen met de hand (docs/recepten-bijwerken.md). |
 | 293 | Gebruikers (admin): kolom Authentik gekoppeld, en ontkoppelen voor een ander account met bevestiging | auth | M | SSO-principe: koppelingen zichtbaar en terug te draaien. |
@@ -436,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 285 | Data: tabel rollouts | #563 |
 | 286 | API-gids ronde 23 + lijst ronde 24 | #564 |
 | 289 | cssthema en VaultX wachten na herstart op gezond | #565 |
+| 290 | Authentik wacht na nieuw image op ready | PR_NR |
