@@ -360,4 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 233 | Data: tabel notify_channels | #506 |
 | 234 | Data: tabel backups_daily | #507 |
 | 235 | Data: incidents met notitie over de oorzaak | #508 |
-| 236 | Meldingen: per cluster dempen | PR_NR |
+| 236 | Meldingen: per cluster dempen | #509 |
