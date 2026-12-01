@@ -340,7 +340,17 @@ func serve() error {
 	}
 	// Dienst plat (testronde 30/11): kritieke push als een cluster plat
 	// ligt of een container met onboot=1 een kwartier uit staat.
-	ntf.Down = notify.ServiceDown(store.New(pool), time.Now)
+	// Backlog 32: een Authentik-outpost die zich niet meldt, is ook een
+	// dienst die plat ligt (inloggen via die outpost werkt niet).
+	ntf.Down = notify.CombineDown(notify.ServiceDown(store.New(pool), time.Now), func(ctx context.Context) ([]notify.DownAlert, error) {
+		dead, err := pub.DeadOutposts(ctx)
+		out := make([]notify.DownAlert, 0, len(dead))
+		for _, d := range dead {
+			out = append(out, notify.DownAlert{Key: "ak-outpost:" + d.PK, Title: "Authentik-outpost " + d.Name,
+				Body: "De outpost meldt zich niet meer bij Authentik; inloggen via die outpost werkt niet.", Path: "/publicatie/authentik"})
+		}
+		return out, err
+	})
 	// Spelmodus (testronde 30/11, punt 13): herinnering als de tijd om is.
 	ntf.Due = pvh.GameModeReminders
 	upd.Snaps = pvehost.UpdateSnapshots{S: pvh}

@@ -60,3 +60,15 @@ func TestAKHealthNotices(t *testing.T) {
 		t.Fatalf("zonder gezondheid: %+v", ns)
 	}
 }
+
+func TestDeadOutposts(t *testing.T) {
+	now := time.Date(2026, 11, 30, 20, 0, 0, 0, time.UTC)
+	ak := AKRead{
+		Outposts: []AKOutpost{{PK: "a", Name: "embedded", Providers: []int{1}}, {PK: "b", Name: "nooit", Providers: []int{2}}},
+		Health:   &AKHealth{Outposts: map[string][]AKOutpostHealth{"a": {{LastSeen: now.Add(-time.Minute)}}, "b": {}}},
+	}
+	d := deadOutposts(ak, now)
+	if len(d) != 1 || d[0].PK != "b" || d[0].lastText() != "nooit gemeld" {
+		t.Fatalf("%+v", d)
+	}
+}
