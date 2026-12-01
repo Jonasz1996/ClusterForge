@@ -30,9 +30,11 @@ func TestLocalLoginWhenAuthentikDown(t *testing.T) {
 	}
 	start := time.Now()
 	var o struct {
-		Enabled bool `json:"enabled"`
+		Enabled   bool  `json:"enabled"`
+		Reachable *bool `json:"reachable"`
 	}
-	if s := e.client().do("GET", "/api/v1/auth/oidc", nil, &o); s != http.StatusOK || !o.Enabled {
+	// Backlog 332: de loginpagina weet dat Authentik niet antwoordt.
+	if s := e.client().do("GET", "/api/v1/auth/oidc", nil, &o); s != http.StatusOK || !o.Enabled || o.Reachable == nil || *o.Reachable {
 		t.Fatalf("loginpagina: %d %+v", s, o)
 	}
 	for _, u := range []string{"admin", "nood"} {

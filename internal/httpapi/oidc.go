@@ -53,6 +53,38 @@ type oidcState struct {
 	issuer  string
 	prov    oidc.Provider
 	fetched time.Time
+
+	// Backlog 332: de laatste bereikbaarheidscontrole voor de loginpagina.
+	reachIssuer string
+	reachOK     bool
+	reachAt     time.Time
+}
+
+// oidcReachable zegt of de provider nu antwoordt. Hoogstens één controle
+// per minuut, van hoogstens 2 seconden, zodat de loginpagina niet wacht en
+// een anonieme bezoeker Authentik niet kan bestoken.
+func (s *Server) oidcReachable(ctx context.Context, issuer string) bool {
+	st := &s.oidc
+	st.mu.Lock()
+	if st.reachIssuer == issuer && time.Since(st.reachAt) < time.Minute {
+		ok := st.reachOK
+		st.mu.Unlock()
+		return ok
+	}
+	// Meteen markeren: wie tegelijk komt, wacht niet op dezelfde controle.
+	prevOK := st.reachOK || st.reachIssuer != issuer
+	st.reachIssuer, st.reachAt, st.reachOK = issuer, time.Now(), prevOK
+	st.mu.Unlock()
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	p, err := st.client.Discover(cctx, issuer)
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.reachOK, st.reachAt = err == nil, time.Now()
+	if err == nil {
+		st.issuer, st.prov, st.fetched = issuer, p, time.Now()
+	}
+	return st.reachOK
 }
 
 func (s *Server) oidcProvider(ctx context.Context, issuer string) (oidc.Provider, error) {
@@ -126,7 +158,12 @@ func (s *Server) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, gen.OidcLogin{Enabled: o.Enabled && o.Issuer != "" && o.ClientID != "", ButtonLabel: o.ButtonLabel})
+	out := gen.OidcLogin{Enabled: o.Enabled && o.Issuer != "" && o.ClientID != "", ButtonLabel: o.ButtonLabel}
+	if out.Enabled {
+		ok := s.oidcReachable(r.Context(), o.Issuer)
+		out.Reachable = &ok
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // oidcFail stuurt de browser terug met een melding: bij inloggen naar

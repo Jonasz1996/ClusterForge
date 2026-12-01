@@ -120,6 +120,14 @@ func TestOIDCLogin(t *testing.T) {
 	if s := admin.do("POST", "/api/v1/security/oidc/test", map[string]any{"issuer": f.Issuer}, &test); s != 200 || !test.Ok {
 		t.Fatalf("test: %d %+v", s, test)
 	}
+	// Backlog 332: de loginpagina ziet dat Authentik antwoordt.
+	var pub2 struct {
+		Enabled   bool  `json:"enabled"`
+		Reachable *bool `json:"reachable"`
+	}
+	if s := e.client().do("GET", "/api/v1/auth/oidc", nil, &pub2); s != 200 || !pub2.Enabled || pub2.Reachable == nil || !*pub2.Reachable {
+		t.Fatalf("oidc aan: %d %+v", s, pub2)
+	}
 
 	// Backlog 288: Jonas' Authentik-gebruiker heeft dezelfde naam als zijn
 	// account, maar wordt nooit vanzelf gekoppeld.

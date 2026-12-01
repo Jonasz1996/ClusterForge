@@ -15249,6 +15249,9 @@ components:
       properties:
         enabled: { type: boolean }
         button_label: { type: string }
+        reachable:
+          type: boolean
+          description: "Backlog 332: antwoordt Authentik (discovery, hoogstens 2 seconden, 1 minuut bewaard). Alleen als enabled; false: de loginpagina opent meteen de lokale login."
     OidcSettings:
       type: object
       required: [enabled, issuer, client_id, has_client_secret, redirect_url, effective_redirect_url, button_label, admin_group, viewer_group, auto_create, link_by_username, trust_mfa, logout_at_provider, can_store_secret, updated_at]
