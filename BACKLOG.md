@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 147 | Volgende routes in openapi.yaml | docs | M | Ratchet verder laten krimpen |
 | 148 | API-gids: metrics van ronde 12 | docs | L | Na 138-143 |
 
 ## Klaar
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 143 | Prometheus update-snapshots | #407 |
 | 144 | Weekrapport logins nieuwe adressen | #408 |
 | 145 | Dagoverzicht mislukte logins | #409 |
-| 146 | Sessies label nieuw adres | PR_NR |
+| 146 | Sessies label nieuw adres | #410 |
+| 147 | Volgende routes openapi | PR_NR |

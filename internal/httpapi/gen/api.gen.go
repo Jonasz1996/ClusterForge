@@ -6003,6 +6003,30 @@ type BackupOverview struct {
 	Sandboxes []BackupSandbox `json:"sandboxes"`
 }
 
+// BackupPlan defines model for BackupPlan.
+type BackupPlan struct {
+	Clusters []struct {
+		Environment string             `json:"environment"`
+		Id          openapi_types.UUID `json:"id"`
+		Members     []struct {
+			ConnectionId openapi_types.UUID `json:"connection_id"`
+			Hostname     string             `json:"hostname"`
+			PveNode      string             `json:"pve_node"`
+			Vmid         int                `json:"vmid"`
+		} `json:"members"`
+		Name string `json:"name"`
+	} `json:"clusters"`
+	Overlaps []struct {
+		ClusterId   openapi_types.UUID `json:"cluster_id"`
+		ClusterName string             `json:"cluster_name"`
+		Count       int                `json:"count"`
+		Environment string             `json:"environment"`
+		Last        time.Time          `json:"last"`
+		Nodes       []string           `json:"nodes"`
+	} `json:"overlaps"`
+	WindowMinutes int `json:"window_minutes"`
+}
+
 // BackupPolicy defines model for BackupPolicy.
 type BackupPolicy struct {
 	// Default Het cluster heeft nog geen eigen beleid
@@ -13684,6 +13708,54 @@ type OidcTestResult struct {
 	Ok                    bool    `json:"ok"`
 }
 
+// PbsOrphan defines model for PbsOrphan.
+type PbsOrphan struct {
+	BackupId   string    `json:"backup_id"`
+	BackupType string    `json:"backup_type"`
+	Comment    *string   `json:"comment,omitempty"`
+	Count      int       `json:"count"`
+	KeepDays   int       `json:"keep_days"`
+	Last       time.Time `json:"last"`
+	Ns         string    `json:"ns"`
+
+	// Protected Aantal beschermde snapshots in de groep
+	Protected int                `json:"protected"`
+	Server    string             `json:"server"`
+	ServerId  openapi_types.UUID `json:"server_id"`
+	SizeBytes int64              `json:"size_bytes"`
+	Store     string             `json:"store"`
+}
+
+// PbsOrphanRef defines model for PbsOrphanRef.
+type PbsOrphanRef struct {
+	BackupId string `json:"backup_id"`
+
+	// BackupType vm
+	BackupType string             `json:"backup_type"`
+	Ns         string             `json:"ns"`
+	ServerId   openapi_types.UUID `json:"server_id"`
+	Store      string             `json:"store"`
+}
+
+// PbsOrphans defines model for PbsOrphans.
+type PbsOrphans struct {
+	At          time.Time   `json:"at"`
+	Connections int         `json:"connections"`
+	Errors      []string    `json:"errors"`
+	Items       []PbsOrphan `json:"items"`
+	Skipped     []struct {
+		BackupId   string `json:"backup_id"`
+		BackupType string `json:"backup_type"`
+		Ns         string `json:"ns"`
+		Server     string `json:"server"`
+		Store      string `json:"store"`
+		Why        string `json:"why"`
+	} `json:"skipped"`
+
+	// Tags Tags die een groep buiten het voorstel houden
+	Tags []string `json:"tags"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -17454,6 +17526,11 @@ type GetOpnsenseFlowsParamsWindow string
 // GetOpnsenseFlowsParamsAction defines parameters for GetOpnsenseFlows.
 type GetOpnsenseFlowsParamsAction string
 
+// DeletePbsOrphansJSONBody defines parameters for DeletePbsOrphans.
+type DeletePbsOrphansJSONBody struct {
+	Items []PbsOrphanRef `json:"items"`
+}
+
 // GetPbsCoverageParams defines parameters for GetPbsCoverage.
 type GetPbsCoverageParams struct {
 	// Fresh 1 leest alle PBS'en opnieuw in plaats van de laatste ronde
@@ -18057,6 +18134,9 @@ type SetOpnsenseKeyJSONRequestBody = PveObject
 // PlanOpnsenseChangeJSONRequestBody defines body for PlanOpnsenseChange for application/json ContentType.
 type PlanOpnsenseChangeJSONRequestBody = PveObject
 
+// DeletePbsOrphansJSONRequestBody defines body for DeletePbsOrphans for application/json ContentType.
+type DeletePbsOrphansJSONRequestBody DeletePbsOrphansJSONBody
+
 // CallPbsApiJSONRequestBody defines body for CallPbsApi for application/json ContentType.
 type CallPbsApiJSONRequestBody = PveCallInput
 
@@ -18455,6 +18535,9 @@ type ServerInterface interface {
 	// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 	// (POST /auto-brakes/resume)
 	ResumeAutoBrake(w http.ResponseWriter, r *http.Request)
+	// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+	// (GET /backup-plan)
+	GetBackupPlan(w http.ResponseWriter, r *http.Request)
 	// CleanupBackupSandbox Een sandbox nu opruimen (admin)
 	// (POST /backup-sandboxes/{sandboxId}/cleanup)
 	CleanupBackupSandbox(w http.ResponseWriter, r *http.Request, sandboxId openapi_types.UUID)
@@ -19361,6 +19444,12 @@ type ServerInterface interface {
 	// GetOpnsenseSystem Interfaces en systeeminstellingen van elke firewall van het cluster, uit config.xml (fase 40 M4)
 	// (GET /opnsense/firewalls/{nodeId}/system)
 	GetOpnsenseSystem(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ListPbsOrphans Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+	// (GET /pbs-orphans)
+	ListPbsOrphans(w http.ResponseWriter, r *http.Request)
+	// DeletePbsOrphans De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+	// (POST /pbs-orphans/delete)
+	DeletePbsOrphans(w http.ResponseWriter, r *http.Request)
 	// GetPbsCoverage Back-ups van de nodes die een Proxmox-gast zijn - laatste back-up, verificatie en stand per node (fase 32)
 	// (GET /pbs/coverage)
 	GetPbsCoverage(w http.ResponseWriter, r *http.Request, params GetPbsCoverageParams)
@@ -20255,6 +20344,12 @@ func (_ Unimplemented) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
 // ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 // (POST /auto-brakes/resume)
 func (_ Unimplemented) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
+// (GET /backup-plan)
+func (_ Unimplemented) GetBackupPlan(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22067,6 +22162,18 @@ func (_ Unimplemented) SyncOpnsense(w http.ResponseWriter, r *http.Request, node
 // GetOpnsenseSystem Interfaces en systeeminstellingen van elke firewall van het cluster, uit config.xml (fase 40 M4)
 // (GET /opnsense/firewalls/{nodeId}/system)
 func (_ Unimplemented) GetOpnsenseSystem(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPbsOrphans Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8)
+// (GET /pbs-orphans)
+func (_ Unimplemented) ListPbsOrphans(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePbsOrphans De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft
+// (POST /pbs-orphans/delete)
+func (_ Unimplemented) DeletePbsOrphans(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24504,6 +24611,20 @@ func (siw *ServerInterfaceWrapper) ResumeAutoBrake(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeAutoBrake(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBackupPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetBackupPlan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackupPlan(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33456,6 +33577,34 @@ func (siw *ServerInterfaceWrapper) GetOpnsenseSystem(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListPbsOrphans operation middleware
+func (siw *ServerInterfaceWrapper) ListPbsOrphans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPbsOrphans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePbsOrphans operation middleware
+func (siw *ServerInterfaceWrapper) DeletePbsOrphans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePbsOrphans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPbsCoverage operation middleware
 func (siw *ServerInterfaceWrapper) GetPbsCoverage(w http.ResponseWriter, r *http.Request) {
 
@@ -37452,6 +37601,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/game-modes", wrapper.ListGameModes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pbs-orphans", wrapper.ListPbsOrphans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/pbs-orphans/delete", wrapper.DeletePbsOrphans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/backup-plan", wrapper.GetBackupPlan)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)
