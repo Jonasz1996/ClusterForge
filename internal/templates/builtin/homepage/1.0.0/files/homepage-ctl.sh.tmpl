@@ -914,6 +914,35 @@ mappen() {
   return 0
 }
 
+# voor_update (backlog 276, Jonas 1/12): een dump van de database van het
+# cluster vóór een nieuwe versie, in $BACKUPS/cf-voor-update (niet tussen de
+# dagelijkse dumps van de homepage, die hun eigen opruiming hebben). Elke
+# node maakt er een voor hij bouwt; lukt ze niet, dan bouwt hij niet.
+VOOR=$BACKUPS/cf-voor-update
+VOOR_KEEP=${CF_HP_VOOR_KEEP:-10}
+voor_update() {
+  [ -n "$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)" ] || { echo "Nog niets gebouwd; geen back-up nodig."; return 0; }
+  say "Back-up vóór de nieuwe versie"
+  mkdir -p "$VOOR" && chmod 0700 "$VOOR" || fail "map $VOOR"
+  t=$(date +%Y%m%d-%H%M%S)
+  f=$VOOR/homepage-$t.dump
+  (umask 077 && pgtool pg_dump -Fc > "$f.part" 2> "$f.log") && [ -s "$f.part" ] && pg_restore --list "$f.part" > /dev/null ||
+    { cat "$f.log" >&2; rm -f "$f.part" "$f.log"; fail "back-up (pg_dump) mislukte; de nieuwe versie wordt niet gebouwd (er is niets veranderd)"; }
+  rm -f "$f.log"
+  mv "$f.part" "$f"
+  cut -d' ' -f2 "$STATE/gebouwd" > "${f%.dump}.commit" 2>/dev/null
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | sort -r | tail -n +"$((VOOR_KEEP + 1))" | while read -r old; do rm -f "$old" "${old%.dump}.commit"; done
+  echo "back-up klaar: $f"
+}
+# backups toont de dumps van vóór een update, de nieuwste eerst, met hun commit.
+backups() {
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | sort -r | while read -r f; do
+    echo "$(basename "$f" .dump)  commit $(cat "${f%.dump}.commit" 2>/dev/null || echo ?)  $(du -h "$f" | cut -f1)"
+  done
+}
+
 bouwen() {
   if [ ! -d "$CODE/.git" ]; then
     say "homepage ophalen ($REPO)"
@@ -939,6 +968,10 @@ bouwen() {
     fail "de oude homepage op $commit heeft geen venv of frontend in $CODE"
   fi
   say "Versie $VERSION = $commit"
+  # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
+  if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
+    voor_update
+  fi
   git -C "$CODE" checkout -q -f --detach "$commit" || fail "git checkout $commit"
   undo() { [ -n "$prev" ] && git -C "$CODE" checkout -q -f --detach "$prev"; rm -rf "$CODE/frontend/dist.new"; fail "$1 (vorige code teruggezet)"; }
   # Zoals bouw_venv in install.sh: één venv per requirements.lock en
@@ -1125,6 +1158,8 @@ case "${1:-}" in
   afronden) afronden ;;
   terug) terug ;;
   bouwen) bouwen ;;
+  voor-update) voor_update ;;
+  backups) backups ;;
   gebouwd) gebouwd ;;
   timescaledb) timescaledb ;;
   timescaledb-ok) timescaledb_ok ;;
@@ -1145,7 +1180,7 @@ case "${1:-}" in
     ;;
   draait-versie) draait_versie ;;
   *)
-    echo "gebruik: $0 voorstart|migreren|worker|check|master|vip-weg|volg|worker-mag|syslog-mag|backup-mag|status|voorbereiden|voorbereid|overnemen|afronden|terug|bouwen|gebouwd|timescaledb|timescaledb-ok|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed|draait-versie" >&2
+    echo "gebruik: $0 voorstart|migreren|worker|check|master|vip-weg|volg|worker-mag|syslog-mag|backup-mag|status|voorbereiden|voorbereid|overnemen|afronden|terug|voor-update|backups|bouwen|gebouwd|timescaledb|timescaledb-ok|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed|draait-versie" >&2
     exit 2
     ;;
 esac

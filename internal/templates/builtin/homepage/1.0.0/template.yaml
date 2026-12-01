@@ -52,7 +52,7 @@ params:
   - name: version
     type: string
     label: Versie van de homepage
-    help: Een commit, tag of branch van github.com/Jonasz1996/homepage. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
+    help: Een commit, tag of branch van github.com/Jonasz1996/homepage. Neem je een bestaande homepage over, geef dan haar commit (regel commit= in /etc/homepage/versie op de oude node; homepage-ctl.sh status toont hem). Een andere waarde bouwt de homepage op elke node opnieuw en herstart ze, één node tegelijk, met een controle dat elke node die commit draait. Elke node maakt eerst een dump van de database (homepage-ctl.sh backups toont ze) en bouwt niet als die mislukt. Op een branch (main) toont de drift het als main op GitHub verder is; Drift herstellen bouwt dan de laatste commit.
     default: main
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
@@ -253,6 +253,8 @@ runbook:
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh status", on: all }
     - { title: "Logboek", run: "journalctl -u cf-homepage-api -n 200 --no-pager", on: all }
+    - { title: "Back-ups van vóór een update op deze node", run: "/usr/local/lib/clusterforge/homepage-ctl.sh backups", on: all }
+    - { title: "Nu een back-up maken", run: "/usr/local/lib/clusterforge/homepage-ctl.sh voor-update", on: vip }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"
       do: >-

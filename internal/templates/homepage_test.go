@@ -564,6 +564,14 @@ func TestHomepageOvernemen(t *testing.T) {
 	}
 	write(t, map[string]string{filepath.Join(n.dir, "opt", "files", ".cf", "secret.key"): hpSecret + "\n"})
 
+	// Backlog 276: dump vóór een nieuwe versie, met de commit erbij.
+	if out, err := n.run("voor-update"); err != nil || !strings.Contains(out, "back-up klaar") {
+		t.Fatalf("voor-update: %v\n%s", err, out)
+	}
+	if out, err := n.run("backups"); err != nil || !strings.Contains(out, "  commit "+commit) {
+		t.Errorf("backups: %v\n%s", err, out)
+	}
+
 	// Terugweg: dump van het cluster, markering weg, oude homepage en haar
 	// nginx weer aan.
 	out, err = n.run("terug")

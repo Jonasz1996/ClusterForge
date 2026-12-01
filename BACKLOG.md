@@ -126,7 +126,7 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 276 | Homepage-recept: back-up vóór een nieuwe versie en terugzetten, zoals cssthema en VaultX | recept | H | Elke update terug te draaien. |
+| 287 | Homepage-recept: dump van vóór een update terugzetten vanuit ClusterForge (TimescaleDB: pre/post_restore als superuser op de primary, zoals de overname) | recept | M | Nu alleen de dump; terugzetten met de hand. |
 | 277 | Authentik-recept: database-dump vóór een nieuw image (migraties zijn eenrichting) | recept | H | Snapshot van één node draait Patroni niet terug. |
 | 278 | Toepassen: snapshot vooraf per cluster uit te zetten (opslag of bind mounts zonder snapshots) | recept | M | Nu alleen een melding in de stap. |
 | 279 | Update-snapshots: filter per cluster en "alles van deze taak verwijderen…" | web | M | Na elke Toepassen komen er snapshots bij. |
@@ -417,3 +417,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 267 | Data: tabel `attention_daily` | #549 |
 | 268 | API-gids ronde 22 en ronde 23 | #550 |
 | 275 | Toepassen: herstarten na een wijziging loopt mee als een bestand verandert | #551 |
+| 276 | Homepage: dump vóór een nieuwe versie | PR_NR |
