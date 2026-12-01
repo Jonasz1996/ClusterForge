@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 47 | Weekrapport: vergelijking met de week ervoor | UX | M | Beter of slechter dan vorige week zie je nu niet |
 | 48 | Wat moet ik doen: zoekveld en groeperen per soort | UX | L | Bij veel regels zoek je lang |
 | 49 | Dagoverzicht: de langst openstaande regels met "sinds" | UX | L | Wat blijft hangen, valt op |
 | 50 | Meldingen: herinnering voor een rode regel die langer dan X uur openstaat | feature | M | Eén melding wordt makkelijk vergeten |
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 44 | Controles van Wat moet ik doen parallel | #272 |
 | 45 | Metrics in Prometheus-formaat met token | #273 |
 | 46 | Rate limit per API-token | #274 |
+| 47 | Weekrapport vergelijkt met de week ervoor | #275 |

@@ -81,6 +81,43 @@ type weekReportOut struct {
 	Security weekSecurityOut `json:"security"`
 	// Weeks zijn de maandagen van de laatste 12 weken, nieuwste eerst.
 	Weeks []string `json:"weeks"`
+	// Compare (backlog 47): de kerncijfers naast die van de week ervoor.
+	Compare *weekCompare `json:"compare,omitempty"`
+}
+
+// weekTotals zijn de kerncijfers van één week om te vergelijken.
+type weekTotals struct {
+	// UptimeAvg is het gemiddelde van de clusters; -1 zonder clusters.
+	UptimeAvg        float64 `json:"uptime_avg"`
+	Outages          int     `json:"outages"`
+	DownSeconds      int64   `json:"down_seconds"`
+	UpdatesOK        int     `json:"updates_ok"`
+	UpdatesFailed    int     `json:"updates_failed"`
+	BackupsMade      int     `json:"backups_made"`
+	VerifyFailed     int     `json:"verify_failed"`
+	SecurityNew      int     `json:"security_new"`
+	SecurityResolved int     `json:"security_resolved"`
+}
+
+type weekCompare struct {
+	This     weekTotals `json:"this"`
+	Previous weekTotals `json:"previous"`
+}
+
+func weekTotalsOf(r *weekReportOut) weekTotals {
+	t := weekTotals{UptimeAvg: -1, UpdatesOK: r.Updates.Succeeded, UpdatesFailed: len(r.Updates.Failed),
+		BackupsMade: r.Backups.Made, VerifyFailed: r.Backups.VerifyFailed,
+		SecurityNew: r.Security.New, SecurityResolved: r.Security.Resolved}
+	if len(r.Uptime) > 0 {
+		sum := 0.0
+		for _, u := range r.Uptime {
+			sum += u.Percent
+			t.Outages += u.Outages
+			t.DownSeconds += u.DownSeconds
+		}
+		t.UptimeAvg = sum / float64(len(r.Uptime))
+	}
+	return t
 }
 
 type weekCapacity struct {
@@ -208,6 +245,24 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	if err := s.weekReportSecurity(ctx, from, end, &out); err != nil {
 		return out, err
 	}
+	// Backlog 47: dezelfde cijfers van de week ervoor. Loopt de week nog,
+	// dan is het een vergelijking van een halve week met een hele; de
+	// pagina zegt dat.
+	prev := weekReportOut{Security: weekSecurityOut{Top: []weekLine{}}}
+	pfrom := from.AddDate(0, 0, -7)
+	if err := s.weekReportUptime(ctx, pfrom, from, &prev); err != nil {
+		return out, err
+	}
+	if err := s.weekReportUpdates(ctx, pfrom, from, &prev); err != nil {
+		return out, err
+	}
+	if err := s.weekReportBackups(ctx, pfrom, from, &prev); err != nil {
+		return out, err
+	}
+	if err := s.weekReportSecurity(ctx, pfrom, from, &prev); err != nil {
+		return out, err
+	}
+	out.Compare = &weekCompare{This: weekTotalsOf(&out), Previous: weekTotalsOf(&prev)}
 	return out, nil
 }
 
