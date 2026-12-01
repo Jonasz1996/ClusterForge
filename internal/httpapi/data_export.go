@@ -274,6 +274,7 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.metricsRead.note(tokenName(r), time.Now())
+	s.dataReads.note(d.Name, time.Now())
 	rows, err := s.dataRows(r.Context(), d, from, to, loc)
 	if err != nil {
 		s.internalError(w, r, err)

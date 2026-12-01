@@ -173,6 +173,8 @@ type Server struct {
 	routes *routeStats
 	// metricsRead: de laatste lezing van /metrics (backlog 122).
 	metricsRead metricsReads
+	// dataReads: lezingen van /api/v1/data per tabel (backlog 217).
+	dataReads dataReads
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
 	// en van de sessiecontrole voor elke API-call. Een volle pool of een slot
 	// in PostgreSQL geeft dan een fout in plaats van een request die blijft

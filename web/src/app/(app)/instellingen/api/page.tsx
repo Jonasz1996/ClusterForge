@@ -985,6 +985,18 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_data_reads_total{"{table}"}
+              </code>
+              : Hoe vaak /api/v1/data deze tabel las sinds de start van de server. Ververst Power BI of Grafana nog?
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_data_last_read_timestamp_seconds{"{table}"}
+              </code>
+              : Wanneer de tabel het laatst gelezen werd (Unix-tijd); alarm ClusterForgeDataNietGelezen na twee dagen stilte.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

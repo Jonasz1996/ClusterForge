@@ -71,6 +71,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	s.promLimited(r.Context(), m)
 	s.promRequests(r.Context(), m)
 	s.promNotify(r.Context(), m)
+	s.dataReads.write(m)
 	s.promIncidents(r.Context(), m)
 	s.promJobs(r.Context(), m)
 	s.promTokenExpiry(r.Context(), m)
