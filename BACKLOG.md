@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 329 | Herstel van een ander account in de GUI (en 314) | #596 |
 | 330 | Test + docs: lokale login als Authentik plat ligt, break-glass | #597 |
 | 331 | Break-glass-logins in het weekrapport | #598 |
-| 315 | Wat moet ik doen: accounts 90 dagen zonder login | PR_NR |
+| 315 | Wat moet ik doen: accounts 90 dagen zonder login | #599 |
