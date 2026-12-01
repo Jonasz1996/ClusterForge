@@ -4947,6 +4947,27 @@ func (e GetDependencyGraphParamsLevel) Valid() bool {
 	}
 }
 
+// Defines values for DecideHomeAppDoubtJSONBodyChoice.
+const (
+	DecideHomeAppDoubtJSONBodyChoiceApp    DecideHomeAppDoubtJSONBodyChoice = "app"
+	DecideHomeAppDoubtJSONBodyChoiceEmpty  DecideHomeAppDoubtJSONBodyChoice = ""
+	DecideHomeAppDoubtJSONBodyChoiceIgnore DecideHomeAppDoubtJSONBodyChoice = "ignore"
+)
+
+// Valid indicates whether the value is a known member of the DecideHomeAppDoubtJSONBodyChoice enum.
+func (e DecideHomeAppDoubtJSONBodyChoice) Valid() bool {
+	switch e {
+	case DecideHomeAppDoubtJSONBodyChoiceApp:
+		return true
+	case DecideHomeAppDoubtJSONBodyChoiceEmpty:
+		return true
+	case DecideHomeAppDoubtJSONBodyChoiceIgnore:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListIncidentsParamsStatus.
 const (
 	ListIncidentsParamsStatusOpen     ListIncidentsParamsStatus = "open"
@@ -11487,6 +11508,99 @@ type HeartbeatStatus struct {
 	UptimeSeconds int64             `json:"uptime_seconds"`
 }
 
+// HomeApp defines model for HomeApp.
+type HomeApp struct {
+	ActiveNode *string `json:"active_node,omitempty"`
+	Authentik  *string `json:"authentik,omitempty"`
+	Catalog    *string `json:"catalog,omitempty"`
+	Cluster    *struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+		Slug string             `json:"slug"`
+	} `json:"cluster,omitempty"`
+	Domains   []string   `json:"domains"`
+	FirstSeen *time.Time `json:"first_seen,omitempty"`
+	FoundBy   string     `json:"found_by"`
+	Gone      bool       `json:"gone"`
+	Group     string     `json:"group"`
+	Hidden    bool       `json:"hidden"`
+	Icon      string     `json:"icon"`
+	Instances []struct {
+		Container  *string            `json:"container,omitempty"`
+		HttpStatus *int               `json:"http_status,omitempty"`
+		Image      *string            `json:"image,omitempty"`
+		Ip         *string            `json:"ip,omitempty"`
+		Kind       *string            `json:"kind,omitempty"`
+		Node       string             `json:"node"`
+		NodeId     openapi_types.UUID `json:"node_id"`
+		Online     bool               `json:"online"`
+		Port       *int               `json:"port,omitempty"`
+		Unit       *string            `json:"unit,omitempty"`
+	} `json:"instances"`
+	InternalUrl *string `json:"internal_url,omitempty"`
+
+	// Key Vast: <catalogus-slug of naam>@<cluster-slug of node>
+	Key      string          `json:"key"`
+	LastSeen *time.Time      `json:"last_seen,omitempty"`
+	Name     string          `json:"name"`
+	Override HomeAppOverride `json:"override"`
+	Ports    []int           `json:"ports"`
+	Problems []string        `json:"problems"`
+	Reason   *string         `json:"reason,omitempty"`
+
+	// ReasonCode target_unknown, target_dead, npm_problem of leeg
+	ReasonCode  *string `json:"reason_code,omitempty"`
+	Slug        string  `json:"slug"`
+	Sort        int     `json:"sort"`
+	Stats       *string `json:"stats,omitempty"`
+	Status      string  `json:"status"`
+	StatusLabel string  `json:"status_label"`
+	Target      *string `json:"target,omitempty"`
+	Url         *string `json:"url,omitempty"`
+	Version     *string `json:"version,omitempty"`
+	Vip         *string `json:"vip,omitempty"`
+}
+
+// HomeAppOverride defines model for HomeAppOverride.
+type HomeAppOverride struct {
+	Fields *[]string `json:"fields,omitempty"`
+	Group  *string   `json:"group,omitempty"`
+	Hidden *bool     `json:"hidden,omitempty"`
+	Icon   *string   `json:"icon,omitempty"`
+	Name   *string   `json:"name,omitempty"`
+	Sort   *int      `json:"sort,omitempty"`
+
+	// Url Begint met http:// of https://
+	Url *string `json:"url,omitempty"`
+}
+
+// HomeAppsAdmin defines model for HomeAppsAdmin.
+type HomeAppsAdmin struct {
+	Apps          []HomeApp `json:"apps"`
+	BasePath      string    `json:"base_path"`
+	DefaultFields []string  `json:"default_fields"`
+	Doubts        []struct {
+		Cluster *string `json:"cluster,omitempty"`
+		Image   *string `json:"image,omitempty"`
+		Key     string  `json:"key"`
+		Kind    string  `json:"kind"`
+		Name    string  `json:"name"`
+		Node    *string `json:"node,omitempty"`
+		Port    int     `json:"port"`
+		Title   *string `json:"title,omitempty"`
+		Unit    *string `json:"unit,omitempty"`
+	} `json:"doubts"`
+	Fields map[string]struct {
+		Format *string `json:"format,omitempty"`
+		Label  string  `json:"label"`
+	} `json:"fields"`
+	GeneratedAt time.Time `json:"generated_at"`
+	Groups      []string  `json:"groups"`
+
+	// Values Per app-slug de waarden van de tegelvelden
+	Values map[string]interface{} `json:"values"`
+}
+
 // HostInterface defines model for HostInterface.
 type HostInterface struct {
 	Active   bool                   `json:"active"`
@@ -17466,6 +17580,22 @@ type ListGitChangesParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// DecideHomeAppDoubtJSONBody defines parameters for DecideHomeAppDoubt.
+type DecideHomeAppDoubtJSONBody struct {
+	Choice *DecideHomeAppDoubtJSONBodyChoice `json:"choice,omitempty"`
+	Key    string                            `json:"key"`
+	Name   *string                           `json:"name,omitempty"`
+}
+
+// DecideHomeAppDoubtJSONBodyChoice defines parameters for DecideHomeAppDoubt.
+type DecideHomeAppDoubtJSONBodyChoice string
+
+// SaveHomeAppOverrideJSONBody defines parameters for SaveHomeAppOverride.
+type SaveHomeAppOverrideJSONBody struct {
+	Key      string          `json:"key"`
+	Override HomeAppOverride `json:"override"`
+}
+
 // GetImpactParams defines parameters for GetImpact.
 type GetImpactParams struct {
 	ServiceId *openapi_types.UUID `form:"service_id,omitempty" json:"service_id,omitempty"`
@@ -18346,6 +18476,12 @@ type ProbeGitRepoJSONRequestBody = GitRepoInput
 
 // RunHealJSONRequestBody defines body for RunHeal for application/json ContentType.
 type RunHealJSONRequestBody = HealRunInput
+
+// DecideHomeAppDoubtJSONRequestBody defines body for DecideHomeAppDoubt for application/json ContentType.
+type DecideHomeAppDoubtJSONRequestBody DecideHomeAppDoubtJSONBody
+
+// SaveHomeAppOverrideJSONRequestBody defines body for SaveHomeAppOverride for application/json ContentType.
+type SaveHomeAppOverrideJSONRequestBody SaveHomeAppOverrideJSONBody
 
 // SetIncidentNoteJSONRequestBody defines body for SetIncidentNote for application/json ContentType.
 type SetIncidentNoteJSONRequestBody = IncidentNote
@@ -19456,6 +19592,15 @@ type ServerInterface interface {
 	// GetHealth Gezondheid van de server en de database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+	// (GET /home-apps)
+	ListHomeApps(w http.ResponseWriter, r *http.Request)
+	// DecideHomeAppDoubt Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+	// (POST /home-apps/doubt)
+	DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request)
+	// SaveHomeAppOverride Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+	// (POST /home-apps/override)
+	SaveHomeAppOverride(w http.ResponseWriter, r *http.Request)
 	// GetImpact Wat raakt uitval van een dienst, cluster of node
 	// (GET /impact)
 	GetImpact(w http.ResponseWriter, r *http.Request, params GetImpactParams)
@@ -21895,6 +22040,24 @@ func (_ Unimplemented) RunHeal(w http.ResponseWriter, r *http.Request) {
 // GetHealth Gezondheid van de server en de database
 // (GET /health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+// (GET /home-apps)
+func (_ Unimplemented) ListHomeApps(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideHomeAppDoubt Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+// (POST /home-apps/doubt)
+func (_ Unimplemented) DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveHomeAppOverride Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+// (POST /home-apps/override)
+func (_ Unimplemented) SaveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30440,6 +30603,48 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListHomeApps operation middleware
+func (siw *ServerInterfaceWrapper) ListHomeApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHomeApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideHomeAppDoubt operation middleware
+func (siw *ServerInterfaceWrapper) DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideHomeAppDoubt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveHomeAppOverride operation middleware
+func (siw *ServerInterfaceWrapper) SaveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveHomeAppOverride(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetImpact operation middleware
 func (siw *ServerInterfaceWrapper) GetImpact(w http.ResponseWriter, r *http.Request) {
 
@@ -38317,6 +38522,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/resources/settings", wrapper.SetResourceSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/home-apps", wrapper.ListHomeApps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/home-apps/override", wrapper.SaveHomeAppOverride)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/home-apps/doubt", wrapper.DecideHomeAppDoubt)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

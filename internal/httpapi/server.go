@@ -454,9 +454,6 @@ func (s *Server) Handler() http.Handler {
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
 		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/home-apps", s.listHomeApps)
-		api.With(s.requireSession).Post("/home-apps/override", s.saveHomeAppOverride)
-		api.With(s.requireSession).Post("/home-apps/doubt", s.decideHomeAppDoubt)
 		// TrueNAS (fase 37), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/truenas", s.listTrueNAS)
 		api.With(s.requireSession).Get("/truenas/{node}/overview", s.trueNASOverview)

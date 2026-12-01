@@ -1014,6 +1014,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel */
+        get: operations["listHomeApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-apps/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin) */
+        post: operations["saveHomeAppOverride"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/home-apps/doubt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin) */
+        post: operations["decideHomeAppDoubt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18725,6 +18776,98 @@ export interface components {
             /** @description Waarom er geen knop is */
             no_fix?: string;
         };
+        HomeAppOverride: {
+            hidden?: boolean;
+            name?: string;
+            group?: string;
+            icon?: string;
+            /** @description Begint met http:// of https:// */
+            url?: string;
+            sort?: number;
+            fields?: string[];
+        };
+        HomeApp: {
+            /** @description Vast: <catalogus-slug of naam>@<cluster-slug of node> */
+            key: string;
+            slug: string;
+            name: string;
+            group: string;
+            icon: string;
+            catalog?: string;
+            found_by: string;
+            status: string;
+            status_label: string;
+            reason?: string;
+            /** @description target_unknown, target_dead, npm_problem of leeg */
+            reason_code?: string;
+            gone: boolean;
+            /** Format: date-time */
+            first_seen?: string;
+            /** Format: date-time */
+            last_seen?: string;
+            cluster?: {
+                /** Format: uuid */
+                id: string;
+                slug: string;
+                name: string;
+            };
+            vip?: string;
+            active_node?: string;
+            url?: string;
+            internal_url?: string;
+            target?: string;
+            version?: string;
+            domains: string[];
+            authentik?: string;
+            ports: number[];
+            instances: {
+                /** Format: uuid */
+                node_id: string;
+                node: string;
+                ip?: string;
+                online: boolean;
+                port?: number;
+                kind?: string;
+                http_status?: number;
+                container?: string;
+                image?: string;
+                unit?: string;
+            }[];
+            problems: string[];
+            stats?: string;
+            override: components["schemas"]["HomeAppOverride"];
+            hidden: boolean;
+            sort: number;
+        };
+        HomeAppsAdmin: {
+            apps: components["schemas"]["HomeApp"][];
+            doubts: {
+                key: string;
+                name: string;
+                node?: string;
+                cluster?: string;
+                port: number;
+                kind: string;
+                title?: string;
+                image?: string;
+                unit?: string;
+            }[];
+            /** @description Per app-slug de waarden van de tegelvelden */
+            values: {
+                [key: string]: unknown;
+            };
+            fields: {
+                [key: string]: {
+                    label: string;
+                    format?: string;
+                };
+            };
+            default_fields: string[];
+            groups: string[];
+            base_path: string;
+            /** Format: date-time */
+            generated_at: string;
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -20838,6 +20981,93 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    listHomeApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAppsAdmin"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    saveHomeAppOverride: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    override: components["schemas"]["HomeAppOverride"];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAppsAdmin"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    decideHomeAppDoubt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    /** @enum {string} */
+                    choice?: "" | "ignore" | "app";
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeAppsAdmin"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     listUpdateSnapshots: {

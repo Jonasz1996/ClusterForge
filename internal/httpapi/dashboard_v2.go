@@ -903,7 +903,7 @@ type homeAppsAdmin struct {
 	Generated time.Time            `json:"generated_at"`
 }
 
-func (s *Server) listHomeApps(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListHomeApps(w http.ResponseWriter, r *http.Request) {
 	d, err := s.homeAppsData(r.Context())
 	if errors.Is(err, errHomeAppsUnavailable) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", err.Error())
@@ -925,7 +925,7 @@ func (s *Server) listHomeApps(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) saveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SaveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -963,10 +963,10 @@ func (s *Server) saveHomeAppOverride(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("homepage-API: logboek", "err", err)
 	}
 	s.invalidateHomeApps()
-	s.listHomeApps(w, r)
+	s.ListHomeApps(w, r)
 }
 
-func (s *Server) decideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
+func (s *Server) DecideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -992,7 +992,7 @@ func (s *Server) decideHomeAppDoubt(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("homepage-API: logboek", "err", err)
 	}
 	s.invalidateHomeApps()
-	s.listHomeApps(w, r)
+	s.ListHomeApps(w, r)
 }
 
 // publishAllClusters: verkeer en logins gaan over alle clusters.

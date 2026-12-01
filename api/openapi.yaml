@@ -1144,6 +1144,68 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /home-apps:
+    get:
+      operationId: listHomeApps
+      summary: De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "401": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /home-apps/override:
+    post:
+      operationId: saveHomeAppOverride
+      summary: Een app bijsturen (verbergen, naam, groep, icoon, adres, volgorde, velden); geeft de lijst terug (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, override]
+              properties:
+                key: { type: string }
+                override: { $ref: "#/components/schemas/HomeAppOverride" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /home-apps/doubt:
+    post:
+      operationId: decideHomeAppDoubt
+      summary: Een twijfelgeval negeren of er een app van maken; leeg zet het terug (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              properties:
+                key: { type: string }
+                choice: { type: string, enum: ["", ignore, app] }
+                name: { type: string, maxLength: 80 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HomeAppsAdmin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -19616,6 +19678,121 @@ components:
             docker_node: { type: string, format: uuid }
             container: { type: string }
         no_fix: { type: string, description: Waarom er geen knop is }
+    HomeAppOverride:
+      type: object
+      properties:
+        hidden: { type: boolean }
+        name: { type: string, maxLength: 80 }
+        group: { type: string, maxLength: 40 }
+        icon: { type: string, maxLength: 120 }
+        url: { type: string, maxLength: 300, description: Begint met http:// of https:// }
+        sort: { type: integer }
+        fields:
+          type: array
+          items: { type: string }
+    HomeApp:
+      type: object
+      required: [key, slug, name, group, icon, found_by, status, status_label, gone, domains, ports, instances, problems, override, hidden, sort]
+      properties:
+        key: { type: string, description: "Vast: <catalogus-slug of naam>@<cluster-slug of node>" }
+        slug: { type: string }
+        name: { type: string }
+        group: { type: string }
+        icon: { type: string }
+        catalog: { type: string }
+        found_by: { type: string }
+        status: { type: string }
+        status_label: { type: string }
+        reason: { type: string }
+        reason_code: { type: string, description: "target_unknown, target_dead, npm_problem of leeg" }
+        gone: { type: boolean }
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        cluster:
+          type: object
+          required: [id, slug, name]
+          properties:
+            id: { type: string, format: uuid }
+            slug: { type: string }
+            name: { type: string }
+        vip: { type: string }
+        active_node: { type: string }
+        url: { type: string }
+        internal_url: { type: string }
+        target: { type: string }
+        version: { type: string }
+        domains:
+          type: array
+          items: { type: string }
+        authentik: { type: string }
+        ports:
+          type: array
+          items: { type: integer }
+        instances:
+          type: array
+          items:
+            type: object
+            required: [node_id, node, online]
+            properties:
+              node_id: { type: string, format: uuid }
+              node: { type: string }
+              ip: { type: string }
+              online: { type: boolean }
+              port: { type: integer }
+              kind: { type: string }
+              http_status: { type: integer }
+              container: { type: string }
+              image: { type: string }
+              unit: { type: string }
+        problems:
+          type: array
+          items: { type: string }
+        stats: { type: string }
+        override: { $ref: "#/components/schemas/HomeAppOverride" }
+        hidden: { type: boolean }
+        sort: { type: integer }
+    HomeAppsAdmin:
+      type: object
+      required: [apps, doubts, values, fields, default_fields, groups, base_path, generated_at]
+      properties:
+        apps:
+          type: array
+          items: { $ref: "#/components/schemas/HomeApp" }
+        doubts:
+          type: array
+          items:
+            type: object
+            required: [key, name, port, kind]
+            properties:
+              key: { type: string }
+              name: { type: string }
+              node: { type: string }
+              cluster: { type: string }
+              port: { type: integer }
+              kind: { type: string }
+              title: { type: string }
+              image: { type: string }
+              unit: { type: string }
+        values:
+          type: object
+          additionalProperties: true
+          description: Per app-slug de waarden van de tegelvelden
+        fields:
+          type: object
+          additionalProperties:
+            type: object
+            required: [label]
+            properties:
+              label: { type: string }
+              format: { type: string }
+        default_fields:
+          type: array
+          items: { type: string }
+        groups:
+          type: array
+          items: { type: string }
+        base_path: { type: string }
+        generated_at: { type: string, format: date-time }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]
