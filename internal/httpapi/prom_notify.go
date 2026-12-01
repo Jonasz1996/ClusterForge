@@ -19,6 +19,7 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 		return
 	}
 	type row struct {
+		id     string
 		labels map[string]string
 		ok     bool
 		fails  int
@@ -34,7 +35,7 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 		if !found || cs.At.IsZero() {
 			continue
 		}
-		rows = append(rows, row{map[string]string{"channel": c.Name, "kind": c.Kind}, cs.OK, cs.Fails, float64(cs.At.Unix())})
+		rows = append(rows, row{c.ID, map[string]string{"channel": c.Name, "kind": c.Kind}, cs.OK, cs.Fails, float64(cs.At.Unix())})
 	}
 	if len(rows) == 0 {
 		return
@@ -50,6 +51,33 @@ func (s *Server) promNotify(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_notify_channel_last_timestamp_seconds", "gauge", "Wanneer het laatst naar dit kanaal afgeleverd werd (Unix-tijd).")
 	for _, r := range rows {
 		m.line("clusterforge_notify_channel_last_timestamp_seconds", r.labels, r.at)
+	}
+	// Backlog 263: afleveringen van de laatste 24 uur per kanaal, gelukt en
+	// mislukt (tests niet), uit notify_deliveries. Zo zie je een kanaal dat
+	// af en toe hapert, ook als de laatste aflevering lukte.
+	n := map[string][2]int{}
+	q, err := s.pool.Query(ctx, `SELECT channel_id, count(*) FILTER (WHERE ok)::int, count(*) FILTER (WHERE NOT ok)::int
+		FROM notify_deliveries WHERE NOT test AND ts >= now() - interval '24 hours' GROUP BY 1`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: afleveringen", "err", err)
+		return
+	}
+	for q.Next() {
+		var id string
+		var ok, failed int
+		if q.Scan(&id, &ok, &failed) == nil {
+			n[id] = [2]int{ok, failed}
+		}
+	}
+	q.Close()
+	if q.Err() != nil {
+		return
+	}
+	m.help("clusterforge_notify_deliveries_24h", "gauge", "Afleveringen naar dit meldingskanaal de laatste 24 uur (zonder tests), per result: ok of failed.")
+	for _, r := range rows {
+		c := n[r.id]
+		m.line("clusterforge_notify_deliveries_24h", withLabel(r.labels, "result", "ok"), float64(c[0]))
+		m.line("clusterforge_notify_deliveries_24h", withLabel(r.labels, "result", "failed"), float64(c[1]))
 	}
 }
 
