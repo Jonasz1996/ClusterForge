@@ -146,6 +146,10 @@ const dataSetGuide: [string, string][] = [
   ],
   ["backups", "per bewaakte VM de nieuwste back-up en of die vers is."],
   [
+    "backups_daily",
+    "back-ups per dag en VM met aantal, grootte en mislukte verificaties.",
+  ],
+  [
     "tests",
     "back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.",
   ],

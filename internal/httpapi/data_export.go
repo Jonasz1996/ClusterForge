@@ -191,6 +191,18 @@ var dataSets = []dataSet{
 			ORDER BY 1, 2`,
 	},
 	{
+		// Backlog 234: de back-ups zelf per dag, uit wat Proxmox nog bewaart.
+		Name: "backups_daily", Description: "Back-ups per dag, Proxmox, opslag en VM met aantal, grootte en hoeveel de verificatie van PBS niet doorstonden. Alleen wat Proxmox nog bewaart; opgeruimde back-ups staan er niet meer in.", Timed: true,
+		Columns: []string{"day", "proxmox", "storage", "vmid", "name", "backups", "size_bytes", "verify_failed"},
+		sql: `SELECT (date_trunc('day', b.ctime AT TIME ZONE $3))::date::text, pc.name, b.storage, b.vmid,
+				coalesce(min(n.hostname), min(w.label), ''), count(*)::bigint, sum(b.size_bytes)::bigint,
+				count(*) FILTER (WHERE b.verify_state = 'failed')::bigint
+			FROM proxmox_backups b JOIN proxmox_connections pc ON pc.id = b.connection_id
+			LEFT JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid
+			LEFT JOIN backup_watch w ON w.connection_id = b.connection_id AND w.vmid = b.vmid
+			WHERE b.ctime >= $1 AND b.ctime < $2 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
+	},
+	{
 		Name: "tests", Description: "Back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.", Timed: true,
 		Columns: []string{"kind", "cluster", "node", "result", "trigger", "started_at", "finished_at", "duration_seconds", "summary"},
 		sql: `SELECT r.kind, coalesce(c.name, ''), r.hostname, coalesce(r.result, ''), r.trigger, r.created_at, r.finished_at,

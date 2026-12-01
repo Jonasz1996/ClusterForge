@@ -103,6 +103,20 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"outcome":"ok"`) || !strings.Contains(body, `"outcome":"failed","reason":"bad_password","user":""}`) || strings.Contains(body, "10.9.9.9") {
 		t.Errorf("logins_daily: %s", body)
 	}
+	// Backlog 234: back-ups per dag en VM, met grootte en verificatie.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO proxmox_connections (id, name, api_url, token_id, token_secret_enc, key_id)
+		VALUES ('11111111-1111-1111-1111-111111111111', 'I9', 'https://i9:8006', 't', 'x', 'k')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO proxmox_backups (connection_id, volid, storage, pve_node, vmid, ctime, size_bytes, verify_state, synced_at) VALUES
+		('11111111-1111-1111-1111-111111111111', 'pbs:backup/vm/101/a', 'pbs', 'i9', 101, now() - interval '1 minute', 1000, 'ok', now()),
+		('11111111-1111-1111-1111-111111111111', 'pbs:backup/vm/101/b', 'pbs', 'i9', 101, now() - interval '2 minutes', 500, 'failed', now())`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/backups_daily?columns=proxmox,vmid,backups,size_bytes,verify_failed&format=csv", tok.Token)
+	if !strings.Contains(body, "I9,101,2,1500,1") {
+		t.Errorf("backups_daily: %s", body)
+	}
 	// Backlog 233: afleveringen per kanaal.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_deliveries (channel_id, channel, kind, event, ok, test) VALUES
 		('c1', 'gsm', 'ntfy', 'job.failed', true, false), ('c1', 'gsm', 'ntfy', 'job.failed', false, false), ('c1', 'gsm', 'ntfy', 'test', true, true)`); err != nil {
