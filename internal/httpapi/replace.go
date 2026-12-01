@@ -150,16 +150,12 @@ func (s *Server) CleanupReplacement(w http.ResponseWriter, r *http.Request, id u
 	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }
 
-// vipAdvice geeft voor een cluster de voorstellen naar zijn VIP: regels en
+// GetVipAdvice geeft voor een cluster de voorstellen naar zijn VIP: regels en
 // port forwards op de firewall, en proxy hosts die nog naar een oud adres
 // of een node wijzen.
-func (s *Server) vipAdvice(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetVipAdvice(w http.ResponseWriter, r *http.Request, params gen.GetVipAdviceParams) {
 	ctx := r.Context()
-	cid, err := uuid.Parse(r.URL.Query().Get("cluster"))
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "validation", "ongeldig cluster")
-		return
-	}
+	cid := params.Cluster
 	var vips []string
 	rows, err := s.pool.Query(ctx, `SELECT host(address) FROM vips WHERE cluster_id = $1 ORDER BY created_at`, cid)
 	if err != nil {

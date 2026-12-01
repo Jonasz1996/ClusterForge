@@ -1356,6 +1356,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/runbook-steps": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once */
+    get: operations["listRunbookSteps"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/vip-advice": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen */
+    get: operations["getVipAdvice"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/game-mode": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13) */
+    get: operations["getGameModeView"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -9898,6 +9949,97 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    RunbookSteps: {
+      /** Format: uuid */
+      cluster_id: string;
+      slug: string;
+      prod: boolean;
+      steps: {
+        key: string;
+        section: string;
+        title: string;
+        script: string;
+        on: string;
+        read_only: boolean;
+        /** @description Leeg bij een node naar keuze of als geen node het VIP heeft */
+        node_ids: string[];
+        note?: string;
+      }[];
+      nodes: {
+        /** Format: uuid */
+        id: string;
+        hostname: string;
+        online: boolean;
+        vip_holder: boolean;
+      }[];
+    };
+    VipAdvice: {
+      vips: string[];
+      firewall: {
+        firewall_id: string;
+        cluster: string;
+        confirm: string;
+        prod: boolean;
+        items: {
+          key: string;
+          kind: string;
+          /** @enum {string} */
+          op: "add" | "set" | "del" | "conflict";
+          title: string;
+          detail?: string;
+          ignored: boolean;
+          manual?: boolean;
+        }[];
+      }[];
+      firewall_error?: string;
+      hosts: {
+        from: string;
+        to: string;
+        why: string;
+        hosts: string[];
+      }[];
+      /** @description Proxy hosts die al naar het VIP wijzen */
+      hosts_to_vip?: number;
+    };
+    GameModeView: {
+      host: {
+        /** Format: uuid */
+        node_id: string;
+        hostname: string;
+        pve_node: string;
+        cluster?: string;
+        version?: string;
+        protocol: number;
+        agent_version?: string;
+        online: boolean;
+        /** Format: date-time */
+        heartbeat_at?: string;
+        supported: boolean;
+        /** Format: uuid */
+        connection_id?: string;
+        connection_name?: string;
+      };
+      guests: {
+        vmid: number;
+        type: string;
+        name: string;
+        status: string;
+        onboot: boolean;
+        tags?: string[];
+        cluster?: {
+          /** Format: uuid */
+          id: string;
+          name: string;
+          environment: string;
+          node: string;
+          members: number;
+          running: number;
+        };
+        /** @description Stond in de vorige spelmodus van deze host */
+        previous: boolean;
+      }[];
+      active?: components["schemas"]["GameMode"];
+    };
     AivUnit: {
       name: string;
       active: string;
@@ -22814,6 +22956,81 @@ export interface operations {
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
       502: components["responses"]["Error"];
+    };
+  };
+  listRunbookSteps: {
+    parameters: {
+      query: {
+        cluster: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunbookSteps"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  getVipAdvice: {
+    parameters: {
+      query: {
+        cluster: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["VipAdvice"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+    };
+  };
+  getGameModeView: {
+    parameters: {
+      query: {
+        node: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["GameModeView"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   listResourceProposals: {

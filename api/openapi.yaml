@@ -1574,6 +1574,51 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /runbook-steps:
+    get:
+      operationId: listRunbookSteps
+      summary: De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+      parameters:
+        - { name: cluster, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunbookSteps" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /vip-advice:
+    get:
+      operationId: getVipAdvice
+      summary: Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+      parameters:
+        - { name: cluster, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VipAdvice" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /game-mode:
+    get:
+      operationId: getGameModeView
+      summary: De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+      parameters:
+        - { name: node, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GameModeView" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10990,6 +11035,121 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    RunbookSteps:
+      type: object
+      required: [cluster_id, slug, prod, steps, nodes]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        slug: { type: string }
+        prod: { type: boolean }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key, section, title, script, "on", read_only, node_ids]
+            properties:
+              key: { type: string }
+              section: { type: string }
+              title: { type: string }
+              script: { type: string }
+              "on": { type: string }
+              read_only: { type: boolean }
+              node_ids: { type: array, items: { type: string, format: uuid }, description: Leeg bij een node naar keuze of als geen node het VIP heeft }
+              note: { type: string }
+        nodes:
+          type: array
+          items:
+            type: object
+            required: [id, hostname, online, vip_holder]
+            properties:
+              id: { type: string, format: uuid }
+              hostname: { type: string }
+              online: { type: boolean }
+              vip_holder: { type: boolean }
+    VipAdvice:
+      type: object
+      required: [vips, firewall, hosts]
+      properties:
+        vips: { type: array, items: { type: string } }
+        firewall:
+          type: array
+          items:
+            type: object
+            required: [firewall_id, cluster, confirm, prod, items]
+            properties:
+              firewall_id: { type: string }
+              cluster: { type: string }
+              confirm: { type: string }
+              prod: { type: boolean }
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [key, kind, op, title, ignored]
+                  properties:
+                    key: { type: string }
+                    kind: { type: string }
+                    op: { type: string, enum: [add, set, del, conflict] }
+                    title: { type: string }
+                    detail: { type: string }
+                    ignored: { type: boolean }
+                    manual: { type: boolean }
+        firewall_error: { type: string }
+        hosts:
+          type: array
+          items:
+            type: object
+            required: [from, to, why, hosts]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              why: { type: string }
+              hosts: { type: array, items: { type: string } }
+        hosts_to_vip: { type: integer, description: Proxy hosts die al naar het VIP wijzen }
+    GameModeView:
+      type: object
+      required: [host, guests]
+      properties:
+        host:
+          type: object
+          required: [node_id, hostname, pve_node, protocol, online, supported]
+          properties:
+            node_id: { type: string, format: uuid }
+            hostname: { type: string }
+            pve_node: { type: string }
+            cluster: { type: string }
+            version: { type: string }
+            protocol: { type: integer }
+            agent_version: { type: string }
+            online: { type: boolean }
+            heartbeat_at: { type: string, format: date-time }
+            supported: { type: boolean }
+            connection_id: { type: string, format: uuid }
+            connection_name: { type: string }
+        guests:
+          type: array
+          items:
+            type: object
+            required: [vmid, type, name, status, onboot, previous]
+            properties:
+              vmid: { type: integer }
+              type: { type: string }
+              name: { type: string }
+              status: { type: string }
+              onboot: { type: boolean }
+              tags: { type: array, items: { type: string } }
+              cluster:
+                type: object
+                required: [id, name, environment, node, members, running]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  environment: { type: string }
+                  node: { type: string }
+                  members: { type: integer }
+                  running: { type: integer }
+              previous: { type: boolean, description: Stond in de vorige spelmodus van deze host }
+        active: { $ref: "#/components/schemas/GameMode" }
     AivUnit:
       type: object
       required: [name, active]

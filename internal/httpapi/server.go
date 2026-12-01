@@ -458,11 +458,8 @@ func (s *Server) Handler() http.Handler {
 		// AI-verslag (fase 38), buiten de OpenAPI.
 		// ClusterForge zelf (fase 45), buiten de OpenAPI.
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		// Backlog 37: dag- of weekoverzicht meteen sturen.
-		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
 		// Pentest-inventaris voor de orchestrator, achter een los alleen-lezen
 		// API-token (cfa_) i.p.v. de sessiecookie of de cfi_-importsleutel.
 		// Least-privilege: enkel lezen (requireAPIToken dwingt GET-only af),

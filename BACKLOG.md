@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 176 | OpenAPI: runbook-steps, vip-advice en game-mode | docs | M | Drie losse routes nog buiten de beschrijving. |
 | 177 | OpenAPI: Proxmox-console | docs | L | De laatste sessieroute buiten de beschrijving. |
 | 178 | Dagoverzicht: syslog dat faalt en databases die niet in orde zijn | rapport | M | Staat in Wat moet ik doen en /metrics, niet in de ochtendmail. |
 | 179 | Weekrapport: loginblokkades van de week | rapport | M | Logins staan erin, blokkades niet. |
@@ -269,4 +268,5 @@ Prometheus.
 | 172 | API-gids ronde 14 | #442 |
 | 173 | Test Prometheus-tekst | #442 |
 | 174 | OpenAPI /self | #443 |
-| 175 | OpenAPI aiverslag | PR_NR |
+| 175 | OpenAPI aiverslag | #444 |
+| 176 | OpenAPI runbook-steps, vip-advice, game-mode | PR_NR |

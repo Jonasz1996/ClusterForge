@@ -4836,6 +4836,30 @@ func (e UpdatePoliciesClustersMode) Valid() bool {
 	}
 }
 
+// Defines values for VipAdviceFirewallItemsOp.
+const (
+	VipAdviceFirewallItemsOpAdd      VipAdviceFirewallItemsOp = "add"
+	VipAdviceFirewallItemsOpConflict VipAdviceFirewallItemsOp = "conflict"
+	VipAdviceFirewallItemsOpDel      VipAdviceFirewallItemsOp = "del"
+	VipAdviceFirewallItemsOpSet      VipAdviceFirewallItemsOp = "set"
+)
+
+// Valid indicates whether the value is a known member of the VipAdviceFirewallItemsOp enum.
+func (e VipAdviceFirewallItemsOp) Valid() bool {
+	switch e {
+	case VipAdviceFirewallItemsOpAdd:
+		return true
+	case VipAdviceFirewallItemsOpConflict:
+		return true
+	case VipAdviceFirewallItemsOpDel:
+		return true
+	case VipAdviceFirewallItemsOpSet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VmAction.
 const (
 	VmActionMigrate  VmAction = "migrate"
@@ -11448,6 +11472,44 @@ type GameMode struct {
 	Vmids     []int              `json:"vmids"`
 }
 
+// GameModeView defines model for GameModeView.
+type GameModeView struct {
+	Active *GameMode `json:"active,omitempty"`
+	Guests []struct {
+		Cluster *struct {
+			Environment string             `json:"environment"`
+			Id          openapi_types.UUID `json:"id"`
+			Members     int                `json:"members"`
+			Name        string             `json:"name"`
+			Node        string             `json:"node"`
+			Running     int                `json:"running"`
+		} `json:"cluster,omitempty"`
+		Name   string `json:"name"`
+		Onboot bool   `json:"onboot"`
+
+		// Previous Stond in de vorige spelmodus van deze host
+		Previous bool      `json:"previous"`
+		Status   string    `json:"status"`
+		Tags     *[]string `json:"tags,omitempty"`
+		Type     string    `json:"type"`
+		Vmid     int       `json:"vmid"`
+	} `json:"guests"`
+	Host struct {
+		AgentVersion   *string             `json:"agent_version,omitempty"`
+		Cluster        *string             `json:"cluster,omitempty"`
+		ConnectionId   *openapi_types.UUID `json:"connection_id,omitempty"`
+		ConnectionName *string             `json:"connection_name,omitempty"`
+		HeartbeatAt    *time.Time          `json:"heartbeat_at,omitempty"`
+		Hostname       string              `json:"hostname"`
+		NodeId         openapi_types.UUID  `json:"node_id"`
+		Online         bool                `json:"online"`
+		Protocol       int                 `json:"protocol"`
+		PveNode        string              `json:"pve_node"`
+		Supported      bool                `json:"supported"`
+		Version        *string             `json:"version,omitempty"`
+	} `json:"host"`
+}
+
 // GitApproveInput defines model for GitApproveInput.
 type GitApproveInput struct {
 	// Confirm Op prod de slug van het cluster
@@ -15426,6 +15488,31 @@ type RiskWhatIfInput struct {
 // Role defines model for Role.
 type Role string
 
+// RunbookSteps defines model for RunbookSteps.
+type RunbookSteps struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Nodes     []struct {
+		Hostname  string             `json:"hostname"`
+		Id        openapi_types.UUID `json:"id"`
+		Online    bool               `json:"online"`
+		VipHolder bool               `json:"vip_holder"`
+	} `json:"nodes"`
+	Prod  bool   `json:"prod"`
+	Slug  string `json:"slug"`
+	Steps []struct {
+		Key string `json:"key"`
+
+		// NodeIds Leeg bij een node naar keuze of als geen node het VIP heeft
+		NodeIds  []openapi_types.UUID `json:"node_ids"`
+		Note     *string              `json:"note,omitempty"`
+		On       string               `json:"on"`
+		ReadOnly bool                 `json:"read_only"`
+		Script   string               `json:"script"`
+		Section  string               `json:"section"`
+		Title    string               `json:"title"`
+	} `json:"steps"`
+}
+
 // SeaweedFacts SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
 type SeaweedFacts struct {
 	Configs *[]struct {
@@ -17009,6 +17096,39 @@ type Vip struct {
 	Vrid          nullable.Nullable[int]                `json:"vrid"`
 }
 
+// VipAdvice defines model for VipAdvice.
+type VipAdvice struct {
+	Firewall []struct {
+		Cluster    string `json:"cluster"`
+		Confirm    string `json:"confirm"`
+		FirewallId string `json:"firewall_id"`
+		Items      []struct {
+			Detail  *string                  `json:"detail,omitempty"`
+			Ignored bool                     `json:"ignored"`
+			Key     string                   `json:"key"`
+			Kind    string                   `json:"kind"`
+			Manual  *bool                    `json:"manual,omitempty"`
+			Op      VipAdviceFirewallItemsOp `json:"op"`
+			Title   string                   `json:"title"`
+		} `json:"items"`
+		Prod bool `json:"prod"`
+	} `json:"firewall"`
+	FirewallError *string `json:"firewall_error,omitempty"`
+	Hosts         []struct {
+		From  string   `json:"from"`
+		Hosts []string `json:"hosts"`
+		To    string   `json:"to"`
+		Why   string   `json:"why"`
+	} `json:"hosts"`
+
+	// HostsToVip Proxy hosts die al naar het VIP wijzen
+	HostsToVip *int     `json:"hosts_to_vip,omitempty"`
+	Vips       []string `json:"vips"`
+}
+
+// VipAdviceFirewallItemsOp defines model for VipAdvice.Firewall.Items.Op.
+type VipAdviceFirewallItemsOp string
+
 // VipInput defines model for VipInput.
 type VipInput struct {
 	Address     string                 `json:"address"`
@@ -18367,6 +18487,11 @@ type ListFirewallTrafficParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetGameModeViewParams defines parameters for GetGameModeView.
+type GetGameModeViewParams struct {
+	Node openapi_types.UUID `form:"node" json:"node"`
+}
+
 // EndGameModeJSONBody defines parameters for EndGameMode.
 type EndGameModeJSONBody struct {
 	NodeId openapi_types.UUID `json:"node_id"`
@@ -18836,6 +18961,11 @@ type GetRiskHistoryParams struct {
 	Days    *int                `form:"days,omitempty" json:"days,omitempty"`
 }
 
+// ListRunbookStepsParams defines parameters for ListRunbookSteps.
+type ListRunbookStepsParams struct {
+	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
+}
+
 // ListSecurityFindingsParams defines parameters for ListSecurityFindings.
 type ListSecurityFindingsParams struct {
 	Status *ListSecurityFindingsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -18966,6 +19096,11 @@ type SetUpkeepPolicyJSONBodyMode string
 // StartUpkeepJSONBody defines parameters for StartUpkeep.
 type StartUpkeepJSONBody struct {
 	Preview *bool `json:"preview,omitempty"`
+}
+
+// GetVipAdviceParams defines parameters for GetVipAdvice.
+type GetVipAdviceParams struct {
+	Cluster openapi_types.UUID `form:"cluster" json:"cluster"`
 }
 
 // GetWeekReportParams defines parameters for GetWeekReport.
@@ -20514,6 +20649,9 @@ type ServerInterface interface {
 	// ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 	// (GET /firewall/traffic)
 	ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams)
+	// GetGameModeView De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+	// (GET /game-mode)
+	GetGameModeView(w http.ResponseWriter, r *http.Request, params GetGameModeViewParams)
 	// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
 	// (POST /game-mode/end)
 	EndGameMode(w http.ResponseWriter, r *http.Request)
@@ -21135,6 +21273,9 @@ type ServerInterface interface {
 	// RiskWhatIf Rekenen wat er gebeurt als onderdelen tegelijk uitvallen
 	// (POST /risk/what-if)
 	RiskWhatIf(w http.ResponseWriter, r *http.Request)
+	// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+	// (GET /runbook-steps)
+	ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams)
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
@@ -21387,6 +21528,9 @@ type ServerInterface interface {
 	// ListUsers Actieve gebruikers, voor bijvoorbeeld de keuze van owners
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
+	// GetVipAdvice Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+	// (GET /vip-advice)
+	GetVipAdvice(w http.ResponseWriter, r *http.Request, params GetVipAdviceParams)
 	// DeleteVip VIP verwijderen (admin)
 	// (DELETE /vips/{vipId})
 	DeleteVip(w http.ResponseWriter, r *http.Request, vipId openapi_types.UUID)
@@ -23040,6 +23184,12 @@ func (_ Unimplemented) ListFirewallTraffic(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetGameModeView De gasten van een Proxmox-host en de lopende spelmodus (admin, testronde 30/11 punt 13)
+// (GET /game-mode)
+func (_ Unimplemented) GetGameModeView(w http.ResponseWriter, r *http.Request, params GetGameModeViewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
 // (POST /game-mode/end)
 func (_ Unimplemented) EndGameMode(w http.ResponseWriter, r *http.Request) {
@@ -24282,6 +24432,12 @@ func (_ Unimplemented) RiskWhatIf(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
+// (GET /runbook-steps)
+func (_ Unimplemented) ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSecurity Kwetsbaarheden en verharding (fase 27)
 // (GET /security)
 func (_ Unimplemented) GetSecurity(w http.ResponseWriter, r *http.Request) {
@@ -24783,6 +24939,12 @@ func (_ Unimplemented) StartUpkeep(w http.ResponseWriter, r *http.Request, scope
 // ListUsers Actieve gebruikers, voor bijvoorbeeld de keuze van owners
 // (GET /users)
 func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVipAdvice Voorstellen naar het VIP van een cluster - regels en port forwards op de firewall, en proxy hosts die nog naar een oud adres of een node wijzen
+// (GET /vip-advice)
+func (_ Unimplemented) GetVipAdvice(w http.ResponseWriter, r *http.Request, params GetVipAdviceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31835,6 +31997,39 @@ func (siw *ServerInterfaceWrapper) ListFirewallTraffic(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetGameModeView operation middleware
+func (siw *ServerInterfaceWrapper) GetGameModeView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGameModeViewParams
+
+	// ------------- Required query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGameModeView(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EndGameMode operation middleware
 func (siw *ServerInterfaceWrapper) EndGameMode(w http.ResponseWriter, r *http.Request) {
 
@@ -37668,6 +37863,39 @@ func (siw *ServerInterfaceWrapper) RiskWhatIf(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListRunbookSteps operation middleware
+func (siw *ServerInterfaceWrapper) ListRunbookSteps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRunbookStepsParams
+
+	// ------------- Required query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRunbookSteps(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSecurity operation middleware
 func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
 
@@ -39483,6 +39711,39 @@ func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetVipAdvice operation middleware
+func (siw *ServerInterfaceWrapper) GetVipAdvice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVipAdviceParams
+
+	// ------------- Required query parameter "cluster" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster", r.URL.Query(), &params.Cluster, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVipAdvice(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteVip operation middleware
 func (siw *ServerInterfaceWrapper) DeleteVip(w http.ResponseWriter, r *http.Request) {
 
@@ -40469,6 +40730,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/aiverslag/{node}/install", wrapper.InstallAiverslagExt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/runbook-steps", wrapper.ListRunbookSteps)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/vip-advice", wrapper.GetVipAdvice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/game-mode", wrapper.GetGameModeView)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)
