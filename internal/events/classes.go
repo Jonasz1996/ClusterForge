@@ -89,7 +89,7 @@ var classes = map[string]Class{
 	"clusterforge.move_started": ClassInfo, "clusterforge.moved": ClassChange, "clusterforge.move_failed": ClassSymptom,
 	"settings.agent_endpoints": ClassChange, "node.agent_reconfigured": ClassChange, "node.agent_reconfigure_failed": ClassInfo,
 	"agent.revoked": ClassChange, "enrollment_token.created": ClassInfo, "enrollment_token.deleted": ClassInfo,
-	"api_token.created": ClassInfo, "api_token.rotated": ClassInfo, "api_token.updated": ClassInfo, "api_token.new_ip": ClassInfo, "api_token.rate_limited": ClassInfo, "api_token.deleted": ClassInfo,
+	"api_token.created": ClassInfo, "api_token.rotated": ClassInfo, "api_token.updated": ClassInfo, "api_token.new_ip": ClassInfo, "api_token.known_ips_cleared": ClassInfo, "api_token.rate_limited": ClassInfo, "api_token.deleted": ClassInfo,
 	"node.facts_changed": ClassInfo,
 	"node.cron_added":    ClassChange, "node.cron_removed": ClassChange, "node.cron_changed": ClassChange,
 	"node.cron_failed": ClassSymptom, "node.cron_recovered": ClassInfo, "node.cron_logging": ClassChange,

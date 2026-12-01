@@ -69,6 +69,20 @@ export function useUpdateApiToken() {
   });
 }
 
+// useClearKnownIps wist de gekende adressen van een token (backlog 106).
+export function useClearKnownIps() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.DELETE("/api-tokens/{tokenId}/known-ips", {
+          params: { path: { tokenId: id } },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
+  });
+}
+
 // useRotateApiToken geeft een token een nieuw geheim (backlog 77); het oude
 // werkt meteen niet meer.
 export function useRotateApiToken() {

@@ -136,3 +136,38 @@ func sameSet[T comparable](a, b []T) bool {
 	}
 	return true
 }
+
+// ClearApiTokenKnownIps wist de gekende adressen van een token (backlog
+// 106), bv. na een verhuis van het dashboard. Het volgende gebruik staat
+// dan weer als "voor het eerst" in het logboek.
+func (s *Server) ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	found := false
+	err := pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
+		var name string
+		var n int
+		err := tx.QueryRow(r.Context(), `UPDATE api_tokens t SET known_ips = '{}' FROM (SELECT id, cardinality(known_ips) AS n FROM api_tokens WHERE id = $1 FOR UPDATE) o
+			WHERE t.id = o.id RETURNING t.name, o.n`, id).Scan(&name, &n)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		return s.ev.Write(r.Context(), s.q.WithTx(tx), events.Event{Actor: events.User(p.User.ID), SubjectType: "api_token", SubjectID: id.String(),
+			Action: "api_token.known_ips_cleared", Payload: map[string]any{"name": name, "count": n}})
+	})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if !found {
+		writeError(w, http.StatusNotFound, "not_found", "API-token niet gevonden")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

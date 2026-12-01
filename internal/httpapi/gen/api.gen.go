@@ -5381,8 +5381,11 @@ type ApiToken struct {
 	CreatedBy    string                       `json:"created_by"`
 	ExpiresAt    nullable.Nullable[time.Time] `json:"expires_at"`
 	Id           openapi_types.UUID           `json:"id"`
-	LastUsedAt   nullable.Nullable[time.Time] `json:"last_used_at"`
-	LastUsedIp   string                       `json:"last_used_ip"`
+
+	// KnownIps Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20)
+	KnownIps   *[]string                    `json:"known_ips,omitempty"`
+	LastUsedAt nullable.Nullable[time.Time] `json:"last_used_at"`
+	LastUsedIp string                       `json:"last_used_ip"`
 
 	// Limited24h Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server
 	Limited24h *int   `json:"limited_24h,omitempty"`
@@ -17975,6 +17978,9 @@ type ServerInterface interface {
 	// UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
 	// (PATCH /api-tokens/{tokenId})
 	UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// ClearApiTokenKnownIps De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+	// (DELETE /api-tokens/{tokenId}/known-ips)
+	ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
 	// (POST /api-tokens/{tokenId}/rotate)
 	RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
@@ -19568,6 +19574,12 @@ func (_ Unimplemented) DeleteApiToken(w http.ResponseWriter, r *http.Request, to
 // UpdateApiToken Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
 // (PATCH /api-tokens/{tokenId})
 func (_ Unimplemented) UpdateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearApiTokenKnownIps De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106)
+// (DELETE /api-tokens/{tokenId}/known-ips)
+func (_ Unimplemented) ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22821,6 +22833,32 @@ func (siw *ServerInterfaceWrapper) UpdateApiToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearApiTokenKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearApiTokenKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearApiTokenKnownIps(w, r, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36629,6 +36667,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api-tokens/{tokenId}", wrapper.UpdateApiToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api-tokens/{tokenId}/known-ips", wrapper.ClearApiTokenKnownIps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api-tokens/{tokenId}/rotate", wrapper.RotateApiToken)

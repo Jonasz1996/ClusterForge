@@ -71,4 +71,28 @@ func TestAPITokenNewIP(t *testing.T) {
 	if err := e.pool.QueryRow(ctx, `SELECT known_ips FROM api_tokens WHERE id = $1`, bid).Scan(&known); err != nil || len(known) != 20 || known[0] != "10.0.0.2" {
 		t.Fatalf("na 20: %v %v", known, err)
 	}
+
+	// Backlog 106: de lijst toont ze, en wissen begint opnieuw.
+	var list struct {
+		Items []struct {
+			ID       string   `json:"id"`
+			KnownIPs []string `json:"known_ips"`
+		} `json:"items"`
+	}
+	c.do("GET", "/api/v1/api-tokens", nil, &list)
+	for _, it := range list.Items {
+		if it.ID == aid && (len(it.KnownIPs) != 1 || it.KnownIPs[0] != "127.0.0.1") {
+			t.Fatalf("lijst: %+v", it)
+		}
+	}
+	if s := c.do("DELETE", "/api/v1/api-tokens/"+aid+"/known-ips", nil, nil); s != http.StatusNoContent {
+		t.Fatalf("wissen: %d", s)
+	}
+	get(a)
+	if n, f := lines(aid); n != 2 || !f[1] {
+		t.Fatalf("na wissen: %d %v", n, f)
+	}
+	if s := c.do("DELETE", "/api/v1/api-tokens/00000000-0000-0000-0000-000000000000/known-ips", nil, nil); s != http.StatusNotFound {
+		t.Fatalf("onbekend: %d", s)
+	}
 }
