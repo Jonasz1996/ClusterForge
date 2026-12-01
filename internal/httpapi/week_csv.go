@@ -64,6 +64,8 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 	row("beveiliging", "hoog", r.Security.High, "", "")
 	row("beveiliging", "opgelost", r.Security.Resolved, "", "")
 	row("beveiliging", "nu open", r.Security.Open, "", "")
+	row("wat moet ik doen", "weggezet", r.Attention.Snoozed, "", "")
+	row("wat moet ik doen", "herinneringen", r.Attention.Reminded, "", "")
 	if c := r.Compare; c != nil {
 		row("week ervoor", "gemiddelde uptime", c.Previous.UptimeAvg, "%", "-1 = geen clusters")
 		row("week ervoor", "keren plat", c.Previous.Outages, "", "")
