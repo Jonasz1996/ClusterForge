@@ -88,6 +88,11 @@ Ronde 17 (1/12 nacht): punt 196 is klaar; eerst kwam Jonas' eigen ronde
 #470 meldingen zonder ruis). 197 tot 208 zijn de nieuwe lijst: ze werken
 die drie punten verder af.
 
+Ronde 18 (1/12 nacht): punten 197 tot 208 zijn klaar (#472 tot #481,
+203 en 206 vervallen); 209 tot 220 zijn de nieuwe lijst. Ze ronden de
+Zabbix-dashboards en de data-export af en brengen het dempen ook naar
+Prometheus.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -97,7 +102,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 208 | API-gids: metrieken en alarmen van ronde 17 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 209 | Zabbix-dashboards: het paneel "problemen" volgt ook de gekozen host | zabbix | M | Een dashboard per host toont dan ook de problemen van die host. |
+| 210 | Zabbix-dashboards: sjabloon "Databases" (Galera en Patroni) | zabbix | M | Jonas' databasecluster in één oogopslag. |
+| 211 | Zabbix-dashboards: niet verversen als het tabblad verborgen is | zabbix | L | Minder last voor Zabbix en de server. |
+| 212 | Data-export: tabel `attention` (Wat moet ik doen nu) | data | M | Hoeveel open punten, hoe lang al, ook in Power BI. |
+| 213 | Data-export: tabel `capacity` (dagen tot vol per node) | data | M | Capaciteit plannen in Excel. |
+| 214 | Data-export: kolommen kiezen met `columns=` | data | L | Kleinere antwoorden voor een script. |
+| 215 | Handleiding: de data in Grafana (Infinity-plugin) | docs | L | Jonas noemde Grafana; zonder extra database. |
+| 216 | Prometheus: `clusterforge_notify_muted{event}` met het einde | metrics | L | Een vergeten demping valt ook buiten ClusterForge op. |
+| 217 | Prometheus: hoe vaak `/data` gelezen wordt, per tabel | metrics | L | Zien of Power BI nog ververst. |
+| 218 | Meldingen: een bundelbericht linkt naar Wat moet ik doen | meldingen | L | Van de gsm meteen naar de lijst. |
+| 219 | Meldingen: bij Ruis de laatste titels per soort tonen | meldingen | L | Beslissen over dempen zonder te zoeken. |
+| 220 | API-gids: metrieken en alarmen van ronde 18 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -310,3 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | #479 |
 | 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |
 | 207 | Zabbix: van een host naar zijn dashboard | #480 |
+| 208 | API-gids ronde 17 | PR_NR |
