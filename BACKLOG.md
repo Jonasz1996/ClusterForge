@@ -102,7 +102,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 219 | Meldingen: bij Ruis de laatste titels per soort tonen | meldingen | L | Beslissen over dempen zonder te zoeken. |
 | 220 | API-gids: metrieken en alarmen van ronde 18 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
@@ -327,3 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 216 | Prometheus: gedempte meldingen | #488 |
 | 217 | Prometheus: lezingen van /data per tabel | #489 |
 | 218 | Bundelbericht linkt naar Wat moet ik doen | #490 |
+| 219 | Ruis: luidste titels per soort | PR_NR |
