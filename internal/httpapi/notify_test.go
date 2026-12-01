@@ -55,6 +55,18 @@ func TestNotifySettings(t *testing.T) {
 	if s := c.do("POST", "/api/v1/notify/test", nil, &res); s != http.StatusOK || res.Results["hook"] != "" || hits != 1 {
 		t.Fatalf("test: %d %+v %d", s, res, hits)
 	}
+	// Backlog 37: dag- en weekoverzicht meteen sturen, ook met de regel uit.
+	for i, kind := range []string{"daily", "weekly"} {
+		if s := viewer.do("POST", "/api/v1/notify/send-now", map[string]any{"kind": kind}, nil); s != http.StatusForbidden {
+			t.Fatalf("kijker stuurt %s: %d", kind, s)
+		}
+		if s := c.do("POST", "/api/v1/notify/send-now", map[string]any{"kind": kind}, &res); s != http.StatusOK || res.Results["hook"] != "" || hits != 2+i {
+			t.Fatalf("%s nu sturen: %d %+v %d", kind, s, res, hits)
+		}
+	}
+	if s := c.do("POST", "/api/v1/notify/send-now", map[string]any{"kind": "maandelijks"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("onbekend: %d", s)
+	}
 
 	// Een kanaal bij CrowdSec overnemen.
 	cs := map[string]any{"channels": []map[string]any{{"kind": "ntfy", "name": "gsm", "url": "https://ntfy.sh/geheim"}},

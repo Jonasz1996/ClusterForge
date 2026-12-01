@@ -1,8 +1,11 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
+import { call } from "@/lib/replace";
 import {
   useNotify,
   useSetNotify,
@@ -80,6 +83,15 @@ export function NotifyCard({ isAdmin }: { isAdmin: boolean }) {
 function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
   const save = useSetNotify();
   const test = useTestNotify();
+  // Backlog 37: dag- of weekoverzicht meteen sturen, na bevestiging.
+  const now = useMutation({
+    mutationFn: (kind: "daily" | "weekly") =>
+      call<{ results: Record<string, string> }>("POST", "/notify/send-now", { kind }).then((d) => d.results),
+  });
+  const sendNow = async (kind: "daily" | "weekly") => {
+    const what = kind === "daily" ? "het dagoverzicht" : "de weekmelding (vorige week)";
+    if (await askConfirm(`Nu ${what} sturen naar elk kanaal? Het geplande overzicht komt daarnaast gewoon.`, { confirmLabel: "Sturen" })) now.mutate(kind);
+  };
   const [rows, setRows] = useState<Row[]>(rowsOf(n));
   const [r, setR] = useState<NotifyRules>({
     ...n.rules,
@@ -415,6 +427,16 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           ))}
         </Alert>
       )}
+      {now.isError && <Alert>{errText(now.error)}</Alert>}
+      {now.data && (
+        <Alert kind={Object.values(now.data).every((v) => !v || v === "slaat dit niveau over") ? "success" : "error"}>
+          {Object.entries(now.data).map(([name, e]) => (
+            <span key={name} className="block">
+              {name}: {e || "aangekomen"}
+            </span>
+          ))}
+        </Alert>
+      )}
       {isAdmin && (
         <div className="flex flex-wrap gap-2">
           <Button disabled={save.isPending} onClick={() => submit()}>
@@ -426,6 +448,12 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
             onClick={() => test.mutate()}
           >
             Testmelding sturen
+          </Button>
+          <Button variant="secondary" disabled={now.isPending || n.channels.length === 0} onClick={() => void sendNow("daily")}>
+            Dagoverzicht nu sturen…
+          </Button>
+          <Button variant="secondary" disabled={now.isPending || n.channels.length === 0} onClick={() => void sendNow("weekly")}>
+            Weekmelding nu sturen…
           </Button>
         </div>
       )}
