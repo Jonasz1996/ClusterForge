@@ -398,4 +398,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 266 | docs/README.md | #540 |
 | 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | #541 |
 | 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | #543 |
-| 271 | cssthema: worker start mee na een herstart van de api | PR_NR |
+| 271 | cssthema: worker start mee na een herstart van de api | #545 |
