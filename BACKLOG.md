@@ -487,4 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 311 | cssthema en VaultX status: draait de gebouwde commit | #587 |
 | 312 | API-gids ronde 25 + lijst ronde 26 | #588 |
 | 313 | Accounts uitschakelen/inschakelen | #589 |
-| 325 | Lokale gebruiker aanmaken in de GUI | PR_NR |
+| 325 | Lokale gebruiker aanmaken in de GUI | #591 |
