@@ -6,6 +6,7 @@ Wat waar staat. De [README](../README.md) bovenaan de repo legt uit wat ClusterF
 
 - [ClusterForge installeren in een Debian-LXC op Proxmox](install-proxmox-lxc.md): ook back-up, herstel en bijwerken van ClusterForge zelf.
 - [Agents werken zichzelf bij](design/agent-zelfupdate.md).
+- [Recepten bijwerken en terugdraaien](recepten-bijwerken.md): versie, back-up per recept, snapshot vooraf en terugzetten.
 
 ## Meldingen
 
