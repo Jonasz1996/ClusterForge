@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 272 | Jonas 1/12: cssthema-recept: aanmeld-parameter (geen, lokaal, oidc met de OIDC-velden) | recept | H | Aanmelden instellen via ClusterForge. |
 | 273 | Jonas 1/12: cssthema-recept: commando cssthema-account op elke node | recept | M | Accounts beheren zonder SSH. |
 | 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
 | 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
@@ -400,3 +399,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | #543 |
 | 271 | cssthema: worker start mee na een herstart van de api | #545 |
 | 274 | App-recepten: versie bouwt rolling met back-up (vaultx, authentik, test) | #546 |
+| 272 | cssthema: parameter Aanmelden (geen, lokaal, oidc) | PR_NR |

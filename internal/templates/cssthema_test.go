@@ -46,6 +46,30 @@ const (
 	ctBase = "/etc/cf-cssthema/base.env"
 )
 
+// Jonas 1/12: Aanmelden als parameter; behouden schrijft niets.
+func TestRenderCssthemaAanmelden(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	if strings.Contains(files[ctBase], "AUTH_MODE") {
+		t.Errorf("behouden schrijft AUTH_MODE:\n%s", files[ctBase])
+	}
+	tpl, c = ctContext(t, map[string]any{"auth_mode": "oidc", "oidc_issuer": "https://auth.example.be/application/o/cssthema/",
+		"oidc_client_id": "abc", "oidc_client_secret": "geheim-van-authentik", "oidc_admin_groups": "cf-admins,beheer"})
+	files, _ = npmFiles(t, tpl, c)
+	for _, w := range []string{"AUTH_MODE=oidc", "OIDC_ISSUER=https://auth.example.be/application/o/cssthema/", "OIDC_CLIENT_ID=abc",
+		"OIDC_CLIENT_SECRET=geheim-van-authentik", "OIDC_ADMIN_GROUPS=cf-admins,beheer"} {
+		if !strings.Contains(files[ctBase], w) {
+			t.Errorf("base.env mist %q:\n%s", w, files[ctBase])
+		}
+	}
+	if strings.Contains(files[ctBase], "OIDC_VIEWER_GROUPS") {
+		t.Errorf("lege groepen geschreven:\n%s", files[ctBase])
+	}
+	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "auth_mode": "ldap"}); err == nil {
+		t.Error("auth_mode ldap aanvaard")
+	}
+}
+
 func TestRenderCssthema(t *testing.T) {
 	tpl, c := ctContext(t, nil)
 	if c.Params["nodes"] != 3 || c.Params["version"] != "main" || c.Params["nieuw"] != false || tpl.Failback {
@@ -313,7 +337,7 @@ func TestCssthemaOvernemen(t *testing.T) {
 		host, port, ctn("cf_ct_eigenaar"), ctn("cf_ct_doel"))
 	oudEnv := fmt.Sprintf("ENVIRONMENT=production\nPUBLIC_BASE_URL=https://css.example.be\nDASHBOARD_HOST=cssthema.example.be\n"+
 		"TRUSTED_PROXIES=192.0.2.10\nPOSTGRES_HOST=localhost\nPOSTGRES_PORT=%d\nPOSTGRES_USER=cssthema\nPOSTGRES_PASSWORD=oud-wachtwoord\n"+
-		"POSTGRES_DB=cssthema\nREDIS_URL=redis://localhost:6379/0\nSECRET_KEY=%s\nENCRYPTION_KEY=\nBACKUP_DIR=/mnt/back-up\n# commentaar\n", port, ctSecret)
+		"POSTGRES_DB=cssthema\nREDIS_URL=redis://localhost:6379/0\nSECRET_KEY=%s\nENCRYPTION_KEY=\nBACKUP_DIR=/mnt/back-up\nAUTH_MODE=geen\n# commentaar\n", port, ctSecret)
 
 	tpl, c := ctContext(t, nil)
 	files, _ := npmFiles(t, tpl, c)
@@ -426,6 +450,23 @@ func TestCssthemaOvernemen(t *testing.T) {
 	}
 	if out, err := n.run("worker-mag"); err != nil {
 		t.Errorf("worker-mag na de overname: %v %s", err, out)
+	}
+	// Jonas 1/12: Aanmelden van het recept wint van de overgenomen waarde.
+	if !strings.Contains(string(b), "AUTH_MODE=geen") {
+		t.Errorf("overgenomen AUTH_MODE ontbreekt:\n%s", b)
+	}
+	base, _ := os.ReadFile(filepath.Join(n.dir, "etc", "base.env"))
+	write(t, map[string]string{filepath.Join(n.dir, "etc", "base.env"): string(base) + "AUTH_MODE=oidc\nOIDC_ISSUER=https://auth.example.be/application/o/cssthema/\nOIDC_CLIENT_ID=abc\nOIDC_CLIENT_SECRET=s3\n"})
+	if out, err := n.run("voorstart"); err != nil {
+		t.Fatalf("voorstart met aanmelden: %v\n%s", err, out)
+	}
+	if env, _ := os.ReadFile(filepath.Join(n.dir, "etc", "cssthema.env")); !strings.Contains(string(env), "AUTH_MODE=oidc") ||
+		strings.Contains(string(env), "AUTH_MODE=geen") || !strings.Contains(string(env), "OIDC_CLIENT_ID=abc") || !strings.Contains(string(env), "SECRET_KEY="+ctSecret) {
+		t.Errorf("cssthema.env met aanmelden van het recept:\n%s", env)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "etc", "base.env"): string(base)})
+	if out, err := n.run("voorstart"); err != nil {
+		t.Fatalf("voorstart terug: %v\n%s", err, out)
 	}
 	if out, err := n.run("master"); err != nil {
 		t.Errorf("master: %v %s", err, out)

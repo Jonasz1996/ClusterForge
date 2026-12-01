@@ -85,6 +85,59 @@ params:
     immutable: true
     help: SECRET_KEY voor een nieuw cluster. Leeg laten maakt er een. Bij een overname neemt het cluster de sleutel van de oude node over en geldt deze niet.
     length: 64
+  - name: auth_mode
+    type: string
+    label: Aanmelden op het dashboard
+    help: >-
+      behouden laat wat de overname meebracht (of niets bij een nieuw cluster).
+      geen is zonder login (alleen achter Authentik in NPM of op het LAN);
+      lokaal is eigen accounts met wachtwoord en MFA, die je maakt met het
+      commando cssthema-account; oidc is aanmelden via Authentik, met de
+      lokale accounts als noodweg. Wijzigen herstart cssthema, één node
+      tegelijk.
+    default: behouden
+    pattern: '(behouden|geen|lokaal|oidc)'
+    rebuild: true
+  - name: oidc_issuer
+    type: string
+    label: OIDC-issuer (aanmelden via oidc)
+    help: De OpenID Configuration Issuer van de provider in Authentik, zoals https://auth.jouwdomein.be/application/o/cssthema/ (met slash).
+    optional: true
+    pattern: 'https://[^\s''"]+'
+    rebuild: true
+  - name: oidc_client_id
+    type: string
+    label: OIDC client ID (aanmelden via oidc)
+    optional: true
+    pattern: '[A-Za-z0-9._-]{1,128}'
+    rebuild: true
+  - name: oidc_client_secret
+    type: secret
+    label: OIDC client secret (aanmelden via oidc)
+    help: Het client secret van de provider in Authentik. Leeg laten maakt een willekeurig dat niet werkt; plak dus dat van Authentik.
+    length: 64
+    rebuild: true
+  - name: oidc_admin_groups
+    type: string
+    label: Authentik-groepen met de rol admin (oidc)
+    help: Komma-gescheiden. Leeg is cssthema-admins. Wie in geen enkele groep van een rol zit, komt er niet in.
+    optional: true
+    pattern: '[A-Za-z0-9 ._,-]{1,500}'
+    rebuild: true
+  - name: oidc_editor_groups
+    type: string
+    label: Authentik-groepen met de rol editor (oidc)
+    help: Komma-gescheiden. Leeg is cssthema-editors.
+    optional: true
+    pattern: '[A-Za-z0-9 ._,-]{1,500}'
+    rebuild: true
+  - name: oidc_viewer_groups
+    type: string
+    label: Authentik-groepen met de rol viewer (oidc)
+    help: Komma-gescheiden. Leeg is cssthema-viewers.
+    optional: true
+    pattern: '[A-Za-z0-9 ._,-]{1,500}'
+    rebuild: true
   - name: db_password
     type: secret
     label: Wachtwoord van de databasegebruiker cssthema

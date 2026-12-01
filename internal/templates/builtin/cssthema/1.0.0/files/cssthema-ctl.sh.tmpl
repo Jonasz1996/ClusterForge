@@ -93,10 +93,18 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 # De instellingen zoals cssthema ze krijgt: base.env, met daarover de
 # overgenomen regels (behalve database en Redis).
 NOT_TAKEN='^(POSTGRES_[A-Z_]*|DATABASE_URL|REDIS_URL|BACKUP_[A-Z_]*)='
+# Met AUTH_MODE in base.env (parameter Aanmelden, Jonas 1/12) winnen het
+# aanmelden en OIDC van het recept van de overgenomen instellingen.
+AUTH_KEYS='^(AUTH_MODE|OIDC_[A-Z_]*)='
 settings() {
   if [ -s "$CF/cssthema.env" ]; then
-    grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN"
-    grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL)=' "$ETC/base.env"
+    if grep -q '^AUTH_MODE=' "$ETC/base.env" 2>/dev/null; then
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS"
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|AUTH_MODE|OIDC_[A-Z_]*)=' "$ETC/base.env"
+    else
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN"
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL)=' "$ETC/base.env"
+    fi
   else
     grep -E '^[A-Z][A-Z0-9_]*=' "$ETC/base.env"
   fi
