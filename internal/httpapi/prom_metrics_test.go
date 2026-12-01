@@ -38,6 +38,13 @@ func TestPromMetrics(t *testing.T) {
 	if s := c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "prom1", "primary_ip": "192.168.77.41"}, nil); s != http.StatusCreated {
 		t.Fatalf("node: %d", s)
 	}
+	// Backlog 72: een node met een agent die zich niet meer meldt.
+	if s := c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "prom2", "primary_ip": "192.168.77.42"}, nil); s != http.StatusCreated {
+		t.Fatalf("node: %d", s)
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE nodes SET status = 'down' WHERE hostname = 'prom2'`); err != nil {
+		t.Fatal(err)
+	}
 	get := func(auth string) (int, string, string) {
 		req, _ := http.NewRequest("GET", c.base+"/api/v1/metrics", nil)
 		if auth != "" {
@@ -58,6 +65,7 @@ func TestPromMetrics(t *testing.T) {
 	for _, want := range []string{
 		"# TYPE clusterforge_nodes gauge",
 		`clusterforge_nodes{lifecycle="active",status="unknown"} 1`,
+		`clusterforge_node_up{cluster="",lifecycle="active",node="prom2",status="down"} 0`,
 		`clusterforge_attention_items{tone="red"} `,
 		"clusterforge_build_info{version=",
 		`clusterforge_cluster_status{cluster="web",env="prod",status="down"} 1`,

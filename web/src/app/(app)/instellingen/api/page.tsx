@@ -403,6 +403,13 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_node_up{"{node,cluster,lifecycle,status}"}
+              </code>
+              : 1 als de node werkt, 0 als hij plat ligt (nodes zonder agent
+              ontbreken).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_nodes{"{status,lifecycle}"}
               </code>{" "}
               en{" "}
