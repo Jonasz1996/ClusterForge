@@ -169,7 +169,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 347 | Accounts: de sessies van een ander account bekijken en afmelden (beheerder, bevestiging) | web | M | Een verdachte sessie stoppen zonder het account uit te schakelen. |
 | 348 | Instellingen: de kaart Accounts alleen voor beheerders, een kijker ziet uitleg in plaats van een fout | web | M | Nu krijgt een kijker "laden mislukte". |
 | 349 | CLI: user create met rol en tijdelijk wachtwoord (naast admin create) | cli | L | Een tweede account zonder webinterface. |
 | 350 | Weekmelding: break-glass 90 dagen niet getest als regel | rapport | L | De noodweg testen staat in de wekelijkse samenvatting. |
@@ -528,3 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 344 | Docs: stappenplan SSO-migratie | #621 |
 | 345 | Accounts: nog te koppelen | #622 |
 | 346 | Notitie per account (migratie 00224) | #623 |
+| 347 | Sessies van een ander account afmelden | PR_NR |

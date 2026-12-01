@@ -426,6 +426,54 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/sessions:
+    get:
+      operationId: listAccountSessions
+      summary: De actieve sessies van een account (admin)
+      description: Backlog 347. Zelfde velden als je eigen sessies; current is altijd false voor een ander account.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserSession" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/sessions/{id}/end:
+    post:
+      operationId: endAccountSession
+      summary: Eén sessie van een ander account afmelden (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Backlog 347. Stopt een verdachte sessie zonder het account uit te schakelen. Niet je eigen huidige sessie; het
+        account zelf blijft werken.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "204": { description: Afgemeld }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/accounts/{userId}/role:
     put:
       operationId: setAccountRole

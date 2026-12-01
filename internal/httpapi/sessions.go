@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/base64"
+	"github.com/google/uuid"
 	"net/http"
 
 	"github.com/jackc/pgx/v5"
@@ -97,4 +98,65 @@ func (s *Server) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int32{"cleared": n})
+}
+
+// ListAccountSessions: de actieve sessies van een account (backlog 347).
+func (s *Server) ListAccountSessions(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	ctx := r.Context()
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, userID).Scan(&exists); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	rows, err := s.auth.UserSessions(ctx, userID)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	items := make([]gen.UserSession, 0, len(rows))
+	for _, x := range rows {
+		items = append(items, gen.UserSession{
+			Id: base64.RawURLEncoding.EncodeToString(x.ID), Ip: x.IP, UserAgent: x.UserAgent,
+			CreatedAt: x.CreatedAt, LastSeenAt: x.LastSeenAt, ExpiresAt: x.ExpiresAt,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// EndAccountSession meldt één sessie van een account af, bevestigd met het
+// wachtwoord of de code van de beheerder (backlog 347).
+func (s *Server) EndAccountSession(w http.ResponseWriter, r *http.Request, userID uuid.UUID, id string) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.EndAccountSessionJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(id)
+	if err != nil || len(raw) != 32 {
+		writeError(w, http.StatusNotFound, "not_found", "sessie niet gevonden")
+		return
+	}
+	ctx := r.Context()
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_session_ended")) {
+		return
+	}
+	done, err := s.auth.EndUserSession(ctx, p, userID, raw)
+	if s.authError(w, r, err) {
+		return
+	}
+	if !done {
+		writeError(w, http.StatusNotFound, "not_found", "sessie niet gevonden of al beëindigd")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

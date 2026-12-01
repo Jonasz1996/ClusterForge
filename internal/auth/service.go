@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/google/uuid"
 	"regexp"
 	"time"
 
@@ -627,6 +628,28 @@ func (s *Service) Sessions(ctx context.Context, p Principal) ([]SessionInfo, err
 		})
 	}
 	return out, nil
+}
+
+// UserSessions geeft de actieve sessies van een ander account (backlog
+// 347, voor een beheerder). current is altijd false.
+func (s *Service) UserSessions(ctx context.Context, userID uuid.UUID) ([]SessionInfo, error) {
+	return s.Sessions(ctx, Principal{User: store.User{ID: userID}})
+}
+
+// EndUserSession meldt één sessie van een ander account af (backlog 347).
+// Het account blijft werken. Geeft false als de sessie niet (meer) bestaat.
+func (s *Service) EndUserSession(ctx context.Context, actor Principal, userID uuid.UUID, id []byte) (bool, error) {
+	if string(id) == string(actor.SessionID) {
+		return false, ValidationError{Msg: "dit is je huidige sessie; gebruik Uitloggen"}
+	}
+	n, err := s.q.DeleteUserSession(ctx, store.DeleteUserSessionParams{UserID: userID, ID: id})
+	if err != nil || n == 0 {
+		return false, err
+	}
+	return true, s.ev.Write(ctx, nil, events.Event{
+		Actor: events.User(actor.User.ID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "auth.session_ended", Payload: map[string]any{"sessies": 1, "door_beheerder": true},
+	})
 }
 
 // EndSession beëindigt één eigen sessie (niet de huidige: daarvoor is
