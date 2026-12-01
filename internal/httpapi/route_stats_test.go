@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -37,5 +38,26 @@ func TestRouteStats(t *testing.T) {
 	}
 	if strings.Contains(out, `route="/"`) || strings.Contains(out, "clusters/a") {
 		t.Fatalf("niet-API of pad als label:\n%s", out)
+	}
+}
+
+// Backlog 83: de traagste routes, statusklassen samen, met een minimum.
+func TestRouteStatsSlowest(t *testing.T) {
+	rs := newRouteStats()
+	for range 30 {
+		rs.observe(routeKey{"GET", "/api/v1/traag", "2xx"}, 2*time.Second)
+	}
+	rs.observe(routeKey{"GET", "/api/v1/traag", "5xx"}, 20*time.Second)
+	for range 10 {
+		rs.observe(routeKey{"GET", "/api/v1/snel", "2xx"}, 10*time.Millisecond)
+	}
+	rs.observe(routeKey{"POST", "/api/v1/eenmalig", "2xx"}, time.Minute)
+	got := rs.slowest(10, 5)
+	if len(got) != 2 || got[0].Route != "/api/v1/traag" || got[0].Count != 31 || got[0].Errors != 1 || got[0].P95Ms != 2500 ||
+		got[1].Route != "/api/v1/snel" || got[1].P95Ms != 50 {
+		t.Fatalf("%+v", got)
+	}
+	if got := rs.slowest(1, 5); len(got) != 1 {
+		t.Fatalf("n: %+v", got)
 	}
 }

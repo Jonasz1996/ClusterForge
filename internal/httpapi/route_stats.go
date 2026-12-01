@@ -124,3 +124,79 @@ func (rs *routeStats) write(m *promWriter) {
 		m.line(name+"_count", labels(), float64(h.count))
 	}
 }
+
+// routeSummary is één route voor "ClusterForge zelf" (backlog 83).
+type routeSummary struct {
+	Method string  `json:"method"`
+	Route  string  `json:"route"`
+	Count  uint64  `json:"count"`
+	AvgMs  float64 `json:"avg_ms"`
+	// P95Ms is de bovengrens van de emmer waarin de 95e percentiel valt;
+	// -1 als hij boven de hoogste grens ligt.
+	P95Ms  float64 `json:"p95_ms"`
+	Errors uint64  `json:"errors"` // 5xx
+}
+
+// slowest vat de histogrammen samen per route en methode (statusklassen
+// samen) en geeft de traagste n, op gemiddelde duur. Routes met minder dan
+// min aanvragen tellen niet: één trage aanvraag zegt weinig.
+func (rs *routeStats) slowest(n int, min uint64) []routeSummary {
+	type agg struct {
+		count, errors uint64
+		sum           float64
+		buckets       []uint64
+	}
+	m := map[[2]string]*agg{}
+	rs.mu.Lock()
+	for k, h := range rs.m {
+		key := [2]string{k.method, k.route}
+		a := m[key]
+		if a == nil {
+			a = &agg{buckets: make([]uint64, len(routeBuckets))}
+			m[key] = a
+		}
+		a.count += h.count
+		a.sum += h.sum
+		if k.code == "5xx" {
+			a.errors += h.count
+		}
+		for i, b := range h.buckets {
+			a.buckets[i] += b
+		}
+	}
+	rs.mu.Unlock()
+	out := []routeSummary{}
+	for k, a := range m {
+		if a.count < min {
+			continue
+		}
+		p95 := -1.0
+		var cum uint64
+		for i, b := range a.buckets {
+			cum += b
+			if float64(cum) >= 0.95*float64(a.count) {
+				p95 = routeBuckets[i] * 1000
+				break
+			}
+		}
+		out = append(out, routeSummary{Method: k[0], Route: k[1], Count: a.count, AvgMs: a.sum / float64(a.count) * 1000, P95Ms: p95, Errors: a.errors})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].AvgMs != out[j].AvgMs {
+			return out[i].AvgMs > out[j].AvgMs
+		}
+		return out[i].Route < out[j].Route
+	})
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
+}
+
+// selfRoutes geeft de traagste API-routes sinds de start van deze server.
+func (s *Server) selfRoutes(w http.ResponseWriter, r *http.Request) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"since": processStart, "routes": s.routes.slowest(10, 5)})
+}

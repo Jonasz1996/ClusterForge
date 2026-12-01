@@ -22,6 +22,7 @@ import { NotifyCard } from "@/components/settings/NotifyCard";
 import { SyslogCard } from "@/components/settings/SyslogCard";
 import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
+import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 
 const sections: { id: string; label: string }[] = [
@@ -113,6 +114,11 @@ export default function SettingsPage() {
         <Tile wide>
           <div id="clusterforge-zelf" className="scroll-mt-20">
             <SelfHostCard isAdmin={isAdmin} />
+            {isAdmin && (
+              <div className="mt-6">
+                <SlowRoutesCard />
+              </div>
+            )}
           </div>
         </Tile>
         <Tile>
