@@ -14948,6 +14948,8 @@ components:
         authentik_linked: { type: boolean }
         disabled: { type: boolean }
         created_at: { type: string, format: date-time }
+        last_login_at: { type: string, format: date-time, nullable: true, description: "De laatste gelukte login; null: nooit aangemeld" }
+        last_login_method: { type: string, description: "password of oidc; leeg zonder login" }
     RecoveryRequest:
       type: object
       required: [username]

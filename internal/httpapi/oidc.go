@@ -804,8 +804,12 @@ func (s *Server) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.pool.Query(r.Context(), `
-SELECT id, username, role::text, totp_enabled_at IS NOT NULL, oidc_subject IS NOT NULL, disabled_at IS NOT NULL, created_at
-FROM users ORDER BY disabled_at IS NOT NULL, lower(username)`)
+SELECT u.id, u.username, u.role::text, u.totp_enabled_at IS NOT NULL, u.oidc_subject IS NOT NULL, u.disabled_at IS NOT NULL, u.created_at,
+	l.ts, coalesce(l.method, '')
+FROM users u
+LEFT JOIN LATERAL (SELECT e.ts, e.payload->>'method' AS method FROM events e
+	WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text ORDER BY e.ts DESC LIMIT 1) l ON true
+ORDER BY u.disabled_at IS NOT NULL, lower(u.username)`)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -815,11 +819,21 @@ FROM users ORDER BY disabled_at IS NOT NULL, lower(username)`)
 	for rows.Next() {
 		var a gen.OidcAccount
 		var role string
-		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt); err != nil {
+		var last *time.Time
+		var method string
+		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method); err != nil {
 			s.internalError(w, r, err)
 			return
 		}
 		a.Role = gen.Role(role)
+		// Backlog 302: de laatste login, of nooit.
+		a.LastLoginAt = nullable.NewNullNullable[time.Time]()
+		if last != nil {
+			a.LastLoginAt = nullable.NewNullableWithValue(*last)
+		}
+		if method != "" {
+			a.LastLoginMethod = &method
+		}
 		items = append(items, a)
 	}
 	if err := rows.Err(); err != nil {
