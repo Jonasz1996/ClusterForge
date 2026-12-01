@@ -82,13 +82,11 @@ export default function SettingsPage() {
             </div>
           </Tile>
         )}
-        {isAdmin && (
-          <Tile wide>
-            <div id="accounts" className="scroll-mt-20">
-              <AccountsCard />
-            </div>
-          </Tile>
-        )}
+        <Tile wide={isAdmin}>
+          <div id="accounts" className="scroll-mt-20">
+            <AccountsCard />
+          </div>
+        </Tile>
         {isAdmin && (
           <Tile>
             <div id="login-blokkades" className="scroll-mt-20">
