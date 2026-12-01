@@ -68,6 +68,7 @@ Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doe
 | Toepassen per dag | `jobs_daily`: `day`, `kind`, `status`, `count`, gefilterd op `kind = cluster.apply`, **Grouping to matrix** (`status` als kolom) | Stacked bar chart, `failed` rood |
 | Mislukte Toepassen per node | `rollouts`: `failed_node`, `cluster`, `status`, `job_id`, gefilterd op `status = failed`, **Group by** `failed_node` en `cluster` met het aantal `job_id` | Tabel, de meeste mislukte bovenaan |
 | Break-glass-logins per dag | `events_daily`: `day`, `action`, `count`, gefilterd op `action = auth.break_glass_login` | Bar chart, rood |
+| Vastgelopen MariaDB | `db_stuck`: `started_at`, `node`, `cluster`, `reason`, `duration_seconds`, `killed`, `restarted`, `alarm`, `did` | Tabel, de nieuwste bovenaan, `alarm` in het rood |
 | Verkeer door de firewall | `flows_hourly`: `src_name`, `dst_name`, `count` | Table of een Sankey-plugin |
 
 Welke kolommen een tabel precies heeft, geeft `GET /api/v1/data`.
