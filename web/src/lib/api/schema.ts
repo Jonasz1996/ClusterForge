@@ -376,6 +376,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
+     * @description Backlog 325. De gebruiker krijgt een tijdelijk wachtwoord dat één keer werkt en na valid_hours verloopt (standaard en
+     *     hoogstens 24). Bij de eerste login stelt hij verplicht een eigen wachtwoord en 2FA in. Het tijdelijke wachtwoord
+     *     staat alleen in dit antwoord.
+     */
+    post: operations["createAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/accounts/{userId}/disabled": {
     parameters: {
       query?: never;
@@ -21575,6 +21597,53 @@ export interface operations {
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  createAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          username: string;
+          /** @enum {string} */
+          role: "admin" | "viewer";
+          valid_hours?: number;
+          /** @description Je eigen wachtwoord (zonder 2FA) */
+          password?: string;
+          /** @description Je code (met 2FA) */
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Aangemaakt */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            /** @enum {string} */
+            role: "admin" | "viewer";
+            temp_password: string;
+            /** Format: date-time */
+            expires_at: string;
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      409: components["responses"]["Error"];
       429: components["responses"]["Error"];
     };
   };

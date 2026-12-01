@@ -5220,6 +5220,42 @@ func (e ExportAuditParamsPreset) Valid() bool {
 	}
 }
 
+// Defines values for CreateAccountJSONBodyRole.
+const (
+	CreateAccountJSONBodyRoleAdmin  CreateAccountJSONBodyRole = "admin"
+	CreateAccountJSONBodyRoleViewer CreateAccountJSONBodyRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the CreateAccountJSONBodyRole enum.
+func (e CreateAccountJSONBodyRole) Valid() bool {
+	switch e {
+	case CreateAccountJSONBodyRoleAdmin:
+		return true
+	case CreateAccountJSONBodyRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateAccount201JSONResponseBodyRole.
+const (
+	CreateAccount201JSONResponseBodyRoleAdmin  CreateAccount201JSONResponseBodyRole = "admin"
+	CreateAccount201JSONResponseBodyRoleViewer CreateAccount201JSONResponseBodyRole = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the CreateAccount201JSONResponseBodyRole enum.
+func (e CreateAccount201JSONResponseBodyRole) Valid() bool {
+	switch e {
+	case CreateAccount201JSONResponseBodyRoleAdmin:
+		return true
+	case CreateAccount201JSONResponseBodyRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartOidcLoginParamsMode.
 const (
 	StartOidcLoginParamsModeLink   StartOidcLoginParamsMode = "link"
@@ -18566,6 +18602,24 @@ type ExportAuditParamsActorType string
 // ExportAuditParamsPreset defines parameters for ExportAudit.
 type ExportAuditParamsPreset string
 
+// CreateAccountJSONBody defines parameters for CreateAccount.
+type CreateAccountJSONBody struct {
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string                   `json:"password,omitempty"`
+	Role     CreateAccountJSONBodyRole `json:"role"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode   *string `json:"totp_code,omitempty"`
+	Username   string  `json:"username"`
+	ValidHours *int    `json:"valid_hours,omitempty"`
+}
+
+// CreateAccountJSONBodyRole defines parameters for CreateAccount.
+type CreateAccountJSONBodyRole string
+
+// CreateAccount201JSONResponseBodyRole defines parameters for CreateAccount.
+type CreateAccount201JSONResponseBodyRole string
+
 // SetAccountDisabledJSONBody defines parameters for SetAccountDisabled.
 type SetAccountDisabledJSONBody struct {
 	Disabled bool `json:"disabled"`
@@ -19679,6 +19733,9 @@ type SnoozeAttentionJSONRequestBody SnoozeAttentionJSONBody
 // UpdateAuditArchiveJSONRequestBody defines body for UpdateAuditArchive for application/json ContentType.
 type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
 
+// CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
+type CreateAccountJSONRequestBody CreateAccountJSONBody
+
 // SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
 type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
 
@@ -20500,6 +20557,9 @@ type ServerInterface interface {
 	// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 	// (GET /audit/integrity/seals)
 	GetAuditSeals(w http.ResponseWriter, r *http.Request)
+	// CreateAccount Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
+	// (POST /auth/accounts)
+	CreateAccount(w http.ResponseWriter, r *http.Request)
 	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/disabled)
 	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -22435,6 +22495,12 @@ func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Reques
 // GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 // (GET /audit/integrity/seals)
 func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAccount Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
+// (POST /auth/accounts)
+func (_ Unimplemented) CreateAccount(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26912,6 +26978,20 @@ func (siw *ServerInterfaceWrapper) GetAuditSeals(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditSeals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41506,6 +41586,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/oidc/accounts/{userId}/unlink", wrapper.UnlinkOidcAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/accounts", wrapper.CreateAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/disabled", wrapper.SetAccountDisabled)

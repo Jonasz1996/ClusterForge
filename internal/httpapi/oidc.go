@@ -946,3 +946,41 @@ func (s *Server) SetAccountDisabled(w http.ResponseWriter, r *http.Request, user
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// CreateAccount (backlog 325): een lokale gebruiker aanmaken vanuit de GUI.
+// Het tijdelijke wachtwoord staat alleen in het antwoord; bij de eerste
+// login kiest de gebruiker een eigen wachtwoord en stelt hij 2FA in.
+func (s *Server) CreateAccount(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.CreateAccountJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ttl := auth.MaxTempPasswordTTL
+	if in.ValidHours != nil {
+		if *in.ValidHours < 1 || *in.ValidHours > 24 {
+			writeError(w, http.StatusBadRequest, "validation", "geldigheid: 1 tot 24 uur")
+			return
+		}
+		ttl = time.Duration(*in.ValidHours) * time.Hour
+	}
+	ctx := r.Context()
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_created")) {
+		return
+	}
+	res, err := s.auth.CreateLocalUser(ctx, events.User(p.User.ID), in.Username, store.UserRole(in.Role), ttl)
+	if errors.Is(err, auth.ErrUsernameTaken) {
+		writeError(w, http.StatusConflict, "username_taken", "deze gebruikersnaam bestaat al")
+		return
+	}
+	if s.authError(w, r, err) {
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id": res.User.ID, "username": res.User.Username, "role": string(res.User.Role),
+		"temp_password": res.TempPassword, "expires_at": res.ExpiresAt.UTC(),
+	})
+}

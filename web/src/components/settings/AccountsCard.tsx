@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
-import { Alert, Button, Card, Field, Input } from "@/components/ui";
+import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useMe } from "@/lib/auth";
 
@@ -48,8 +48,27 @@ export function AccountsCard() {
       toast(v.disabled ? "Account uitgeschakeld; de sessies zijn afgemeld." : "Account weer ingeschakeld.");
     },
   });
+  // Backlog 325: een lokale gebruiker aanmaken met een tijdelijk wachtwoord.
+  const [newName, setNewName] = useState("");
+  const [newRole, setNewRole] = useState<"admin" | "viewer">("viewer");
+  const [created, setCreated] = useState<{ username: string; temp_password: string; expires_at: string } | null>(null);
+  const create = useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST("/auth/accounts", {
+          body: { username: newName.trim(), role: newRole, password: password || undefined, totp_code: code || undefined },
+        }),
+      ),
+    onSuccess: (d) => {
+      setPassword("");
+      setCode("");
+      setNewName("");
+      setCreated(d);
+      void qc.invalidateQueries({ queryKey: accountsKey });
+    },
+  });
   const errOf = (e: unknown) => (e instanceof ApiError ? e.message : null);
-  const err = errOf(unlink.error) ?? errOf(toggle.error);
+  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error);
   const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
@@ -154,32 +173,72 @@ export function AccountsCard() {
             </table>
           </div>
         )}
-        {rows.length > 1 && (
+        <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
+          <p className="font-medium">Lokale gebruiker toevoegen</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field
-              label="Je eigen wachtwoord"
-              htmlFor="accounts-unlink-pw"
-              hint="Nodig om een ander account te ontkoppelen of uit te schakelen"
-            >
-              <Input
-                id="accounts-unlink-pw"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+            <Field label="Gebruikersnaam" htmlFor="accounts-new-name">
+              <Input id="accounts-new-name" autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </Field>
-            <Field label="Of je 2FA-code" htmlFor="accounts-code" hint="Met 2FA aan volstaat voor uitschakelen de code">
-              <Input
-                id="accounts-code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
+            <Field label="Rol" htmlFor="accounts-new-role">
+              <Select id="accounts-new-role" value={newRole} onChange={(e) => setNewRole(e.target.value as "admin" | "viewer")}>
+                <option value="viewer">alleen-lezen (kijker)</option>
+                <option value="admin">beheerder</option>
+              </Select>
             </Field>
           </div>
-        )}
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={!newName.trim() || !confirmed || create.isPending}
+            title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+            onClick={async () => {
+              if (
+                await askConfirm(`${newName.trim()} aanmaken als ${newRole === "admin" ? "beheerder" : "kijker"}?`, {
+                  confirmLabel: "Aanmaken",
+                  what: "Je krijgt één keer een tijdelijk wachtwoord dat 24 uur werkt. Bij de eerste login kiest de gebruiker een eigen wachtwoord en stelt 2FA in.",
+                  undo: "Uitschakelen kan hier; niets wordt verwijderd.",
+                })
+              )
+                create.mutate();
+            }}
+          >
+            Aanmaken…
+          </Button>
+          {created && (
+            <Alert kind="success">
+              {created.username} is aangemaakt. Tijdelijk wachtwoord (staat alleen hier, geef het veilig door):{" "}
+              <code className="select-all font-mono">{created.temp_password}</code>. Het werkt één keer, tot{" "}
+              {new Date(created.expires_at).toLocaleString("nl-BE")}.{" "}
+              <button type="button" className="underline" onClick={() => setCreated(null)}>
+                Verbergen
+              </button>
+            </Alert>
+          )}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label="Je eigen wachtwoord"
+            htmlFor="accounts-unlink-pw"
+            hint="Nodig om een account aan te maken, te ontkoppelen of uit te schakelen"
+          >
+            <Input
+              id="accounts-unlink-pw"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          <Field label="Of je 2FA-code" htmlFor="accounts-code" hint="Met 2FA aan volstaat de code">
+            <Input
+              id="accounts-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </Field>
+        </div>
         {err && <Alert>{err}</Alert>}
       </div>
     </Card>

@@ -358,6 +358,46 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts:
+    post:
+      operationId: createAccount
+      summary: Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Backlog 325. De gebruiker krijgt een tijdelijk wachtwoord dat één keer werkt en na valid_hours verloopt (standaard en
+        hoogstens 24). Bij de eerste login stelt hij verplicht een eigen wachtwoord en 2FA in. Het tijdelijke wachtwoord
+        staat alleen in dit antwoord.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, role]
+              properties:
+                username: { type: string }
+                role: { type: string, enum: [admin, viewer] }
+                valid_hours: { type: integer, minimum: 1, maximum: 24 }
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "201":
+          description: Aangemaakt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, username, role, temp_password, expires_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  username: { type: string }
+                  role: { type: string, enum: [admin, viewer] }
+                  temp_password: { type: string }
+                  expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/accounts/{userId}/disabled:
     put:
       operationId: setAccountDisabled

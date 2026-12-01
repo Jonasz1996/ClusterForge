@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/store"
@@ -292,4 +293,53 @@ func (s *Service) ResetByCode(ctx context.Context, code string, ttl time.Duratio
 		"via": "code", "verzoek": req.ID.String(), "verzoek_ip": req.Ip,
 	})
 	return res, req.Username, err
+}
+
+// CreateLocalUser (backlog 325) maakt vanuit de GUI een lokale gebruiker
+// aan met een tijdelijk wachtwoord dat één keer werkt en na ttl verloopt.
+// Bij de eerste login stelt de gebruiker verplicht een eigen wachtwoord en
+// 2FA in, zoals na een reset. actor is de beheerder die het doet.
+func (s *Service) CreateLocalUser(ctx context.Context, actor events.Actor, username string, role store.UserRole, ttl time.Duration) (ResetResult, error) {
+	username = strings.TrimSpace(username)
+	if !usernameRe.MatchString(username) {
+		return ResetResult{}, ValidationError{"gebruikersnaam: 2 tot 64 tekens, letters, cijfers, punt, streepje of underscore"}
+	}
+	if role != store.UserRoleAdmin && role != store.UserRoleViewer {
+		return ResetResult{}, ValidationError{"rol moet admin of viewer zijn"}
+	}
+	if ttl <= 0 {
+		ttl = MaxTempPasswordTTL
+	}
+	if ttl > MaxTempPasswordTTL {
+		return ResetResult{}, ValidationError{Msg: fmt.Sprintf("geldigheid mag hoogstens %s zijn", MaxTempPasswordTTL)}
+	}
+	temp, err := newTempPassword()
+	if err != nil {
+		return ResetResult{}, err
+	}
+	hash, err := HashPassword(ctx, temp)
+	if err != nil {
+		return ResetResult{}, err
+	}
+	user, err := s.q.CreateUser(ctx, store.CreateUserParams{Username: username, PasswordHash: hash, Role: role})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return ResetResult{}, ErrUsernameTaken
+	}
+	if err != nil {
+		return ResetResult{}, err
+	}
+	expires := s.now().Add(ttl)
+	if err := s.q.ResetUserByCLI(ctx, store.ResetUserByCLIParams{ID: user.ID, PasswordHash: hash, TempPasswordExpiresAt: &expires}); err != nil {
+		return ResetResult{}, err
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{
+		Actor: actor, SubjectType: "user", SubjectID: user.ID.String(),
+		Action: "user.created",
+		Payload: map[string]any{
+			"username": user.Username, "role": string(user.Role), "via": "gui",
+			"expires_at": expires.UTC().Format(time.RFC3339),
+		},
+	})
+	return ResetResult{User: user, TempPassword: temp, ExpiresAt: expires}, nil
 }

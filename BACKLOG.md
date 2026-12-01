@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 325 | Lokale gebruiker aanmaken in de GUI: naam, rol (beheerder of alleen-lezen), eenmalig tijdelijk wachtwoord; bij de eerste login verplicht een eigen wachtwoord en 2FA | web | H | Meer dan één lokale gebruiker zonder de CLI. |
 | 326 | Rol van een lokale gebruiker wijzigen in de GUI (beheerder of alleen-lezen), nooit de laatste beheerder | web | H | Rollen beheren zonder database. |
 | 327 | Break-glass-account (migratie 00223): altijd beheerder, nooit aan Authentik te koppelen, de Authentik-groepen veranderen de rol niet, elke login is een kritieke melding | auth | H | Een noodweg die werkt als Authentik plat ligt, en die opvalt als iemand hem gebruikt. |
 | 328 | Wat moet ik doen en metriek: geen actief break-glass-account, break-glass zonder 2FA, of break-glass 90 dagen niet getest | aandacht | H | De noodweg moet werken op de dag dat je hem nodig hebt. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 311 | cssthema en VaultX status: draait de gebouwde commit | #587 |
 | 312 | API-gids ronde 25 + lijst ronde 26 | #588 |
 | 313 | Accounts uitschakelen/inschakelen | #589 |
+| 325 | Lokale gebruiker aanmaken in de GUI | PR_NR |
