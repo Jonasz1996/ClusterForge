@@ -309,4 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 197 | Prometheus: meldingen per uitkomst | #472 |
 | 198 | Overzichten noemen de meldingsruis | #473 |
 | 199 | Dempen voor 24 uur of 7 dagen | #474 |
-| 200 | Wat moet ik doen: melding te vaak | PR_NR |
+| 200 | Wat moet ik doen: melding te vaak | #475 |
