@@ -679,6 +679,42 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_security_findings_open{"{severity}"}
+              </code>
+              : open beveiligingsbevindingen per ernst (kritiek, hoog, middel,
+              laag, info); aanvaarde tellen niet.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_updates_pending{"{node,cluster,kind}"}
+              </code>
+              : openstaande pakketupdates per node; kind=security alleen de
+              beveiligingsupdates.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_node_reboot_required{"{node,cluster}"}
+              </code>
+              : 1 als de node na een update herstart moet worden.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_haproxy_server_problem
+                {"{node,backend,server,status,check}"}
+              </code>
+              : 1 per HAProxy-server die niet UP is; daarnaast
+              clusterforge_haproxy_backend_down per backend zonder enige server
+              UP en clusterforge_haproxy_nodes.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agent_last_seen_timestamp_seconds{"{node,cluster}"}
+              </code>
+              : wanneer de agent zich laatst meldde; time() min deze waarde is
+              hoe lang hij stil is.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -756,6 +792,15 @@ export default function ApiGuidePage() {
   expr: clusterforge_logins_24h{outcome="failed"} > 20
 - alert: ClusterForgeAgentVast
   expr: clusterforge_agents{state=~"failed|manual"} > 0
+- alert: ClusterForgeKritiekeBevinding
+  expr: clusterforge_security_findings_open{severity="kritiek"} > 0
+- alert: ClusterForgeBeveiligingsupdates
+  expr: clusterforge_updates_pending{kind="security"} > 0
+  for: 3d
+- alert: ClusterForgeHAProxyBackendPlat
+  expr: clusterforge_haproxy_backend_down == 1
+- alert: ClusterForgeAgentStil
+  expr: time() - clusterforge_agent_last_seen_timestamp_seconds > 900
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
 - alert: ClusterForgeWeg

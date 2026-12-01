@@ -68,7 +68,6 @@ OpenAPI-beschrijving.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 160 | API-gids ronde 13 | docs | L | De nieuwe metrieken en een paar alarmen erbij. |
 
 ## Klaar
 
@@ -232,4 +231,5 @@ OpenAPI-beschrijving.
 | 156 | Routes in openapi: onderhoud | #420 |
 | 157 | Routes in openapi: resources | #421 |
 | 158 | Routes in openapi: thuisapps | #424 |
-| 159 | Routes in openapi: TrueNAS | PR_NR |
+| 159 | Routes in openapi: TrueNAS | #425 |
+| 160 | API-gids ronde 13 | PR_NR |
