@@ -37,3 +37,32 @@ func TestLoginNewIP(t *testing.T) {
 		t.Fatalf("gekend: %v %v", known, err)
 	}
 }
+
+// Backlog 137: de eigen gekende adressen zien en wissen.
+func TestClearMyKnownIPs(t *testing.T) {
+	e, c := adminClient(t)
+	ctx := context.Background()
+	var out struct {
+		KnownIPs []string `json:"known_ips"`
+	}
+	if s := c.do("GET", "/api/v1/auth/sessions", nil, &out); s != 200 || len(out.KnownIPs) != 1 {
+		t.Fatalf("lijst: %d %v", s, out.KnownIPs)
+	}
+	var del struct {
+		Cleared int `json:"cleared"`
+	}
+	if s := c.do("DELETE", "/api/v1/auth/known-ips", nil, &del); s != 200 || del.Cleared != 1 {
+		t.Fatalf("wissen: %d %+v", s, del)
+	}
+	if s := c.do("GET", "/api/v1/auth/sessions", nil, &out); s != 200 || len(out.KnownIPs) != 0 {
+		t.Fatalf("na wissen: %d %v", s, out.KnownIPs)
+	}
+	var n int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = 'auth.known_ips_cleared'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("event: %d %v", n, err)
+	}
+	// Nog eens: niets te wissen, geen tweede regel.
+	if s := c.do("DELETE", "/api/v1/auth/known-ips", nil, &del); s != 200 || del.Cleared != 0 {
+		t.Fatalf("leeg: %d %+v", s, del)
+	}
+}

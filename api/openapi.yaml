@@ -160,15 +160,35 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, max_age_hours]
+                required: [items, max_age_hours, known_ips]
                 properties:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/UserSession" }
+                  known_ips:
+                    type: array
+                    items: { type: string }
+                    description: Adressen waarvan deze gebruiker al eens inlogde (hoogstens 20, oudste eerst); een login van een ander adres geeft een melding
                   max_age_hours:
                     type: integer
                     description: Hoogstens zo lang blijft een sessie bestaan na het inloggen (CF_SESSION_MAX_AGE); 0 = geen grens
         "401": { $ref: "#/components/responses/Error" }
+  /auth/known-ips:
+    delete:
+      operationId: clearMyKnownIps
+      summary: De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+      responses:
+        "200":
+          description: Gewist
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cleared]
+                properties:
+                  cleared: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /auth/sessions/others:
     delete:
       operationId: endOtherSessions

@@ -25,7 +25,11 @@ func (s *Server) ListMySessions(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: x.CreatedAt, LastSeenAt: x.LastSeenAt, ExpiresAt: x.ExpiresAt, Current: x.Current,
 		})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "max_age_hours": int(s.cfg.SessionMaxAge.Hours())})
+	ips := p.User.KnownIps
+	if ips == nil {
+		ips = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "max_age_hours": int(s.cfg.SessionMaxAge.Hours()), "known_ips": ips})
 }
 
 func (s *Server) EndMySession(w http.ResponseWriter, r *http.Request, id string) {
@@ -54,4 +58,14 @@ func (s *Server) EndOtherSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]int64{"ended": n})
+}
+
+func (s *Server) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
+	p, _ := principalFrom(r.Context())
+	n, err := s.auth.ClearKnownIPs(r.Context(), p)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int32{"cleared": n})
 }

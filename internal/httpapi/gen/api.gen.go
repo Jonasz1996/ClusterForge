@@ -18389,6 +18389,9 @@ type ServerInterface interface {
 	// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 	// (GET /audit/integrity/seals)
 	GetAuditSeals(w http.ResponseWriter, r *http.Request)
+	// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+	// (DELETE /auth/known-ips)
+	ClearMyKnownIps(w http.ResponseWriter, r *http.Request)
 	// Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -20123,6 +20126,12 @@ func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Reques
 // GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 // (GET /audit/integrity/seals)
 func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
+// (DELETE /auth/known-ips)
+func (_ Unimplemented) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24096,6 +24105,20 @@ func (siw *ServerInterfaceWrapper) GetAuditSeals(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditSeals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearMyKnownIps operation middleware
+func (siw *ServerInterfaceWrapper) ClearMyKnownIps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearMyKnownIps(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37312,6 +37335,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/sessions", wrapper.ListMySessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/auth/known-ips", wrapper.ClearMyKnownIps)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/auth/sessions/others", wrapper.EndOtherSessions)
