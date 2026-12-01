@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
+	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
@@ -463,4 +465,70 @@ func promKubeFrom(m *promWriter, rows []store.ListKubeClustersRow) {
 			m.line("clusterforge_kube_synced_timestamp_seconds", lbl(k), float64(k.SyncedAt.Unix()))
 		}
 	}
+}
+
+// promOPNsense geeft per firewallcluster de CARP-toestand: of er precies
+// één master is, de rol en demotion van elke node, onderhoudsmodus en de
+// problemen die ClusterForge ziet. Leest alleen wat de agents al
+// doorgaven.
+func (s *Server) promOPNsense(ctx context.Context, m *promWriter) {
+	if s.opnsense == nil {
+		return
+	}
+	cs, err := s.opnsense.Clusters(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: opnsense", "err", err)
+		return
+	}
+	promOPNsenseFrom(m, cs)
+}
+
+func promOPNsenseFrom(m *promWriter, cs []opnsense.Cluster) {
+	if len(cs) == 0 {
+		return
+	}
+	m.help("clusterforge_opnsense_problems", "gauge", "Problemen per firewallcluster en niveau (crit of warn).")
+	for _, c := range cs {
+		n := map[string]int{"crit": 0, "warn": 0}
+		for _, p := range c.Problems {
+			n[p.Level]++
+		}
+		for _, lvl := range []string{"crit", "warn"} {
+			m.line("clusterforge_opnsense_problems", map[string]string{"firewall": c.Name, "level": lvl}, float64(n[lvl]))
+		}
+	}
+	if slices.ContainsFunc(cs, func(c opnsense.Cluster) bool { return c.HA }) {
+		m.help("clusterforge_opnsense_carp_master_ok", "gauge", "1 als precies één node MASTER is voor elke CARP-VIP (alleen voor HA-paren).")
+	}
+	for _, c := range cs {
+		if c.HA {
+			m.line("clusterforge_opnsense_carp_master_ok", map[string]string{"firewall": c.Name}, boolGauge(c.Master != nil))
+		}
+	}
+	nodes := func(name, typ, help string, v func(opnsense.Firewall) (float64, bool)) {
+		m.help(name, typ, help)
+		for _, c := range cs {
+			for _, n := range c.Nodes {
+				if x, ok := v(n); ok {
+					m.line(name, map[string]string{"firewall": c.Name, "node": n.Hostname}, x)
+				}
+			}
+		}
+	}
+	carp := func(n opnsense.Firewall) bool { return n.Facts != nil && n.Role != "" }
+	nodes("clusterforge_opnsense_node_online", "gauge", "1 als de agent op de firewall recent iets liet horen.",
+		func(n opnsense.Firewall) (float64, bool) { return boolGauge(n.Online), true })
+	nodes("clusterforge_opnsense_node_master", "gauge", "1 als deze firewall MASTER is voor al zijn CARP-VIP's.",
+		func(n opnsense.Firewall) (float64, bool) { return boolGauge(n.Role == "master"), carp(n) })
+	nodes("clusterforge_opnsense_carp_demotion", "gauge", "net.inet.carp.demotion; hoger dan 0 betekent dat de node zichzelf terugzet.",
+		func(n opnsense.Firewall) (float64, bool) {
+			if !carp(n) {
+				return 0, false
+			}
+			return float64(n.Facts.CARP.Demotion), true
+		})
+	nodes("clusterforge_opnsense_carp_maintenance", "gauge", "1 als de node in CARP-onderhoudsmodus staat.",
+		func(n opnsense.Firewall) (float64, bool) {
+			return boolGauge(carp(n) && n.Facts.CARP.Maintenance), carp(n)
+		})
 }

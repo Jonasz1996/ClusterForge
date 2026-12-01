@@ -6,11 +6,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
+	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // Backlog 163: het doorsturen naar syslog in Prometheus.
@@ -243,6 +247,40 @@ func TestPromKubeFrom(t *testing.T) {
 	}
 	if strings.Contains(out, "nooit") {
 		t.Errorf("niet gesynchroniseerd cluster te veel:\n%s", out)
+	}
+	checkPromText(t, out)
+}
+
+// Backlog 192: OPNsense CARP in Prometheus.
+func TestPromOPNsenseFrom(t *testing.T) {
+	m := &promWriter{}
+	promOPNsenseFrom(m, nil)
+	if m.b.Len() != 0 {
+		t.Fatalf("zonder firewalls: %s", m.b.String())
+	}
+	master := uuid.New()
+	fw := func(name, role string, demotion int, maint bool) opnsense.Firewall {
+		return opnsense.Firewall{Hostname: name, Role: role, Online: true,
+			Facts: &protocol.OPNsenseFacts{CARP: protocol.OPNsenseCARP{Demotion: demotion, Maintenance: maint}}}
+	}
+	promOPNsenseFrom(m, []opnsense.Cluster{
+		{Name: "fw", HA: true, Master: &master, Nodes: []opnsense.Firewall{fw("fw1", "master", 0, false), fw("fw2", "backup", 240, true)},
+			Problems: []opnsense.Problem{{Level: "warn", Text: "x"}}},
+		{Name: "los", Nodes: []opnsense.Firewall{fw("los1", "", 0, false)}},
+	})
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_opnsense_problems{firewall="fw",level="warn"} 1`,
+		`clusterforge_opnsense_carp_master_ok{firewall="fw"} 1`,
+		`clusterforge_opnsense_node_master{firewall="fw",node="fw1"} 1`,
+		`clusterforge_opnsense_carp_demotion{firewall="fw",node="fw2"} 240`,
+		`clusterforge_opnsense_carp_maintenance{firewall="fw",node="fw2"} 1`,
+		`clusterforge_opnsense_node_online{firewall="los",node="los1"} 1`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `carp_master_ok{firewall="los"}`) || strings.Contains(out, `node_master{firewall="los"`) {
+		t.Errorf("losse firewall zonder CARP te veel:\n%s", out)
 	}
 	checkPromText(t, out)
 }

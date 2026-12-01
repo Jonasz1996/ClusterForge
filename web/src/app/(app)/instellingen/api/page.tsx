@@ -834,6 +834,40 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_opnsense_problems{(firewall, level)}
+              </code>
+              : problemen die ClusterForge op het firewallcluster ziet, per
+              niveau (crit of warn).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_carp_master_ok{firewall}
+              </code>
+              : 1 als precies één node MASTER is voor elke CARP-VIP; alleen voor
+              HA-paren.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_node_master{(firewall, node)}
+              </code>
+              : 1 als deze firewall MASTER is voor al zijn CARP-VIP's.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_carp_demotion,
+                clusterforge_opnsense_carp_maintenance
+              </code>
+              : CARP-demotion (hoger dan 0: de node zet zichzelf terug) en
+              onderhoudsmodus per node.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_opnsense_node_online
+              </code>
+              : 1 als de agent op de firewall recent iets liet horen.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
