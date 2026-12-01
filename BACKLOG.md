@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 227 | Prometheus: afgekapte /data-antwoorden | #499 |
 | 228 | Wat moet ik doen: rapport leest /data niet meer | #500 |
 | 229 | Grafana: voorbeelddashboard om te importeren | #501 |
-| 230 | Zabbix-dashboards: grafiek als CSV | PR_NR |
+| 230 | Zabbix-dashboards: grafiek als CSV | #502 |
