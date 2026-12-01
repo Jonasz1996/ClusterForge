@@ -12,7 +12,7 @@ import (
 // Backlog 75: de hashketen over het logboek. GET geeft de laatste uitkomst
 // (de server kijkt elke dag na), POST kijkt nu na. Alleen voor beheerders.
 
-func (s *Server) auditIntegrity(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetAuditIntegrity(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
@@ -23,7 +23,7 @@ func (s *Server) auditIntegrity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"last": s.seal.Last()})
 }
 
-func (s *Server) checkAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}

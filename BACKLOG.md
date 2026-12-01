@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 89 | Routes van ronde 6 en 7 in openapi.yaml (lijst uit #317 korter) | docs | M | Scripts en de typegenerator kennen ze nu niet |
 | 90 | Echtheid: ook gearchiveerde maanden nakijken tegen de zegels | security | M | Nu telt "in het archief" zonder controle als in orde |
 | 91 | API-token bewerken: naam, rem en clusters aanpassen zonder nieuw geheim | feature | M | Nu moet je een nieuw token maken en het oude intrekken |
 | 92 | Meldingen: uitkomst van de test naast het kanaal | ux | L | De uitkomst staat nu onderaan, ver van de knop |
@@ -147,3 +146,4 @@ zelf beter zichtbaar.
 | 86 | Herinnering elke 24 uur herhalen (keuze) | #320 |
 | 87 | API-gids: /health en hashketen; openapi.yaml-link hersteld | #321 |
 | 88 | Rem per API-token: normaal of ruim (migratie 00204) | #324 |
+| 89 | Vijf routes in openapi.yaml; lijst uit #317 korter | PR_NR |

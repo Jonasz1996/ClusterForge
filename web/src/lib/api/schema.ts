@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deze beschrijving zelf, van de draaiende versie (backlog 66) */
+        get: operations["getOpenApiSpec"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/self/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De tien traagste API-routes sinds de start van de server (admin, backlog 83) */
+        get: operations["getSelfRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -513,6 +547,24 @@ export interface paths {
         get: operations["exportAudit"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De laatste controle van de hashketen over het logboek (admin, backlog 75) */
+        get: operations["getAuditIntegrity"];
+        put?: never;
+        /** Zegelt wat klaar is en kijkt de hashketen nu na (admin) */
+        post: operations["checkAuditIntegrity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1162,6 +1214,25 @@ export interface paths {
         post?: never;
         /** API-token intrekken (admin) */
         delete: operations["deleteApiToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-tokens/{tokenId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77) */
+        post: operations["rotateApiToken"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8847,6 +8918,62 @@ export interface components {
             rate?: "normal" | "high";
             /** @description Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server */
             limited_24h?: number;
+        };
+        ApiTokenRotate: {
+            /** @description Nieuwe termijn in dagen; 0 = verloopt niet */
+            ttl_days: number;
+        };
+        SelfRoutes: {
+            /** Format: date-time */
+            since: string;
+            routes: {
+                method: string;
+                /** @description Het patroon, zoals /api/v1/clusters/{id} */
+                route: string;
+                count: number;
+                avg_ms: number;
+                /** @description Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s */
+                p95_ms: number;
+                /** @description Antwoorden met 5xx */
+                errors: number;
+            }[];
+        };
+        AuditIntegrity: {
+            last: components["schemas"]["AuditIntegrityResult"] | null;
+        };
+        AuditIntegrityResult: {
+            /** Format: date-time */
+            checked_at: string;
+            /** Format: int64 */
+            sealed: number;
+            /**
+             * Format: int64
+             * @description Gezegelde regels die met het archief uit het logboek gingen
+             */
+            archived: number;
+            /**
+             * Format: int64
+             * @description Regels ouder dan vijf minuten zonder zegel
+             */
+            unsealed: number;
+            /** @description De kop van de keten (hex) */
+            head: string;
+            /** Format: int64 */
+            head_seq: number;
+            problems: {
+                /** Format: int64 */
+                event_id: number;
+                /** Format: int64 */
+                seq: number;
+                /** @enum {string} */
+                kind: "changed" | "deleted" | "chain";
+                action?: string;
+            }[];
+            /**
+             * Format: int64
+             * @description Meer problemen dan er in problems staan
+             */
+            more: number;
         };
         ApiTokenInput: {
             name: string;
@@ -17946,6 +18073,52 @@ export interface operations {
             };
         };
     };
+    getOpenApiSpec: {
+        parameters: {
+            query?: {
+                /** @description Gezet: als bijlage clusterforge-openapi.yaml */
+                download?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OpenAPI 3 in YAML */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": string;
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getSelfRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfRoutes"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -18743,6 +18916,52 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getAuditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkAuditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getAuditArchive: {
@@ -19857,6 +20076,36 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    rotateApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenRotate"];
+            };
+        };
+        responses: {
+            /** @description Het nieuwe geheim, één keer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewApiToken"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];

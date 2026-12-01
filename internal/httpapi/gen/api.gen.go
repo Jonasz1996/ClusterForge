@@ -372,6 +372,27 @@ func (e AuditEntryActorType) Valid() bool {
 	}
 }
 
+// Defines values for AuditIntegrityResultProblemsKind.
+const (
+	AuditIntegrityResultProblemsKindChain   AuditIntegrityResultProblemsKind = "chain"
+	AuditIntegrityResultProblemsKindChanged AuditIntegrityResultProblemsKind = "changed"
+	AuditIntegrityResultProblemsKindDeleted AuditIntegrityResultProblemsKind = "deleted"
+)
+
+// Valid indicates whether the value is a known member of the AuditIntegrityResultProblemsKind enum.
+func (e AuditIntegrityResultProblemsKind) Valid() bool {
+	switch e {
+	case AuditIntegrityResultProblemsKindChain:
+		return true
+	case AuditIntegrityResultProblemsKindChanged:
+		return true
+	case AuditIntegrityResultProblemsKindDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupFreshness.
 const (
 	BackupFreshnessMissing BackupFreshness = "missing"
@@ -5342,6 +5363,12 @@ type ApiTokenInputRate string
 // ApiTokenInputScopes defines model for ApiTokenInput.Scopes.
 type ApiTokenInputScopes string
 
+// ApiTokenRotate defines model for ApiTokenRotate.
+type ApiTokenRotate struct {
+	// TtlDays Nieuwe termijn in dagen; 0 = verloopt niet
+	TtlDays int `json:"ttl_days"`
+}
+
 // AppIssue defines model for AppIssue.
 type AppIssue struct {
 	Detail *string      `json:"detail,omitempty"`
@@ -5703,6 +5730,38 @@ type AuditInfo struct {
 		Username string             `json:"username"`
 	} `json:"users"`
 }
+
+// AuditIntegrity defines model for AuditIntegrity.
+type AuditIntegrity struct {
+	Last nullable.Nullable[AuditIntegrityResult] `json:"last"`
+}
+
+// AuditIntegrityResult defines model for AuditIntegrityResult.
+type AuditIntegrityResult struct {
+	// Archived Gezegelde regels die met het archief uit het logboek gingen
+	Archived  int64     `json:"archived"`
+	CheckedAt time.Time `json:"checked_at"`
+
+	// Head De kop van de keten (hex)
+	Head    string `json:"head"`
+	HeadSeq int64  `json:"head_seq"`
+
+	// More Meer problemen dan er in problems staan
+	More     int64 `json:"more"`
+	Problems []struct {
+		Action  *string                          `json:"action,omitempty"`
+		EventId int64                            `json:"event_id"`
+		Kind    AuditIntegrityResultProblemsKind `json:"kind"`
+		Seq     int64                            `json:"seq"`
+	} `json:"problems"`
+	Sealed int64 `json:"sealed"`
+
+	// Unsealed Regels ouder dan vijf minuten zonder zegel
+	Unsealed int64 `json:"unsealed"`
+}
+
+// AuditIntegrityResultProblemsKind defines model for AuditIntegrityResult.Problems.Kind.
+type AuditIntegrityResultProblemsKind string
 
 // AuditPage defines model for AuditPage.
 type AuditPage struct {
@@ -14497,6 +14556,25 @@ type SelfLocationInput struct {
 	Vmid         int                `json:"vmid"`
 }
 
+// SelfRoutes defines model for SelfRoutes.
+type SelfRoutes struct {
+	Routes []struct {
+		AvgMs float32 `json:"avg_ms"`
+		Count int     `json:"count"`
+
+		// Errors Antwoorden met 5xx
+		Errors int    `json:"errors"`
+		Method string `json:"method"`
+
+		// P95Ms Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s
+		P95Ms float32 `json:"p95_ms"`
+
+		// Route Het patroon, zoals /api/v1/clusters/{id}
+		Route string `json:"route"`
+	} `json:"routes"`
+	Since time.Time `json:"since"`
+}
+
 // ServerInfo defines model for ServerInfo.
 type ServerInfo struct {
 	// GrafanaClusterUrl Link naar Grafana voor een cluster, met {cluster}, {cluster_id} en {env}; leeg als niet ingesteld
@@ -16943,6 +17021,12 @@ type TestNotifyParams struct {
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 
+// GetOpenApiSpecParams defines parameters for GetOpenApiSpec.
+type GetOpenApiSpecParams struct {
+	// Download Gezet: als bijlage clusterforge-openapi.yaml
+	Download *string `form:"download,omitempty" json:"download,omitempty"`
+}
+
 // GetOpnsenseApiParams defines parameters for GetOpnsenseApi.
 type GetOpnsenseApiParams struct {
 	Path string `form:"path" json:"path"`
@@ -17135,6 +17219,9 @@ type EnrollAgentJSONRequestBody = EnrollRequest
 
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody = ApiTokenInput
+
+// RotateApiTokenJSONRequestBody defines body for RotateApiToken for application/json ContentType.
+type RotateApiTokenJSONRequestBody = ApiTokenRotate
 
 // CreateAssistantConversationJSONRequestBody defines body for CreateAssistantConversation for application/json ContentType.
 type CreateAssistantConversationJSONRequestBody = AssistantConversationInput
@@ -17774,6 +17861,9 @@ type ServerInterface interface {
 	// DeleteApiToken API-token intrekken (admin)
 	// (DELETE /api-tokens/{tokenId})
 	DeleteApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+	// (POST /api-tokens/{tokenId}/rotate)
+	RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// ListAssistantConversations Je gesprekken, nieuwste eerst
 	// (GET /assistant/conversations)
 	ListAssistantConversations(w http.ResponseWriter, r *http.Request, params ListAssistantConversationsParams)
@@ -17825,6 +17915,12 @@ type ServerInterface interface {
 	// GetAuditInfo Soorten, gebruikers en verwijderde onderwerpen voor de filters van het logboek (alleen admin)
 	// (GET /audit/info)
 	GetAuditInfo(w http.ResponseWriter, r *http.Request)
+	// GetAuditIntegrity De laatste controle van de hashketen over het logboek (admin, backlog 75)
+	// (GET /audit/integrity)
+	GetAuditIntegrity(w http.ResponseWriter, r *http.Request)
+	// CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+	// (POST /audit/integrity)
+	CheckAuditIntegrity(w http.ResponseWriter, r *http.Request)
 	// Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -18686,6 +18782,9 @@ type ServerInterface interface {
 	// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 	// (POST /notify/test)
 	TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams)
+	// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
+	// (GET /openapi.yaml)
+	GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams)
 	// DownloadOpnsenseBackup Een back-up downloaden (admin, altijd met code of wachtwoord); de volledige config.xml met geheimen
 	// (POST /opnsense/backups/{backupId}/download)
 	DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, backupId openapi_types.UUID)
@@ -19097,6 +19196,9 @@ type ServerInterface interface {
 	// SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 	// (PUT /self-location)
 	SetSelfLocation(w http.ResponseWriter, r *http.Request)
+	// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+	// (GET /self/routes)
+	GetSelfRoutes(w http.ResponseWriter, r *http.Request)
 	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 	// (GET /service-down)
 	GetServiceDown(w http.ResponseWriter, r *http.Request)
@@ -19343,6 +19445,12 @@ func (_ Unimplemented) DeleteApiToken(w http.ResponseWriter, r *http.Request, to
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RotateApiToken Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77)
+// (POST /api-tokens/{tokenId}/rotate)
+func (_ Unimplemented) RotateApiToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAssistantConversations Je gesprekken, nieuwste eerst
 // (GET /assistant/conversations)
 func (_ Unimplemented) ListAssistantConversations(w http.ResponseWriter, r *http.Request, params ListAssistantConversationsParams) {
@@ -19442,6 +19550,18 @@ func (_ Unimplemented) ExportAudit(w http.ResponseWriter, r *http.Request, param
 // GetAuditInfo Soorten, gebruikers en verwijderde onderwerpen voor de filters van het logboek (alleen admin)
 // (GET /audit/info)
 func (_ Unimplemented) GetAuditInfo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAuditIntegrity De laatste controle van de hashketen over het logboek (admin, backlog 75)
+// (GET /audit/integrity)
+func (_ Unimplemented) GetAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckAuditIntegrity Zegelt wat klaar is en kijkt de hashketen nu na (admin)
+// (POST /audit/integrity)
+func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21167,6 +21287,12 @@ func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
+// (GET /openapi.yaml)
+func (_ Unimplemented) GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DownloadOpnsenseBackup Een back-up downloaden (admin, altijd met code of wachtwoord); de volledige config.xml met geheimen
 // (POST /opnsense/backups/{backupId}/download)
 func (_ Unimplemented) DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request, backupId openapi_types.UUID) {
@@ -21989,6 +22115,12 @@ func (_ Unimplemented) SetSelfLocation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
+// (GET /self/routes)
+func (_ Unimplemented) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 // (GET /service-down)
 func (_ Unimplemented) GetServiceDown(w http.ResponseWriter, r *http.Request) {
@@ -22525,6 +22657,32 @@ func (siw *ServerInterfaceWrapper) DeleteApiToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateApiToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateApiToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateApiToken(w, r, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23115,6 +23273,34 @@ func (siw *ServerInterfaceWrapper) GetAuditInfo(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditInfo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditIntegrity operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditIntegrity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAuditIntegrity operation middleware
+func (siw *ServerInterfaceWrapper) CheckAuditIntegrity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAuditIntegrity(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31547,6 +31733,39 @@ func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetOpenApiSpec operation middleware
+func (siw *ServerInterfaceWrapper) GetOpenApiSpec(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetOpenApiSpecParams
+
+	// ------------- Optional query parameter "download" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "download", r.URL.Query(), &params.Download, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "download"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "download", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpenApiSpec(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadOpnsenseBackup operation middleware
 func (siw *ServerInterfaceWrapper) DownloadOpnsenseBackup(w http.ResponseWriter, r *http.Request) {
 
@@ -34753,6 +34972,20 @@ func (siw *ServerInterfaceWrapper) SetSelfLocation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetSelfRoutes operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfRoutes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetServiceDown operation middleware
 func (siw *ServerInterfaceWrapper) GetServiceDown(w http.ResponseWriter, r *http.Request) {
 
@@ -35957,6 +36190,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/health", wrapper.GetHealth)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/openapi.yaml", wrapper.GetOpenApiSpec)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self/routes", wrapper.GetSelfRoutes)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/login", wrapper.Login)
 	})
 	r.Group(func(r chi.Router) {
@@ -36048,6 +36287,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/export", wrapper.ExportAudit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/audit/integrity", wrapper.GetAuditIntegrity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/audit/integrity", wrapper.CheckAuditIntegrity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/archive", wrapper.GetAuditArchive)
@@ -36174,6 +36419,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api-tokens/{tokenId}", wrapper.DeleteApiToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api-tokens/{tokenId}/rotate", wrapper.RotateApiToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api-tokens/preview", wrapper.PreviewDashboardApi)

@@ -194,7 +194,7 @@ func (rs *routeStats) slowest(n int, min uint64) []routeSummary {
 }
 
 // selfRoutes geeft de traagste API-routes sinds de start van deze server.
-func (s *Server) selfRoutes(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
