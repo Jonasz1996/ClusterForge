@@ -248,6 +248,10 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 	if err != nil {
 		t.Skip("sleep staat niet op deze machine")
 	}
+	realSha, err := exec.LookPath("sha256sum")
+	if err != nil {
+		t.Skip("sha256sum staat niet op deze machine")
+	}
 	stubs := map[string]string{
 		"ip": `[ -f "$CF_TEST_DIR/vip" ] && echo "2: eth0    inet 192.168.10.150/24 scope global secondary eth0"; exit 0`,
 		"mountpoint": `[ -f "$CF_TEST_DIR/mount-hangs" ] && exec ` + realSleep + ` 60
@@ -267,7 +271,10 @@ echo "systemctl $*" >> "$CF_TEST_DIR/log"`,
 		"pg_isready":  `[ -f "$CF_TEST_DIR/db-weg" ] && exit 2; exit 0`,
 		"nft":         `cat > /dev/null; echo "nft $*" >> "$CF_TEST_DIR/log"; [ ! -f "$CF_TEST_DIR/nft-fails" ]`,
 		"systemd-run": `echo "systemd-run $*" >> "$CF_TEST_DIR/log"`,
-		"stat": `if [ "$1 $2" = "-c %u" ] && [ -f "$CF_TEST_DIR/uid" ]; then cat "$CF_TEST_DIR/uid"; exit 0; fi
+		"sha256sum": `case "$*" in */geo/*) [ -f "$CF_TEST_DIR/geo-sha-hangs" ] && exec ` + realSleep + ` 60;; esac
+exec ` + realSha + ` "$@"`,
+		"stat": `case "$*" in */geo/*) [ -f "$CF_TEST_DIR/geo-stat-hangs" ] && exec ` + realSleep + ` 60;; esac
+if [ "$1 $2" = "-c %u" ] && [ -f "$CF_TEST_DIR/uid" ]; then cat "$CF_TEST_DIR/uid"; exit 0; fi
 exec ` + realStat + ` "$@"`,
 		"chown": `echo "chown $*" >> "$CF_TEST_DIR/log"`,
 		"setpriv": `echo "setpriv $*" >> "$CF_TEST_DIR/log"
@@ -1292,6 +1299,104 @@ func TestMediaPlatformCheckFuse(t *testing.T) {
 	n.set(map[string]*string{"run-backup.pauze": on("")})
 	if _, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 {
 		t.Errorf("check tijdens een back-up: %v", err)
+	}
+}
+
+// TestMediaPlatformGeo: up wacht niet op de sha256 van de plaatsnamen op de
+// mount (30-11: een vast volume van SeaweedFS liet sha256sum daar voor altijd
+// hangen en het platform startte niet). Up kijkt alleen de grootte na, met
+// een grens; de sha256 loopt op de achtergrond, ook met een grens, en status
+// toont wat die gaf.
+func TestMediaPlatformGeo(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	data := []byte("plaatsnamen\n")
+	sum := sha256.Sum256(data)
+	n.set(map[string]*string{
+		"vip": on(""), "mounted": on(""),
+		"src/api/app/geo/load.py": on(""),
+		"src/infra/single/install.sh": on(fmt.Sprintf("geo_bronnen() {\n  cat <<'BRONNEN'\ncities.tar.gz %d %s https://voorbeeld.invalid/cities.tar.gz\nBRONNEN\n}\n",
+			len(data), hex.EncodeToString(sum[:]))),
+	})
+	geoFile := filepath.Join(n.dir, "data/geo/cities.tar.gz")
+	stand := filepath.Join(n.dir, "cfp/geo-stand")
+	up := func(want string) string {
+		t.Helper()
+		_ = os.Remove(filepath.Join(n.dir, "log"))
+		_ = os.Remove(stand)
+		cmd := n.cmd("up")
+		cmd.Env = append(cmd.Env, "GEO_SNEL=1", "GEO_ACHTERGROND=1")
+		begin := time.Now()
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("up: %v\n%s", err, out)
+		}
+		if d := time.Since(begin); d > 15*time.Second {
+			t.Errorf("up wachtte %s op de plaatsnamen", d)
+		}
+		if l := n.log(); !strings.Contains(l, " up --no-build --remove-orphans\n") {
+			t.Errorf("het platform startte niet: %s", l)
+		}
+		n.waitFor("geo-stand "+want, func() bool {
+			b, _ := os.ReadFile(stand)
+			return strings.HasPrefix(string(b), want+" ")
+		})
+		return string(out)
+	}
+	status := func() map[string]any {
+		t.Helper()
+		cmd := n.cmd("status", "--stil")
+		cmd.Env = append(cmd.Env, "GEO_SNEL=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("status: %v\n%s", err, out)
+		}
+		var st struct{ Checks []map[string]any }
+		b, err := os.ReadFile(filepath.Join(n.dir, "varlib/app-status/media-platform.json"))
+		must(t, err)
+		must(t, json.Unmarshal(b, &st))
+		for _, ch := range st.Checks {
+			if ch["id"] == "geo" {
+				return ch
+			}
+		}
+		return nil
+	}
+	n.set(map[string]*string{"active-cf-platform": on(""), "app-up": on(""), "healthy": on(""), "cfp/actief": on("x\n")})
+
+	// In orde: klaar.
+	must(t, os.MkdirAll(filepath.Dir(geoFile), 0o750))
+	must(t, os.WriteFile(geoFile, data, 0o640))
+	up("klaar")
+	if ch := status(); ch == nil || ch["ok"] != true || ch["detail"] != "klaar" {
+		t.Errorf("status na een goede controle: %v", ch)
+	}
+
+	// sha256sum hangt (een vast volume): up start toch, de controle stopt.
+	n.set(map[string]*string{"geo-sha-hangs": on("")})
+	up("vast")
+	if ch := status(); ch == nil || ch["ok"] != false || !strings.Contains(ch["detail"].(string), "liep vast") {
+		t.Errorf("status na een vastgelopen controle: %v", ch)
+	}
+	n.set(map[string]*string{"geo-sha-hangs": nil})
+
+	// Ook de grootte niet te lezen (de mount hangt): up meldt het en start.
+	n.set(map[string]*string{"geo-stat-hangs": on("")})
+	if out := up("vast"); !strings.Contains(out, "niet te lezen binnen 1 s") {
+		t.Errorf("up meldde de vastgelopen mount niet:\n%s", out)
+	}
+	if ch := status(); ch == nil || ch["ok"] != false || !strings.Contains(ch["detail"].(string), "niet te lezen binnen 1 s") {
+		t.Errorf("status met een vastgelopen mount: %v", ch)
+	}
+	n.set(map[string]*string{"geo-stat-hangs": nil})
+
+	// Ontbreken ze (de eerste start): eerst ophalen; lukt dat niet, toch starten.
+	must(t, os.Remove(geoFile))
+	if out := up("fout"); !strings.Contains(out, "kon cities.tar.gz niet ophalen") {
+		t.Errorf("up haalde de plaatsnamen niet op:\n%s", out)
+	}
+	if ch := status(); ch == nil || ch["ok"] != false || !strings.Contains(ch["detail"].(string), "ontbreken") {
+		t.Errorf("status zonder plaatsnamen: %v", ch)
 	}
 }
 

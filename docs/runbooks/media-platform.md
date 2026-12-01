@@ -98,3 +98,17 @@ Zo hoort het te lopen (sinds de test van 30-11):
 
 Komt hij ook dan niet op, kijk dan naar `docker logs cf-platform-platform-1`
 op de VIP-node: daar staat waarom de app stopt of blijft hangen.
+
+## Het platform start niet: `platform-ctl.sh up` hangt op de mount
+
+- Zit een volume van SeaweedFS vast (een volumeserver op een andere node
+  antwoordt niet), dan blijft lezen van bestanden op `/srv/platform-data`
+  hangen. Up leest daarom bij het starten niets meer van de plaatsnamen
+  (`geo/`): het kijkt alleen de grootte na, hoogstens 20 s, en doet de
+  sha256 op de achtergrond, hoogstens 15 minuten.
+- De uitkomst staat in `/var/lib/cf-platform/geo-stand` (`klaar`, `vast` of
+  `fout`) en wat die run zei in `/var/lib/cf-platform/geo-controle.log`;
+  `platform-ctl.sh status` toont het bij "Plaatsnamen".
+- `vast`: kijk welk volume niet antwoordt (`weed shell`, `volume.list`, of
+  `systemctl status cf-seaweedfs` op elke node). Is het volume terug:
+  `platform-ctl.sh geo` (of `systemctl restart cf-platform`).
