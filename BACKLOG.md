@@ -87,7 +87,6 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 185 | Test: elke metriek uit /metrics staat in de API-gids | test | H | De gids loopt elke ronde achter; een test houdt hem bij. |
 | 186 | Dagoverzicht: nieuwe Zabbix-problemen van ernst hoog en ramp | rapport | M | De ochtendmail zegt niets over Zabbix. |
 | 187 | Weekrapport: Zabbix-problemen van de week per ernst | rapport | M | Hoeveel en hoe lang, naast de eigen cijfers. |
 | 188 | Weekrapport: laatste failovertest per cluster | rapport | M | Zelfde als de back-upcontrole (#449). |
@@ -288,3 +287,4 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 | 182 | Prometheus drift | #451 |
 | 183 | Prometheus failovertest | #452 |
 | 184 | API-gids ronde 15 | #453 |
+| 185 | Test metrieken in API-gids | PR_NR |
