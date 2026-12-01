@@ -1206,6 +1206,111 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
+  /truenas:
+    get:
+      operationId: listTrueNAS
+      summary: TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, protocol]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/TrueNASServer" }
+                  protocol: { type: integer, description: Het agentprotocol dat TrueNAS-beheer nodig heeft }
+        "401": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/overview:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTrueNASOverview
+      summary: Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [server, parts, warnings, errors]
+                properties:
+                  server: { $ref: "#/components/schemas/TrueNASServer" }
+                  parts:
+                    type: object
+                    additionalProperties: true
+                    description: Per onderdeel het ruwe antwoord van de middleware
+                  warnings:
+                    type: array
+                    items:
+                      type: object
+                      required: [level, text]
+                      properties:
+                        level: { type: string, enum: [critical, warning] }
+                        text: { type: string }
+                  errors:
+                    type: object
+                    additionalProperties: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/api:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getTrueNASApi
+      summary: Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+      parameters:
+        - { name: method, in: query, required: true, schema: { type: string } }
+        - { name: args, in: query, required: false, schema: { type: string }, description: JSON-lijst met de argumenten }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { description: Het antwoord van de middleware }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /truenas/{node}/call:
+    parameters:
+      - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: callTrueNAS
+      summary: Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method]
+              properties:
+                method: { type: string }
+                args: { type: array, items: {}, description: Elk element wordt één argument }
+                confirm: { type: string, description: Wat overgetikt werd bij een gevaarlijke aanroep }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /update-snapshots:
     get:
       operationId: listUpdateSnapshots
@@ -19793,6 +19898,28 @@ components:
           items: { type: string }
         base_path: { type: string }
         generated_at: { type: string, format: date-time }
+    TrueNASServer:
+      type: object
+      required: [node_id, hostname, pools, persistent, protocol, online]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        version: { type: string }
+        pools:
+          type: array
+          items:
+            type: object
+            required: [name, health]
+            properties:
+              name: { type: string }
+              health: { type: string }
+        persistent: { type: boolean }
+        protocol: { type: integer }
+        agent_version: { type: string }
+        online: { type: boolean }
+        heartbeat_at: { type: string, format: date-time }
+        why: { type: string, description: Waarom ClusterForge de TrueNAS niet kan beheren; leeg als het kan }
     UpdateSnapshot:
       type: object
       required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]

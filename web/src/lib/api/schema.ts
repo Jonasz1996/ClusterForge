@@ -1065,6 +1065,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/truenas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren */
+        get: operations["listTrueNAS"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/truenas/{node}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        /** Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen */
+        get: operations["getTrueNASOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/truenas/{node}/api": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        /** Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder) */
+        get: operations["getTrueNASApi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/truenas/{node}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging */
+        post: operations["callTrueNAS"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/update-snapshots": {
         parameters: {
             query?: never;
@@ -18868,6 +18942,25 @@ export interface components {
             /** Format: date-time */
             generated_at: string;
         };
+        TrueNASServer: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            address?: string;
+            version?: string;
+            pools: {
+                name: string;
+                health: string;
+            }[];
+            persistent: boolean;
+            protocol: number;
+            agent_version?: string;
+            online: boolean;
+            /** Format: date-time */
+            heartbeat_at?: string;
+            /** @description Waarom ClusterForge de TrueNAS niet kan beheren; leeg als het kan */
+            why?: string;
+        };
         UpdateSnapshot: {
             /** Format: uuid */
             id: string;
@@ -21068,6 +21161,142 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listTrueNAS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["TrueNASServer"][];
+                        /** @description Het agentprotocol dat TrueNAS-beheer nodig heeft */
+                        protocol: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getTrueNASOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        server: components["schemas"]["TrueNASServer"];
+                        /** @description Per onderdeel het ruwe antwoord van de middleware */
+                        parts: {
+                            [key: string]: unknown;
+                        };
+                        warnings: {
+                            /** @enum {string} */
+                            level: "critical" | "warning";
+                            text: string;
+                        }[];
+                        errors: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    getTrueNASApi: {
+        parameters: {
+            query: {
+                method: string;
+                /** @description JSON-lijst met de argumenten */
+                args?: string;
+            };
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Het antwoord van de middleware */
+                        data: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    callTrueNAS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                node: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    method: string;
+                    /** @description Elk element wordt één argument */
+                    args?: unknown[];
+                    /** @description Wat overgetikt werd bij een gevaarlijke aanroep */
+                    confirm?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
         };
     };
     listUpdateSnapshots: {

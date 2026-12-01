@@ -455,10 +455,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
 		// TrueNAS (fase 37), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/truenas", s.listTrueNAS)
-		api.With(s.requireSession).Get("/truenas/{node}/overview", s.trueNASOverview)
-		api.With(s.requireSession).Get("/truenas/{node}/api", s.trueNASGet)
-		api.With(s.requireSession).Post("/truenas/{node}/call", s.trueNASCall)
 		// AI-verslag (fase 38), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/aiverslag", s.listAIV)
 		api.With(s.requireSession).Get("/aiverslag/summary", s.aivSummary)

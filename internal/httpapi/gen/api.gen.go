@@ -5205,6 +5205,24 @@ func (e GetSocParamsWindow) Valid() bool {
 	}
 }
 
+// Defines values for GetTrueNASOverview200JSONResponseBodyWarningsLevel.
+const (
+	GetTrueNASOverview200JSONResponseBodyWarningsLevelCritical GetTrueNASOverview200JSONResponseBodyWarningsLevel = "critical"
+	GetTrueNASOverview200JSONResponseBodyWarningsLevelWarning  GetTrueNASOverview200JSONResponseBodyWarningsLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the GetTrueNASOverview200JSONResponseBodyWarningsLevel enum.
+func (e GetTrueNASOverview200JSONResponseBodyWarningsLevel) Valid() bool {
+	switch e {
+	case GetTrueNASOverview200JSONResponseBodyWarningsLevelCritical:
+		return true
+	case GetTrueNASOverview200JSONResponseBodyWarningsLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetUpkeepPolicyJSONBodyMode.
 const (
 	SetUpkeepPolicyJSONBodyModeInherit SetUpkeepPolicyJSONBodyMode = "inherit"
@@ -16010,6 +16028,26 @@ type TotpSetup struct {
 	Secret     string `json:"secret"`
 }
 
+// TrueNASServer defines model for TrueNASServer.
+type TrueNASServer struct {
+	Address      *string            `json:"address,omitempty"`
+	AgentVersion *string            `json:"agent_version,omitempty"`
+	HeartbeatAt  *time.Time         `json:"heartbeat_at,omitempty"`
+	Hostname     string             `json:"hostname"`
+	NodeId       openapi_types.UUID `json:"node_id"`
+	Online       bool               `json:"online"`
+	Persistent   bool               `json:"persistent"`
+	Pools        []struct {
+		Health string `json:"health"`
+		Name   string `json:"name"`
+	} `json:"pools"`
+	Protocol int     `json:"protocol"`
+	Version  *string `json:"version,omitempty"`
+
+	// Why Waarom ClusterForge de TrueNAS niet kan beheren; leeg als het kan
+	Why *string `json:"why,omitempty"`
+}
+
 // UpdateAllInput defines model for UpdateAllInput.
 type UpdateAllInput struct {
 	Apt *struct {
@@ -18062,6 +18100,27 @@ type ListTestRunsParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetTrueNASApiParams defines parameters for GetTrueNASApi.
+type GetTrueNASApiParams struct {
+	Method string `form:"method" json:"method"`
+
+	// Args JSON-lijst met de argumenten
+	Args *string `form:"args,omitempty" json:"args,omitempty"`
+}
+
+// CallTrueNASJSONBody defines parameters for CallTrueNAS.
+type CallTrueNASJSONBody struct {
+	// Args Elk element wordt één argument
+	Args *[]interface{} `json:"args,omitempty"`
+
+	// Confirm Wat overgetikt werd bij een gevaarlijke aanroep
+	Confirm *string `json:"confirm,omitempty"`
+	Method  string  `json:"method"`
+}
+
+// GetTrueNASOverview200JSONResponseBodyWarningsLevel defines parameters for GetTrueNASOverview.
+type GetTrueNASOverview200JSONResponseBodyWarningsLevel string
+
 // DeleteUpdateSnapshotsJSONBody defines parameters for DeleteUpdateSnapshots.
 type DeleteUpdateSnapshotsJSONBody struct {
 	Ids []openapi_types.UUID `json:"ids"`
@@ -18740,6 +18799,9 @@ type TestSyslogJSONRequestBody = SyslogSettings
 
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
+
+// CallTrueNASJSONRequestBody defines body for CallTrueNAS for application/json ContentType.
+type CallTrueNASJSONRequestBody CallTrueNASJSONBody
 
 // DeleteUpdateSnapshotsJSONRequestBody defines body for DeleteUpdateSnapshots for application/json ContentType.
 type DeleteUpdateSnapshotsJSONRequestBody DeleteUpdateSnapshotsJSONBody
@@ -20330,6 +20392,18 @@ type ServerInterface interface {
 	// RestoreTestRun Opnieuw herstellen (admin)
 	// (POST /test-runs/{runId}/restore)
 	RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ListTrueNAS TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+	// (GET /truenas)
+	ListTrueNAS(w http.ResponseWriter, r *http.Request)
+	// GetTrueNASApi Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+	// (GET /truenas/{node}/api)
+	GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams)
+	// CallTrueNAS Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+	// (POST /truenas/{node}/call)
+	CallTrueNAS(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// GetTrueNASOverview Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+	// (GET /truenas/{node}/overview)
+	GetTrueNASOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
 	// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
 	// (GET /update-snapshots)
 	ListUpdateSnapshots(w http.ResponseWriter, r *http.Request)
@@ -23516,6 +23590,30 @@ func (_ Unimplemented) GetTestRun(w http.ResponseWriter, r *http.Request, runId 
 // RestoreTestRun Opnieuw herstellen (admin)
 // (POST /test-runs/{runId}/restore)
 func (_ Unimplemented) RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTrueNAS TrueNAS-servers met een agent (fase 37), met de pools en of ClusterForge ze kan beheren
+// (GET /truenas)
+func (_ Unimplemented) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrueNASApi Eén lezende aanroep van de TrueNAS-middleware (alleen methodes die niets wijzigen; een kijker krijgt minder)
+// (GET /truenas/{node}/api)
+func (_ Unimplemented) GetTrueNASApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetTrueNASApiParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CallTrueNAS Een wijzigende aanroep als taak met log (admin); een gevaarlijke vraagt een bevestiging
+// (POST /truenas/{node}/call)
+func (_ Unimplemented) CallTrueNAS(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrueNASOverview Overzicht van één TrueNAS (pools, datasets, shares, ...), rechtstreeks uit de middleware, met waarschuwingen
+// (GET /truenas/{node}/overview)
+func (_ Unimplemented) GetTrueNASOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37334,6 +37432,127 @@ func (siw *ServerInterfaceWrapper) RestoreTestRun(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListTrueNAS operation middleware
+func (siw *ServerInterfaceWrapper) ListTrueNAS(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrueNAS(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrueNASApi operation middleware
+func (siw *ServerInterfaceWrapper) GetTrueNASApi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTrueNASApiParams
+
+	// ------------- Required query parameter "method" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "method", r.URL.Query(), &params.Method, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "method"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "method", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "args" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "args", r.URL.Query(), &params.Args, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "args"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "args", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrueNASApi(w, r, node, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CallTrueNAS operation middleware
+func (siw *ServerInterfaceWrapper) CallTrueNAS(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CallTrueNAS(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrueNASOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetTrueNASOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrueNASOverview(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdateSnapshots operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 
@@ -38531,6 +38750,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/home-apps/doubt", wrapper.DecideHomeAppDoubt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas", wrapper.ListTrueNAS)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas/{node}/overview", wrapper.GetTrueNASOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/truenas/{node}/api", wrapper.GetTrueNASApi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/truenas/{node}/call", wrapper.CallTrueNAS)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)

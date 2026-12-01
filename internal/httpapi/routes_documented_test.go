@@ -94,9 +94,6 @@ var undocumentedRoutes = []string{
 	"GET /runbook-steps",
 	"GET /self",
 	"GET /self/metrics-import",
-	"GET /truenas",
-	"GET /truenas/{}/api",
-	"GET /truenas/{}/overview",
 	"GET /vip-advice",
 	"GET /week",
 	"GET /week-report",
@@ -109,7 +106,6 @@ var undocumentedRoutes = []string{
 	"POST /self/check-image",
 	"POST /self/move",
 	"POST /self/update",
-	"POST /truenas/{}/call",
 	"POST /zabbix-problem/escalate",
 	"PUT /nodes/{}/pentest",
 }
