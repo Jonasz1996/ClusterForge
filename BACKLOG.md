@@ -377,4 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 246 | Overzichten noemen wat gedempt is | #520 |
 | 247 | Data: tabel muted | #521 |
 | 248 | Data: tabel agents | #522 |
-| 249 | Data: tabel certificates | PR_NR |
+| 249 | Data: tabel certificates | #523 |
