@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -435,4 +436,81 @@ func (b *buckets) result() ([]int64, []*float64, []*float64, []*float64) {
 		avg[i], lo[i], hi[i] = &a, &l, &h
 	}
 	return ts, lo, avg, hi
+}
+
+// ByKey (Jonas 1/12, punt 2) geeft voor één item-key de laatste waarde op
+// elke host die ClusterForge kent, gesorteerd op waarde (desc: de hoogste
+// eerst), hoogstens limit. Alleen getallen; een host waar het item niet
+// werkt, valt weg. 30 s gecachet.
+func (s *Service) ByKey(ctx context.Context, key string, limit int, asc bool) ([]LatestItem, error) {
+	key = strings.TrimSpace(key)
+	if key == "" || len(key) > 255 {
+		return nil, &FieldError{"geef een item-key, zoals system.cpu.util"}
+	}
+	limit = min(max(limit, 1), MaxTableRows)
+	now := s.Now()
+	ck := fmt.Sprintf("key|%s|%d|%t", key, limit, asc)
+	if v, ok := s.cache.getLatest(ck, now); ok {
+		return v, nil
+	}
+	api, _, err := s.Client(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var raw []struct {
+		rawHostItem
+		Hosts []struct {
+			HostID string `json:"hostid"`
+			Name   string `json:"name"`
+		} `json:"hosts"`
+	}
+	if err := api.Call(ctx, "item.get", map[string]any{
+		"filter":      map[string]any{"key_": key},
+		"monitored":   true,
+		"output":      []string{"itemid", "hostid", "name", "key_", "value_type", "units", "lastvalue", "lastclock", "state"},
+		"selectHosts": []string{"hostid", "name"},
+		"limit":       2000,
+	}, &raw); err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	known := map[string]bool{}
+	if s.snap != nil {
+		for _, h := range s.snap.Hosts {
+			known[h.HostID] = true
+		}
+	}
+	s.mu.RUnlock()
+	type row struct {
+		it LatestItem
+		v  float64
+	}
+	var rows []row
+	for _, r := range raw {
+		if !known[r.HostID] || !numeric(r.ValueType) || r.State == 1 || r.LastClock == 0 {
+			continue
+		}
+		v, err := strconv.ParseFloat(r.LastValue, 64)
+		if err != nil {
+			continue
+		}
+		it := LatestItem{Item: Item{ItemID: r.ItemID, Name: r.Name, Key: r.Key, Numeric: true, Units: r.Units,
+			LastValue: r.LastValue, LastClock: r.LastClock.time()}, HostID: r.HostID}
+		if len(r.Hosts) > 0 {
+			it.HostName = r.Hosts[0].Name
+		}
+		rows = append(rows, row{it, v})
+	}
+	slices.SortStableFunc(rows, func(a, b row) int {
+		if asc {
+			return cmp.Compare(a.v, b.v)
+		}
+		return cmp.Compare(b.v, a.v)
+	})
+	out := []LatestItem{}
+	for i := 0; i < len(rows) && i < limit; i++ {
+		out = append(out, rows[i].it)
+	}
+	s.cache.putLatest(ck, out, now)
+	return out, nil
 }

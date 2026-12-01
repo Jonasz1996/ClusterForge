@@ -1,0 +1,382 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// Jonas 1/12, punt 1: dieper inzicht in data en flows. Naast /metrics (de
+// stand nu, voor Prometheus) geeft /data de geschiedenis als tabellen, voor
+// Power BI, Excel of een eigen script: één rij per cluster, incident, dag,
+// taak of stroom door de firewall. Alleen lezen, met een API-token met
+// scope metrics voor alle clusters, net als /metrics.
+
+// dataMaxDays is hoe ver een aanvraag terug mag gaan.
+const dataMaxDays = 400
+
+// dataMaxRows begrenst één antwoord; staat er meer, dan zegt de kop
+// X-ClusterForge-Truncated het.
+const dataMaxRows = 50000
+
+// dataSet is één tabel. SQL krijgt $1 = van en $2 = tot (tot niet
+// inbegrepen); een set zonder tijd negeert ze.
+type dataSet struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Timed       bool     `json:"timed"`
+	Columns     []string `json:"columns"`
+	sql         string
+	// rows maakt de rijen zelf in plaats van met sql.
+	rows func(s *Server, ctx context.Context, from, to time.Time) ([][]any, error)
+}
+
+var dataSets = []dataSet{
+	{
+		Name: "clusters", Description: "Elk cluster met zijn toestand nu.",
+		Columns: []string{"cluster_id", "name", "slug", "type", "environment", "status", "status_reason", "status_since", "nodes", "created_at"},
+		sql: `SELECT c.id::text, c.name, c.slug, c.type, c.environment::text, c.status, c.status_reason, c.status_since,
+			(SELECT count(*) FROM nodes n WHERE n.cluster_id = c.id)::int, c.created_at
+			FROM clusters c ORDER BY lower(c.name)`,
+	},
+	{
+		Name: "nodes", Description: "Elke node met cluster, adres, agent en toestand nu.",
+		Columns: []string{"node_id", "hostname", "cluster", "environment", "role", "primary_ip", "status", "status_reason", "agent_version", "agent_last_seen", "proxmox_vmid", "created_at"},
+		sql: `SELECT n.id::text, n.hostname, coalesce(c.name, ''), coalesce(c.environment::text, ''), n.role, coalesce(host(n.primary_ip), ''),
+			n.status, n.status_reason, coalesce(a.version, ''), a.last_seen_at, n.pve_vmid, n.created_at
+			FROM nodes n LEFT JOIN clusters c ON c.id = n.cluster_id LEFT JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
+			ORDER BY lower(n.hostname)`,
+	},
+	{
+		Name: "uptime_daily", Description: "Per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.", Timed: true,
+		Columns: []string{"day", "cluster_id", "cluster", "environment", "uptime_percent", "down_seconds", "degraded_seconds", "outages"},
+		rows:    dataUptimeDaily,
+	},
+	{
+		Name: "incidents", Description: "Elk incident dat in de periode begon, met duur en wat geraakt was.", Timed: true,
+		Columns: []string{"number", "title", "severity", "status", "started_at", "resolved_at", "duration_minutes", "clusters", "subjects", "caused_by_test"},
+		sql: `SELECT i.number, i.title, i.severity, i.status, i.started_at, i.resolved_at,
+			CASE WHEN i.resolved_at IS NULL THEN NULL ELSE round(extract(epoch FROM i.resolved_at - i.started_at) / 60)::bigint END,
+			coalesce((SELECT string_agg(DISTINCT c.name, ', ') FROM incident_subjects s JOIN clusters c ON c.id = s.cluster_id WHERE s.incident_id = i.id), ''),
+			coalesce((SELECT string_agg(s.name, ', ' ORDER BY s.name) FROM incident_subjects s WHERE s.incident_id = i.id), ''),
+			i.caused_by_test
+			FROM incidents i WHERE i.started_at >= $1 AND i.started_at < $2 ORDER BY i.started_at`,
+	},
+	{
+		Name: "jobs_daily", Description: "Taken per dag, soort en uitkomst, met de gemiddelde duur.", Timed: true,
+		Columns: []string{"day", "kind", "status", "count", "avg_seconds"},
+		sql: `SELECT (date_trunc('day', created_at AT TIME ZONE $3))::date::text, kind, status::text, count(*)::bigint,
+			round(avg(extract(epoch FROM finished_at - started_at)))::bigint
+			FROM jobs WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
+	},
+	{
+		Name: "events_daily", Description: "Regels in het logboek per dag en soort: wat er gebeurde, hoe vaak.", Timed: true,
+		Columns: []string{"day", "action", "count"},
+		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, action, count(*)::bigint
+			FROM events WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2 ORDER BY 1, 2`,
+	},
+	{
+		Name: "backups", Description: "Per bewaakte VM de nieuwste back-up en of die vers is.",
+		Columns: []string{"cluster", "node", "proxmox", "vmid", "freshness", "latest_backup_at", "changed_at"},
+		sql: `SELECT coalesce(c.name, ''), coalesce(n.hostname, w.label, ''), pc.name, b.vmid, b.freshness, b.latest_backup_at, b.changed_at
+			FROM backup_status b JOIN proxmox_connections pc ON pc.id = b.connection_id
+			LEFT JOIN nodes n ON n.proxmox_id = b.connection_id AND n.pve_vmid = b.vmid
+			LEFT JOIN clusters c ON c.id = n.cluster_id
+			LEFT JOIN backup_watch w ON w.connection_id = b.connection_id AND w.vmid = b.vmid
+			ORDER BY 1, 2`,
+	},
+	{
+		Name: "tests", Description: "Back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.", Timed: true,
+		Columns: []string{"kind", "cluster", "node", "result", "trigger", "started_at", "finished_at", "duration_seconds", "summary"},
+		sql: `SELECT r.kind, coalesce(c.name, ''), r.hostname, coalesce(r.result, ''), r.trigger, r.created_at, r.finished_at,
+			round(extract(epoch FROM r.finished_at - r.created_at))::bigint, r.summary
+			FROM test_runs r LEFT JOIN clusters c ON c.id = r.cluster_id
+			WHERE r.created_at >= $1 AND r.created_at < $2 ORDER BY r.created_at`,
+	},
+	{
+		Name: "zabbix_problems", Description: "Zabbix-problemen op ClusterForge-nodes die in de periode begonnen, met duur.", Timed: true,
+		Columns: []string{"eventid", "name", "host", "severity", "severity_label", "started_at", "resolved_at", "duration_seconds"},
+		sql: `SELECT DISTINCT ON (s.payload->>'eventid', s.payload->>'host') s.payload->>'eventid', coalesce(s.payload->>'name', ''), coalesce(s.payload->>'host', ''),
+			coalesce((s.payload->>'severity')::int, 0), coalesce(s.payload->>'severity_label', ''), s.ts, r.ts, (r.payload->>'duration_s')::bigint
+			FROM events s
+			LEFT JOIN events r ON r.action = 'zabbix.problem_resolved' AND r.payload->>'eventid' = s.payload->>'eventid' AND r.payload->>'host' = s.payload->>'host'
+			WHERE s.action = 'zabbix.problem_started' AND s.ts >= $1 AND s.ts < $2
+			ORDER BY s.payload->>'eventid', s.payload->>'host', s.ts`,
+	},
+	{
+		Name: "flows_hourly", Description: "Verkeer door de OPNsense-firewalls per uur: van, naar, poort, doorgelaten of geblokkeerd, met de namen van nodes, VIP's en netten.", Timed: true,
+		Columns: []string{"hour", "firewall", "action", "interface", "dir", "proto", "src", "src_name", "dst", "dst_name", "port", "rule", "count"},
+		rows:    dataFlowsHourly,
+	},
+}
+
+func dataSetByName(name string) (dataSet, bool) {
+	for _, d := range dataSets {
+		if d.Name == name {
+			return d, true
+		}
+	}
+	return dataSet{}, false
+}
+
+// dataToken laat alleen een token voor alle clusters door.
+func dataToken(w http.ResponseWriter, r *http.Request) bool {
+	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
+	if len(t.ClusterIds) > 0 {
+		writeError(w, http.StatusForbidden, "forbidden", "data vraagt een token voor alle clusters")
+		return false
+	}
+	return true
+}
+
+// dataIndex geeft de tabellen met hun kolommen.
+func (s *Server) dataIndex(w http.ResponseWriter, r *http.Request) {
+	if !dataToken(w, r) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"sets": dataSets, "max_days": dataMaxDays, "max_rows": dataMaxRows})
+}
+
+// dataPeriod leest from en to: een datum (2026-11-01, lokale middernacht)
+// of een RFC 3339-tijd. Standaard de laatste 30 dagen tot nu.
+func dataPeriod(q map[string][]string, loc *time.Location, now time.Time) (time.Time, time.Time, error) {
+	parse := func(v string) (time.Time, error) {
+		if t, err := time.ParseInLocation("2006-01-02", v, loc); err == nil {
+			return t, nil
+		}
+		return time.Parse(time.RFC3339, v)
+	}
+	to, from := now, now.AddDate(0, 0, -30)
+	if v := strings.TrimSpace(first(q["to"])); v != "" {
+		t, err := parse(v)
+		if err != nil {
+			return from, to, fmt.Errorf("to is geen datum (2026-11-30) of tijd (RFC 3339)")
+		}
+		to = t
+	}
+	if v := strings.TrimSpace(first(q["from"])); v != "" {
+		t, err := parse(v)
+		if err != nil {
+			return from, to, fmt.Errorf("from is geen datum (2026-11-01) of tijd (RFC 3339)")
+		}
+		from = t
+	} else {
+		from = to.AddDate(0, 0, -30)
+	}
+	switch {
+	case !from.Before(to):
+		return from, to, fmt.Errorf("from moet voor to liggen")
+	case to.Sub(from) > dataMaxDays*24*time.Hour:
+		return from, to, fmt.Errorf("hoogstens %d dagen per aanvraag", dataMaxDays)
+	}
+	return from, to, nil
+}
+
+func first(v []string) string {
+	if len(v) == 0 {
+		return ""
+	}
+	return v[0]
+}
+
+// dataSetHandler geeft één tabel als JSON (een lijst objecten, wat Power BI
+// meteen als tabel leest) of als CSV.
+func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
+	if !dataToken(w, r) {
+		return
+	}
+	d, ok := dataSetByName(chi.URLParam(r, "set"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "deze tabel bestaat niet; GET /api/v1/data geeft de lijst")
+		return
+	}
+	format := r.URL.Query().Get("format")
+	if format != "" && format != "json" && format != "csv" {
+		writeError(w, http.StatusBadRequest, "bad_request", "format is json of csv")
+		return
+	}
+	loc := time.Local
+	from, to, err := dataPeriod(r.URL.Query(), loc, time.Now())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
+	s.metricsRead.note(tokenName(r), time.Now())
+	rows, err := s.dataRows(r.Context(), d, from, to, loc)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if len(rows) > dataMaxRows {
+		rows = rows[:dataMaxRows]
+		w.Header().Set("X-ClusterForge-Truncated", strconv.Itoa(dataMaxRows))
+	}
+	if d.Timed {
+		w.Header().Set("X-ClusterForge-From", from.Format(time.RFC3339))
+		w.Header().Set("X-ClusterForge-To", to.Format(time.RFC3339))
+	}
+	if format == "csv" {
+		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+		w.Header().Set("Content-Disposition", `attachment; filename="clusterforge-`+d.Name+`.csv"`)
+		_, _ = w.Write(dataCSV(d.Columns, rows))
+		return
+	}
+	out := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		m := make(map[string]any, len(d.Columns))
+		for i, c := range d.Columns {
+			m[c] = dataValue(row[i])
+		}
+		out = append(out, m)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func tokenName(r *http.Request) string {
+	t, _ := r.Context().Value(dashboardTokenKey{}).(store.ApiToken)
+	return t.Name
+}
+
+func (s *Server) dataRows(ctx context.Context, d dataSet, from, to time.Time, loc *time.Location) ([][]any, error) {
+	if d.rows != nil {
+		return d.rows(s, ctx, from, to)
+	}
+	sql := d.sql
+	var args []any
+	switch {
+	case strings.Contains(sql, "$3"):
+		args = []any{from, to, pgZone(loc)}
+	case strings.Contains(sql, "$1"):
+		args = []any{from, to}
+	}
+	rows, err := s.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out [][]any
+	for rows.Next() {
+		v, err := rows.Values()
+		if err != nil {
+			return nil, err
+		}
+		if len(v) != len(d.Columns) {
+			return nil, fmt.Errorf("data %s: %d kolommen, %d verwacht", d.Name, len(v), len(d.Columns))
+		}
+		out = append(out, v)
+		if len(out) > dataMaxRows {
+			break
+		}
+	}
+	return out, rows.Err()
+}
+
+// pgZone geeft de naam van de tijdzone voor PostgreSQL. time.Local heet
+// "Local"; dan telt TZ, en anders UTC.
+func pgZone(loc *time.Location) string {
+	if n := loc.String(); n != "Local" && n != "" {
+		return n
+	}
+	if tz := os.Getenv("TZ"); tz != "" && !strings.HasPrefix(tz, ":") {
+		return tz
+	}
+	return "UTC"
+}
+
+// dataValue maakt een waarde klaar voor JSON en CSV: tijden in UTC
+// (RFC 3339), de rest zoals hij is.
+func dataValue(v any) any {
+	switch x := v.(type) {
+	case time.Time:
+		return x.UTC().Format(time.RFC3339)
+	case *time.Time:
+		if x == nil {
+			return nil
+		}
+		return x.UTC().Format(time.RFC3339)
+	}
+	return v
+}
+
+// dataCSV schrijft komma's en punten als decimaalteken: Power BI en een
+// script lezen dat zonder instellingen. Tekst die een spreadsheet als
+// formule zou lezen, krijgt een apostrof (csvCell).
+func dataCSV(cols []string, rows [][]any) []byte {
+	var b bytes.Buffer
+	w := csv.NewWriter(&b)
+	_ = w.Write(cols)
+	rec := make([]string, len(cols))
+	for _, row := range rows {
+		for i, v := range row {
+			switch x := dataValue(v).(type) {
+			case nil:
+				rec[i] = ""
+			case string:
+				rec[i] = csvCell(x)
+			case float64:
+				rec[i] = strconv.FormatFloat(x, 'f', -1, 64)
+			case float32:
+				rec[i] = strconv.FormatFloat(float64(x), 'f', -1, 32)
+			case bool:
+				rec[i] = strconv.FormatBool(x)
+			default:
+				rec[i] = fmt.Sprint(x)
+			}
+		}
+		_ = w.Write(rec)
+	}
+	w.Flush()
+	return b.Bytes()
+}
+
+// dataUptimeDaily rekent de uptime per dag zoals het weekrapport dat per
+// week doet.
+func dataUptimeDaily(s *Server, ctx context.Context, from, to time.Time) ([][]any, error) {
+	loc := time.Local
+	var out [][]any
+	day := time.Date(from.In(loc).Year(), from.In(loc).Month(), from.In(loc).Day(), 0, 0, 0, 0, loc)
+	now := time.Now()
+	for ; day.Before(to) && day.Before(now); day = day.AddDate(0, 0, 1) {
+		end := day.AddDate(0, 0, 1)
+		if end.After(now) {
+			end = now
+		}
+		var wr weekReportOut
+		if err := s.weekReportUptime(ctx, day, end, &wr); err != nil {
+			return nil, err
+		}
+		for _, u := range wr.Uptime {
+			out = append(out, []any{day.Format("2006-01-02"), u.ClusterID.String(), u.Name, u.Env, u.Percent, u.DownSeconds, u.DegradedSeconds, u.Outages})
+		}
+		if len(out) > dataMaxRows {
+			break
+		}
+	}
+	return out, nil
+}
+
+// dataFlowsHourly geeft de stromen per uur met namen.
+func dataFlowsHourly(s *Server, ctx context.Context, from, to time.Time) ([][]any, error) {
+	if s.opnsense == nil {
+		return nil, nil
+	}
+	flows, err := s.opnsense.FlowsExport(ctx, from, to, dataMaxRows+1)
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]any, 0, len(flows))
+	for _, f := range flows {
+		out = append(out, []any{f.Hour, f.Firewall, f.Action, f.Interface, f.Dir, f.Proto, f.Src, f.SrcName, f.Dst, f.DstName, f.Port, f.Rule, f.Count})
+	}
+	return out, nil
+}

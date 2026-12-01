@@ -280,7 +280,7 @@ export type ZabbixDashboard = components["schemas"]["ZabbixDashboard"];
 export type ZabbixDashboardInput = components["schemas"]["ZabbixDashboardInput"];
 export type ZabbixPanel = components["schemas"]["ZabbixPanel"];
 export type ZabbixLatestItem = components["schemas"]["ZabbixLatestItem"];
-export type PanelType = "graph" | "stat" | "gauge" | "problems" | "text";
+export type PanelType = "graph" | "stat" | "gauge" | "problems" | "text" | "table";
 
 export const panelTypeLabel: Record<PanelType, string> = {
   graph: "Grafiek",
@@ -288,7 +288,19 @@ export const panelTypeLabel: Record<PanelType, string> = {
   gauge: "Meter",
   problems: "Problemen",
   text: "Tekst",
+  table: "Tabel over alle hosts",
 };
+
+// useZabbixByKey (Jonas 1/12, punt 2) geeft één item-key over alle hosts,
+// voor het tabelpaneel.
+export function useZabbixByKey(key: string, limit: number, order: "asc" | "desc") {
+  return useQuery({
+    queryKey: ["zabbix-by-key", key, limit, order],
+    queryFn: async () => unwrap(await api.GET("/zabbix/items/by-key", { params: { query: { key, limit, order } } })),
+    enabled: key.trim() !== "",
+    refetchInterval: 60_000,
+  });
+}
 
 const boardsKey = ["zabbix-dashboards"] as const;
 
@@ -351,7 +363,8 @@ export function boardInput(v: unknown): ZabbixDashboardInput {
         h: num(p.h, 2),
         items: items.map((iv) => {
           const i = (iv && typeof iv === "object" ? iv : {}) as Record<string, unknown>;
-          return { itemid: typeof i.itemid === "number" ? String(i.itemid) : str(i.itemid), label: str(i.label) };
+          const key = str(i.key);
+          return { itemid: key ? "" : typeof i.itemid === "number" ? String(i.itemid) : str(i.itemid), ...(key ? { key } : {}), label: str(i.label) };
         }),
         range: str(p.range),
         warn: optNum(p.warn),
@@ -360,6 +373,7 @@ export function boardInput(v: unknown): ZabbixDashboardInput {
         min_severity: num(p.min_severity, 0),
         hostid: str(p.hostid),
         text: str(p.text),
+        ...(str(p.type) === "table" ? { limit: num(p.limit, 10), order: str(p.order) === "asc" ? "asc" : "desc" } : {}),
       };
     }),
   };

@@ -5544,6 +5544,24 @@ func (e GetZabbixEventsParamsWindow) Valid() bool {
 	}
 }
 
+// Defines values for GetZabbixByKeyParamsOrder.
+const (
+	Asc  GetZabbixByKeyParamsOrder = "asc"
+	Desc GetZabbixByKeyParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the GetZabbixByKeyParamsOrder enum.
+func (e GetZabbixByKeyParamsOrder) Valid() bool {
+	switch e {
+	case Asc:
+		return true
+	case Desc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetZabbixItemSeriesParamsRange.
 const (
 	GetZabbixItemSeriesParamsRangeN1h  GetZabbixItemSeriesParamsRange = "1h"
@@ -5934,7 +5952,7 @@ type ApiTokenInput struct {
 	// Rate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
 	Rate *ApiTokenInputRate `json:"rate,omitempty"`
 
-	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege.
+	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit
@@ -17618,7 +17636,11 @@ type ZabbixAgentsOverview struct {
 
 // ZabbixBoardItem defines model for ZabbixBoardItem.
 type ZabbixBoardItem struct {
+	// Itemid Leeg als key gezet is
 	Itemid string `json:"itemid"`
+
+	// Key Jonas 1/12: een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host
+	Key *string `json:"key,omitempty"`
 
 	// Label Eigen naam in de legende; leeg is de naam uit Zabbix
 	Label string `json:"label"`
@@ -17943,11 +17965,17 @@ type ZabbixPanel struct {
 	// Items graph: 1-6; stat en gauge: 1
 	Items []ZabbixBoardItem `json:"items"`
 
+	// Limit table: hoeveel hosts (1-50)
+	Limit *int `json:"limit,omitempty"`
+
 	// Max gauge: de volle meter (leeg: 100)
 	Max nullable.Nullable[float32] `json:"max"`
 
 	// MinSeverity problems: vanaf deze ernst (0-5)
 	MinSeverity int `json:"min_severity"`
+
+	// Order table: desc (hoogste eerst) of asc
+	Order *string `json:"order,omitempty"`
 
 	// Range graph: 1h, 6h, 24h, 7d of 30d
 	Range string `json:"range"`
@@ -17956,7 +17984,7 @@ type ZabbixPanel struct {
 	Text  string `json:"text"`
 	Title string `json:"title"`
 
-	// Type Een van: graph, stat, gauge, problems, text
+	// Type Een van: graph, stat, gauge, problems, text, table
 	Type string `json:"type"`
 
 	// W Breedte in kolommen
@@ -19285,6 +19313,19 @@ type GetZabbixEventsParams struct {
 
 // GetZabbixEventsParamsWindow defines parameters for GetZabbixEvents.
 type GetZabbixEventsParamsWindow string
+
+// GetZabbixByKeyParams defines parameters for GetZabbixByKey.
+type GetZabbixByKeyParams struct {
+	// Key De item-key, zoals system.cpu.util of vfs.fs.size[/,pused]
+	Key string `form:"key" json:"key"`
+
+	// Limit Hoeveel hosts (1-50, standaard 10)
+	Limit *int                       `form:"limit,omitempty" json:"limit,omitempty"`
+	Order *GetZabbixByKeyParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+}
+
+// GetZabbixByKeyParamsOrder defines parameters for GetZabbixByKey.
+type GetZabbixByKeyParamsOrder string
 
 // GetZabbixLatestParams defines parameters for GetZabbixLatest.
 type GetZabbixLatestParams struct {
@@ -21773,6 +21814,9 @@ type ServerInterface interface {
 	// SetZabbixHostLink Een Zabbix-host met de hand aan een node koppelen (admin)
 	// (PUT /zabbix/hosts/{hostid}/link)
 	SetZabbixHostLink(w http.ResponseWriter, r *http.Request, hostid string)
+	// GetZabbixByKey Eén item-key over alle hosts
+	// (GET /zabbix/items/by-key)
+	GetZabbixByKey(w http.ResponseWriter, r *http.Request, params GetZabbixByKeyParams)
 	// GetZabbixLatest Laatste waarde van losse Zabbix-items
 	// (GET /zabbix/items/latest)
 	GetZabbixLatest(w http.ResponseWriter, r *http.Request, params GetZabbixLatestParams)
@@ -25286,6 +25330,12 @@ func (_ Unimplemented) DeleteZabbixHostLink(w http.ResponseWriter, r *http.Reque
 // SetZabbixHostLink Een Zabbix-host met de hand aan een node koppelen (admin)
 // (PUT /zabbix/hosts/{hostid}/link)
 func (_ Unimplemented) SetZabbixHostLink(w http.ResponseWriter, r *http.Request, hostid string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZabbixByKey Eén item-key over alle hosts
+// (GET /zabbix/items/by-key)
+func (_ Unimplemented) GetZabbixByKey(w http.ResponseWriter, r *http.Request, params GetZabbixByKeyParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40513,6 +40563,65 @@ func (siw *ServerInterfaceWrapper) SetZabbixHostLink(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetZabbixByKey operation middleware
+func (siw *ServerInterfaceWrapper) GetZabbixByKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetZabbixByKeyParams
+
+	// ------------- Required query parameter "key" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "key", r.URL.Query(), &params.Key, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "key"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZabbixByKey(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetZabbixLatest operation middleware
 func (siw *ServerInterfaceWrapper) GetZabbixLatest(w http.ResponseWriter, r *http.Request) {
 
@@ -41856,6 +41965,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zabbix/items/latest", wrapper.GetZabbixLatest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zabbix/items/by-key", wrapper.GetZabbixByKey)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zabbix/dashboards", wrapper.ListZabbixDashboards)

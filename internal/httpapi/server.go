@@ -469,6 +469,10 @@ func (s *Server) Handler() http.Handler {
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
+		// Jonas 1/12, punt 1: dezelfde scope geeft de geschiedenis als
+		// tabellen voor Power BI of Excel.
+		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data", s.dataIndex)
+		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/data/{set}", s.dataSetHandler)
 		gen.HandlerWithOptions(s, gen.ChiServerOptions{
 			BaseRouter:  api,
 			Middlewares: []gen.MiddlewareFunc{s.requireSession},

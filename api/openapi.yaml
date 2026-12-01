@@ -6460,6 +6460,35 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /zabbix/items/by-key:
+    get:
+      operationId: getZabbixByKey
+      summary: Eén item-key over alle hosts
+      description: |
+        Jonas 1/12, punt 2: voor het tabelpaneel van een eigen dashboard. Per host die ClusterForge kent de laatste
+        waarde van deze key (alleen getallen), de hoogste eerst (of met order=asc de laagste). 30 s gecachet.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: De item-key, zoals system.cpu.util of vfs.fs.size[/,pused]
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: Hoeveel hosts (1-50, standaard 10)
+          schema: { type: integer }
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc] }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ZabbixLatestItem" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /zabbix/dashboards:
     get:
       operationId: listZabbixDashboards
@@ -12038,7 +12067,7 @@ components:
             token alleen die capabilities lezen: 'pentest' = enkel de
             pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de
             dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus-
-            formaat, alleen voor een token voor alle clusters). Least-privilege.
+            formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
         ttl_days:
           type: integer
           minimum: 0
@@ -19463,14 +19492,15 @@ components:
       type: object
       required: [itemid, label]
       properties:
-        itemid: { type: string }
+        itemid: { type: string, description: Leeg als key gezet is }
+        key: { type: string, description: "Jonas 1/12: een item-key in plaats van een item; het item komt dan van de host die bovenaan het dashboard gekozen is, of bij een tabel van elke host" }
         label: { type: string, description: Eigen naam in de legende; leeg is de naam uit Zabbix }
     ZabbixPanel:
       type: object
       required: [id, type, title, w, h, items, range, warn, crit, max, min_severity, hostid, text]
       properties:
         id: { type: string, description: Leeg bij een nieuw paneel; de server geeft er een }
-        type: { type: string, description: "Een van: graph, stat, gauge, problems, text" }
+        type: { type: string, description: "Een van: graph, stat, gauge, problems, text, table" }
         title: { type: string }
         w: { type: integer, description: Breedte in kolommen, 1-4 }
         h: { type: integer, description: Hoogte, 1-3 }
@@ -19482,6 +19512,8 @@ components:
         min_severity: { type: integer, description: "problems: vanaf deze ernst (0-5)" }
         hostid: { type: string, description: "problems: alleen deze host; leeg is alle" }
         text: { type: string, description: "text: de tekst" }
+        limit: { type: integer, description: "table: hoeveel hosts (1-50)" }
+        order: { type: string, description: "table: desc (hoogste eerst) of asc" }
     ZabbixDashboardInput:
       type: object
       required: [name, description, refresh, panels]

@@ -405,7 +405,9 @@ function EditToken({
             <option value="">Dashboard-API (zoals voorheen)</option>
             <option value="dashboard">Alleen de dashboard-API</option>
             <option value="pentest">Alleen de pentest-inventaris</option>
-            <option value="metrics">Alleen metrics (Prometheus)</option>
+            <option value="metrics">
+              Metrics en data (Prometheus, Power BI)
+            </option>
           </Select>
         </Field>
         {scope !== "metrics" && (
@@ -614,7 +616,9 @@ function CreateToken({
           <option value="">Dashboard-API (zoals voorheen)</option>
           <option value="dashboard">Alleen de dashboard-API</option>
           <option value="pentest">Alleen de pentest-inventaris</option>
-          <option value="metrics">Alleen metrics (Prometheus)</option>
+          <option value="metrics">
+            Metrics en data (Prometheus, Power BI)
+          </option>
         </Select>
       </Field>
       {scope !== "metrics" && (
