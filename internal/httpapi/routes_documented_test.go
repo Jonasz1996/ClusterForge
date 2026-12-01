@@ -80,5 +80,4 @@ func TestRoutesAreDocumented(t *testing.T) {
 var undocumentedRoutes = []string{
 	"GET /metrics",
 	"GET /pentest/nodes",
-	"GET /pve/console/{}",
 }

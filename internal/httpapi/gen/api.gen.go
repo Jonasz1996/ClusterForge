@@ -21177,6 +21177,9 @@ type ServerInterface interface {
 	// GetPveHostInventory Wat de agent op de host ziet - CT's en VM's met configuratie en snapshots, storages, bridges, containertemplates
 	// (GET /pve-hosts/{nodeId}/inventory)
 	GetPveHostInventory(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// AttachPveConsole De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+	// (GET /pve/console/{session})
+	AttachPveConsole(w http.ResponseWriter, r *http.Request, session string)
 	// ListPveDatacenters De Proxmox-clusters (en losse hosts) met hun hosts met een agent (fase 26)
 	// (GET /pve/datacenters)
 	ListPveDatacenters(w http.ResponseWriter, r *http.Request)
@@ -24237,6 +24240,12 @@ func (_ Unimplemented) GetPveHostHardware(w http.ResponseWriter, r *http.Request
 // GetPveHostInventory Wat de agent op de host ziet - CT's en VM's met configuratie en snapshots, storages, bridges, containertemplates
 // (GET /pve-hosts/{nodeId}/inventory)
 func (_ Unimplemented) GetPveHostInventory(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AttachPveConsole De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+// (GET /pve/console/{session})
+func (_ Unimplemented) AttachPveConsole(w http.ResponseWriter, r *http.Request, session string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37111,6 +37120,32 @@ func (siw *ServerInterfaceWrapper) GetPveHostInventory(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// AttachPveConsole operation middleware
+func (siw *ServerInterfaceWrapper) AttachPveConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "session" -------------
+	var session string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "session", chi.URLParam(r, "session"), &session, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AttachPveConsole(w, r, session)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPveDatacenters operation middleware
 func (siw *ServerInterfaceWrapper) ListPveDatacenters(w http.ResponseWriter, r *http.Request) {
 
@@ -40739,6 +40774,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/game-mode", wrapper.GetGameModeView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pve/console/{session}", wrapper.AttachPveConsole)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

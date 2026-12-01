@@ -452,7 +452,6 @@ func (s *Server) Handler() http.Handler {
 		api.Use(middleware.NoCache)
 		api.Use(s.clearAttentionOnWrite)
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
-		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
 		// TrueNAS (fase 37), buiten de OpenAPI.
 		// AI-verslag (fase 38), buiten de OpenAPI.

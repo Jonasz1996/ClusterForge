@@ -1407,6 +1407,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/pve/console/{session}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+     * @description Subprotocol binary. De gegevens van de terminal gaan binair in beide richtingen; de browser stuurt daarnaast
+     *     tekstberichten {"type": "resize", "cols": 120, "rows": 40}. Een andere Origin dan de server wordt geweigerd.
+     */
+    get: operations["attachPveConsole"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -23028,6 +23049,29 @@ export interface operations {
         };
       };
       400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  attachPveConsole: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        session: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Websocket open */
+      101: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];

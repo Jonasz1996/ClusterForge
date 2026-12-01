@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 177 | OpenAPI: Proxmox-console | docs | L | De laatste sessieroute buiten de beschrijving. |
 | 178 | Dagoverzicht: syslog dat faalt en databases die niet in orde zijn | rapport | M | Staat in Wat moet ik doen en /metrics, niet in de ochtendmail. |
 | 179 | Weekrapport: loginblokkades van de week | rapport | M | Logins staan erin, blokkades niet. |
 | 180 | Weekrapport: laatste herstelrepetitie per cluster | rapport | M | Alleen tellingen; welk cluster al lang niet getest werd, zie je niet. |
@@ -269,4 +268,5 @@ Prometheus.
 | 173 | Test Prometheus-tekst | #442 |
 | 174 | OpenAPI /self | #443 |
 | 175 | OpenAPI aiverslag | #444 |
-| 176 | OpenAPI runbook-steps, vip-advice, game-mode | PR_NR |
+| 176 | OpenAPI runbook-steps, vip-advice, game-mode | #445 |
+| 177 | OpenAPI pve/console | PR_NR |

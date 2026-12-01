@@ -1619,6 +1619,20 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /pve/console/{session}:
+    get:
+      operationId: attachPveConsole
+      summary: De websocket van een console die met POST .../console geopend werd; alleen de beheerder die hem opende, één keer, binnen 30 seconden (admin, fase 26)
+      description: |
+        Subprotocol binary. De gegevens van de terminal gaan binair in beide richtingen; de browser stuurt daarnaast
+        tekstberichten {"type": "resize", "cols": 120, "rows": 40}. Een andere Origin dan de server wordt geweigerd.
+      parameters:
+        - { name: session, in: path, required: true, schema: { type: string } }
+      responses:
+        "101": { description: Websocket open }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
