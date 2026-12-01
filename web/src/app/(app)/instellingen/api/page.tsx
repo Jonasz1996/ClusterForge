@@ -255,9 +255,57 @@ export default function ApiGuidePage() {
             zoveel seconden). Een token met de ruime rem mag 300 meteen en 10
             per seconde. Dat geldt per token: een ander token heeft er geen last
             van. Een importsleutel (cfi_) mag 30 aanvragen meteen en daarna één
-            per seconde. Foute sleutels remmen het IP-adres, net als foute
-            logins.
+            per seconde, of met de ruime rem ook 300 en 10 per seconde. Foute
+            sleutels remmen het IP-adres, net als foute logins.
           </p>
+        </div>
+      </Card>
+
+      <Card title="Toezicht op sleutels">
+        <div className="space-y-3 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Wat ClusterForge over elke sleutel bijhoudt, en waar je het ziet.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Gebruik.</strong> Aanvragen per API-token per dag staan in
+              het weekrapport (kaart API-tokens en de CSV), en sinds de start
+              van de server in{" "}
+              <code className="font-mono text-xs">
+                clusterforge_api_token_requests_total
+              </code>
+              .
+            </li>
+            <li>
+              <strong>Nieuwe adressen.</strong> Komt een API-token van een adres
+              waarvandaan het nog niet kwam, dan staat dat in het logboek. De
+              laatste adressen staan bij het token onder API-tokens; na een
+              verhuis kun je ze daar wissen.
+            </li>
+            <li>
+              <strong>Geremd.</strong> Wordt een sleutel in 6 van de laatste 24
+              uur geremd, dan komt er een oranje regel in Wat moet ik doen. Laat
+              het minder vaak vragen of geef de ruime rem.
+            </li>
+            <li>
+              <strong>Verloopt.</strong> Wat binnen een week verloopt, staat in
+              het dagoverzicht; wat binnen twee weken verloopt of net verliep,
+              in Wat moet ik doen.
+            </li>
+            <li>
+              <strong>Wijzigen zonder nieuw geheim.</strong> Naam, clusters,
+              scope en rem van een API-token, en naam en rem van een
+              importsleutel, wijzig je zonder dat het geheim verandert:{" "}
+              <code className="font-mono text-xs">
+                PATCH /api/v1/api-tokens/&#123;id&#125;
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                PATCH /api/v1/security/import-tokens/&#123;id&#125;
+              </code>
+              .
+            </li>
+          </ul>
         </div>
       </Card>
 
