@@ -62,7 +62,6 @@ agents en back-ups naar Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 148 | API-gids: metrics van ronde 12 | docs | L | Na 138-143 |
 
 ## Klaar
 
@@ -214,4 +213,5 @@ agents en back-ups naar Prometheus.
 | 144 | Weekrapport logins nieuwe adressen | #408 |
 | 145 | Dagoverzicht mislukte logins | #409 |
 | 146 | Sessies label nieuw adres | #410 |
-| 147 | Volgende routes openapi | PR_NR |
+| 147 | Volgende routes openapi | #411 |
+| 148 | API-gids ronde 12 | PR_NR |

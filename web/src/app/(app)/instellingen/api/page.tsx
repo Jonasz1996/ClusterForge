@@ -605,6 +605,80 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_logins_24h{"{outcome}"}
+              </code>
+              : logins van de voorbije 24 uur: success, failed en new_ip (vanaf
+              een nog onbekend adres).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_capacity_used_ratio{"{kind,name,location}"}
+              </code>
+              : bezetting per schijf, datastore of host (0-1).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_capacity_days_left{"{kind,name,location}"}
+              </code>
+              : dagen tot vol volgens de trend van Onderhoud → Capaciteit;
+              ontbreekt zonder groei.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_smart_ok{"{node,device,model}"}
+              </code>
+              : 1 als SMART in orde is, 0 bij een fout.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_wear_used_ratio{"{node,device,model}"}
+              </code>
+              : verbruikte levensduur van een SSD (0-1).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_wear_days_left{"{node,device,model}"}
+              </code>
+              : dagen tot de SSD op is volgens de trend.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agents{"{state}"}
+              </code>
+              : agents per toestand (current, outdated, failed, manual, newer,
+              unknown).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agent_outdated{"{node,cluster,version,state,auto}"}
+              </code>
+              : 1 per agent die bijgewerkt moet worden.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_guests{"{freshness}"}
+              </code>
+              : bewaakte gasten per stand van hun back-up (ok, stale, missing,
+              unknown).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_last_timestamp_seconds
+                {"{connection,vmid,name,node,cluster}"}
+              </code>
+              : tijdstip van de nieuwste back-up; daarnaast
+              clusterforge_backup_max_age_seconds met de toegelaten leeftijd.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_update_snapshots{"{node,cluster,host}"}
+              </code>
+              : snapshots van vóór een update die nog bestaan;
+              clusterforge_update_snapshot_oldest_timestamp_seconds geeft de
+              oudste.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -671,6 +745,17 @@ export default function ApiGuidePage() {
   expr: clusterforge_jobs_finished_24h{status="failed"} > 0
 - alert: ClusterForgeSleutelVerloopt
   expr: clusterforge_api_token_expiry_seconds < 7 * 86400
+- alert: ClusterForgeSchijfBijnaVol
+  expr: clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14
+- alert: ClusterForgeSchijfDefect
+  expr: clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9
+- alert: ClusterForgeBackupTeOud
+  expr: clusterforge_backup_guests{freshness=~"stale|missing"} > 0
+  for: 1h
+- alert: ClusterForgeMislukteLogins
+  expr: clusterforge_logins_24h{outcome="failed"} > 20
+- alert: ClusterForgeAgentVast
+  expr: clusterforge_agents{state=~"failed|manual"} > 0
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
 - alert: ClusterForgeWeg
