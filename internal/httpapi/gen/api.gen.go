@@ -135,6 +135,24 @@ func (e AgentUpgradeAgentState) Valid() bool {
 	}
 }
 
+// Defines values for AivWarningLevel.
+const (
+	AivWarningLevelCritical AivWarningLevel = "critical"
+	AivWarningLevelWarning  AivWarningLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the AivWarningLevel enum.
+func (e AivWarningLevel) Valid() bool {
+	switch e {
+	case AivWarningLevelCritical:
+		return true
+	case AivWarningLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApiTokenRate.
 const (
 	ApiTokenRateHigh   ApiTokenRate = "high"
@@ -5659,6 +5677,131 @@ type AgentUpgradeStarted struct {
 	QueuedProd []string `json:"queued_prod"`
 	Skipped    []string `json:"skipped"`
 }
+
+// AivExt defines model for AivExt.
+type AivExt struct {
+	// Bundled De versie die ClusterForge meebrengt
+	Bundled   string     `json:"bundled"`
+	Installed bool       `json:"installed"`
+	PushError *string    `json:"push_error,omitempty"`
+	PushedAt  *time.Time `json:"pushed_at,omitempty"`
+	Rules     int        `json:"rules"`
+
+	// Stand Wat ext56 na de laatste context bewaarde
+	Stand   interface{} `json:"stand,omitempty"`
+	Update  bool        `json:"update"`
+	Version *string     `json:"version,omitempty"`
+}
+
+// AivInstance defines model for AivInstance.
+type AivInstance struct {
+	Address      *string `json:"address,omitempty"`
+	AgentVersion *string `json:"agent_version,omitempty"`
+	Facts        struct {
+		DataUsedPct *float32   `json:"data_used_pct,omitempty"`
+		Dir         string     `json:"dir"`
+		Model       *string    `json:"model,omitempty"`
+		Paired      bool       `json:"paired"`
+		Reachable   bool       `json:"reachable"`
+		Units       *[]AivUnit `json:"units,omitempty"`
+		Url         string     `json:"url"`
+		Version     *string    `json:"version,omitempty"`
+	} `json:"facts"`
+	HeartbeatAt *time.Time         `json:"heartbeat_at,omitempty"`
+	Hostname    string             `json:"hostname"`
+	NodeId      openapi_types.UUID `json:"node_id"`
+	Online      bool               `json:"online"`
+	Protocol    int                `json:"protocol"`
+	Units       []AivUnit          `json:"units"`
+
+	// Why Waarom ClusterForge AI-verslag niet kan lezen; leeg als het kan
+	Why *string `json:"why,omitempty"`
+}
+
+// AivOverview defines model for AivOverview.
+type AivOverview struct {
+	// App /api/app van AI-verslag
+	App      interface{}       `json:"app,omitempty"`
+	Errors   map[string]string `json:"errors"`
+	Ext      *AivExt           `json:"ext,omitempty"`
+	Instance AivInstance       `json:"instance"`
+
+	// Runinfo De laatste run
+	Runinfo interface{} `json:"runinfo,omitempty"`
+
+	// Start /api/start van AI-verslag
+	Start interface{} `json:"start,omitempty"`
+	State *struct {
+		Busy []string `json:"busy"`
+		Cats []struct {
+			Actie  int     `json:"actie"`
+			Err    *string `json:"err,omitempty"`
+			Hoog   int     `json:"hoog"`
+			Id     string  `json:"id"`
+			Laag   int     `json:"laag"`
+			Label  string  `json:"label"`
+			Midden int     `json:"midden"`
+			Model  *string `json:"model,omitempty"`
+		} `json:"cats"`
+		Last    *string `json:"last,omitempty"`
+		Running bool    `json:"running"`
+		Summary *string `json:"summary,omitempty"`
+		Top     []struct {
+			Actie      string      `json:"actie"`
+			ActieNodig bool        `json:"actie_nodig"`
+			Cat        string      `json:"cat"`
+			Count      int64       `json:"count"`
+			Ev         int64       `json:"ev"`
+			First      interface{} `json:"first,omitempty"`
+			Fix        bool        `json:"fix"`
+			Id         int64       `json:"id"`
+			Last       interface{} `json:"last,omitempty"`
+			Ond        *string     `json:"ond,omitempty"`
+			Sev        string      `json:"sev"`
+			Status     string      `json:"status"`
+			Titel      string      `json:"titel"`
+			Uitleg     string      `json:"uitleg"`
+			Vervalt    interface{} `json:"vervalt,omitempty"`
+		} `json:"top"`
+	} `json:"state,omitempty"`
+	Warnings []AivWarning `json:"warnings"`
+}
+
+// AivSummary defines model for AivSummary.
+type AivSummary struct {
+	At         time.Time    `json:"at"`
+	Error      *string      `json:"error,omitempty"`
+	Ext        *AivExt      `json:"ext,omitempty"`
+	Incidenten int          `json:"incidenten"`
+	Instance   AivInstance  `json:"instance"`
+	LastRun    *int64       `json:"last_run,omitempty"`
+	Niveau     *string      `json:"niveau,omitempty"`
+	OpenHoog   int          `json:"open_hoog"`
+	Redenen    *[]string    `json:"redenen,omitempty"`
+	Score      *float32     `json:"score,omitempty"`
+	Unseen     int          `json:"unseen"`
+	Warnings   []AivWarning `json:"warnings"`
+}
+
+// AivUnit defines model for AivUnit.
+type AivUnit struct {
+	Active string  `json:"active"`
+	Name   string  `json:"name"`
+	Result *string `json:"result,omitempty"`
+
+	// Since Unix-seconden
+	Since *int64  `json:"since,omitempty"`
+	Sub   *string `json:"sub,omitempty"`
+}
+
+// AivWarning defines model for AivWarning.
+type AivWarning struct {
+	Level AivWarningLevel `json:"level"`
+	Text  string          `json:"text"`
+}
+
+// AivWarningLevel defines model for AivWarning.Level.
+type AivWarningLevel string
 
 // ApiToken defines model for ApiToken.
 type ApiToken struct {
@@ -17800,6 +17943,22 @@ type SetAgentUpgradeProdAutoJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// GetAiverslagApiParams defines parameters for GetAiverslagApi.
+type GetAiverslagApiParams struct {
+	// Path Zoals /api/state
+	Path string `form:"path" json:"path"`
+}
+
+// CallAiverslagJSONBody defines parameters for CallAiverslag.
+type CallAiverslagJSONBody struct {
+	// Body Wat naar AI-verslag gaat
+	Body interface{} `json:"body,omitempty"`
+
+	// Confirm Wat je overtikte bij een aanroep die dat vraagt
+	Confirm *string `json:"confirm,omitempty"`
+	Path    string  `json:"path"`
+}
+
 // ListAssistantConversationsParams defines parameters for ListAssistantConversations.
 type ListAssistantConversationsParams struct {
 	// All Ook die van anderen (admin)
@@ -18886,6 +19045,9 @@ type ClaimAgentJSONRequestBody = ClaimRequest
 // EnrollAgentJSONRequestBody defines body for EnrollAgent for application/json ContentType.
 type EnrollAgentJSONRequestBody = EnrollRequest
 
+// CallAiverslagJSONRequestBody defines body for CallAiverslag for application/json ContentType.
+type CallAiverslagJSONRequestBody CallAiverslagJSONBody
+
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody = ApiTokenInput
 
@@ -19605,6 +19767,24 @@ type ServerInterface interface {
 	// RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 	// (POST /agents/{agentId}/revoke)
 	RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID)
+	// ListAiverslag De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+	// (GET /aiverslag)
+	ListAiverslag(w http.ResponseWriter, r *http.Request)
+	// GetAiverslagSummary De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+	// (GET /aiverslag/summary)
+	GetAiverslagSummary(w http.ResponseWriter, r *http.Request)
+	// GetAiverslagApi Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+	// (GET /aiverslag/{node}/api)
+	GetAiverslagApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetAiverslagApiParams)
+	// CallAiverslag Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+	// (POST /aiverslag/{node}/call)
+	CallAiverslag(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// InstallAiverslagExt De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+	// (POST /aiverslag/{node}/install)
+	InstallAiverslagExt(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
+	// GetAiverslagOverview Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+	// (GET /aiverslag/{node}/overview)
+	GetAiverslagOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID)
 	// ListApiTokens API-tokens voor een eigen dashboard (admin)
 	// (GET /api-tokens)
 	ListApiTokens(w http.ResponseWriter, r *http.Request)
@@ -21363,6 +21543,42 @@ func (_ Unimplemented) EnrollAgent(w http.ResponseWriter, r *http.Request) {
 // RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 // (POST /agents/{agentId}/revoke)
 func (_ Unimplemented) RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiverslag De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+// (GET /aiverslag)
+func (_ Unimplemented) ListAiverslag(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagSummary De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+// (GET /aiverslag/summary)
+func (_ Unimplemented) GetAiverslagSummary(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagApi Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+// (GET /aiverslag/{node}/api)
+func (_ Unimplemented) GetAiverslagApi(w http.ResponseWriter, r *http.Request, node openapi_types.UUID, params GetAiverslagApiParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CallAiverslag Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+// (POST /aiverslag/{node}/call)
+func (_ Unimplemented) CallAiverslag(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// InstallAiverslagExt De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+// (POST /aiverslag/{node}/install)
+func (_ Unimplemented) InstallAiverslagExt(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiverslagOverview Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+// (GET /aiverslag/{node}/overview)
+func (_ Unimplemented) GetAiverslagOverview(w http.ResponseWriter, r *http.Request, node openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24912,6 +25128,154 @@ func (siw *ServerInterfaceWrapper) RevokeAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiverslag operation middleware
+func (siw *ServerInterfaceWrapper) ListAiverslag(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiverslag(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagSummary(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagSummary(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagApi operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagApi(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAiverslagApiParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagApi(w, r, node, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CallAiverslag operation middleware
+func (siw *ServerInterfaceWrapper) CallAiverslag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CallAiverslag(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallAiverslagExt operation middleware
+func (siw *ServerInterfaceWrapper) InstallAiverslagExt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallAiverslagExt(w, r, node)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiverslagOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAiverslagOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "node" -------------
+	var node openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "node", chi.URLParam(r, "node"), &node, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiverslagOverview(w, r, node)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40087,6 +40451,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/self/move", wrapper.MoveSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag", wrapper.ListAiverslag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/summary", wrapper.GetAiverslagSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/{node}/overview", wrapper.GetAiverslagOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aiverslag/{node}/api", wrapper.GetAiverslagApi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/aiverslag/{node}/call", wrapper.CallAiverslag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/aiverslag/{node}/install", wrapper.InstallAiverslagExt)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

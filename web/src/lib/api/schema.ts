@@ -1254,6 +1254,108 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/aiverslag": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38) */
+    get: operations["listAiverslag"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/aiverslag/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** De laatste achtergrondronde per AI-verslag, voor de SOC-pagina */
+    get: operations["getAiverslagSummary"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/aiverslag/{node}/overview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Overzicht van één AI-verslag (start, app, laatste run, open bevindingen) */
+    get: operations["getAiverslagOverview"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/aiverslag/{node}/api": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee */
+    get: operations["getAiverslagApi"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/aiverslag/{node}/call": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie) */
+    post: operations["callAiverslag"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/aiverslag/{node}/install": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin) */
+    post: operations["installAiverslagExt"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -9796,6 +9898,125 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AivUnit: {
+      name: string;
+      active: string;
+      sub?: string;
+      result?: string;
+      /**
+       * Format: int64
+       * @description Unix-seconden
+       */
+      since?: number;
+    };
+    AivInstance: {
+      /** Format: uuid */
+      node_id: string;
+      hostname: string;
+      address?: string;
+      facts: {
+        version?: string;
+        dir: string;
+        url: string;
+        reachable: boolean;
+        paired: boolean;
+        units?: components["schemas"]["AivUnit"][];
+        model?: string;
+        data_used_pct?: number;
+      };
+      units: components["schemas"]["AivUnit"][];
+      protocol: number;
+      agent_version?: string;
+      online: boolean;
+      /** Format: date-time */
+      heartbeat_at?: string;
+      /** @description Waarom ClusterForge AI-verslag niet kan lezen; leeg als het kan */
+      why?: string;
+    };
+    AivWarning: {
+      /** @enum {string} */
+      level: "critical" | "warning";
+      text: string;
+    };
+    AivExt: {
+      installed: boolean;
+      version?: string;
+      /** @description De versie die ClusterForge meebrengt */
+      bundled: string;
+      update: boolean;
+      rules: number;
+      /** @description Wat ext56 na de laatste context bewaarde */
+      stand?: unknown;
+      /** Format: date-time */
+      pushed_at?: string;
+      push_error?: string;
+    };
+    AivSummary: {
+      instance: components["schemas"]["AivInstance"];
+      /** Format: date-time */
+      at: string;
+      warnings: components["schemas"]["AivWarning"][];
+      niveau?: string;
+      redenen?: string[];
+      score?: number;
+      open_hoog: number;
+      incidenten: number;
+      unseen: number;
+      /** Format: int64 */
+      last_run?: number;
+      error?: string;
+      ext?: components["schemas"]["AivExt"];
+    };
+    AivOverview: {
+      instance: components["schemas"]["AivInstance"];
+      /** @description /api/start van AI-verslag */
+      start?: unknown;
+      /** @description /api/app van AI-verslag */
+      app?: unknown;
+      /** @description De laatste run */
+      runinfo?: unknown;
+      state?: {
+        running: boolean;
+        last?: string;
+        summary?: string;
+        busy: string[];
+        cats: {
+          id: string;
+          label: string;
+          hoog: number;
+          midden: number;
+          laag: number;
+          actie: number;
+          err?: string;
+          model?: string;
+        }[];
+        top: {
+          cat: string;
+          /** Format: int64 */
+          id: number;
+          sev: string;
+          titel: string;
+          uitleg: string;
+          actie_nodig: boolean;
+          actie: string;
+          fix: boolean;
+          status: string;
+          ond?: string;
+          /** Format: int64 */
+          ev: number;
+          first?: unknown;
+          last?: unknown;
+          /** Format: int64 */
+          count: number;
+          vervalt?: unknown;
+        }[];
+      };
+      ext?: components["schemas"]["AivExt"];
+      warnings: components["schemas"]["AivWarning"][];
+      errors: {
+        [key: string]: string;
+      };
+    };
     SelfHostNode: {
       /** Format: uuid */
       id: string;
@@ -22412,6 +22633,187 @@ export interface operations {
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
       409: components["responses"]["Error"];
+    };
+  };
+  listAiverslag: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            items: components["schemas"]["AivInstance"][];
+            /** @description Het agentprotocol dat AI-verslag nodig heeft */
+            protocol: number;
+          };
+        };
+      };
+      401: components["responses"]["Error"];
+    };
+  };
+  getAiverslagSummary: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            items: components["schemas"]["AivSummary"][];
+          };
+        };
+      };
+      401: components["responses"]["Error"];
+    };
+  };
+  getAiverslagOverview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        node: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AivOverview"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      502: components["responses"]["Error"];
+    };
+  };
+  getAiverslagApi: {
+    parameters: {
+      query: {
+        /** @description Zoals /api/state */
+        path: string;
+      };
+      header?: never;
+      path: {
+        node: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @description Het antwoord van AI-verslag zoals het is */
+            data: unknown;
+          };
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      502: components["responses"]["Error"];
+    };
+  };
+  callAiverslag: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        node: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          path: string;
+          /** @description Wat naar AI-verslag gaat */
+          body?: unknown;
+          /** @description Wat je overtikte bij een aanroep die dat vraagt */
+          confirm?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Meteen uitgevoerd */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            data: unknown;
+          };
+        };
+      };
+      /** @description Als taak gestart */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      502: components["responses"]["Error"];
+    };
+  };
+  installAiverslagExt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        node: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gestart */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      502: components["responses"]["Error"];
     };
   };
   listResourceProposals: {

@@ -1452,6 +1452,128 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /aiverslag:
+    get:
+      operationId: listAiverslag
+      summary: De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, protocol]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AivInstance" } }
+                  protocol: { type: integer, description: Het agentprotocol dat AI-verslag nodig heeft }
+        "401": { $ref: "#/components/responses/Error" }
+  /aiverslag/summary:
+    get:
+      operationId: getAiverslagSummary
+      summary: De laatste achtergrondronde per AI-verslag, voor de SOC-pagina
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AivSummary" } }
+        "401": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/overview:
+    get:
+      operationId: getAiverslagOverview
+      summary: Overzicht van één AI-verslag (start, app, laatste run, open bevindingen)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AivOverview" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/api:
+    get:
+      operationId: getAiverslagApi
+      summary: Een pad van de lokale API van AI-verslag lezen via de agent; andere queryparameters gaan mee
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: path, in: query, required: true, schema: { type: string }, description: "Zoals /api/state" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { description: Het antwoord van AI-verslag zoals het is }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/call:
+    post:
+      operationId: callAiverslag
+      summary: Een schrijvende aanroep op AI-verslag; meteen of als taak, volgens de regels van ClusterForge (admin, een firewallfix vraagt tweestapsverificatie)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path: { type: string }
+                body: { description: Wat naar AI-verslag gaat }
+                confirm: { type: string, description: Wat je overtikte bij een aanroep die dat vraagt }
+      responses:
+        "200":
+          description: Meteen uitgevoerd
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: {}
+        "202":
+          description: Als taak gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+  /aiverslag/{node}/install:
+    post:
+      operationId: installAiverslagExt
+      summary: De koppeling ext56 in AI-verslag installeren of bijwerken, als taak (admin)
+      parameters:
+        - { name: node, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10868,6 +10990,128 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AivUnit:
+      type: object
+      required: [name, active]
+      properties:
+        name: { type: string }
+        active: { type: string }
+        sub: { type: string }
+        result: { type: string }
+        since: { type: integer, format: int64, description: Unix-seconden }
+    AivInstance:
+      type: object
+      required: [node_id, hostname, facts, units, protocol, online]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        facts:
+          type: object
+          required: [dir, url, reachable, paired]
+          properties:
+            version: { type: string }
+            dir: { type: string }
+            url: { type: string }
+            reachable: { type: boolean }
+            paired: { type: boolean }
+            units: { type: array, items: { $ref: "#/components/schemas/AivUnit" } }
+            model: { type: string }
+            data_used_pct: { type: number }
+        units: { type: array, items: { $ref: "#/components/schemas/AivUnit" } }
+        protocol: { type: integer }
+        agent_version: { type: string }
+        online: { type: boolean }
+        heartbeat_at: { type: string, format: date-time }
+        why: { type: string, description: Waarom ClusterForge AI-verslag niet kan lezen; leeg als het kan }
+    AivWarning:
+      type: object
+      required: [level, text]
+      properties:
+        level: { type: string, enum: [critical, warning] }
+        text: { type: string }
+    AivExt:
+      type: object
+      required: [installed, bundled, update, rules]
+      properties:
+        installed: { type: boolean }
+        version: { type: string }
+        bundled: { type: string, description: De versie die ClusterForge meebrengt }
+        update: { type: boolean }
+        rules: { type: integer }
+        stand: { description: Wat ext56 na de laatste context bewaarde }
+        pushed_at: { type: string, format: date-time }
+        push_error: { type: string }
+    AivSummary:
+      type: object
+      required: [instance, at, warnings, open_hoog, incidenten, unseen]
+      properties:
+        instance: { $ref: "#/components/schemas/AivInstance" }
+        at: { type: string, format: date-time }
+        warnings: { type: array, items: { $ref: "#/components/schemas/AivWarning" } }
+        niveau: { type: string }
+        redenen: { type: array, items: { type: string } }
+        score: { type: number }
+        open_hoog: { type: integer }
+        incidenten: { type: integer }
+        unseen: { type: integer }
+        last_run: { type: integer, format: int64 }
+        error: { type: string }
+        ext: { $ref: "#/components/schemas/AivExt" }
+    AivOverview:
+      type: object
+      required: [instance, warnings, errors]
+      properties:
+        instance: { $ref: "#/components/schemas/AivInstance" }
+        start: { description: /api/start van AI-verslag }
+        app: { description: /api/app van AI-verslag }
+        runinfo: { description: De laatste run }
+        state:
+          type: object
+          required: [running, busy, cats, top]
+          properties:
+            running: { type: boolean }
+            last: { type: string }
+            summary: { type: string }
+            busy: { type: array, items: { type: string } }
+            cats:
+              type: array
+              items:
+                type: object
+                required: [id, label, hoog, midden, laag, actie]
+                properties:
+                  id: { type: string }
+                  label: { type: string }
+                  hoog: { type: integer }
+                  midden: { type: integer }
+                  laag: { type: integer }
+                  actie: { type: integer }
+                  err: { type: string }
+                  model: { type: string }
+            top:
+              type: array
+              items:
+                type: object
+                required: [cat, id, sev, titel, uitleg, actie_nodig, actie, fix, status, ev, count]
+                properties:
+                  cat: { type: string }
+                  id: { type: integer, format: int64 }
+                  sev: { type: string }
+                  titel: { type: string }
+                  uitleg: { type: string }
+                  actie_nodig: { type: boolean }
+                  actie: { type: string }
+                  fix: { type: boolean }
+                  status: { type: string }
+                  ond: { type: string }
+                  ev: { type: integer, format: int64 }
+                  first: {}
+                  last: {}
+                  count: { type: integer, format: int64 }
+                  vervalt: {}
+        ext: { $ref: "#/components/schemas/AivExt" }
+        warnings: { type: array, items: { $ref: "#/components/schemas/AivWarning" } }
+        errors: { type: object, additionalProperties: { type: string } }
     SelfHostNode:
       type: object
       required: [id, hostname, online, protocol]

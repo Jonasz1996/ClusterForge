@@ -78,16 +78,10 @@ func TestRoutesAreDocumented(t *testing.T) {
 // undocumentedRoutes: routes die (nog) niet in openapi.yaml staan. Een
 // websocket of stream hoort hier; de rest mag naar openapi.yaml verhuizen.
 var undocumentedRoutes = []string{
-	"GET /aiverslag",
-	"GET /aiverslag/summary",
-	"GET /aiverslag/{}/api",
-	"GET /aiverslag/{}/overview",
 	"GET /game-mode",
 	"GET /metrics",
 	"GET /pentest/nodes",
 	"GET /pve/console/{}",
 	"GET /runbook-steps",
 	"GET /vip-advice",
-	"POST /aiverslag/{}/call",
-	"POST /aiverslag/{}/install",
 }

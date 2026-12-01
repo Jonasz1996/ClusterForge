@@ -456,12 +456,6 @@ func (s *Server) Handler() http.Handler {
 		// Homepage-apps (fase 36), buiten de OpenAPI.
 		// TrueNAS (fase 37), buiten de OpenAPI.
 		// AI-verslag (fase 38), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/aiverslag", s.listAIV)
-		api.With(s.requireSession).Get("/aiverslag/summary", s.aivSummary)
-		api.With(s.requireSession).Get("/aiverslag/{node}/overview", s.aivOverview)
-		api.With(s.requireSession).Get("/aiverslag/{node}/api", s.aivGet)
-		api.With(s.requireSession).Post("/aiverslag/{node}/call", s.aivCall)
-		api.With(s.requireSession).Post("/aiverslag/{node}/install", s.aivInstall)
 		// ClusterForge zelf (fase 45), buiten de OpenAPI.
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
