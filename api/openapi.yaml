@@ -12002,7 +12002,7 @@ components:
             token alleen die capabilities lezen: 'pentest' = enkel de
             pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de
             dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus-
-            formaat, alleen voor een token voor alle clusters). Least-privilege.
+            formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
         ttl_days:
           type: integer
           minimum: 0

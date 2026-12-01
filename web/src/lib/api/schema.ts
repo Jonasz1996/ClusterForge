@@ -10878,7 +10878,7 @@ export interface components {
       name: string;
       /** @description Leeg of weg = alle clusters */
       cluster_ids?: string[];
-      /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege. */
+      /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. */
       scopes?: ("pentest" | "dashboard" | "metrics")[];
       /** @description 0 of weg = verloopt nooit */
       ttl_days?: number;

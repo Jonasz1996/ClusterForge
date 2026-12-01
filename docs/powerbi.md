@@ -1,0 +1,63 @@
+# Data in Power BI of Excel
+
+`/metrics` geeft de stand van ClusterForge nu, voor Prometheus ([Prometheus koppelen](prometheus.md)). Voor inzicht over langere tijd, zoals uptime per maand, welke taken het vaakst mislukken of welk verkeer de firewall blokkeert, geeft `/api/v1/data` de geschiedenis als tabellen. Power BI, Excel (Power Query) of een eigen script lezen ze rechtstreeks.
+
+## Token
+
+Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token maken**, bij **Waarvoor** kies je **Metrics en data (Prometheus, Power BI)**. Het geldt voor alle clusters en kan alleen lezen.
+
+## De tabellen
+
+`GET /api/v1/data` geeft de lijst met kolommen. Een tabel haal je met `GET /api/v1/data/<tabel>`:
+
+| Tabel | Eén rij per | Tijd |
+| --- | --- | --- |
+| `clusters` | cluster, met de toestand nu | nu |
+| `nodes` | node, met cluster, adres en agent | nu |
+| `uptime_daily` | cluster per dag: uptime %, seconden plat en verminderd, aantal keren plat | periode |
+| `incidents` | incident dat in de periode begon, met duur en wat geraakt was | periode |
+| `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
+| `events_daily` | dag en soort regel in het logboek, met aantal | periode |
+| `backups` | bewaakte VM, met de nieuwste back-up en of die vers is | nu |
+| `tests` | back-upcontrole, failovertest, rampoefening of herstelrepetitie | periode |
+| `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur | periode |
+| `flows_hourly` | stroom door een OPNsense-firewall per uur: van, naar, poort, actie, aantal, met namen | periode (30 dagen bewaard) |
+
+Opties:
+
+- `from` en `to`: een datum (`2026-11-01`, middernacht lokale tijd) of een RFC 3339-tijd. Standaard de laatste 30 dagen; hoogstens 400 dagen per aanvraag.
+- `format=csv`: CSV met komma's en een punt als decimaalteken, met een kopregel. Zonder `format` krijg je JSON: een lijst rijen.
+
+Tijden staan in UTC. Een antwoord heeft hoogstens 50.000 rijen; staat er meer, dan zegt de kop `X-ClusterForge-Truncated` het en vraag je een kortere periode.
+
+## Power BI Desktop
+
+1. **Gegevens ophalen → Lege query**, dan **Geavanceerde editor**.
+2. Plak dit, met je eigen adres en token:
+
+   ```
+   let
+       Bron = Json.Document(Web.Contents("http://192.168.113.153:8080/api/v1/data/uptime_daily",
+           [Query = [from = "2026-01-01"], Headers = [Authorization = "Bearer cfa_..."]])),
+       Tabel = Table.FromRecords(Bron)
+   in
+       Tabel
+   ```
+
+3. Zet de types van de kolommen goed (datum, getal) en herhaal voor elke tabel die je wilt.
+
+Bij de vraag naar aanmelden kies je **Anoniem**: het token zit al in de kop. Wil je het token niet in elke query, zet het dan in een parameter.
+
+Handige eerste rapporten:
+
+- Uptime per cluster per maand: `uptime_daily`, gemiddelde van `uptime_percent` per maand van `day`.
+- Waar het verkeer naartoe gaat: `flows_hourly`, som van `count` per `src_name` en `dst_name` (een Sankey-visual werkt goed), gefilterd op `action`.
+- Wat het vaakst misloopt: `jobs_daily` met `status = failed`, per `kind`.
+
+## Excel
+
+**Gegevens → Gegevens ophalen → Uit andere bronnen → Lege query** en dezelfde query als hierboven. Of in één keer als CSV:
+
+```sh
+curl -H "Authorization: Bearer cfa_..." "http://192.168.113.153:8080/api/v1/data/incidents?from=2026-01-01&format=csv" -o incidents.csv
+```

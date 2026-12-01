@@ -59,6 +59,8 @@ rule_files:
 
 Controleer het bestand met `promtool check rules clusterforge-alerts.yml` en herlaad Prometheus. De alarmen staan dan bij **Alerts**. Elk alarm heeft een label `severity` (`critical` of `warning`) en een korte `summary` in het Nederlands, zodat Alertmanager ze kan routeren. Pas de drempels gerust aan: het zijn voorbeelden.
 
+Voor de geschiedenis als tabellen (uptime per dag, incidenten, verkeer door de firewall) in Power BI of Excel: zie [Data in Power BI of Excel](powerbi.md).
+
 Alertmanager zelf instellen valt buiten ClusterForge. Wil je geen Alertmanager, dan stuurt ClusterForge zijn eigen meldingen al via de kanalen onder **Instellingen → Meldingen**; de alarmen in Prometheus zijn dan een tweede vangnet, bijvoorbeeld voor `ClusterForgeWeg` (ClusterForge zelf is plat en kan dus zelf niets melden).
 
 ## 5. Grafana

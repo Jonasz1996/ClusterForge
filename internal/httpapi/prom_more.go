@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
@@ -531,4 +532,55 @@ func promOPNsenseFrom(m *promWriter, cs []opnsense.Cluster) {
 		func(n opnsense.Firewall) (float64, bool) {
 			return boolGauge(carp(n) && n.Facts.CARP.Maintenance), carp(n)
 		})
+}
+
+// promFlows (Jonas 1/12, punt 1) telt het verkeer door de firewalls in het
+// laatste volle uur en het lopende, per firewallcluster en actie.
+func (s *Server) promFlows(ctx context.Context, m *promWriter) {
+	if s.opnsense == nil {
+		return
+	}
+	cs, err := s.opnsense.Clusters(ctx)
+	if err != nil || len(cs) == 0 {
+		return
+	}
+	fw := map[string]string{}
+	var ids []string
+	for _, c := range cs {
+		for _, n := range c.Nodes {
+			fw[n.NodeID.String()] = c.Name
+			ids = append(ids, n.NodeID.String())
+		}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT node_id::text, action, sum(count)::bigint FROM opnsense_flows
+		WHERE node_id = ANY($1::uuid[]) AND hour >= $2 GROUP BY 1, 2`, ids, time.Now().Add(-time.Hour).Truncate(time.Hour))
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: opnsense-verkeer", "err", err)
+		return
+	}
+	defer rows.Close()
+	sum := map[[2]string]int64{}
+	for rows.Next() {
+		var id, action string
+		var n int64
+		if rows.Scan(&id, &action, &n) == nil {
+			sum[[2]string{fw[id], action}] += n
+		}
+	}
+	promFlowsFrom(m, sum)
+}
+
+func promFlowsFrom(m *promWriter, sum map[[2]string]int64) {
+	if len(sum) == 0 {
+		return
+	}
+	keys := make([][2]string, 0, len(sum))
+	for k := range sum {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b [2]string) int { return strings.Compare(a[0]+"|"+a[1], b[0]+"|"+b[1]) })
+	m.help("clusterforge_opnsense_flows_recent", "gauge", "Pakketten door de firewall in het vorige en het lopende uur, per actie (pass, block, reject).")
+	for _, k := range keys {
+		m.line("clusterforge_opnsense_flows_recent", map[string]string{"firewall": k[0], "action": k[1]}, float64(sum[k]))
+	}
 }
