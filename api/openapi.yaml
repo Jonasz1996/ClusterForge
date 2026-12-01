@@ -597,6 +597,7 @@ paths:
         - $ref: "#/components/parameters/AuditJob"
         - $ref: "#/components/parameters/AuditCategory"
         - $ref: "#/components/parameters/AuditQuery"
+        - $ref: "#/components/parameters/AuditPreset"
       responses:
         "200":
           description: OK
@@ -638,6 +639,7 @@ paths:
         - $ref: "#/components/parameters/AuditJob"
         - $ref: "#/components/parameters/AuditCategory"
         - $ref: "#/components/parameters/AuditQuery"
+        - $ref: "#/components/parameters/AuditPreset"
       responses:
         "200":
           description: Bijlage met NDJSON of CSV
@@ -11275,6 +11277,11 @@ components:
       in: query
       description: Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
       schema: { type: string, maxLength: 200 }
+    AuditPreset:
+      name: preset
+      in: query
+      description: "Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik"
+      schema: { type: string, enum: [aanmelden] }
   responses:
     JobsStarted:
       description: De gestarte taken

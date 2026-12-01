@@ -138,7 +138,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 303 | Logboek: snelfilter Aanmelden (auth.* en user.oidc_*) | web | L | Koppelen en ontkoppelen terugvinden zonder zoeken. |
 | 304 | Taakdetail: bij een mislukte herstart na een nieuwe versie het commando om de back-up van vóór de update terug te zetten tonen | web | H | Wie de fout ziet, moet meteen de weg terug zien. |
 | 305 | Draaiboek: per recept een stuk "Terugdraaien na een update" uit pre_update en de commando's | docs | M | Eén plek per cluster, ook op papier. |
 | 306 | Grafana: panelen accounts zonder 2FA en Toepassen per week | grafana | L | De nieuwe metriek en tabel in het dashboard. |
@@ -455,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 300 | API-gids ronde 24 + lijst ronde 25 | #576 |
 | 301 | Wat moet ik doen: beheerder zonder 2FA | #577 |
 | 302 | Accounts: laatste login en nooit aangemeld | #578 |
+| 303 | Logboek: snelfilter Aanmelden en accounts | PR_NR |

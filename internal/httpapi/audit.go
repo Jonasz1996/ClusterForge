@@ -23,6 +23,7 @@ func (s *Server) ListAudit(w http.ResponseWriter, r *http.Request, params gen.Li
 	}
 	f, msg := auditFilter(params.From, params.To, params.User, params.Cluster, params.Node, params.Job,
 		(*string)(params.ActorType), params.Category, params.Q)
+	auditPreset(&f, (*string)(params.Preset))
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, "bad_request", msg)
 		return
@@ -65,6 +66,7 @@ func (s *Server) ExportAudit(w http.ResponseWriter, r *http.Request, params gen.
 	}
 	f, msg := auditFilter(params.From, params.To, params.User, params.Cluster, params.Node, params.Job,
 		(*string)(params.ActorType), params.Category, params.Q)
+	auditPreset(&f, (*string)(params.Preset))
 	if msg != "" {
 		writeError(w, http.StatusBadRequest, "bad_request", msg)
 		return
@@ -112,6 +114,14 @@ func (s *Server) ExportAudit(w http.ResponseWriter, r *http.Request, params gen.
 		Actor: events.User(p.User.ID), SubjectType: "audit", Action: "audit.exported",
 		Payload: map[string]any{"format": format, "count": count, "filters": filters, "complete": err == nil},
 	})
+}
+
+// auditPreset (backlog 303): het snelfilter Aanmelden beperkt tot de
+// actions van inloggen, sessies en accounts.
+func auditPreset(f *audit.Filter, preset *string) {
+	if preset != nil && *preset == "aanmelden" {
+		f.Actions = events.ActionsWithPrefix("auth.", "user.")
+	}
 }
 
 // auditFilter controleert de filters die lijst en export delen. Een niet-lege

@@ -1,6 +1,9 @@
 package events
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Category is de soort van een event in het logboek. Elke action hoort bij
 // precies één soort.
@@ -526,6 +529,22 @@ func Actions(c Category) []string {
 	for a, s := range Known {
 		if s.Category == c {
 			out = append(out, a)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ActionsWithPrefix geeft de bekende actions die met een van de prefixen
+// beginnen, gesorteerd (backlog 303).
+func ActionsWithPrefix(prefixes ...string) []string {
+	out := []string{}
+	for a := range Known {
+		for _, p := range prefixes {
+			if strings.HasPrefix(a, p) {
+				out = append(out, a)
+				break
+			}
 		}
 	}
 	sort.Strings(out)

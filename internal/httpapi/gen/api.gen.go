@@ -5097,6 +5097,21 @@ func (e AuditActorType) Valid() bool {
 	}
 }
 
+// Defines values for AuditPreset.
+const (
+	AuditPresetAanmelden AuditPreset = "aanmelden"
+)
+
+// Valid indicates whether the value is a known member of the AuditPreset enum.
+func (e AuditPreset) Valid() bool {
+	switch e {
+	case AuditPresetAanmelden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SnoozeAttentionJSONBodyDays.
 const (
 	SnoozeAttentionJSONBodyDaysN1 SnoozeAttentionJSONBodyDays = 1
@@ -5136,6 +5151,21 @@ func (e ListAuditParamsActorType) Valid() bool {
 	}
 }
 
+// Defines values for ListAuditParamsPreset.
+const (
+	ListAuditParamsPresetAanmelden ListAuditParamsPreset = "aanmelden"
+)
+
+// Valid indicates whether the value is a known member of the ListAuditParamsPreset enum.
+func (e ListAuditParamsPreset) Valid() bool {
+	switch e {
+	case ListAuditParamsPresetAanmelden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportAuditParamsFormat.
 const (
 	ExportAuditParamsFormatCsv    ExportAuditParamsFormat = "csv"
@@ -5169,6 +5199,21 @@ func (e ExportAuditParamsActorType) Valid() bool {
 	case ExportAuditParamsActorTypeSystem:
 		return true
 	case ExportAuditParamsActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExportAuditParamsPreset.
+const (
+	ExportAuditParamsPresetAanmelden ExportAuditParamsPreset = "aanmelden"
+)
+
+// Valid indicates whether the value is a known member of the ExportAuditParamsPreset enum.
+func (e ExportAuditParamsPreset) Valid() bool {
+	switch e {
+	case ExportAuditParamsPresetAanmelden:
 		return true
 	default:
 		return false
@@ -18300,6 +18345,9 @@ type AuditJob = openapi_types.UUID
 // AuditNode defines model for AuditNode.
 type AuditNode = openapi_types.UUID
 
+// AuditPreset defines model for AuditPreset.
+type AuditPreset string
+
 // AuditQuery defines model for AuditQuery.
 type AuditQuery = string
 
@@ -18465,10 +18513,16 @@ type ListAuditParams struct {
 
 	// Q Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
 	Q *AuditQuery `form:"q,omitempty" json:"q,omitempty"`
+
+	// Preset Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik
+	Preset *ListAuditParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
 }
 
 // ListAuditParamsActorType defines parameters for ListAudit.
 type ListAuditParamsActorType string
+
+// ListAuditParamsPreset defines parameters for ListAudit.
+type ListAuditParamsPreset string
 
 // ExportAuditParams defines parameters for ExportAudit.
 type ExportAuditParams struct {
@@ -18496,6 +18550,9 @@ type ExportAuditParams struct {
 
 	// Q Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
 	Q *AuditQuery `form:"q,omitempty" json:"q,omitempty"`
+
+	// Preset Snelfilter: aanmelden = inloggen, sessies en accounts (auth.* en user.*), zoals koppelen aan Authentik
+	Preset *ExportAuditParamsPreset `form:"preset,omitempty" json:"preset,omitempty"`
 }
 
 // ExportAuditParamsFormat defines parameters for ExportAudit.
@@ -18503,6 +18560,9 @@ type ExportAuditParamsFormat string
 
 // ExportAuditParamsActorType defines parameters for ExportAudit.
 type ExportAuditParamsActorType string
+
+// ExportAuditParamsPreset defines parameters for ExportAudit.
+type ExportAuditParamsPreset string
 
 // UnblockLoginJSONBody defines parameters for UnblockLogin.
 type UnblockLoginJSONBody struct {
@@ -26539,6 +26599,19 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "preset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preset", r.URL.Query(), &params.Preset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "preset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preset", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, params)
 	}))
@@ -26739,6 +26812,19 @@ func (siw *ServerInterfaceWrapper) ExportAudit(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "preset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "preset", r.URL.Query(), &params.Preset, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "preset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "preset", Err: err})
 		}
 		return
 	}
