@@ -40,7 +40,7 @@ Wat er met elke melding gebeurde, staat 30 dagen in het meldingenlogboek.
 
 ## Ruis en dempen
 
-Onder **Ruis** zie je over 24 uur, 7 of 30 dagen hoeveel meldingen los gingen, gebundeld of tegengehouden werden, per soort, met de luidste titels en wanneer die het laatst kwamen. Een link **logboek** opent de gebeurtenissen van die soort.
+Onder **Ruis** zie je over 24 uur, 7 of 30 dagen hoeveel meldingen los gingen, gebundeld of tegengehouden werden, per soort, met de luidste titels en wanneer die het laatst kwamen. Een link **logboek** opent de gebeurtenissen van die soort; **CSV** bewaart het overzicht per soort en per titel.
 
 Dempen kan voor 24 uur, 7 dagen of voor altijd, altijd met bevestiging en een regel in het logboek:
 

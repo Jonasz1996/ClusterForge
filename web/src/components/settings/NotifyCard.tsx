@@ -6,6 +6,7 @@ import { useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
+import { csvText, saveCsv } from "@/lib/csv";
 import { useClusters } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import {
@@ -716,6 +717,57 @@ const outcomeLabel: Record<string, string> = {
   quiet: "stille uren",
 };
 
+type NoiseData = NonNullable<ReturnType<typeof useNotifyNoise>["data"]>;
+
+// noiseCsv: per soort één regel, en daaronder een regel per luidste titel
+// (backlog 264). Tijden in UTC.
+function noiseCsv(d: NoiseData) {
+  const rows: (string | number | boolean | undefined)[][] = [];
+  for (const s of d.sources) {
+    rows.push([
+      s.event,
+      s.label,
+      "",
+      s.total,
+      s.sent,
+      s.bundled,
+      s.held,
+      s.critical,
+      s.muted,
+      s.last,
+    ]);
+    for (const t of s.titles ?? []) {
+      rows.push([
+        s.event,
+        s.label,
+        t.title,
+        t.count,
+        "",
+        "",
+        "",
+        "",
+        "",
+        t.last,
+      ]);
+    }
+  }
+  return csvText(
+    [
+      "event",
+      "label",
+      "title",
+      "total",
+      "sent",
+      "bundled",
+      "held",
+      "critical",
+      "muted",
+      "last",
+    ],
+    rows,
+  );
+}
+
 function Noise({ isAdmin }: { isAdmin: boolean }) {
   const [days, setDays] = useState<1 | 7 | 30>(7);
   const clusters = useClusters().data ?? [];
@@ -752,6 +804,14 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
           <option value="7">laatste 7 dagen</option>
           <option value="30">laatste 30 dagen</option>
         </Select>
+        {/* Backlog 264: de ruis als CSV, per soort en per titel. */}
+        <Button
+          variant="ghost"
+          disabled={d.sources.length === 0}
+          onClick={() => saveCsv(`ruis-${days}d.csv`, noiseCsv(d))}
+        >
+          CSV
+        </Button>
       </div>
       {total === 0 ? (
         <p className="text-xs text-slate-500">Nog geen meldingen.</p>
