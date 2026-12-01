@@ -159,6 +159,17 @@ params:
       bewaren (een eigen container met yt-dlp, met internet; alleen een
       versie met compose.youtube.yaml). Draait alleen op de node met het VIP.
     default: true
+  - name: nas_dir
+    type: string
+    label: NAS-share (map in de CT)
+    help: >-
+      Voor de NAS-sync en bibliotheken op de NAS (een versie met
+      compose.nas.yaml). De map in elke CT waar de share van de NAS op staat,
+      bijv. /mnt/nas/platform (een NFS-mount op de Proxmox-host, als mountpoint
+      doorgegeven aan de CT; de bestanden van uid 10001). Op elke node
+      hetzelfde pad. De app ziet hem als /nas. Leeg = uit.
+    default: ""
+    pattern: '(/[A-Za-z0-9._/-]*[A-Za-z0-9._-])?'
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -320,6 +331,11 @@ roles:
       - file:
           path: /etc/clusterforge/platform-youtube.yaml
           template: platform-youtube.yaml.tmpl
+      # De share van de NAS in de app (NAS-sync, bibliotheken op de NAS):
+      # alleen met NAS_DIR en een versie met compose.nas.yaml (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-nas.yaml
+          template: platform-nas.yaml.tmpl
       # Gezichten en zoeken op beeld (0.8.1): de modellen op elke node zelf,
       # zodat het platform na een failover meteen alles heeft.
       - command:

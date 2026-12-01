@@ -1846,3 +1846,53 @@ func TestMediaPlatformStartWaakhond(t *testing.T) {
 		t.Errorf("status meldt de start van een gezonde app:\n%s", out)
 	}
 }
+
+// TestMediaPlatformNas: de share van de NAS (NAS-sync, bibliotheken op de
+// NAS) komt alleen in de app met NAS_DIR en een versie met compose.nas.yaml;
+// up start zonder /nas als de map er niet is, en status meldt dat.
+func TestMediaPlatformNas(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"nas_dir": "/mnt/nas/platform"})
+	files, _ := npmFiles(t, tpl, c)
+	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nNAS_DIR=/mnt/nas/platform\n") {
+		t.Errorf("platform.env: %s", files["/etc/clusterforge/platform.env"])
+	}
+	if !strings.Contains(files["/etc/clusterforge/platform-nas.yaml"], "  platform:\n    environment:\n      PLATFORM_NAS_DIR: /nas\n    volumes:\n      - /mnt/nas/platform:/nas\n") {
+		t.Errorf("platform-nas.yaml:\n%s", files["/etc/clusterforge/platform-nas.yaml"])
+	}
+	n := newMPNode(t, files)
+	// Een versie zonder compose.nas.yaml: zoals voorheen.
+	if out, err := n.run("compose", "config"); err != nil || strings.Contains(n.composeFiles(), "platform-nas.yaml") {
+		t.Fatalf("zonder compose.nas.yaml: %v %s %s", err, out, n.composeFiles())
+	}
+	if out, _ := n.run("status"); strings.Contains(out, "NAS-share") {
+		t.Errorf("status zonder compose.nas.yaml:\n%s", out)
+	}
+	n.set(map[string]*string{"src/infra/single/compose.nas.yaml": on("services: {}\n")})
+	if out, err := n.run("compose", "config"); err != nil || !strings.Contains(n.composeFiles(), "platform-nas.yaml") {
+		t.Fatalf("met compose.nas.yaml: %v %s %s", err, out, n.composeFiles())
+	}
+	// De map van de share ontbreekt: status meldt het, up start zonder /nas.
+	if out, _ := n.run("status"); !strings.Contains(out, "NAS-share (/mnt/nas/platform)") || !strings.Contains(out, "ontbreekt") {
+		t.Errorf("status zonder share:\n%s", out)
+	}
+	t.Setenv("DB_WACHT", "0")
+	n.set(map[string]*string{
+		"mounted": on(""), "vip": on(""), "data/.cf-platform-active": on("x\n"), "services": on("platform\n"),
+	})
+	out, err := n.run("up")
+	if err != nil || !strings.Contains(out, "start zonder /nas") || strings.Contains(n.composeFiles(), "platform-nas.yaml") {
+		t.Fatalf("up zonder share: %v %s\n%s", err, out, n.log())
+	}
+
+	// Zonder NAS_DIR: nooit.
+	tpl, c = mpContext(t, nil)
+	files, _ = npmFiles(t, tpl, c)
+	if !strings.Contains(files["/etc/clusterforge/platform.env"], "\nNAS_DIR=\n") {
+		t.Errorf("platform.env zonder NAS: %s", files["/etc/clusterforge/platform.env"])
+	}
+	n = newMPNode(t, files)
+	n.set(map[string]*string{"src/infra/single/compose.nas.yaml": on("services: {}\n")})
+	if out, err := n.run("compose", "config"); err != nil || strings.Contains(n.composeFiles(), "platform-nas.yaml") {
+		t.Fatalf("zonder NAS_DIR: %v %s %s", err, out, n.composeFiles())
+	}
+}
