@@ -1430,7 +1430,7 @@
         "w": 12,
         "h": 8
       },
-      "description": "Elk account met rol, 2FA, Authentik-koppeling en laatste login (users). totp_enabled false bij een beheerder is rood: zet 2FA aan. De lokale login blijft altijd werken, ook met Authentik.",
+      "description": "Elk account met rol, 2FA, Authentik-koppeling en laatste login (users). totp_enabled false bij een beheerder is rood: zet 2FA aan. De lokale login blijft altijd werken, ook met Authentik. break_glass true is de lokale noodweg; temp_password_until: een tijdelijk wachtwoord dat nog niet gebruikt is.",
       "targets": [
         {
           "refId": "A",
@@ -1442,7 +1442,7 @@
           "parser": "backend",
           "source": "url",
           "format": "table",
-          "url": "${cf}/api/v1/data/users?format=csv&columns=username,role,totp_enabled,authentik_linked,disabled,last_login_at,logins_30d",
+          "url": "${cf}/api/v1/data/users?format=csv&columns=username,role,totp_enabled,authentik_linked,disabled,last_login_at,logins_30d,break_glass,temp_password_until",
           "url_options": {
             "method": "GET",
             "data": ""
@@ -1483,6 +1483,16 @@
               "selector": "logins_30d",
               "text": "logins_30d",
               "type": "number"
+            },
+            {
+              "selector": "break_glass",
+              "text": "break_glass",
+              "type": "string"
+            },
+            {
+              "selector": "temp_password_until",
+              "text": "temp_password_until",
+              "type": "timestamp"
             }
           ]
         }
@@ -1535,6 +1545,37 @@
                       "true": {
                         "color": "green",
                         "text": "ja"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "break_glass"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "true": {
+                        "color": "red",
+                        "text": "break-glass"
+                      },
+                      "false": {
+                        "text": "-"
                       }
                     }
                   }
@@ -1793,6 +1834,128 @@
       "fieldConfig": {
         "defaults": {},
         "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "title": "Break-glass-logins per dag",
+      "type": "barchart",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_INFINITY}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 73,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Logins met het break-glass-account per dag (events_daily, action auth.break_glass_login). Elke balk is een login met de noodweg: gepland (test, Authentik plat) of niet.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_INFINITY}"
+          },
+          "type": "csv",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "${cf}/api/v1/data/events_daily?format=csv&columns=day,action,count&from=${__from:date:iso}&to=${__to:date:iso}",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "day",
+              "text": "day",
+              "type": "string"
+            },
+            {
+              "selector": "action",
+              "text": "action",
+              "type": "string"
+            },
+            {
+              "selector": "count",
+              "text": "count",
+              "type": "number"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "action",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": "auth.break_glass_login"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "action": true
+            },
+            "renameByName": {
+              "count": "logins"
+            }
+          }
+        }
+      ],
+      "options": {
+        "stacking": "normal",
+        "xTickLabelRotation": -45
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "succeeded"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   ]
