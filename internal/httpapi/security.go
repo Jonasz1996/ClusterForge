@@ -656,6 +656,11 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 	// Backlog 69: een pentestsysteem dat in een lus blijft vragen, remt
 	// alleen zichzelf; andere sleutels en de GUI merken er niets van.
 	if s.importLimiter != nil && !s.importLimiter.allow(t.ID.String()) {
+		if s.tokenLimited != nil && s.tokenLimited.add(t.ID, time.Now()) {
+			// Backlog 74: hoogstens één keer per uur per sleutel in het logboek.
+			_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "import_token", SubjectID: t.ID.String(),
+				Action: "api_token.rate_limited", Payload: map[string]any{"name": t.Name, "ip": ip, "kind": "import"}})
+		}
 		w.Header().Set("Retry-After", "30")
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met deze importsleutel; probeer het straks opnieuw")
 		return t, false

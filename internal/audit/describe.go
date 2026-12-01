@@ -346,6 +346,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			d = "1 week"
 		}
 		return fmt.Sprintf("'%s' weggezet uit Wat moet ik doen voor %s: %s", str(p, "title"), d, str(p, "reason"))
+	case "api_token.rate_limited":
+		what := "API-token"
+		if str(p, "kind") == "import" {
+			what = "Importsleutel"
+		}
+		return what + " " + str(p, "name") + " geremd: te veel aanvragen" + vanaf(e) + " (hoogstens één regel per uur)"
 	case "attention.reminded":
 		what := "1 rode regel"
 		if n, _ := p["count"].(float64); n != 1 {

@@ -155,6 +155,12 @@ func TestAPITokenRateLimit(t *testing.T) {
 	if got["a"] != 1 || got["b"] != 0 {
 		t.Fatalf("geremd: %v", got)
 	}
+	// Backlog 74: één regel in het logboek, ook na een tweede remming.
+	_ = get(a)
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'api_token.rate_limited' AND payload->>'name' = 'a'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("logboek: %d %v", n, err)
+	}
 }
 
 func TestHourCounter(t *testing.T) {
@@ -163,8 +169,10 @@ func TestHourCounter(t *testing.T) {
 	now := time.Date(2026, 12, 1, 10, 30, 0, 0, time.UTC)
 	c.add(id, now.Add(-30*time.Hour))
 	c.add(id, now.Add(-23*time.Hour))
-	c.add(id, now)
-	c.add(id, now)
+	// Backlog 74: alleen de eerste van het uur zegt true.
+	if !c.add(id, now) || c.add(id, now) {
+		t.Fatal("eerste van het uur")
+	}
 	if n := c.count(id, now); n != 3 {
 		t.Fatalf("%d", n)
 	}
