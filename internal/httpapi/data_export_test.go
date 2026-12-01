@@ -203,6 +203,16 @@ func TestDataExport(t *testing.T) {
 		!strings.Contains(body, ",db1,Media,prod,i9,lxc,120,cfupd-open,,,") || !strings.Contains(body, "cfupd-weg") {
 		t.Errorf("update_snapshots: %d %s", st, body)
 	}
+	// Backlog 285: een Toepassen; een andere taak telt niet.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, params, started_at, finished_at) VALUES
+		('cluster.apply', 'Toepassen', 'succeeded', $1, '{"mode": "change", "template": "vaultx", "version": "1.0.0", "revision": 7, "nodes": [{}, {}]}', now() - interval '90 seconds', now()),
+		('command.run', 'Iets anders', 'succeeded', $1, '{}', now(), now())`, cid); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/rollouts?format=csv&columns=cluster,environment,template,version,revision,mode,all_steps,status,nodes,snapshots,duration_seconds", tok.Token); st != http.StatusOK ||
+		strings.TrimSpace(body) != "cluster,environment,template,version,revision,mode,all_steps,status,nodes,snapshots,duration_seconds\nMedia,prod,vaultx,1.0.0,7,change,false,succeeded,2,0,90" {
+		t.Errorf("rollouts: %d %q", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {

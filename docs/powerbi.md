@@ -25,6 +25,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `incidents` | incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak (`note`, `note_by`) | periode |
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `jobs` | taak die in de periode begon: soort, titel, uitkomst, cluster, node, pogingen, duur en fout (300 tekens) | periode |
+| `rollouts` | Toepassen (`cluster.apply`) die in de periode begon: cluster, template, `version`, `revision`, `mode`, wie, uitkomst, `nodes`, `snapshots`, duur en fout | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
 | `logins_daily` | dag, gebruiker en uitkomst van de logins (`ok`, `failed`), met manier of reden; geen adressen | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
