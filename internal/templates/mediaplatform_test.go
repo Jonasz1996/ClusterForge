@@ -558,6 +558,10 @@ func TestMediaPlatformBackup(t *testing.T) {
 			if got := strings.Contains(n.log(), "app.cli backup-wipe-tables"); got != tc.exec {
 				t.Errorf("backup-wipe-tables gedraaid: %v", got)
 			}
+			// De melding in het meldingencentrum: alleen als de app hier draait.
+			if got := strings.Contains(n.log(), "app.cli backup-melding gelukt --waar "); got != tc.exec {
+				t.Errorf("backup-melding gedraaid: %v\n%s", got, n.log())
+			}
 		})
 	}
 	if dumps, _ := filepath.Glob(filepath.Join(n.dir, "backups", "platform-*-onbekend.dump")); len(dumps) == 0 {

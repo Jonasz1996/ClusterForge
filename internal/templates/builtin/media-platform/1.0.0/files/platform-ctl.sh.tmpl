@@ -424,6 +424,12 @@ wipe_tables() {
   [ -n "$list" ] || list=$(echo "$WIPE_TABLES" | tr ' ' '\n')
   printf '%s\n' "$list"
 }
+# Een melding in het belletje van de beheerders (meldingencentrum, platform-PR #241): alleen
+# als de app hier draait en de versie het commando kent. Nooit een fout: de back-up telt.
+backup_melding() {
+  systemctl is-active --quiet cf-platform || return 0
+  compose exec -T platform python -m app.cli backup-melding "$@" </dev/null >/dev/null 2>&1 || true
+}
 db_backup() {
   url=$(env_get PLATFORM_DATABASE_URL)
   rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
@@ -439,8 +445,13 @@ db_backup() {
   for t in $tables; do set -- "$@" "--exclude-table-data=$t"; done
   say "Back-up van de database $db naar $out (zonder de rijen van $(printf '%s' "$tables" | tr '\n' ' '))"
   PGPASSWORD=$pass pg_dump -Fc -h "$host" -p "$port" -U "$user" -d "$db" "$@" -f "$out.deel" &&
-    [ -s "$out.deel" ] && mv "$out.deel" "$out" || { rm -f "$out.deel"; fail "back-up mislukt"; }
+    [ -s "$out.deel" ] && mv "$out.deel" "$out" || {
+    rm -f "$out.deel"
+    backup_melding mislukt --reden "pg_dump van $db op $(hostname) mislukt"
+    fail "back-up mislukt"
+  }
   ls -lh "$out"
+  backup_melding gelukt --waar "$(hostname):$out"
   # shellcheck disable=SC2012
   ls -1t "$BACKUPS"/platform-*.dump 2>/dev/null | tail -n +6 | while read -r f; do rm -f "$f"; done
 }
