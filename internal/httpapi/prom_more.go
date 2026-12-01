@@ -103,3 +103,29 @@ func (s *Server) promSyslog(ctx context.Context, m *promWriter) {
 		m.line("clusterforge_syslog_forward_failing_since_timestamp_seconds", nil, float64(st.FailingSince.Unix()))
 	}
 }
+
+// promLoginBlocks schrijft de lopende blokkades van inloggen (backlog 164),
+// per gebruikersnaam en per IP, en hoeveel blokkades er de voorbije 24 uur
+// bijkwamen. Een golf blokkades wijst op een aanval.
+func (s *Server) promLoginBlocks(ctx context.Context, m *promWriter) {
+	if s.auth == nil {
+		return
+	}
+	c := map[string]int{"user": 0, "ip": 0}
+	for _, b := range s.auth.LoginBlocks(ctx) {
+		if b.ByIP {
+			c["ip"]++
+		} else {
+			c["user"]++
+		}
+	}
+	m.help("clusterforge_login_blocks", "gauge", "Lopende blokkades van inloggen, per gebruikersnaam (user) of IP (ip).")
+	m.counts("clusterforge_login_blocks", "by", c)
+	var n int
+	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int FROM events
+		WHERE action = 'auth.login_blocked' AND ts >= now() - interval '24 hours'`).Scan(&n); err != nil {
+		return
+	}
+	m.help("clusterforge_login_blocked_24h", "gauge", "Nieuwe blokkades van inloggen de voorbije 24 uur.")
+	m.line("clusterforge_login_blocked_24h", nil, float64(n))
+}

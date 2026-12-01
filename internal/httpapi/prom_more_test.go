@@ -4,6 +4,10 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // Backlog 163: het doorsturen naar syslog in Prometheus.
@@ -24,6 +28,31 @@ func TestPromSyslog(t *testing.T) {
 	out := m.b.String()
 	for _, want := range []string{"clusterforge_syslog_forward_enabled 1", "clusterforge_syslog_forward_ok 0",
 		"clusterforge_syslog_forward_sent_total 42", "clusterforge_syslog_forward_failing_since_timestamp_seconds ", "clusterforge_syslog_forward_behind "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+}
+
+// Backlog 164: lopende loginblokkades in Prometheus.
+func TestPromLoginBlocks(t *testing.T) {
+	e := newTestEnv(t)
+	e.api.loginLimiter = newIPLimiter(time.Millisecond, 1000)
+	e.createUser("jonas", "een-lang-wachtwoord", store.UserRoleAdmin)
+	ctx := context.Background()
+	m := &promWriter{}
+	e.api.promLoginBlocks(ctx, m)
+	if out := m.b.String(); !strings.Contains(out, `clusterforge_login_blocks{by="user"} 0`) || !strings.Contains(out, "clusterforge_login_blocked_24h 0") {
+		t.Fatalf("leeg: %s", out)
+	}
+	c := e.client()
+	for range auth.GuardUserMax {
+		c.login("jonas", "fout-wachtwoord", "")
+	}
+	m = &promWriter{}
+	e.api.promLoginBlocks(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_login_blocks{by="user"} 1`, `clusterforge_login_blocks{by="ip"} 0`, "clusterforge_login_blocked_24h 1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)
 		}
