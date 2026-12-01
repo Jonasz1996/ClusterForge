@@ -120,7 +120,7 @@ func (s *Server) promLoginBlocks(ctx context.Context, m *promWriter) {
 		}
 	}
 	m.help("clusterforge_login_blocks", "gauge", "Lopende blokkades van inloggen, per gebruikersnaam (user) of IP (ip).")
-	m.counts("clusterforge_login_blocks", "by", c)
+	m.counts("login_blocks", "by", c)
 	var n int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int FROM events
 		WHERE action = 'auth.login_blocked' AND ts >= now() - interval '24 hours'`).Scan(&n); err != nil {

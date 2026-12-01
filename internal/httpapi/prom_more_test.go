@@ -42,7 +42,7 @@ func TestPromLoginBlocks(t *testing.T) {
 	ctx := context.Background()
 	m := &promWriter{}
 	e.api.promLoginBlocks(ctx, m)
-	if out := m.b.String(); !strings.Contains(out, `clusterforge_login_blocks{by="user"} 0`) || !strings.Contains(out, "clusterforge_login_blocked_24h 0") {
+	if out := m.b.String(); strings.Contains(out, "clusterforge_clusterforge_") || !strings.Contains(out, "\nclusterforge_login_blocks{by=\"user\"} 0") || !strings.Contains(out, "clusterforge_login_blocked_24h 0") {
 		t.Fatalf("leeg: %s", out)
 	}
 	c := e.client()
