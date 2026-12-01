@@ -417,5 +417,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 279 | Update-snapshots: per cluster + taak opruimen | #558 |
 | 280 | Data: tabel update_snapshots | #559 |
 | 281 | Prometheus: mislukte snapshots vóór Toepassen | #560 |
-| 282 | Grafana: Wat moet ik doen per dag | PR_NR |
-| 283 | Grafana: VIP-wissels | PR_NR |
+| 282 | Grafana: Wat moet ik doen per dag | #561 |
+| 283 | Grafana: VIP-wissels | #561 |
