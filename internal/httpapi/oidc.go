@@ -864,3 +864,85 @@ func (s *Server) UnlinkOidcAccount(w http.ResponseWriter, r *http.Request, userI
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// SetAccountDisabled (backlog 313): een account uitschakelen of weer
+// inschakelen. Niets wordt verwijderd; uitschakelen beëindigt de sessies.
+// Je eigen account en de laatste actieve beheerder blijven altijd aan.
+func (s *Server) SetAccountDisabled(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.SetAccountDisabledJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	var username, role string
+	var disabled bool
+	err := s.pool.QueryRow(ctx, `SELECT username, role::text, disabled_at IS NOT NULL FROM users WHERE id = $1`, userID).Scan(&username, &role, &disabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if in.Disabled && userID == p.User.ID {
+		writeError(w, http.StatusConflict, "own_account", "je eigen account kan je niet uitschakelen")
+		return
+	}
+	if disabled == in.Disabled {
+		writeError(w, http.StatusConflict, "unchanged", "dit account staat al zo")
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_disabled")) {
+		return
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if in.Disabled && role == "admin" {
+		// Vergrendeld, zodat twee beheerders elkaar niet tegelijk uitschakelen.
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM (SELECT id FROM users WHERE role = 'admin' AND disabled_at IS NULL FOR UPDATE) a`).Scan(&n); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if n <= 1 {
+			writeError(w, http.StatusConflict, "last_admin", "dit is het laatste actieve beheerdersaccount")
+			return
+		}
+	}
+	q := `UPDATE users SET disabled_at = NULL, updated_at = now() WHERE id = $1`
+	action := "user.enabled"
+	if in.Disabled {
+		q, action = `UPDATE users SET disabled_at = now(), updated_at = now() WHERE id = $1`, "user.disabled"
+	}
+	if _, err := tx.Exec(ctx, q, userID); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if in.Disabled {
+		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, userID); err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+	}
+	if err := s.ev.Write(ctx, s.q.WithTx(tx), events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
+		Action: action, Payload: map[string]any{"username": username, "by": p.User.Username},
+	}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

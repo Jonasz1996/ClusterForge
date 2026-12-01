@@ -6,6 +6,7 @@ import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Field, Input } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
+import { useMe } from "@/lib/auth";
 
 const accountsKey = ["auth", "oidc", "accounts"] as const;
 
@@ -18,7 +19,9 @@ export function AccountsCard() {
     queryKey: accountsKey,
     queryFn: async () => unwrap(await api.GET("/auth/oidc/accounts")).items,
   });
+  const me = useMe().data;
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [now] = useState(() => Date.now());
   const unlink = useMutation({
     mutationFn: async (id: string) =>
@@ -29,7 +32,25 @@ export function AccountsCard() {
       toast("Ontkoppeld van Authentik; de sessies van dat account zijn afgemeld.");
     },
   });
-  const err = unlink.error instanceof ApiError ? unlink.error.message : null;
+  // Backlog 313: een ander account uitschakelen of weer inschakelen.
+  const toggle = useMutation({
+    mutationFn: async (v: { id: string; disabled: boolean }) =>
+      unwrap(
+        await api.PUT("/auth/accounts/{userId}/disabled", {
+          params: { path: { userId: v.id } },
+          body: { disabled: v.disabled, password: password || undefined, totp_code: code || undefined },
+        }),
+      ),
+    onSuccess: (_d, v) => {
+      setPassword("");
+      setCode("");
+      void qc.invalidateQueries({ queryKey: accountsKey });
+      toast(v.disabled ? "Account uitgeschakeld; de sessies zijn afgemeld." : "Account weer ingeschakeld.");
+    },
+  });
+  const errOf = (e: unknown) => (e instanceof ApiError ? e.message : null);
+  const err = errOf(unlink.error) ?? errOf(toggle.error);
+  const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
   const zonder2fa = rows.filter((a) => !a.disabled && !a.totp_enabled).length;
@@ -81,7 +102,31 @@ export function AccountsCard() {
                         <span className="text-slate-500">nooit</span>
                       )}
                     </td>
-                    <td className="py-1.5 text-right">
+                    <td className="space-x-2 whitespace-nowrap py-1.5 text-right">
+                      {me && a.id !== me.user.id && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!confirmed || toggle.isPending}
+                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          onClick={async () => {
+                            const ok = a.disabled
+                              ? await askConfirm(`${a.username} weer inschakelen?`, {
+                                  confirmLabel: "Inschakelen",
+                                  what: `${a.username} kan daarna weer aanmelden met het eigen wachtwoord en de eigen code.`,
+                                  undo: "Opnieuw uitschakelen kan hier.",
+                                })
+                              : await askConfirm(`${a.username} uitschakelen?`, {
+                                  confirmLabel: "Uitschakelen",
+                                  what: `${a.username} kan niet meer aanmelden, lokaal noch via Authentik; alle sessies worden afgemeld. Er wordt niets verwijderd.`,
+                                  undo: "Weer inschakelen kan hier; wachtwoord, 2FA en koppeling blijven bewaard.",
+                                });
+                            if (ok) toggle.mutate({ id: a.id, disabled: !a.disabled });
+                          }}
+                        >
+                          {a.disabled ? "Inschakelen…" : "Uitschakelen…"}
+                        </Button>
+                      )}
                       {a.authentik_linked && (
                         <Button
                           type="button"
@@ -109,16 +154,31 @@ export function AccountsCard() {
             </table>
           </div>
         )}
-        {linked > 0 && (
-          <Field label="Je eigen wachtwoord" htmlFor="accounts-unlink-pw" hint="Nodig om een ander account te ontkoppelen">
-            <Input
-              id="accounts-unlink-pw"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
+        {rows.length > 1 && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Je eigen wachtwoord"
+              htmlFor="accounts-unlink-pw"
+              hint="Nodig om een ander account te ontkoppelen of uit te schakelen"
+            >
+              <Input
+                id="accounts-unlink-pw"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+            <Field label="Of je 2FA-code" htmlFor="accounts-code" hint="Met 2FA aan volstaat voor uitschakelen de code">
+              <Input
+                id="accounts-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </Field>
+          </div>
         )}
         {err && <Alert>{err}</Alert>}
       </div>

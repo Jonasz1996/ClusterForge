@@ -18566,6 +18566,17 @@ type ExportAuditParamsActorType string
 // ExportAuditParamsPreset defines parameters for ExportAudit.
 type ExportAuditParamsPreset string
 
+// SetAccountDisabledJSONBody defines parameters for SetAccountDisabled.
+type SetAccountDisabledJSONBody struct {
+	Disabled bool `json:"disabled"`
+
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string `json:"password,omitempty"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // UnblockLoginJSONBody defines parameters for UnblockLogin.
 type UnblockLoginJSONBody struct {
 	ByIp *bool `json:"by_ip,omitempty"`
@@ -19668,6 +19679,9 @@ type SnoozeAttentionJSONRequestBody SnoozeAttentionJSONBody
 // UpdateAuditArchiveJSONRequestBody defines body for UpdateAuditArchive for application/json ContentType.
 type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
 
+// SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
+type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -20486,6 +20500,9 @@ type ServerInterface interface {
 	// GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 	// (GET /audit/integrity/seals)
 	GetAuditSeals(w http.ResponseWriter, r *http.Request)
+	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
+	// (PUT /auth/accounts/{userId}/disabled)
+	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// ClearMyKnownIps De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste)
 	// (DELETE /auth/known-ips)
 	ClearMyKnownIps(w http.ResponseWriter, r *http.Request)
@@ -22418,6 +22435,12 @@ func (_ Unimplemented) CheckAuditIntegrity(w http.ResponseWriter, r *http.Reques
 // GetAuditSeals Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
 // (GET /audit/integrity/seals)
 func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
+// (PUT /auth/accounts/{userId}/disabled)
+func (_ Unimplemented) SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26889,6 +26912,32 @@ func (siw *ServerInterfaceWrapper) GetAuditSeals(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAuditSeals(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAccountDisabled operation middleware
+func (siw *ServerInterfaceWrapper) SetAccountDisabled(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAccountDisabled(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41457,6 +41506,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/oidc/accounts/{userId}/unlink", wrapper.UnlinkOidcAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/accounts/{userId}/disabled", wrapper.SetAccountDisabled)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)

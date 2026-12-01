@@ -358,6 +358,34 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/disabled:
+    put:
+      operationId: setAccountDisabled
+      summary: Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
+      description: |
+        Niets wordt verwijderd. Uitschakelen beëindigt alle sessies van dat account. Je eigen account en het laatste actieve
+        beheerdersaccount kan je niet uitschakelen.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disabled]
+              properties:
+                disabled: { type: boolean }
+                password: { type: string, description: Je eigen wachtwoord (zonder 2FA) }
+                totp_code: { type: string, description: Je code (met 2FA) }
+      responses:
+        "204": { description: Gewijzigd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback

@@ -376,6 +376,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts/{userId}/disabled": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
+     * @description Niets wordt verwijderd. Uitschakelen beëindigt alle sessies van dat account. Je eigen account en het laatste actieve
+     *     beheerdersaccount kan je niet uitschakelen.
+     */
+    put: operations["setAccountDisabled"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -21554,6 +21575,42 @@ export interface operations {
       401: components["responses"]["Error"];
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  setAccountDisabled: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          disabled: boolean;
+          /** @description Je eigen wachtwoord (zonder 2FA) */
+          password?: string;
+          /** @description Je code (met 2FA) */
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Gewijzigd */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      409: components["responses"]["Error"];
       429: components["responses"]["Error"];
     };
   };
