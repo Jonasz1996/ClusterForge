@@ -547,4 +547,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 355 | API-gids ronde 28 en lijst ronde 29 | #633 |
 | 356 | Prometheus: vastgelopen MariaDB met alarmen | #634 |
 | 357 | Wat moet ik doen: MariaDB-agent te oud voor zelfherstel | #635 |
-| 358 | Herstel-paneel: laatste ingrepen van het zelfherstel | PR_NR |
+| 358 | Herstel-paneel: laatste ingrepen van het zelfherstel | #636 |
