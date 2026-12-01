@@ -42,6 +42,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"databases", s.databaseAttention},
 		// Backlog 38: sleutels die al 90 dagen niemand gebruikt.
 		{"unusedToken", s.unusedTokenAttention},
+		// Backlog 71: API-tokens die (bijna) verlopen.
+		{"apiTokenExpiry", s.apiTokenExpiryAttention},
 	}}
 	p.results = make([][]gen.AttentionItem, len(p.jobs))
 	p.took = make([]time.Duration, len(p.jobs))
