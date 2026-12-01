@@ -173,7 +173,7 @@ func TestBundleMessage(t *testing.T) {
 		ms = append(ms, Message{Title: "m" + string(rune('a'+i)), Level: lvl})
 	}
 	b := bundleMessage(ms, "https://cf", time.Now())
-	if b.Level != "warning" || !strings.HasPrefix(b.Body, "• mo\n") || !strings.Contains(b.Body, "… en nog 3.") || b.Link != "https://cf/logboek" {
+	if b.Level != "warning" || !strings.HasPrefix(b.Body, "• mo\n") || !strings.Contains(b.Body, "… en nog 3.") || b.Link != "https://cf/#attention-list" {
 		t.Errorf("bundel: %+v", b)
 	}
 }

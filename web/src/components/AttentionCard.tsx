@@ -77,6 +77,15 @@ export function AttentionCard() {
   const shown = tools ? items.filter((i) => attentionMatches(i, query)) : items;
   const now = shown.filter((i) => i.tone === "red");
   const later = shown.filter((i) => i.tone !== "red");
+  // Backlog 218: een gebundelde melding linkt naar /#attention-list; de
+  // lijst staat er pas na het laden, dus dan pas scrollen (één keer).
+  const loaded = q.isSuccess;
+  useEffect(() => {
+    if (!loaded || window.location.hash !== "#attention-list") return;
+    document
+      .getElementById("attention-list")
+      ?.scrollIntoView({ block: "center" });
+  }, [loaded]);
   // Backlog 61: z zet de cursor in het zoekveld (/ is al Zoeken overal).
   useEffect(() => {
     if (!tools) return;
