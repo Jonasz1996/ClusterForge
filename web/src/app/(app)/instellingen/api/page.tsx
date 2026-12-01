@@ -794,6 +794,15 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_crowdsec_nodes{"{state}"}
+              </code>
+              : nodes met CrowdSec door ClusterForge beheerd (managed) en waarop
+              het draait (running); daarnaast clusterforge_crowdsec_bouncers
+              {"{state}"} (up, down), _active_bans, _alerts_24h en
+              _node_warnings{"{node}"}.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

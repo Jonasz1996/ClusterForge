@@ -87,7 +87,6 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 190 | Prometheus: CrowdSec (LAPI bereikbaar, actieve bans) | bewaking | M | Een stille CrowdSec valt nu niet op buiten de GUI. |
 | 191 | Prometheus: Kubernetes (nodes niet klaar, pods die blijven herstarten) | bewaking | M | De score ziet het, /metrics niet. |
 | 192 | Prometheus: OPNsense (CARP-stand per firewall) | bewaking | M | Een firewall die BACKUP blijft na een wissel, moet opvallen. |
 | 193 | Wat moet ik doen: cluster zonder back-upcontrole in vijf weken | bewaking | M | Eerst nakijken of het beleid dit al meldt. |
@@ -287,4 +286,5 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 | 186 | Dagoverzicht Zabbix | #456 |
 | 187 | Weekrapport Zabbix | #457 |
 | 188 | Weekrapport failovertest per cluster | #458 |
-| 189 | Prometheus publicatie | PR_NR |
+| 189 | Prometheus publicatie | #459 |
+| 190 | Prometheus CrowdSec | PR_NR |

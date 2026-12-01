@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
@@ -361,5 +362,45 @@ func promPublishFrom(m *promWriter, ov *publish.Overview) {
 	m.help("clusterforge_publish_host_problem", "gauge", "1 per proxy host met een probleem, met het ergste niveau (warn of crit).")
 	for _, b := range bads {
 		m.line("clusterforge_publish_host_problem", map[string]string{"domain": b.domain, "level": b.level}, 1)
+	}
+}
+
+// promCrowdSec schrijft de cijfers van de pagina CrowdSec (backlog 190):
+// beheerde nodes en hoeveel CrowdSec draaien, bouncers die niet draaien,
+// actieve bans, alerts van 24 uur en de waarschuwingen per node.
+func (s *Server) promCrowdSec(ctx context.Context, m *promWriter) {
+	if s.crowdsec == nil {
+		return
+	}
+	o, err := s.crowdsec.Overview(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: crowdsec", "err", err)
+		return
+	}
+	promCrowdSecFrom(m, o)
+}
+
+func promCrowdSecFrom(m *promWriter, o crowdsec.Overview) {
+	if o.Stats.Managed == 0 {
+		return
+	}
+	st := o.Stats
+	m.help("clusterforge_crowdsec_nodes", "gauge", "Nodes met CrowdSec door ClusterForge beheerd (managed) en waarop het draait (running).")
+	m.counts("crowdsec_nodes", "state", map[string]int{"managed": st.Managed, "running": st.Running})
+	m.help("clusterforge_crowdsec_bouncers", "gauge", "Bouncers per toestand; down betekent dat bans niet tegengehouden worden.")
+	m.counts("crowdsec_bouncers", "state", map[string]int{"up": st.Bouncers - st.BouncersDown, "down": st.BouncersDown})
+	m.help("clusterforge_crowdsec_active_bans", "gauge", "Actieve bans (decisions) over alle nodes.")
+	m.line("clusterforge_crowdsec_active_bans", nil, float64(st.ActiveBans))
+	m.help("clusterforge_crowdsec_alerts_24h", "gauge", "Alerts van CrowdSec de voorbije 24 uur.")
+	m.line("clusterforge_crowdsec_alerts_24h", nil, float64(st.Alerts24h))
+	per := map[string]int{}
+	for _, w := range o.Warnings {
+		per[w.Hostname]++
+	}
+	m.help("clusterforge_crowdsec_node_warnings", "gauge", "Waarschuwingen van de pagina CrowdSec per node (offline, draait niet, bron leest niets ...).")
+	for _, n := range o.Nodes {
+		if n.Enabled && n.Managed {
+			m.line("clusterforge_crowdsec_node_warnings", map[string]string{"node": n.Hostname}, float64(per[n.Hostname]))
+		}
 	}
 }

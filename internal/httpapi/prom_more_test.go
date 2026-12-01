@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
@@ -186,6 +187,33 @@ func TestPromPublishFrom(t *testing.T) {
 	}
 	if strings.Contains(out, `read_timestamp_seconds{system="authentik"}`) {
 		t.Errorf("authentik zonder ReadAt:\n%s", out)
+	}
+	checkPromText(t, out)
+}
+
+// Backlog 190: CrowdSec in Prometheus.
+func TestPromCrowdSecFrom(t *testing.T) {
+	m := &promWriter{}
+	promCrowdSecFrom(m, crowdsec.Overview{})
+	if m.b.Len() != 0 {
+		t.Fatalf("zonder beheerde nodes: %s", m.b.String())
+	}
+	o := crowdsec.Overview{
+		Stats:    crowdsec.Stats{Managed: 2, Running: 1, Bouncers: 2, BouncersDown: 1, ActiveBans: 40, Alerts24h: 7},
+		Nodes:    []crowdsec.Node{{Hostname: "npm1", Enabled: true, Managed: true}, {Hostname: "npm2", Enabled: true, Managed: true}, {Hostname: "uit"}},
+		Warnings: []crowdsec.Warning{{Hostname: "npm2", Text: "offline"}},
+	}
+	promCrowdSecFrom(m, o)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_crowdsec_nodes{state="running"} 1`, `clusterforge_crowdsec_bouncers{state="down"} 1`,
+		"clusterforge_crowdsec_active_bans 40", "clusterforge_crowdsec_alerts_24h 7",
+		`clusterforge_crowdsec_node_warnings{node="npm1"} 0`, `clusterforge_crowdsec_node_warnings{node="npm2"} 1`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `"uit"`) {
+		t.Errorf("node uit te veel:\n%s", out)
 	}
 	checkPromText(t, out)
 }
