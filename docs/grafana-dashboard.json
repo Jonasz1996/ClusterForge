@@ -1668,6 +1668,132 @@
           }
         ]
       }
+    },
+    {
+      "id": 17,
+      "title": "Mislukte Toepassen per node",
+      "type": "table",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${DS_INFINITY}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 12,
+        "h": 8
+      },
+      "description": "Welke node houdt updates tegen: de mislukte Toepassen per node waar ze stopte (rollouts.failed_node) in de gekozen periode. Open Taken → Toepassen mislukt voor de fout.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_INFINITY}"
+          },
+          "type": "csv",
+          "parser": "backend",
+          "source": "url",
+          "format": "table",
+          "url": "${cf}/api/v1/data/rollouts?format=csv&columns=failed_node,cluster,status,job_id&from=${__from:date:iso}&to=${__to:date:iso}",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "root_selector": "",
+          "columns": [
+            {
+              "selector": "failed_node",
+              "text": "failed_node",
+              "type": "string"
+            },
+            {
+              "selector": "cluster",
+              "text": "cluster",
+              "type": "string"
+            },
+            {
+              "selector": "status",
+              "text": "status",
+              "type": "string"
+            },
+            {
+              "selector": "job_id",
+              "text": "job_id",
+              "type": "string"
+            }
+          ]
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "status",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": "failed"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "failed_node": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "cluster": {
+                "aggregations": [],
+                "operation": "groupby"
+              },
+              "job_id": {
+                "aggregations": [
+                  "count"
+                ],
+                "operation": "aggregate"
+              }
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "failed_node": "Node",
+              "cluster": "Cluster",
+              "job_id (count)": "Mislukt"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Mislukt",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     }
   ]
 }
