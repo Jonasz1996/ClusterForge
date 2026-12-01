@@ -72,6 +72,6 @@ Wie via Authentik aanmeldde, bevestigt een gevoelige wijziging die meer dan vijf
 
 ## Opvolgen
 
-- Prometheus: `clusterforge_logins_24h{outcome}` en `clusterforge_accounts{kind}` (`without_2fa`, `admin_without_2fa`, `authentik_linked`, `break_glass`, `break_glass_untested`, `stale`), met het alarm **ClusterForgeBeheerderZonder2FA** ([prometheus.md](prometheus.md)).
+- Prometheus: `clusterforge_logins_24h{outcome}` en `clusterforge_accounts{kind}` (`without_2fa`, `admin_without_2fa`, `authentik_linked`, `break_glass`, `break_glass_untested`, `stale`), `clusterforge_oidc{kind}` (`enabled`, `reachable`), met de alarmen **ClusterForgeBeheerderZonder2FA**, **ClusterForgeAuthentikOnbereikbaar**, **ClusterForgeGeenBreakGlass** en **ClusterForgeBreakGlassNietGetest** ([prometheus.md](prometheus.md)).
 - Power BI en Excel: de tabellen `users` en `logins_daily` ([powerbi.md](powerbi.md)).
 - Het logboek (**Logboek → Aanmelden en accounts**): `user.created`, `user.role_changed`, `user.reset`, `user.disabled`, `user.enabled`, `user.break_glass_changed`, `auth.break_glass_login`, `user.oidc_linked`, `user.oidc_unlinked`, `auth.login` en `auth.login_failed`.

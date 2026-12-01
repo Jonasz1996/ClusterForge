@@ -42,3 +42,23 @@ func (s *Server) promAccounts(ctx context.Context, m *promWriter) {
 	m.counts("accounts", "kind", map[string]int{"total": total, "without_2fa": no2fa, "admin_without_2fa": adminNo2fa, "authentik_linked": linked,
 		"break_glass": bg, "break_glass_untested": bgUntested, "stale": stale})
 }
+
+// promOIDC (backlog 334): staat inloggen via Authentik aan, en antwoordt
+// Authentik (dezelfde controle als de loginpagina, hoogstens één per
+// minuut). Uit: reachable 0, het alarm kijkt ook naar enabled.
+func (s *Server) promOIDC(ctx context.Context, m *promWriter) {
+	o, err := s.loadOIDC(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: Authentik", "err", err)
+		return
+	}
+	enabled, reachable := 0, 0
+	if o.Enabled && o.Issuer != "" && o.ClientID != "" {
+		enabled = 1
+		if s.oidcReachable(ctx, o.Issuer) {
+			reachable = 1
+		}
+	}
+	m.help("clusterforge_oidc", "gauge", "Inloggen via Authentik: enabled (1 als het aan staat) en reachable (1 als Authentik antwoordt; 0 als het uit staat).")
+	m.counts("oidc", "kind", map[string]int{"enabled": enabled, "reachable": reachable})
+}
