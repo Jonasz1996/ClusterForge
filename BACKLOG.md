@@ -177,6 +177,8 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 368 | Authentik-specificatie: `idle_session_timeout = 120s` op de PostgreSQL-rol authentik (vanaf 2025.10 geen Redis; ~100 idle verbindingen per node) | recept | H | Opdracht Jonas 1/12: max_connections (300) liep vol, Authentik gaf fout 500. Na de tokenstop als eerste. |
+| 369 | Zelfherstel PostgreSQL-verbindingen voor elke app met PostgreSQL: bewaken dat max_connections niet volloopt, idle verbindingen afbreken, alarm (zoals het MariaDB-zelfherstel) | db | H | Opdracht Jonas 1/12, samen met 368; commit melden als het op main staat. |
 | 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
 | 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
 | 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |
