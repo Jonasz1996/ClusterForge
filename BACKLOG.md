@@ -7,10 +7,25 @@ lijst leeg, dan komt er een nieuwe.
 
 Prioriteit: **H** hoog, **M** middel, **L** laag.
 
+Ronde 2 (30/11 avond): punten 1 tot 16 zijn klaar (#216 tot #241); 17 tot 28
+zijn de nieuwe lijst.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 17 | Wat moet ik doen: een regel tijdelijk wegzetten (1 dag of 1 week), met bevestiging en een reden; komt vanzelf terug en staat in het logboek | UX | H | Een bekend probleem (bv. een SSD die al besteld is) verdringt nu de rest. |
+| 18 | Meldingen per kanaal: kiezen welke regels naar welk kanaal gaan (gsm alleen kritiek, Discord alles) | feature | H | Nu krijgt elk kanaal alles; dat maakt de gsm luid of Discord leeg. |
+| 19 | Dagelijkse samenvatting om 8 u als melding: wat plat lag, mislukte taken, de top 5 van Wat moet ik doen | feature | M | Eén blik per dag in plaats van losse meldingen. |
+| 20 | Flaky test TestGitOpsApply (timeout in de volle suite) stabiel maken | tests | M | Faalde één keer bij de volle run op 30/11 en slaagde daarna; CI mag niet willekeurig rood worden. |
+| 21 | Cache van Wat moet ik doen ook leegmaken na afgelopen taken en statuswissels van agents, niet alleen na schrijfacties via de API | performance | M | Na een taak die vanzelf klaar is, kan de lijst tot 15 s achterlopen. |
+| 22 | HAProxy-statspagina zonder login opsporen (scan en pentestimport) als bevinding met oplossing | security | M | Op de databaseclusters staat stats op *:7000 zonder login. |
+| 23 | Capaciteitsplanning ook voor geheugen per Proxmox-host (trend uit VictoriaMetrics) | feature | M | Nu alleen schijven; geheugen loopt op een volle host eerder vol. |
+| 24 | Authentik bewaken: outposts en certificaten die verlopen, via de Authentik-API, in Wat moet ik doen | SSO | M | Authentik is de voordeur; een verlopen certificaat of een dode outpost merk je nu pas bij het inloggen. |
+| 25 | Login-blokkades in de database, zodat een herstart of de tweede server van een HA-paar ze kent | security | L | Nu in het geheugen van één server. |
+| 26 | Weekrapport afdrukbaar (print-opmaak, één A4 per onderdeel) en maandag 8 u als melding met link | UX | L | Om het rapport te bewaren of door te sturen. |
+| 27 | Logboek doorsturen naar syslog (RFC 5424, TCP/TLS) voor een SIEM | integratie | L | Vergelijkbare tools sturen hun audit naar een centrale log. |
+| 28 | API-handleiding in de app: import (cfi_) en dashboard (cfa_) met voorbeelden per taal | docs | L | Het pentestproject en aiverslag gebruiken de API; nu staat het verspreid in de UI. |
 
 ## Klaar
 
