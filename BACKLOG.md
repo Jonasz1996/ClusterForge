@@ -395,4 +395,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 264 | Ruis als CSV | #538 |
 | 265 | Data: zabbix_problems met tags | #539 |
 | 266 | docs/README.md | #540 |
-| 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | PR_NR |
+| 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | #541 |
