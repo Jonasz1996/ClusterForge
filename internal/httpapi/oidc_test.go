@@ -247,9 +247,10 @@ func TestOIDCLogin(t *testing.T) {
 	}
 	var accs struct {
 		Items []struct {
-			ID              string `json:"id"`
-			Username        string `json:"username"`
-			AuthentikLinked bool   `json:"authentik_linked"`
+			ID              string  `json:"id"`
+			Username        string  `json:"username"`
+			AuthentikLinked bool    `json:"authentik_linked"`
+			LastLoginAt     *string `json:"last_login_at"`
 		} `json:"items"`
 	}
 	if s := local.do("GET", "/api/v1/auth/oidc/accounts", nil, &accs); s != 200 {
@@ -257,6 +258,10 @@ func TestOIDCLogin(t *testing.T) {
 	}
 	tweede := ""
 	for _, a := range accs.Items {
+		// Backlog 302: iedereen hier meldde al eens aan.
+		if a.LastLoginAt == nil {
+			t.Errorf("%s zonder laatste login", a.Username)
+		}
 		if a.Username == "tweede" && a.AuthentikLinked {
 			tweede = a.ID
 		}

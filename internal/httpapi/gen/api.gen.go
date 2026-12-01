@@ -14543,9 +14543,15 @@ type OidcAccount struct {
 	CreatedAt       time.Time          `json:"created_at"`
 	Disabled        bool               `json:"disabled"`
 	Id              openapi_types.UUID `json:"id"`
-	Role            Role               `json:"role"`
-	TotpEnabled     bool               `json:"totp_enabled"`
-	Username        string             `json:"username"`
+
+	// LastLoginAt De laatste gelukte login; null: nooit aangemeld
+	LastLoginAt nullable.Nullable[time.Time] `json:"last_login_at,omitempty"`
+
+	// LastLoginMethod password of oidc; leeg zonder login
+	LastLoginMethod *string `json:"last_login_method,omitempty"`
+	Role            Role    `json:"role"`
+	TotpEnabled     bool    `json:"totp_enabled"`
+	Username        string  `json:"username"`
 }
 
 // OidcLogin defines model for OidcLogin.

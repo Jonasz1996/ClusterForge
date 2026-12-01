@@ -14024,6 +14024,13 @@ export interface components {
       disabled: boolean;
       /** Format: date-time */
       created_at: string;
+      /**
+       * Format: date-time
+       * @description De laatste gelukte login; null: nooit aangemeld
+       */
+      last_login_at?: string | null;
+      /** @description password of oidc; leeg zonder login */
+      last_login_method?: string;
     };
     RecoveryRequest: {
       username: string;

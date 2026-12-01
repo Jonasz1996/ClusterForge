@@ -19,6 +19,7 @@ export function AccountsCard() {
     queryFn: async () => unwrap(await api.GET("/auth/oidc/accounts")).items,
   });
   const [password, setPassword] = useState("");
+  const [now] = useState(() => Date.now());
   const unlink = useMutation({
     mutationFn: async (id: string) =>
       unwrap(await api.POST("/auth/oidc/accounts/{userId}/unlink", { params: { path: { userId: id } }, body: { password } })),
@@ -32,6 +33,10 @@ export function AccountsCard() {
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
   const zonder2fa = rows.filter((a) => !a.disabled && !a.totp_enabled).length;
+  // Backlog 302: accounts die al 90 dagen (of nooit) aanmeldden.
+  const oud = rows.filter(
+    (a) => !a.disabled && (!a.last_login_at || now - new Date(a.last_login_at).getTime() > 90 * 86_400_000),
+  ).length;
 
   return (
     <Card title="Accounts">
@@ -40,6 +45,7 @@ export function AccountsCard() {
           Elk account meldt altijd lokaal aan met gebruikersnaam, wachtwoord en code. Een koppeling met Authentik is een extra
           weg, die de gebruiker zelf legt bij Authentik koppelen.
           {rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
+          {oud > 0 && ` ${oud} actief zonder login in 90 dagen: kijk of ze nog nodig zijn.`}
         </p>
         {q.isError && <Alert>De accounts laden mislukte.</Alert>}
         {rows.length > 0 && (
@@ -51,6 +57,7 @@ export function AccountsCard() {
                   <th className="py-1 pr-3 font-medium">Rol</th>
                   <th className="py-1 pr-3 font-medium">2FA</th>
                   <th className="py-1 pr-3 font-medium">Authentik</th>
+                  <th className="py-1 pr-3 font-medium">Laatst aangemeld</th>
                   <th className="py-1" />
                 </tr>
               </thead>
@@ -64,6 +71,16 @@ export function AccountsCard() {
                     <td className="py-1.5 pr-3">{a.role === "admin" ? "beheerder" : "kijker"}</td>
                     <td className="py-1.5 pr-3">{a.totp_enabled ? "ja" : <span className="text-amber-700 dark:text-amber-300">nee</span>}</td>
                     <td className="py-1.5 pr-3">{a.authentik_linked ? "gekoppeld" : "—"}</td>
+                    <td className="py-1.5 pr-3">
+                      {a.last_login_at ? (
+                        <span title={new Date(a.last_login_at).toLocaleString("nl-BE")}>
+                          {new Date(a.last_login_at).toLocaleDateString("nl-BE")}
+                          {a.last_login_method === "oidc" ? " (Authentik)" : ""}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">nooit</span>
+                      )}
+                    </td>
                     <td className="py-1.5 text-right">
                       {a.authentik_linked && (
                         <Button
