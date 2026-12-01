@@ -23,7 +23,6 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 51 | Tests: elke route uit openapi.yaml heeft een handler en wordt in een test aangeroepen | tests | L | Een vergeten route valt nu pas in de webinterface op |
 | 52 | Authentik: rol bij elke login opnieuw uit de groepen halen | SSO | M | Wie uit de admingroep gaat, blijft nu admin |
 
 ## Klaar
@@ -80,3 +79,4 @@ Galera achter HAProxy, Keepalived, PBS) en over sneller en beter meten.
 | 48 | Zoeken en groeperen in Wat moet ik doen | #276 |
 | 49 | Dagoverzicht noemt wat het langst openstaat | #277 |
 | 50 | Herinnering bij rode regel na X uur | #278 |
+| 51 | Test dat elke route een handler heeft | #279 |
