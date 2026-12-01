@@ -72,14 +72,14 @@ Handige eerste rapporten:
 
 Een rapport van één pagina dat elke maand hetzelfde toont: hoe beschikbaar alles was, wat er misging en hoeveel ruis de meldingen hadden.
 
-1. Laad `uptime_daily`, `incidents`, `jobs_daily` en `notify_daily` zoals hierboven, met `from` op de eerste van vorige maand. Zet `day` en `started_at` op het type datum.
+1. Laad `uptime_daily`, `incidents`, `jobs_daily`, `jobs`, `notify_daily`, `notify_titles` en `logins_daily` zoals hierboven, met `from` op de eerste van vorige maand. Zet `day` en `started_at` op het type datum.
 2. Maak een datumtabel (**Modelleren → Nieuwe tabel**):
 
    ```
    Datum = CALENDAR(DATE(2026, 1, 1), TODAY())
    ```
 
-   en koppel `Datum[Date]` aan `uptime_daily[day]`, `jobs_daily[day]`, `notify_daily[day]` en `incidents[started_at]` (als datum).
+   en koppel `Datum[Date]` aan `uptime_daily[day]`, `jobs_daily[day]`, `notify_daily[day]`, `notify_titles[day]`, `logins_daily[day]`, `jobs[created_at]` en `incidents[started_at]` (de tijden als datum).
 3. Maatregelen (**Nieuwe meting**):
 
    ```
@@ -88,13 +88,17 @@ Een rapport van één pagina dat elke maand hetzelfde toont: hoe beschikbaar all
    Mislukte taken = CALCULATE(SUM(jobs_daily[count]), jobs_daily[status] = "failed")
    Meldingen los = CALCULATE(SUM(notify_daily[count]), notify_daily[outcome] = "sent")
    Meldingen tegengehouden = CALCULATE(SUM(notify_daily[count]), notify_daily[outcome] IN {"repeat", "muted", "limited", "quiet"})
+   Mislukte logins = CALCULATE(SUM(logins_daily[count]), logins_daily[outcome] = "failed")
+   Langste taak (min) = DIVIDE(MAX(jobs[duration_seconds]), 60)
    ```
 
 4. De pagina:
    - een **slicer** op `Datum[Date]` met **Relatief datumfilter: vorige 1 maand**;
-   - vier **kaarten**: Uptime %, Keren plat, Mislukte taken, Meldingen tegengehouden;
+   - zes **kaarten**: Uptime %, Keren plat, Mislukte taken, Meldingen tegengehouden, Mislukte logins en Langste taak (min);
    - een **tabel** met `uptime_daily[cluster]` en Uptime %, oplopend gesorteerd, zodat het slechtste cluster bovenaan staat;
    - een **gestapeld kolomdiagram** van `notify_daily[count]` per week, met `outcome` als legenda: zo zie je of het bundelen en dempen de ruis echt kleiner maakt;
+   - een **tabel** van `notify_titles` met `title` en de som van `count`, aflopend en beperkt tot de top 10 (**Filters → Top N**): wie maakt het meeste lawaai;
+   - een **tabel** van `jobs` met `status = failed`, met `title`, `kind`, `cluster`, `created_at` en `error`: wat er precies misliep;
    - de lijst `incidents` met `title`, `clusters`, `duration_minutes` en `note` (de oorzaak, zoals die bij het incident genoteerd werd).
 5. Publiceer naar de Power BI-service en plan een vernieuwing (dagelijks is genoeg). De service bereikt `192.168.113.153` alleen via een **on-premises data gateway** in je netwerk.
 
