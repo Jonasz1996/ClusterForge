@@ -435,4 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 289 | cssthema en VaultX wachten na herstart op gezond | #565 |
 | 290 | Authentik wacht na nieuw image op ready | #566 |
 | 291 | Toepassen toont de back-up vooraf per recept | #567 |
-| 292 | Authentik terugzetten met commando's over alle nodes | PR_NR |
+| 292 | Authentik terugzetten met commando's over alle nodes | #568 |
