@@ -309,4 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 204 | Handleiding Power BI: maandrapport | #478 |
 | 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | #479 |
 | 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |
-| 207 | Zabbix: van een host naar zijn dashboard | PR_NR |
+| 207 | Zabbix: van een host naar zijn dashboard | #480 |
