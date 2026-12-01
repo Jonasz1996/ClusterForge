@@ -752,7 +752,7 @@ func (r *reach) links(e Entry, f facts, dist float64) []string {
 		case 1:
 			out = append(out, fmt.Sprintf("De Proxmox-host ging offline voordat %s erop down ging.", r.hostnames(hit)))
 		default:
-			out = append(out, fmt.Sprintf("De Proxmox-host ging offline voordat %d VM's erop down gingen: %s.", len(hit), r.hostnames(hit)))
+			out = append(out, fmt.Sprintf("De Proxmox-host ging offline voordat %d VM's of containers erop down gingen: %s.", len(hit), r.hostnames(hit)))
 		}
 	}
 	if e.Source == SourceLog && e.Action == "kube.rolled_out" {

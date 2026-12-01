@@ -210,7 +210,7 @@ func TestAnalyzeHostOffline(t *testing.T) {
 	if top.EntryID != offline.ID || top.Level != LevelLikely || top.Score != 1 {
 		t.Fatalf("eerste oorzaak = %+v", top)
 	}
-	if !slices.Contains(top.Reasons, "De Proxmox-host ging offline voordat 3 VM's erop down gingen: solo, web-01 en web-02.") ||
+	if !slices.Contains(top.Reasons, "De Proxmox-host ging offline voordat 3 VM's of containers erop down gingen: solo, web-01 en web-02.") ||
 		!slices.Contains(top.Reasons, "Op Proxmox-host pve1, waar solo, web-01 en web-02 op draaien.") {
 		t.Fatalf("redenen = %q", top.Reasons)
 	}

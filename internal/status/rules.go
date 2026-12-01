@@ -74,6 +74,17 @@ type NodeInput struct {
 	// VMStatus is de toestand van de gekoppelde VM in Proxmox (running,
 	// stopped, paused); leeg zonder koppeling.
 	VMStatus string
+	// VMType is qemu of lxc: een container heet in de reden geen VM
+	// (testronde 30/11, punt 5).
+	VMType string
+}
+
+// guestWord is "VM" of "Container" naar het soort gast.
+func guestWord(typ string) string {
+	if typ == "lxc" {
+		return "Container"
+	}
+	return "VM"
 }
 
 // Node past de regels voor één node toe.
@@ -82,9 +93,9 @@ func Node(in NodeInput) Result {
 	offline := !in.HasAgent || in.HeartbeatAge < 0 || in.HeartbeatAge > HeartbeatDown
 	switch {
 	case offline && in.VMStatus == "stopped":
-		return Result{Down, "VM staat uit in Proxmox"}
+		return Result{Down, guestWord(in.VMType) + " staat uit in Proxmox"}
 	case offline && in.VMStatus == "paused":
-		return Result{Down, "VM is gepauzeerd in Proxmox"}
+		return Result{Down, guestWord(in.VMType) + " is gepauzeerd in Proxmox"}
 	case !in.HasAgent:
 		return Result{Unknown, "geen agent"}
 	case in.HeartbeatAge < 0:

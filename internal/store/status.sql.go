@@ -122,7 +122,8 @@ SELECT n.id, n.hostname, n.cluster_id, n.lifecycle, n.status, n.status_reason,
        coalesce(s.disk_used_ratio, 0)::float8 AS disk_used_ratio,
        coalesce(s.disk_used_mount, '')::text AS disk_used_mount,
        coalesce(jsonb_path_query_array(f.facts, '$.services[*] ? (@.enabled == "enabled").name'), '[]'::jsonb)::jsonb AS enabled_services,
-       coalesce(r.status, '')::text AS vm_status
+       coalesce(r.status, '')::text AS vm_status,
+       coalesce(r.type::text, '')::text AS vm_type
 FROM nodes n
 LEFT JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id
@@ -145,6 +146,7 @@ type ListNodeStatusInputsRow struct {
 	DiskUsedMount   string
 	EnabledServices []byte
 	VmStatus        string
+	VmType          string
 }
 
 // Alles wat de statusregels per node nodig hebben.
@@ -172,6 +174,7 @@ func (q *Queries) ListNodeStatusInputs(ctx context.Context) ([]ListNodeStatusInp
 			&i.DiskUsedMount,
 			&i.EnabledServices,
 			&i.VmStatus,
+			&i.VmType,
 		); err != nil {
 			return nil, err
 		}
