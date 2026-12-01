@@ -381,6 +381,8 @@ func serve() error {
 	if memory.Enabled() {
 		// Backlog 23: geheugentrend van de Proxmox-hosts.
 		capa.Mem = capacity.VMMemPeaks(memory.DailyPeak)
+		// Backlog 34: CPU-trend.
+		capa.CPU = capacity.VMCPUPeaks(memory.DailyPeak)
 	}
 	cmps.Memory = func(ctx context.Context) (map[uuid.UUID]float64, error) { return memory.MemoryP95(ctx, time.Now()) }
 	runner.OnFinished(components.Kind, func(context.Context, store.Job) { dbs.Kick() })

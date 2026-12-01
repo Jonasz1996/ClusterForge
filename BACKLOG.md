@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 34 | Capaciteit: CPU per Proxmox-host (vCPU's van de gasten tegenover de cores, en de trend van de belasting) | capaciteit | M | Na schijf en geheugen het derde dat een host vol laat lopen. |
 | 35 | CI sneller: de tests van httpapi in twee of drie delen (shards) naast elkaar | devex | M | Die suite duurt 10 minuten en houdt elke PR op. |
 | 36 | Wat moet ik doen: per regel sinds wanneer ze openstaat | UX | M | Wat al dagen openstaat, verdient een andere aanpak dan wat net binnenkwam. |
 | 37 | Meldingen: knop "Nu sturen" voor het dagoverzicht en de weekmelding (met bevestiging), om te zien hoe ze eruitzien | UX | L | Nu zie je ze pas de volgende ochtend of maandag. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten (rood na een uur) of meer dan 1000 regels achter in Wat moet ik doen | #258 |
 | 32 | Authentik-outpost die zich niet meldt ook als kritieke melding (Dienst plat), met Werkt weer | #259 |
 | 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |
+| 34 | CPU per Proxmox-host: piekbelasting per dag en vCPU's tegenover cores | #261 |

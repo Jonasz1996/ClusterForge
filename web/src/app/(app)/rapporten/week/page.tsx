@@ -52,7 +52,7 @@ type WeekReport = {
   };
   disks: Disk[];
   // Backlog 33: wat vol loopt en de beveiliging van de week.
-  capacity?: { kind: "node" | "storage" | "memory"; label: string; location: string; href: string; percent: number; days_left: number }[];
+  capacity?: { kind: "node" | "storage" | "memory" | "cpu"; label: string; location: string; href: string; percent: number; days_left: number }[];
   capacity_weeks?: number;
   security?: { new: number; critical: number; high: number; resolved: number; open: number; top: Line[] };
   weeks: string[];
@@ -341,7 +341,7 @@ function DisksCard({ r }: { r: WeekReport }) {
   );
 }
 
-const capKinds: Record<string, string> = { node: "Bestandssysteem", storage: "Proxmox-opslag", memory: "Geheugen" };
+const capKinds: Record<string, string> = { node: "Bestandssysteem", storage: "Proxmox-opslag", memory: "Geheugen", cpu: "CPU" };
 
 function CapacityCard({ r }: { r: WeekReport }) {
   const items = r.capacity ?? [];
