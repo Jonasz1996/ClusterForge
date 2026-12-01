@@ -85,6 +85,15 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `{"count":2,"day":"`) || !strings.Contains(body, `"event":"job.failed","level":"warning","outcome":"repeat"}`) {
 		t.Errorf("notify_daily: %s", body)
 	}
+	// Backlog 225: logins per dag; een mislukte zonder gebruiker heeft geen naam.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'user', 'onbekend', 'auth.login_failed', '{"reason": "bad_password", "ip": "10.9.9.9"}')`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/logins_daily", tok.Token)
+	if !strings.Contains(body, `"outcome":"ok"`) || !strings.Contains(body, `"outcome":"failed","reason":"bad_password","user":""}`) || strings.Contains(body, "10.9.9.9") {
+		t.Errorf("logins_daily: %s", body)
+	}
 	// Backlog 224: per titel, met los en tegengehouden.
 	_, body = getBody(t, c.base+"/api/v1/data/notify_titles", tok.Token)
 	if !strings.Contains(body, `"bundled":0,"count":3,"day":"`) || !strings.Contains(body, `"event":"job.failed","held":2,"sent":1,"title":"t"}`) {
