@@ -1185,7 +1185,7 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_rollout_last_duration_seconds{"{cluster,environment}"}
               </code>
-              : duur van de laatste geslaagde Toepassen per cluster, in seconden (backlog 352)
+              : duur van de laatste geslaagde Toepassen per cluster, in seconden (backlog 352). Alarm ClusterForgeToepassenTraag.
             </li>
             <li>
               <code className="font-mono text-xs">
