@@ -161,7 +161,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 340 | Grafana: paneel break-glass-logins en accounts zonder login | grafana | L | De noodweg zichtbaar in het dashboard. |
 | 341 | Docs: rollen (wat een kijker wel en niet kan) als tabel in docs/aanmelden.md | docs | L | Weten welke rol je iemand geeft. |
 | 342 | Tests: deadlock (40P01) in TestDeployMediaPlatformExisting onderzoeken en oplossen | test | M | Een flake die de volledige testrun af en toe rood maakt. |
 | 343 | API-gids: metrieken, tabellen en alarmen van ronde 27, en lijst ronde 28 | docs | L | Elke ronde afsluiten. |
@@ -508,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 337 | Weekrapport: accountwijzigingen | #614 |
 | 338 | CLI: user list en user break-glass | #615 |
 | 339 | Data: users met break_glass en tijdelijk wachtwoord | #616 |
+| 340 | Grafana: break-glass-logins en accounts | PR_NR |

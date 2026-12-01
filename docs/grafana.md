@@ -40,7 +40,7 @@ http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:da
 
 ## Klaar dashboard importeren
 
-[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag, de certificaten die het eerst verlopen, de agents met hun versie, Wat moet ik doen per dag, de VIP-wissels van de voorbije 24 uur, de accounts met 2FA en Authentik, Toepassen per dag en de mislukte Toepassen per node.
+[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag, de certificaten die het eerst verlopen, de agents met hun versie, Wat moet ik doen per dag, de VIP-wissels van de voorbije 24 uur, de accounts met 2FA en Authentik, Toepassen per dag, de mislukte Toepassen per node en de break-glass-logins per dag.
 
 1. **Dashboards → New → Import**, en upload het bestand (of plak de inhoud).
 2. Kies bij **Infinity** de bron van stap 2.
@@ -67,6 +67,7 @@ Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doe
 | Accounts | `users`: `username`, `role`, `totp_enabled`, `authentik_linked`, `last_login_at`, zonder uitgeschakelde | Table, `totp_enabled` nee in rood |
 | Toepassen per dag | `jobs_daily`: `day`, `kind`, `status`, `count`, gefilterd op `kind = cluster.apply`, **Grouping to matrix** (`status` als kolom) | Stacked bar chart, `failed` rood |
 | Mislukte Toepassen per node | `rollouts`: `failed_node`, `cluster`, `status`, `job_id`, gefilterd op `status = failed`, **Group by** `failed_node` en `cluster` met het aantal `job_id` | Tabel, de meeste mislukte bovenaan |
+| Break-glass-logins per dag | `events_daily`: `day`, `action`, `count`, gefilterd op `action = auth.break_glass_login` | Bar chart, rood |
 | Verkeer door de firewall | `flows_hourly`: `src_name`, `dst_name`, `count` | Table of een Sankey-plugin |
 
 Welke kolommen een tabel precies heeft, geeft `GET /api/v1/data`.
