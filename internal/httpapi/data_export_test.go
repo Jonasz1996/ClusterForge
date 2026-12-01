@@ -95,6 +95,15 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"id":"notify-noise"`) || !strings.Contains(body, `"tone":"amber"`) || !strings.Contains(body, `"since":"`) {
 		t.Errorf("attention: %s", body)
 	}
+	// Backlog 213: capaciteit per dag.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, used_bytes, size_bytes)
+		VALUES ('node', 'x:/', current_date, '/', 'db-01', 90, 100)`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/capacity_daily", tok.Token)
+	if !strings.Contains(body, `"location":"db-01","name":"/","size_bytes":100,"used_bytes":90`) {
+		t.Errorf("capacity_daily: %s", body)
+	}
 	for _, q := range []string{"/data/clusters?format=xml", "/data/incidents?from=gisteren", "/data/incidents?from=2026-01-02&to=2026-01-01", "/data/incidents?from=2020-01-01&to=2026-01-01"} {
 		if s, _ := getBody(t, c.base+"/api/v1"+q, tok.Token); s != http.StatusBadRequest {
 			t.Errorf("%s: %d, 400 verwacht", q, s)
