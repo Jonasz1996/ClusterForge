@@ -93,6 +93,11 @@ Ronde 18 (1/12 nacht): punten 197 tot 208 zijn klaar (#472 tot #481,
 Zabbix-dashboards en de data-export af en brengen het dempen ook naar
 Prometheus.
 
+Ronde 19 (1/12 nacht): punten 209 tot 220 zijn klaar (#482 tot #492,
+210 uitgesteld tot de sleutels van Galera en Patroni bekend zijn). 221 tot
+232 zijn de nieuwe lijst: dempen per titel, meer data voor Power BI en een
+Grafana-dashboard om te importeren.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -102,7 +107,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 220 | API-gids: metrieken en alarmen van ronde 18 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 221 | Meldingen: één titel dempen in plaats van de hele soort | meldingen | M | Eén lawaaierige VM niet de rest laten meeslepen. |
+| 222 | Meldingen: periode kiezen bij Ruis (24 uur, 7 of 30 dagen) | meldingen | L | Na een rustige week toch de maand zien. |
+| 223 | Meldingen: het weekrapport noemt de luidste titel | meldingen | L | Ruis zien zonder de instellingen te openen. |
+| 224 | Data: tabel `notify_titles` (meldingen per dag en titel) | data | L | In Power BI zien welke VM het meeste lawaai maakt. |
+| 225 | Data: tabel `logins_daily` (logins per dag, gebruiker en uitkomst) | data | L | Mislukte logins over maanden volgen. |
+| 226 | Data: tabel `jobs` (één rij per taak met duur) | data | M | De traagste taken vinden, niet alleen het gemiddelde. |
+| 227 | Prometheus: afgekapte /data-antwoorden per tabel | metrics | L | Zien dat een rapport te veel rijen vraagt. |
+| 228 | Wat moet ik doen: regel als een tabel twee dagen niet meer gelezen werd | aandacht | L | Een stilgevallen Power BI-vernieuwing opmerken zonder Prometheus. |
+| 229 | Grafana: voorbeelddashboard om te importeren (docs/grafana-dashboard.json) | docs | M | In één klik uptime, incidenten en meldingen in Grafana. |
+| 230 | Zabbix-dashboards: de reeks van een paneel als CSV downloaden | zabbix | L | Een grafiek meteen in Excel verder bekijken. |
+| 231 | API-gids: voorbeeldalarmen per groep tonen (meldingen, data, kube, OPNsense) | docs | L | De lijst is lang geworden. |
+| 232 | API-gids: metrieken, tabellen en alarmen van ronde 19 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -327,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 217 | Prometheus: lezingen van /data per tabel | #489 |
 | 218 | Bundelbericht linkt naar Wat moet ik doen | #490 |
 | 219 | Ruis: luidste titels per soort | #491 |
+| 220 | API-gids ronde 18 (Grafana en lezingen bij Data) | PR_NR |
