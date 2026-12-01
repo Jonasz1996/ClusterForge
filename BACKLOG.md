@@ -507,4 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 323 | Weekrapport: mislukte Toepassen per cluster | #607 |
 | 324 | API-gids ronde 26 en lijst ronde 27 | #608 |
 | 332 | Loginpagina: lokale login open als Authentik niet antwoordt | #609 |
-| 333 | Wat moet ik doen: Authentik antwoordt niet | PR_NR |
+| 333 | Wat moet ik doen: Authentik antwoordt niet | #610 |
