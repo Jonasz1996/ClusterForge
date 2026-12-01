@@ -13,7 +13,7 @@ import (
 // Testronde 30/11, punt 2: automatische acties die stilstaan na herhaalde
 // pogingen, en ze weer aanzetten (met bevestiging in de webinterface).
 
-func (s *Server) listAutoBrakes(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
 	items, err := autobrake.New(s.pool, s.ev).List(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", err.Error())
@@ -22,7 +22,7 @@ func (s *Server) listAutoBrakes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-func (s *Server) resumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

@@ -5917,6 +5917,17 @@ type AuditRef struct {
 	Name    string `json:"name"`
 }
 
+// AutoBrake defines model for AutoBrake.
+type AutoBrake struct {
+	JobId      *openapi_types.UUID `json:"job_id,omitempty"`
+	Kind       string              `json:"kind"`
+	Label      string              `json:"label"`
+	Reason     string              `json:"reason"`
+	StoppedAt  time.Time           `json:"stopped_at"`
+	TargetId   openapi_types.UUID  `json:"target_id"`
+	TargetName string              `json:"target_name"`
+}
+
 // BackupClusterState defines model for BackupClusterState.
 type BackupClusterState struct {
 	// Freshness ok: de nieuwste back-up is jonger dan de maximale leeftijd. stale: ze
@@ -6226,6 +6237,47 @@ type Blueprint struct {
 	Template    string      `json:"template"`
 	Title       string      `json:"title"`
 	Version     string      `json:"version"`
+}
+
+// Capacity defines model for Capacity.
+type Capacity struct {
+	Items []struct {
+		// Cores Alleen cpu: cores van de host
+		Cores *int `json:"cores,omitempty"`
+
+		// DaysLeft Over hoeveel dagen vol; null als hij niet groeit
+		DaysLeft nullable.Nullable[float32] `json:"days_left"`
+		Href     string                     `json:"href"`
+		Key      string                     `json:"key"`
+
+		// Kind Soort: schijf, geheugen, cpu, pbs …
+		Kind     string `json:"kind"`
+		Label    string `json:"label"`
+		Location string `json:"location"`
+
+		// PerWeekBytes Groei per week volgens de trend; null zonder genoeg metingen
+		PerWeekBytes nullable.Nullable[float32] `json:"per_week_bytes"`
+		Percent      float32                    `json:"percent"`
+		Points       []struct {
+			Day       time.Time `json:"day"`
+			SizeBytes int64     `json:"size_bytes"`
+			UsedBytes int64     `json:"used_bytes"`
+		} `json:"points"`
+		SizeBytes int64 `json:"size_bytes"`
+
+		// Soon Vol binnen de drempel
+		Soon      bool  `json:"soon"`
+		UsedBytes int64 `json:"used_bytes"`
+
+		// Vcpus Alleen cpu: vCPU's van de draaiende gasten
+		Vcpus *int `json:"vcpus,omitempty"`
+	} `json:"items"`
+
+	// Weeks Drempel: vol binnen zoveel weken
+	Weeks int `json:"weeks"`
+
+	// WindowDays Hoeveel dagen metingen de trend gebruikt
+	WindowDays int `json:"window_days"`
 }
 
 // CertificateItem defines model for CertificateItem.
@@ -9916,6 +9968,40 @@ type DiskWatchSettings struct {
 	WarnPct int `json:"warn_pct"`
 }
 
+// DiskWear defines model for DiskWear.
+type DiskWear struct {
+	// EveryHours Om de hoeveel uur ClusterForge de schijven leest
+	EveryHours int `json:"every_hours"`
+	Items      []struct {
+		// DaysLeft Dagen tot 100% volgens de trend
+		DaysLeft *int    `json:"days_left,omitempty"`
+		Devpath  string  `json:"devpath"`
+		Health   *string `json:"health,omitempty"`
+		Healthy  bool    `json:"healthy"`
+		History  []struct {
+			// Day JJJJ-MM-DD
+			Day  string `json:"day"`
+			Used int    `json:"used"`
+		} `json:"history"`
+		Hostname string             `json:"hostname"`
+		Model    *string            `json:"model,omitempty"`
+		NodeId   openapi_types.UUID `json:"node_id"`
+
+		// PerMonth Procentpunten slijtage per maand
+		PerMonth *float32  `json:"per_month,omitempty"`
+		ReadAt   time.Time `json:"read_at"`
+		Serial   *string   `json:"serial,omitempty"`
+		Size     int64     `json:"size"`
+		Type     *string   `json:"type,omitempty"`
+
+		// Used Procent verbruikt (SSD)
+		Used *int `json:"used,omitempty"`
+	} `json:"items"`
+
+	// Warn Vanaf zoveel procent verbruikt een waarschuwing
+	Warn int `json:"warn"`
+}
+
 // Doc defines model for Doc.
 type Doc struct {
 	Cause string `json:"cause"`
@@ -10842,6 +10928,17 @@ type FirewallSettingsInputSshFrom string
 
 // FirewallSettingsInputUnknownPorts defines model for FirewallSettingsInput.UnknownPorts.
 type FirewallSettingsInputUnknownPorts string
+
+// GameMode defines model for GameMode.
+type GameMode struct {
+	Hostname  string             `json:"hostname"`
+	Id        openapi_types.UUID `json:"id"`
+	NodeId    openapi_types.UUID `json:"node_id"`
+	PveNode   string             `json:"pve_node"`
+	RemindAt  time.Time          `json:"remind_at"`
+	StartedAt time.Time          `json:"started_at"`
+	Vmids     []int              `json:"vmids"`
+}
 
 // GitApproveInput defines model for GitApproveInput.
 type GitApproveInput struct {
@@ -16742,6 +16839,18 @@ type StartOidcLoginParams struct {
 // StartOidcLoginParamsMode defines parameters for StartOidcLogin.
 type StartOidcLoginParamsMode string
 
+// ResumeAutoBrakeJSONBody defines parameters for ResumeAutoBrake.
+type ResumeAutoBrakeJSONBody struct {
+	Kind     string             `json:"kind"`
+	TargetId openapi_types.UUID `json:"target_id"`
+}
+
+// SetCapacitySettingsJSONBody defines parameters for SetCapacitySettings.
+type SetCapacitySettingsJSONBody struct {
+	// Weeks Aantal weken
+	Weeks int `json:"weeks"`
+}
+
 // SetClusterAgentUpgradeAutoJSONBody defines parameters for SetClusterAgentUpgradeAuto.
 type SetClusterAgentUpgradeAutoJSONBody struct {
 	Enabled bool `json:"enabled"`
@@ -17515,8 +17624,14 @@ type DisableTotpJSONRequestBody = TotpDisableRequest
 // EnableTotpJSONRequestBody defines body for EnableTotp for application/json ContentType.
 type EnableTotpJSONRequestBody = TotpCodeRequest
 
+// ResumeAutoBrakeJSONRequestBody defines body for ResumeAutoBrake for application/json ContentType.
+type ResumeAutoBrakeJSONRequestBody ResumeAutoBrakeJSONBody
+
 // ComposeBlueprintJSONRequestBody defines body for ComposeBlueprint for application/json ContentType.
 type ComposeBlueprintJSONRequestBody = Composition
+
+// SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
+type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
 
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterInput
@@ -18261,6 +18376,12 @@ type ServerInterface interface {
 	// BeginTotpSetup Nieuw TOTP-geheim aanmaken (nog niet actief)
 	// (POST /auth/totp/setup)
 	BeginTotpSetup(w http.ResponseWriter, r *http.Request)
+	// ListAutoBrakes Automatische acties die stilstaan na herhaalde pogingen
+	// (GET /auto-brakes)
+	ListAutoBrakes(w http.ResponseWriter, r *http.Request)
+	// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
+	// (POST /auto-brakes/resume)
+	ResumeAutoBrake(w http.ResponseWriter, r *http.Request)
 	// CleanupBackupSandbox Een sandbox nu opruimen (admin)
 	// (POST /backup-sandboxes/{sandboxId}/cleanup)
 	CleanupBackupSandbox(w http.ResponseWriter, r *http.Request, sandboxId openapi_types.UUID)
@@ -18276,6 +18397,12 @@ type ServerInterface interface {
 	// ComposeBlueprint Een cluster samenstellen uit recepten
 	// (POST /blueprints)
 	ComposeBlueprint(w http.ResponseWriter, r *http.Request)
+	// GetCapacity Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+	// (GET /capacity)
+	GetCapacity(w http.ResponseWriter, r *http.Request)
+	// SetCapacitySettings De drempel "vol binnen X weken" instellen (admin)
+	// (PUT /capacity/settings)
+	SetCapacitySettings(w http.ResponseWriter, r *http.Request)
 	// GetCertificates Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
 	// (GET /certificates)
 	GetCertificates(w http.ResponseWriter, r *http.Request)
@@ -18678,6 +18805,9 @@ type ServerInterface interface {
 	// RunDisasterScenario Rampoefening starten (admin)
 	// (POST /disaster-scenarios/{scenarioId}/run)
 	RunDisasterScenario(w http.ResponseWriter, r *http.Request, scenarioId openapi_types.UUID)
+	// ListDiskWear Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+	// (GET /disk-wear)
+	ListDiskWear(w http.ResponseWriter, r *http.Request)
 	// GetDiskWatchSettings De drempels van de schijfbewaking (fase 41)
 	// (GET /disk/settings)
 	GetDiskWatchSettings(w http.ResponseWriter, r *http.Request)
@@ -18804,6 +18934,9 @@ type ServerInterface interface {
 	// ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 	// (GET /firewall/traffic)
 	ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams)
+	// ListGameModes Hosts waarop de spelmodus nu aan staat
+	// (GET /game-modes)
+	ListGameModes(w http.ResponseWriter, r *http.Request)
 	// ListGitChanges Wijzigingen uit Git, eerst wat wacht of loopt
 	// (GET /gitops/changes)
 	ListGitChanges(w http.ResponseWriter, r *http.Request, params ListGitChangesParams)
@@ -20019,6 +20152,18 @@ func (_ Unimplemented) BeginTotpSetup(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAutoBrakes Automatische acties die stilstaan na herhaalde pogingen
+// (GET /auto-brakes)
+func (_ Unimplemented) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
+// (POST /auto-brakes/resume)
+func (_ Unimplemented) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CleanupBackupSandbox Een sandbox nu opruimen (admin)
 // (POST /backup-sandboxes/{sandboxId}/cleanup)
 func (_ Unimplemented) CleanupBackupSandbox(w http.ResponseWriter, r *http.Request, sandboxId openapi_types.UUID) {
@@ -20046,6 +20191,18 @@ func (_ Unimplemented) ListBlueprints(w http.ResponseWriter, r *http.Request) {
 // ComposeBlueprint Een cluster samenstellen uit recepten
 // (POST /blueprints)
 func (_ Unimplemented) ComposeBlueprint(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCapacity Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4)
+// (GET /capacity)
+func (_ Unimplemented) GetCapacity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCapacitySettings De drempel "vol binnen X weken" instellen (admin)
+// (PUT /capacity/settings)
+func (_ Unimplemented) SetCapacitySettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20853,6 +21010,12 @@ func (_ Unimplemented) RunDisasterScenario(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListDiskWear Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis
+// (GET /disk-wear)
+func (_ Unimplemented) ListDiskWear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetDiskWatchSettings De drempels van de schijfbewaking (fase 41)
 // (GET /disk/settings)
 func (_ Unimplemented) GetDiskWatchSettings(w http.ResponseWriter, r *http.Request) {
@@ -21102,6 +21265,12 @@ func (_ Unimplemented) UpdateFirewallSettings(w http.ResponseWriter, r *http.Req
 // ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 // (GET /firewall/traffic)
 func (_ Unimplemented) ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGameModes Hosts waarop de spelmodus nu aan staat
+// (GET /game-modes)
+func (_ Unimplemented) ListGameModes(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24178,6 +24347,34 @@ func (siw *ServerInterfaceWrapper) BeginTotpSetup(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListAutoBrakes operation middleware
+func (siw *ServerInterfaceWrapper) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAutoBrakes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeAutoBrake operation middleware
+func (siw *ServerInterfaceWrapper) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeAutoBrake(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CleanupBackupSandbox operation middleware
 func (siw *ServerInterfaceWrapper) CleanupBackupSandbox(w http.ResponseWriter, r *http.Request) {
 
@@ -24251,6 +24448,34 @@ func (siw *ServerInterfaceWrapper) ComposeBlueprint(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ComposeBlueprint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCapacity operation middleware
+func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCapacity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCapacitySettings operation middleware
+func (siw *ServerInterfaceWrapper) SetCapacitySettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCapacitySettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28059,6 +28284,20 @@ func (siw *ServerInterfaceWrapper) RunDisasterScenario(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListDiskWear operation middleware
+func (siw *ServerInterfaceWrapper) ListDiskWear(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiskWear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetDiskWatchSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetDiskWatchSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -29229,6 +29468,20 @@ func (siw *ServerInterfaceWrapper) ListFirewallTraffic(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFirewallTraffic(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGameModes operation middleware
+func (siw *ServerInterfaceWrapper) ListGameModes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGameModes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36958,6 +37211,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/settings/syslog/test", wrapper.TestSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/capacity", wrapper.GetCapacity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/capacity/settings", wrapper.SetCapacitySettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/disk-wear", wrapper.ListDiskWear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auto-brakes", wrapper.ListAutoBrakes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auto-brakes/resume", wrapper.ResumeAutoBrake)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/game-modes", wrapper.ListGameModes)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)

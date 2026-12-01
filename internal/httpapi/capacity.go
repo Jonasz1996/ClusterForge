@@ -13,7 +13,7 @@ import (
 // Capaciteitsplanning (backlog 4): per schijf de groei en wanneer hij vol
 // zit, en de drempel in weken.
 
-func (s *Server) getCapacity(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetCapacity(w http.ResponseWriter, r *http.Request) {
 	items, weeks, err := s.capacity.List(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -25,7 +25,7 @@ func (s *Server) getCapacity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"weeks": weeks, "window_days": capacity.Window, "items": items})
 }
 
-func (s *Server) setCapacitySettings(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SetCapacitySettings(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
@@ -42,7 +42,7 @@ func (s *Server) setCapacitySettings(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	s.getCapacity(w, r)
+	s.GetCapacity(w, r)
 }
 
 // capacityAttention: schijven die binnen de drempel vol zitten; rood als
