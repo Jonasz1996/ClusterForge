@@ -10,6 +10,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
@@ -33,8 +34,8 @@ type zabbixProblemOut struct {
 	To      time.Time     `json:"changes_to"`
 }
 
-func (s *Server) zabbixProblem(w http.ResponseWriter, r *http.Request) {
-	id := r.URL.Query().Get("eventid")
+func (s *Server) GetZabbixProblem(w http.ResponseWriter, r *http.Request, params gen.GetZabbixProblemParams) {
+	id := params.Eventid
 	if !eventIDRe.MatchString(id) {
 		writeError(w, http.StatusBadRequest, "bad_request", "eventid ontbreekt of is ongeldig")
 		return
@@ -82,10 +83,10 @@ func (s *Server) zabbixProblem(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// zabbixEscalate geeft een open probleem door (backlog 8): een bericht in
+// EscalateZabbixProblem geeft een open probleem door (backlog 8): een bericht in
 // Zabbix en een melding op alle kanalen. Het scherm vraagt eerst
 // bevestiging.
-func (s *Server) zabbixEscalate(w http.ResponseWriter, r *http.Request) {
+func (s *Server) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

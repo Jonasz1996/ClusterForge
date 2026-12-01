@@ -1098,6 +1098,59 @@ paths:
               schema: { type: string }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
+  /auto-changes:
+    get:
+      operationId: listAutoChanges
+      summary: Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+      responses:
+        "200":
+          description: OK, nieuwste eerst, hoogstens 200
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AutoChange" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /zabbix-problem:
+    get:
+      operationId: getZabbixProblem
+      summary: Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+      parameters:
+        - { name: eventid, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZabbixProblemDetail" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /zabbix-problem/escalate:
+    post:
+      operationId: escalateZabbixProblem
+      summary: Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventid]
+              properties:
+                eventid: { type: string }
+                note: { type: string }
+      responses:
+        "204": { description: Doorgegeven }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10514,6 +10567,40 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    AutoChange:
+      type: object
+      required: [job_id, kind, title, status, at, undo, undo_href]
+      properties:
+        job_id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        status: { type: string, enum: [succeeded, failed] }
+        at: { type: string, format: date-time }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster: { type: string }
+        undo: { type: string, description: Waar je de wijziging terugdraait }
+        undo_href: { type: string }
+    ZabbixProblemDetail:
+      type: object
+      required: [problem, open, resolved_at, history, changes, changes_from, changes_to]
+      properties:
+        problem: { $ref: "#/components/schemas/ZabbixProblem" }
+        open: { type: boolean }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        history:
+          type: array
+          items:
+            type: object
+            required: [at, user, actions]
+            properties:
+              at: { type: string, format: date-time }
+              user: { type: string }
+              actions: { type: array, items: { type: string } }
+              message: { type: string }
+        changes: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
+        changes_from: { type: string, format: date-time }
+        changes_to: { type: string, format: date-time }
     WeekLine:
       type: object
       required: [tone, title]

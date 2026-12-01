@@ -82,7 +82,6 @@ var undocumentedRoutes = []string{
 	"GET /aiverslag/summary",
 	"GET /aiverslag/{}/api",
 	"GET /aiverslag/{}/overview",
-	"GET /auto-changes",
 	"GET /clusters/{}/mailrelay",
 	"GET /deploy/failed/{}",
 	"GET /deploy/network",
@@ -95,7 +94,6 @@ var undocumentedRoutes = []string{
 	"GET /self",
 	"GET /self/metrics-import",
 	"GET /vip-advice",
-	"GET /zabbix-problem",
 	"POST /aiverslag/{}/call",
 	"POST /aiverslag/{}/install",
 	"POST /clusters/{}/mailrelay/testmail",
@@ -104,6 +102,5 @@ var undocumentedRoutes = []string{
 	"POST /self/check-image",
 	"POST /self/move",
 	"POST /self/update",
-	"POST /zabbix-problem/escalate",
 	"PUT /nodes/{}/pentest",
 }

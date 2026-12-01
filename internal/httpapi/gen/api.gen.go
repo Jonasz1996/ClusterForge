@@ -438,6 +438,24 @@ func (e AuditIntegrityResultProblemsKind) Valid() bool {
 	}
 }
 
+// Defines values for AutoChangeStatus.
+const (
+	AutoChangeStatusFailed    AutoChangeStatus = "failed"
+	AutoChangeStatusSucceeded AutoChangeStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the AutoChangeStatus enum.
+func (e AutoChangeStatus) Valid() bool {
+	switch e {
+	case AutoChangeStatusFailed:
+		return true
+	case AutoChangeStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupFreshness.
 const (
 	BackupFreshnessMissing BackupFreshness = "missing"
@@ -6083,6 +6101,25 @@ type AutoBrake struct {
 	TargetId   openapi_types.UUID  `json:"target_id"`
 	TargetName string              `json:"target_name"`
 }
+
+// AutoChange defines model for AutoChange.
+type AutoChange struct {
+	At       time.Time           `json:"at"`
+	Cluster  *string             `json:"cluster,omitempty"`
+	Hostname *string             `json:"hostname,omitempty"`
+	JobId    openapi_types.UUID  `json:"job_id"`
+	Kind     string              `json:"kind"`
+	NodeId   *openapi_types.UUID `json:"node_id,omitempty"`
+	Status   AutoChangeStatus    `json:"status"`
+	Title    string              `json:"title"`
+
+	// Undo Waar je de wijziging terugdraait
+	Undo     string `json:"undo"`
+	UndoHref string `json:"undo_href"`
+}
+
+// AutoChangeStatus defines model for AutoChange.Status.
+type AutoChangeStatus string
 
 // BackupClusterState defines model for BackupClusterState.
 type BackupClusterState struct {
@@ -17283,6 +17320,22 @@ type ZabbixProblem struct {
 	Triggerid string `json:"triggerid"`
 }
 
+// ZabbixProblemDetail defines model for ZabbixProblemDetail.
+type ZabbixProblemDetail struct {
+	Changes     []AuditEntry `json:"changes"`
+	ChangesFrom time.Time    `json:"changes_from"`
+	ChangesTo   time.Time    `json:"changes_to"`
+	History     []struct {
+		Actions []string  `json:"actions"`
+		At      time.Time `json:"at"`
+		Message *string   `json:"message,omitempty"`
+		User    string    `json:"user"`
+	} `json:"history"`
+	Open       bool                         `json:"open"`
+	Problem    ZabbixProblem                `json:"problem"`
+	ResolvedAt nullable.Nullable[time.Time] `json:"resolved_at"`
+}
+
 // ZabbixProxy defines model for ZabbixProxy.
 type ZabbixProxy struct {
 	// Compatibility Een van: current, outdated, unsupported of leeg
@@ -18419,6 +18472,17 @@ type GetWeekReportParams struct {
 // GetWeekReportParamsFormat defines parameters for GetWeekReport.
 type GetWeekReportParamsFormat string
 
+// GetZabbixProblemParams defines parameters for GetZabbixProblem.
+type GetZabbixProblemParams struct {
+	Eventid string `form:"eventid" json:"eventid"`
+}
+
+// EscalateZabbixProblemJSONBody defines parameters for EscalateZabbixProblem.
+type EscalateZabbixProblemJSONBody struct {
+	Eventid string  `json:"eventid"`
+	Note    *string `json:"note,omitempty"`
+}
+
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
 type GetZabbixEventsParams struct {
 	Window *GetZabbixEventsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -19115,6 +19179,9 @@ type SetZabbixAgentNodesJSONRequestBody = ZabbixAgentNodesInput
 // UpdateZabbixAgentSettingsJSONRequestBody defines body for UpdateZabbixAgentSettings for application/json ContentType.
 type UpdateZabbixAgentSettingsJSONRequestBody = ZabbixAgentSettingsInput
 
+// EscalateZabbixProblemJSONRequestBody defines body for EscalateZabbixProblem for application/json ContentType.
+type EscalateZabbixProblemJSONRequestBody EscalateZabbixProblemJSONBody
+
 // CreateZabbixDashboardJSONRequestBody defines body for CreateZabbixDashboard for application/json ContentType.
 type CreateZabbixDashboardJSONRequestBody = ZabbixDashboardInput
 
@@ -19321,6 +19388,9 @@ type ServerInterface interface {
 	// ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 	// (POST /auto-brakes/resume)
 	ResumeAutoBrake(w http.ResponseWriter, r *http.Request)
+	// ListAutoChanges Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+	// (GET /auto-changes)
+	ListAutoChanges(w http.ResponseWriter, r *http.Request)
 	// GetBackupPlan Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen
 	// (GET /backup-plan)
 	GetBackupPlan(w http.ResponseWriter, r *http.Request)
@@ -20752,6 +20822,12 @@ type ServerInterface interface {
 	// TestZabbixAgentAPI De Zabbix API proberen met de bewaarde instellingen (admin)
 	// (POST /zabbix-agents/test)
 	TestZabbixAgentAPI(w http.ResponseWriter, r *http.Request)
+	// GetZabbixProblem Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+	// (GET /zabbix-problem)
+	GetZabbixProblem(w http.ResponseWriter, r *http.Request, params GetZabbixProblemParams)
+	// EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+	// (POST /zabbix-problem/escalate)
+	EscalateZabbixProblem(w http.ResponseWriter, r *http.Request)
 	// ListZabbixDashboards Eigen Zabbix-dashboards
 	// (GET /zabbix/dashboards)
 	ListZabbixDashboards(w http.ResponseWriter, r *http.Request)
@@ -21184,6 +21260,12 @@ func (_ Unimplemented) ListAutoBrakes(w http.ResponseWriter, r *http.Request) {
 // ResumeAutoBrake Een stilgezette automatische actie weer aanzetten (admin)
 // (POST /auto-brakes/resume)
 func (_ Unimplemented) ResumeAutoBrake(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAutoChanges Wat ClusterForge de laatste 24 uur vanzelf veranderde, met waar je het terugdraait (admin, testlijst 3 N5)
+// (GET /auto-changes)
+func (_ Unimplemented) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24049,6 +24131,18 @@ func (_ Unimplemented) TestZabbixAgentAPI(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetZabbixProblem Een Zabbix-probleem met zijn geschiedenis en wat ClusterForge op dezelfde nodes veranderde van twee uur ervoor tot een kwartier erna (backlog 5)
+// (GET /zabbix-problem)
+func (_ Unimplemented) GetZabbixProblem(w http.ResponseWriter, r *http.Request, params GetZabbixProblemParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
+// (POST /zabbix-problem/escalate)
+func (_ Unimplemented) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListZabbixDashboards Eigen Zabbix-dashboards
 // (GET /zabbix/dashboards)
 func (_ Unimplemented) ListZabbixDashboards(w http.ResponseWriter, r *http.Request) {
@@ -25559,6 +25653,20 @@ func (siw *ServerInterfaceWrapper) ResumeAutoBrake(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeAutoBrake(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAutoChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListAutoChanges(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAutoChanges(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38378,6 +38486,53 @@ func (siw *ServerInterfaceWrapper) TestZabbixAgentAPI(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetZabbixProblem operation middleware
+func (siw *ServerInterfaceWrapper) GetZabbixProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetZabbixProblemParams
+
+	// ------------- Required query parameter "eventid" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "eventid", r.URL.Query(), &params.Eventid, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "eventid"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "eventid", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZabbixProblem(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EscalateZabbixProblem operation middleware
+func (siw *ServerInterfaceWrapper) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EscalateZabbixProblem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListZabbixDashboards operation middleware
 func (siw *ServerInterfaceWrapper) ListZabbixDashboards(w http.ResponseWriter, r *http.Request) {
 
@@ -39083,6 +39238,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/week-report", wrapper.GetWeekReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auto-changes", wrapper.ListAutoChanges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zabbix-problem", wrapper.GetZabbixProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zabbix-problem/escalate", wrapper.EscalateZabbixProblem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)
