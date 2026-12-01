@@ -28,10 +28,27 @@ Ronde 6 (30/11 nacht): punten 53 tot 64 zijn klaar (#282 tot #293); 65 tot
 76 zijn de nieuwe lijst. Elk punt is eerst nagekeken in de code: het
 ontbreekt nog, of er zit een fout in.
 
+Ronde 7 (30/11 nacht): punten 65 tot 76 zijn klaar (#295 tot #306); 77 tot
+88 zijn de nieuwe lijst. Ze werken af wat ronde 6 begon (de hashketen naar
+buiten brengen, tokens vernieuwen zoals importsleutels) en dichten kleine
+gaten in meldingen en bewaking.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 77 | API-tokens (cfa_) vernieuwen: nieuw geheim, zelfde naam, scope en clusters | security | H | Importsleutels kunnen het al; een uitgelekt dashboardtoken nu vervangen kost drie stappen |
+| 78 | Meldingen: testmelding per kanaal | feature | M | De test gaat nu naar alle kanalen tegelijk |
+| 79 | Importsleutels: "N× geremd" in de lijst | feature | M | Sinds #299 remt elke cfi_-sleutel, maar dat zie je nergens |
+| 80 | Weekmelding met de kop van de logboekketen | security | M | De kop moet buiten ClusterForge bewaard worden om herrekenen te zien |
+| 81 | /metrics: stand van de logboekketen (klopt, ongezegeld) | feature | M | Een scraper kan dan zelf alarmeren |
+| 82 | Wat moet ik doen: zegelen loopt achter | bug | M | Als het zegelen stilvalt, merkt niemand het tot de dagcontrole |
+| 83 | ClusterForge zelf: de traagste API-routes | feature | M | De histogram uit #297 is nu alleen voor een scraper zichtbaar |
+| 84 | /health: ook NATS | feature | M | Zonder NATS horen de agents niets, en /health zegt "ok" |
+| 85 | Test: elke route staat in openapi.yaml of op een korte uitzonderingslijst | test | M | #279 kijkt alleen de andere richting na |
+| 86 | Herinnering herhalen zolang een regel rood blijft (keuze) | feature | L | Nu komt er per regel maar één herinnering |
+| 87 | API-gids: /health, openapi.yaml en de hashketen uitgelegd | docs | L | Nieuwe functies van ronde 6 staan nog niet in de gids |
+| 88 | Rem per API-token instelbaar (scraper mag meer) | feature | L | 2 per seconde is krap voor een scraper met veel doelen |
 
 ## Klaar
 
