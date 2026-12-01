@@ -18,6 +18,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `updates` | node met openstaande updates (`pending`), waarvan `security`, `reboot_required` en wanneer apt laatst ververste | nu |
 | `findings` | open of aanvaarde beveiligingsbevinding: ernst, titel, node, `days_open`, `accepted_until` (opgeloste niet) | nu |
 | `update_snapshots` | snapshot die ClusterForge nam vóór een update of Toepassen: node, gast, taak (`job_kind`), genomen, teruggezet, verwijderd en `age_days` | nu |
+| `users` | account: rol, `totp_enabled`, `authentik_linked`, `disabled`, aangemaakt, `last_login_at` en `last_login_method`, `logins_30d`; geen wachtwoorden, geheimen of adressen | nu |
 | `attention_daily` | Wat moet ik doen per dag en kleur (`red`, `amber`): `max_count` (hoogste tegelijk) en `last_count`; vanaf deze versie | periode |
 | `agents` | agent per node: versie, online, laatst gezien en toestand tegenover de aangeboden agent (`outdated`, `failed` …) | nu |
 | `certificates` | certificaat op een node, in NPM of in Proxmox: waar, uitgever, `not_after`, `days_left` en status | nu |

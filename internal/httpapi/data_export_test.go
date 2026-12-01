@@ -213,6 +213,12 @@ func TestDataExport(t *testing.T) {
 		strings.TrimSpace(body) != "cluster,environment,template,version,revision,mode,all_steps,status,nodes,snapshots,duration_seconds\nMedia,prod,vaultx,1.0.0,7,change,false,succeeded,2,0,90" {
 		t.Errorf("rollouts: %d %q", st, body)
 	}
+	// Backlog 295: de accounts, zonder geheimen.
+	if st, body := getBody(t, c.base+"/api/v1/data/users?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "username,role,totp_enabled,authentik_linked,disabled,created_at,last_login_at,last_login_method,logins_30d\n") ||
+		len(strings.Split(strings.TrimSpace(body), "\n")) < 2 || strings.Contains(body, "argon2") {
+		t.Errorf("users: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {
