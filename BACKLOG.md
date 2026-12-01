@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 308 | Prometheus: rollouts_7d | #584 |
 | 309 | Weekmelding: beheerders zonder 2FA | #585 |
 | 310 | Authentik status: image en vergrendeling | #586 |
-| 311 | cssthema en VaultX status: draait de gebouwde commit | PR_NR |
+| 311 | cssthema en VaultX status: draait de gebouwde commit | #587 |
