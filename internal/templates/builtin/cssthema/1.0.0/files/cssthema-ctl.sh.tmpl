@@ -515,9 +515,15 @@ terug() {
 
 backup() {
   has_ip "$DB_VIP" || { echo "Het VIP van de database staat niet hier; geen back-up op deze node."; return 0; }
+  dump ""
+}
+# dump maakt een back-up van de database (via het db-VIP, dus vanaf elke
+# node), de eigen bestanden, de instellingen en de commit. $1 komt achter de
+# naam: -voor-update voor een nieuwe versie (Jonas 1/12).
+dump() {
   mkdir -p "$BACKUPS" && chmod 0700 "$BACKUPS" || fail "map $BACKUPS"
   t=$(date +%Y%m%d-%H%M%S)
-  d=$BACKUPS/cssthema-$t
+  d=$BACKUPS/cssthema-$t$1
   mkdir -m 0700 "$d.part" || fail "map $d.part"
   (umask 077 && pgtool pg_dump -Fc > "$d.part/database.dump") || { rm -rf "$d.part"; fail "pg_dump"; }
   [ -s "$d.part/database.dump" ] && pg_restore --list "$d.part/database.dump" > /dev/null || { rm -rf "$d.part"; fail "de dump is leeg of onleesbaar"; }
@@ -530,6 +536,65 @@ backup() {
   # shellcheck disable=SC2012
   ls -1d "$BACKUPS"/cssthema-2* 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do rm -rf "$old"; done
   echo "back-up klaar: $d"
+}
+
+# voor_update: de back-up vóór een nieuwe versie (Jonas 1/12). Elke node
+# maakt er een voor hij bouwt; de eerste node dumpt de database dus nog
+# vóór de nieuwe code haar migraties draait. Lukt ze niet, dan bouwt de
+# node niet en blijft de oude versie draaien.
+voor_update() {
+  [ -n "$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)" ] || { echo "Nog niets gebouwd; geen back-up nodig."; return 0; }
+  pg -c "SELECT 1" >/dev/null 2>&1 || fail "de database antwoordt niet; geen back-up, dus geen nieuwe versie (er is niets veranderd)"
+  say "Back-up vóór de nieuwe versie"
+  dump -voor-update
+}
+
+# backups toont de back-ups op deze node, de nieuwste eerst, met hun commit.
+backups() {
+  # shellcheck disable=SC2012
+  ls -1d "$BACKUPS"/cssthema-2* 2>/dev/null | sort -r | while read -r d; do
+    echo "$(basename "$d")  commit $(cat "$d/commit" 2>/dev/null || echo ?)  $(du -sh "$d" 2>/dev/null | cut -f1)"
+  done
+}
+
+# terugzetten zet een back-up terug: de database van het cluster en de eigen
+# bestanden. Standaard de nieuwste van vóór een update; anders de map die
+# je noemt. De code moet eerst terug op de commit van de back-up (Versie van
+# cssthema op die commit en Toepassen): oude code op een nieuw schema of
+# andersom start niet. Vooraf gaat de stand van nu in een eigen back-up.
+terugzetten() {
+  if [ -n "${1:-}" ]; then
+    src=$1
+    case "$src" in /*) ;; *) src=$BACKUPS/$src ;; esac
+  else
+    # shellcheck disable=SC2012
+    src=$(ls -1d "$BACKUPS"/cssthema-2*-voor-update 2>/dev/null | sort -r | head -n 1)
+  fi
+  [ -n "$src" ] && [ -s "$src/database.dump" ] || fail "geen back-up gevonden${1:+ in $1} (backups toont wat er is)"
+  want=$(cat "$src/commit" 2>/dev/null)
+  have=$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)
+  if [ -n "$want" ] && [ "$want" != "$have" ]; then
+    fail "de back-up is van commit $want, hier draait $have. Zet eerst Versie van cssthema op $want en Toepassen; daarna terugzetten (er is niets veranderd)"
+  fi
+  pg_restore --list "$src/database.dump" > /dev/null || fail "de back-up $src is onleesbaar (er is niets veranderd)"
+  say "Eerst de stand van nu bewaren"
+  dump -voor-terugzetten
+  say "cssthema op deze node stoppen"
+  sysctl_ stop "$WORKER" "$API"
+  say "Database terugzetten uit $(basename "$src")"
+  if ! pgtool pg_restore --clean --if-exists --no-owner --no-privileges --single-transaction "$src/database.dump"; then
+    sysctl_ start --no-block "$API"
+    fail "pg_restore mislukte; de database is ongewijzigd (één transactie)"
+  fi
+  for sub in css-files storage; do
+    [ -s "$src/$sub.tar.gz" ] || continue
+    say "Bestanden terugzetten: $sub"
+    tar -C "$DATA" -xzf "$src/$sub.tar.gz" --no-same-owner || fail "$sub uitpakken"
+    [ -n "${CF_CT_TEST:-}" ] || chown -R cssthema:cssthema "$DATA/$sub"
+  done
+  sysctl_ start --no-block "$API"
+  worker_mag && sysctl_ start --no-block "$WORKER"
+  echo "Teruggezet: $(basename "$src"). Herstart cssthema op de andere nodes (commando cssthema herstarten, op elke node)."
 }
 
 # ---------------------------------------------------------------- installatie
@@ -577,6 +642,10 @@ bouwen() {
     fail "de oude cssthema draait hier op $prev; zet Versie van cssthema op die commit (andere code komt na de overname)"
   fi
   say "Versie $VERSION = $commit"
+  # Jonas 1/12: een nieuwe versie pas na een geslaagde back-up.
+  if [ -n "$prev" ] && [ "$prev" != "$commit" ]; then
+    voor_update
+  fi
   git -C "$CODE" checkout -q --detach "$commit" || fail "git checkout $commit"
   undo() { [ -n "$prev" ] && git -C "$CODE" checkout -q --detach "$prev"; rm -rf "$CODE/frontend/dist.nieuw"; fail "$1 (vorige code teruggezet)"; }
   uv=$(sed -n 's/^UV_VERSION="\([^"]*\)".*/\1/p' "$CODE/deploy/debian/install.sh" | head -n 1)
@@ -703,6 +772,9 @@ case "${1:-}" in
     exit 0
     ;;
   backup) backup ;;
+  voor-update) voor_update ;;
+  backups) backups ;;
+  terugzetten) shift; terugzetten "${1:-}" ;;
   worker-mag) worker_mag ;;
   status) status ;;
   overnemen) overnemen "${2:-}" ;;
@@ -728,7 +800,7 @@ case "${1:-}" in
     exit 0
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
     exit 2
     ;;
 esac

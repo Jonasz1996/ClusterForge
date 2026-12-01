@@ -121,6 +121,7 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 270 | Jonas 1/12: alle recepten: automatische back-up vóór elke update (versie, pakketten, Toepassen dat herbouwt), met terugzetten vanuit de GUI | recept | H | Elke update moet terug te draaien zijn. |
 | 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
 | 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -394,3 +395,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 264 | Ruis als CSV | #538 |
 | 265 | Data: zabbix_problems met tags | #539 |
 | 266 | docs/README.md | #540 |
+| 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | PR_NR |
