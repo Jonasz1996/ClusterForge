@@ -17645,6 +17645,9 @@ type WeekReport struct {
 		VerifyPass    int            `json:"verify_pass"`
 		VerifyWarning int            `json:"verify_warning"`
 	} `json:"backups"`
+
+	// BreakGlass Logins met een break-glass-account in de week, de nieuwste eerst (backlog 331, max. 20)
+	BreakGlass    *[]WeekLine    `json:"break_glass,omitempty"`
 	Capacity      []WeekCapacity `json:"capacity"`
 	CapacityWeeks int            `json:"capacity_weeks"`
 	Chain         struct {

@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 331 | Accounts: kolom Soort (gewoon of break-glass) en de laatste break-glass-login in het weekrapport | web | L | Zien wie de noodweg gebruikte. |
 | 315 | Wat moet ik doen: actieve accounts zonder login in 90 dagen (alleen tonen) | aandacht | M | Ongebruikte accounts zijn een risico. |
 | 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
 | 317 | Toepassen-venster: de laatste mislukte Toepassen van dit cluster, met de node waar ze stopte | web | M | Voor je opnieuw toepast, zie je wat de vorige keer misliep. |
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 328 | Wat moet ik doen + metriek: break-glass bewaken | #595 |
 | 329 | Herstel van een ander account in de GUI (en 314) | #596 |
 | 330 | Test + docs: lokale login als Authentik plat ligt, break-glass | #597 |
+| 331 | Break-glass-logins in het weekrapport | #598 |
