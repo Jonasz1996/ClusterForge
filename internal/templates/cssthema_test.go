@@ -451,6 +451,41 @@ func TestCssthemaOvernemen(t *testing.T) {
 		}
 	}
 
+	// Jonas 1/12: back-up vóór een nieuwe versie, en terugzetten.
+	if out, err := n.run("voor-update"); err != nil || !strings.Contains(out, "back-up klaar") {
+		t.Fatalf("voor-update: %v\n%s", err, out)
+	}
+	if m, _ := filepath.Glob(filepath.Join(n.dir, "backups", "cssthema-2*-voor-update", "database.dump")); len(m) != 1 {
+		t.Fatalf("back-up voor de update: %v", m)
+	}
+	if out, err := n.run("backups"); err != nil || !strings.Contains(out, "-voor-update  commit "+commit) {
+		t.Errorf("backups: %v\n%s", err, out)
+	}
+	if _, err := doel.Exec(ctx, "DELETE FROM themes WHERE slug <> 'thema-1'"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "data", "css-files", "eigen.css"): "kapot\n"})
+	// Andere code dan in de back-up: weigeren, niets veranderd.
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "v2 1111111111111111111111111111111111111111\n"})
+	if out, err := n.run("terugzetten"); err == nil || !strings.Contains(out, "Zet eerst Versie van cssthema op "+commit) {
+		t.Fatalf("terugzetten met andere code: %v\n%s", err, out)
+	}
+	write(t, map[string]string{filepath.Join(n.dir, "state", "gebouwd"): "main " + commit + "\n"})
+	out, err = n.run("terugzetten")
+	if err != nil || !strings.Contains(out, "Teruggezet") {
+		t.Fatalf("terugzetten: %v\n%s", err, out)
+	}
+	var themes int
+	if err := doel.QueryRow(ctx, "SELECT count(*) FROM themes").Scan(&themes); err != nil || themes != 40 {
+		t.Errorf("themes na terugzetten: %d %v", themes, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(n.dir, "data", "css-files", "eigen.css")); string(b) != "body{}\n" {
+		t.Errorf("eigen.css na terugzetten: %q", b)
+	}
+	if m, _ := filepath.Glob(filepath.Join(n.dir, "backups", "cssthema-2*-voor-terugzetten")); len(m) != 1 {
+		t.Errorf("stand van voor het terugzetten: %v", m)
+	}
+
 	// Terugweg: dump van het cluster, markering weg, oude cssthema aan.
 	out, err = n.run("terug")
 	if err != nil || !strings.Contains(out, "Terug op de oude cssthema") {
