@@ -1173,6 +1173,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_oidc{"{kind}"}
+              </code>
+              : inloggen via Authentik: enabled (1 als het aan staat) en reachable (1 als Authentik antwoordt). Alarmen ClusterForgeAuthentikOnbereikbaar, ClusterForgeGeenBreakGlass en ClusterForgeBreakGlassNietGetest.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
