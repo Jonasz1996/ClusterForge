@@ -66,6 +66,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	if s.routes != nil {
 		s.routes.write(m)
 	}
+	s.promChain(r.Context(), m)
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}
@@ -255,4 +256,24 @@ func (m *promWriter) line(name string, labels map[string]string, v float64) {
 // alleen \\, \" en \n.
 func promEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(strings.ToValidUTF8(s, "?"))
+}
+
+// promChain schrijft de stand van de hashketen over het logboek (backlog
+// 81): de laatste controle en wat nog op een zegel wacht.
+func (s *Server) promChain(ctx context.Context, m *promWriter) {
+	if s.seal == nil {
+		return
+	}
+	if res := s.seal.Last(); res != nil {
+		m.help("clusterforge_audit_chain_ok", "gauge", "1 als de laatste controle van de logboekketen niets vond.")
+		m.line("clusterforge_audit_chain_ok", nil, boolGauge(len(res.Problems) == 0))
+		m.help("clusterforge_audit_chain_problems", "gauge", "Gewijzigde of verwijderde regels bij de laatste controle.")
+		m.line("clusterforge_audit_chain_problems", nil, float64(len(res.Problems))+float64(res.More))
+		m.help("clusterforge_audit_chain_checked_timestamp_seconds", "gauge", "Wanneer de keten voor het laatst nagekeken werd (Unix-tijd).")
+		m.line("clusterforge_audit_chain_checked_timestamp_seconds", nil, float64(res.CheckedAt.Unix()))
+	}
+	if n, _, err := s.seal.Lag(ctx); err == nil {
+		m.help("clusterforge_audit_unsealed", "gauge", "Regels van het logboek die al vijf minuten op een zegel wachten.")
+		m.line("clusterforge_audit_unsealed", nil, float64(n))
+	}
 }

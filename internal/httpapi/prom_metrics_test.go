@@ -3,12 +3,15 @@ package httpapi
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 )
 
 // TestPromMetrics: /api/v1/metrics alleen met de scope 'metrics' en voor
@@ -58,6 +61,11 @@ func TestPromMetrics(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		return resp.StatusCode, resp.Header.Get("Content-Type"), string(b)
 	}
+	// Backlog 81: de logboekketen, na één controle.
+	e.api.seal = eventseal.NewService(e.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if _, err := e.api.seal.Verify(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	s, ct, body := get(metricsTok)
 	if s != http.StatusOK || !strings.HasPrefix(ct, "text/plain; version=0.0.4") {
 		t.Fatalf("metrics: %d %s %s", s, ct, body)
@@ -77,6 +85,8 @@ func TestPromMetrics(t *testing.T) {
 		`clusterforge_database_connections{state="max"} `,
 		"\nclusterforge_process_start_time_seconds ",
 		"\nclusterforge_goroutines ",
+		"\nclusterforge_audit_chain_ok 1\n",
+		"\nclusterforge_audit_unsealed 0\n",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("mist %q in:\n%s", want, body)

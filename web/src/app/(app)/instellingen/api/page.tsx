@@ -403,6 +403,17 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_audit_chain_ok
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_unsealed
+              </code>
+              : de hashketen over het logboek (1 = klopt) en hoeveel regels al
+              vijf minuten op een zegel wachten.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_node_up{"{node,cluster,lifecycle,status}"}
               </code>
               : 1 als de node werkt, 0 als hij plat ligt (nodes zonder agent

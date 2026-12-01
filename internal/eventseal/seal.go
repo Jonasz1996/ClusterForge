@@ -327,3 +327,14 @@ func (s *Service) Loop(ctx context.Context) {
 		}
 	}
 }
+
+// Lag zegt hoeveel events na het laatste zegel al langer dan vijf minuten
+// wachten, en sinds wanneer het oudste (backlog 81 en 82). Goedkoop genoeg
+// voor elke scrape: alleen wat na het hoogste gezegelde id komt.
+func (s *Service) Lag(ctx context.Context) (int64, *time.Time, error) {
+	var n int64
+	var oldest *time.Time
+	err := s.pool.QueryRow(ctx, `SELECT count(*), min(ts) FROM events
+		WHERE id > coalesce((SELECT max(event_id) FROM event_seals), 0) AND ts < now() - interval '5 minutes'`).Scan(&n, &oldest)
+	return n, oldest, err
+}
