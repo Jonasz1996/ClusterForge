@@ -29,3 +29,29 @@ func TestPromIncidents(t *testing.T) {
 		}
 	}
 }
+
+// Backlog 132: taken per stand, en wat de voorbije 24 uur afliep.
+func TestPromJobs(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	// Zonder runner blijft de taak in de wachtrij staan.
+	e.stopRunner()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, finished_at) VALUES
+		('x', 'a', 'failed', now()), ('x', 'oud', 'failed', now() - interval '2 days'), ('x', 'b', 'succeeded', now()),
+		('x', 'c', 'succeeded', now() - interval '1 hour'), ('x', 'd', 'queued', NULL), ('x', 'e', 'running', NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promJobs(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		`clusterforge_jobs{status="queued"} 1`,
+		`clusterforge_jobs{status="running"} 1`,
+		`clusterforge_jobs_finished_24h{status="failed"} 1`,
+		`clusterforge_jobs_finished_24h{status="succeeded"} 2`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+}
