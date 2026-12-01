@@ -538,7 +538,7 @@ export default function ApiGuidePage() {
               [
                 "GET",
                 "/api/v1/data/{tabel}",
-                "Eén tabel als JSON (een lijst rijen); ?format=csv voor CSV met komma's.",
+                "Eén tabel als JSON (een lijst rijen); ?format=csv voor CSV met komma's, ?columns=a,b voor alleen die kolommen.",
               ],
             ]}
           />

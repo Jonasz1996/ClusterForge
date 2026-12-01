@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -260,6 +261,12 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", "format is json of csv")
 		return
 	}
+	// Backlog 214: columns=a,b kiest kolommen, in die volgorde.
+	cols, idx, err := dataColumns(d.Columns, r.URL.Query().Get("columns"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request", err.Error())
+		return
+	}
 	loc := time.Local
 	from, to, err := dataPeriod(r.URL.Query(), loc, time.Now())
 	if err != nil {
@@ -276,6 +283,15 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 		rows = rows[:dataMaxRows]
 		w.Header().Set("X-ClusterForge-Truncated", strconv.Itoa(dataMaxRows))
 	}
+	if idx != nil {
+		for i, row := range rows {
+			picked := make([]any, len(idx))
+			for j, k := range idx {
+				picked[j] = row[k]
+			}
+			rows[i] = picked
+		}
+	}
 	if d.Timed {
 		w.Header().Set("X-ClusterForge-From", from.Format(time.RFC3339))
 		w.Header().Set("X-ClusterForge-To", to.Format(time.RFC3339))
@@ -283,13 +299,13 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 	if format == "csv" {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="clusterforge-`+d.Name+`.csv"`)
-		_, _ = w.Write(dataCSV(d.Columns, rows))
+		_, _ = w.Write(dataCSV(cols, rows))
 		return
 	}
 	out := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		m := make(map[string]any, len(d.Columns))
-		for i, c := range d.Columns {
+		m := make(map[string]any, len(cols))
+		for i, c := range cols {
 			m[c] = dataValue(row[i])
 		}
 		out = append(out, m)
@@ -434,4 +450,32 @@ func dataFlowsHourly(s *Server, ctx context.Context, from, to time.Time) ([][]an
 		out = append(out, []any{f.Hour, f.Firewall, f.Action, f.Interface, f.Dir, f.Proto, f.Src, f.SrcName, f.Dst, f.DstName, f.Port, f.Rule, f.Count})
 	}
 	return out, nil
+}
+
+// dataColumns leest columns=a,b: de gekozen kolommen en hun plaats in de
+// tabel. Leeg geeft alle kolommen en idx nil.
+func dataColumns(all []string, q string) ([]string, []int, error) {
+	q = strings.TrimSpace(q)
+	if q == "" {
+		return all, nil, nil
+	}
+	var cols []string
+	var idx []int
+	seen := map[string]bool{}
+	for _, c := range strings.Split(q, ",") {
+		c = strings.TrimSpace(c)
+		if c == "" || seen[c] {
+			continue
+		}
+		k := slices.Index(all, c)
+		if k < 0 {
+			return nil, nil, fmt.Errorf("onbekende kolom %q; deze tabel heeft %s", c, strings.Join(all, ", "))
+		}
+		seen[c] = true
+		cols, idx = append(cols, c), append(idx, k)
+	}
+	if len(cols) == 0 {
+		return all, nil, nil
+	}
+	return cols, idx, nil
 }
