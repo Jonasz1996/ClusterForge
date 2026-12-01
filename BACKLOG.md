@@ -326,4 +326,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 211 | Zabbix-dashboards: tabellen verversen mee (verborgen tabblad pauzeerde al) | #483 |
 | 212 | Data-export: Wat moet ik doen | #484 |
 | 213 | Data-export: capaciteit | #485 |
-| 214 | Data-export: kolommen kiezen | PR_NR |
+| 214 | Data-export: kolommen kiezen | #486 |
