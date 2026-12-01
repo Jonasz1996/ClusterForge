@@ -20,6 +20,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -810,4 +811,21 @@ func durText(sec int) string {
 		return fmt.Sprintf("%d u", m/60)
 	}
 	return fmt.Sprintf("%d u %d min", m/60, m%60)
+}
+
+// ServiceDown is de bron voor Down zoals de server die gebruikt: wat
+// servicedown nu als plat ziet (testronde 30/11). Apart, zodat de
+// einde-tot-einde-test (backlog 14) dezelfde keten test als de server.
+func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Context) ([]DownAlert, error) {
+	return func(ctx context.Context) ([]DownAlert, error) {
+		items, err := servicedown.List(ctx, q, now())
+		if err != nil {
+			return nil, err
+		}
+		out := make([]DownAlert, 0, len(items))
+		for _, it := range items {
+			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
+		}
+		return out, nil
+	}
 }
