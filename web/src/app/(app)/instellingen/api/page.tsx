@@ -129,6 +129,10 @@ const dataSetGuide: [string, string][] = [
     "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
   ],
   [
+    "certificates",
+    "elk certificaat met waar het staat, vervaldatum en dagen nog geldig.",
+  ],
+  [
     "agents",
     "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
   ],
