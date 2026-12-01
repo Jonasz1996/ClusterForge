@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
@@ -59,6 +60,10 @@ type Service struct {
 	// HTTP haalt publieke lijsten op en stuurt meldingen; nil is een
 	// gewone client.
 	HTTP *http.Client
+
+	// Brake stopt automatisch toepassen voor een node na herhaalde
+	// pogingen (testronde 30/11, punt 2); nil laat alles door.
+	Brake *autobrake.Brake
 
 	tick      sync.Mutex
 	lastPrune time.Time
@@ -446,7 +451,11 @@ func (s *Service) Tick(ctx context.Context) error {
 				n.PlanHash = plan.Hash
 			}
 			if set.AutoApply && n.Pending() && !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed) {
-				if _, err := s.Apply(ctx, events.System(), n.NodeID, false); err != nil {
+				if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
+					if err != nil {
+						s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)
+					}
+				} else if _, err := s.Apply(ctx, events.System(), n.NodeID, false); err != nil {
 					s.log.Warn("CrowdSec automatisch toepassen mislukt", "node", n.Hostname, "err", err)
 				}
 			}

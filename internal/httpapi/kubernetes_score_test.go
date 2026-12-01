@@ -13,6 +13,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agent"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/kube/kubefake"
+	"github.com/Jonasz1996/clusterforge/internal/risk"
 )
 
 // TestKubernetesScore is de acceptatie van mijlpaal 12 van fase 4: de
@@ -106,8 +107,21 @@ func TestKubernetesScore(t *testing.T) {
 	if fs := v.findings("kubernetes.snapshot_missing"); len(fs) != 0 {
 		t.Fatalf("snapshot ontbreekt: %+v", fs)
 	}
-	// k3s 1.35 krijgt nog updates tot februari 2027.
-	if fs := v.findings("kubernetes.version_eol"); len(fs) != 0 {
+	// k3s 1.35 krijgt nog updates tot februari 2027; de laatste negentig
+	// dagen daarvoor is het een waarschuwing, daarna hoog. Hangt af van de
+	// datum van vandaag, dus de verwachting ook.
+	_, eol, _ := risk.KubeEOL("v1.35.9+k3s1")
+	fs := v.findings("kubernetes.version_eol")
+	switch now := time.Now(); {
+	case now.After(eol):
+		if len(fs) != 1 || fs[0].Severity != "high" {
+			t.Fatalf("versie voorbij einde: %+v", fs)
+		}
+	case eol.Sub(now) < 90*24*time.Hour:
+		if len(fs) != 1 || fs[0].Severity == "high" || !strings.Contains(fs[0].Text, "geen updates meer krijgt") {
+			t.Fatalf("versie bijna einde: %+v", fs)
+		}
+	case len(fs) != 0:
 		t.Fatalf("versie: %+v", fs)
 	}
 

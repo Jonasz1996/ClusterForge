@@ -17,6 +17,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/webui"
 )
 
 const (
@@ -140,8 +141,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("X-Frame-Options", "DENY")
-		// De Next.js-export gebruikt inline scripts voor hydratatie.
-		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+		// Zonder inline scripts; de pagina's van de webinterface krijgen
+		// van webui hun eigen beleid met de hashes van hun scripts.
+		h.Set("Content-Security-Policy", webui.BaseCSP)
 		next.ServeHTTP(w, r)
 	})
 }

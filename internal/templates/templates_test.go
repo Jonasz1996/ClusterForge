@@ -469,6 +469,7 @@ func TestRenderZabbix(t *testing.T) {
 			t.Errorf("%s: %v %s", path, err, out)
 		}
 	}
+	testZabbixDBScript(t, files["/usr/local/lib/clusterforge/zabbix-db.sh"])
 
 	c.Node = &c.Nodes[3]
 	steps, err = tpl.Steps("proxy", c)

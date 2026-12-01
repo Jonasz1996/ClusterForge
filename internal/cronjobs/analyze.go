@@ -45,7 +45,7 @@ type clusterContext struct {
 
 var (
 	galeraBootstrap = regexp.MustCompile(`(?i)galera_new_cluster|wsrep[-_]new[-_]cluster|safe_to_bootstrap|galera[^\s]*(?:bootstrap|recover|start)|bootstrap[^\s]*galera`)
-	dbRestart       = regexp.MustCompile(`(?i)(?:systemctl|service)\s+(?:[^|;&]*\s)?(?:start|restart|reload-or-restart|try-restart)\s+(?:[^|;&]*\s)?(mariadb|mysql|mysqld|postgresql\S*|patroni)\b|(?:service)\s+(mariadb|mysql|postgresql)\s+(?:start|restart)`)
+	dbRestart       = regexp.MustCompile(`(?i)(?:systemctl|service)\s+(?:[^|;&]*\s)?(?:start|restart|reload-or-restart|try-restart)\s+(?:[^|;&]*\s)?(mariadb|mysql|mysqld|postgresql\S*|patroni)\b|\bservice\s+(mariadb|mysql|mysqld|postgresql\S*|patroni)\s+(?:start|restart|try-restart)\b`)
 	pgFailover      = regexp.MustCompile(`(?i)pg_ctl(?:cluster)?\b[^|;&]*\bpromote|pg_promote|repmgr|pg_is_in_recovery`)
 	rsyncRemote     = regexp.MustCompile(`\brsync\b.*(?:\S+@)?[A-Za-z0-9][A-Za-z0-9.-]*:\S*`)
 )

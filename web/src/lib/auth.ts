@@ -58,13 +58,19 @@ export function useLogout() {
   const qc = useQueryClient();
   const router = useRouter();
   return async () => {
+    let endSession: string | undefined;
     try {
-      unwrap(await api.POST("/auth/logout"));
+      endSession = unwrap(await api.POST("/auth/logout")).end_session_url;
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 401)) throw e;
     }
     setCsrfToken(null);
     qc.setQueryData(meQueryKey, null);
+    // Na een login via Authentik: ook daar uitloggen (backlog 10).
+    if (endSession && /^https?:\/\//.test(endSession)) {
+      window.location.assign(endSession);
+      return;
+    }
     router.replace("/login");
   };
 }

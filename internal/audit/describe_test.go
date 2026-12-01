@@ -55,6 +55,11 @@ func TestSummaries(t *testing.T) {
 		want string
 	}{
 		{row("auth.login", "user", jonasID.String(), ip), "Ingelogd vanaf 192.0.2.10"},
+		// Backlog 64: wat Authentik aan een account veranderde.
+		{row("user.role_changed", "user", jonasID.String(), map[string]any{"from": "admin", "to": "viewer", "via": "authentik"}),
+			"Rol van Jonas: beheerder → kijker (via Authentik)"},
+		{row("user.sessions_revoked", "user", jonasID.String(), map[string]any{"username": "jonas", "count": 2, "via": "authentik", "reason": "niet meer in de groepen"}),
+			"2 sessies van Jonas beëindigd (via Authentik): niet meer in de groepen"},
 		// Het IP uit de herkomst telt ook.
 		{row("auth.totp_setup_started", "user", jonasID.String(), map[string]any{"origin": map[string]any{"ip": "192.0.2.11", "session": "deadbeef"}}),
 			"Instellen van tweestapsverificatie gestart vanaf 192.0.2.11"},

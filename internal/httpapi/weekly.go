@@ -1,0 +1,116 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/Jonasz1996/clusterforge/internal/notify"
+)
+
+// weeklyDigest is de weekmelding (backlog 26): op maandag de cijfers van
+// het weekrapport van de week ervoor in het kort, met de link.
+func (s *Server) weeklyDigest(ctx context.Context, now time.Time) (notify.Weekly, error) {
+	from, to, err := weekBounds("", now, time.Local)
+	if err != nil {
+		return notify.Weekly{}, err
+	}
+	rep, err := s.weekReport(ctx, from, to, now)
+	if err != nil {
+		return notify.Weekly{}, err
+	}
+	w := weeklySummary(rep)
+	w.ChainHead, w.ChainSeq = rep.Chain.Head, rep.Chain.Seq
+	return w, nil
+}
+
+// weeklySummary zet het weekrapport in vier regels.
+func weeklySummary(rep weekReportOut) notify.Weekly {
+	w := notify.Weekly{Week: rep.From.Format("2006-01-02")}
+	var hit []string
+	for _, u := range rep.Uptime {
+		if u.Outages > 0 || u.DownSeconds > 0 {
+			hit = append(hit, fmt.Sprintf("%s %.2f %%", u.Name, u.Percent))
+		}
+	}
+	switch {
+	case len(rep.Uptime) == 0:
+		w.Lines = append(w.Lines, "Uptime: geen clusters.")
+	case len(hit) == 0:
+		w.Lines = append(w.Lines, fmt.Sprintf("Uptime: alle %d clusters zonder uitval.", len(rep.Uptime)))
+	default:
+		w.Problems = true
+		w.Lines = append(w.Lines, fmt.Sprintf("Uptime: %d van %d clusters met uitval (%s).", len(hit), len(rep.Uptime), strings.Join(hit, ", ")))
+	}
+	up := rep.Updates
+	line := fmt.Sprintf("Updates: %d gelukt", up.Succeeded)
+	if n := len(up.Failed); n > 0 {
+		w.Problems = true
+		line += fmt.Sprintf(", %d mislukt", n)
+	}
+	if up.PendingNodes > 0 {
+		line += fmt.Sprintf("; nu %d nodes met %d updates", up.PendingNodes, up.PendingTotal)
+		if up.PendingSecurity > 0 {
+			line += fmt.Sprintf(" (%d beveiliging)", up.PendingSecurity)
+		}
+	}
+	if n := len(up.Reboot); n > 0 {
+		line += fmt.Sprintf("; %d wachten op een herstart", n)
+	}
+	w.Lines = append(w.Lines, line+".")
+	b := rep.Backups
+	line = fmt.Sprintf("Back-ups: %d gemaakt", b.Made)
+	if b.VerifyPass+b.VerifyWarning+b.VerifyFailed > 0 {
+		line += fmt.Sprintf("; controles %d goed, %d waarschuwing, %d mislukt", b.VerifyPass, b.VerifyWarning, b.VerifyFailed)
+	}
+	if n := len(b.Problems); n > 0 || b.VerifyFailed > 0 {
+		w.Problems = true
+		if n > 0 {
+			line += fmt.Sprintf("; %d problemen", n)
+		}
+	}
+	w.Lines = append(w.Lines, line+".")
+	if n := len(rep.Disks); n > 0 {
+		w.Problems = true
+		names := make([]string, 0, 3)
+		for i, d := range rep.Disks {
+			if i == 3 {
+				break
+			}
+			names = append(names, fmt.Sprintf("%s %.0f %%", d.Name, d.Percent))
+		}
+		more := ""
+		if n > 3 {
+			more = fmt.Sprintf(" en nog %d", n-3)
+		}
+		w.Lines = append(w.Lines, fmt.Sprintf("Schijven boven %d %%: %s%s.", int(weekDiskShow*100), strings.Join(names, ", "), more))
+	} else {
+		w.Lines = append(w.Lines, fmt.Sprintf("Schijven: geen boven %d %%.", int(weekDiskShow*100)))
+	}
+	// Backlog 33: wat vol loopt en de beveiliging, alleen als er iets is.
+	if n := len(rep.Capacity); n > 0 {
+		w.Problems = true
+		names := make([]string, 0, 3)
+		for i, c := range rep.Capacity {
+			if i == 3 {
+				break
+			}
+			names = append(names, fmt.Sprintf("%s over %.0f dagen", c.Label, c.DaysLeft))
+		}
+		more := ""
+		if n > 3 {
+			more = fmt.Sprintf(" en nog %d", n-3)
+		}
+		w.Lines = append(w.Lines, fmt.Sprintf("Capaciteit: vol binnen %d weken: %s%s.", rep.CapacityWeeks, strings.Join(names, ", "), more))
+	}
+	if sec := rep.Security; sec.New > 0 || sec.Resolved > 0 {
+		line := fmt.Sprintf("Beveiliging: %d nieuwe bevindingen", sec.New)
+		if sec.Critical+sec.High > 0 {
+			w.Problems = true
+			line += fmt.Sprintf(" (%d kritiek, %d hoog)", sec.Critical, sec.High)
+		}
+		w.Lines = append(w.Lines, line+fmt.Sprintf(", %d opgelost; nu %d open.", sec.Resolved, sec.Open))
+	}
+	return w
+}

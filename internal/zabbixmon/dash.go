@@ -137,7 +137,24 @@ type Events struct {
 	TopTriggers []TopCount `json:"top_triggers"`
 	TopHosts    []TopCount `json:"top_hosts"`
 	Truncated   bool       `json:"truncated"`
+	// RecentResolved: de problemen uit het venster die opgelost zijn, de
+	// laatst opgeloste eerst (backlog 6: "wat gebeurde er vannacht?").
+	RecentResolved []ResolvedProblem `json:"recent_resolved"`
 }
+
+// ResolvedProblem is een opgelost probleem.
+type ResolvedProblem struct {
+	EventID    string    `json:"eventid"`
+	Name       string    `json:"name"`
+	Severity   int       `json:"severity"`
+	Hosts      []HostRef `json:"hosts"`
+	Started    time.Time `json:"started"`
+	ResolvedAt time.Time `json:"resolved_at"`
+	Seconds    int64     `json:"seconds"`
+}
+
+// maxResolved is hoeveel opgeloste problemen het venster hoogstens toont.
+const maxResolved = 300
 
 // EventBucket is één stukje tijd.
 type EventBucket struct {
@@ -242,7 +259,7 @@ func (s *Service) Events(ctx context.Context, window string) (Events, error) {
 }
 
 func summarize(evs []rawEvent, rclock map[string]int64, nodeOf map[string]*NodeLink, window string, from, now time.Time) Events {
-	out := Events{Window: window, TopTriggers: []TopCount{}, TopHosts: []TopCount{}, Truncated: len(evs) >= maxEvents}
+	out := Events{Window: window, TopTriggers: []TopCount{}, TopHosts: []TopCount{}, RecentResolved: []ResolvedProblem{}, Truncated: len(evs) >= maxEvents}
 	step := time.Hour
 	if now.Sub(from) > 2*24*time.Hour {
 		step = 24 * time.Hour
@@ -278,6 +295,12 @@ func summarize(evs []rawEvent, rclock map[string]int64, nodeOf map[string]*NodeL
 		if rc, ok := rclock[e.REventID]; ok && rc >= int64(e.Clock) {
 			out.Resolved++
 			ttr += float64(rc - int64(e.Clock))
+			rp := ResolvedProblem{EventID: e.EventID, Name: e.Name, Severity: sev, Hosts: []HostRef{},
+				Started: time.Unix(int64(e.Clock), 0).UTC(), ResolvedAt: time.Unix(rc, 0).UTC(), Seconds: rc - int64(e.Clock)}
+			for _, h := range e.Hosts {
+				rp.Hosts = append(rp.Hosts, HostRef{HostID: h.HostID, Name: h.Name, Node: nodeOf[h.HostID]})
+			}
+			out.RecentResolved = append(out.RecentResolved, rp)
 		}
 		tc := trig[e.ObjectID]
 		if tc == nil {
@@ -302,6 +325,10 @@ func summarize(evs []rawEvent, rclock map[string]int64, nodeOf map[string]*NodeL
 	}
 	out.TopTriggers = top10(trig)
 	out.TopHosts = top10(host)
+	slices.SortStableFunc(out.RecentResolved, func(a, b ResolvedProblem) int { return b.ResolvedAt.Compare(a.ResolvedAt) })
+	if len(out.RecentResolved) > maxResolved {
+		out.RecentResolved = out.RecentResolved[:maxResolved]
+	}
 	return out
 }
 

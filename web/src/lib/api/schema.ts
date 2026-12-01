@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deze beschrijving zelf, van de draaiende versie (backlog 66) */
+        get: operations["getOpenApiSpec"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/self/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De tien traagste API-routes sinds de start van de server (admin, backlog 83) */
+        get: operations["getSelfRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -138,6 +172,23 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende loginadressen van de ingelogde gebruiker wissen (de volgende login is dan weer een eerste) */
+        delete: operations["clearMyKnownIps"];
         options?: never;
         head?: never;
         patch?: never;
@@ -504,11 +555,475 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Het logboek als NDJSON, met dezelfde filters (alleen admin)
+         * Het logboek als NDJSON of CSV, met dezelfde filters (alleen admin)
          * @description Eén AuditEntry per regel, nieuwste eerst, hoogstens 100.000 regels.
          *     Elke export komt zelf in het logboek als audit.exported.
+         *     Met format=csv (backlog 40): een CSV-bestand met puntkomma's en een
+         *     UTF-8-BOM, zodat Excel het met accenten opent; één kolom per veld.
          */
         get: operations["exportAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/integrity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De laatste controle van de hashketen over het logboek (admin, backlog 75) */
+        get: operations["getAuditIntegrity"];
+        put?: never;
+        /** Zegelt wat klaar is en kijkt de hashketen nu na (admin) */
+        post: operations["checkAuditIntegrity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/integrity/seals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle zegels van de hashketen als CSV, om buiten ClusterForge na te rekenen (admin, backlog 99)
+         * @description Kolommen seq;event_id;digest;hash;sealed_at (hex, RFC 3339). Elke hash is
+         *     sha256(hash van de regel ervoor || digest); de eerste begint met niets.
+         */
+        get: operations["getAuditSeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify/send-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37) */
+        post: operations["sendNotifyNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/syslog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logboek naar syslog, instellingen en stand (backlog 27) */
+        get: operations["getSyslog"];
+        /** Logboek naar syslog instellen (admin) */
+        put: operations["putSyslog"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/syslog/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin) */
+        post: operations["testSyslog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capaciteitsplanning per schijf, geheugen en CPU, met de drempel in weken (backlog 4) */
+        get: operations["getCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** De drempel "vol binnen X weken" instellen (admin) */
+        put: operations["setCapacitySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/disk-wear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slijtage en SMART-status van de schijven van de Proxmox-hosts, met geschiedenis */
+        get: operations["listDiskWear"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auto-brakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Automatische acties die stilstaan na herhaalde pogingen */
+        get: operations["listAutoBrakes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auto-brakes/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een stilgezette automatische actie weer aanzetten (admin) */
+        post: operations["resumeAutoBrake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hosts waarop de spelmodus nu aan staat */
+        get: operations["listGameModes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pbs-orphans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verweesde back-upgroepen op de Proxmox Backup Servers (geen gast meer); alleen een voorstel (testronde 30/11, punt 8) */
+        get: operations["listPbsOrphans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pbs-orphans/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De aangevinkte verweesde groepen verwijderen, elk als eigen taak; wat niet meer verweesd is, blijft */
+        post: operations["deletePbsOrphans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Clusterleden die de laatste week tegelijk een back-up kregen, en de leden die Proxmox-gast zijn, om gespreid te plannen */
+        get: operations["getBackupPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/update-snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3) */
+        get: operations["listUpdateSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/update-snapshots/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm) */
+        post: operations["deleteUpdateSnapshots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-mode/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm) */
+        post: operations["startGameMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/game-mode/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Spelmodus stoppen; met start gaan de gasten weer aan (admin) */
+        post: operations["endGameMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lopende login-blokkades per gebruiker of adres (admin, backlog 29) */
+        get: operations["listLoginBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login-blocks/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een login-blokkade opheffen (admin) */
+        post: operations["unblockLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/import-tokens/{tokenId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16) */
+        post: operations["rotateSecurityImportToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attention/snoozes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Regels van Wat moet ik doen die nu weggezet zijn (backlog 17) */
+        get: operations["listAttentionSnoozes"];
+        put?: never;
+        /**
+         * Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+         * @description Komt eerder terug als het aantal stijgt.
+         */
+        post: operations["snoozeAttention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attention/snoozes/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Een weggezette regel terugzetten (admin) */
+        delete: operations["unsnoozeAttention"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bewaartermijn van het logboek en de gearchiveerde maanden (alleen admin) */
+        get: operations["getAuditArchive"];
+        /**
+         * Bewaartermijn van het logboek zetten (alleen admin)
+         * @description 0 zet het archiveren uit. Anders gaan maanden ouder dan de termijn
+         *     gecomprimeerd naar het archief (in dezelfde database) en uit het
+         *     logboek. De database houdt zelf altijd minstens 12 maanden.
+         */
+        put: operations["updateAuditArchive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/archive/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eén gearchiveerde maand als gzip met één event per regel (alleen admin) */
+        get: operations["downloadAuditArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/service-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan) */
+        get: operations["getServiceDown"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1103,6 +1618,48 @@ export interface paths {
         post?: never;
         /** API-token intrekken (admin) */
         delete: operations["deleteApiToken"];
+        options?: never;
+        head?: never;
+        /**
+         * Naam, clusters, scopes of rem van een API-token wijzigen; het geheim blijft (admin, backlog 91)
+         * @description Alleen de velden die erin staan veranderen. Een lege lijst clusters of scopes = alle.
+         */
+        patch: operations["updateApiToken"];
+        trace?: never;
+    };
+    "/api-tokens/{tokenId}/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende adressen van een API-token wissen; het volgende gebruik staat weer in het logboek (admin, backlog 106) */
+        delete: operations["clearApiTokenKnownIps"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-tokens/{tokenId}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nieuw geheim, zelfde naam, scope, clusters en rem; het oude werkt meteen niet meer (admin, backlog 77) */
+        post: operations["rotateApiToken"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4083,6 +4640,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alle certificaten die ClusterForge kent, eerst wat het eerst verloopt
+         * @description De servercertificaten die de agents op de nodes vinden, de
+         *     certificaten in Nginx Proxy Manager (zoals laatst gelezen) en die van
+         *     de Proxmox-koppelingen. Leest alleen wat bewaard is.
+         */
+        get: operations["getCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/updates": {
         parameters: {
             query?: never;
@@ -4959,6 +5538,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/certificates/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
+         * @description De server maakt voor elke domeinnaam van een proxy host met
+         *     certificaat een TLS-verbinding met NPM (het VIP, poort 443), met die
+         *     naam als SNI, en leest het certificaat. Er gaat geen HTTP-verzoek.
+         */
+        post: operations["probeCertificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Meldingen van ClusterForge (incidenten, mislukte acties, certificaten) en hun kanalen */
+        get: operations["getNotify"];
+        /**
+         * Meldingen en kanalen bewaren (admin)
+         * @description Adressen en tokens worden versleuteld bewaard en nooit teruggegeven;
+         *     leeg bij een bestaand kanaal houdt ze. Met from_crowdsec komen de
+         *     kanalen van de CrowdSec-meldingen erbij, met hun geheim.
+         */
+        put: operations["updateNotify"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Testmelding naar alle kanalen, of met channel naar één (admin) */
+        post: operations["testNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/crowdsec/notify": {
         parameters: {
             query?: never;
@@ -5813,6 +6454,58 @@ export interface paths {
         /** Het css-bestand van één proxy host (admin); leeg = standaard, "-" = geen thema */
         put: operations["setPublishHostCss"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/publish/cssthema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Koppeling met cssthema en de stand per proxy host (pagina's van de apps) */
+        get: operations["getPublishCssthema"];
+        /** Koppeling met cssthema bewaren (admin); lege api_key houdt de oude */
+        put: operations["savePublishCssthema"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/publish/cssthema/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde */
+        post: operations["testPublishCssthema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/publish/cssthema/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle */
+        post: operations["syncPublishCssthema"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6840,6 +7533,29 @@ export interface paths {
         post?: never;
         /** Importsleutel intrekken (admin) */
         delete: operations["revokeSecurityImportToken"];
+        options?: never;
+        head?: never;
+        /**
+         * Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
+         * @description Rem: normal (30 meteen, 1 per seconde) of high (300 meteen, 10 per seconde). Een veld dat ontbreekt, blijft.
+         */
+        patch: operations["updateSecurityImportToken"];
+        trace?: never;
+    };
+    "/security/import-tokens/{tokenId}/known-ips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** De gekende adressen van een importsleutel wissen; de sleutel blijft werken (admin, backlog 125) */
+        delete: operations["clearSecurityImportTokenKnownIps"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8636,7 +9352,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard")[];
+            scopes: ("pentest" | "dashboard" | "metrics")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -8645,15 +9361,116 @@ export interface components {
             /** Format: date-time */
             last_used_at: string | null;
             last_used_ip: string;
+            /**
+             * @description Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+             * @enum {string}
+             */
+            rate?: "normal" | "high";
+            /** @description Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server */
+            limited_24h?: number;
+            /** @description Backlog 106: adressen waarvandaan het token al kwam, oudste eerst (hoogstens 20) */
+            known_ips?: string[];
+            /** @description Backlog 117: aanvragen per dag van de laatste 14 dagen, oudste eerst en vandaag laatst (in de lijst) */
+            usage_14d?: number[];
+        };
+        ApiTokenRotate: {
+            /** @description Nieuwe termijn in dagen; 0 = verloopt niet */
+            ttl_days: number;
+        };
+        SelfRoutes: {
+            /** Format: date-time */
+            since: string;
+            routes: {
+                method: string;
+                /** @description Het patroon, zoals /api/v1/clusters/{id} */
+                route: string;
+                count: number;
+                avg_ms: number;
+                /** @description Bovengrens van de emmer met de 95e percentiel; -1 boven 10 s */
+                p95_ms: number;
+                /** @description Antwoorden met 5xx */
+                errors: number;
+            }[];
+            /** @description Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst */
+            failing?: {
+                /** @description Methode en patroon, zoals GET /api/v1/clusters */
+                route: string;
+                total: number;
+                errors: number;
+            }[];
+            /** @description Backlog 122: wanneer /metrics het laatst gelezen werd en met welk token; ontbreekt als dat sinds de start van deze server niet gebeurde */
+            metrics_read?: {
+                /** Format: date-time */
+                at: string;
+                token: string;
+            };
+        };
+        AuditIntegrity: {
+            last: components["schemas"]["AuditIntegrityResult"] | null;
+        };
+        AuditIntegrityResult: {
+            /** Format: date-time */
+            checked_at: string;
+            /** Format: int64 */
+            sealed: number;
+            /**
+             * Format: int64
+             * @description Gezegelde regels die met het archief uit het logboek gingen
+             */
+            archived: number;
+            /**
+             * Format: int64
+             * @description Daarvan nagekeken tegen de inhoud van het archief
+             */
+            archive_verified: number;
+            /**
+             * Format: int64
+             * @description Regels ouder dan vijf minuten zonder zegel
+             */
+            unsealed: number;
+            /** @description De kop van de keten (hex) */
+            head: string;
+            /** Format: int64 */
+            head_seq: number;
+            problems: {
+                /** Format: int64 */
+                event_id: number;
+                /** Format: int64 */
+                seq: number;
+                /** @enum {string} */
+                kind: "changed" | "deleted" | "chain" | "archive_changed" | "archive_missing";
+                action?: string;
+                /** @description Bij archive_changed en archive_missing de maand (JJJJ-MM) in het archief */
+                month?: string;
+            }[];
+            /**
+             * Format: int64
+             * @description Meer problemen dan er in problems staan
+             */
+            more: number;
+        };
+        ApiTokenUpdate: {
+            name?: string;
+            /** @description Leeg = alle clusters */
+            cluster_ids?: string[];
+            /** @description Leeg = alle lees-routes */
+            scopes?: ("pentest" | "dashboard" | "metrics")[];
+            /** @enum {string} */
+            rate?: "normal" | "high";
         };
         ApiTokenInput: {
             name: string;
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
-            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API. Least-privilege. */
-            scopes?: ("pentest" | "dashboard")[];
+            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege. */
+            scopes?: ("pentest" | "dashboard" | "metrics")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
+            /**
+             * @description Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+             * @enum {string}
+             */
+            rate?: "normal" | "high";
         };
         NewApiToken: {
             /** @description Het token (cfa_…); wordt niet opnieuw getoond */
@@ -11295,6 +12112,76 @@ export interface components {
             /** @description De samenvatting 'In het kort' van de assistent; null zonder */
             summary: components["schemas"]["DocSummaryMeta"] | null;
         };
+        CertificateOverview: {
+            items: components["schemas"]["CertificateItem"][];
+            counts: {
+                expired: number;
+                urgent: number;
+                soon: number;
+                ok: number;
+                unknown: number;
+            };
+        };
+        CertificateProbe: {
+            /** @description Het adres van NPM dat de server aansprak */
+            address: string;
+            /** Format: date-time */
+            checked_at: string;
+            results: components["schemas"]["CertificateProbeResult"][];
+        };
+        CertificateProbeResult: {
+            name: string;
+            /** @enum {string} */
+            status: "ok" | "soon" | "urgent" | "expired" | "wrong_name" | "untrusted" | "error";
+            subject: string;
+            issuer: string;
+            /** Format: date-time */
+            not_after?: string;
+            days: number;
+            /** @description Wat er misging; leeg als het in orde is */
+            error: string;
+        };
+        CertificateItem: {
+            /** @enum {string} */
+            source: "node" | "npm" | "proxmox";
+            name: string;
+            dns_names: string[];
+            issuer: string;
+            /** @description Het bestand op de node; leeg bij NPM en Proxmox */
+            path: string;
+            /** @description De node */
+            where: string;
+            /** Format: uuid */
+            node_id?: string;
+            cluster?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+                environment: string;
+            };
+            /** Format: date-time */
+            not_after?: string;
+            /**
+             * @description verlopen, binnen 7 dagen, binnen 30 dagen, in orde, of geen vervaldatum bekend
+             * @enum {string}
+             */
+            status: "expired" | "urgent" | "soon" | "ok" | "unknown";
+            /** @description Hele dagen nog geldig; negatief als verlopen */
+            days: number;
+            self_signed: boolean;
+            /** @description Van Let's Encrypt */
+            lets_encrypt: boolean;
+            /** @description De proxy hosts die dit NPM-certificaat gebruiken */
+            used_by: string[];
+            /**
+             * Format: date-time
+             * @description Wanneer ClusterForge het laatst las
+             */
+            seen_at?: string;
+            /** @description De pagina in ClusterForge waar je het beheert */
+            link: string;
+        };
         DocSummaryMeta: {
             /** Format: date-time */
             at: string;
@@ -11457,6 +12344,16 @@ export interface components {
             version: string;
             /** @enum {string} */
             database: "ok" | "unreachable";
+            /**
+             * @description VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded, maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+             * @enum {string}
+             */
+            metrics: "ok" | "unreachable" | "off";
+            /**
+             * @description De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+             * @enum {string}
+             */
+            nats: "ok" | "unreachable" | "off";
         };
         LoginRequest: {
             username: string;
@@ -11543,6 +12440,11 @@ export interface components {
             /** @description Wat kun je doen, in gewone taal (fase 41) */
             help?: string;
             /**
+             * Format: date-time
+             * @description Sinds wanneer de regel er onafgebroken staat (backlog 36)
+             */
+            since?: string;
+            /**
              * @description Wat gebruikers ervan merken (fase 47): de dienst werkt nog, of ligt plat
              * @enum {string}
              */
@@ -11604,6 +12506,8 @@ export interface components {
             link_by_username: boolean;
             /** @description Authentik dwingt MFA af in de flow: elke Authentik-login telt als tweestapsverificatie, ook zonder 'mfa' in het token */
             trust_mfa: boolean;
+            /** @description Uitloggen in ClusterForge beëindigt ook de sessie bij Authentik (end_session_endpoint) */
+            logout_at_provider: boolean;
             /** @description CF_MASTER_KEY staat; zonder kan geen clientgeheim bewaard worden (gebruik dan een publieke client) */
             can_store_secret: boolean;
             /** Format: date-time */
@@ -11624,10 +12528,16 @@ export interface components {
             auto_create: boolean;
             link_by_username: boolean;
             trust_mfa: boolean;
+            /** @description Leeg = ongewijzigd laten */
+            logout_at_provider?: boolean;
             /** @description Ter bevestiging (zonder tweestapsverificatie) */
             password?: string;
             /** @description Ter bevestiging (met tweestapsverificatie) */
             totp_code?: string;
+        };
+        LogoutResult: {
+            /** @description Na een login via Authentik: stuur de browser hierheen om ook daar uit te loggen */
+            end_session_url?: string;
         };
         OidcTestResult: {
             ok: boolean;
@@ -11730,6 +12640,8 @@ export interface components {
             expires_at: string;
             /** @description De sessie van deze request */
             current: boolean;
+            /** @description Het adres van deze sessie was nieuw voor de gebruiker (de laatste 7 dagen, de allereerste login niet meegeteld) */
+            new_ip?: boolean;
         };
         ChangePasswordRequest: {
             /** Format: password */
@@ -14329,6 +15241,30 @@ export interface components {
                 not_after: string;
             }[];
             seaweed?: components["schemas"]["SeaweedFacts"];
+            stuck?: components["schemas"]["StuckFacts"];
+        };
+        /** @description Processen in D-state en FUSE-mounts die niet antwoorden (testronde 30/11); zie pkg/protocol. */
+        StuckFacts: {
+            /** Format: date-time */
+            at: string;
+            more?: number;
+            processes?: {
+                pid: number;
+                comm: string;
+                wchan?: string;
+                unit?: string;
+                container?: string;
+                /** Format: date-time */
+                since: string;
+            }[];
+            mounts?: {
+                path: string;
+                fstype: string;
+                unit?: string;
+                container?: string;
+                /** Format: date-time */
+                since: string;
+            }[];
         };
         /** @description SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in. */
         SeaweedFacts: {
@@ -14837,6 +15773,8 @@ export interface components {
             reboot?: boolean;
             /** @description De VIP-houder eerst failoveren naar een bijgewerkte node (standaard aan) */
             failover?: boolean;
+            /** @description Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit) */
+            snapshot?: boolean;
             /** @description De slug van het prodcluster */
             confirm?: string;
             /**
@@ -14933,6 +15871,8 @@ export interface components {
             docker: boolean;
             docker_prune: boolean;
             reboot: boolean;
+            /** @description Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt */
+            snapshot?: boolean;
             /** @description Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00" */
             window: string;
         };
@@ -16178,6 +17118,23 @@ export interface components {
             top_triggers: components["schemas"]["ZabbixTopCount"][];
             top_hosts: components["schemas"]["ZabbixTopCount"][];
             truncated: boolean;
+            /** @description Opgeloste problemen uit het venster, de laatst opgeloste eerst (hoogstens 300) */
+            recent_resolved: {
+                eventid: string;
+                name: string;
+                severity: number;
+                hosts: {
+                    hostid: string;
+                    name: string;
+                    node: components["schemas"]["ZabbixNodeLink"] | null;
+                }[];
+                /** Format: date-time */
+                started: string;
+                /** Format: date-time */
+                resolved_at: string;
+                /** Format: int64 */
+                seconds: number;
+            }[];
         };
         ZabbixHostLinkInput: {
             /** Format: uuid */
@@ -16461,6 +17418,32 @@ export interface components {
             name: string;
             /** @description Adres zonder geheim deel */
             target: string;
+            /**
+             * @description Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
+             * @enum {string}
+             */
+            min_level?: "all" | "warning" | "critical";
+            /**
+             * @description Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+             * @enum {string}
+             */
+            digests?: "auto" | "always" | "never";
+            /**
+             * @description Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+             * @enum {string}
+             */
+            reminders?: "auto" | "always" | "never";
+            last?: components["schemas"]["NotifyChannelLast"];
+        };
+        /** @description Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt */
+        NotifyChannelLast: {
+            /** Format: date-time */
+            at: string;
+            ok: boolean;
+            error?: string;
+            test?: boolean;
+            /** @description Backlog 101: zoveel afleveringen na elkaar mislukten */
+            fails?: number;
         };
         CrowdSecNotify: {
             channels: components["schemas"]["CrowdSecNotifyChannel"][];
@@ -16481,6 +17464,140 @@ export interface components {
             url?: string;
             /** @description ntfy/webhook: bearer-token; Telegram: bot-token */
             token?: string;
+            /**
+             * @description Alleen bij de meldingen van ClusterForge; leeg = alles
+             * @enum {string}
+             */
+            min_level?: "all" | "warning" | "critical";
+            /**
+             * @description Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+             * @enum {string}
+             */
+            digests?: "auto" | "always" | "never";
+            /**
+             * @description Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+             * @enum {string}
+             */
+            reminders?: "auto" | "always" | "never";
+        };
+        NotifyRules: {
+            /**
+             * @description Laagste ernst van een incident dat een melding geeft
+             * @enum {string}
+             */
+            incidents: "off" | "critical" | "high" | "all";
+            /** @description Ook melden als een incident opgelost is */
+            resolved: boolean;
+            /** @description Ook incidenten in labclusters */
+            lab: boolean;
+            /** @description Mislukte taken en acties */
+            failures: boolean;
+            /** @description Elke ochtend om 9 uur: certificaten die binnen een week verlopen */
+            certificates: boolean;
+            /** @description Elke ochtend om 8 uur een dagoverzicht: wat plat ligt, uitval en mislukte taken van de voorbije 24 uur, de eerste regels van Wat moet ik doen. Standaard uit. */
+            daily?: boolean;
+            /** @description Elke maandag om 8 uur het weekrapport van de week ervoor in het kort, met de link naar het afdrukbare rapport. Standaard uit. */
+            weekly?: boolean;
+            /** @description Dienst plat: een cluster ligt plat of een VM of container met onboot=1 staat al een kwartier uit (kritiek, ook in de stille uren). Standaard aan. */
+            service_down?: boolean;
+            /** @description Keuze uit 0, 2, 4, 8 of 24. Staat een rode regel van Wat moet ik doen zoveel uur onafgebroken open, dan één herinnering (per regel één keer). 0 is uit. */
+            remind_red?: number;
+            /** @description Backlog 86: de herinnering elke 24 uur opnieuw zolang de regel rood blijft */
+            remind_repeat?: boolean;
+            /** @description Zabbix-problemen op ClusterForge-nodes vanaf deze ernst (3 gemiddeld, 4 hoog, 5 ramp) geven een melding, één per probleem; met resolved ook bij opgelost. 0 is uit. Labclusters alleen met lab. */
+            zabbix_from?: number;
+            quiet_from: number;
+            /** @description Stille uren; gelijk aan quiet_from is uit. Dan komt alleen wat kritiek is. */
+            quiet_to: number;
+            /** @description Het adres van ClusterForge voor de link in een melding; leeg zonder link */
+            link: string;
+        };
+        AuditArchive: {
+            /** @description 0 = uit */
+            keep_months: number;
+            min_months: number;
+            max_months: number;
+            /**
+             * Format: int64
+             * @description Regels nu in het logboek
+             */
+            events: number;
+            /**
+             * Format: date-time
+             * @description Oudste regel in het logboek
+             */
+            oldest?: string;
+            months: components["schemas"]["AuditArchiveMonth"][];
+        };
+        AuditArchiveMonth: {
+            /** @description JJJJ-MM */
+            month: string;
+            /** Format: int64 */
+            first_id: number;
+            /** Format: int64 */
+            last_id: number;
+            rows: number;
+            bytes: number;
+            sha256: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AuditArchiveInput: {
+            keep_months: number;
+        };
+        ServiceDownItem: {
+            key: string;
+            /** @enum {string} */
+            kind: "cluster" | "guest" | "mount";
+            title: string;
+            detail: string;
+            href: string;
+            lab: boolean;
+            /** Format: date-time */
+            since?: string;
+            guest?: components["schemas"]["ServiceDownGuest"];
+            mount?: components["schemas"]["ServiceDownMount"];
+        };
+        /** @description Een FUSE-mount die niet meer antwoordt (testronde 30/11, punt 10) */
+        ServiceDownMount: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            path: string;
+            /** @description De systemd-unit die de mount bedient; leeg als onbekend */
+            unit: string;
+            /** @description De Docker-container die de mount bedient; leeg als onbekend */
+            container: string;
+            /** @description Processen die op de mount wachten */
+            waiting: string[];
+        };
+        ServiceDownGuest: {
+            /** Format: uuid */
+            connection_id: string;
+            connection: string;
+            vmid: number;
+            /** @description qemu of lxc */
+            type: string;
+            name: string;
+            host: string;
+        };
+        NotifySettings: {
+            channels: components["schemas"]["CrowdSecNotifyChannel"][];
+            rules: components["schemas"]["NotifyRules"];
+            /** @description De server heeft een masterkey en kan kanalen bewaren */
+            available: boolean;
+            /** @description Hoeveel kanalen de CrowdSec-meldingen hebben */
+            crowdsec_channels: number;
+            /** @description De mislukte acties die een melding geven */
+            failure_actions: string[];
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        NotifyInput: {
+            channels: components["schemas"]["CrowdSecNotifyChannelInput"][];
+            rules: components["schemas"]["NotifyRules"];
+            /** @description De kanalen van CrowdSec erbij nemen */
+            from_crowdsec?: boolean;
         };
         CrowdSecNotifyInput: {
             channels: components["schemas"]["CrowdSecNotifyChannelInput"][];
@@ -17068,6 +18185,237 @@ export interface components {
             /** @description Storage voor de schijven van de test */
             storage: string;
         };
+        SyslogSettings: {
+            enabled?: boolean;
+            /** @description host:poort; zonder poort 514, met TLS 6514 */
+            address?: string;
+            tls?: boolean;
+            /** @description Eigen CA voor TLS (PEM) */
+            ca_pem?: string;
+            facility?: number;
+        };
+        SyslogState: components["schemas"]["SyslogSettings"] & {
+            /** Format: int64 */
+            cursor?: number;
+            /** Format: int64 */
+            sent_total?: number;
+            /** Format: date-time */
+            last_sent_at?: string | null;
+            last_error?: string;
+            /** Format: date-time */
+            last_error_at?: string | null;
+            /** Format: date-time */
+            failing_since?: string | null;
+            /**
+             * Format: int64
+             * @description Regels die nog niet verstuurd zijn
+             */
+            behind?: number;
+        };
+        Capacity: {
+            /** @description Drempel: vol binnen zoveel weken */
+            weeks: number;
+            /** @description Hoeveel dagen metingen de trend gebruikt */
+            window_days: number;
+            items: {
+                /** @description Soort: schijf, geheugen, cpu, pbs … */
+                kind: string;
+                key: string;
+                label: string;
+                location: string;
+                href: string;
+                /** Format: int64 */
+                used_bytes: number;
+                /** Format: int64 */
+                size_bytes: number;
+                percent: number;
+                /** @description Groei per week volgens de trend; null zonder genoeg metingen */
+                per_week_bytes: number | null;
+                /** @description Over hoeveel dagen vol; null als hij niet groeit */
+                days_left: number | null;
+                /** @description Vol binnen de drempel */
+                soon: boolean;
+                points: {
+                    /** Format: date-time */
+                    day: string;
+                    /** Format: int64 */
+                    used_bytes: number;
+                    /** Format: int64 */
+                    size_bytes: number;
+                }[];
+                /** @description Alleen cpu: vCPU's van de draaiende gasten */
+                vcpus?: number;
+                /** @description Alleen cpu: cores van de host */
+                cores?: number;
+            }[];
+        };
+        DiskWear: {
+            /** @description Vanaf zoveel procent verbruikt een waarschuwing */
+            warn: number;
+            /** @description Om de hoeveel uur ClusterForge de schijven leest */
+            every_hours: number;
+            items: {
+                /** Format: uuid */
+                node_id: string;
+                hostname: string;
+                devpath: string;
+                model?: string;
+                serial?: string;
+                type?: string;
+                /** Format: int64 */
+                size: number;
+                health?: string;
+                healthy: boolean;
+                /** @description Procent verbruikt (SSD) */
+                used?: number;
+                /** Format: date-time */
+                read_at: string;
+                history: {
+                    /** @description JJJJ-MM-DD */
+                    day: string;
+                    used: number;
+                }[];
+                /** @description Procentpunten slijtage per maand */
+                per_month?: number;
+                /** @description Dagen tot 100% volgens de trend */
+                days_left?: number;
+            }[];
+        };
+        AutoBrake: {
+            kind: string;
+            label: string;
+            /** Format: uuid */
+            target_id: string;
+            target_name: string;
+            reason: string;
+            /** Format: uuid */
+            job_id?: string;
+            /** Format: date-time */
+            stopped_at: string;
+        };
+        GameMode: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            pve_node: string;
+            vmids: number[];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            remind_at: string;
+        };
+        PbsOrphanRef: {
+            /** Format: uuid */
+            server_id: string;
+            store: string;
+            ns: string;
+            /** @description vm */
+            backup_type: string;
+            backup_id: string;
+        };
+        PbsOrphan: {
+            /** Format: uuid */
+            server_id: string;
+            server: string;
+            store: string;
+            ns: string;
+            backup_type: string;
+            backup_id: string;
+            count: number;
+            /** Format: date-time */
+            last: string;
+            comment?: string;
+            /** @description Aantal beschermde snapshots in de groep */
+            protected: number;
+            keep_days: number;
+            /** Format: int64 */
+            size_bytes: number;
+        };
+        PbsOrphans: {
+            /** Format: date-time */
+            at: string;
+            items: components["schemas"]["PbsOrphan"][];
+            skipped: {
+                server: string;
+                store: string;
+                ns: string;
+                backup_type: string;
+                backup_id: string;
+                why: string;
+            }[];
+            connections: number;
+            /** @description Tags die een groep buiten het voorstel houden */
+            tags: string[];
+            errors: string[];
+        };
+        BackupPlan: {
+            overlaps: {
+                /** Format: uuid */
+                cluster_id: string;
+                cluster_name: string;
+                environment: string;
+                nodes: string[];
+                count: number;
+                /** Format: date-time */
+                last: string;
+            }[];
+            clusters: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                environment: string;
+                members: {
+                    hostname: string;
+                    /** Format: uuid */
+                    connection_id: string;
+                    vmid: number;
+                    pve_node: string;
+                }[];
+            }[];
+            window_minutes: number;
+        };
+        UpdateSnapshot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            cluster: string;
+            /** @description De Proxmox-host */
+            host: string;
+            /** @description qemu of lxc */
+            type: string;
+            vmid: number;
+            /** @description Naam van de snapshot */
+            name: string;
+            /** Format: uuid */
+            job_id: string | null;
+            /** Format: date-time */
+            taken_at: string;
+            /** Format: date-time */
+            rolled_back_at: string | null;
+        };
+        LoginBlocks: {
+            blocks: {
+                key: string;
+                by_ip: boolean;
+                /** Format: date-time */
+                until: string;
+            }[];
+        };
+        AttentionSnooze: {
+            item_id: string;
+            title: string;
+            count: number;
+            reason: string;
+            /** Format: date-time */
+            until: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @description Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security. */
         SecurityObject: {
             [key: string]: unknown;
@@ -17353,6 +18701,19 @@ export interface components {
         };
     };
     responses: {
+        /** @description De gestarte taken */
+        JobsStarted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    job_ids: string[];
+                    /** @description Wat niet kon starten, met de reden */
+                    failed?: string[];
+                };
+            };
+        };
         /** @description Fout */
         Error: {
             headers: {
@@ -17452,6 +18813,52 @@ export interface operations {
             };
         };
     };
+    getOpenApiSpec: {
+        parameters: {
+            query?: {
+                /** @description Gezet: als bijlage clusterforge-openapi.yaml */
+                download?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OpenAPI 3 in YAML */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": string;
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getSelfRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfRoutes"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -17489,11 +18896,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Uitgelogd */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["LogoutResult"];
+                };
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
@@ -17614,12 +19023,38 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["UserSession"][];
+                        /** @description Adressen waarvan deze gebruiker al eens inlogde (hoogstens 20, oudste eerst); een login van een ander adres geeft een melding */
+                        known_ips: string[];
                         /** @description Hoogstens zo lang blijft een sessie bestaan na het inloggen (CF_SESSION_MAX_AGE); 0 = geen grens */
                         max_age_hours: number;
                     };
                 };
             };
             401: components["responses"]["Error"];
+        };
+    };
+    clearMyKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cleared: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     endOtherSessions: {
@@ -18210,6 +19645,7 @@ export interface operations {
     exportAudit: {
         parameters: {
             query?: {
+                format?: "ndjson" | "csv";
                 /** @description Vanaf dit tijdstip */
                 from?: components["parameters"]["AuditFrom"];
                 /** @description Tot (niet tot en met) dit tijdstip */
@@ -18233,18 +19669,790 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Bijlage met NDJSON */
+            /** @description Bijlage met NDJSON of CSV */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/x-ndjson": string;
+                    "text/csv": string;
                 };
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getAuditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    checkAuditIntegrity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditIntegrity"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getAuditSeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendNotifyNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "daily" | "weekly";
+                };
+            };
+        };
+        responses: {
+            /** @description Per kanaal de fout, of leeg als het aankwam */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyslogState"];
+                };
+            };
+            401: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    putSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyslogSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyslogState"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    testSyslog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyslogSettings"];
+            };
+        };
+        responses: {
+            /** @description ok, of de fout als de server niet bereikbaar is */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        error?: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setCapacitySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Aantal weken */
+                    weeks: number;
+                };
+            };
+        };
+        responses: {
+            /** @description De capaciteit met de nieuwe drempel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listDiskWear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskWear"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listAutoBrakes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AutoBrake"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    resumeAutoBrake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                    /** Format: uuid */
+                    target_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Weer aan */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listGameModes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GameMode"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listPbsOrphans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PbsOrphans"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    deletePbsOrphans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: components["schemas"]["PbsOrphanRef"][];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    getBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPlan"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    listUpdateSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        snapshots: components["schemas"]["UpdateSnapshot"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    deleteUpdateSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startGameMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    node_id: string;
+                    vmids: number[];
+                    /** @description Na zoveel uur een herinnering */
+                    hours: number;
+                    /** @description Ook als een cluster daardoor verminderd raakt */
+                    accept_degraded?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        game_mode: components["schemas"]["GameMode"];
+                        job_ids: string[];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    endGameMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    node_id: string;
+                    /** @description De gasten weer starten */
+                    start?: boolean;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobsStarted"];
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listLoginBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginBlocks"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    unblockLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Gebruikersnaam of adres */
+                    key: string;
+                    by_ip?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description De blokkades die overblijven */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginBlocks"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    rotateSecurityImportToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Nieuwe geldigheid vanaf nu; 0 = verloopt niet */
+                    days?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Sleutel, geheim (één keer) en het importpad */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAttentionSnoozes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AttentionSnooze"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    snoozeAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    /** @enum {integer} */
+                    days: 1 | 7;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Weggezet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    unsnoozeAttention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Teruggezet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditArchive"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditArchiveInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditArchive"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    downloadAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Maand als JJJJ-MM */
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bijlage (gzip, NDJSON) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/gzip": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getServiceDown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ServiceDownItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
     listUsers: {
@@ -19260,6 +21468,89 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenUpdate"];
+            };
+        };
+        responses: {
+            /** @description Het gewijzigde token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiToken"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearApiTokenKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    rotateApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenRotate"];
+            };
+        };
+        responses: {
+            /** @description Het nieuwe geheim, één keer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewApiToken"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -23820,6 +26111,27 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
+    getCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De lijst met tellers per status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
     listUpdates: {
         parameters: {
             query?: never;
@@ -25295,6 +27607,103 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    probeCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateProbe"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifySettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifySettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testNotify: {
+        parameters: {
+            query?: {
+                /** @description Id van één kanaal (backlog 78) */
+                channel?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrowdSecNotifyTest"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
     updateCrowdSecNotify: {
         parameters: {
             query?: never;
@@ -26629,6 +29038,108 @@ export interface operations {
         };
         responses: {
             /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getPublishCssthema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    savePublishCssthema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    testPublishCssthema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description Uitkomst */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    syncPublishCssthema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description De stand daarna */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -28265,6 +30776,63 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Ingetrokken */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateSecurityImportToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @enum {string} */
+                    rate?: "normal" | "high";
+                };
+            };
+        };
+        responses: {
+            /** @description De sleutel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    clearSecurityImportTokenKnownIps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
             204: {
                 headers: {
                     [name: string]: unknown;

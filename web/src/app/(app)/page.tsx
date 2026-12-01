@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Tabs } from "@/components/Tabs";
 import { AttentionCard } from "@/components/AttentionCard";
+import { ServiceDownBanner } from "@/components/ServiceDownBanner";
 import { AutoChangesCard } from "@/components/AutoChangesCard";
 import { WeekReport } from "@/components/WeekReport";
 import { AuditList } from "@/components/audit/AuditList";
@@ -30,7 +31,9 @@ export default function OverviewPage() {
   const nodes = useNodes(true);
   const events = useAuditRecent({}, 20, isAdmin);
 
-  const [tab, setTab] = useState<"status" | "week" | "incidenten" | "gezondheid" | "activiteit">("status");
+  const [tab, setTab] = useState<
+    "status" | "week" | "incidenten" | "gezondheid" | "activiteit"
+  >("status");
   // Deze week (fase 50) is rechtstreeks te openen met /#deze-week, voor
   // een bladwijzer voor de maandagronde.
   useEffect(() => {
@@ -47,8 +50,12 @@ export default function OverviewPage() {
   // incidenten, gezondheid, activiteit), staat eronder in tabbladen.
   return (
     <div className="space-y-6">
-      <PageHeader title="Overzicht" description="Wat je nu moet doen, per oorzaak, met de knop die het oplost. Eronder de status van alles." />
+      <PageHeader
+        title="Overzicht"
+        description="Wat je nu moet doen, per oorzaak, met de knop die het oplost. Eronder de status van alles."
+      />
 
+      <ServiceDownBanner />
       <AttentionCard />
       {isAdmin && <AutoChangesCard />}
 
@@ -63,7 +70,9 @@ export default function OverviewPage() {
             { key: "week", label: "Deze week" },
             { key: "incidenten", label: "Incidenten" },
             { key: "gezondheid", label: "Gezondheid en verbeterpunten" },
-            ...(isAdmin ? [{ key: "activiteit" as const, label: "Activiteit" }] : []),
+            ...(isAdmin
+              ? [{ key: "activiteit" as const, label: "Activiteit" }]
+              : []),
           ]}
         />
 
@@ -97,8 +106,26 @@ export default function OverviewPage() {
                   }
                 />
               </Link>
-              <Stat label="Server" value={health.data?.status === "ok" ? "Gezond" : health.isLoading ? "…" : "Probleem"} />
-              <Stat label="Database" value={health.data?.database === "ok" ? "Bereikbaar" : health.isLoading ? "…" : "Onbereikbaar"} />
+              <Stat
+                label="Server"
+                value={
+                  health.data?.status === "ok"
+                    ? "Gezond"
+                    : health.isLoading
+                      ? "…"
+                      : "Probleem"
+                }
+              />
+              <Stat
+                label="Database"
+                value={
+                  health.data?.database === "ok"
+                    ? "Bereikbaar"
+                    : health.isLoading
+                      ? "…"
+                      : "Onbereikbaar"
+                }
+              />
             </div>
             {clusters.data && clusters.data.length > 0 && (
               <section className="space-y-3">
@@ -108,7 +135,10 @@ export default function OverviewPage() {
             )}
             <p className="text-sm text-slate-500">
               Nieuw hier, of weet je niet waar te beginnen?{" "}
-              <Link href="/aan-de-slag" className="text-brand-700 hover:underline dark:text-sky-300">
+              <Link
+                href="/aan-de-slag"
+                className="text-brand-700 hover:underline dark:text-sky-300"
+              >
                 Aan de slag
               </Link>{" "}
               zet de gewone taken stap voor stap op een rij.
@@ -127,14 +157,21 @@ export default function OverviewPage() {
             title={
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <span>Recente activiteit</span>
-                <Link href="/logboek" className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500">
+                <Link
+                  href="/logboek"
+                  className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500"
+                >
                   Naar het logboek
                 </Link>
               </span>
             }
           >
-            {events.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-            {events.isError && <Alert>Activiteit kon niet geladen worden.</Alert>}
+            {events.isLoading && (
+              <p className="text-sm text-slate-500">Laden…</p>
+            )}
+            {events.isError && (
+              <Alert>Activiteit kon niet geladen worden.</Alert>
+            )}
             {events.data && <AuditList items={events.data} />}
           </Card>
         )}
@@ -146,7 +183,9 @@ export default function OverviewPage() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+        {label}
+      </div>
       <div className="mt-1 text-lg font-semibold">{value}</div>
     </div>
   );

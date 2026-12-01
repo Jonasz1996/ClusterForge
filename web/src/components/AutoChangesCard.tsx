@@ -1,8 +1,11 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
+import { useState } from "react";
+import { askConfirm } from "@/components/Confirm";
 import { Badge, Card } from "@/components/ui";
+import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 
 // Testlijst 3, N5: wat ClusterForge de laatste 24 uur vanzelf veranderde,
@@ -22,16 +25,45 @@ type AutoChange = {
   undo_href: string;
 };
 
+// Testronde 30/11, punt 2: een automatische actie die drie keer op rij
+// mislukt of tien keer in een dag loopt, staat stil tot je ze weer aanzet.
+type AutoStop = {
+  kind: string;
+  label: string;
+  target_id: string;
+  target_name: string;
+  reason: string;
+  job_id?: string;
+  stopped_at: string;
+};
+
 export function AutoChangesCard() {
   const q = useQuery({
     queryKey: ["auto-changes"],
     queryFn: () => call<{ items: AutoChange[] }>("GET", "/auto-changes"),
     refetchInterval: 60_000,
   });
+  const b = useQuery({
+    queryKey: ["auto-brakes"],
+    queryFn: () => call<{ items: AutoStop[] }>("GET", "/auto-brakes"),
+    refetchInterval: 60_000,
+  });
   const items = q.data?.items ?? [];
-  if (items.length === 0) return null;
+  const stops = b.data?.items ?? [];
+  if (items.length === 0 && stops.length === 0) return null;
   return (
     <Card title={`Wat ClusterForge vanzelf veranderde (laatste 24 uur) · ${items.length}`}>
+      <div id="vanzelf" />
+      {stops.length > 0 && (
+        <div className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm dark:border-amber-700 dark:bg-amber-950/40">
+          <p className="font-medium">Gestopt na herhaalde pogingen ({stops.length})</p>
+          <ul className="mt-1 space-y-1">
+            {stops.map((st) => (
+              <StopRow key={st.kind + st.target_id} st={st} />
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {items.slice(0, 30).map((c) => (
           <li key={c.job_id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
@@ -58,5 +90,49 @@ export function AutoChangesCard() {
         ))}
       </ul>
     </Card>
+  );
+}
+
+function StopRow({ st }: { st: AutoStop }) {
+  const isAdmin = useIsAdmin();
+  const qc = useQueryClient();
+  const [err, setErr] = useState<string | null>(null);
+  const resume = useMutation({
+    mutationFn: () => call("POST", "/auto-brakes/resume", { kind: st.kind, target_id: st.target_id }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["auto-brakes"] });
+      void qc.invalidateQueries({ queryKey: ["attention"] });
+    },
+    onError: (e) => setErr(String(e)),
+  });
+  const onResume = async () => {
+    const ok = await askConfirm(`${st.label} op ${st.target_name} weer automatisch laten lopen?`, {
+      title: "Weer automatisch",
+      confirmLabel: "Weer aanzetten",
+      what: "ClusterForge past het plan weer vanzelf toe als het verandert. Los eerst op wat de laatste taak deed mislukken, anders stopt het na drie pogingen opnieuw.",
+      undo: "Het stopt vanzelf weer na drie mislukte pogingen.",
+    });
+    if (ok) resume.mutate();
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="font-medium">
+        {st.label} op {st.target_name}
+      </span>
+      <span className="text-xs opacity-80">{st.reason}</span>
+      <span className="ml-auto flex gap-2 text-xs">
+        {st.job_id && (
+          <Link href={`/taken/detail?id=${st.job_id}`} className="underline">
+            laatste taak
+          </Link>
+        )}
+        {isAdmin && (
+          <button type="button" className="underline" disabled={resume.isPending} onClick={onResume}>
+            Weer automatisch
+          </button>
+        )}
+      </span>
+      {err && <span className="w-full text-xs text-red-700">{err}</span>}
+    </li>
   );
 }

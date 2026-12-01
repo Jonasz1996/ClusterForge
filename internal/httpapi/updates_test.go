@@ -33,6 +33,9 @@ func (n *runNode) cmd(_ context.Context, user string, argv, _ []string, out io.W
 	switch {
 	case strings.HasPrefix(c, "apt-get upgrade"):
 		_, _ = io.WriteString(out, "Setting up openssl (3.5.4-1~deb13u1) ...\n")
+		if fail == "apt" {
+			return 100, nil
+		}
 	case argv[0] == "/bin/sh":
 		_, _ = io.WriteString(out, "draait als "+user+"\nexport PGPASSWORD=geheim\n")
 		if fail != "" {

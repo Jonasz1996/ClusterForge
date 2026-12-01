@@ -74,14 +74,30 @@ func (s *Server) ExportAudit(w http.ResponseWriter, r *http.Request, params gen.
 	// portie verlengt hem.
 	extend := func() { _ = rc.SetWriteDeadline(time.Now().Add(time.Minute)) }
 	extend()
-	name := "clusterforge-logboek-" + time.Now().Format("20060102-1504") + ".ndjson"
-	w.Header().Set("Content-Type", "application/x-ndjson")
+	format := "ndjson"
+	if params.Format != nil && *params.Format == gen.Csv {
+		format = "csv"
+	}
+	name := "clusterforge-logboek-" + time.Now().Format("20060102-1504") + "." + format
+	ctype := "application/x-ndjson"
+	if format == "csv" {
+		ctype = "text/csv; charset=utf-8"
+	}
+	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	w.WriteHeader(http.StatusOK)
-	count, err := s.audit.Export(r.Context(), f, w, func() error {
+	flush := func() error {
 		extend()
 		return rc.Flush()
-	})
+	}
+	var count int
+	var err error
+	if format == "csv" {
+		// Backlog 40: voor een rekenblad.
+		count, err = s.audit.ExportCSV(r.Context(), f, w, time.Local, flush)
+	} else {
+		count, err = s.audit.Export(r.Context(), f, w, flush)
+	}
 	if err != nil {
 		// De status is al verstuurd; de export houdt halverwege op.
 		s.log.WarnContext(r.Context(), "export van het logboek afgebroken", "regels", count, "err", err)
@@ -94,7 +110,7 @@ func (s *Server) ExportAudit(w http.ResponseWriter, r *http.Request, params gen.
 	}
 	_ = s.ev.Write(context.WithoutCancel(r.Context()), nil, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "audit", Action: "audit.exported",
-		Payload: map[string]any{"format": "ndjson", "count": count, "filters": filters, "complete": err == nil},
+		Payload: map[string]any{"format": format, "count": count, "filters": filters, "complete": err == nil},
 	})
 }
 

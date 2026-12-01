@@ -78,6 +78,58 @@ export default function PublishAuthentikPage() {
               </div>
             )}
           </Card>
+          {ov.ak_health && (
+            <Card title="Gezondheid">
+              {ov.ak_health.error && <Alert>{ov.ak_health.error}</Alert>}
+              <p className="mb-2 text-xs text-slate-500">
+                Elke vijf minuten gelezen. Een outpost die zich 10 minuten niet meldt, of een certificaat dat binnen 14 dagen verloopt, komt in Wat moet ik doen.
+              </p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <h3 className="mb-1 text-sm font-medium">Outposts</h3>
+                  {ov.ak_health.outposts.length === 0 ? (
+                    <Empty>Geen outposts met providers.</Empty>
+                  ) : (
+                    <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                      {ov.ak_health.outposts.map((o) => (
+                        <li key={o.name} className="flex flex-wrap items-center gap-2 py-1.5">
+                          <Badge tone={o.alive ? "green" : "red"}>{o.alive ? "meldt zich" : "stil"}</Badge>
+                          {o.name}
+                          <span className="text-xs text-slate-500">
+                            {o.instances} {o.instances === 1 ? "instantie" : "instanties"}
+                            {o.version && ` · ${o.version}`}
+                            {o.last_seen && ` · laatst ${new Date(o.last_seen).toLocaleString("nl-BE")}`}
+                          </span>
+                          {o.outdated && <Badge tone="amber">andere versie dan de server</Badge>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3 className="mb-1 text-sm font-medium">Certificaten</h3>
+                  {ov.ak_health.certs.length === 0 ? (
+                    <Empty>Geen certificaten.</Empty>
+                  ) : (
+                    <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                      {ov.ak_health.certs.map((c) => (
+                        <li key={c.name} className="flex flex-wrap items-center gap-2 py-1.5">
+                          <Badge tone={c.state === "verlopen" ? "red" : c.state === "binnenkort" ? "amber" : "slate"}>
+                            {c.state === "ok" ? "geldig" : c.state}
+                          </Badge>
+                          {c.name}
+                          <span className="text-xs text-slate-500">
+                            tot {new Date(c.expiry).toLocaleDateString("nl-BE")}
+                            {c.managed && " · vernieuwt Authentik zelf"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
           <Card title={`Open proxy hosts · ${open.length}`}>
             {open.length === 0 ? (
               <Empty>Elke actieve proxy host zit achter Authentik of heeft een eigen login.</Empty>

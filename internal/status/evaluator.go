@@ -159,7 +159,7 @@ func (e *Evaluator) evaluate(ctx context.Context, now time.Time) error {
 			}
 			in := NodeInput{
 				HasAgent: n.HasAgent, HeartbeatAge: age, DiskUsedRatio: n.DiskUsedRatio, DiskUsedMount: n.DiskUsedMount,
-				VMStatus: n.VmStatus,
+				VMStatus: n.VmStatus, VMType: n.VmType,
 			}
 			_ = json.Unmarshal(n.Services, &in.Services)
 			_ = json.Unmarshal(n.EnabledServices, &in.EnabledServices)
@@ -175,6 +175,11 @@ func (e *Evaluator) evaluate(ctx context.Context, now time.Time) error {
 			// ook al is zijn laatste heartbeat nog jong.
 			if n.HasAgent && age >= 0 && age <= HeartbeatDown && n.VmStatus != "stopped" {
 				cn.Addresses = n.Addresses
+			}
+			// Een node met keepalived meldt zijn VIP's als lijst (ook leeg).
+			if f := n.KeepalivedVips; len(f) > 0 && string(f) != "null" {
+				cn.KeepalivedVIPs = []string{}
+				_ = json.Unmarshal(f, &cn.KeepalivedVIPs)
 			}
 			perCluster[*n.ClusterID] = append(perCluster[*n.ClusterID], cn)
 		}
@@ -387,11 +392,31 @@ func (e *Evaluator) saveVIPOwner(ctx context.Context, q *store.Queries, v store.
 	if owner != nil {
 		payload["owner_hostname"] = hostnames[*owner]
 	}
-	return e.ev.Write(ctx, q, events.Event{
+	if err := e.ev.Write(ctx, q, events.Event{
 		Actor: systemActor, SubjectType: "vip", SubjectID: v.ID.String(), ClusterID: &cid,
 		Action: "vip.owner_changed", Payload: payload,
+	}); err != nil {
+		return err
+	}
+	// Backlog 42: wisselt het VIP vaak, dan één keer vip.flapping (bij de
+	// wissel die de drempel haalt), voor de melding.
+	n, err := q.VIPOwnerChangesSince(ctx, store.VIPOwnerChangesSinceParams{VipID: v.ID.String(), Since: time.Now().Add(-FlapWindow)})
+	if err != nil || n != FlapChanges {
+		return err
+	}
+	return e.ev.Write(ctx, q, events.Event{
+		Actor: systemActor, SubjectType: "vip", SubjectID: v.ID.String(), ClusterID: &cid,
+		Action: "vip.flapping", Payload: map[string]any{"address": v.Address.String(), "changes": n, "minutes": int(FlapWindow.Minutes())},
 	})
 }
+
+// FlapWindow en FlapChanges: een VIP dat binnen het uur minstens vier keer
+// van eigenaar wisselt, flappert (backlog 42). Een failovertest wisselt
+// twee keer (overname en terug) en telt dus niet.
+const (
+	FlapWindow  = time.Hour
+	FlapChanges = 4
+)
 
 func sameID(a, b *uuid.UUID) bool {
 	if a == nil || b == nil {

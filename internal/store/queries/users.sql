@@ -94,3 +94,17 @@ UPDATE users SET role = $2, updated_at = now() WHERE id = $1;
 
 -- name: CountActiveAdmins :one
 SELECT count(*) FROM users WHERE role = 'admin' AND disabled_at IS NULL;
+
+-- name: AddUserLoginIP :one
+-- Backlog 128: zet een nieuw adres bij de gekende (hoogstens 20, de oudste
+-- valt eraf). Geen rij terug = het adres was al bekend.
+UPDATE users
+SET known_ips = (array_append(known_ips, @ip::text))[greatest(1, cardinality(known_ips) - 18):]
+WHERE id = @id AND NOT (@ip::text = ANY(known_ips))
+RETURNING cardinality(known_ips)::int AS known;
+
+-- name: ClearUserLoginIPs :one
+-- Backlog 137: de gekende adressen wissen; geeft terug hoeveel er waren.
+WITH old AS (SELECT u.id, cardinality(u.known_ips)::int AS n FROM users u WHERE u.id = @id FOR UPDATE)
+UPDATE users SET known_ips = '{}' FROM old WHERE users.id = old.id
+RETURNING old.n AS cleared;

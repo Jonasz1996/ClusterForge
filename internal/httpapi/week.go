@@ -23,7 +23,8 @@ const weekDays = 7
 
 // weekLine is één regel in een blok van "Deze week".
 type weekLine struct {
-	// Tone: red (moet je doen), amber (bekijken), green (gelukt), grey (ter info).
+	// Tone: red (moet je doen), amber (bekijken), green (gelukt), grey (ter info),
+	// snoozed (weggezet, alleen in het weekrapport).
 	Tone   string     `json:"tone"`
 	Title  string     `json:"title"`
 	Detail string     `json:"detail,omitempty"`

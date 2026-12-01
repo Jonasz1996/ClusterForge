@@ -62,21 +62,50 @@ func TestWarnings(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	o := Overview{
 		Datastores: []Datastore{{Store: "a", Total: 100, Used: 96}, {Store: "b", Total: 100, Used: 10, EstimatedFull: now.Add(10 * 24 * time.Hour).Unix()}},
-		Jobs:       []Job{{Kind: "verify", ID: "v1", Store: "a", LastState: "error: chunk missing"}, {Kind: "gc", Store: "b"}},
-		Failed:     []Task{{WorkerType: "backup"}, {WorkerType: "backup"}},
+		Jobs: []Job{{Kind: "verify", ID: "v1", Store: "a", LastState: "error: chunk missing"}, {Kind: "gc", Store: "b"},
+			{Kind: "prune", ID: "oud", Store: "weg"}},
+		Failed: []Task{{WorkerType: "backup"}, {WorkerType: "backup"}},
 	}
 	w := warnings(o, now)
 	text := ""
 	for _, x := range w {
 		text += x.Level + " " + x.Text + "\n"
 	}
-	for _, want := range []string{"crit Datastore a is 96% vol", "crit Datastore b is volgens de trend over 10 dagen vol", "crit Verify-job v1 (a) mislukte", "warn Datastore b heeft geen schema voor garbage collection", "warn Datastore b heeft geen verify-job", "crit 2 mislukte taken in het laatste etmaal: 2× back-up"} {
+	for _, want := range []string{"crit Datastore a is 96% vol", "crit Datastore b is volgens de trend over 10 dagen vol", "crit Verify-job v1 (a) mislukte", "warn Datastore b heeft geen schema voor garbage collection", "warn Datastore b heeft geen verify-job", "warn Prune-job oud hoort bij datastore weg, die niet meer bestaat", "crit 2 mislukte taken in het laatste etmaal: 2× back-up"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("mist %q in\n%s", want, text)
 		}
 	}
 	if w[len(w)-1].Level != "warn" {
 		t.Error("ernstige eerst")
+	}
+}
+
+// Backlog 62: een verify-job die stilstaat.
+func TestWarningsStaleVerify(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	o := Overview{
+		Datastores: []Datastore{{Store: "oud", Total: 100, Used: 10}, {Store: "nooit", Total: 100, Used: 10}, {Store: "vers", Total: 100, Used: 10}, {Store: "kapot", Total: 100, Used: 10}},
+		Jobs: []Job{
+			{Kind: "verify", ID: "v1", Store: "oud", LastState: "OK", LastEnd: now.Add(-40 * 24 * time.Hour).Unix()},
+			{Kind: "verify", ID: "v2", Store: "nooit"},
+			{Kind: "verify", ID: "v3", Store: "vers", LastState: "OK", LastEnd: now.Add(-2 * 24 * time.Hour).Unix()},
+			{Kind: "verify", ID: "v4", Store: "kapot", LastState: "error: x", LastEnd: now.Add(-time.Hour).Unix()},
+		},
+	}
+	text := ""
+	for _, x := range warnings(o, now) {
+		text += x.Level + " " + x.Text + "\n"
+	}
+	for _, want := range []string{"warn Datastore oud: de laatste geslaagde verify is 40 dagen oud", "warn Datastore nooit: de verify-job liep nog nooit met succes"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("mist %q in\n%s", want, text)
+		}
+	}
+	for _, not := range []string{"Datastore vers", "Datastore kapot:"} {
+		if strings.Contains(text, not) {
+			t.Errorf("%q hoort er niet in:\n%s", not, text)
+		}
 	}
 }
 

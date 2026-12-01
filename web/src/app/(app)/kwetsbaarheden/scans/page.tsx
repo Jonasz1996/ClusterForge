@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { askConfirm } from "@/components/Confirm";
+import { UsageBars } from "@/components/settings/ApiTokensCard";
 import { Modal } from "@/components/Modal";
 import { Tabs } from "@/components/Tabs";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
@@ -18,6 +19,9 @@ import {
   useImportScan,
   useImportTokens,
   useRevokeImportToken,
+  useClearImportTokenIps,
+  useRotateImportToken,
+  useImportTokenRate,
   useLinkScanner,
   useRunScan,
   useSaveScan,
@@ -604,10 +608,17 @@ function AutoImport() {
   const list = useImportTokens();
   const create = useCreateImportToken();
   const revoke = useRevokeImportToken();
+  const clearIps = useClearImportTokenIps();
+  const rotate = useRotateImportToken();
+  const setRate = useImportTokenRate();
   const [name, setName] = useState("pentest-orchestrator");
+  const [days, setDays] = useState(365);
+  const [rate, setRateChoice] = useState<"normal" | "high">("normal");
+  // Backlog 107: hernoemen zonder nieuw geheim.
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const path = create.data?.path ?? list.data?.path ?? "/api/import/v1/nmap";
-  const secret = create.data?.secret;
+  const secret = rotate.data?.secret ?? create.data?.secret;
   const cmd = `curl -fsS -H "Authorization: Bearer ${secret ?? "cfi_…"}" ${["02_tcp.xml", "03_udp.xml", "04_full_servers.xml"].map((f) => `-F file=@${f}`).join(" ")} ${origin}${path}`;
   return (
     <details className="rounded border border-slate-200 p-3 dark:border-slate-800">
@@ -623,11 +634,34 @@ function AutoImport() {
           <Field label="Naam van de sleutel" htmlFor="imp-tok">
             <Input id="imp-tok" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Button variant="secondary" disabled={create.isPending} onClick={() => create.mutate(name)}>
+          <Field label="Geldig" htmlFor="imp-days">
+            <Select id="imp-days" value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-auto">
+              <option value={90}>90 dagen</option>
+              <option value={365}>1 jaar</option>
+              <option value={730}>2 jaar</option>
+              <option value={0}>Verloopt niet</option>
+            </Select>
+          </Field>
+          <Field label="Rem" htmlFor="imp-rate">
+            <Select id="imp-rate" value={rate} onChange={(e) => setRateChoice(e.target.value as "normal" | "high")} className="w-auto">
+              <option value="normal">Normaal (30 meteen, 1 per seconde)</option>
+              <option value="high">Ruim (300 meteen, 10 per seconde)</option>
+            </Select>
+          </Field>
+          <Button
+            variant="secondary"
+            disabled={create.isPending}
+            onClick={() => {
+              rotate.reset();
+              create.mutate({ name, days, rate });
+            }}
+          >
             Sleutel maken
           </Button>
         </div>
         {create.isError && <Alert>{(create.error as Error).message}</Alert>}
+        {rotate.isError && <Alert>{(rotate.error as Error).message}</Alert>}
+        {setRate.isError && <Alert>{(setRate.error as Error).message}</Alert>}
         {secret && <Alert kind="info">Kopieer de sleutel nu; ClusterForge toont hem niet opnieuw.</Alert>}
         <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap break-all dark:bg-slate-800">{cmd}</pre>
         <p className="text-xs text-slate-500">
@@ -638,12 +672,138 @@ function AutoImport() {
           <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
             {list.data.items.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-2 py-1">
-                <span className="font-medium">{t.name}</span>
+                {renaming?.id === t.id ? (
+                  <form
+                    className="flex items-center gap-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setRate.mutate({ id: t.id, name: renaming.name }, { onSuccess: () => setRenaming(null) });
+                    }}
+                  >
+                    <Input
+                      aria-label="Nieuwe naam"
+                      className="h-7 w-48 text-xs"
+                      maxLength={60}
+                      value={renaming.name}
+                      onChange={(e) => setRenaming({ id: t.id, name: e.target.value })}
+                      autoFocus
+                    />
+                    <button type="submit" className="text-brand-600 underline" disabled={setRate.isPending || !renaming.name.trim()}>
+                      bewaren
+                    </button>
+                    <button type="button" className="underline" onClick={() => setRenaming(null)}>
+                      annuleren
+                    </button>
+                  </form>
+                ) : (
+                  <span className="font-medium">{t.name}</span>
+                )}
                 <span className="text-slate-500">
                   {t.imports} imports
                   {t.last_used_at ? `, laatst ${new Date(t.last_used_at).toLocaleString("nl-BE")} vanaf ${t.last_used_ip}` : ", nog niet gebruikt"}
+                  {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString("nl-BE")}`}
                 </span>
-                <button type="button" className="text-red-600 underline" disabled={revoke.isPending} onClick={() => revoke.mutate(t.id)}>
+                {!!t.limited_24h && (
+                  <span title="Zoveel aanvragen kregen de voorbije 24 uur 429 (te veel aanvragen). Vraagt het pentestsysteem in een lus?">
+                    <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
+                  </span>
+                )}
+                <UsageBars days={t.usage_14d} />
+                {t.rate === "high" && <Badge tone="slate">ruime rem</Badge>}
+                {(t.known_ips?.length ?? 0) > 1 && (
+                  <span className="text-xs text-slate-500" title={`Gekende adressen (oudste eerst): ${t.known_ips!.join(", ")}`}>
+                    {t.known_ips!.length} adressen: {t.known_ips!.slice(-5).reverse().join(", ")}
+                    {t.known_ips!.length > 5 && " …"}{" "}
+                    <button
+                      type="button"
+                      className="underline"
+                      disabled={clearIps.isPending}
+                      onClick={async () => {
+                        if (
+                          await askConfirm(
+                            `De ${t.known_ips!.length} gekende adressen van "${t.name}" wissen? De sleutel blijft werken; het volgende gebruik staat weer als eerste gebruik in het logboek.`,
+                            { confirmLabel: "Wissen" },
+                          )
+                        )
+                          clearIps.mutate(t.id);
+                      }}
+                    >
+                      wissen
+                    </button>
+                  </span>
+                )}
+                {t.expired ? (
+                  <span className="font-medium text-red-600">verlopen</span>
+                ) : t.expires_at ? (
+                  <span className="text-slate-500">geldig tot {new Date(t.expires_at).toLocaleDateString("nl-BE")}</span>
+                ) : (
+                  <span className="text-slate-500">verloopt niet</span>
+                )}
+                <button
+                  type="button"
+                  className="text-brand-600 underline"
+                  disabled={rotate.isPending}
+                  onClick={async () => {
+                    const ok = await askConfirm(`Sleutel ${t.name} vernieuwen?`, {
+                      title: "Importsleutel vernieuwen",
+                      confirmLabel: "Vernieuwen",
+                      what: `Je krijgt een nieuw geheim, geldig ${days === 0 ? "zonder einddatum" : `${days} dagen`} (de keuze bij Geldig). Het oude geheim werkt meteen niet meer.`,
+                      undo: "Nee: zet daarna het nieuwe geheim in het pentestsysteem.",
+                    });
+                    if (ok) {
+                      create.reset();
+                      rotate.mutate({ id: t.id, days });
+                    }
+                  }}
+                >
+                  vernieuwen
+                </button>
+                <button
+                  type="button"
+                  className="text-brand-600 underline"
+                  disabled={setRate.isPending}
+                  title="Het geheim blijft; alleen hoeveel aanvragen de sleutel mag doen, verandert."
+                  onClick={async () => {
+                    const next = t.rate === "high" ? "normal" : "high";
+                    const ok = await askConfirm(`Sleutel ${t.name}: ${next === "high" ? "ruime" : "normale"} rem?`, {
+                      title: "Rem van de importsleutel",
+                      confirmLabel: "Wijzigen",
+                      what:
+                        next === "high"
+                          ? "De sleutel mag 300 aanvragen meteen en daarna 10 per seconde, voor een pentestsysteem dat veel runs opvraagt."
+                          : "De sleutel mag 30 aanvragen meteen en daarna 1 per seconde.",
+                      undo: "Ja: zet de rem gewoon terug.",
+                    });
+                    if (ok) setRate.mutate({ id: t.id, rate: next });
+                  }}
+                >
+                  {t.rate === "high" ? "normale rem" : "ruime rem"}
+                </button>
+                {renaming?.id !== t.id && (
+                  <button
+                    type="button"
+                    className="text-brand-600 underline"
+                    title="Alleen de naam verandert; het geheim blijft."
+                    onClick={() => setRenaming({ id: t.id, name: t.name })}
+                  >
+                    hernoemen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="text-red-600 underline"
+                  disabled={revoke.isPending}
+                  onClick={async () => {
+                    const ok = await askConfirm(`Sleutel ${t.name} intrekken?`, {
+                      title: "Importsleutel intrekken",
+                      confirmLabel: "Intrekken",
+                      danger: true,
+                      what: "Het pentestsysteem kan met deze sleutel niets meer sturen.",
+                      undo: "Nee: maak daarna een nieuwe sleutel.",
+                    });
+                    if (ok) revoke.mutate(t.id);
+                  }}
+                >
                   intrekken
                 </button>
               </li>

@@ -18,13 +18,18 @@ import { useTheme, type Theme } from "@/lib/theme";
 import { AgentEndpointsCard } from "@/components/settings/AgentEndpointsCard";
 import { PublishSettingsCard } from "@/components/settings/PublishSettingsCard";
 import { DiskWatchSettingsCard } from "@/components/settings/DiskWatchSettingsCard";
+import { NotifyCard } from "@/components/settings/NotifyCard";
+import { SyslogCard } from "@/components/settings/SyslogCard";
+import { LoginBlocksCard } from "@/components/settings/LoginBlocksCard";
 import { SelfHostCard } from "@/components/settings/SelfHostCard";
+import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
   { id: "prod-2fa", label: "Prodacties" },
   { id: "authentik", label: "Inloggen via Authentik" },
+  { id: "login-blokkades", label: "Login-blokkades" },
   { id: "wachtwoord", label: "Wachtwoord" },
   { id: "sessies", label: "Sessies" },
   { id: "weergave", label: "Weergave" },
@@ -34,6 +39,7 @@ const sections: { id: string; label: string }[] = [
   { id: "locatie", label: "Locatie van ClusterForge" },
   { id: "agents-bijwerken", label: "Agents bijwerken" },
   { id: "schijfbewaking", label: "Schijfbewaking" },
+  { id: "syslog", label: "Logboek naar syslog" },
   { id: "dashboard-api", label: "Dashboard-API" },
   { id: "publicatie", label: "Domeinen en publicatie" },
 ];
@@ -73,6 +79,13 @@ export default function SettingsPage() {
             </div>
           </Tile>
         )}
+        {isAdmin && (
+          <Tile>
+            <div id="login-blokkades" className="scroll-mt-20">
+              <LoginBlocksCard />
+            </div>
+          </Tile>
+        )}
         <Tile>
           <div id="wachtwoord" className="scroll-mt-20">
             <PasswordCard />
@@ -101,6 +114,11 @@ export default function SettingsPage() {
         <Tile wide>
           <div id="clusterforge-zelf" className="scroll-mt-20">
             <SelfHostCard isAdmin={isAdmin} />
+            {isAdmin && (
+              <div className="mt-6">
+                <SlowRoutesCard />
+              </div>
+            )}
           </div>
         </Tile>
         <Tile>
@@ -113,6 +131,18 @@ export default function SettingsPage() {
             <AgentUpgradeSettingsCard isAdmin={isAdmin} />
           </div>
         </Tile>
+        <Tile wide>
+          <div id="meldingen" className="scroll-mt-20">
+            <NotifyCard isAdmin={isAdmin} />
+          </div>
+        </Tile>
+        {isAdmin && (
+          <Tile>
+            <div id="syslog" className="scroll-mt-20">
+              <SyslogCard isAdmin={isAdmin} />
+            </div>
+          </Tile>
+        )}
         <Tile>
           <div id="schijfbewaking" className="scroll-mt-20">
             <DiskWatchSettingsCard isAdmin={isAdmin} />

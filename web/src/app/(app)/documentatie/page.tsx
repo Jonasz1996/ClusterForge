@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
 import { EnvBadge, QueryState } from "@/components/inventory/bits";
 import { DocSummaryButtons } from "@/components/docs/DocSummary";
+import { RunbookSteps } from "@/components/docs/RunbookSteps";
 import { Diff } from "@/components/gitops/bits";
 import { Markdown, parse, slug } from "@/components/Markdown";
 import { Alert, Badge, Button, cx, PageHeader, Select } from "@/components/ui";
@@ -368,6 +369,7 @@ function DocView({
           </div>
         </header>
         {showHistory && <History docRef={docRef} slug={clusterSlug} current={doc.data?.version} onOpen={onOpen} />}
+        {docRef.scope === "cluster" && docRef.kind === "draaiboek" && !old && docRef.cluster && <RunbookSteps cluster={docRef.cluster} />}
         <QueryState q={doc}>
           {toc.length > 2 && (
             <nav aria-label="Op deze pagina" className="mb-5 flex flex-wrap gap-x-3 gap-y-1 text-xs print:hidden">

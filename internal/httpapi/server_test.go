@@ -27,8 +27,10 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
+	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -41,6 +43,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
@@ -55,6 +58,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/live"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
@@ -70,6 +74,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/store/storetest"
+	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 	"github.com/Jonasz1996/clusterforge/internal/whatbroke"
@@ -296,6 +301,10 @@ func newTestEnv(t *testing.T) *testEnv {
 	cmds := commands.NewService(pool, ev, runner, bus, upd)
 	cmds.Run.Poll = 20 * time.Millisecond
 	csec := crowdsec.NewService(pool, ev, runner, bus, log)
+	csec.Box = box
+	ntf := notify.NewService(pool, ev, log)
+	arch := eventarchive.NewService(pool, ev, log)
+	ntf.Box = box
 	fw := firewall.NewService(pool, ev, runner, bus, log)
 	csec.Run.Poll = 20 * time.Millisecond
 	dsk := diskwatch.NewService(pool, ev, runner, bus, log)
@@ -324,7 +333,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api := New(Deps{
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
-		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
+		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, Publish: pub, Box: box, Version: "test",
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
@@ -513,8 +522,32 @@ func (c *client) login(user, pass, code string) (int, me, apiErr) {
 func TestHealth(t *testing.T) {
 	e := newTestEnv(t)
 	var h map[string]string
-	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["database"] != "ok" {
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["database"] != "ok" || h["nats"] != "ok" {
 		t.Fatalf("health: status %d, body %v", s, h)
+	}
+	// Backlog 84: zonder werkende NATS degraded, maar 200.
+	if (*agentbus.Bus)(nil).Healthy() {
+		t.Fatal("nil-bus gezond")
+	}
+	// Backlog 70: VictoriaMetrics staat in het antwoord; onbereikbaar is
+	// degraded maar blijft 200.
+	vm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"scalar","result":[]}}`))
+	}))
+	old := e.api.metrics
+	defer func() { e.api.metrics = old }()
+	e.api.metrics = metrics.NewClient(vm.URL)
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["metrics"] != "ok" || h["status"] != "ok" {
+		t.Fatalf("met VictoriaMetrics: %d %v", s, h)
+	}
+	vm.Close()
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["metrics"] != "unreachable" || h["status"] != "degraded" {
+		t.Fatalf("VictoriaMetrics weg: %d %v", s, h)
+	}
+	e.api.metrics = old
+	e.bus.Close()
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["nats"] != "unreachable" || h["metrics"] == "unreachable" || h["status"] != "degraded" {
+		t.Fatalf("NATS weg: %d %v", s, h)
 	}
 }
 
@@ -549,7 +582,7 @@ func TestLoginLogoutFlow(t *testing.T) {
 		t.Fatalf("logout zonder csrf: %d %s", s, er.Code)
 	}
 	c.csrf = csrf
-	if s := c.do("POST", "/api/v1/auth/logout", nil, nil); s != 204 {
+	if s := c.do("POST", "/api/v1/auth/logout", nil, nil); s != 200 {
 		t.Fatalf("logout: %d", s)
 	}
 	if s := c.do("GET", "/api/v1/auth/me", nil, nil); s != 401 {

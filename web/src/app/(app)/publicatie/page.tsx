@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { ActionModal } from "@/components/publish/ActionModal";
 import { AutoPublish } from "@/components/publish/AutoPublish";
 import { HostEditor } from "@/components/publish/HostEditor";
 import { ScanCard } from "@/components/publish/ScanCard";
+import { CssthemaLink } from "@/components/publish/CssthemaLink";
 import { ThemeEditor } from "@/components/publish/ThemeEditor";
 import { AKBadge, Empty, StatusBar, ago } from "@/components/publish/bits";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
@@ -13,6 +15,17 @@ import { useMe } from "@/lib/auth";
 import { fullName, usePublishOverview, type PublishHost, type PublishService } from "@/lib/publish";
 
 export default function PublishServicesPage() {
+  return (
+    <Suspense>
+      <PublishServices />
+    </Suspense>
+  );
+}
+
+// ?cssthema=1 opent meteen het venster met de pagina's naar cssthema (de
+// link uit Aandacht nodig).
+function PublishServices() {
+  const params = useSearchParams();
   const me = useMe();
   const admin = me.data?.user.role === "admin";
   const q = usePublishOverview();
@@ -23,6 +36,7 @@ export default function PublishServicesPage() {
   const [open, setOpen] = useState<PublishService | null>(null);
   const [edit, setEdit] = useState<PublishHost | null>(null);
   const [theme, setTheme] = useState(false);
+  const [cssthema, setCssthema] = useState(() => params.has("cssthema"));
 
   const rows = useMemo(() => {
     const f = filter.trim().toLowerCase();
@@ -44,11 +58,17 @@ export default function PublishServicesPage() {
         title="Diensten publiceren"
         description="Wat de agents op elke node zien draaien (containers en services met hun poort), met het VIP als de dienst op alle nodes van een cluster draait. Eén klik maakt een proxy host in Nginx Proxy Manager onder je hoofddomein, met SSL en zo nodig achter Authentik."
         actions={
-          admin &&
           ov?.npm.linked && (
-            <Button variant="secondary" onClick={() => setTheme(true)}>
-              Sjabloon (Advanced en css)
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setCssthema(true)}>
+                Pagina&apos;s naar cssthema
+              </Button>
+              {admin && (
+                <Button variant="secondary" onClick={() => setTheme(true)}>
+                  Sjabloon (Advanced en css)
+                </Button>
+              )}
+            </div>
           )
         }
       />
@@ -198,6 +218,7 @@ export default function PublishServicesPage() {
       {open && ov && <PublishModal s={open} domain={ov.settings.domain} hasAK={ov.authentik.linked} onClose={() => setOpen(null)} />}
       {edit && ov && <HostEditor host={edit} ov={ov} onClose={() => setEdit(null)} />}
       {theme && ov && <ThemeEditor ov={ov} onClose={() => setTheme(false)} />}
+      {cssthema && <CssthemaLink admin={admin} onClose={() => setCssthema(false)} />}
     </div>
   );
 }

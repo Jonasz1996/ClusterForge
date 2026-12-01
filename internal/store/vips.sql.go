@@ -8,6 +8,7 @@ package store
 import (
 	"context"
 	"net/netip"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -60,6 +61,56 @@ func (q *Queries) DeleteVIP(ctx context.Context, id uuid.UUID) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const flappingVIPs = `-- name: FlappingVIPs :many
+SELECT e.subject_id::text AS vip_id, coalesce(max(e.payload ->> 'address'), '')::text AS address, count(*)::int AS changes,
+       coalesce(max(c.name), '')::text AS cluster_name, coalesce(max(c.id::text), '')::text AS cluster_id
+FROM events e LEFT JOIN clusters c ON c.id = e.cluster_id
+WHERE e.subject_type = 'vip' AND e.action = 'vip.owner_changed' AND e.ts >= $1::timestamptz
+GROUP BY e.subject_id
+HAVING count(*) >= $2::int
+ORDER BY count(*) DESC, 2
+`
+
+type FlappingVIPsParams struct {
+	Since      time.Time
+	MinChanges int32
+}
+
+type FlappingVIPsRow struct {
+	VipID       string
+	Address     string
+	Changes     int32
+	ClusterName string
+	ClusterID   string
+}
+
+// Backlog 42: VIP's die sinds since minstens min_changes keer wisselden.
+func (q *Queries) FlappingVIPs(ctx context.Context, arg FlappingVIPsParams) ([]FlappingVIPsRow, error) {
+	rows, err := q.db.Query(ctx, flappingVIPs, arg.Since, arg.MinChanges)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FlappingVIPsRow{}
+	for rows.Next() {
+		var i FlappingVIPsRow
+		if err := rows.Scan(
+			&i.VipID,
+			&i.Address,
+			&i.Changes,
+			&i.ClusterName,
+			&i.ClusterID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getVIP = `-- name: GetVIP :one
@@ -219,4 +270,22 @@ func (q *Queries) UpdateVIP(ctx context.Context, arg UpdateVIPParams) (Vip, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const vIPOwnerChangesSince = `-- name: VIPOwnerChangesSince :one
+SELECT count(*)::int FROM events
+WHERE subject_type = 'vip' AND subject_id = $1::text AND action = 'vip.owner_changed' AND ts >= $2::timestamptz
+`
+
+type VIPOwnerChangesSinceParams struct {
+	VipID string
+	Since time.Time
+}
+
+// Backlog 42: hoe vaak een VIP van eigenaar wisselde sinds since.
+func (q *Queries) VIPOwnerChangesSince(ctx context.Context, arg VIPOwnerChangesSinceParams) (int32, error) {
+	row := q.db.QueryRow(ctx, vIPOwnerChangesSince, arg.VipID, arg.Since)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
 }

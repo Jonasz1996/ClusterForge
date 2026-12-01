@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { call } from "./replace";
 
 // Beveiliging (fase 27): bekende kwetsbaarheden per node (Debian Security
 // Tracker, CISA KEV) en de eigen scopes. De types volgen internal/security.
@@ -625,7 +626,26 @@ export function useSecurityReport(scopeId: string) {
 }
 
 // Fase 43b: importsleutels voor een pentestsysteem dat zelf rapporten stuurt.
-export type ImportToken = { id: string; name: string; created_at: string; last_used_at: string | null; last_used_ip: string; imports: number };
+export type ImportToken = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  last_used_ip: string;
+  imports: number;
+  // Backlog 16: vervaldatum (null = verloopt niet) en laatst vernieuwd.
+  expires_at: string | null;
+  rotated_at: string | null;
+  expired: boolean;
+  // Backlog 79: aanvragen met 429 de voorbije 24 uur.
+  limited_24h?: number;
+  // Backlog 97: de rem.
+  rate?: "normal" | "high";
+  // Backlog 125: adressen waarvandaan de sleutel al kwam, oudste eerst.
+  known_ips?: string[];
+  // Backlog 126: aanvragen per dag van 14 dagen, oudste eerst.
+  usage_14d?: number[];
+};
 
 export function useImportTokens() {
   return useQuery({
@@ -637,8 +657,39 @@ export function useImportTokens() {
 export function useCreateImportToken() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async (name: string) =>
-      unwrap(await api.POST("/security/import-tokens", { body: { name } })) as unknown as { token: ImportToken; secret: string; path: string },
+    mutationFn: async ({ name, days, rate }: { name: string; days: number; rate?: "normal" | "high" }) =>
+      unwrap(await api.POST("/security/import-tokens", { body: { name, days, rate } })) as unknown as { token: ImportToken; secret: string; path: string },
+    onSuccess: done,
+  });
+}
+
+// useRotateImportToken geeft een sleutel een nieuw geheim (backlog 16); het
+// oude werkt meteen niet meer.
+export function useRotateImportToken() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, days }: { id: string; days: number }) =>
+      call<{ token: ImportToken; secret: string; path: string }>("POST", `/security/import-tokens/${id}/rotate`, { days }),
+    onSuccess: done,
+  });
+}
+
+// useImportTokenRate zet de rem van een sleutel (backlog 97); het geheim blijft.
+export function useImportTokenRate() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, rate, name }: { id: string; rate?: "normal" | "high"; name?: string }) =>
+      unwrap(await api.PATCH("/security/import-tokens/{tokenId}", { params: { path: { tokenId: id } }, body: { rate, name } })),
+    onSuccess: done,
+  });
+}
+
+// useClearImportTokenIps wist de gekende adressen van een sleutel (backlog 125).
+export function useClearImportTokenIps() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/security/import-tokens/{tokenId}/known-ips", { params: { path: { tokenId: id } } })),
     onSuccess: done,
   });
 }

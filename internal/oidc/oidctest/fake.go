@@ -55,6 +55,7 @@ func New(t *testing.T, clientID, secret string) *Fake {
 			"token_endpoint":         f.Srv.URL + "/application/o/token/",
 			"jwks_uri":               f.Srv.URL + "/application/o/clusterforge/jwks/",
 			"userinfo_endpoint":      f.Srv.URL + "/application/o/userinfo/",
+			"end_session_endpoint":   f.Srv.URL + "/application/o/clusterforge/end-session/",
 		})
 	})
 	mux.HandleFunc("/application/o/clusterforge/jwks/", func(w http.ResponseWriter, r *http.Request) {

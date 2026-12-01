@@ -26,12 +26,13 @@ const hungHelp = "Een statuscommando van de agent zit vast in de kernel (D-state
 	"herstel of log die uit (iscsiadm -m node -u) of ontkoppel ze geforceerd (umount -f -l). Lukt dat niet, dan helpt alleen een herstart van de node. " +
 	"Zodra de processen weg zijn, verdwijnt deze melding vanzelf."
 
-func (s *Server) hungAttention(ctx context.Context) ([]gen.AttentionItem, error) {
+func (s *Server) hungAttention(ctx context.Context) []gen.AttentionItem {
 	rows, err := s.q.ListHungCommandFacts(ctx)
 	if err != nil {
-		return nil, err
+		s.log.WarnContext(ctx, "hangende statuscommando's", "err", err)
+		return nil
 	}
-	return hungItems(rows), nil
+	return hungItems(rows)
 }
 
 func hungItems(rows []store.ListHungCommandFactsRow) []gen.AttentionItem {

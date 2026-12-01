@@ -324,8 +324,9 @@ func TestDisasterFaults(t *testing.T) {
 
 	// 4. Een reeks van drie stappen loopt in volgorde: poort 8080 dicht op
 	// de VIP-houder, vertraging op de andere node en dan keepalived weg op
-	// web02. Het VIP blijft op web01; LB is verminderd.
-	three := create("drie stappen", 3, seq(60,
+	// web02. Het VIP blijft op web01; LB is verminderd. De storing duurt 5 s,
+	// zodat de status na stap 3 (op 2 s) tijd heeft om te volgen, ook onder -race.
+	three := create("drie stappen", 5, seq(60,
 		map[string]any{"at_seconds": 2, "action": "service_stop", "on": "node", "node_id": ids["web02"], "unit": "keepalived"},
 		map[string]any{"at_seconds": 0, "action": "port_block", "on": "owner", "port": 8080},
 		map[string]any{"at_seconds": 1, "action": "netem", "on": "others", "interface": "eth0", "delay_ms": 100},

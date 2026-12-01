@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/resources"
+	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 )
 
@@ -50,6 +52,36 @@ func (s *Server) GetAttention(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention, error) {
+	event := int64(-1)
+	if s.attnTTL > 0 {
+		if id, err := s.q.MaxEventID(ctx); err == nil {
+			event = id
+		}
+	}
+	base, err := s.attnCache.get(s.attnTTL, event, func() ([]gen.AttentionItem, error) {
+		return s.attentionBase(ctx)
+	})
+	if err != nil {
+		return gen.Attention{}, err
+	}
+	// Een kopie: decorate en de sortering mogen de cache niet wijzigen.
+	items := slices.Clone(base)
+	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
+	// Backlog 17: wat iemand tijdelijk wegzette, valt weg.
+	if snoozed, err := s.snoozes(ctx); err == nil {
+		items = withoutSnoozed(items, snoozed)
+	}
+	if s.needs2FA(ctx, p) {
+		items = append(items, gen.AttentionItem{Id: "totp-off", Tone: amber, Title: "Tweestapsverificatie staat uit voor je account", Detail: "Nodig voor acties op prod", Href: "/instellingen#tweestap", Count: 1})
+	}
+	return attentionFinish(items, red), nil
+}
+
+// attentionBase verzamelt alles wat niet van de gebruiker afhangt. Het
+// resultaat gaat kort in de cache (backlog 9): het overzicht en de tellers
+// in het menu vragen dit bij elke pagina op.
+func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error) {
+	t := newAttnTimer()
 	var items []gen.AttentionItem
 	add := func(id string, tone gen.AttentionItemTone, title, detail, href string, count int) {
 		if count > 0 {
@@ -58,21 +90,26 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	}
 	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
 
+	// Backlog 44: de onderdelen die op zichzelf staan, lopen tegelijk met
+	// de rest; hun regels komen er op het einde bij, in deze volgorde.
+	par := s.attentionParallel(ctx)
+
 	// Clusters in storing of met een probleem.
 	clusters, err := s.q.ListClusters(ctx)
 	if err != nil {
-		return gen.Attention{}, err
+		return nil, err
 	}
 	// Nodes: agents die niet antwoorden en drift, alleen voor actieve nodes
 	// (onderhoud of afbouwen is bewust).
 	nodeRows, err := s.q.ListNodes(ctx)
 	if err != nil {
-		return gen.Attention{}, err
+		return nil, err
 	}
 	nodes := make([]gen.Node, 0, len(nodeRows))
 	for _, row := range nodeRows {
 		nodes = append(nodes, toAPINode(nodeRow(row)))
 	}
+	t.mark("clusters en nodes")
 	causes, covered := attentionCauses(clusters, nodes)
 
 	var down, degraded, split []string
@@ -92,6 +129,18 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	}
 	add("clusters-split", red, plural(len(split), "cluster heeft", "clusters hebben")+" split-brain (VIP op meer dan één node)", names(split), "/clusters", len(split))
 	add("clusters-down", red, plural(len(down), "cluster ligt", "clusters liggen")+" plat", names(down), "/clusters", len(down))
+	// VM's en containers met onboot=1 die al een kwartier uit staan
+	// (testronde 30/11: 10 containers op I9 stonden 26 uur uit).
+	if down, err := servicedown.List(ctx, s.q, time.Now()); err == nil {
+		var guests []string
+		for _, it := range down {
+			if it.Guest != nil {
+				guests = append(guests, it.Guest.Name+" ("+strconv.Itoa(it.Guest.VMID)+")")
+			}
+		}
+		add("guests-onboot-stopped", red, plural(len(guests), "VM of container staat", "VM's of containers staan")+" uit terwijl ze bij het opstarten horen te starten",
+			names(guests), "/proxmox/gasten", len(guests))
+	}
 	add("clusters-degraded", amber, plural(len(degraded), "cluster werkt", "clusters werken")+" met minder reserve", names(degraded), "/clusters", len(degraded))
 
 	var offline, drift []string
@@ -109,18 +158,20 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	add("agents-offline", red, plural(len(offline), "agent antwoordt", "agents antwoorden")+" niet", names(offline), "/nodes", len(offline))
 	add("drift", amber, plural(len(drift), "node wijkt", "nodes wijken")+" af van de gewenste staat", names(drift), "/clusters", len(drift))
 	items = append(items, causes...)
+	items = append(items, s.haproxyAttention()...)
 
 	incidents, err := s.q.CountOpenIncidents(ctx)
 	if err != nil {
-		return gen.Attention{}, err
+		return nil, err
 	}
 	add("incidents", red, plural(int(incidents), "open incident", "open incidenten"), "", "/incidenten", int(incidents))
 
+	t.mark("incidenten")
 	// Agents die bijgewerkt moeten worden en dat niet vanzelf doen.
 	if s.upgrades != nil {
 		ov, err := s.upgrades.Overview(ctx)
 		if err != nil {
-			return gen.Attention{}, err
+			return nil, err
 		}
 		var old, failed []string
 		for _, a := range ov.Agents {
@@ -137,22 +188,23 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 
 	failedJobs, err := s.q.CountFailedJobsSince(ctx, time.Now().Add(-24*time.Hour))
 	if err != nil {
-		return gen.Attention{}, err
+		return nil, err
 	}
 	add("jobs-failed", amber, plural(int(failedJobs), "taak", "taken")+" mislukt in de laatste 24 uur", "", "/taken", int(failedJobs))
 
 	if pending, err := s.q.CountPendingGitChanges(ctx); err == nil {
 		add("git-pending", amber, plural(int(pending), "wijziging", "wijzigingen")+" uit Git wacht op goedkeuring", "", "/gitops", int(pending))
 	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return gen.Attention{}, err
+		return nil, err
 	}
 
+	t.mark("agents, taken, git")
 	// Het beveiligingsoverzicht (fase 25): vanaf verhoogd een regel met de
 	// reden. Het overzicht is gecachet, dus dit kost bijna niets.
 	if s.soc != nil {
 		o, err := s.soc.Overview(ctx, soc.Window24h)
 		if err != nil {
-			return gen.Attention{}, err
+			return nil, err
 		}
 		switch o.Level.Level {
 		case soc.LevelCritical, soc.LevelElevated:
@@ -164,11 +216,12 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("soc")
 	// Kwetsbaarheden (fase 27): actief misbruikt en kritieke netwerkbevindingen.
 	if s.security != nil {
 		sm, err := s.security.Summary(ctx)
 		if err != nil {
-			return gen.Attention{}, err
+			return nil, err
 		}
 		add("security-network", red, plural(len(sm.CriticalNet), "adres heeft", "adressen hebben")+" een kritieke netwerkbevinding",
 			names(sm.CriticalNet), "/kwetsbaarheden/scans?tab=bevindingen", len(sm.CriticalNet))
@@ -180,6 +233,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 			names(sm.SSHWaiting)+". Kun je nog inloggen? Bevestig, anders zet de node de oude instellingen terug.", "/kwetsbaarheden/verharding", len(sm.SSHWaiting))
 	}
 
+	t.mark("kwetsbaarheden")
 	// Docker (fase 28): containers die niet gezond draaien en containers
 	// die root op de host geven.
 	if s.docker != nil {
@@ -209,6 +263,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("docker")
 	// Apps van templates (fase 29): wat hun ctl-scripts melden en de
 	// opslag van SeaweedFS. Eén regel per cluster en kleur.
 	if overviews, err := s.appOverviews(ctx, nil); err == nil {
@@ -249,9 +304,10 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 			}
 		}
 	} else {
-		return gen.Attention{}, err
+		return nil, err
 	}
 
+	t.mark("apps")
 	// Proxmox Backup Server (fase 32): de waarschuwingen van elke PBS en de
 	// back-ups van de clusternodes, uit de laatste achtergrondronde.
 	if s.pbs != nil {
@@ -270,6 +326,13 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		s.aivAttention(add)
 	}
 
+	t.mark("pbs, truenas, aiverslag")
+	// Certificaten (module 18): verlopen of binnen een week, buiten wat
+	// Let's Encrypt zelf vernieuwt.
+	s.certAttention(ctx, add)
+	s.brakeAttention(ctx, add)
+
+	t.mark("certificaten en remmen")
 	// Zabbix-monitoring (fase 33): API, proxy, HA, problemen die niemand
 	// bevestigt en nodes die Zabbix niet ziet.
 	if s.zabbixMon != nil {
@@ -285,6 +348,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("zabbix")
 	// Testlijst 2, 1.4: ufw laat VRRP van de andere keepalived-nodes niet
 	// binnen. Per node een regel met de oplossing als eenmalig commando.
 	if s.firewall != nil {
@@ -305,6 +369,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("firewall")
 	// OPNsense (fase 34): problemen per firewallcluster, onderhoudsmodus en
 	// oude back-ups.
 	if s.opnsense != nil {
@@ -324,6 +389,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("opnsense")
 	// Publicatie (fase 35): NPM of Authentik onbereikbaar, drift, hosts
 	// met een fout of zonder VIP.
 	if s.publish != nil {
@@ -343,6 +409,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("publicatie")
 	// Testlijst 3, N2: clusters waar alle sites, de aanmelding of
 	// ClusterForge zelf op draaien, horen op Prod; anders zijn "alleen
 	// Lab/Test" en "ook productie" zinloos.
@@ -355,6 +422,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 			names+": zet de omgeving op Prod bij het cluster (Bewerken → Omgeving)", href, len(ids))
 	}
 
+	t.mark("prod")
 	// Vervangen installaties (fase 48): na de termijn zonder problemen
 	// voorstellen om de oude op te ruimen.
 	if s.replace != nil {
@@ -367,6 +435,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("vervangen")
 	// Schijfbewaking (fase 41): nodes boven de drempels.
 	if s.disk != nil {
 		if full, err := s.disk.Full(ctx); err == nil {
@@ -394,6 +463,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		}
 	}
 
+	t.mark("schijven")
 	// Testlijst 3, N27: voorstellen voor resources met één klik.
 	if s.resources != nil {
 		var crit, warn []string
@@ -427,17 +497,19 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
 	}
 
-	// Statuscommando's die in de kernel vastzitten (iscsiadm, zpool ...).
-	if hung, err := s.hungAttention(ctx); err == nil {
-		items = append(items, hung...)
-	} else {
-		s.log.Warn("hangende statuscommando's", "err", err)
-	}
+	t.mark("volgorde")
+	items = append(items, par.wait(t)...)
 
-	if s.needs2FA(ctx, p) {
-		add("totp-off", amber, "Tweestapsverificatie staat uit voor je account", "Nodig voor acties op prod", "/instellingen#tweestap", 1)
+	// Backlog 36: sinds wanneer elke regel er staat.
+	if err := s.attentionSince(ctx, items); err != nil {
+		s.log.WarnContext(ctx, "sinds van Wat moet ik doen bijhouden", "err", err)
 	}
+	t.done(s.log)
+	return items, nil
+}
 
+// attentionFinish: hulp, sortering en tellers per menu-item.
+func attentionFinish(items []gen.AttentionItem, red gen.AttentionItemTone) gen.Attention {
 	for i := range items {
 		if h := helpFor(items[i].Id); h != "" && items[i].Help == nil {
 			items[i].Help = &h
@@ -484,7 +556,7 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 	if items == nil {
 		items = []gen.AttentionItem{}
 	}
-	return gen.Attention{Items: items, Badges: badges}, nil
+	return gen.Attention{Items: items, Badges: badges}
 }
 
 func plural(n int, one, many string) string {

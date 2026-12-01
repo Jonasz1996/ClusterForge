@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -566,6 +567,24 @@ func (s *Server) ListSecurityImportTokens(w http.ResponseWriter, r *http.Request
 		s.securityError(w, r, err)
 		return
 	}
+	if s.tokenLimited != nil {
+		now := time.Now()
+		for i := range list {
+			list[i].Limited24h = s.tokenLimited.count(list[i].ID, now)
+		}
+	}
+	// Backlog 126: het gebruik per dag, zoals bij API-tokens.
+	usage, err := s.tokenUsageDays(r.Context(), usageDays)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	for i := range list {
+		list[i].Usage14d = usage[list[i].ID]
+		if list[i].Usage14d == nil {
+			list[i].Usage14d = make([]int64, usageDays)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": list, "path": importBase + "/nmap"})
 }
 
@@ -576,16 +595,64 @@ func (s *Server) CreateSecurityImportToken(w http.ResponseWriter, r *http.Reques
 	}
 	var in struct {
 		Name string `json:"name"`
+		// Days: geldigheid in dagen, 0 of weg = verloopt niet (backlog 16).
+		Days int `json:"days"`
+		// Rate: normal (weg) of high (backlog 97).
+		Rate string `json:"rate"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name)
+	t, secret, err := s.security.CreateImportToken(r.Context(), events.User(p.User.ID), &p.User.ID, in.Name, in.Days, in.Rate)
 	if err != nil {
 		s.securityError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
+}
+
+// UpdateSecurityImportToken wijzigt naam of rem van een importsleutel
+// (backlog 97, 107).
+func (s *Server) UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	var in struct {
+		Name *string `json:"name"`
+		Rate *string `json:"rate"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	t, err := s.security.UpdateImportToken(r.Context(), events.User(p.User.ID), id, in.Name, in.Rate)
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": t})
+}
+
+// RotateSecurityImportToken (backlog 16): een nieuw geheim voor een
+// bestaande sleutel; het oude werkt meteen niet meer. De webinterface
+// bevestigt eerst.
+func (s *Server) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	var in struct {
+		Days int `json:"days"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	t, secret, err := s.security.RotateImportToken(r.Context(), events.User(p.User.ID), id, in.Days)
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"token": t, "secret": secret, "path": importBase + "/nmap"})
 }
 
 func (s *Server) RevokeSecurityImportToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
@@ -594,6 +661,20 @@ func (s *Server) RevokeSecurityImportToken(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := s.security.RevokeImportToken(r.Context(), events.User(p.User.ID), id); err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ClearSecurityImportTokenKnownIps wist de gekende adressen van een
+// importsleutel (backlog 125).
+func (s *Server) ClearSecurityImportTokenKnownIps(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	if err := s.security.ClearImportTokenIPs(r.Context(), events.User(p.User.ID), id); err != nil {
 		s.securityError(w, r, err)
 		return
 	}
@@ -624,7 +705,53 @@ func (s *Server) importAuth(w http.ResponseWriter, r *http.Request, count bool) 
 		writeError(w, http.StatusUnauthorized, "unauthenticated", "onbekende of ingetrokken importsleutel (Authorization: Bearer cfi_…)")
 		return t, false
 	}
+	// Backlog 69: een pentestsysteem dat in een lus blijft vragen, remt
+	// alleen zichzelf; andere sleutels en de GUI merken er niets van.
+	limiter := s.importLimiter
+	if t.Rate == "high" && s.importLimiterHigh != nil {
+		limiter = s.importLimiterHigh
+	}
+	if limiter != nil && !limiter.allow(t.ID.String()) {
+		if s.tokenLimited != nil && s.tokenLimited.add(t.ID, time.Now()) {
+			// Backlog 74: hoogstens één keer per uur per sleutel in het logboek.
+			_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "import_token", SubjectID: t.ID.String(),
+				Action: "api_token.rate_limited", Payload: map[string]any{"name": t.Name, "ip": ip, "kind": "import"}})
+		}
+		w.Header().Set("Retry-After", "30")
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met deze importsleutel; probeer het straks opnieuw")
+		return t, false
+	}
+	s.importNewIP(r.Context(), t, ip)
+	// Backlog 119: het gebruik per dag, in dezelfde tabel als API-tokens.
+	if s.tokenUsage != nil {
+		if err := s.tokenUsage.hit(r.Context(), s.pool, t.ID, time.Now()); err != nil {
+			s.log.Warn("importsleutel: gebruik bijhouden", "err", err)
+		}
+	}
 	return t, true
+}
+
+// importNewIP zet ip bij de gekende adressen van de sleutel (hoogstens 20,
+// de oudste valt eraf). Is het nieuw, dan komt er één regel in het
+// logboek (backlog 118), zoals bij API-tokens.
+func (s *Server) importNewIP(ctx context.Context, t security.ImportToken, ip string) {
+	if ip == "" || slices.Contains(t.KnownIPs, ip) {
+		return
+	}
+	var known int
+	err := s.pool.QueryRow(ctx, `UPDATE security_import_tokens
+		SET known_ips = (array_append(known_ips, $2::text))[greatest(1, cardinality(known_ips) - 18):]
+		WHERE id = $1 AND NOT ($2::text = ANY(known_ips))
+		RETURNING cardinality(known_ips)`, t.ID, ip).Scan(&known)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return
+	}
+	if err != nil {
+		s.log.WarnContext(ctx, "importsleutel: adres bijhouden", "err", err)
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "import_token", SubjectID: t.ID.String(),
+		Action: "security.import_token_new_ip", Payload: map[string]any{"name": t.Name, "ip": ip, "first": known == 1}})
 }
 
 // importRuns geeft de laatste ingelezen rapporten (?limit=, standaard 20).

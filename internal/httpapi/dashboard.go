@@ -64,12 +64,27 @@ func (s *Server) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	usage, err := s.tokenUsageDays(r.Context(), usageDays)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
 	items := make([]gen.ApiToken, 0, len(rows))
 	for _, t := range rows {
 		items = append(items, toAPIToken(store.ApiToken{
 			ID: t.ID, Name: t.Name, Prefix: t.Prefix, ClusterIds: t.ClusterIds, ExpiresAt: t.ExpiresAt,
 			CreatedAt: t.CreatedAt, CreatedBy: t.CreatedBy, LastUsedAt: t.LastUsedAt, LastUsedIp: t.LastUsedIp,
+			Scopes: t.Scopes, Rate: t.Rate, KnownIps: t.KnownIps,
 		}, t.CreatedByName, names))
+		// Backlog 58: hoe vaak dit token de voorbije 24 uur geremd werd.
+		n := s.tokenLimited.count(t.ID, time.Now())
+		items[len(items)-1].Limited24h = &n
+		// Backlog 117: aanvragen per dag, oudste eerst, vandaag laatst.
+		u := usage[t.ID]
+		if u == nil {
+			u = make([]int64, usageDays)
+		}
+		items[len(items)-1].Usage14d = &u
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "base_path": dashboardBase})
 }
@@ -126,6 +141,15 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 		e := time.Now().Add(time.Duration(ttl) * 24 * time.Hour)
 		expires = &e
 	}
+	// Backlog 88: de rem van het token.
+	rate := "normal"
+	if req.Rate != nil {
+		if !req.Rate.Valid() {
+			writeError(w, http.StatusBadRequest, "validation", "rem moet normal of high zijn")
+			return
+		}
+		rate = string(*req.Rate)
+	}
 	token, err := newAPIToken()
 	if err != nil {
 		s.internalError(w, r, err)
@@ -137,7 +161,7 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 		var err error
 		t, err = q.CreateAPIToken(r.Context(), store.CreateAPITokenParams{
 			Name: name, TokenHash: hashAPIToken(token), Prefix: token[:len(apiTokenPrefix)+6],
-			ClusterIds: clusterIDs, Scopes: scopes, ExpiresAt: expires, CreatedBy: &p.User.ID,
+			ClusterIds: clusterIDs, Scopes: scopes, ExpiresAt: expires, CreatedBy: &p.User.ID, Rate: rate,
 		})
 		if err != nil {
 			return err
@@ -215,6 +239,14 @@ func toAPIToken(t store.ApiToken, by string, names map[uuid.UUID]string) gen.Api
 		Scopes:    scopes,
 		ExpiresAt: nullableOf(t.ExpiresAt), CreatedAt: t.CreatedAt, CreatedBy: by,
 		LastUsedAt: nullableOf(t.LastUsedAt), LastUsedIp: t.LastUsedIp,
+		KnownIps: &[]string{},
+	}
+	if len(t.KnownIps) > 0 {
+		out.KnownIps = &t.KnownIps
+	}
+	if t.Rate != "" {
+		rate := gen.ApiTokenRate(t.Rate)
+		out.Rate = &rate
 	}
 	for _, id := range t.ClusterIds {
 		if n, ok := names[id]; ok {
@@ -294,8 +326,35 @@ func (s *Server) requireAPIToken(next http.Handler) http.Handler {
 			s.internalError(w, r, fmt.Errorf("API-token controleren: %w", err))
 			return
 		}
+		limiter := s.tokenLimiter
+		if t.Rate == "high" && s.tokenLimiterHigh != nil {
+			limiter = s.tokenLimiterHigh
+		}
+		if !limiter.allow(t.ID.String()) {
+			if s.tokenLimited.add(t.ID, time.Now()) {
+				// Backlog 74: hoogstens één keer per uur per token in het logboek.
+				_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "api_token", SubjectID: t.ID.String(),
+					Action: "api_token.rate_limited", Payload: map[string]any{"name": t.Name, "ip": ip, "kind": "api"}})
+			}
+			w.Header().Set("Retry-After", "30")
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "te veel aanvragen met dit token; probeer het straks opnieuw")
+			return
+		}
 		if err := s.q.TouchAPIToken(r.Context(), store.TouchAPITokenParams{ID: t.ID, LastUsedIp: ip}); err != nil {
 			s.log.Warn("API-token: laatste gebruik bijhouden", "err", err)
+		}
+		if s.tokenUsage != nil {
+			if err := s.tokenUsage.hit(r.Context(), s.pool, t.ID, time.Now()); err != nil {
+				s.log.Warn("API-token: gebruik bijhouden", "err", err)
+			}
+		}
+		// Backlog 95: een adres waarvandaan dit token nog niet kwam, geeft
+		// één regel in het logboek.
+		if ip != "" && !slices.Contains(t.KnownIps, ip) {
+			if _, err := s.q.AddAPITokenIP(r.Context(), store.AddAPITokenIPParams{ID: t.ID, Ip: ip}); err == nil {
+				_ = s.ev.Write(r.Context(), nil, events.Event{Actor: events.System(), SubjectType: "api_token", SubjectID: t.ID.String(),
+					Action: "api_token.new_ip", Payload: map[string]any{"name": t.Name, "ip": ip, "first": len(t.KnownIps) == 0}})
+			}
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), dashboardTokenKey{}, t)))

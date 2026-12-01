@@ -1,16 +1,12 @@
 package crowdsec
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 )
 
 // Meldingen (fase 47): ClusterForge stuurt zelf berichten naar ntfy,
@@ -87,25 +84,7 @@ func (s *Service) channelSecrets(set Settings) (map[string]channelSecret, error)
 	return out, json.Unmarshal(b, &out)
 }
 
-func target(kind, raw string) string {
-	if kind == "telegram" {
-		return "chat " + raw
-	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "?"
-	}
-	p := u.Path
-	switch kind {
-	case "discord", "slack":
-		p = ""
-	case "ntfy":
-		if len(p) > 4 {
-			p = p[:4] + "…"
-		}
-	}
-	return u.Host + p
-}
+func target(kind, raw string) string { return notify.Target(kind, raw) }
 
 // UpdateNotify bewaart de meldingen en kanalen.
 func (s *Service) UpdateNotify(ctx context.Context, actor events.Actor, userID *uuid.UUID, in NotifySettings, chans []ChannelInput) (Settings, error) {
@@ -174,21 +153,8 @@ func (s *Service) UpdateNotify(ctx context.Context, actor events.Actor, userID *
 }
 
 func checkChannel(kind string, sec channelSecret) error {
-	switch kind {
-	case "ntfy", "discord", "slack", "webhook":
-		u, err := url.Parse(sec.URL)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-			return &FieldError{"geef een http(s)-adres voor het kanaal " + kind}
-		}
-		if kind == "ntfy" && strings.Trim(u.Path, "/") == "" {
-			return &FieldError{"geef het adres met het topic, zoals https://ntfy.sh/mijn-topic"}
-		}
-	case "telegram":
-		if sec.URL == "" || sec.Token == "" {
-			return &FieldError{"Telegram heeft een chat-id en een bot-token nodig"}
-		}
-	default:
-		return &FieldError{fmt.Sprintf("onbekend kanaal %q (ntfy, discord, slack, telegram of webhook)", kind)}
+	if err := notify.Check(kind, notify.Secret(sec)); err != nil {
+		return &FieldError{err.Error()}
 	}
 	return nil
 }
@@ -281,72 +247,9 @@ func (s *Service) notifyKey(ctx context.Context, key string, every time.Duration
 }
 
 func (s *Service) send(ctx context.Context, c Channel, sec channelSecret, title, body, level string) error {
-	if len(body) > 1800 {
-		body = body[:1800] + "…"
-	}
-	var u string
-	var payload any
-	headers := map[string]string{}
-	switch c.Kind {
-	case "ntfy":
-		pu, err := url.Parse(sec.URL)
-		if err != nil {
-			return err
-		}
-		topic := strings.Trim(pu.Path, "/")
-		pu.Path = "/"
-		u = pu.String()
-		prio := 3
-		if level == "warning" {
-			prio = 4
-		}
-		payload = map[string]any{"topic": topic, "title": title, "message": body, "priority": prio, "tags": []string{"shield"}}
-		if sec.Token != "" {
-			headers["Authorization"] = "Bearer " + sec.Token
-		}
-	case "discord":
-		u, payload = sec.URL, map[string]any{"content": "**" + title + "**\n" + body}
-	case "slack":
-		u, payload = sec.URL, map[string]any{"text": "*" + title + "*\n" + body}
-	case "telegram":
-		u = "https://api.telegram.org/bot" + sec.Token + "/sendMessage"
-		payload = map[string]any{"chat_id": sec.URL, "text": title + "\n" + body}
-	default:
-		u, payload = sec.URL, map[string]any{"source": "clusterforge", "event": "crowdsec", "title": title, "message": body,
-			"level": level, "at": s.Now().UTC()}
-		if sec.Token != "" {
-			headers["Authorization"] = "Bearer " + sec.Token
-		}
-	}
-	b, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
-	if err != nil {
-		return errors.New("ongeldig adres")
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "ClusterForge")
-	for k, v := range headers {
-		req.Header.Set(k, v)
-	}
-	resp, err := s.httpClient().Do(req)
-	if err != nil {
-		msg := err.Error()
-		if sec.Token != "" {
-			msg = strings.ReplaceAll(msg, sec.Token, "…")
-		}
-		return errors.New(msg)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64*1024))
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	return nil
+	return notify.Send(ctx, s.httpClient(), c.Kind, notify.Secret(sec), notify.Message{
+		Title: title, Body: body, Level: level, Event: "crowdsec", Tags: []string{"shield"}, At: s.Now(),
+	})
 }
 
 // notifyRound kijkt na elke lijstronde of er iets te melden is: veel
@@ -431,4 +334,22 @@ func (s *Service) newAlerts(ctx context.Context, on bool) {
 	if total > 0 {
 		s.notify(ctx, fmt.Sprintf("%d nieuwe CrowdSec-alerts", total), strings.Join(lines, "\n"), "info")
 	}
+}
+
+// NotifyChannels geeft de kanalen met hun geheim, zodat de algemene
+// meldingen ze kunnen overnemen.
+func (s *Service) NotifyChannels(ctx context.Context) ([]Channel, map[string]notify.Secret, error) {
+	set, err := s.Settings(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	sec, err := s.channelSecrets(set)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := map[string]notify.Secret{}
+	for id, v := range sec {
+		out[id] = notify.Secret(v)
+	}
+	return set.Notify.Channels, out, nil
 }

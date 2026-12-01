@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { Alert, Button, Card, PageHeader, cx } from "@/components/ui";
 import { AckButton } from "@/components/zabbix/Ack";
+import { ProblemDetailButton } from "@/components/zabbix/ProblemDetail";
 import {
   availLabel,
   countBySeverity,
@@ -445,6 +446,7 @@ export function ProblemRow({ p, base, now }: { p: ZabbixProblem; base: string; n
           ))}
         </span>
       </span>
+      <ProblemDetailButton p={p} />
       <AckButton p={p} />
       {links && (
         <a

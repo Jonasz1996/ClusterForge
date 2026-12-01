@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -14,9 +16,13 @@ const (
 	// ConnectionHourRetention is hoe lang de verbindingen per uur blijven:
 	// het bewijs kijkt 24 uur terug.
 	ConnectionHourRetention = 48 * time.Hour
+	// TokenUsageRetention is hoe lang het gebruik per API-token per dag
+	// blijft (backlog 114).
+	TokenUsageRetention = 400 * 24 * time.Hour
 )
 
-// Pruner ruimt het journaal, de Proxmox-taken en de verbindingen op. Hij
+// Pruner ruimt het journaal, de Proxmox-taken, de verbindingen en het
+// tokengebruik op. Hij
 // draait als taak van de planner, hoogstens één keer per uur.
 type Pruner struct {
 	q    *store.Queries
@@ -47,6 +53,9 @@ func (p *Pruner) Tick(ctx context.Context, now time.Time) error {
 		return err
 	}
 	if _, err := p.q.PruneConnectionHours(ctx, now.Add(-ConnectionHourRetention)); err != nil {
+		return err
+	}
+	if _, err := p.q.PruneAPITokenUsage(ctx, pgtype.Date{Time: now.Add(-TokenUsageRetention), Valid: true}); err != nil {
 		return err
 	}
 	p.last = now

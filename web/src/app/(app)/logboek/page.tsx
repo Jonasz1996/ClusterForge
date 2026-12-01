@@ -2,9 +2,23 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { ArchiveButton } from "@/components/audit/ArchiveButton";
+import { IntegrityButton } from "@/components/audit/IntegrityButton";
 import { AuditList } from "@/components/audit/AuditList";
-import { Alert, Button, Card, Input, PageHeader, Select } from "@/components/ui";
-import { exportUrl, useAudit, useAuditInfo, type AuditFilter } from "@/lib/audit";
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  PageHeader,
+  Select,
+} from "@/components/ui";
+import {
+  exportUrl,
+  useAudit,
+  useAuditInfo,
+  type AuditFilter,
+} from "@/lib/audit";
 import { useClusters, useIsAdmin, useNodes } from "@/lib/inventory";
 
 export default function LogboekPage() {
@@ -23,7 +37,11 @@ const periods = [
   { value: "eigen", label: "Zelf kiezen" },
 ];
 
-const periodMs: Record<string, number> = { "24u": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 };
+const periodMs: Record<string, number> = {
+  "24u": 86_400_000,
+  "7d": 7 * 86_400_000,
+  "30d": 30 * 86_400_000,
+};
 
 // Datums in de URL zijn ISO-tijdstippen; de datumvelden tonen de lokale dag.
 const toDay = (iso?: string) => {
@@ -93,7 +111,10 @@ function LogboekInner() {
   const clusterOptions = useMemo(
     () => [
       ...(clusters.data ?? []).map((c) => ({ id: c.id, name: c.name })),
-      ...(info.data?.deleted_clusters ?? []).map((c) => ({ id: c.id, name: `${c.name || "naamloos"} (verwijderd)` })),
+      ...(info.data?.deleted_clusters ?? []).map((c) => ({
+        id: c.id,
+        name: `${c.name || "naamloos"} (verwijderd)`,
+      })),
     ],
     [clusters.data, info.data],
   );
@@ -102,7 +123,10 @@ function LogboekInner() {
       ...(nodes.data ?? [])
         .filter((n) => !filter.cluster || n.cluster_id === filter.cluster)
         .map((n) => ({ id: n.id, name: n.hostname })),
-      ...(filter.cluster ? [] : (info.data?.deleted_nodes ?? [])).map((n) => ({ id: n.id, name: `${n.name || "naamloos"} (verwijderd)` })),
+      ...(filter.cluster ? [] : (info.data?.deleted_nodes ?? [])).map((n) => ({
+        id: n.id,
+        name: `${n.name || "naamloos"} (verwijderd)`,
+      })),
     ],
     [nodes.data, info.data, filter.cluster],
   );
@@ -116,7 +140,15 @@ function LogboekInner() {
     );
   }
 
-  const whoValue = filter.user ? `u:${filter.user}` : filter.actor_type ? `t:${filter.actor_type}` : "";
+  // Backlog 64: "Via Authentik" is een zoekopdracht op wat Authentik
+  // veranderde (rolwissels, beëindigde sessies, logins).
+  const whoValue = filter.user
+    ? `u:${filter.user}`
+    : filter.actor_type
+      ? `t:${filter.actor_type}`
+      : filter.q === "authentik"
+        ? "a:"
+        : "";
   const items = audit.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = Object.entries(filter).some(([, v]) => v);
 
@@ -126,12 +158,24 @@ function LogboekInner() {
         title="Logboek"
         description="Alles wat er in ClusterForge veranderde: wie, wat, wanneer en vanaf waar. Nieuwste eerst."
         actions={
-          <a
-            href={exportUrl(filter)}
-            className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-          >
-            Exporteren
-          </a>
+          <div className="flex gap-2">
+            <ArchiveButton />
+            {isAdmin && <IntegrityButton />}
+            <a
+              href={exportUrl(filter, "csv")}
+              title="Voor Excel of LibreOffice, met dezelfde filters"
+              className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              Exporteren (CSV)
+            </a>
+            <a
+              href={exportUrl(filter)}
+              title="Eén JSON-regel per gebeurtenis, met alle velden"
+              className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            >
+              Exporteren (JSON)
+            </a>
+          </div>
         }
       />
 
@@ -144,7 +188,12 @@ function LogboekInner() {
               const v = e.target.value;
               if (v === "eigen") set({ periode: "eigen" });
               else if (v === "") set({ periode: "", from: "", to: "" });
-              else set({ periode: v, from: new Date(Date.now() - periodMs[v]).toISOString(), to: "" });
+              else
+                set({
+                  periode: v,
+                  from: new Date(Date.now() - periodMs[v]).toISOString(),
+                  to: "",
+                });
             }}
           >
             {periods.map((p) => (
@@ -157,8 +206,19 @@ function LogboekInner() {
             aria-label="Wie"
             value={whoValue}
             onChange={(e) => {
-              const [kind, v] = [e.target.value.slice(0, 2), e.target.value.slice(2)];
-              set({ user: kind === "u:" ? v : "", actor_type: kind === "t:" ? v : "" });
+              const [kind, v] = [
+                e.target.value.slice(0, 2),
+                e.target.value.slice(2),
+              ];
+              set({
+                user: kind === "u:" ? v : "",
+                actor_type: kind === "t:" ? v : "",
+                ...(kind === "a:"
+                  ? { q: "authentik" }
+                  : filter.q === "authentik"
+                    ? { q: "" }
+                    : {}),
+              });
             }}
           >
             <option value="">Iedereen</option>
@@ -170,8 +230,13 @@ function LogboekInner() {
             ))}
             <option value="t:system">Systeem</option>
             <option value="t:agent">Agents</option>
+            <option value="a:">Via Authentik</option>
           </Select>
-          <Select aria-label="Soort" value={filter.category} onChange={(e) => set({ category: e.target.value })}>
+          <Select
+            aria-label="Soort"
+            value={filter.category}
+            onChange={(e) => set({ category: e.target.value })}
+          >
             <option value="">Alle soorten</option>
             {(info.data?.categories ?? []).map((c) => (
               <option key={c.key} value={c.key}>
@@ -179,7 +244,11 @@ function LogboekInner() {
               </option>
             ))}
           </Select>
-          <Select aria-label="Cluster" value={filter.cluster} onChange={(e) => set({ cluster: e.target.value, node: "" })}>
+          <Select
+            aria-label="Cluster"
+            value={filter.cluster}
+            onChange={(e) => set({ cluster: e.target.value, node: "" })}
+          >
             <option value="">Alle clusters</option>
             {clusterOptions.map((c) => (
               <option key={c.id} value={c.id}>
@@ -187,7 +256,11 @@ function LogboekInner() {
               </option>
             ))}
           </Select>
-          <Select aria-label="Node" value={filter.node} onChange={(e) => set({ node: e.target.value })}>
+          <Select
+            aria-label="Node"
+            value={filter.node}
+            onChange={(e) => set({ node: e.target.value })}
+          >
             <option value="">Alle nodes</option>
             {nodeOptions.map((n) => (
               <option key={n.id} value={n.id}>
@@ -214,7 +287,15 @@ function LogboekInner() {
               <Input
                 type="date"
                 aria-label="Tot en met"
-                value={filter.to ? toDay(new Date(new Date(filter.to).getTime() - 1).toISOString()) : ""}
+                value={
+                  filter.to
+                    ? toDay(
+                        new Date(
+                          new Date(filter.to).getTime() - 1,
+                        ).toISOString(),
+                      )
+                    : ""
+                }
                 onChange={(e) => set({ to: fromDay(e.target.value, true) })}
               />
             </div>
@@ -238,11 +319,21 @@ function LogboekInner() {
 
       <Card>
         {audit.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-        {audit.isError && <Alert>{audit.error instanceof Error ? audit.error.message : "Laden mislukt"}</Alert>}
+        {audit.isError && (
+          <Alert>
+            {audit.error instanceof Error
+              ? audit.error.message
+              : "Laden mislukt"}
+          </Alert>
+        )}
         {audit.data && <AuditList items={items} />}
         {audit.hasNextPage && (
           <div className="mt-4 flex justify-center">
-            <Button variant="secondary" disabled={audit.isFetchingNextPage} onClick={() => void audit.fetchNextPage()}>
+            <Button
+              variant="secondary"
+              disabled={audit.isFetchingNextPage}
+              onClick={() => void audit.fetchNextPage()}
+            >
               {audit.isFetchingNextPage ? "Laden…" : "Meer laden"}
             </Button>
           </div>
@@ -250,8 +341,9 @@ function LogboekInner() {
         {info.data && (
           <p className="mt-4 text-xs text-slate-500">
             {info.data.total.toLocaleString("nl-BE")} regels in totaal
-            {info.data.oldest && `, de oudste van ${new Date(info.data.oldest).toLocaleDateString("nl-BE")}`}. Regels kunnen
-            niet gewijzigd of verwijderd worden.
+            {info.data.oldest &&
+              `, de oudste van ${new Date(info.data.oldest).toLocaleDateString("nl-BE")}`}
+            . Regels kunnen niet gewijzigd of verwijderd worden.
           </p>
         )}
       </Card>

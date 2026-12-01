@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
+import { call } from "./replace";
 import type { components } from "./api/schema";
 
 export type ApiToken = components["schemas"]["ApiToken"];
 export type ApiTokenInput = components["schemas"]["ApiTokenInput"];
+export type ApiTokenUpdate = components["schemas"]["ApiTokenUpdate"];
 export type DashboardCluster = components["schemas"]["DashboardCluster"];
 
 const keys = {
@@ -14,7 +16,11 @@ const keys = {
 };
 
 export function useApiTokens(enabled: boolean) {
-  return useQuery({ queryKey: keys.list, enabled, queryFn: async () => unwrap(await api.GET("/api-tokens")) });
+  return useQuery({
+    queryKey: keys.list,
+    enabled,
+    queryFn: async () => unwrap(await api.GET("/api-tokens")),
+  });
 }
 
 export function useDashboardPreview(enabled: boolean) {
@@ -28,7 +34,8 @@ export function useDashboardPreview(enabled: boolean) {
 export function useCreateApiToken() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: ApiTokenInput) => unwrap(await api.POST("/api-tokens", { body })),
+    mutationFn: async (body: ApiTokenInput) =>
+      unwrap(await api.POST("/api-tokens", { body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
   });
 }
@@ -37,9 +44,69 @@ export function useDeleteApiToken() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) =>
-      unwrap(await api.DELETE("/api-tokens/{tokenId}", { params: { path: { tokenId: id } } })),
+      unwrap(
+        await api.DELETE("/api-tokens/{tokenId}", {
+          params: { path: { tokenId: id } },
+        }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
   });
+}
+
+// useUpdateApiToken wijzigt naam, clusters, scopes of rem zonder nieuw
+// geheim (backlog 91).
+export function useUpdateApiToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: ApiTokenUpdate }) =>
+      unwrap(
+        await api.PATCH("/api-tokens/{tokenId}", {
+          params: { path: { tokenId: id } },
+          body,
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
+  });
+}
+
+// useClearKnownIps wist de gekende adressen van een token (backlog 106).
+export function useClearKnownIps() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(
+        await api.DELETE("/api-tokens/{tokenId}/known-ips", {
+          params: { path: { tokenId: id } },
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
+  });
+}
+
+// useRotateApiToken geeft een token een nieuw geheim (backlog 77); het oude
+// werkt meteen niet meer.
+export function useRotateApiToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ttl_days }: { id: string; ttl_days: number }) =>
+      call<{ token: string; item: ApiToken }>(
+        "POST",
+        `/api-tokens/${id}/rotate`,
+        { ttl_days },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.list }),
+  });
+}
+
+// ttlOf is de termijn van een token in dagen, zoals het gemaakt werd; 0 als
+// het niet verloopt.
+export function ttlOf(t: ApiToken): number {
+  if (!t.expires_at) return 0;
+  const days = Math.round(
+    (new Date(t.expires_at).getTime() - new Date(t.created_at).getTime()) /
+      86_400_000,
+  );
+  return Math.min(3650, Math.max(1, days));
 }
 
 // homepageYaml is een services.yaml-blok voor homepage (customapi), één tegel

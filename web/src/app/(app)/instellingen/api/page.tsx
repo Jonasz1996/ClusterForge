@@ -1,0 +1,769 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "@/components/Toast";
+import { Card, PageHeader } from "@/components/ui";
+
+// Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
+// gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
+// stond verspreid over Scans en Instellingen. Hier staat alles op één
+// plek, met voorbeelden per taal en het adres van deze ClusterForge.
+
+type Lang = "curl" | "python" | "powershell" | "go";
+const langs: { id: Lang; label: string }[] = [
+  { id: "curl", label: "curl" },
+  { id: "python", label: "Python" },
+  { id: "powershell", label: "PowerShell" },
+  { id: "go", label: "Go" },
+];
+
+type Example = Record<Lang, string>;
+
+function examples(origin: string) {
+  const imp = `${origin}/api/import/v1`;
+  const dash = `${origin}/api/dashboard/v1`;
+  const importNmap: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_IMPORT_KEY" \\
+  -F file=@02_tcp.xml -F file=@03_udp.xml \\
+  "${imp}/nmap?name=pentest-$(date +%F)"`,
+    python: `import os, requests
+
+key = os.environ["CF_IMPORT_KEY"]  # cfi_…
+files = [("file", open(f, "rb")) for f in ["02_tcp.xml", "03_udp.xml"]]
+r = requests.post("${imp}/nmap", params={"name": "pentest"},
+                  headers={"Authorization": f"Bearer {key}"}, files=files, timeout=120)
+r.raise_for_status()
+run = r.json()
+print(run["run_id"], run["findings"], "bevindingen")`,
+    powershell: `$key = $env:CF_IMPORT_KEY  # cfi_…
+$form = @{ file = Get-Item .\\02_tcp.xml }
+$run = Invoke-RestMethod -Method Post -Uri "${imp}/nmap?name=pentest" \`
+  -Headers @{ Authorization = "Bearer $key" } -Form $form
+$run.run_id`,
+    go: `body, _ := os.ReadFile("02_tcp.xml")
+req, _ := http.NewRequest("POST", "${imp}/nmap?file=02_tcp.xml", bytes.NewReader(body))
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_IMPORT_KEY"))
+req.Header.Set("Content-Type", "application/xml")
+res, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer res.Body.Close()
+var run struct {
+	RunID    string \`json:"run_id"\`
+	Findings int    \`json:"findings"\`
+}
+_ = json.NewDecoder(res.Body).Decode(&run)`,
+  };
+  const importRun: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_IMPORT_KEY" "${imp}/runs/$RUN_ID"`,
+    python: `r = requests.get(f"${imp}/runs/{run_id}", headers={"Authorization": f"Bearer {key}"}, timeout=30)
+st = r.json()
+print(st["status"], [f["title"] for f in st["fixed"]])`,
+    powershell: `Invoke-RestMethod -Uri "${imp}/runs/$($run.run_id)" -Headers @{ Authorization = "Bearer $key" }`,
+    go: `req, _ := http.NewRequest("GET", "${imp}/runs/"+runID, nil)
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_IMPORT_KEY"))`,
+  };
+  const dashboard: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "${dash}/clusters"`,
+    python: `import os, requests
+
+token = os.environ["CF_API_TOKEN"]  # cfa_…
+r = requests.get("${dash}/clusters", headers={"Authorization": f"Bearer {token}"}, timeout=15)
+for c in r.json():
+    print(c["name"], c["status"], c.get("vip_owner"))`,
+    powershell: `$token = $env:CF_API_TOKEN  # cfa_…
+Invoke-RestMethod -Uri "${dash}/clusters" -Headers @{ Authorization = "Bearer $token" } |
+  Format-Table name, status, vip_owner`,
+    go: `req, _ := http.NewRequest("GET", "${dash}/clusters", nil)
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_API_TOKEN"))
+res, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer res.Body.Close()
+var clusters []map[string]any
+_ = json.NewDecoder(res.Body).Decode(&clusters)`,
+  };
+  return { importNmap, importRun, dashboard };
+}
+
+function Code({ ex, lang }: { ex: Example; lang: Lang }) {
+  const text = ex[lang];
+  return (
+    <div className="relative">
+      <pre className="overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">
+        {text}
+      </pre>
+      <button
+        type="button"
+        className="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-xs text-slate-100 hover:bg-slate-600 print:hidden"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(text)
+            .then(() => toast("Gekopieerd."));
+        }}
+      >
+        Kopiëren
+      </button>
+    </div>
+  );
+}
+
+function Endpoints({ rows }: { rows: [string, string, string][] }) {
+  return (
+    <table className="w-full text-left text-sm">
+      <thead className="text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Methode</th>
+          <th className="py-1 pr-3 font-medium">Pad</th>
+          <th className="py-1 font-medium">Wat</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        {rows.map(([m, p, w]) => (
+          <tr key={m + p}>
+            <td className="py-1 pr-3 font-mono text-xs">{m}</td>
+            <td className="py-1 pr-3 font-mono text-xs">{p}</td>
+            <td className="py-1">{w}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default function ApiGuidePage() {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const [lang, setLang] = useState<Lang>(() => {
+    try {
+      const saved =
+        typeof window === "undefined"
+          ? null
+          : window.localStorage.getItem("cf-api-lang");
+      if (saved && langs.some((l) => l.id === saved)) return saved as Lang;
+    } catch {
+      /* geen opslag: standaard curl */
+    }
+    return "curl";
+  });
+  const pick = (l: Lang) => {
+    setLang(l);
+    try {
+      window.localStorage.setItem("cf-api-lang", l);
+    } catch {
+      /* niet bewaren */
+    }
+  };
+  const ex = examples(origin);
+  const linkClass = "text-brand-600 hover:underline dark:text-sky-300";
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="API-handleiding"
+        description="API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, de dashboard-API (token cfa_) om de stand alleen te lezen, en metrics voor een scraper. Elke sleutel doet maar één ding en is apart in te trekken."
+      />
+      <div
+        className="flex flex-wrap items-center gap-2 text-sm print:hidden"
+        role="tablist"
+        aria-label="Taal van de voorbeelden"
+      >
+        <span className="text-slate-500">Voorbeelden in</span>
+        {langs.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            role="tab"
+            aria-selected={lang === l.id}
+            onClick={() => pick(l.id)}
+            className={`rounded px-2.5 py-1 ${lang === l.id ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}`}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+
+      <Card title="Beschrijving (OpenAPI)">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          De volledige beschrijving van alle aanvragen en antwoorden van deze
+          versie staat in{" "}
+          <a
+            href="/api/v1/openapi.yaml"
+            target="_blank"
+            rel="noreferrer"
+            className="text-brand-600 hover:underline dark:text-sky-300"
+          >
+            openapi.yaml
+          </a>{" "}
+          (
+          <a
+            href="/api/v1/openapi.yaml?download=1"
+            className="text-brand-600 hover:underline dark:text-sky-300"
+          >
+            downloaden
+          </a>
+          ). Een generator zoals openapi-generator of oapi-codegen maakt daar
+          een client van.
+        </p>
+      </Card>
+
+      <Card title="Aanmelden">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            Elke aanvraag stuurt de sleutel als{" "}
+            <code className="font-mono text-xs">Authorization: Bearer …</code>{" "}
+            (of als <code className="font-mono text-xs">X-API-Key: …</code>).
+            Bewaar de sleutel in een omgevingsvariabele of een geheimenkluis,
+            niet in de code.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Importsleutel (cfi_…)</strong>: maken, vernieuwen en
+              intrekken bij{" "}
+              <Link href="/kwetsbaarheden/scans" className={linkClass}>
+                Kwetsbaarheden → Scans
+              </Link>
+              , onder Automatisch importeren. Met een vervaldatum; 14 dagen
+              vooraf staat ze in Wat moet ik doen.
+            </li>
+            <li>
+              <strong>API-token (cfa_…)</strong>: bij{" "}
+              <Link href="/instellingen#dashboard-api" className={linkClass}>
+                Instellingen → Dashboard-API
+              </Link>
+              . Alleen lezen (GET). Een token met scope{" "}
+              <code className="font-mono text-xs">dashboard</code> leest de
+              dashboard-API, een met scope{" "}
+              <code className="font-mono text-xs">pentest</code> de
+              pentest-inventaris, een met scope{" "}
+              <code className="font-mono text-xs">metrics</code> alleen de
+              metrics (zie onderaan).
+            </li>
+          </ul>
+          <p>
+            Antwoorden zijn JSON. Een fout heeft de vorm{" "}
+            <code className="font-mono text-xs">{`{"code": "…", "message": "…"}`}</code>{" "}
+            met 400 (fout in de aanvraag), 401 (sleutel ontbreekt, onbekend,
+            ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel
+            aanvragen).
+          </p>
+          <p>
+            <strong>Remmen.</strong> Elk API-token mag 60 aanvragen meteen en
+            daarna twee per seconde; daarboven komt 429 met{" "}
+            <code className="font-mono text-xs">Retry-After: 30</code> (wacht
+            zoveel seconden). Een token met de ruime rem mag 300 meteen en 10
+            per seconde. Dat geldt per token: een ander token heeft er geen last
+            van. Een importsleutel (cfi_) mag 30 aanvragen meteen en daarna één
+            per seconde, of met de ruime rem ook 300 en 10 per seconde. Foute
+            sleutels remmen het IP-adres, net als foute logins.
+          </p>
+        </div>
+      </Card>
+
+      <Card title="Toezicht op sleutels">
+        <div className="space-y-3 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Wat ClusterForge over elke sleutel bijhoudt, en waar je het ziet.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Gebruik.</strong> Aanvragen per API-token per dag staan in
+              het weekrapport (kaart API-tokens en de CSV), en sinds de start
+              van de server in{" "}
+              <code className="font-mono text-xs">
+                clusterforge_api_token_requests_total
+              </code>
+              .
+            </li>
+            <li>
+              <strong>Nieuwe adressen.</strong> Komt een API-token van een adres
+              waarvandaan het nog niet kwam, dan staat dat in het logboek. De
+              laatste adressen staan bij het token onder API-tokens; na een
+              verhuis kun je ze daar wissen.
+            </li>
+            <li>
+              <strong>Geremd.</strong> Wordt een sleutel in 6 van de laatste 24
+              uur geremd, dan komt er een oranje regel in Wat moet ik doen. Laat
+              het minder vaak vragen of geef de ruime rem.
+            </li>
+            <li>
+              <strong>Verloopt.</strong> Wat binnen een week verloopt, staat in
+              het dagoverzicht; wat binnen twee weken verloopt of net verliep,
+              in Wat moet ik doen.
+            </li>
+            <li>
+              <strong>Wijzigen zonder nieuw geheim.</strong> Naam, clusters,
+              scope en rem van een API-token, en naam en rem van een
+              importsleutel, wijzig je zonder dat het geheim verandert:{" "}
+              <code className="font-mono text-xs">
+                PATCH /api/v1/api-tokens/&#123;id&#125;
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                PATCH /api/v1/security/import-tokens/&#123;id&#125;
+              </code>
+              .
+            </li>
+          </ul>
+        </div>
+      </Card>
+
+      <Card title="Import-API (cfi_)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Voor het pentestsysteem: nmap-rapporten (-oX) en eigen bevindingen
+            inlezen. ClusterForge legt ze naast wat het weet en maakt er
+            bevindingen van bij de juiste node. Elke import staat in het logboek
+            en onder Scans → Uitvoeringen.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "POST",
+                "/api/import/v1/nmap",
+                "Eén tot 20 XML-bestanden (multipart, veld file) of ruwe XML in de body; ?name= geeft de uitvoering een naam. Hoogstens 64 MB.",
+              ],
+              [
+                "POST",
+                "/api/import/v1/findings",
+                "Eigen bevindingen als JSON: {cf_node_id, findings: [{id, host, port, proto, severity, title, cve, status}]}.",
+              ],
+              [
+                "GET",
+                "/api/import/v1/runs",
+                "De laatste uitvoeringen, als {runs: […]}.",
+              ],
+              [
+                "GET",
+                "/api/import/v1/runs/{id}",
+                "Eén uitvoering: status, bevindingen en welke ervan intussen opgelost zijn (fixed: host, port, title, cve).",
+              ],
+              [
+                "GET",
+                "/api/import/v1/nodes",
+                "De nodes met hun adressen en pentest-instellingen (alleen lezen).",
+              ],
+            ]}
+          />
+          <div>
+            <h3 className="mb-1 font-medium">nmap-rapport sturen</h3>
+            <Code ex={ex.importNmap} lang={lang} />
+            <p className="mt-1 text-xs text-slate-500">
+              Antwoord 201:{" "}
+              <code className="font-mono">{`{"run_id": "…", "hosts_up": 12, "open_ports": 48, "findings": 3, "url": "/kwetsbaarheden/scans?…"}`}</code>
+            </p>
+          </div>
+          <div>
+            <h3 className="mb-1 font-medium">Uitvoering opvragen</h3>
+            <Code ex={ex.importRun} lang={lang} />
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Dashboard-API (cfa_)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Alleen lezen, voor een eigen dashboard (homepage, Grafana, een
+            script). De velden zijn plat, zodat de customapi-tegel van homepage
+            ze rechtstreeks toont. Antwoorden worden 15 seconden bewaard.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/dashboard/v1/",
+                "Overzicht: clusters per status, nodes online, open incidenten, updates en CrowdSec, met de clusters erbij.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/clusters",
+                "Elk cluster: status, health score, nodes online, VIP-eigenaar, database, incidenten, updates.",
+              ],
+              ["GET", "/api/dashboard/v1/clusters/{slug}", "Eén cluster."],
+              [
+                "GET",
+                "/api/dashboard/v1/nodes",
+                "Elke node met status en cluster.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/soc",
+                "CrowdSec en beveiliging in cijfers.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/zabbix",
+                "Open Zabbix-problemen per ernst.",
+              ],
+              [
+                "GET",
+                "/api/dashboard/v1/opnsense",
+                "Stand van de OPNsense-firewalls.",
+              ],
+              ["GET", "/api/dashboard/v1/aiverslag", "Stand van aiverslag."],
+              [
+                "GET",
+                "/api/dashboard/v2/apps",
+                "Versie 2 voor homepage: tegels per app, met /apps/{app} en /homepage/layout (ETag).",
+              ],
+              [
+                "GET",
+                "/api/v1/pentest/nodes",
+                "Pentest-inventaris; alleen met een token met scope pentest.",
+              ],
+            ]}
+          />
+          <div>
+            <h3 className="mb-1 font-medium">Clusters lezen</h3>
+            <Code ex={ex.dashboard} lang={lang} />
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Gezondheid">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Zonder aanmelden, voor een healthcheck van Docker, HAProxy of je
+            monitoring. Het antwoord zegt per onderdeel ok, unreachable of off
+            (niet ingesteld). Alleen een onbereikbare database geeft HTTP 503;
+            zonder VictoriaMetrics of NATS werkt de webinterface nog, dus dan
+            blijft het 200 met status degraded.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/health",
+                "status (ok of degraded), version, database, metrics (VictoriaMetrics) en nats (de agents).",
+              ],
+            ]}
+          />
+        </div>
+      </Card>
+
+      <Card title="Echtheid van het logboek">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            Elke regel van het logboek krijgt na een halve minuut een zegel: een
+            sha256 van de regel, gekoppeld aan het zegel ervoor. Wie een regel
+            achteraf wijzigt of verwijdert, ook rechtstreeks in de database,
+            breekt die keten. De server kijkt de keten elke dag na; Logboek →
+            Echtheid kijkt meteen na en toont de kop van de keten.
+          </p>
+          <p>
+            De kop staat elke week in de weekmelding en in het weekrapport.
+            Bewaar die: wie later alle zegels herrekent, krijgt een andere kop.
+            Een scraper leest de stand als{" "}
+            <code className="font-mono text-xs">
+              clusterforge_audit_chain_ok
+            </code>
+            .
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/audit/integrity",
+                "De laatste controle (beheerder, met sessie).",
+              ],
+              [
+                "POST",
+                "/api/v1/audit/integrity",
+                "Zegelt wat klaar is en kijkt nu na.",
+              ],
+            ]}
+          />
+        </div>
+      </Card>
+
+      <Card title="Metrics (Prometheus)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            De stand van ClusterForge in het tekstformaat van Prometheus, voor
+            VictoriaMetrics, Prometheus of Zabbix. Alleen met een API-token met
+            scope <code className="font-mono text-xs">metrics</code> dat voor
+            alle clusters geldt; een ander token krijgt 403. Bij het maken van
+            zo&apos;n token toont ClusterForge een scrape-job om te kopiëren.
+          </p>
+          <Endpoints
+            rows={[
+              [
+                "GET",
+                "/api/v1/metrics",
+                "Alle metrics hieronder, als text/plain; version=0.0.4.",
+              ],
+            ]}
+          />
+          <ul className="list-disc space-y-1 pl-5 text-slate-600 dark:text-slate-300">
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_cluster_down{"{cluster}"}
+              </code>{" "}
+              0 of 1, en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_cluster_status{"{cluster,env,status}"}
+              </code>
+              .
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_audit_chain_ok
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_unsealed
+              </code>
+              : de hashketen over het logboek (1 = klopt) en hoeveel regels al
+              vijf minuten op een zegel wachten. Daarnaast{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_chain_problems
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_audit_chain_checked_timestamp_seconds
+              </code>{" "}
+              van de laatste controle.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_node_up{"{node,cluster,lifecycle,status}"}
+              </code>
+              : 1 als de node werkt, 0 als hij plat ligt (nodes zonder agent
+              ontbreken).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_nodes{"{status,lifecycle}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_clusters{"{status}"}
+              </code>
+              : aantallen.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_http_request_duration_seconds
+                {"{route,method,code}"}
+              </code>
+              : histogram van de API-aanvragen per route, sinds de start van de
+              server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_api_token_rate_limited_total{"{token,kind}"}
+              </code>
+              : hoe vaak een API-token (kind api) of importsleutel (kind import)
+              geremd werd sinds de start van de server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_api_token_requests_total{"{token}"}
+              </code>
+              : aanvragen per API-token sinds de start van de server.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_notify_channel_ok{"{channel,kind}"}
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_notify_channel_failures{"{channel,kind}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_notify_channel_last_timestamp_seconds
+              </code>
+              : per meldingskanaal of de laatste aflevering lukte, hoeveel keer
+              na elkaar het mislukte en wanneer.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_incidents_open{"{severity}"}
+              </code>
+              : open incidenten per ernst (low, high, critical), zonder
+              failovertests.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_jobs{"{status}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_jobs_finished_24h{"{status}"}
+              </code>
+              : taken die wachten of lopen, en wat de voorbije 24 uur mislukte
+              of lukte.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_api_token_expiry_seconds{"{token,kind}"}
+              </code>
+              : seconden tot een API-token of importsleutel verloopt (negatief
+              als verlopen); zonder vervaldatum staat hij er niet in.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_logins_24h{"{outcome}"}
+              </code>
+              : logins van de voorbije 24 uur: success, failed en new_ip (vanaf
+              een nog onbekend adres).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_capacity_used_ratio{"{kind,name,location}"}
+              </code>
+              : bezetting per schijf, datastore of host (0-1).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_capacity_days_left{"{kind,name,location}"}
+              </code>
+              : dagen tot vol volgens de trend van Onderhoud → Capaciteit;
+              ontbreekt zonder groei.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_smart_ok{"{node,device,model}"}
+              </code>
+              : 1 als SMART in orde is, 0 bij een fout.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_wear_used_ratio{"{node,device,model}"}
+              </code>
+              : verbruikte levensduur van een SSD (0-1).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_disk_wear_days_left{"{node,device,model}"}
+              </code>
+              : dagen tot de SSD op is volgens de trend.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agents{"{state}"}
+              </code>
+              : agents per toestand (current, outdated, failed, manual, newer,
+              unknown).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_agent_outdated{"{node,cluster,version,state,auto}"}
+              </code>
+              : 1 per agent die bijgewerkt moet worden.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_guests{"{freshness}"}
+              </code>
+              : bewaakte gasten per stand van hun back-up (ok, stale, missing,
+              unknown).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_backup_last_timestamp_seconds
+                {"{connection,vmid,name,node,cluster}"}
+              </code>
+              : tijdstip van de nieuwste back-up; daarnaast
+              clusterforge_backup_max_age_seconds met de toegelaten leeftijd.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_update_snapshots{"{node,cluster,host}"}
+              </code>
+              : snapshots van vóór een update die nog bestaan;
+              clusterforge_update_snapshot_oldest_timestamp_seconds geeft de
+              oudste.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_vip_owned{"{cluster,address,owner}"}
+              </code>
+              : 1 met eigenaar, 0 zonder.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_certificate_expiry_seconds
+                {"{name,where,source,letsencrypt}"}
+              </code>
+              : seconden tot het certificaat verloopt.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_database_up
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_database_ping_seconds
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_victoriametrics_up
+              </code>{" "}
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_database_connections{"{state}"}
+              </code>
+              ,{" "}
+              <code className="font-mono text-xs">clusterforge_goroutines</code>
+              ,{" "}
+              <code className="font-mono text-xs">
+                clusterforge_build_info{"{version}"}
+              </code>{" "}
+              en{" "}
+              <code className="font-mono text-xs">
+                clusterforge_process_start_time_seconds
+              </code>
+              : de gezondheid van de server zelf.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_attention_items{"{tone}"}
+              </code>{" "}
+              en per regel{" "}
+              <code className="font-mono text-xs">
+                clusterforge_attention_item{"{id,tone}"}
+              </code>
+              : wat in Wat moet ik doen staat.
+            </li>
+          </ul>
+          <div>
+            <h3 className="mb-1 font-medium">Voorbeelden van alarmen</h3>
+            <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">{`- alert: ClusterForgeClusterDown
+  expr: clusterforge_cluster_down == 1
+  for: 5m
+- alert: ClusterForgeMeldingenFalen
+  expr: clusterforge_notify_channel_failures >= 3
+- alert: ClusterForgeRouteFouten
+  expr: sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1
+  for: 15m
+- alert: ClusterForgeKritiekIncident
+  expr: clusterforge_incidents_open{severity="critical"} > 0
+- alert: ClusterForgeTakenMislukt
+  expr: clusterforge_jobs_finished_24h{status="failed"} > 0
+- alert: ClusterForgeSleutelVerloopt
+  expr: clusterforge_api_token_expiry_seconds < 7 * 86400
+- alert: ClusterForgeSchijfBijnaVol
+  expr: clusterforge_capacity_days_left{kind=~"node|storage|pbs"} < 14
+- alert: ClusterForgeSchijfDefect
+  expr: clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9
+- alert: ClusterForgeBackupTeOud
+  expr: clusterforge_backup_guests{freshness=~"stale|missing"} > 0
+  for: 1h
+- alert: ClusterForgeMislukteLogins
+  expr: clusterforge_logins_24h{outcome="failed"} > 20
+- alert: ClusterForgeAgentVast
+  expr: clusterforge_agents{state=~"failed|manual"} > 0
+- alert: ClusterForgeLogboekketen
+  expr: clusterforge_audit_chain_ok == 0
+- alert: ClusterForgeWeg
+  expr: up{job="clusterforge"} == 0
+  for: 5m`}</pre>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}

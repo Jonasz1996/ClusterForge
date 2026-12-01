@@ -146,6 +146,7 @@ type Agent struct {
 	lastAddrs string
 	lastHB    time.Time
 	factsNow  chan struct{}
+	stuck     *stuckWatch
 	connected chan struct{}
 	// stateMu bewaakt StatePath; zie updateState.
 	stateMu sync.Mutex
@@ -337,12 +338,16 @@ func (a *Agent) Run(ctx context.Context) error {
 		}
 		go a.faultLoop(ctx)
 	}
+	if linux {
+		a.stuck = newStuckWatch(a.Root)
+	}
 	go a.factsLoop(ctx, factsEvery)
 	go a.metricsLoop(ctx, metricsEvery)
 	if linux {
 		go a.journalLoop(ctx, or(a.JournalInterval, protocol.JournalInterval))
 		go a.connsLoop(ctx, or(a.ConnsSample, protocol.ConnsSample), or(a.ConnsInterval, protocol.ConnsInterval))
 		go a.cronRunsLoop(ctx, or(a.CronRunsInterval, 5*time.Second))
+		go a.stuckLoop(ctx)
 	} else {
 		a.opnResume(ctx)
 	}
@@ -558,6 +563,7 @@ func (a *Agent) sendFacts(ctx context.Context) error {
 	f := a.Collector.Facts(ctx)
 	f.Faults = a.faults.Active()
 	f.Kube = a.kubeFacts(ctx, f.Hostname)
+	f.Stuck = a.stuck.current()
 	data, err := envelope(protocol.TypeFacts, f)
 	if err != nil {
 		return err

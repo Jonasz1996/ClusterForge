@@ -294,10 +294,37 @@ var loginReasons = map[string]string{
 
 var roles = map[string]string{"admin": "beheerder", "viewer": "kijker"}
 
+// via zegt waar een wijziging vandaan kwam, bv. " (via Authentik)".
+func via(p map[string]any) string {
+	switch v := str(p, "via"); v {
+	case "":
+		return ""
+	case "authentik":
+		return " (via Authentik)"
+	default:
+		return " (via " + v + ")"
+	}
+}
+
+// plural plakt het enkelvoud of meervoud achter een getal als tekst.
+func plural(n, one, many string) string {
+	if n == "1" {
+		return "1 " + one
+	}
+	return n + " " + many
+}
+
 func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec events.Spec) string {
 	name := e.Subject.Name
 	from, to := str(p, "from"), str(p, "to")
 	switch r.Action {
+	case "auth.known_ips_cleared":
+		return str(p, "username") + " wiste de gekende loginadressen"
+	case "auth.login_new_ip":
+		if b, _ := p["first"].(bool); b {
+			return str(p, "username") + " logde voor het eerst in vanaf " + str(p, "ip")
+		}
+		return str(p, "username") + " logde in vanaf een nieuw adres: " + str(p, "ip")
 	case "auth.login":
 		return "Ingelogd" + vanaf(e)
 	case "auth.login_failed":
@@ -320,13 +347,107 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Instellen van tweestapsverificatie gestart" + vanaf(e)
 	case "auth.rate_limited":
 		return "Loginlimiet bereikt" + vanaf(e)
+	case "attention.snoozed":
+		d := "1 dag"
+		if v, _ := p["days"].(float64); v == 7 {
+			d = "1 week"
+		}
+		return fmt.Sprintf("'%s' weggezet uit Wat moet ik doen voor %s: %s", str(p, "title"), d, str(p, "reason"))
+	case "api_token.known_ips_cleared":
+		return "Gekende adressen van API-token " + str(p, "name") + " gewist (" + num(p["count"]) + ")"
+	case "api_token.new_ip":
+		if b, _ := p["first"].(bool); b {
+			return "API-token " + str(p, "name") + " voor het eerst gebruikt, vanaf " + str(p, "ip")
+		}
+		return "API-token " + str(p, "name") + " gebruikt vanaf een nieuw adres: " + str(p, "ip")
+	case "api_token.updated":
+		return "API-token " + str(p, "name") + " gewijzigd (naam, clusters, scopes of rem); het geheim bleef hetzelfde"
+	case "api_token.rotated":
+		return "API-token " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer"
+	case "api_token.rate_limited":
+		what := "API-token"
+		if str(p, "kind") == "import" {
+			what = "Importsleutel"
+		}
+		return what + " " + str(p, "name") + " geremd: te veel aanvragen" + vanaf(e) + " (hoogstens één regel per uur)"
+	case "attention.reminded":
+		what := "1 rode regel"
+		if n, _ := p["count"].(float64); n != 1 {
+			what = num(p["count"]) + " rode regels"
+		}
+		return fmt.Sprintf("Herinnering gestuurd: %s nog altijd open na %s uur", what, num(p["hours"]))
+	case "attention.unsnoozed":
+		return fmt.Sprintf("'%s' teruggezet in Wat moet ik doen", str(p, "title"))
+	case "security.import_token_created":
+		return "Importsleutel " + str(p, "name") + " gemaakt" + tokenDays(p)
+	case "security.import_token_rotated":
+		return "Importsleutel " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer" + tokenDays(p)
+	case "security.import_token_known_ips_cleared":
+		return "Gekende adressen van importsleutel " + str(p, "name") + " gewist (" + num(p["count"]) + ")"
+	case "security.import_token_new_ip":
+		if b, _ := p["first"].(bool); b {
+			return "Importsleutel " + str(p, "name") + " voor het eerst gebruikt, vanaf " + str(p, "ip")
+		}
+		return "Importsleutel " + str(p, "name") + " gebruikt vanaf een nieuw adres: " + str(p, "ip")
+	case "security.import_token_updated":
+		if o := str(p, "old_name"); o != "" {
+			return "Importsleutel " + o + " hernoemd naar " + str(p, "name")
+		}
+		if str(p, "rate") == "high" {
+			return "Importsleutel " + str(p, "name") + " krijgt de ruime rem (300 meteen, 10 per seconde)"
+		}
+		return "Importsleutel " + str(p, "name") + " krijgt de normale rem (30 meteen, 1 per seconde)"
+	case "security.import_token_revoked":
+		return "Importsleutel " + str(p, "name") + " ingetrokken"
+	case "auth.login_blocked":
+		if str(p, "kind") == "ip" {
+			return fmt.Sprintf("Inloggen met wachtwoord vanaf %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"]))
+		}
+		return fmt.Sprintf("Inloggen met wachtwoord voor %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"])) + vanaf(e)
+	case "auth.login_unblocked":
+		if str(p, "kind") == "ip" {
+			return "Blokkade van inloggen vanaf " + str(p, "key") + " met de hand opgeheven"
+		}
+		return "Blokkade van inloggen voor " + str(p, "key") + " met de hand opgeheven"
 	case "audit.throttled":
 		return fmt.Sprintf("%s keer '%s' niet apart vastgelegd: te veel binnen %s seconden",
 			num(p["omitted"]), events.Lookup(str(p, "action")).Label, num(p["seconds"]))
 	case "user.created":
 		return fmt.Sprintf("Gebruiker %s aangemaakt als %s", name, or(roles[str(p, "role")], str(p, "role")))
+	// Backlog 64: wat Authentik bij een login aan een account veranderde.
+	case "user.role_changed":
+		return fmt.Sprintf("Rol van %s: %s → %s", or(name, str(p, "username")), or(roles[from], from), or(roles[to], to)) + via(p)
+	case "user.sessions_revoked":
+		return fmt.Sprintf("%s van %s beëindigd", plural(num(p["count"]), "sessie", "sessies"), or(name, str(p, "username"))) + via(p) + colon(str(p, "reason"))
 	case "audit.exported":
+		if str(p, "format") == "csv" {
+			return fmt.Sprintf("Logboek geëxporteerd als CSV (%s regels)", num(p["count"]))
+		}
 		return fmt.Sprintf("Logboek geëxporteerd (%s regels)", num(p["count"]))
+	case "auto.stopped":
+		return fmt.Sprintf("%s op %s automatisch gestopt: %s", str(p, "label"), str(p, "name"), str(p, "reason"))
+	case "disk.wear_high":
+		return fmt.Sprintf("Schijf %s op %s: %s%% van de levensduur verbruikt", str(p, "disk"), str(p, "host"), num(p["used"]))
+	case "disk.smart_failed":
+		return fmt.Sprintf("Schijf %s op %s: SMART meldt %s", str(p, "disk"), str(p, "host"), str(p, "health"))
+	case "game_mode.started":
+		return fmt.Sprintf("Spelmodus op %s gestart voor %s uur: %s gaan uit", str(p, "host"), num(p["hours"]), str(p, "vmids"))
+	case "game_mode.ended":
+		if b, _ := p["started"].(bool); b {
+			return fmt.Sprintf("Spelmodus op %s gestopt; %s starten weer", str(p, "host"), str(p, "vmids"))
+		}
+		return fmt.Sprintf("Spelmodus op %s gestopt; de gasten blijven uit", str(p, "host"))
+	case "game_mode.reminder":
+		return fmt.Sprintf("Spelmodus op %s loopt nog; %s staan uit", str(p, "host"), str(p, "vmids"))
+	case "auto.resumed":
+		return fmt.Sprintf("%s op %s weer automatisch", str(p, "label"), str(p, "name"))
+	case "audit.archived":
+		return fmt.Sprintf("Logboek van %s gearchiveerd (%s regels)", str(p, "month"), num(p["rows"]))
+	case "audit.archive_changed":
+		if num(p["keep_months"]) == "0" {
+			return "Archiveren van het logboek uitgezet"
+		}
+		return fmt.Sprintf("Logboek bewaart nu %s maanden, ouder gaat naar het archief", num(p["keep_months"]))
 	case "cluster.created":
 		return "Cluster " + name + " aangemaakt"
 	case "cluster.deleted":
@@ -570,6 +691,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 	case "zabbix.problem_resolved":
 		secs, _ := p["duration_s"].(float64)
 		return fmt.Sprintf("Zabbix-probleem op %s opgelost na %s: %s", name, duration(time.Duration(secs)*time.Second), zabbixProblem(p, name))
+	case "zabbix.problem_escalated":
+		s := "Zabbix-probleem geëscaleerd"
+		if name != "" && name != r.SubjectID {
+			s += " op " + name
+		}
+		return s + ": " + zabbixProblem(p, name) + colon(str(p, "note"))
 	case "zabbix.problem_acknowledged":
 		s := "Zabbix-probleem bevestigd"
 		if name != "" && name != r.SubjectID {
@@ -587,6 +714,13 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Onderhoud in Zabbix gezet voor " + name + ", want de node is in onderhoud"
 	case "zabbix.maintenance_ended":
 		return "Onderhoud in Zabbix weggehaald voor " + name
+	case "notify.sent_now":
+		if str(p, "kind") == "weekly" {
+			return "Weekmelding meteen gestuurd"
+		}
+		return "Dagoverzicht meteen gestuurd"
+	case "vip.flapping":
+		return fmt.Sprintf("VIP %s wisselde %s keer van eigenaar in %s minuten", str(p, "address"), num(p["changes"]), num(p["minutes"]))
 	case "zabbix.settings_changed":
 		if b, _ := p["maintenance_sync"].(bool); b {
 			return "Onderhoud doorzetten naar Zabbix aangezet"
@@ -618,6 +752,15 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			who = "Incident " + name + " automatisch geanalyseerd door de assistent"
 		}
 		return who + ", " + dollars(p["cost_usd"]) + paren(str(p, "model"))
+	case "audit.syslog_updated":
+		if p["enabled"] != true {
+			return "Doorsturen van het logboek naar syslog uitgezet"
+		}
+		how := "TCP"
+		if p["tls"] == true {
+			how = "TLS"
+		}
+		return "Logboek doorsturen naar syslog op " + str(p, "address") + " via " + how
 	case "assistant.settings_updated":
 		if len(e.Changes) == 1 && e.Changes[0].Field == "key_changed" {
 			return "API-sleutel van de assistent vervangen"
@@ -1661,4 +1804,12 @@ func changedFields(p map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// tokenDays zegt hoe lang een importsleutel geldig is (backlog 16).
+func tokenDays(p map[string]any) string {
+	if d, ok := p["days"].(float64); ok && d > 0 {
+		return fmt.Sprintf(", geldig %d dagen", int(d))
+	}
+	return ""
 }

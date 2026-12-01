@@ -392,3 +392,74 @@ func alarms(c *Cluster, rb *templates.Runbook) []alarm {
 	}
 	return out
 }
+
+// Step is een herstelstap uit het draaiboek die je met een knop uitvoert
+// (backlog 1): een commando van de template of een standaardstap van
+// ClusterForge. De knop toont het script en vraagt altijd bevestiging; het
+// draait als eenmalig commando met live uitvoer in de taak.
+type Step struct {
+	// Key is stabiel zolang titel en script gelijk blijven.
+	Key     string
+	Section string
+	Title   string
+	Script  string
+	// On is vip (de node met het VIP), all (elke node) of leeg (een node
+	// naar keuze).
+	On string
+}
+
+// Steps geeft de herstelstappen van een cluster, in de volgorde van het
+// draaiboek: eerst die van de template, dan de standaardstappen.
+func Steps(c *Cluster) []Step {
+	var out []Step
+	seen := map[string]bool{}
+	add := func(section, title, script, on string) {
+		script = strings.TrimSpace(script)
+		if script == "" {
+			return
+		}
+		k := Hash(section + "\x00" + title + "\x00" + script)[:16]
+		if seen[k] {
+			return
+		}
+		seen[k] = true
+		out = append(out, Step{Key: k, Section: section, Title: title, Script: script, On: on})
+	}
+	if rb := c.runbook(); rb != nil {
+		for _, cmd := range rb.Commands {
+			add("Handige commando's", cmd.Title, cmd.Run, cmd.On)
+		}
+		for _, a := range rb.Alarms {
+			add("Alarmen", a.Alarm, a.Run, "")
+		}
+	}
+	var units []string
+	for _, s := range c.Services {
+		if s.Unit != "" && !slices.Contains(units, s.Unit) {
+			units = append(units, s.Unit)
+		}
+	}
+	for _, u := range units {
+		add("Diensten", "Logboek van "+u+" lezen", "journalctl -u "+u+" -n 200 --no-pager", "")
+		add("Diensten", u+" herstarten", "systemctl restart "+u+"\nsystemctl --no-pager --lines=20 status "+u, "")
+	}
+	if len(c.VIPs) > 0 {
+		v := c.VIPs[0]
+		if v.Interface != "" {
+			add("VIP", "Kijken welke node het VIP "+v.Address+" heeft", "ip -brief address show dev "+v.Interface+" | grep -F "+v.Address+" || echo 'VIP niet op deze node'", "all")
+		}
+		add("VIP", "keepalived herstarten", "systemctl restart keepalived\nsystemctl --no-pager --lines=20 status keepalived", "")
+	}
+	agents := false
+	for _, n := range c.Nodes {
+		agents = agents || n.HasAgent
+	}
+	if agents {
+		add("Nodes", "Agent nakijken", "systemctl status cf-agent --no-pager\njournalctl -u cf-agent -n 100 --no-pager", "")
+		add("Nodes", "Schijfruimte bekijken", "df -h /\njournalctl --disk-usage", "all")
+	}
+	if c.Kube != nil {
+		add("Kubernetes", "Logboek van k3s lezen", "journalctl -u k3s -u k3s-agent -n 200 --no-pager", "")
+	}
+	return out
+}

@@ -160,6 +160,20 @@ func TestOIDCLogin(t *testing.T) {
 	if s := v.do("GET", "/api/v1/auth/me", nil, &m); s != 200 || m.User.Username != "anna" || m.User.Role != "viewer" || m.Mfa {
 		t.Fatalf("anna: %d %+v", s, m)
 	}
+	// Backlog 52: anna uit de groepen gehaald. Een nieuwe login wordt
+	// geweigerd en haar open sessie houdt op.
+	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", map[string]any{
+		"sub": "s-anna", "preferred_username": "anna", "groups": []string{"iets"},
+	}); !strings.HasPrefix(loc, "/login?oidc_fout=") {
+		t.Fatalf("anna zonder groep: %q", loc)
+	}
+	if s := v.do("GET", "/api/v1/auth/me", nil, nil); s != http.StatusUnauthorized {
+		t.Fatalf("anna's oude sessie: %d", s)
+	}
+	var revoked int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM events WHERE action = 'user.sessions_revoked' AND payload->>'via' = 'authentik'`).Scan(&revoked); err != nil || revoked != 1 {
+		t.Fatalf("logboek: %d %v", revoked, err)
+	}
 	// Uit de admingroep: de rol volgt Authentik.
 	t2 := e.browser()
 	oidcLogin(t, t2, f, "/api/v1/auth/oidc/start", map[string]any{"sub": "s-tweede", "preferred_username": "tweede", "groups": []string{"cf-viewers"}})

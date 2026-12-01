@@ -22,20 +22,20 @@ LEFT JOIN users u ON u.id = p.updated_by
 ORDER BY p.environment NULLS LAST, p.cluster_id;
 
 -- name: UpsertEnvUpdatePolicy :one
-INSERT INTO update_policies (environment, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_by, updated_at)
-VALUES (@environment, @enabled, @apt, @apt_full, @apt_autoremove, @docker, @docker_prune, @reboot, @update_window, @updated_by, now())
+INSERT INTO update_policies (environment, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, snapshot, update_window, updated_by, updated_at)
+VALUES (@environment, @enabled, @apt, @apt_full, @apt_autoremove, @docker, @docker_prune, @reboot, @snapshot, @update_window, @updated_by, now())
 ON CONFLICT (environment) DO UPDATE SET
     enabled = EXCLUDED.enabled, apt = EXCLUDED.apt, apt_full = EXCLUDED.apt_full, apt_autoremove = EXCLUDED.apt_autoremove,
-    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot,
+    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot, snapshot = EXCLUDED.snapshot,
     update_window = EXCLUDED.update_window, updated_by = EXCLUDED.updated_by, updated_at = now()
 RETURNING *;
 
 -- name: UpsertClusterUpdatePolicy :one
-INSERT INTO update_policies (cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_by, updated_at)
-VALUES (@cluster_id, @enabled, @apt, @apt_full, @apt_autoremove, @docker, @docker_prune, @reboot, @update_window, @updated_by, now())
+INSERT INTO update_policies (cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, snapshot, update_window, updated_by, updated_at)
+VALUES (@cluster_id, @enabled, @apt, @apt_full, @apt_autoremove, @docker, @docker_prune, @reboot, @snapshot, @update_window, @updated_by, now())
 ON CONFLICT (cluster_id) DO UPDATE SET
     enabled = EXCLUDED.enabled, apt = EXCLUDED.apt, apt_full = EXCLUDED.apt_full, apt_autoremove = EXCLUDED.apt_autoremove,
-    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot,
+    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot, snapshot = EXCLUDED.snapshot,
     update_window = EXCLUDED.update_window, updated_by = EXCLUDED.updated_by, updated_at = now()
 RETURNING *;
 

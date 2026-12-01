@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -21,6 +22,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
+	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -34,10 +36,13 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
+	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/eventseal"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
+	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
@@ -50,6 +55,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
@@ -67,6 +73,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/soc"
 	"github.com/Jonasz1996/clusterforge/internal/stacks"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
@@ -77,7 +84,10 @@ import (
 )
 
 type Server struct {
-	cfg          config.Config
+	cfg config.Config
+	// attnCache en attnTTL: korte cache voor "Wat moet ik doen" (backlog 9).
+	attnCache    attnCache
+	attnTTL      time.Duration
 	log          *slog.Logger
 	pool         *pgxpool.Pool
 	q            *store.Queries
@@ -120,6 +130,9 @@ type Server struct {
 	mailrelay    *mailrelay.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
+	notify       *notify.Service
+	archive      *eventarchive.Service
+	seal         *eventseal.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	zabbixAgents *zabbixagent.Service
@@ -130,6 +143,9 @@ type Server struct {
 	logs         *logs.Service
 	firewall     *firewall.Service
 	pvehosts     *pvehost.Service
+	capacity     *capacity.Service
+	syslog       *syslogfwd.Service
+	haproxy      *haproxymon.Service
 	resources    *resources.Service
 	pbs          *pbs.Service
 	truenas      *truenas.Service
@@ -140,6 +156,23 @@ type Server struct {
 	commands     *commands.Service
 	recipes      *recipes.Service
 	loginLimiter *ipLimiter
+	// tokenLimiter remt per API-token (backlog 46): een dashboard of
+	// scraper die op hol slaat, kan de server niet platleggen.
+	tokenLimiter *ipLimiter
+	// tokenLimiterHigh remt tokens met rate high (backlog 88).
+	tokenLimiterHigh *ipLimiter
+	// tokenLimited telt per token de geremde aanvragen (backlog 58).
+	tokenLimited *hourCounter
+	// tokenUsage telt aanvragen per API-token voor het weekrapport (backlog 98).
+	tokenUsage *tokenUsage
+	// importLimiter remt per importsleutel (cfi_, backlog 69).
+	importLimiter *ipLimiter
+	// importLimiterHigh: voor sleutels met de ruime rem (backlog 97).
+	importLimiterHigh *ipLimiter
+	// routes meet per API-route de duur van de aanvragen (backlog 67).
+	routes *routeStats
+	// metricsRead: de laatste lezing van /metrics (backlog 122).
+	metricsRead metricsReads
 	// loginTimeout en sessionTimeout begrenzen het databasewerk van een login
 	// en van de sessiecontrole voor elke API-call. Een volle pool of een slot
 	// in PostgreSQL geeft dan een fout in plaats van een request die blijft
@@ -169,14 +202,17 @@ var _ gen.ServerInterface = (*Server)(nil)
 // Deps zijn de onderdelen die de server gebruikt; main maakt ze aan en
 // start hun achtergrondwerk.
 type Deps struct {
-	Config  config.Config
-	Log     *slog.Logger
-	Pool    *pgxpool.Pool
-	Auth    *auth.Service
-	Bus     AgentBus
-	Hub     *live.Hub
-	Proxmox *proxmox.Service
-	Jobs    *jobs.Runner
+	// AttentionCache is hoe lang "Wat moet ik doen" in de cache blijft;
+	// 0 zet de cache uit.
+	AttentionCache time.Duration
+	Config         config.Config
+	Log            *slog.Logger
+	Pool           *pgxpool.Pool
+	Auth           *auth.Service
+	Bus            AgentBus
+	Hub            *live.Hub
+	Proxmox        *proxmox.Service
+	Jobs           *jobs.Runner
 	// Lifecycle voert acties op nodes uit via hun agent.
 	Lifecycle *lifecycle.Service
 	// Deploy rolt clusters uit templates uit.
@@ -234,6 +270,12 @@ type Deps struct {
 	Commands *commands.Service
 	// CrowdSec beheert CrowdSec op de nodes (fase 14).
 	CrowdSec *crowdsec.Service
+	// Notify stuurt de meldingen van ClusterForge; nil zet ze uit.
+	Notify *notify.Service
+	// Archive archiveert oude maanden van het logboek; nil zet het uit.
+	Archive *eventarchive.Service
+	// Seal legt de hashketen over het logboek (backlog 75); nil zet het uit.
+	Seal *eventseal.Service
 	// Disk bewaakt de schijfruimte en ruimt veilig op (fase 41).
 	Disk *diskwatch.Service
 	// Upkeep: automatisch onderhoud door de agents (fase 46).
@@ -253,6 +295,12 @@ type Deps struct {
 	// Firewall beheert ufw op de nodes (fase 16).
 	Firewall *firewall.Service
 	PVEHosts *pvehost.Service
+	// Capacity is de capaciteitsplanning (backlog 4).
+	Capacity *capacity.Service
+	// Syslog stuurt het logboek door naar syslog (backlog 27).
+	Syslog *syslogfwd.Service
+	// HAProxy bewaakt de backends van HAProxy (backlog 30).
+	HAProxy *haproxymon.Service
 	// PBS beheert de Proxmox Backup Servers (fase 32).
 	PBS *pbs.Service
 	// TrueNAS beheert TrueNAS SCALE (fase 37).
@@ -270,11 +318,21 @@ type Deps struct {
 	Version string
 }
 
+// Flush schrijft weg wat de server nog in het geheugen telt (backlog 102);
+// main roept het op na het stoppen van de HTTP-server.
+func (s *Server) Flush(ctx context.Context) error {
+	if s.tokenUsage == nil {
+		return nil
+	}
+	return s.tokenUsage.flush(ctx, s.pool)
+}
+
 func New(d Deps) *Server {
 	ev := events.NewWriter(store.New(d.Pool), d.Log)
 	inv := inventory.NewService(d.Pool, ev)
 	inv.Disconnect = d.Bus.Disconnect
 	s := &Server{
+		attnTTL:      d.AttentionCache,
 		cfg:          d.Config,
 		log:          d.Log,
 		pool:         d.Pool,
@@ -307,6 +365,9 @@ func New(d Deps) *Server {
 		updates:      d.Updates,
 		commands:     d.Commands,
 		crowdsec:     d.CrowdSec,
+		notify:       d.Notify,
+		archive:      d.Archive,
+		seal:         d.Seal,
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		zabbixAgents: d.ZabbixAgents,
@@ -317,6 +378,9 @@ func New(d Deps) *Server {
 		firewall:     d.Firewall,
 		security:     d.Security,
 		pvehosts:     d.PVEHosts,
+		capacity:     d.Capacity,
+		syslog:       d.Syslog,
+		haproxy:      d.HAProxy,
 		pbs:          d.PBS,
 		truenas:      d.TrueNAS,
 		aiverslag:    d.AIVerslag,
@@ -326,10 +390,18 @@ func New(d Deps) *Server {
 		recipes:      recipes.NewService(d.Pool, ev),
 		box:          d.Box,
 		// 10 pogingen direct, daarna één per 6 seconden per IP-adres.
-		loginLimiter:   newIPLimiter(6*time.Second, 10),
-		loginTimeout:   20 * time.Second,
-		sessionTimeout: 10 * time.Second,
-		enrollLimiter:  newIPLimiter(6*time.Second, 20),
+		loginLimiter: newIPLimiter(6*time.Second, 10),
+		// 60 aanvragen direct, daarna twee per seconde per API-token.
+		tokenLimiter:      newIPLimiter(time.Second/2, 60),
+		tokenLimiterHigh:  newIPLimiter(time.Second/10, 300),
+		tokenLimited:      newHourCounter(),
+		tokenUsage:        newTokenUsage(),
+		importLimiter:     newIPLimiter(time.Second, 30),
+		importLimiterHigh: newIPLimiter(time.Second/10, 300),
+		routes:            newRouteStats(),
+		loginTimeout:      20 * time.Second,
+		sessionTimeout:    10 * time.Second,
+		enrollLimiter:     newIPLimiter(6*time.Second, 20),
 		// 5 aanvragen direct, daarna één per 20 seconden per IP-adres.
 		recoveryLimiter: newIPLimiter(20*time.Second, 5),
 		throttle:        events.NewThrottle(ev),
@@ -355,6 +427,14 @@ func New(d Deps) *Server {
 	}
 	s.assistant.Tools = slices.Concat(s.assistantTools(), s.kubeTools(), s.databaseTools(), s.cronTools(), s.healTools())
 	s.lessons = kubelessons.New(s.kube, s.q)
+	// Backlog 19: het dagoverzicht van de meldingen leest Wat moet ik doen.
+	if d.Notify != nil {
+		d.Notify.SetDaily(s.dailyDigest)
+		// Backlog 26: de weekmelding leest het weekrapport.
+		d.Notify.SetWeekly(s.weeklyDigest)
+		// Backlog 50: herinnering als iets rood blijft.
+		d.Notify.SetRemind(s.attentionRemind)
+	}
 	return s
 }
 
@@ -365,10 +445,12 @@ func (s *Server) Handler() http.Handler {
 	}
 	r.Use(middleware.Recoverer)
 	r.Use(requestLogger(s.log))
+	r.Use(s.routes.middleware)
 	r.Use(securityHeaders)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		api.Use(s.clearAttentionOnWrite)
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
 		api.With(s.requireSession).Get("/pve/console/{session}", s.pveConsoleSocket)
 		// Homepage-apps (fase 36), buiten de OpenAPI.
@@ -407,6 +489,12 @@ func (s *Server) Handler() http.Handler {
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/upkeep", s.upkeepOverview)
 		api.With(s.requireSession).Get("/auto-changes", s.autoChanges)
+		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
+		// Backlog 37: dag- of weekoverzicht meteen sturen.
+		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
+		api.With(s.requireSession).Get("/zabbix-problem", s.zabbixProblem)
+		api.With(s.requireSession).Post("/zabbix-problem/escalate", s.zabbixEscalate)
+		api.With(s.requireSession).Get("/game-mode", s.gameModeView)
 		api.With(s.requireSession).Get("/week", s.getWeek)
 		api.With(s.requireSession).Get("/clusters/{clusterId}/mailrelay", s.mailrelayStatus)
 		api.With(s.requireSession).Post("/clusters/{clusterId}/mailrelay/testmail", s.mailrelayTestMail)
@@ -423,6 +511,9 @@ func (s *Server) Handler() http.Handler {
 		// 'pentest' is verplicht (allowUnscoped=false): zo kan geen enkel
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
+		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
+		// met de scope 'metrics' (ook een ongescoped token mag niet).
+		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)
 		api.With(s.requireSession).Get("/upkeep/history", s.upkeepHistory)
 		api.With(s.requireSession).Put("/upkeep/scopes/{scope}", s.upkeepSetPolicy)
 		api.With(s.requireSession).Post("/upkeep/scopes/{scope}/start", s.upkeepStart)

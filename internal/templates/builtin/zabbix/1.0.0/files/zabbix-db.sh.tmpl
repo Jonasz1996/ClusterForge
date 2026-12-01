@@ -6,6 +6,12 @@
 # zodra MariaDB Galera op deze node Synced is. De database komt na de uitrol;
 # tot dan wacht dit script. Alleen de node met het VIP {{ .params.vip }} schrijft, de
 # andere zien het resultaat via Galera. Is het schema er, dan stopt het.
+#
+# Testronde 30/11, punt 4: een fout die vanzelf over kan gaan (de gebruiker
+# bijwerken, de database maken) probeert het script zelf opnieuw, met de
+# melding van MariaDB in de log, in plaats van te stoppen; dat gaf een
+# crashlus. Alleen wat een mens moet nakijken (tabellen zonder gebruikers)
+# stopt met code 2: dan staat de dienst op gefaald, niet in een lus.
 set -u
 
 VIP={{ .params.vip }}
@@ -22,11 +28,13 @@ PSK_IDENTITY='{{ .params.proxy_psk_identity }}'
 PSK={{ sha256 (print .params.db_password "/zabbix-proxy-psk") }}
 
 sql() { mariadb --protocol=socket -N -B -e "$1" 2>/dev/null; }
+# sqlv is sql met de foutmelding van MariaDB in de log.
+sqlv() { mariadb --protocol=socket -N -B -e "$1"; }
 
 has_vip() { ip -o -4 addr show | grep -q " $VIP/"; }
 
 ready() {
-	[ -e /etc/mysql/mariadb.conf.d/99-clusterforge-galera.cnf ] || return 1
+	[ -e "${CF_GALERA_CNF:-/etc/mysql/mariadb.conf.d/99-clusterforge-galera.cnf}" ] || return 1
 	[ "$(sql "SHOW STATUS LIKE 'wsrep_local_state_comment'" | cut -f2)" = Synced ]
 }
 
@@ -46,9 +54,12 @@ done_() {
 
 users() {
 	for h in $HOSTS; do
-		sql "CREATE USER IF NOT EXISTS 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
-			sql "ALTER USER 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
-			sql "GRANT ALL PRIVILEGES ON zabbix.* TO 'zabbix'@'$h'" || return 1
+		sqlv "CREATE USER IF NOT EXISTS 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
+			sqlv "ALTER USER 'zabbix'@'$h' IDENTIFIED BY '$PASSWORD'" &&
+			sqlv "GRANT ALL PRIVILEGES ON zabbix.* TO 'zabbix'@'$h'" || {
+			echo "gebruiker zabbix@$h bijwerken mislukt (zie de melding van MariaDB hierboven)" >&2
+			return 1
+		}
 	done
 }
 
@@ -75,7 +86,7 @@ schema() {
 }
 
 setup() {
-	sql "CREATE DATABASE IF NOT EXISTS zabbix CHARACTER SET utf8mb4 COLLATE utf8mb4_bin" || {
+	sqlv "CREATE DATABASE IF NOT EXISTS zabbix CHARACTER SET utf8mb4 COLLATE utf8mb4_bin" || {
 		echo "database zabbix maken mislukt" >&2
 		return 1
 	}
@@ -87,7 +98,7 @@ setup() {
 	if [ "${n:-0}" != 0 ]; then
 		# Nooit iets wissen: bestaande tabellen zijn misschien echte data.
 		echo "de database zabbix heeft al $n tabellen maar geen gebruikers; ClusterForge laadt geen schema over bestaande tabellen. Kijk de database zelf na (mariadb zabbix)" >&2
-		return 1
+		return 2
 	fi
 	schema || {
 		echo "schema laden mislukt" >&2
@@ -100,23 +111,35 @@ waited=""
 while :; do
 	if ready; then
 		if done_; then
-			if has_vip; then
-				users || exit 1
-			fi
 			echo "database en schema van Zabbix zijn klaar"
 			# Blijven draaien: de dienst staat zo active, en daar wachten
 			# een uitrol en een herstel op. Elke minuut de PSK van de
 			# proxy's bijwerken, ook voor een proxy die je later in Zabbix
-			# toevoegt.
+			# toevoegt. De gebruiker zabbix zet de node met het VIP één
+			# keer goed; mislukt dat, dan de volgende minuut opnieuw.
+			users_ok=""
 			while :; do
 				if has_vip; then
+					if [ -z "$users_ok" ] && users; then
+						users_ok=1
+					fi
 					proxies
+				else
+					users_ok=""
 				fi
 				sleep 60
 			done
 		fi
 		if has_vip; then
-			setup || exit 1
+			setup
+			case $? in
+			0) continue ;;
+			2) exit 2 ;;
+			esac
+			msg="database klaarzetten mislukt; over 30 seconden opnieuw"
+			echo "$msg" >&2
+			waited=$msg
+			sleep 30
 			continue
 		fi
 		msg="wachten tot de node met $VIP het schema laadt"

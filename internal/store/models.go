@@ -422,6 +422,14 @@ type ApiToken struct {
 	LastUsedAt *time.Time
 	LastUsedIp string
 	Scopes     []string
+	Rate       string
+	KnownIps   []string
+}
+
+type ApiTokenUsage struct {
+	TokenID  uuid.UUID
+	Day      pgtype.Date
+	Requests int64
 }
 
 type AssistantConversation struct {
@@ -465,6 +473,31 @@ type AssistantSetting struct {
 	UpdatedBy        *uuid.UUID
 	UpdatedAt        time.Time
 	AutoAnalyze      bool
+}
+
+type AttentionSeen struct {
+	ID         string
+	FirstSeen  time.Time
+	RemindedAt *time.Time
+}
+
+type AttentionSnooze struct {
+	ItemID    string
+	Title     string
+	Count     int32
+	Reason    string
+	Until     time.Time
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
+type AutoBrake struct {
+	Kind       string
+	TargetID   uuid.UUID
+	TargetName string
+	Reason     string
+	JobID      *uuid.UUID
+	StoppedAt  time.Time
 }
 
 type BackupPolicy struct {
@@ -515,6 +548,23 @@ type Blueprint struct {
 	TemplateYaml string
 	CreatedAt    time.Time
 	CreatedBy    *uuid.UUID
+}
+
+type CapacityHistory struct {
+	Kind      string
+	Key       string
+	Day       pgtype.Date
+	Label     string
+	Location  string
+	Href      string
+	UsedBytes int64
+	SizeBytes int64
+}
+
+type CapacitySetting struct {
+	ID        bool
+	FullWeeks int32
+	UpdatedAt time.Time
 }
 
 type Cluster struct {
@@ -963,6 +1013,28 @@ type DiskWatchSetting struct {
 	UpdatedAt    time.Time
 }
 
+type DiskWear struct {
+	NodeID        uuid.UUID
+	DiskKey       string
+	Devpath       string
+	Model         string
+	Serial        string
+	DiskType      string
+	SizeBytes     int64
+	Health        string
+	UsedPct       *int32
+	AlertedPct    int32
+	HealthAlerted bool
+	ReadAt        time.Time
+}
+
+type DiskWearHistory struct {
+	NodeID  uuid.UUID
+	DiskKey string
+	Day     pgtype.Date
+	UsedPct int32
+}
+
 type DocSnapshot struct {
 	ID          int64
 	Scope       string
@@ -1118,6 +1190,32 @@ type Event struct {
 	JobRef      *string
 }
 
+type EventSeal struct {
+	Seq      int64
+	EventID  int64
+	Digest   []byte
+	Hash     []byte
+	SealedAt time.Time
+}
+
+type EventsArchive struct {
+	Month     pgtype.Date
+	FirstID   int64
+	LastID    int64
+	Rows      int32
+	Bytes     int32
+	Sha256    string
+	Data      []byte
+	CreatedAt time.Time
+}
+
+type EventsArchiveSetting struct {
+	ID         int32
+	KeepMonths int32
+	UpdatedAt  time.Time
+	UpdatedBy  *uuid.UUID
+}
+
 type FailoverTest struct {
 	ID                 uuid.UUID
 	ClusterID          uuid.UUID
@@ -1203,6 +1301,20 @@ type FirewallSetting struct {
 	Monitor        bool
 	UpdatedAt      time.Time
 	UpdatedBy      *uuid.UUID
+}
+
+type GameMode struct {
+	ID           uuid.UUID
+	NodeID       uuid.UUID
+	ConnectionID *uuid.UUID
+	PveNode      string
+	Vmids        []int32
+	StartedAt    time.Time
+	StartedBy    *uuid.UUID
+	RemindAt     time.Time
+	RemindedAt   *time.Time
+	EndedAt      *time.Time
+	EndedBy      *uuid.UUID
 }
 
 type GitChange struct {
@@ -1495,6 +1607,13 @@ type LogView struct {
 	UpdatedAt time.Time
 }
 
+type LoginGuard struct {
+	Key          string
+	Fails        []time.Time
+	BlockedUntil time.Time
+	UpdatedAt    time.Time
+}
+
 type Node struct {
 	ID           uuid.UUID
 	ClusterID    *uuid.UUID
@@ -1610,6 +1729,22 @@ type NodeStatus struct {
 	ClockOffsetMs int32
 }
 
+type NotifySetting struct {
+	ID            int32
+	Channels      []byte
+	ChannelsEnc   []byte
+	KeyID         string
+	Rules         []byte
+	Cursor        int64
+	CertsSentOn   pgtype.Date
+	UpdatedAt     time.Time
+	UpdatedBy     *uuid.UUID
+	DownSent      []string
+	DailySentOn   pgtype.Date
+	WeeklySentOn  pgtype.Date
+	ChannelStatus []byte
+}
+
 type ObservedConnection struct {
 	NodeID    uuid.UUID
 	Unit      string
@@ -1646,21 +1781,22 @@ type OidcLoginState struct {
 }
 
 type OidcSetting struct {
-	ID              bool
-	Enabled         bool
-	Issuer          string
-	ClientID        string
-	ClientSecret    []byte
-	ClientSecretKey string
-	RedirectUrl     string
-	ButtonLabel     string
-	AdminGroup      string
-	ViewerGroup     string
-	AutoCreate      bool
-	LinkByUsername  bool
-	TrustMfa        bool
-	UpdatedAt       *time.Time
-	UpdatedBy       *uuid.UUID
+	ID               bool
+	Enabled          bool
+	Issuer           string
+	ClientID         string
+	ClientSecret     []byte
+	ClientSecretKey  string
+	RedirectUrl      string
+	ButtonLabel      string
+	AdminGroup       string
+	ViewerGroup      string
+	AutoCreate       bool
+	LinkByUsername   bool
+	TrustMfa         bool
+	UpdatedAt        *time.Time
+	UpdatedBy        *uuid.UUID
+	LogoutAtProvider bool
 }
 
 type OpnsenseAuto struct {
@@ -1806,6 +1942,8 @@ type ProxmoxResource struct {
 	Template     bool
 	Data         []byte
 	SyncedAt     time.Time
+	StatusSince  time.Time
+	LockSince    *time.Time
 }
 
 type ProxmoxTask struct {
@@ -1881,6 +2019,42 @@ type PublishConnection struct {
 	NodeID      uuid.UUID
 	At          time.Time
 	Connections int32
+}
+
+type PublishCssthema struct {
+	ID          bool
+	Enabled     bool
+	Url         string
+	ApiKey      []byte
+	ApiKeyKey   string
+	Skip        []string
+	UpdatedAt   time.Time
+	ExtraPaths  []string
+	SkipHosts   []int32
+	StartPaths  []byte
+	KeyBroad    bool
+	HostPaths   []byte
+	LastRoundAt *time.Time
+	LastRoundMs int32
+	LastRound   []byte
+}
+
+type PublishCssthemaPage struct {
+	HostID       int32
+	Domain       string
+	NodeID       *uuid.UUID
+	Node         string
+	App          string
+	Version      string
+	Path         string
+	Status       string
+	Detail       string
+	SnapshotID   string
+	Sha256       string
+	CheckedAt    *time.Time
+	SentAt       *time.Time
+	Page         string
+	FailingSince *time.Time
 }
 
 type PublishDisabled struct {
@@ -2187,6 +2361,10 @@ type SecurityImportToken struct {
 	LastUsedAt *time.Time
 	LastUsedIp string
 	Imports    int32
+	ExpiresAt  *time.Time
+	RotatedAt  *time.Time
+	Rate       string
+	KnownIps   []string
 }
 
 type SecurityInventory struct {
@@ -2353,6 +2531,22 @@ type SocSnapshot struct {
 	Level string
 }
 
+type SyslogForward struct {
+	ID           bool
+	Enabled      bool
+	Address      string
+	UseTls       bool
+	CaPem        string
+	Facility     int32
+	Cursor       int64
+	SentTotal    int64
+	LastSentAt   *time.Time
+	LastError    string
+	LastErrorAt  *time.Time
+	UpdatedAt    time.Time
+	FailingSince *time.Time
+}
+
 type TestRun struct {
 	ID           uuid.UUID
 	Kind         string
@@ -2397,6 +2591,21 @@ type UpdatePolicy struct {
 	UpdateWindow  string
 	UpdatedAt     time.Time
 	UpdatedBy     *uuid.UUID
+	Snapshot      bool
+}
+
+type UpdateSnapshot struct {
+	ID           uuid.UUID
+	NodeID       uuid.UUID
+	HostNodeID   uuid.UUID
+	GuestType    string
+	Vmid         int32
+	Name         string
+	JobID        *uuid.UUID
+	TakenAt      time.Time
+	RolledBackAt *time.Time
+	DeletedAt    *time.Time
+	DeletedBy    *uuid.UUID
 }
 
 type UpkeepPolicy struct {
@@ -2445,6 +2654,7 @@ type User struct {
 	MustSetupTotp         bool
 	OidcIssuer            *string
 	OidcSubject           *string
+	KnownIps              []string
 }
 
 type Vip struct {

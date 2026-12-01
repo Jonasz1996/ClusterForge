@@ -492,6 +492,10 @@ func TestSummarize(t *testing.T) {
 	if e.TopTriggers[0].Name != "CPU hoog" || e.TopTriggers[0].Count != 2 || e.TopHosts[1].Node == nil || e.TopHosts[1].Node.NodeID != n {
 		t.Errorf("top: %+v %+v", e.TopTriggers, e.TopHosts)
 	}
+	// Opgelost: de laatst opgeloste eerst, met de duur.
+	if r := e.RecentResolved; len(r) != 2 || r[0].EventID != "2" || r[0].Seconds != 1200 || r[1].Seconds != 600 || r[0].Hosts[0].Name != "web01" {
+		t.Errorf("opgelost: %+v", r)
+	}
 	w := summarize(evs, rc, nil, "7d", now.Add(-7*24*time.Hour), now)
 	if len(w.Buckets) != 8 || w.Buckets[7].Severity[4] != 2 {
 		t.Errorf("per dag: %d %+v", len(w.Buckets), w.Buckets[len(w.Buckets)-1])

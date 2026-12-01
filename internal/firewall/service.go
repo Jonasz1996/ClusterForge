@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jonasz1996/clusterforge/internal/autobrake"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -51,6 +52,9 @@ type Service struct {
 	// controle.
 	CheckDelay time.Duration
 	Now        func() time.Time
+	// Brake stopt automatisch toepassen voor een node na herhaalde
+	// pogingen (testronde 30/11, punt 2); nil laat alles door.
+	Brake *autobrake.Brake
 
 	tick      sync.Mutex
 	lastPrune time.Time
@@ -796,6 +800,12 @@ func (s *Service) Tick(ctx context.Context) error {
 				continue
 			}
 			if s.autoLoop(n.NodeID, now) {
+				continue
+			}
+			if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
+				if err != nil {
+					s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)
+				}
 				continue
 			}
 			if _, err := s.ApplyBecause(ctx, events.System(), n.NodeID, "automatisch toepassen (Firewall → Instellingen): "+diffWhy(n)); err != nil {
