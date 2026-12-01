@@ -573,6 +573,13 @@ func TestDailyTextOldest(t *testing.T) {
 	if strings.Contains(dailyText(Daily{}, "", at).Body, "langst") {
 		t.Fatal("zonder oude regels geen kopje")
 	}
+	// Backlog 111: de kop van de logboekketen.
+	if b := dailyText(Daily{ChainHead: "abc123", ChainSeq: 42}, "", at).Body; !strings.Contains(b, "Logboek: kop van de keten na zegel 42 is abc123.") {
+		t.Fatalf("keten:\n%s", b)
+	}
+	if strings.Contains(dailyText(Daily{}, "", at).Body, "keten") {
+		t.Fatal("zonder zegels geen keten")
+	}
 }
 
 // Backlog 50: de tekst van een herinnering.

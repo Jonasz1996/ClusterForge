@@ -110,6 +110,10 @@ type Daily struct {
 	// Oldest (backlog 49): de regels die het langst onafgebroken openstaan,
 	// al minstens een dag, oudste eerst.
 	Oldest []DailyOld
+	// ChainHead en ChainSeq (backlog 111): de kop van de hashketen, zoals
+	// in de weekmelding; leeg zonder zegels.
+	ChainHead string
+	ChainSeq  int64
 }
 
 // DailyOld is een regel van Wat moet ik doen met sinds wanneer ze er staat.
@@ -1307,6 +1311,9 @@ func dailyText(d Daily, link string, at time.Time) Message {
 		for _, o := range d.Oldest {
 			lines = append(lines, "- "+o.Title+" (sinds "+daysAgo(at.Sub(o.Since))+")")
 		}
+	}
+	if d.ChainHead != "" {
+		lines = append(lines, fmt.Sprintf("Logboek: kop van de keten na zegel %d is %s.", d.ChainSeq, d.ChainHead))
 	}
 	if len(d.Down) == 0 && d.WentDown == 0 && d.FailedJobs == 0 && d.AttentionTotal == 0 {
 		m.Title = "Dagoverzicht ClusterForge: alles in orde"
