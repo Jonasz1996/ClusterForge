@@ -10895,6 +10895,12 @@ export interface components {
         snapshot_failed: number;
         /** @description De mislukte Toepassen */
         lines: components["schemas"]["WeekLine"][];
+        /** @description De clusters met de meeste mislukte Toepassen in de week (backlog 323, top 5) */
+        failed_by_cluster?: {
+          cluster: string;
+          failed: number;
+          total: number;
+        }[];
       };
       /** @description Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309) */
       admins_no_2fa?: string[];

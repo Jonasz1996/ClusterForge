@@ -113,6 +113,9 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		row("toepassen", "mislukt", ro.Failed, "", "")
 		row("toepassen", "snapshots vooraf", ro.Snapshots, "", "")
 		row("toepassen", "snapshots mislukt", ro.SnapshotFailed, "", "")
+		for _, c := range ro.FailedByCluster {
+			row("toepassen", "mislukt op "+c.Cluster, c.Failed, "", fmt.Sprintf("van %d", c.Total))
+		}
 	}
 	for _, l := range r.BreakGlass {
 		at := ""

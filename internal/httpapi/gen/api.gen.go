@@ -17687,6 +17687,13 @@ type WeekReport struct {
 		Clusters int `json:"clusters"`
 		Failed   int `json:"failed"`
 
+		// FailedByCluster De clusters met de meeste mislukte Toepassen in de week (backlog 323, top 5)
+		FailedByCluster *[]struct {
+			Cluster string `json:"cluster"`
+			Failed  int    `json:"failed"`
+			Total   int    `json:"total"`
+		} `json:"failed_by_cluster,omitempty"`
+
 		// Lines De mislukte Toepassen
 		Lines []WeekLine `json:"lines"`
 

@@ -281,7 +281,11 @@ func TestWeekReportRollouts(t *testing.T) {
 	if !w.Problems || !strings.Contains(strings.Join(w.Lines, "\n"), "Toepassen: 2 keer op 1 clusters, 1 gelukt, 1 mislukt; 0 snapshots vooraf, 1 mislukt.") {
 		t.Fatalf("weekmelding: %+v", w)
 	}
-	if csv := string(weekReportCSV(out, time.Local)); !strings.Contains(csv, "toepassen") {
+	// Backlog 323: per cluster de mislukte.
+	if len(ro.FailedByCluster) != 1 || ro.FailedByCluster[0] != (weekRolloutCluster{Cluster: "Media", Failed: 1, Total: 2}) {
+		t.Fatalf("per cluster: %+v", ro.FailedByCluster)
+	}
+	if csv := string(weekReportCSV(out, time.Local)); !strings.Contains(csv, "toepassen") || !strings.Contains(csv, "mislukt op Media") {
 		t.Fatalf("csv: %s", csv)
 	}
 }

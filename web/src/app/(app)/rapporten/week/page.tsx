@@ -135,6 +135,7 @@ type WeekReport = {
     snapshots: number;
     snapshot_failed: number;
     lines: Line[];
+    failed_by_cluster?: { cluster: string; failed: number; total: number }[];
   };
   // Backlog 187: Zabbix-problemen van de week.
   zabbix?: {
@@ -831,6 +832,15 @@ function RolloutsWeekCard({ ro }: { ro: NonNullable<WeekReport["rollouts"]> }) {
           tone={ro.snapshot_failed > 0 ? "amber" : undefined}
         />
       </div>
+      {(ro.failed_by_cluster ?? []).length > 0 && (
+        <p className="mt-3 text-sm">
+          Mislukt per cluster:{" "}
+          {(ro.failed_by_cluster ?? [])
+            .map((c) => `${c.cluster} ${c.failed} van ${c.total}`)
+            .join(", ")}
+          .
+        </p>
+      )}
       <Lines items={ro.lines} />
       <p className="mt-3 text-xs text-slate-500">
         {ro.succeeded} gelukt op {ro.clusters}{" "}

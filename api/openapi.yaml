@@ -12071,6 +12071,16 @@ components:
             snapshots: { type: integer, description: Snapshots die ClusterForge in de week nam (vóór Toepassen of een update) }
             snapshot_failed: { type: integer, description: "Mislukte snapshots vóór Toepassen (cluster.apply_snapshot_failed)" }
             lines: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De mislukte Toepassen, de nieuwste eerst (max. 10) }
+            failed_by_cluster:
+              type: array
+              description: De clusters met de meeste mislukte Toepassen in de week (backlog 323, top 5)
+              items:
+                type: object
+                required: [cluster, failed, total]
+                properties:
+                  cluster: { type: string }
+                  failed: { type: integer }
+                  total: { type: integer }
         admins_no_2fa:
           type: array
           items: { type: string }

@@ -153,7 +153,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 323 | Weekrapport: per cluster de mislukte Toepassen (top 5) | rapport | L | Zien welk cluster steeds misloopt. |
 | 324 | API-gids: metrieken, tabellen en alarmen van ronde 26, en lijst ronde 27 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
@@ -488,3 +487,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 320 | Grafana: mislukte Toepassen per node | #604 |
 | 321 | Docs: status-commando's en health-check na herstart | #605 |
 | 322 | Draaiboek: alarm nieuwe versie start niet gezond | #606 |
+| 323 | Weekrapport: mislukte Toepassen per cluster | #607 |
