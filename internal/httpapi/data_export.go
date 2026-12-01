@@ -177,6 +177,35 @@ var dataSets = []dataSet{
 		},
 	},
 	{
+		// Backlog 258: openstaande updates per node, zoals de pagina Updates
+		// en clusterforge_updates_pending ze tonen. Een node waarvan de agent
+		// nog niets meldde, heeft lege getallen.
+		Name: "updates", Description: "Per node: openstaande pakketupdates, waarvan voor beveiliging, of een herstart nodig is, wanneer apt de lijst laatst ververste en of het een Proxmox-host is.",
+		Columns: []string{"node", "cluster", "environment", "online", "pending", "security", "reboot_required", "apt_updated_at", "facts_at", "proxmox_host"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			out := [][]any{}
+			if s.updates == nil {
+				return out, nil
+			}
+			nodes, err := s.updates.Overview(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, n := range nodes {
+				var pending, security any
+				if n.Upgrades != nil {
+					pending, security = n.Upgrades.Total, n.Upgrades.Security
+				}
+				var apt any
+				if !n.AptUpdatedAt.IsZero() {
+					apt = n.AptUpdatedAt
+				}
+				out = append(out, []any{n.Hostname, n.ClusterName, n.ClusterEnv, n.Online, pending, security, n.RebootRequired, apt, n.FactsAt, n.PVEHost})
+			}
+			return out, nil
+		},
+	},
+	{
 		// Backlog 248: elke agent met zijn versie tegenover wat de server
 		// aanbiedt, zoals Nodes → Agents bijwerken ze toont.
 		Name: "agents", Description: "Elke agent: node, cluster, versie, architectuur, online, laatst gezien en zijn toestand tegenover de agent die de server aanbiedt (current, outdated, failed, manual, newer, unknown).",

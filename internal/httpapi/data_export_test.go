@@ -151,6 +151,26 @@ func TestDataExport(t *testing.T) {
 		!strings.Contains(body, ",10.9.9.9,Media,prod,eth0,51,,,,2") {
 		t.Errorf("vips: %d %s", st, body)
 	}
+	// Backlog 258: updates per node.
+	for _, q := range []string{
+		`INSERT INTO nodes (hostname, cluster_id) VALUES ('db1', $1::uuid)`,
+		`INSERT INTO agents (id, node_id, nkey_public, protocol_version) SELECT gen_random_uuid(), id, 'Udb1', 29 FROM nodes WHERE hostname = 'db1'`,
+		`INSERT INTO node_facts (node_id, hash, facts, collected_at)
+			SELECT id, 'h', '{"upgrades": {"total": 7, "security": 2, "packages": []}, "reboot_required": true}', now() FROM nodes WHERE hostname = 'db1'`,
+	} {
+		args := []any{}
+		if strings.Contains(q, "$1") {
+			args = append(args, cid)
+		}
+		if _, err := e.pool.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/updates?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "node,cluster,environment,online,pending,security,reboot_required,apt_updated_at,facts_at,proxmox_host") ||
+		!strings.Contains(body, "db1,Media,prod,false,7,2,true,") {
+		t.Errorf("updates: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {

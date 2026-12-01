@@ -134,6 +134,10 @@ const dataSetGuide: [string, string][] = [
   ],
   ["vips", "elke VIP met eigenaar nu, sinds wanneer en wissels in 24 uur."],
   [
+    "updates",
+    "openstaande updates per node, waarvan beveiliging, en of een herstart nodig is.",
+  ],
+  [
     "agents",
     "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",
   ],
