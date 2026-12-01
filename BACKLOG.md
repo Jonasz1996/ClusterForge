@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 217 | Prometheus: lezingen van /data per tabel | #489 |
 | 218 | Bundelbericht linkt naar Wat moet ik doen | #490 |
 | 219 | Ruis: luidste titels per soort | #491 |
-| 220 | API-gids ronde 18 (Grafana en lezingen bij Data) | PR_NR |
+| 220 | API-gids ronde 18 (Grafana en lezingen bij Data) | #492 |
