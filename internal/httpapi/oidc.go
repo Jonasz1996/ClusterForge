@@ -434,6 +434,10 @@ func oidcUsername(c oidc.Claims) string {
 func (s *Server) oidcUser(ctx context.Context, o store.OidcSetting, issuer string, c oidc.Claims) (store.User, error) {
 	role, allowed, configured := oidcRole(o, c.Groups)
 	if !allowed {
+		// Backlog 52: wie uit de groepen gehaald is, verliest ook de
+		// sessies die nog openstaan (op een andere pc of in een ander
+		// venster), niet alleen de nieuwe login.
+		s.oidcRevokeRemoved(ctx, issuer, c)
 		return store.User{}, auth.ValidationError{Msg: "je Authentik-account zit niet in de groep " + quoteGroups(o) + "; vraag de beheerder om toegang"}
 	}
 	user, err := s.q.GetUserByOIDC(ctx, store.GetUserByOIDCParams{OidcIssuer: &issuer, OidcSubject: &c.Subject})
@@ -469,6 +473,31 @@ func (s *Server) oidcUser(ctx context.Context, o store.OidcSetting, issuer strin
 		user.Role = role
 	}
 	return user, nil
+}
+
+// oidcRevokeRemoved beëindigt de sessies van het gekoppelde account van
+// een Authentik-gebruiker die niet meer in de groepen zit. Fouten komen in
+// de log; de login wordt hoe dan ook geweigerd.
+func (s *Server) oidcRevokeRemoved(ctx context.Context, issuer string, c oidc.Claims) {
+	user, err := s.q.GetUserByOIDC(ctx, store.GetUserByOIDCParams{OidcIssuer: &issuer, OidcSubject: &c.Subject})
+	if err != nil {
+		if !errors.Is(err, pgx.ErrNoRows) {
+			s.log.WarnContext(ctx, "Authentik: account opzoeken", "err", err)
+		}
+		return
+	}
+	n, err := s.q.DeleteAllUserSessions(ctx, user.ID)
+	if err != nil {
+		s.log.WarnContext(ctx, "Authentik: sessies beëindigen", "user", user.Username, "err", err)
+		return
+	}
+	if n == 0 {
+		return
+	}
+	_ = s.ev.Write(ctx, nil, events.Event{
+		Actor: events.System(), SubjectType: "user", SubjectID: user.ID.String(),
+		Action: "user.sessions_revoked", Payload: map[string]any{"username": user.Username, "count": n, "via": "authentik", "reason": "niet meer in de groepen"},
+	})
 }
 
 func quoteGroups(o store.OidcSetting) string {
