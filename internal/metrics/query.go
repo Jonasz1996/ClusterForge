@@ -332,3 +332,13 @@ func (c *Client) DailyPeak(ctx context.Context, expr, by string, days int, now t
 	}
 	return out, nil
 }
+
+// Ping vraagt VictoriaMetrics iets kleins (backlog 63): nil als het
+// antwoordt.
+func (c *Client) Ping(ctx context.Context) error {
+	if !c.Enabled() {
+		return errors.New("VictoriaMetrics staat niet ingesteld")
+	}
+	_, err := c.queryInstant(ctx, "1", time.Now())
+	return err
+}

@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"net/http"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -60,6 +62,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	m := &promWriter{}
 	m.help("clusterforge_build_info", "gauge", "Versie van de ClusterForge-server.")
 	m.line("clusterforge_build_info", map[string]string{"version": s.version}, 1)
+	s.promSelf(r.Context(), m)
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}
@@ -145,6 +148,49 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(m.b.String()))
+}
+
+// processStart is wanneer deze server startte.
+var processStart = time.Now()
+
+// promSelf schrijft de gezondheid van de server zelf (backlog 63): de
+// database, VictoriaMetrics en het proces. Elke controle heeft een eigen
+// korte tijdslimiet, zodat een trage dienst de rest niet ophoudt.
+func (s *Server) promSelf(ctx context.Context, m *promWriter) {
+	m.help("clusterforge_process_start_time_seconds", "gauge", "Starttijd van deze server (Unix-tijd).")
+	m.line("clusterforge_process_start_time_seconds", nil, float64(processStart.Unix()))
+	m.help("clusterforge_goroutines", "gauge", "Aantal goroutines in de server.")
+	m.line("clusterforge_goroutines", nil, float64(runtime.NumGoroutine()))
+
+	dctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	start := time.Now()
+	err := s.pool.Ping(dctx)
+	took := time.Since(start)
+	cancel()
+	m.help("clusterforge_database_up", "gauge", "1 als PostgreSQL antwoordt.")
+	m.line("clusterforge_database_up", nil, boolGauge(err == nil))
+	m.help("clusterforge_database_ping_seconds", "gauge", "Hoe lang een ping naar PostgreSQL duurde.")
+	m.line("clusterforge_database_ping_seconds", nil, took.Seconds())
+	st := s.pool.Stat()
+	m.help("clusterforge_database_connections", "gauge", "Verbindingen in de pool per toestand.")
+	m.line("clusterforge_database_connections", map[string]string{"state": "acquired"}, float64(st.AcquiredConns()))
+	m.line("clusterforge_database_connections", map[string]string{"state": "idle"}, float64(st.IdleConns()))
+	m.line("clusterforge_database_connections", map[string]string{"state": "max"}, float64(st.MaxConns()))
+
+	if s.metrics != nil && s.metrics.Enabled() {
+		vctx, vcancel := context.WithTimeout(ctx, 3*time.Second)
+		err := s.metrics.Ping(vctx)
+		vcancel()
+		m.help("clusterforge_victoriametrics_up", "gauge", "1 als VictoriaMetrics antwoordt.")
+		m.line("clusterforge_victoriametrics_up", nil, boolGauge(err == nil))
+	}
+}
+
+func boolGauge(ok bool) float64 {
+	if ok {
+		return 1
+	}
+	return 0
 }
 
 type promWriter struct{ b strings.Builder }

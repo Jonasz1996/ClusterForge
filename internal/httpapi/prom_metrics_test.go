@@ -64,6 +64,11 @@ func TestPromMetrics(t *testing.T) {
 		`clusterforge_cluster_down{cluster="web"} 1`,
 		`clusterforge_vip_owned{address="10.0.0.50",cluster="web",owner=""} 0`,
 		"# TYPE clusterforge_certificate_expiry_seconds gauge",
+		// Backlog 63: de server zelf.
+		"\nclusterforge_database_up 1\n",
+		`clusterforge_database_connections{state="max"} `,
+		"\nclusterforge_process_start_time_seconds ",
+		"\nclusterforge_goroutines ",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("mist %q in:\n%s", want, body)
