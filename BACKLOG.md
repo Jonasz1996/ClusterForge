@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 65 | Herinnering en dagoverzicht gaan verloren in de stille uren | bug | H | De herinnering (#278) wordt als verstuurd gemarkeerd ook als de stille uren hem tegenhouden; het dagoverzicht om 8 uur net zo |
 | 66 | OpenAPI-spec downloadbaar (/api/v1/openapi.yaml) en gelinkt in de API-handleiding | docs | M | Wie een client wil maken, heeft nu de repo nodig |
 | 67 | /metrics: duur van API-aanvragen per route | feature | M | Trage pagina's zien voor iemand klaagt |
 | 68 | Test: elke regel van Wat moet ik doen heeft een uitleg | tests | M | Nieuwe regels kwamen er de laatste rondes vaak zonder Uitleg bij |
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 62 | PBS-datastore zonder geslaagde verify in 30 dagen | #291 |
 | 63 | Metrics van de server zelf (database, VictoriaMetrics, proces) | #292 |
 | 64 | Logboek: Authentik-wijzigingen beschreven en filterbaar | #293 |
+| 65 | Dagoverzicht, weekmelding en herinnering wachten tot na de stille uren | #295 |
