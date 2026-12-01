@@ -38,6 +38,16 @@ http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:da
 
 `from` en `to` nemen een RFC 3339-tijd; ClusterForge geeft hoogstens 400 dagen per aanvraag.
 
+## Klaar dashboard importeren
+
+[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met zes panelen: uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten en Vol binnen.
+
+1. **Dashboards → New → Import**, en upload het bestand (of plak de inhoud).
+2. Kies bij **Infinity** de bron van stap 2.
+3. Bovenaan staat de variabele **ClusterForge** met het adres; pas die aan als jouw server elders staat (en zet hetzelfde adres bij **Allowed hosts**).
+
+Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doen en Vol binnen tonen altijd de stand nu.
+
 ## Handige panelen
 
 | Paneel | Tabel en kolommen | Visual |

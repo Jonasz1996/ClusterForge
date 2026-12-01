@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 229 | Grafana: voorbeelddashboard om te importeren (docs/grafana-dashboard.json) | docs | M | In één klik uptime, incidenten en meldingen in Grafana. |
 | 230 | Zabbix-dashboards: de reeks van een paneel als CSV downloaden | zabbix | L | Een grafiek meteen in Excel verder bekijken. |
 | 231 | API-gids: voorbeeldalarmen per groep tonen (meldingen, data, kube, OPNsense) | docs | L | De lijst is lang geworden. |
 | 232 | API-gids: metrieken, tabellen en alarmen van ronde 19 | docs | L | Elke ronde afsluiten in Instellingen → API. |
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 226 | Data: tabel jobs | #498 |
 | 227 | Prometheus: afgekapte /data-antwoorden | #499 |
 | 228 | Wat moet ik doen: rapport leest /data niet meer | #500 |
+| 229 | Grafana: voorbeelddashboard om te importeren | PR_NR |
