@@ -1,0 +1,263 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { toast } from "@/components/Toast";
+import { Card, PageHeader } from "@/components/ui";
+
+// Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
+// gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
+// stond verspreid over Scans en Instellingen. Hier staat alles op één
+// plek, met voorbeelden per taal en het adres van deze ClusterForge.
+
+type Lang = "curl" | "python" | "powershell" | "go";
+const langs: { id: Lang; label: string }[] = [
+  { id: "curl", label: "curl" },
+  { id: "python", label: "Python" },
+  { id: "powershell", label: "PowerShell" },
+  { id: "go", label: "Go" },
+];
+
+type Example = Record<Lang, string>;
+
+function examples(origin: string) {
+  const imp = `${origin}/api/import/v1`;
+  const dash = `${origin}/api/dashboard/v1`;
+  const importNmap: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_IMPORT_KEY" \\
+  -F file=@02_tcp.xml -F file=@03_udp.xml \\
+  "${imp}/nmap?name=pentest-$(date +%F)"`,
+    python: `import os, requests
+
+key = os.environ["CF_IMPORT_KEY"]  # cfi_…
+files = [("file", open(f, "rb")) for f in ["02_tcp.xml", "03_udp.xml"]]
+r = requests.post("${imp}/nmap", params={"name": "pentest"},
+                  headers={"Authorization": f"Bearer {key}"}, files=files, timeout=120)
+r.raise_for_status()
+run = r.json()
+print(run["run_id"], run["findings"], "bevindingen")`,
+    powershell: `$key = $env:CF_IMPORT_KEY  # cfi_…
+$form = @{ file = Get-Item .\\02_tcp.xml }
+$run = Invoke-RestMethod -Method Post -Uri "${imp}/nmap?name=pentest" \`
+  -Headers @{ Authorization = "Bearer $key" } -Form $form
+$run.run_id`,
+    go: `body, _ := os.ReadFile("02_tcp.xml")
+req, _ := http.NewRequest("POST", "${imp}/nmap?file=02_tcp.xml", bytes.NewReader(body))
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_IMPORT_KEY"))
+req.Header.Set("Content-Type", "application/xml")
+res, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer res.Body.Close()
+var run struct {
+	RunID    string \`json:"run_id"\`
+	Findings int    \`json:"findings"\`
+}
+_ = json.NewDecoder(res.Body).Decode(&run)`,
+  };
+  const importRun: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_IMPORT_KEY" "${imp}/runs/$RUN_ID"`,
+    python: `r = requests.get(f"${imp}/runs/{run_id}", headers={"Authorization": f"Bearer {key}"}, timeout=30)
+st = r.json()
+print(st["status"], [f["title"] for f in st["fixed"]])`,
+    powershell: `Invoke-RestMethod -Uri "${imp}/runs/$($run.run_id)" -Headers @{ Authorization = "Bearer $key" }`,
+    go: `req, _ := http.NewRequest("GET", "${imp}/runs/"+runID, nil)
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_IMPORT_KEY"))`,
+  };
+  const dashboard: Example = {
+    curl: `curl -fsS -H "Authorization: Bearer $CF_API_TOKEN" "${dash}/clusters"`,
+    python: `import os, requests
+
+token = os.environ["CF_API_TOKEN"]  # cfa_…
+r = requests.get("${dash}/clusters", headers={"Authorization": f"Bearer {token}"}, timeout=15)
+for c in r.json():
+    print(c["name"], c["status"], c.get("vip_owner"))`,
+    powershell: `$token = $env:CF_API_TOKEN  # cfa_…
+Invoke-RestMethod -Uri "${dash}/clusters" -Headers @{ Authorization = "Bearer $token" } |
+  Format-Table name, status, vip_owner`,
+    go: `req, _ := http.NewRequest("GET", "${dash}/clusters", nil)
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_API_TOKEN"))
+res, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer res.Body.Close()
+var clusters []map[string]any
+_ = json.NewDecoder(res.Body).Decode(&clusters)`,
+  };
+  return { importNmap, importRun, dashboard };
+}
+
+function Code({ ex, lang }: { ex: Example; lang: Lang }) {
+  const text = ex[lang];
+  return (
+    <div className="relative">
+      <pre className="overflow-x-auto rounded bg-slate-900 p-3 font-mono text-xs leading-relaxed text-slate-100">{text}</pre>
+      <button
+        type="button"
+        className="absolute right-2 top-2 rounded bg-slate-700 px-2 py-0.5 text-xs text-slate-100 hover:bg-slate-600 print:hidden"
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => toast("Gekopieerd."));
+        }}
+      >
+        Kopiëren
+      </button>
+    </div>
+  );
+}
+
+function Endpoints({ rows }: { rows: [string, string, string][] }) {
+  return (
+    <table className="w-full text-left text-sm">
+      <thead className="text-xs text-slate-500">
+        <tr>
+          <th className="py-1 pr-3 font-medium">Methode</th>
+          <th className="py-1 pr-3 font-medium">Pad</th>
+          <th className="py-1 font-medium">Wat</th>
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        {rows.map(([m, p, w]) => (
+          <tr key={m + p}>
+            <td className="py-1 pr-3 font-mono text-xs">{m}</td>
+            <td className="py-1 pr-3 font-mono text-xs">{p}</td>
+            <td className="py-1">{w}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default function ApiGuidePage() {
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const [lang, setLang] = useState<Lang>(() => {
+    try {
+      const saved = typeof window === "undefined" ? null : window.localStorage.getItem("cf-api-lang");
+      if (saved && langs.some((l) => l.id === saved)) return saved as Lang;
+    } catch {
+      /* geen opslag: standaard curl */
+    }
+    return "curl";
+  });
+  const pick = (l: Lang) => {
+    setLang(l);
+    try {
+      window.localStorage.setItem("cf-api-lang", l);
+    } catch {
+      /* niet bewaren */
+    }
+  };
+  const ex = examples(origin);
+  const linkClass = "text-brand-600 hover:underline dark:text-sky-300";
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="API-handleiding"
+        description="Twee API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, en de dashboard-API (token cfa_) om de stand alleen te lezen. Elke sleutel doet maar één ding en is apart in te trekken."
+      />
+      <div className="flex flex-wrap items-center gap-2 text-sm print:hidden" role="tablist" aria-label="Taal van de voorbeelden">
+        <span className="text-slate-500">Voorbeelden in</span>
+        {langs.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            role="tab"
+            aria-selected={lang === l.id}
+            onClick={() => pick(l.id)}
+            className={`rounded px-2.5 py-1 ${lang === l.id ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"}`}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+
+      <Card title="Aanmelden">
+        <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
+          <p>
+            Elke aanvraag stuurt de sleutel als <code className="font-mono text-xs">Authorization: Bearer …</code> (of als{" "}
+            <code className="font-mono text-xs">X-API-Key: …</code>). Bewaar de sleutel in een omgevingsvariabele of een geheimenkluis, niet in de code.
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>
+              <strong>Importsleutel (cfi_…)</strong>: maken, vernieuwen en intrekken bij{" "}
+              <Link href="/kwetsbaarheden/scans" className={linkClass}>
+                Kwetsbaarheden → Scans
+              </Link>
+              , onder Automatisch importeren. Met een vervaldatum; 14 dagen vooraf staat ze in Wat moet ik doen.
+            </li>
+            <li>
+              <strong>API-token (cfa_…)</strong>: bij{" "}
+              <Link href="/instellingen#dashboard-api" className={linkClass}>
+                Instellingen → Dashboard-API
+              </Link>
+              . Alleen lezen (GET). Een token met scope <code className="font-mono text-xs">dashboard</code> leest de dashboard-API, een met scope{" "}
+              <code className="font-mono text-xs">pentest</code> de pentest-inventaris.
+            </li>
+          </ul>
+          <p>
+            Antwoorden zijn JSON. Een fout heeft de vorm <code className="font-mono text-xs">{`{"code": "…", "message": "…"}`}</code> met 400 (fout in de
+            aanvraag), 401 (sleutel ontbreekt, onbekend, ingetrokken of verlopen), 403 (scope ontbreekt) of 429 (te veel aanvragen).
+          </p>
+        </div>
+      </Card>
+
+      <Card title="Import-API (cfi_)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Voor het pentestsysteem: nmap-rapporten (-oX) en eigen bevindingen inlezen. ClusterForge legt ze naast wat het weet en maakt er bevindingen
+            van bij de juiste node. Elke import staat in het logboek en onder Scans → Uitvoeringen.
+          </p>
+          <Endpoints
+            rows={[
+              ["POST", "/api/import/v1/nmap", "Eén tot 20 XML-bestanden (multipart, veld file) of ruwe XML in de body; ?name= geeft de uitvoering een naam. Hoogstens 64 MB."],
+              ["POST", "/api/import/v1/findings", "Eigen bevindingen als JSON: {cf_node_id, findings: [{id, host, port, proto, severity, title, cve, status}]}."],
+              ["GET", "/api/import/v1/runs", "De laatste uitvoeringen, als {runs: […]}."],
+              ["GET", "/api/import/v1/runs/{id}", "Eén uitvoering: status, bevindingen en welke ervan intussen opgelost zijn (fixed: host, port, title, cve)."],
+              ["GET", "/api/import/v1/nodes", "De nodes met hun adressen en pentest-instellingen (alleen lezen)."],
+            ]}
+          />
+          <div>
+            <h3 className="mb-1 font-medium">nmap-rapport sturen</h3>
+            <Code ex={ex.importNmap} lang={lang} />
+            <p className="mt-1 text-xs text-slate-500">
+              Antwoord 201: <code className="font-mono">{`{"run_id": "…", "hosts_up": 12, "open_ports": 48, "findings": 3, "url": "/kwetsbaarheden/scans?…"}`}</code>
+            </p>
+          </div>
+          <div>
+            <h3 className="mb-1 font-medium">Uitvoering opvragen</h3>
+            <Code ex={ex.importRun} lang={lang} />
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Dashboard-API (cfa_)">
+        <div className="space-y-4 text-sm">
+          <p className="text-slate-600 dark:text-slate-300">
+            Alleen lezen, voor een eigen dashboard (homepage, Grafana, een script). De velden zijn plat, zodat de customapi-tegel van homepage ze
+            rechtstreeks toont. Antwoorden worden 15 seconden bewaard.
+          </p>
+          <Endpoints
+            rows={[
+              ["GET", "/api/dashboard/v1/", "Overzicht: clusters per status, nodes online, open incidenten, updates en CrowdSec, met de clusters erbij."],
+              ["GET", "/api/dashboard/v1/clusters", "Elk cluster: status, health score, nodes online, VIP-eigenaar, database, incidenten, updates."],
+              ["GET", "/api/dashboard/v1/clusters/{slug}", "Eén cluster."],
+              ["GET", "/api/dashboard/v1/nodes", "Elke node met status en cluster."],
+              ["GET", "/api/dashboard/v1/soc", "CrowdSec en beveiliging in cijfers."],
+              ["GET", "/api/dashboard/v1/zabbix", "Open Zabbix-problemen per ernst."],
+              ["GET", "/api/dashboard/v1/opnsense", "Stand van de OPNsense-firewalls."],
+              ["GET", "/api/dashboard/v1/aiverslag", "Stand van aiverslag."],
+              ["GET", "/api/dashboard/v2/apps", "Versie 2 voor homepage: tegels per app, met /apps/{app} en /homepage/layout (ETag)."],
+              ["GET", "/api/v1/pentest/nodes", "Pentest-inventaris; alleen met een token met scope pentest."],
+            ]}
+          />
+          <div>
+            <h3 className="mb-1 font-medium">Clusters lezen</h3>
+            <Code ex={ex.dashboard} lang={lang} />
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
