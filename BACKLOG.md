@@ -83,6 +83,11 @@ OpenAPI. Deze ronde brengt de overige bewaakte systemen (publicatie,
 CrowdSec, Kubernetes, OPNsense) naar Prometheus, zet Zabbix en
 failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
+Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
+00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
+nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
+hieronder zijn de oude). De volgende vrije migratie is 00217.
+
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |

@@ -2021,6 +2021,42 @@ type PublishConnection struct {
 	Connections int32
 }
 
+type PublishCssthema struct {
+	ID          bool
+	Enabled     bool
+	Url         string
+	ApiKey      []byte
+	ApiKeyKey   string
+	Skip        []string
+	UpdatedAt   time.Time
+	ExtraPaths  []string
+	SkipHosts   []int32
+	StartPaths  []byte
+	KeyBroad    bool
+	HostPaths   []byte
+	LastRoundAt *time.Time
+	LastRoundMs int32
+	LastRound   []byte
+}
+
+type PublishCssthemaPage struct {
+	HostID       int32
+	Domain       string
+	NodeID       *uuid.UUID
+	Node         string
+	App          string
+	Version      string
+	Path         string
+	Status       string
+	Detail       string
+	SnapshotID   string
+	Sha256       string
+	CheckedAt    *time.Time
+	SentAt       *time.Time
+	Page         string
+	FailingSince *time.Time
+}
+
 type PublishDisabled struct {
 	ID         uuid.UUID
 	Kind       string

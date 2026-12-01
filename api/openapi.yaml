@@ -7987,6 +7987,70 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /publish/cssthema:
+    get:
+      operationId: getPublishCssthema
+      summary: Koppeling met cssthema en de stand per proxy host (pagina's van de apps)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: savePublishCssthema
+      summary: Koppeling met cssthema bewaren (admin); lege api_key houdt de oude
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /publish/cssthema/test:
+    post:
+      operationId: testPublishCssthema
+      summary: De koppeling met cssthema proberen zonder iets te veranderen (admin); leeg = de bewaarde
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Uitkomst
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /publish/cssthema/sync:
+    post:
+      operationId: syncPublishCssthema
+      summary: De pagina's nu ophalen en aan cssthema leveren (admin); host_ids leeg = alle
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: De stand daarna
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /publish/test/{what}:
     parameters:
       - { name: what, in: path, required: true, schema: { type: string, enum: [npm, authentik] } }

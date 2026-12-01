@@ -864,7 +864,8 @@ func (s *Service) Notices(ctx context.Context) ([]Notice, error) {
 	if ov.Authentik.Linked && ov.Authentik.Error == "" {
 		out = append(out, akHealthNotices(ov.rawAK, s.Now())...)
 	}
-	return append(out, s.feedNotices(ctx)...), nil
+	out = append(out, s.feedNotices(ctx)...)
+	return append(out, s.cssthemaNotices(ctx)...), nil
 }
 
 // revertFor zoekt voor hosts die een andere dienst tonen de laatste

@@ -12,6 +12,9 @@ import (
 // actionRe vindt een action in een event: Action: "x.y" of e.Action = "x.y".
 var actionRe = regexp.MustCompile(`\bAction(?::\s*|\s*=\s*)"([a-z_]+\.[a-z_.]+)"`)
 
+// eventCallRe vindt een action in een eigen helper: s.event(ctx, actor, …, "x.y", …).
+var eventCallRe = regexp.MustCompile(`\.event\([^"\n]*"([a-z_]+\.[a-z_.]+)"[,)]`)
+
 // TestCatalogCoversSources zoekt in de Go-bronnen van de server naar elke
 // action die als event geschreven wordt, en eist dat de catalogus hem kent.
 func TestCatalogCoversSources(t *testing.T) {
@@ -38,6 +41,9 @@ func TestCatalogCoversSources(t *testing.T) {
 				return err
 			}
 			for _, m := range actionRe.FindAllStringSubmatch(string(b), -1) {
+				found[m[1]] = path
+			}
+			for _, m := range eventCallRe.FindAllStringSubmatch(string(b), -1) {
 				found[m[1]] = path
 			}
 			return nil

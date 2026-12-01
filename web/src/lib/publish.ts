@@ -778,3 +778,112 @@ export function useSetOwner() {
     onSuccess: done,
   });
 }
+
+// Pagina's van de apps naar cssthema (30/11): de agent haalt de pagina van
+// de app op zijn node op, ClusterForge levert hem aan cssthema.
+export type CssthemaSettings = {
+  enabled: boolean;
+  url: string;
+  has_key: boolean;
+  // ct_<prefix> van de bewaarde key, zoals cssthema hem toont.
+  key_hint?: string;
+  // Bij het bewaren bleek de key meer te mogen dan pagina's aanleveren.
+  key_broad?: boolean;
+  // De key gaat over gewoon http naar een adres buiten het LAN.
+  plain_public?: boolean;
+  skip: string[];
+  // Paden naast de startpagina, zoals /login.
+  extra_paths: string[];
+  // Proxy hosts (NPM-id) die uit staan.
+  skip_hosts: number[];
+  // Per domein een ander startpad dan / (Plex op /web).
+  start_paths: Record<string, string>;
+  // Per domein extra pagina's bovenop extra_paths.
+  host_paths: Record<string, string[]>;
+  updated_at?: string;
+};
+
+export type CssthemaPage = {
+  host_id: number;
+  // start, of de naam van een extra pad (login, admin-settings).
+  page: string;
+  // Deze host staat uit (wordt niet meer opgehaald).
+  off?: boolean;
+  domain: string;
+  node: string;
+  app: string;
+  version: string;
+  path: string;
+  status: "verstuurd" | "ongewijzigd" | "overgeslagen" | "fout" | string;
+  detail: string;
+  snapshot_id?: string;
+  checked_at?: string;
+  sent_at?: string;
+  // Sinds wanneer de pagina een fout geeft (na een dag: Aandacht nodig).
+  failing_since?: string;
+};
+
+export type CssthemaView = {
+  settings: CssthemaSettings;
+  pages: CssthemaPage[];
+  waiting: number;
+  // Alleen na "Nu ophalen": het aantal pagina's per stand.
+  round?: Record<string, number>;
+  // De laatste ronde die iets deed (ook de automatische).
+  last_round?: { at: string; ms: number; counts: Record<string, number> };
+  // Wat de volgende automatische ronde doet (alleen als de koppeling aan staat).
+  next?: { due: number; sample: string[]; at?: string };
+  // Hosts die wachten op een nieuwere agent (onder protocol 58).
+  old_agents?: { domain: string; node: string; protocol: number }[];
+};
+
+export type CssthemaInput = {
+  enabled: boolean;
+  url: string;
+  api_key: string;
+  clear_key?: boolean;
+  skip: string[];
+  extra_paths: string[];
+  skip_hosts?: number[];
+  start_paths?: Record<string, string>;
+  host_paths?: Record<string, string[]>;
+};
+
+export function useCssthema() {
+  return useQuery({
+    queryKey: ["publish", "cssthema"],
+    queryFn: async () => unwrap(await api.GET("/publish/cssthema")) as unknown as CssthemaView,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSaveCssthema() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: CssthemaInput) =>
+      unwrap(await api.PUT("/publish/cssthema", { body: body as unknown as Body })) as unknown as CssthemaView,
+    onSuccess: done,
+  });
+}
+
+export function useSyncCssthema() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (only?: { hostIds: number[]; page?: string }) =>
+      unwrap(
+        await api.POST("/publish/cssthema/sync", {
+          body: { host_ids: only?.hostIds ?? [], page: only?.page ?? "" } as unknown as Body,
+        }),
+      ) as unknown as CssthemaView,
+    onSuccess: done,
+  });
+}
+
+export type CssthemaTest = { ok: boolean; version?: string; detail: string; broad?: boolean };
+
+export function useTestCssthema() {
+  return useMutation({
+    mutationFn: async (body: { url: string; api_key: string }) =>
+      unwrap(await api.POST("/publish/cssthema/test", { body: body as unknown as Body })) as unknown as CssthemaTest,
+  });
+}
