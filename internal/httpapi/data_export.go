@@ -65,13 +65,19 @@ var dataSets = []dataSet{
 		rows:    dataUptimeDaily,
 	},
 	{
-		Name: "incidents", Description: "Elk incident dat in de periode begon, met duur en wat geraakt was.", Timed: true,
-		Columns: []string{"number", "title", "severity", "status", "started_at", "resolved_at", "duration_minutes", "clusters", "subjects", "caused_by_test"},
+		Name: "incidents", Description: "Elk incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak (1000 tekens).", Timed: true,
+		// Backlog 235: met de notitie (de oorzaak, zoals iemand ze opschreef)
+		// en wie ze het laatst schreef. Een incident sluit altijd vanzelf,
+		// zodra alles weer werkt; "wie sloot" is dus de notitie.
+		Columns: []string{"number", "title", "severity", "status", "started_at", "resolved_at", "duration_minutes", "clusters", "subjects", "caused_by_test", "note", "note_by"},
 		sql: `SELECT i.number, i.title, i.severity, i.status, i.started_at, i.resolved_at,
 			CASE WHEN i.resolved_at IS NULL THEN NULL ELSE round(extract(epoch FROM i.resolved_at - i.started_at) / 60)::bigint END,
 			coalesce((SELECT string_agg(DISTINCT c.name, ', ') FROM incident_subjects s JOIN clusters c ON c.id = s.cluster_id WHERE s.incident_id = i.id), ''),
 			coalesce((SELECT string_agg(s.name, ', ' ORDER BY s.name) FROM incident_subjects s WHERE s.incident_id = i.id), ''),
-			i.caused_by_test
+			i.caused_by_test, left(i.note, 1000),
+			coalesce((SELECT u.username FROM events e JOIN users u ON u.id::text = e.actor_id
+				WHERE e.subject_type = 'incident' AND e.subject_id = i.id::text AND e.action = 'incident.note_updated'
+				ORDER BY e.ts DESC LIMIT 1), '')
 			FROM incidents i WHERE i.started_at >= $1 AND i.started_at < $2 ORDER BY i.started_at`,
 	},
 	{
