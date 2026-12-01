@@ -99,3 +99,11 @@ LEFT JOIN node_status s ON s.node_id = n.id
 LEFT JOIN proxmox_resources r ON r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid AND r.type IN ('qemu', 'lxc')
 WHERE n.lifecycle <> 'decommissioned'
 ORDER BY n.cluster_id NULLS LAST, lower(n.hostname);
+
+-- name: AddAPITokenIP :one
+-- Backlog 95: zet een nieuw adres bij de gekende (hoogstens 20, de oudste
+-- valt eraf). Geen rij terug = het adres was al bekend.
+UPDATE api_tokens
+SET known_ips = (array_append(known_ips, @ip::text))[greatest(1, cardinality(known_ips) - 18):]
+WHERE id = @id AND NOT (@ip::text = ANY(known_ips))
+RETURNING cardinality(known_ips)::int AS known;

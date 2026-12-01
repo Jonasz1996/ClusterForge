@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 95 | Logboek: API-token gebruikt vanaf een nieuw IP-adres | security | M | Een uitgelekt token valt zo sneller op |
 | 96 | Herinnering: zeg hoe lang de regel al rood is | bug | M | Met herhalen (#320) klopt "na N uur" niet meer |
 | 97 | Rem instelbaar voor importsleutels | feature | L | Zoals bij API-tokens (#324) |
 | 98 | Weekrapport: API-gebruik per token (aanvragen, geremd) | feature | M | Wie de API gebruikt, staat nergens in een overzicht |
@@ -146,4 +145,5 @@ zelf beter zichtbaar.
 | 91 | PATCH /api-tokens/{id} + knop Wijzigen | #329 |
 | 92 | Status per kanaal (migratie 00205) | #334 |
 | 93 | Counter api_token_rate_limited_total | #335 |
-| 94 | Drie badges bovenaan ClusterForge zelf | PR_NR |
+| 94 | Drie badges bovenaan ClusterForge zelf | #336 |
+| 95 | known_ips (migratie 00206) + api_token.new_ip | PR_NR |
