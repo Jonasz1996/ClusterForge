@@ -121,6 +121,16 @@ export function AccountsCard() {
   const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
+  // Backlog 345: met Authentik aan, wie nog te koppelen is (break-glass
+  // blijft altijd lokaal en telt niet).
+  const sso = useQuery({
+    queryKey: ["auth", "oidc"],
+    queryFn: async () => unwrap(await api.GET("/auth/oidc")),
+    staleTime: 60_000,
+  });
+  const teKoppelen = sso.data?.enabled
+    ? rows.filter((a) => !a.disabled && !a.break_glass && !a.authentik_linked).map((a) => a.username)
+    : [];
   const zonder2fa = rows.filter((a) => !a.disabled && !a.totp_enabled).length;
   // Backlog 302: accounts die al 90 dagen (of nooit) aanmeldden.
   const oud = rows.filter(
@@ -136,6 +146,12 @@ export function AccountsCard() {
           {rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
           {oud > 0 && ` ${oud} actief zonder login in 90 dagen: kijk of ze nog nodig zijn.`}
         </p>
+        {teKoppelen.length > 0 && (
+          <Alert kind="info">
+            Overstap naar Authentik: nog te koppelen ({teKoppelen.length}): {teKoppelen.join(", ")}. Elke gebruiker doet dat zelf
+            bij Instellingen → Authentik koppelen, lokaal aangemeld.
+          </Alert>
+        )}
         {q.isError && <Alert>De accounts laden mislukte.</Alert>}
         {rows.length > 0 && (
           <div className="overflow-x-auto">
