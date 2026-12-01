@@ -40,7 +40,7 @@ http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:da
 
 ## Klaar dashboard importeren
 
-[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met zes panelen: uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten en Vol binnen.
+[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen en de luidste meldingen per titel.
 
 1. **Dashboards → New → Import**, en upload het bestand (of plak de inhoud).
 2. Kies bij **Infinity** de bron van stap 2.
@@ -56,6 +56,7 @@ Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doe
 | Incidenten | `incidents`: `number`, `title`, `severity`, `started_at`, `duration_minutes` | Table |
 | Mislukte taken | `jobs_daily`: `day`, `kind`, `status`, `count`, gefilterd op `status = failed` | Bar chart |
 | Meldingsruis | `notify_daily`: `day`, `outcome`, `count` | Stacked bar chart per `outcome` |
+| Luidste meldingen | `notify_titles`: `title`, `event`, `count`, `held`, met **Group by** op `title` (som) | Table, aflopend op de som |
 | Vol binnen | `capacity`: `name`, `location`, `percent`, `days_left`, gesorteerd op `days_left` | Table met kleur op `percent` |
 | Wat moet ik doen | `attention`: `tone`, `title`, `count`, `since` | Table |
 | Verkeer door de firewall | `flows_hourly`: `src_name`, `dst_name`, `count` | Table of een Sankey-plugin |
