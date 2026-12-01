@@ -27213,6 +27213,8 @@ export interface operations {
         /** @description Fase 47: me is wat jij startte, people wat een gebruiker startte (geen automatische taken), all is alles */
         who?: "me" | "people" | "all";
         status?: components["schemas"]["JobStatus"];
+        /** @description Backlog 317: alleen taken van deze soort, bv. cluster.apply (Toepassen) */
+        kind?: string;
         limit?: number;
       };
       header?: never;

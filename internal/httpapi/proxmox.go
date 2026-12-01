@@ -343,6 +343,9 @@ func (s *Server) ListJobs(w http.ResponseWriter, r *http.Request, params gen.Lis
 		st := string(*params.Status)
 		lp.Status = &st
 	}
+	if params.Kind != nil && *params.Kind != "" {
+		lp.Kind = params.Kind
+	}
 	rows, err := s.q.ListJobs(r.Context(), lp)
 	if err != nil {
 		s.internalError(w, r, err)

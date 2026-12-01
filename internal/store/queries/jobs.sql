@@ -65,6 +65,7 @@ WHERE (sqlc.narg(node_id)::uuid IS NULL OR j.node_id = sqlc.narg(node_id))
   AND (sqlc.narg(requested_by)::uuid IS NULL OR j.requested_by = sqlc.narg(requested_by))
   AND (NOT @people_only::boolean OR j.requested_by IS NOT NULL)
   AND (sqlc.narg(status)::text IS NULL OR j.status::text = sqlc.narg(status))
+  AND (sqlc.narg(kind)::text IS NULL OR j.kind = sqlc.narg(kind))
 ORDER BY j.created_at DESC
 LIMIT @max_rows;
 

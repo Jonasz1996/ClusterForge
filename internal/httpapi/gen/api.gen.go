@@ -19112,7 +19112,10 @@ type ListJobsParams struct {
 	// Who Fase 47: me is wat jij startte, people wat een gebruiker startte (geen automatische taken), all is alles
 	Who    *ListJobsParamsWho `form:"who,omitempty" json:"who,omitempty"`
 	Status *JobStatus         `form:"status,omitempty" json:"status,omitempty"`
-	Limit  *int               `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Kind Backlog 317: alleen taken van deze soort, bv. cluster.apply (Toepassen)
+	Kind  *string `form:"kind,omitempty" json:"kind,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListJobsParamsWho defines parameters for ListJobs.
@@ -33696,6 +33699,19 @@ func (siw *ServerInterfaceWrapper) ListJobs(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
 		}
 		return
 	}
