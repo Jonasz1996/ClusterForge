@@ -779,6 +779,21 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_publish_read_ok{"{system}"}
+              </code>
+              : 1 als ClusterForge NPM of Authentik de laatste keer kon lezen;
+              clusterforge_publish_read_timestamp_seconds zegt wanneer.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_publish_hosts{"{state}"}
+              </code>
+              : proxy hosts per toestand (ok, warn, crit);
+              clusterforge_publish_host_problem{"{domain,level}"} is 1 per host
+              met een probleem.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

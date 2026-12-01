@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/auth"
+	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
@@ -157,6 +158,34 @@ func TestPromFailoverTests(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)
 		}
+	}
+	checkPromText(t, out)
+}
+
+// Backlog 189: publicatie in Prometheus.
+func TestPromPublishFrom(t *testing.T) {
+	at := time.Unix(1764547200, 0)
+	ov := &publish.Overview{
+		NPM:       publish.ReadState{Linked: true, ReadAt: &at},
+		Authentik: publish.ReadState{Linked: true, Error: "502"},
+		Hosts: []publish.HostView{
+			{Domains: []string{"a.example.be"}},
+			{Domains: []string{"b.example.be"}, Problems: []publish.Problem{{Level: "warn"}, {Level: "crit"}}},
+			{Domains: []string{"c.example.be"}, Problems: []publish.Problem{{Level: "warn"}}},
+		},
+	}
+	m := &promWriter{}
+	promPublishFrom(m, ov)
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_publish_read_ok{system="npm"} 1`, `clusterforge_publish_read_ok{system="authentik"} 0`,
+		`clusterforge_publish_read_timestamp_seconds{system="npm"} `, `clusterforge_publish_hosts{state="crit"} 1`, `clusterforge_publish_hosts{state="ok"} 1`,
+		`clusterforge_publish_host_problem{domain="b.example.be",level="crit"} 1`, `clusterforge_publish_host_problem{domain="c.example.be",level="warn"} 1`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `read_timestamp_seconds{system="authentik"}`) {
+		t.Errorf("authentik zonder ReadAt:\n%s", out)
 	}
 	checkPromText(t, out)
 }

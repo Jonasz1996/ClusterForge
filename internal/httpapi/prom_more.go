@@ -7,6 +7,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
 	"github.com/Jonasz1996/clusterforge/internal/failover"
+	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 )
@@ -303,5 +304,62 @@ func (s *Server) promFailoverTests(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_failover_test_unrestored", "gauge", "Failovertests die het cluster niet terugzetten zoals het was.")
 	for _, l := range all {
 		m.line("clusterforge_failover_test_unrestored", map[string]string{"cluster": l.cluster}, float64(l.unrestored))
+	}
+}
+
+// promPublish schrijft de stand van de publicatie (backlog 189): of
+// ClusterForge NPM en Authentik kan lezen, en per proxy host met een
+// probleem het ergste niveau, zoals de pagina Publicatie ze toont.
+func (s *Server) promPublish(ctx context.Context, m *promWriter) {
+	if s.publish == nil {
+		return
+	}
+	ov, err := s.publish.Overview(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: publicatie", "err", err)
+		return
+	}
+	promPublishFrom(m, ov)
+}
+
+func promPublishFrom(m *promWriter, ov *publish.Overview) {
+	reads := []struct {
+		system string
+		st     publish.ReadState
+	}{{"npm", ov.NPM}, {"authentik", ov.Authentik}}
+	m.help("clusterforge_publish_read_ok", "gauge", "1 als ClusterForge NPM of Authentik de laatste keer kon lezen (alleen gekoppelde).")
+	for _, r := range reads {
+		if r.st.Linked {
+			m.line("clusterforge_publish_read_ok", map[string]string{"system": r.system}, boolGauge(r.st.Error == ""))
+		}
+	}
+	m.help("clusterforge_publish_read_timestamp_seconds", "gauge", "Wanneer ClusterForge NPM of Authentik laatst las.")
+	for _, r := range reads {
+		if r.st.Linked && r.st.ReadAt != nil {
+			m.line("clusterforge_publish_read_timestamp_seconds", map[string]string{"system": r.system}, float64(r.st.ReadAt.Unix()))
+		}
+	}
+	c := map[string]int{"ok": 0, "warn": 0, "crit": 0}
+	type bad struct{ domain, level string }
+	var bads []bad
+	for _, h := range ov.Hosts {
+		level := "ok"
+		for _, p := range h.Problems {
+			if p.Level == "crit" {
+				level = "crit"
+			} else if level == "ok" {
+				level = "warn"
+			}
+		}
+		c[level]++
+		if level != "ok" && len(h.Domains) > 0 {
+			bads = append(bads, bad{h.Domains[0], level})
+		}
+	}
+	m.help("clusterforge_publish_hosts", "gauge", "Proxy hosts in NPM per toestand: ok, warn (waarschuwing) of crit (probleem).")
+	m.counts("publish_hosts", "state", c)
+	m.help("clusterforge_publish_host_problem", "gauge", "1 per proxy host met een probleem, met het ergste niveau (warn of crit).")
+	for _, b := range bads {
+		m.line("clusterforge_publish_host_problem", map[string]string{"domain": b.domain, "level": b.level}, 1)
 	}
 }
