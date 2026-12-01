@@ -61,6 +61,17 @@ var dataSets = []dataSet{
 			ORDER BY lower(n.hostname)`,
 	},
 	{
+		// Backlog 257: elke VIP met zijn eigenaar nu en hoe vaak hij de
+		// voorbije 24 uur wisselde, zoals clusterforge_vip_owner_changes_24h.
+		Name: "vips", Description: "Elke VIP: adres, cluster, interface, eigenaar nu, sinds wanneer en hoe vaak hij de voorbije 24 uur van eigenaar wisselde.",
+		Columns: []string{"vip_id", "address", "cluster", "environment", "interface", "vrid", "description", "owner", "owner_since", "changes_24h"},
+		sql: `SELECT v.id::text, host(v.address), coalesce(c.name, ''), coalesce(c.environment::text, ''), v.interface, v.vrid, v.description,
+			coalesce(n.hostname, ''), v.owner_since,
+			(SELECT count(*) FROM events e WHERE e.subject_type = 'vip' AND e.subject_id = v.id::text AND e.action = 'vip.owner_changed' AND e.ts >= now() - interval '24 hours')
+			FROM vips v LEFT JOIN clusters c ON c.id = v.cluster_id LEFT JOIN nodes n ON n.id = v.owner_node_id
+			ORDER BY v.address`,
+	},
+	{
 		Name: "uptime_daily", Description: "Per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.", Timed: true,
 		Columns: []string{"day", "cluster_id", "cluster", "environment", "uptime_percent", "down_seconds", "degraded_seconds", "outages"},
 		rows:    dataUptimeDaily,

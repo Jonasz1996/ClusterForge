@@ -132,6 +132,7 @@ const dataSetGuide: [string, string][] = [
     "certificates",
     "elk certificaat met waar het staat, vervaldatum en dagen nog geldig.",
   ],
+  ["vips", "elke VIP met eigenaar nu, sinds wanneer en wissels in 24 uur."],
   [
     "agents",
     "elke agent met versie, laatst gezien en of hij bijgewerkt moet worden.",

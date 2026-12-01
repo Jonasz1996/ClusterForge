@@ -135,6 +135,22 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, "I9,101,2,1500,1") {
 		t.Errorf("backups_daily: %s", body)
 	}
+	// Backlog 257: een VIP met twee wissels in 24 uur en één van gisteren.
+	var vid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO vips (cluster_id, address, interface, vrid) VALUES ($1, '10.9.9.9', 'eth0', 51) RETURNING id::text`, cid).Scan(&vid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, cluster_id, action, payload)
+		VALUES (now() - interval '1 hour', 'system', 'vip', $1, $2, 'vip.owner_changed', '{}'),
+		       (now() - interval '2 hours', 'system', 'vip', $1, $2, 'vip.owner_changed', '{}'),
+		       (now() - interval '30 hours', 'system', 'vip', $1, $2, 'vip.owner_changed', '{}')`, vid, cid); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/vips?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "vip_id,address,cluster,environment,interface,vrid,description,owner,owner_since,changes_24h") ||
+		!strings.Contains(body, ",10.9.9.9,Media,prod,eth0,51,,,,2") {
+		t.Errorf("vips: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {

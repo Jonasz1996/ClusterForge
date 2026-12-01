@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 257 | Data: tabel `vips` (VIP, cluster, eigenaar, wissels in 24 uur) | data | L | Flappende VIP's over weken. |
 | 258 | Data: tabel `updates` (openstaande updates per node, waarvan beveiliging) | data | L | Achterstand in het maandrapport. |
 | 259 | Data: tabel `findings` (open beveiligingsbevindingen met ernst) | data | L | Beveiliging naast beschikbaarheid. |
 | 260 | Grafana-dashboard: paneel Certificaten die verlopen (certificates) | docs | L | Vervaldata zonder de GUI. |
@@ -394,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 254 | Zabbix-dashboards: probleempaneel als CSV | #528 |
 | 255 | Docs: meldingen in één pagina | #529 |
 | 256 | API-gids ronde 21 en ronde 22 | #530 |
+| 257 | Data: tabel `vips` | PR_NR |
