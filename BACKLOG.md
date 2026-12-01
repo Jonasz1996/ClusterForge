@@ -52,7 +52,6 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 113 | Storingstest van drie stappen: venster van 5 s (ook bovenaan de stapel) | test | H | Werd rood onder -race in CI (#203) |
 | 114 | api_token_usage opruimen na 400 dagen | onderhoud | H | De tabel groeit elke dag en wordt nooit kleiner |
 | 115 | Prometheus: status en mislukkingen per meldingskanaal | bewaking | H | Een kanaal dat faalt, zie je nu alleen in ClusterForge zelf |
 | 116 | Prometheus: 5xx per route | bewaking | M | De regel api-route-errors heeft geen tegenhanger voor externe bewaking |
@@ -181,3 +180,4 @@ naar Prometheus en geven importsleutels wat API-tokens al hebben.
 | 110 | Problem.month + tekst in Echtheid | #366 |
 | 111 | Ketenkop in het dagoverzicht | #367 |
 | 112 | Kaart Toezicht op sleutels | #369 |
+| 113 | Storingstest van drie stappen: venster van 5 s | PR_NR |
