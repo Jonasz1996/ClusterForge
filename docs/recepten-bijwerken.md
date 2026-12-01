@@ -18,6 +18,29 @@ ClusterForge werkt dan **één node tegelijk** bij:
 
 Een versie verandert dus nooit meer alleen de regel `VERSION` in het script: de parameter **Versie** bouwt het hele recept per node opnieuw. Alleen het mediaplatform werkt anders, zie de tabel.
 
+## Na de herstart: de controle en de status
+
+Na het bouwen herstart ClusterForge de app op de node en wacht tot ze gezond is én de nieuwe versie draait, voor de volgende node begint. In de stap van de taak staat dan:
+
+| Recept | Gelukt | Mislukt (de uitrol stopt op deze node) |
+| --- | --- | --- |
+| cssthema, VaultX | `cssthema draait commit <commit> en is gezond` (VaultX idem) | `… antwoordt niet gezond … na de herstart (commit …)`, met de laatste logregels van de dienst |
+| Homepage | `draait commit <commit> en is gezond` (de api toont de commit uit `/etc/cf-homepage/versie`) | `de homepage draait niet gezond op commit … na 2 minuten`, met de laatste logregels |
+| Authentik | `Authentik <versie> draait en is gezond` | `Authentik <versie> antwoordt niet gezond op /-/health/ready/ na de herstart`, met de laatste logregels van de server |
+
+Bij een mislukte taak staat bovenaan ook wat je doet: de logregels lezen, het draaiboek **Terugdraaien na een update** volgen, of de vorige versie terugzetten. Toepassen opnieuw openen toont de vorige mislukte Toepassen met de stap en de node.
+
+Het commando **Stand van deze node** (status) toont per node:
+
+| Regel | Betekent | Als er LET OP staat |
+| --- | --- | --- |
+| `versie:` | de versie in het recept en de commit die gebouwd is | |
+| `code:` (cssthema, VaultX) | alleen als de uitgecheckte code een andere commit is dan gebouwd | iemand of iets veranderde de code na de build: **Toepassen** opnieuw bouwt de juiste commit |
+| `versiebestand:` (homepage) | alleen als het versiebestand een andere commit noemt dan gebouwd | idem: **Toepassen** |
+| `draait:` (cssthema, VaultX, homepage) | de dienst draait de gebouwde commit en sinds wanneer | `gebouwd na de laatste start`: de dienst draait nog de vorige build; een herstart (of Toepassen) lost het op |
+| `draait:` (Authentik) | het image dat draait, `(zoals het recept)` | `NIET <image>`: de herstart na Toepassen gebeurde nog niet of mislukte; zie de logregels en Toepassen opnieuw |
+| `LET OP: de database is teruggezet` (Authentik) | na **Back-up van vóór de update terugzetten** | Authentik start pas als **Versie** weer op de teruggezette versie staat (Wijzigen, Toepassen) |
+
 ## Wat elk recept vooraf bewaart
 
 | Recept | Bij een nieuwe versie | Waar | Terugzetten |
