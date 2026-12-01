@@ -231,6 +231,14 @@ export const promAlerts: PromAlert[] = [
       "Een rapport vroeg meer dan 50.000 rijen uit {{ $labels.table }} en kreeg er maar een deel; vraag een kortere periode of minder kolommen.",
   },
   {
+    alert: "ClusterForgeDataTraag",
+    expr: "clusterforge_data_last_read_seconds > 30",
+    for: "0m",
+    severity: "warning",
+    summary:
+      "De tabel {{ $labels.table }} had {{ $value }} s nodig; vraag een kortere periode of minder kolommen voor de vernieuwing van het rapport hapert.",
+  },
+  {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",

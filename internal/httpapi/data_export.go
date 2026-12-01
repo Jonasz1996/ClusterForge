@@ -332,11 +332,13 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	s.metricsRead.note(tokenName(r), time.Now())
 	s.dataReads.note(d.Name, time.Now())
+	start := time.Now()
 	rows, err := s.dataRows(r.Context(), d, from, to, loc)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
+	s.dataReads.took(d.Name, time.Since(start))
 	if len(rows) > dataMaxRows {
 		rows = rows[:dataMaxRows]
 		s.dataReads.truncated(d.Name)

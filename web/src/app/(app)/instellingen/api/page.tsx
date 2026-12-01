@@ -1061,6 +1061,20 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_data_read_seconds_total{"{table}"}
+              </code>
+              : Seconden die het ophalen van een tabel samen duurde; gedeeld
+              door clusterforge_data_reads_total is het gemiddelde.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_data_last_read_seconds{"{table}"}
+              </code>
+              : Hoe lang de laatste lezing van een tabel duurde; alarm
+              ClusterForgeDataTraag boven 30 seconden.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
