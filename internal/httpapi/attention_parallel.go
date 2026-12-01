@@ -46,6 +46,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"vipFlap", s.vipFlapAttention},
 		// Backlog 41: Galera niet Synced, Patroni-replica achter.
 		{"databases", s.databaseAttention},
+		// Backlog 357: MariaDB met een agent te oud voor het zelfherstel.
+		{"dbSelfHealOldAgent", s.dbSelfHealOldAgentAttention},
 		// Backlog 38: sleutels die al 90 dagen niemand gebruikt.
 		{"unusedToken", s.unusedTokenAttention},
 		// Backlog 71: API-tokens die (bijna) verlopen.
