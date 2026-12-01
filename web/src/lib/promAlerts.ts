@@ -199,6 +199,36 @@ export const promAlerts: PromAlert[] = [
     summary: "Een CrowdSec-bouncer houdt geen bans meer tegen.",
   },
   {
+    alert: "ClusterForgeKubeApiWeg",
+    expr: "clusterforge_kube_api_ok == 0",
+    for: "5m",
+    severity: "critical",
+    summary: "De Kubernetes-API van {{ $labels.cluster }} antwoordt niet.",
+  },
+  {
+    alert: "ClusterForgeKubeNietBijgewerkt",
+    expr: "time() - clusterforge_kube_synced_timestamp_seconds > 1800",
+    for: "10m",
+    severity: "warning",
+    summary: "ClusterForge las {{ $labels.cluster }} al een halfuur niet meer.",
+  },
+  {
+    alert: "ClusterForgeKubeWorkloadsNietKlaar",
+    expr: "clusterforge_kube_workloads_not_ready > 0",
+    for: "15m",
+    severity: "warning",
+    summary:
+      "{{ $labels.cluster }} heeft deployments of statefulsets die niet klaar zijn.",
+  },
+  {
+    alert: "ClusterForgeOPNsenseNodeOffline",
+    expr: "clusterforge_opnsense_node_online == 0",
+    for: "5m",
+    severity: "critical",
+    summary:
+      "Firewall {{ $labels.node }} van {{ $labels.firewall }} is niet bereikbaar.",
+  },
+  {
     alert: "ClusterForgeKubeNodeNietKlaar",
     expr: "clusterforge_kube_nodes_not_ready > 0",
     for: "10m",
