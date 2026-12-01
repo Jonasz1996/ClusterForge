@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { TimeChart } from "@/components/charts/TimeChart";
 import { Tile } from "@/components/Tiles";
 import { Card, Input, Select, cx } from "@/components/ui";
+import { usesHostChoice } from "@/components/zabbix/Boards";
 import { AvailDot, ProblemRow, SeverityBadge } from "@/components/zabbix/Zabbix";
 import { ApiError } from "@/lib/api/client";
 import {
@@ -15,6 +16,7 @@ import {
   rangeLabel,
   severityLabel,
   sourceLabel,
+  useZabbixBoards,
   useZabbixHostItems,
   useZabbixItemSeries,
   useZabbixOverview,
@@ -145,6 +147,10 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
   const key = useMemo(() => pickKeyItems(items.data?.items ?? []), [items.data]);
   const links = zabbixLinks(base);
   const open = problems.filter((p) => !p.suppressed);
+  // Backlog 207: eigen dashboards die de gekozen host volgen, meteen met
+  // deze host.
+  const boards = useZabbixBoards();
+  const follow = (boards.data ?? []).filter((b) => usesHostChoice(b.panels));
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -160,11 +166,31 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
           </span>
           {host.maintenance && <span className="text-violet-600 dark:text-violet-300">in onderhoud</span>}
         </div>
-        {links && (
-          <a href={links.host(host.hostid)} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-            Open in Zabbix ↗
-          </a>
-        )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {follow.map((b) => (
+            <Link
+              key={b.id}
+              href={`/zabbix/dashboards?d=${encodeURIComponent(b.id)}&host=${encodeURIComponent(host.hostid)}`}
+              className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300"
+            >
+              Dashboard {b.name}
+            </Link>
+          ))}
+          {boards.isSuccess && follow.length === 0 && (
+            <Link
+              href="/zabbix/dashboards"
+              title="Maak een dashboard met Uit een sjabloon… → Eén host; daarna staat hier een link met deze host"
+              className="text-sm text-slate-500 hover:underline"
+            >
+              Dashboard per host maken
+            </Link>
+          )}
+          {links && (
+            <a href={links.host(host.hostid)} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
+              Open in Zabbix ↗
+            </a>
+          )}
+        </div>
       </div>
       {host.interfaces.some((i) => i.error) && (
         <p className="text-xs break-words text-red-600 dark:text-red-400">{host.interfaces.find((i) => i.error)?.error}</p>

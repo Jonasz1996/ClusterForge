@@ -97,7 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 207 | Zabbix: van een host meteen naar het dashboard "Eén host" | zabbix | L | De hostkeuze staat al in de URL. |
 | 208 | API-gids: metrieken en alarmen van ronde 17 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
@@ -310,3 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 204 | Handleiding Power BI: maandrapport | #478 |
 | 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | #479 |
 | 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |
+| 207 | Zabbix: van een host naar zijn dashboard | #480 |
