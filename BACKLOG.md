@@ -98,6 +98,11 @@ Ronde 19 (1/12 nacht): punten 209 tot 220 zijn klaar (#482 tot #492,
 232 zijn de nieuwe lijst: dempen per titel, meer data voor Power BI en een
 Grafana-dashboard om te importeren.
 
+Ronde 20 (1/12 vroeg): punten 221 tot 232 zijn klaar (#493 tot #505;
+#504 herstelt een testfout van #503). 233 tot 244 zijn de nieuwe lijst:
+de data verder afronden, meldingen per cluster en het dashboard in Grafana
+uitbreiden.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -107,7 +112,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 232 | API-gids: metrieken, tabellen en alarmen van ronde 19 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 233 | Data: tabel `notify_channels` (afleveringen per dag en kanaal, gelukt of mislukt) | data | L | Een kanaal dat stilvalt over weken zien. |
+| 234 | Data: tabel `backups_daily` (back-ups per dag en VM: gelukt, mislukt, grootte) | data | M | Back-uptrend in Power BI. |
+| 235 | Data: `incidents` krijgt de oorzaak en wie hem sloot | data | L | Het maandrapport zegt waarom. |
+| 236 | Meldingen: per cluster dempen (bv. een labcluster een week) | meldingen | M | Onderhoud aan één cluster zonder de rest te dempen. |
+| 237 | Meldingen: in Ruis een knop naar het logboek met die soort gefilterd | meldingen | L | Van de cijfers naar de gebeurtenissen. |
+| 238 | Wat moet ik doen: een gedempte titel die al 30 dagen gedempt is, terug voorstellen | meldingen | L | Vergeten dempingen opruimen. |
+| 239 | Grafana-dashboard: paneel Meldingsruis per titel (notify_titles) | docs | L | Ook in Grafana zien wie lawaai maakt. |
+| 240 | Grafana-dashboard: paneel Logins (logins_daily) | docs | L | Mislukte logins naast de rest. |
+| 241 | Prometheus: hoe lang een /data-aanvraag duurt per tabel | metrics | L | Trage tabellen vinden voor ze Power BI laten haperen. |
+| 242 | Zabbix-dashboards: tabelpaneel als CSV downloaden | zabbix | L | Zoals de grafiek in #502. |
+| 243 | Docs: maandrapport met de nieuwe tabellen (jobs, logins, ruis per titel) | docs | L | Het voorbeeld bijwerken. |
+| 244 | API-gids: metrieken, tabellen en alarmen van ronde 20 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -344,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 229 | Grafana: voorbeelddashboard om te importeren | #501 |
 | 230 | Zabbix-dashboards: grafiek als CSV | #502 |
 | 231 | API-gids: alarmen per groep | #503 |
+| 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | #505 |
