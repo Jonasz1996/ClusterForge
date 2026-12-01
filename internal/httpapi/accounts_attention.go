@@ -163,3 +163,35 @@ func (s *Server) authentikDownAttention(ctx context.Context) []gen.AttentionItem
 			"en kijk naar het Authentik-cluster: draait cf-authentik, antwoordt nginx of NPM ervoor, klopt de issuer bij Instellingen → Inloggen via Authentik (Testen)."),
 	}}
 }
+
+// tempExpiredAttention (backlog 336): een account met een tijdelijk
+// wachtwoord (aanmaken of herstel) dat verliep zonder dat ermee aangemeld
+// werd. Alleen tonen: opnieuw herstellen of uitschakelen is een knop.
+func (s *Server) tempExpiredAttention(ctx context.Context) []gen.AttentionItem {
+	rows, err := s.pool.Query(ctx, `SELECT username FROM users
+		WHERE disabled_at IS NULL AND must_change_password AND temp_password_used_at IS NULL AND temp_password_expires_at < now()
+		ORDER BY lower(username)`)
+	if err != nil {
+		s.log.WarnContext(ctx, "verlopen tijdelijke wachtwoorden lezen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	var list []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil
+		}
+		list = append(list, name)
+	}
+	if rows.Err() != nil || len(list) == 0 {
+		return nil
+	}
+	return []gen.AttentionItem{{
+		Id: "accounts-temp-expired", Tone: gen.AttentionItemToneAmber, Count: len(list), Href: "/instellingen#accounts",
+		Title:  plural(len(list), "account heeft", "accounts hebben") + " een verlopen tijdelijk wachtwoord",
+		Detail: names(list),
+		Help: ptr("Het tijdelijke wachtwoord van aanmaken of herstel is verlopen zonder dat ermee aangemeld werd. " +
+			"Heeft de gebruiker het account nog nodig, kies dan Herstellen… bij Instellingen → Accounts voor een nieuw tijdelijk wachtwoord; anders Uitschakelen…."),
+	}}
+}

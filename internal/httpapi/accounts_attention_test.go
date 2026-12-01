@@ -106,3 +106,19 @@ func TestStaleAccountsAttention(t *testing.T) {
 		t.Fatalf("metriek:\n%s", out)
 	}
 }
+
+// Backlog 336: tijdelijk wachtwoord verlopen zonder login.
+func TestTempExpiredAttention(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO users (username, password_hash, role, must_change_password, temp_password_expires_at, temp_password_used_at) VALUES
+		('verlopen', 'x', 'viewer', true, now() - interval '1 hour', NULL),
+		('geldig', 'x', 'viewer', true, now() + interval '1 hour', NULL),
+		('gebruikt', 'x', 'viewer', true, now() - interval '1 hour', now() - interval '2 hours')`); err != nil {
+		t.Fatal(err)
+	}
+	items := e.api.tempExpiredAttention(ctx)
+	if len(items) != 1 || items[0].Id != "accounts-temp-expired" || items[0].Detail != "verlopen" {
+		t.Fatalf("%+v", items)
+	}
+}
