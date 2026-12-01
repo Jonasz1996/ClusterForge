@@ -112,6 +112,31 @@ port_foreign() {
 fingerprint() {
   { settings; cat "$STATE/gebouwd" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
+# draait_versie: na een herstart op een nieuwe versie moet VaultX weer
+# gezond antwoorden en de gebouwde commit uitgecheckt zijn (zoals bij de
+# homepage, backlog 289). Faalt het, dan stopt de rollende uitrol op deze
+# node met de laatste logregels erbij; de andere nodes blijven op de oude
+# versie draaien.
+draait_versie() {
+  want=$(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null)
+  head=$(git -C "$CODE" rev-parse -q HEAD 2>/dev/null)
+  if [ -n "$want" ] && [ -n "$head" ] && [ "$head" != "$want" ]; then
+    echo "VaultX staat op commit $head, gebouwd is $want" >&2
+    return 1
+  fi
+  i=0
+  while [ $i -lt "${CF_VX_WAIT:-60}" ]; do
+    if sysctl_ is-active --quiet cf-vaultx && healthy; then
+      echo "VaultX draait${want:+ commit $want} en is gezond"
+      return 0
+    fi
+    i=$((i + 1))
+    sleep "${CF_VX_SLEEP:-2}"
+  done
+  echo "VaultX antwoordt niet gezond op :8000/health/ready na de herstart${want:+ (commit $want)}; laatste regels van cf-vaultx:" >&2
+  journalctl -u cf-vaultx -n 15 --no-pager -o cat 2>/dev/null >&2
+  return 1
+}
 
 # wacht (ExecCondition, testlijst 2, 2.8): vóór de overname start cf-vaultx
 # niet. Zo draait systemd geen herstartlus (29.000 pogingen op 22/11): de
@@ -771,12 +796,16 @@ case "${1:-}" in
     sysctl_ is-active --quiet cf-vaultx || exit 0
     [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
     ;;
+  draait-versie) draait_versie ;;
   restart-if-changed)
     [ -s "$CF/nginx-realip.conf" ] && install_realip
+    actief=0
+    sysctl_ is-active --quiet cf-vaultx && actief=1
     sysctl_ try-restart cf-vaultx
+    [ $actief = 0 ] || draait_versie
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|status|voorbereiden|voorbereid|bron-koppelen|bron-info|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [naam]|bouwen|gebouwd|nginx|nginx-ok|firewall|firewall-ok|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 voorstart|check|status|voorbereiden|voorbereid|bron-koppelen|bron-info|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [naam]|bouwen|gebouwd|nginx|nginx-ok|firewall|firewall-ok|unchanged|restart-if-changed|draait-versie" >&2
     exit 2
     ;;
 esac
