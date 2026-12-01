@@ -108,6 +108,10 @@ Ronde 21 (1/12 ochtend): punten 233 tot 244 zijn klaar (#506 tot #517).
 maken, meer uit de bestaande data halen en wat Jonas bij de test van deze
 rondes het eerst zal tegenkomen.
 
+Ronde 22 (1/12 ochtend): punten 245 tot 256 zijn klaar (#519 tot #530).
+257 tot 268 zijn de nieuwe lijst: de laatste stukken inventaris als tabel,
+het Grafana-dashboard aanvullen en de meldingen per kanaal beter volgen.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -117,7 +121,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 256 | API-gids: metrieken, tabellen en alarmen van ronde 21 | docs | L | Elke ronde afsluiten in Instellingen → API. |
+| 257 | Data: tabel `vips` (VIP, cluster, eigenaar, wissels in 24 uur) | data | L | Flappende VIP's over weken. |
+| 258 | Data: tabel `updates` (openstaande updates per node, waarvan beveiliging) | data | L | Achterstand in het maandrapport. |
+| 259 | Data: tabel `findings` (open beveiligingsbevindingen met ernst) | data | L | Beveiliging naast beschikbaarheid. |
+| 260 | Grafana-dashboard: paneel Certificaten die verlopen (certificates) | docs | L | Vervaldata zonder de GUI. |
+| 261 | Grafana-dashboard: paneel Agents die bijgewerkt moeten worden (agents) | docs | L | Achterblijvers zien. |
+| 262 | Meldingen: bij een kanaal de laatste 5 afleveringen tonen (uit notify_deliveries) | meldingen | L | Zien wanneer een kanaal begon te falen. |
+| 263 | Prometheus: afleveringen per kanaal in 24 uur, gelukt en mislukt | metrics | L | Een kanaal dat half werkt opmerken. |
+| 264 | Ruis: de tabel als CSV | meldingen | L | De cijfers verder bekijken. |
+| 265 | Data: `zabbix_problems` krijgt de tags | data | L | Problemen per dienst groeperen. |
+| 266 | Docs: docs/README.md met alle pagina's | docs | L | Eén ingang voor de documentatie. |
+| 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
+| 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -378,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 253 | Ruis: laatste tijdstip per titel | #527 |
 | 254 | Zabbix-dashboards: probleempaneel als CSV | #528 |
 | 255 | Docs: meldingen in één pagina | #529 |
+| 256 | API-gids ronde 21 en ronde 22 | PR_NR |
