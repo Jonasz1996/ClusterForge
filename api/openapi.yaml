@@ -523,6 +523,28 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /auth/accounts/{userId}/note:
+    put:
+      operationId: setAccountNote
+      summary: De notitie van een account zetten (admin)
+      description: Backlog 346. Waarvoor het account is en van wie; geen wachtwoorden of geheimen. Hoogstens 500 tekens.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, maxLength: 500 }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /auth/oidc/callback:
     get:
       operationId: oidcCallback
@@ -15134,7 +15156,7 @@ components:
           description: Na een reset via de CLI moet eerst een nieuwe TOTP ingesteld worden
     OidcAccount:
       type: object
-      required: [id, username, role, totp_enabled, authentik_linked, disabled, created_at, break_glass]
+      required: [id, username, role, totp_enabled, authentik_linked, disabled, created_at, break_glass, note]
       properties:
         id: { type: string, format: uuid }
         username: { type: string }
@@ -15142,6 +15164,7 @@ components:
         totp_enabled: { type: boolean }
         authentik_linked: { type: boolean }
         break_glass: { type: boolean, description: "Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld" }
+        note: { type: string, description: "Backlog 346: waarvoor dit account is en van wie (max. 500 tekens)" }
         temp_password_expires_at:
           type: string
           format: date-time

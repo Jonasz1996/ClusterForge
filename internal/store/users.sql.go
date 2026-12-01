@@ -119,7 +119,7 @@ func (q *Queries) CountUsers(ctx context.Context) (int64, error) {
 const createOIDCUser = `-- name: CreateOIDCUser :one
 INSERT INTO users (username, password_hash, role, oidc_issuer, oidc_subject)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass, note
 `
 
 type CreateOIDCUserParams struct {
@@ -159,6 +159,7 @@ func (q *Queries) CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) 
 		&i.OidcSubject,
 		&i.KnownIps,
 		&i.BreakGlass,
+		&i.Note,
 	)
 	return i, err
 }
@@ -188,7 +189,7 @@ func (q *Queries) CreateResetRequest(ctx context.Context, arg CreateResetRequest
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, password_hash, role)
 VALUES ($1, $2, $3)
-RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass
+RETURNING id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass, note
 `
 
 type CreateUserParams struct {
@@ -220,6 +221,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.OidcSubject,
 		&i.KnownIps,
 		&i.BreakGlass,
+		&i.Note,
 	)
 	return i, err
 }
@@ -267,7 +269,7 @@ func (q *Queries) EnableTOTP(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE id = $1
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass, note FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -293,12 +295,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.OidcSubject,
 		&i.KnownIps,
 		&i.BreakGlass,
+		&i.Note,
 	)
 	return i, err
 }
 
 const getUserByOIDC = `-- name: GetUserByOIDC :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass, note FROM users WHERE oidc_issuer = $1 AND oidc_subject = $2
 `
 
 type GetUserByOIDCParams struct {
@@ -329,12 +332,13 @@ func (q *Queries) GetUserByOIDC(ctx context.Context, arg GetUserByOIDCParams) (U
 		&i.OidcSubject,
 		&i.KnownIps,
 		&i.BreakGlass,
+		&i.Note,
 	)
 	return i, err
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass FROM users WHERE lower(username) = lower($1)
+SELECT id, username, password_hash, role, totp_secret, totp_enabled_at, totp_last_step, disabled_at, created_at, updated_at, kube_learning, temp_password_expires_at, temp_password_used_at, must_change_password, must_setup_totp, oidc_issuer, oidc_subject, known_ips, break_glass, note FROM users WHERE lower(username) = lower($1)
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, error) {
@@ -360,6 +364,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, er
 		&i.OidcSubject,
 		&i.KnownIps,
 		&i.BreakGlass,
+		&i.Note,
 	)
 	return i, err
 }
@@ -410,7 +415,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 }
 
 const listUsersOverview = `-- name: ListUsersOverview :many
-SELECT u.username, u.role, (u.totp_enabled_at IS NOT NULL)::boolean AS totp, u.break_glass, (u.disabled_at IS NOT NULL)::boolean AS disabled,
+SELECT u.username, u.role, (u.totp_enabled_at IS NOT NULL)::boolean AS totp, u.break_glass, u.note, (u.disabled_at IS NOT NULL)::boolean AS disabled,
     (u.oidc_subject IS NOT NULL)::boolean AS linked,
     coalesce((SELECT max(e.ts) FROM events e WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text), 'epoch')::timestamptz AS last_login
 FROM users u ORDER BY lower(u.username)
@@ -421,6 +426,7 @@ type ListUsersOverviewRow struct {
 	Role       UserRole
 	Totp       bool
 	BreakGlass bool
+	Note       string
 	Disabled   bool
 	Linked     bool
 	LastLogin  time.Time
@@ -442,6 +448,7 @@ func (q *Queries) ListUsersOverview(ctx context.Context) ([]ListUsersOverviewRow
 			&i.Role,
 			&i.Totp,
 			&i.BreakGlass,
+			&i.Note,
 			&i.Disabled,
 			&i.Linked,
 			&i.LastLogin,

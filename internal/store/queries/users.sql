@@ -112,7 +112,7 @@ RETURNING old.n AS cleared;
 -- name: ListUsersOverview :many
 -- Backlog 338: alle accounts voor `user list`, met de laatste login.
 -- Nooit aangemeld: last_login is 1970-01-01.
-SELECT u.username, u.role, (u.totp_enabled_at IS NOT NULL)::boolean AS totp, u.break_glass, (u.disabled_at IS NOT NULL)::boolean AS disabled,
+SELECT u.username, u.role, (u.totp_enabled_at IS NOT NULL)::boolean AS totp, u.break_glass, u.note, (u.disabled_at IS NOT NULL)::boolean AS disabled,
     (u.oidc_subject IS NOT NULL)::boolean AS linked,
     coalesce((SELECT max(e.ts) FROM events e WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text), 'epoch')::timestamptz AS last_login
 FROM users u ORDER BY lower(u.username);

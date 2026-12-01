@@ -406,6 +406,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Inloggen met wachtwoord voor %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"])) + vanaf(e)
 	case "auth.break_glass_login":
 		return "Aangemeld met het break-glass-account " + str(p, "username") + " vanaf " + str(p, "ip")
+	case "user.note_changed":
+		return "Notitie van " + str(p, "username") + " gewijzigd"
 	case "user.break_glass_changed":
 		if b, _ := p["break_glass"].(bool); b {
 			return str(p, "username") + " is nu het break-glass-account (lokale noodweg)"

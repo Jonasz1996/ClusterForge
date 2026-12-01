@@ -14651,7 +14651,10 @@ type OidcAccount struct {
 
 	// LastLoginMethod password of oidc; leeg zonder login
 	LastLoginMethod *string `json:"last_login_method,omitempty"`
-	Role            Role    `json:"role"`
+
+	// Note Backlog 346: waarvoor dit account is en van wie (max. 500 tekens)
+	Note string `json:"note"`
+	Role Role   `json:"role"`
 
 	// TempPasswordExpiresAt Backlog 335: een tijdelijk wachtwoord (na aanmaken of herstel) dat nog niet gebruikt is, en tot wanneer het werkt; null als er geen openstaat
 	TempPasswordExpiresAt nullable.Nullable[time.Time] `json:"temp_password_expires_at,omitempty"`
@@ -18682,6 +18685,11 @@ type SetAccountDisabledJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// SetAccountNoteJSONBody defines parameters for SetAccountNote.
+type SetAccountNoteJSONBody struct {
+	Note string `json:"note"`
+}
+
 // ResetAccountJSONBody defines parameters for ResetAccount.
 type ResetAccountJSONBody struct {
 	// Password Je eigen wachtwoord (zonder 2FA)
@@ -19819,6 +19827,9 @@ type SetAccountBreakGlassJSONRequestBody SetAccountBreakGlassJSONBody
 // SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
 type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
 
+// SetAccountNoteJSONRequestBody defines body for SetAccountNote for application/json ContentType.
+type SetAccountNoteJSONRequestBody SetAccountNoteJSONBody
+
 // ResetAccountJSONRequestBody defines body for ResetAccount for application/json ContentType.
 type ResetAccountJSONRequestBody ResetAccountJSONBody
 
@@ -20652,6 +20663,9 @@ type ServerInterface interface {
 	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/disabled)
 	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// SetAccountNote De notitie van een account zetten (admin)
+	// (PUT /auth/accounts/{userId}/note)
+	SetAccountNote(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// ResetAccount Een ander account herstellen (admin, bevestigd met je wachtwoord of code)
 	// (POST /auth/accounts/{userId}/reset)
 	ResetAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -22608,6 +22622,12 @@ func (_ Unimplemented) SetAccountBreakGlass(w http.ResponseWriter, r *http.Reque
 // SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 // (PUT /auth/accounts/{userId}/disabled)
 func (_ Unimplemented) SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAccountNote De notitie van een account zetten (admin)
+// (PUT /auth/accounts/{userId}/note)
+func (_ Unimplemented) SetAccountNote(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27157,6 +27177,32 @@ func (siw *ServerInterfaceWrapper) SetAccountDisabled(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAccountDisabled(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAccountNote operation middleware
+func (siw *ServerInterfaceWrapper) SetAccountNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAccountNote(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41805,6 +41851,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/accounts/{userId}/reset", wrapper.ResetAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/accounts/{userId}/note", wrapper.SetAccountNote)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)
