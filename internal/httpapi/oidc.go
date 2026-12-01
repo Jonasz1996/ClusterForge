@@ -190,6 +190,11 @@ func (s *Server) StartOidcLogin(w http.ResponseWriter, r *http.Request, params g
 			oidcFail(w, r, mode, "koppelen kan alleen als je lokaal aangemeld bent (gebruiker, wachtwoord en code)")
 			return
 		}
+		if p.User.BreakGlass {
+			// Backlog 327: de noodweg blijft los van Authentik.
+			oidcFail(w, r, mode, "een break-glass-account wordt nooit aan Authentik gekoppeld")
+			return
+		}
 		if p.User.OidcSubject != nil {
 			oidcFail(w, r, mode, "je account is al aan Authentik gekoppeld")
 			return
@@ -483,7 +488,7 @@ func (s *Server) oidcUser(ctx context.Context, o store.OidcSetting, issuer strin
 	default:
 		return store.User{}, err
 	}
-	if configured && user.Role != role && user.DisabledAt == nil {
+	if configured && user.Role != role && user.DisabledAt == nil && !user.BreakGlass {
 		if user.Role == store.UserRoleAdmin {
 			// Nooit de laatste beheerder wegnemen: dan kan niemand het
 			// nog rechtzetten.
@@ -582,7 +587,7 @@ func (s *Server) oidcLink(w http.ResponseWriter, r *http.Request, ctx context.Co
 	}
 	var userID uuid.UUID
 	err := s.pool.QueryRow(ctx, `SELECT u.id FROM sessions s JOIN users u ON u.id = s.user_id
-		WHERE s.id = $1 AND s.expires_at > now() AND u.disabled_at IS NULL AND u.oidc_subject IS NULL`, st.sessionID).Scan(&userID)
+		WHERE s.id = $1 AND s.expires_at > now() AND u.disabled_at IS NULL AND u.oidc_subject IS NULL AND NOT u.break_glass`, st.sessionID).Scan(&userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		oidcFail(w, r, "link", "je sessie is verlopen of je account is al gekoppeld")
 		return
@@ -805,7 +810,7 @@ func (s *Server) ListOidcAccounts(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := s.pool.Query(r.Context(), `
 SELECT u.id, u.username, u.role::text, u.totp_enabled_at IS NOT NULL, u.oidc_subject IS NOT NULL, u.disabled_at IS NOT NULL, u.created_at,
-	l.ts, coalesce(l.method, '')
+	l.ts, coalesce(l.method, ''), u.break_glass
 FROM users u
 LEFT JOIN LATERAL (SELECT e.ts, e.payload->>'method' AS method FROM events e
 	WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text ORDER BY e.ts DESC LIMIT 1) l ON true
@@ -821,7 +826,7 @@ ORDER BY u.disabled_at IS NOT NULL, lower(u.username)`)
 		var role string
 		var last *time.Time
 		var method string
-		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method); err != nil {
+		if err := rows.Scan(&a.Id, &a.Username, &role, &a.TotpEnabled, &a.AuthentikLinked, &a.Disabled, &a.CreatedAt, &last, &method, &a.BreakGlass); err != nil {
 			s.internalError(w, r, err)
 			return
 		}
@@ -1002,7 +1007,8 @@ func (s *Server) SetAccountRole(w http.ResponseWriter, r *http.Request, userID u
 	}
 	ctx := r.Context()
 	var username, cur string
-	err := s.pool.QueryRow(ctx, `SELECT username, role::text FROM users WHERE id = $1`, userID).Scan(&username, &cur)
+	var breakGlass bool
+	err := s.pool.QueryRow(ctx, `SELECT username, role::text, break_glass FROM users WHERE id = $1`, userID).Scan(&username, &cur, &breakGlass)
 	if errors.Is(err, pgx.ErrNoRows) {
 		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
 		return
@@ -1017,6 +1023,10 @@ func (s *Server) SetAccountRole(w http.ResponseWriter, r *http.Request, userID u
 	}
 	if cur == string(role) {
 		writeError(w, http.StatusConflict, "unchanged", "dit account heeft die rol al")
+		return
+	}
+	if breakGlass {
+		writeError(w, http.StatusConflict, "break_glass", "een break-glass-account is altijd beheerder; zet eerst break-glass uit")
 		return
 	}
 	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_role")) {
@@ -1046,6 +1056,72 @@ func (s *Server) SetAccountRole(w http.ResponseWriter, r *http.Request, userID u
 	if err := s.ev.Write(ctx, s.q.WithTx(tx), events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
 		Action: "user.role_changed", Payload: map[string]any{"username": username, "from": cur, "to": string(role), "via": "gui"},
+	}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// SetAccountBreakGlass (backlog 327): een account als break-glass markeren
+// of dat weer weghalen. Break-glass is altijd beheerder en lokaal: nooit aan
+// Authentik gekoppeld, en de Authentik-groepen veranderen de rol niet.
+func (s *Server) SetAccountBreakGlass(w http.ResponseWriter, r *http.Request, userID uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	var in gen.SetAccountBreakGlassJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	var username, role string
+	var cur, linked bool
+	err := s.pool.QueryRow(ctx, `SELECT username, role::text, break_glass, oidc_subject IS NOT NULL FROM users WHERE id = $1`, userID).
+		Scan(&username, &role, &cur, &linked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "not_found", "account niet gevonden")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	switch {
+	case userID == p.User.ID:
+		writeError(w, http.StatusConflict, "own_account", "maak een apart account voor break-glass; je eigen dagelijkse account hoort het niet te zijn")
+		return
+	case cur == in.BreakGlass:
+		writeError(w, http.StatusConflict, "unchanged", "dit account staat al zo")
+		return
+	case in.BreakGlass && role != "admin":
+		writeError(w, http.StatusConflict, "not_admin", "maak het account eerst beheerder")
+		return
+	case in.BreakGlass && linked:
+		writeError(w, http.StatusConflict, "linked", "ontkoppel het account eerst van Authentik")
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "account_break_glass")) {
+		return
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `UPDATE users SET break_glass = $2, updated_at = now() WHERE id = $1`, userID, in.BreakGlass); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if err := s.ev.Write(ctx, s.q.WithTx(tx), events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
+		Action: "user.break_glass_changed", Payload: map[string]any{"username": username, "break_glass": in.BreakGlass},
 	}); err != nil {
 		s.internalError(w, r, err)
 		return

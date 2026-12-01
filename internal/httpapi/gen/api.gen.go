@@ -14638,10 +14638,13 @@ type NotifySettings struct {
 
 // OidcAccount defines model for OidcAccount.
 type OidcAccount struct {
-	AuthentikLinked bool               `json:"authentik_linked"`
-	CreatedAt       time.Time          `json:"created_at"`
-	Disabled        bool               `json:"disabled"`
-	Id              openapi_types.UUID `json:"id"`
+	AuthentikLinked bool `json:"authentik_linked"`
+
+	// BreakGlass Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld
+	BreakGlass bool               `json:"break_glass"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Disabled   bool               `json:"disabled"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// LastLoginAt De laatste gelukte login; null: nooit aangemeld
 	LastLoginAt nullable.Nullable[time.Time] `json:"last_login_at,omitempty"`
@@ -18638,6 +18641,17 @@ type CreateAccountJSONBodyRole string
 // CreateAccount201JSONResponseBodyRole defines parameters for CreateAccount.
 type CreateAccount201JSONResponseBodyRole string
 
+// SetAccountBreakGlassJSONBody defines parameters for SetAccountBreakGlass.
+type SetAccountBreakGlassJSONBody struct {
+	BreakGlass bool `json:"break_glass"`
+
+	// Password Je eigen wachtwoord (zonder 2FA)
+	Password *string `json:"password,omitempty"`
+
+	// TotpCode Je code (met 2FA)
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // SetAccountDisabledJSONBody defines parameters for SetAccountDisabled.
 type SetAccountDisabledJSONBody struct {
 	Disabled bool `json:"disabled"`
@@ -19767,6 +19781,9 @@ type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
 type CreateAccountJSONRequestBody CreateAccountJSONBody
 
+// SetAccountBreakGlassJSONRequestBody defines body for SetAccountBreakGlass for application/json ContentType.
+type SetAccountBreakGlassJSONRequestBody SetAccountBreakGlassJSONBody
+
 // SetAccountDisabledJSONRequestBody defines body for SetAccountDisabled for application/json ContentType.
 type SetAccountDisabledJSONRequestBody SetAccountDisabledJSONBody
 
@@ -20594,6 +20611,9 @@ type ServerInterface interface {
 	// CreateAccount Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
 	// (POST /auth/accounts)
 	CreateAccount(w http.ResponseWriter, r *http.Request)
+	// SetAccountBreakGlass Een account als break-glass markeren of dat weghalen (admin, bevestigd met je wachtwoord of code)
+	// (PUT /auth/accounts/{userId}/break-glass)
+	SetAccountBreakGlass(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// SetAccountDisabled Een account uitschakelen of weer inschakelen (admin, bevestigd met je wachtwoord of code)
 	// (PUT /auth/accounts/{userId}/disabled)
 	SetAccountDisabled(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -22538,6 +22558,12 @@ func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
 // CreateAccount Een lokale gebruiker aanmaken (admin, bevestigd met je wachtwoord of code)
 // (POST /auth/accounts)
 func (_ Unimplemented) CreateAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAccountBreakGlass Een account als break-glass markeren of dat weghalen (admin, bevestigd met je wachtwoord of code)
+// (PUT /auth/accounts/{userId}/break-glass)
+func (_ Unimplemented) SetAccountBreakGlass(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27035,6 +27061,32 @@ func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAccountBreakGlass operation middleware
+func (siw *ServerInterfaceWrapper) SetAccountBreakGlass(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAccountBreakGlass(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41664,6 +41716,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/auth/accounts/{userId}/role", wrapper.SetAccountRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/accounts/{userId}/break-glass", wrapper.SetAccountBreakGlass)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/callback", wrapper.OidcCallback)

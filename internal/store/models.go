@@ -475,6 +475,14 @@ type AssistantSetting struct {
 	AutoAnalyze      bool
 }
 
+type AttentionDaily struct {
+	Day       pgtype.Date
+	Tone      string
+	MaxCount  int32
+	LastCount int32
+	UpdatedAt time.Time
+}
+
 type AttentionSeen struct {
 	ID         string
 	FirstSeen  time.Time
@@ -589,6 +597,7 @@ type Cluster struct {
 	AppliedRevision  int32
 	RtoTargetMinutes *int32
 	RpoTargetHours   *int32
+	ApplySnapshot    bool
 }
 
 type ClusterComponent struct {
@@ -1729,6 +1738,28 @@ type NodeStatus struct {
 	ClockOffsetMs int32
 }
 
+type NotifyDelivery struct {
+	ID        int64
+	Ts        time.Time
+	ChannelID string
+	Channel   string
+	Kind      string
+	Event     string
+	Ok        bool
+	Test      bool
+}
+
+type NotifyLog struct {
+	ID       int64
+	Ts       time.Time
+	Event    string
+	Level    string
+	Title    string
+	Key      string
+	Outcome  string
+	Channels int32
+}
+
 type NotifySetting struct {
 	ID            int32
 	Channels      []byte
@@ -2655,6 +2686,7 @@ type User struct {
 	OidcIssuer            *string
 	OidcSubject           *string
 	KnownIps              []string
+	BreakGlass            bool
 }
 
 type Vip struct {

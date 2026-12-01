@@ -64,6 +64,22 @@ export function AccountsCard() {
       toast(v.role === "admin" ? "Rol gewijzigd naar beheerder." : "Rol gewijzigd naar kijker (alleen-lezen).");
     },
   });
+  // Backlog 327: break-glass, de lokale noodweg als Authentik plat ligt.
+  const setBreakGlass = useMutation({
+    mutationFn: async (v: { id: string; on: boolean }) =>
+      unwrap(
+        await api.PUT("/auth/accounts/{userId}/break-glass", {
+          params: { path: { userId: v.id } },
+          body: { break_glass: v.on, password: password || undefined, totp_code: code || undefined },
+        }),
+      ),
+    onSuccess: (_d, v) => {
+      setPassword("");
+      setCode("");
+      void qc.invalidateQueries({ queryKey: accountsKey });
+      toast(v.on ? "Dit account is nu het break-glass-account." : "Break-glass weggehaald.");
+    },
+  });
   // Backlog 325: een lokale gebruiker aanmaken met een tijdelijk wachtwoord.
   const [newName, setNewName] = useState("");
   const [newRole, setNewRole] = useState<"admin" | "viewer">("viewer");
@@ -84,7 +100,7 @@ export function AccountsCard() {
     },
   });
   const errOf = (e: unknown) => (e instanceof ApiError ? e.message : null);
-  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error) ?? errOf(setRole.error);
+  const err = errOf(unlink.error) ?? errOf(toggle.error) ?? errOf(create.error) ?? errOf(setRole.error) ?? errOf(setBreakGlass.error);
   const confirmed = !!password || !!code;
   const rows = q.data ?? [];
   const linked = rows.filter((a) => a.authentik_linked).length;
@@ -122,6 +138,11 @@ export function AccountsCard() {
                   <tr key={a.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="py-1.5 pr-3">
                       {a.username}
+                      {a.break_glass && (
+                        <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">
+                          break-glass
+                        </span>
+                      )}
                       {a.disabled && <span className="ml-1 text-xs text-slate-500">(uitgeschakeld)</span>}
                     </td>
                     <td className="py-1.5 pr-3">{a.role === "admin" ? "beheerder" : "kijker"}</td>
@@ -138,7 +159,31 @@ export function AccountsCard() {
                       )}
                     </td>
                     <td className="space-x-2 whitespace-nowrap py-1.5 text-right">
-                      {me && a.id !== me.user.id && !a.disabled && (
+                      {me && a.id !== me.user.id && (a.break_glass || (a.role === "admin" && !a.authentik_linked)) && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={!confirmed || setBreakGlass.isPending}
+                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          onClick={async () => {
+                            const ok = a.break_glass
+                              ? await askConfirm(`${a.username} geen break-glass meer?`, {
+                                  confirmLabel: "Weghalen",
+                                  what: `${a.username} blijft beheerder en kan daarna aan Authentik gekoppeld worden. Logins geven geen kritieke melding meer.`,
+                                  undo: "Opnieuw instellen kan hier.",
+                                })
+                              : await askConfirm(`${a.username} het break-glass-account maken?`, {
+                                  confirmLabel: "Break-glass maken",
+                                  what: `${a.username} blijft altijd beheerder, kan nooit aan Authentik gekoppeld worden, en elke login ermee geeft een kritieke melding. Bewaar wachtwoord en 2FA offline.`,
+                                  undo: "Weghalen kan hier.",
+                                });
+                            if (ok) setBreakGlass.mutate({ id: a.id, on: !a.break_glass });
+                          }}
+                        >
+                          {a.break_glass ? "Geen break-glass…" : "Break-glass…"}
+                        </Button>
+                      )}
+                      {me && a.id !== me.user.id && !a.disabled && !a.break_glass && (
                         <Button
                           type="button"
                           variant="secondary"

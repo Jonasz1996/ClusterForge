@@ -65,6 +65,8 @@ type Spec struct {
 // Known is de catalogus van alle actions die ClusterForge schrijft. Een test
 // zoekt in de broncode naar elke action en faalt als hij hier ontbreekt.
 var Known = map[string]Spec{
+	"auth.break_glass_login":                  {CategorySecurity, "Aangemeld met het break-glass-account"},
+	"user.break_glass_changed":                {CategorySecurity, "Break-glass van een account gewijzigd"},
 	"auth.login":                              {CategorySecurity, "Ingelogd"},
 	"auth.known_ips_cleared":                  {CategorySecurity, "Gekende loginadressen gewist"},
 	"auth.login_new_ip":                       {CategorySecurity, "Ingelogd vanaf een nieuw adres"},

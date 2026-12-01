@@ -441,6 +441,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/auth/accounts/{userId}/break-glass": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Een account als break-glass markeren of dat weghalen (admin, bevestigd met je wachtwoord of code)
+     * @description Backlog 327. Een break-glass-account is de lokale noodweg als Authentik plat ligt: altijd beheerder, nooit aan
+     *     Authentik gekoppeld, de Authentik-groepen veranderen de rol niet, en elke login ermee geeft een kritieke melding.
+     *     Niet je eigen account.
+     */
+    put: operations["setAccountBreakGlass"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/auth/oidc/callback": {
     parameters: {
       query?: never;
@@ -14088,6 +14110,8 @@ export interface components {
       role: components["schemas"]["Role"];
       totp_enabled: boolean;
       authentik_linked: boolean;
+      /** @description Lokale noodweg (backlog 327): altijd beheerder, nooit aan Authentik gekoppeld */
+      break_glass: boolean;
       disabled: boolean;
       /** Format: date-time */
       created_at: string;
@@ -21719,6 +21743,42 @@ export interface operations {
         "application/json": {
           /** @enum {string} */
           role: "admin" | "viewer";
+          /** @description Je eigen wachtwoord (zonder 2FA) */
+          password?: string;
+          /** @description Je code (met 2FA) */
+          totp_code?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Gewijzigd */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+      409: components["responses"]["Error"];
+      429: components["responses"]["Error"];
+    };
+  };
+  setAccountBreakGlass: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        userId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          break_glass: boolean;
           /** @description Je eigen wachtwoord (zonder 2FA) */
           password?: string;
           /** @description Je code (met 2FA) */
