@@ -95,6 +95,7 @@ func (s *Server) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 		// Zonder waarde (oudere webinterface) blijft "dienst plat" aan.
 		ServiceDown: ru.ServiceDown == nil || *ru.ServiceDown,
 		ZabbixFrom:  zabbixFrom(ru.ZabbixFrom),
+		Daily:       ru.Daily != nil && *ru.Daily,
 	}, chans, extra)
 	if err != nil {
 		s.notifyError(w, r, err)
@@ -124,6 +125,7 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 			Certificates: st.Rules.Certificates, QuietFrom: st.Rules.QuietFrom, QuietTo: st.Rules.QuietTo, Link: st.Rules.Link,
 			ServiceDown: &st.Rules.ServiceDown,
 			ZabbixFrom:  &st.Rules.ZabbixFrom,
+			Daily:       &st.Rules.Daily,
 		},
 	}
 	for _, c := range st.Channels {

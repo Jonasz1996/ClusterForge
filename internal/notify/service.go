@@ -53,6 +53,8 @@ type Rules struct {
 	// Certificates: elke ochtend om CertHour de certificaten die binnen
 	// een week verlopen of verlopen zijn.
 	Certificates bool `json:"certificates"`
+	// Daily (backlog 19): elke ochtend om DailyHour een dagoverzicht.
+	Daily bool `json:"daily"`
 	// ServiceDown: een melding (kritiek) als een dienst plat ligt, en
 	// een als hij weer werkt.
 	ServiceDown bool `json:"service_down"`
@@ -76,6 +78,24 @@ var DefaultRules = Rules{Incidents: IncidentsHigh, Resolved: true, Failures: tru
 
 // CertHour is het uur (lokale tijd) van de certificatenmelding.
 const CertHour = 9
+
+// DailyHour is het uur (lokale tijd) van het dagoverzicht.
+const DailyHour = 8
+
+// Daily is de inhoud van het dagoverzicht (backlog 19).
+type Daily struct {
+	// Down is wat nu plat ligt.
+	Down []string
+	// WentDown: hoe vaak een cluster de voorbije 24 uur plat ging.
+	WentDown int
+	// FailedJobs: mislukte taken de voorbije 24 uur.
+	FailedJobs int
+	// Incidents: incidenten die nu open staan.
+	Incidents int
+	// Attention: de eerste regels van Wat moet ik doen, en hoeveel er zijn.
+	Attention      []string
+	AttentionTotal int
+}
 
 // maxPerHour is hoeveel meldingen er hoogstens per uur vertrekken.
 const maxPerHour = 30
@@ -163,6 +183,10 @@ type Service struct {
 	Down func(ctx context.Context) ([]DownAlert, error)
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
+
+	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
+	dailyMu sync.Mutex
+	daily   func(ctx context.Context) (Daily, error)
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -373,6 +397,11 @@ func (s *Service) Tick(ctx context.Context) error {
 	}
 	if m, ok, err := s.certMessage(ctx, st); err != nil {
 		return err
+	} else if ok {
+		msgs = append(msgs, m)
+	}
+	if m, ok, err := s.dailyMessage(ctx, st); err != nil {
+		s.log.Warn("dagoverzicht maken mislukt", "err", err)
 	} else if ok {
 		msgs = append(msgs, m)
 	}
@@ -858,4 +887,88 @@ func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Contex
 		}
 		return out, nil
 	}
+}
+
+// SetDaily zet de bron van het dagoverzicht. Veilig terwijl de lus loopt:
+// de server bestaat pas na de start van de meldingen.
+func (s *Service) SetDaily(f func(ctx context.Context) (Daily, error)) {
+	s.dailyMu.Lock()
+	s.daily = f
+	s.dailyMu.Unlock()
+}
+
+// dailyMessage geeft één keer per dag, vanaf DailyHour, het dagoverzicht.
+func (s *Service) dailyMessage(ctx context.Context, st Settings) (Message, bool, error) {
+	s.dailyMu.Lock()
+	src := s.daily
+	s.dailyMu.Unlock()
+	if !st.Rules.Daily || src == nil || len(st.Channels) == 0 {
+		return Message{}, false, nil
+	}
+	now := s.Now().In(s.Loc)
+	if now.Hour() < DailyHour {
+		return Message{}, false, nil
+	}
+	today := now.Format("2006-01-02")
+	tag, err := s.pool.Exec(ctx, `UPDATE notify_settings SET daily_sent_on = $1::date WHERE id = 1 AND daily_sent_on IS DISTINCT FROM $1::date`, today)
+	if err != nil || tag.RowsAffected() == 0 {
+		return Message{}, false, err
+	}
+	d, err := src(ctx)
+	if err != nil {
+		return Message{}, false, err
+	}
+	return dailyText(d, st.Rules.Link, s.Now()), true, nil
+}
+
+// dailyText zet het dagoverzicht in gewone taal.
+func dailyText(d Daily, link string, at time.Time) Message {
+	m := Message{Title: "Dagoverzicht ClusterForge", Level: "info", Event: "daily", Tags: []string{"sunny"}, At: at}
+	var lines []string
+	if len(d.Down) > 0 {
+		lines = append(lines, fmt.Sprintf("Nu plat (%d): %s", len(d.Down), strings.Join(d.Down, "; ")))
+	} else {
+		lines = append(lines, "Nu ligt niets plat.")
+	}
+	var day []string
+	if d.WentDown > 0 {
+		day = append(day, plural(d.WentDown, "keer een cluster plat", "keer een cluster plat"))
+	}
+	if d.FailedJobs > 0 {
+		day = append(day, plural(d.FailedJobs, "mislukte taak", "mislukte taken"))
+	}
+	if len(day) > 0 {
+		lines = append(lines, "Voorbije 24 uur: "+strings.Join(day, ", ")+".")
+	} else {
+		lines = append(lines, "Voorbije 24 uur: geen uitval en geen mislukte taken.")
+	}
+	if d.Incidents > 0 {
+		lines = append(lines, plural(d.Incidents, "incident staat open.", "incidenten staan open."))
+	}
+	if d.AttentionTotal > 0 {
+		lines = append(lines, fmt.Sprintf("Wat moet ik doen (%d):", d.AttentionTotal))
+		for _, a := range d.Attention {
+			lines = append(lines, "- "+a)
+		}
+		if d.AttentionTotal > len(d.Attention) {
+			lines = append(lines, fmt.Sprintf("… en nog %d", d.AttentionTotal-len(d.Attention)))
+		}
+	} else {
+		lines = append(lines, "Wat moet ik doen: niets.")
+	}
+	if len(d.Down) == 0 && d.WentDown == 0 && d.FailedJobs == 0 && d.AttentionTotal == 0 {
+		m.Title = "Dagoverzicht ClusterForge: alles in orde"
+	}
+	m.Body = strings.Join(lines, "\n")
+	if link != "" {
+		m.Link = link + "/"
+	}
+	return m
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }

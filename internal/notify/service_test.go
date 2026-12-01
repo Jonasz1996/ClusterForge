@@ -359,3 +359,80 @@ func TestChannelMinLevel(t *testing.T) {
 		t.Fatalf("werkt weer: alles %+v, gsm %+v", a, g)
 	}
 }
+
+// TestDailyDigest (backlog 19): één dagoverzicht per dag vanaf 8 uur, alleen
+// als de regel aan staat.
+func TestDailyDigest(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ev := events.NewWriter(store.New(pool), log)
+	box, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hook{}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	s := NewService(pool, ev, log)
+	s.Box, s.Loc, s.HTTP = box, time.UTC, srv.Client()
+	at := time.Date(2026, 12, 1, 7, 30, 0, 0, time.UTC)
+	s.Now = func() time.Time { return at }
+	calls := 0
+	s.SetDaily(func(context.Context) (Daily, error) {
+		calls++
+		return Daily{Down: []string{"Cluster Media ligt plat"}, WentDown: 2, FailedJobs: 1, Incidents: 1,
+			Attention: []string{"a", "b"}, AttentionTotal: 7}, nil
+	})
+	if err := s.start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rules := DefaultRules
+	rules.Link = "https://cf"
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// Uit: niets, ook na 8 uur.
+	at = at.Add(time.Hour)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 || calls != 0 {
+		t.Fatalf("uit: %+v", got)
+	}
+	rules.Daily = true
+	if _, err := s.Update(ctx, events.System(), nil, rules, []ChannelInput{{Kind: "webhook", URL: srv.URL}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	at = time.Date(2026, 12, 2, 7, 59, 0, 0, time.UTC)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("voor 8 uur: %+v", got)
+	}
+	at = at.Add(2 * time.Minute)
+	_ = s.Tick(ctx)
+	got := h.take()
+	if len(got) != 1 || got[0]["title"] != "Dagoverzicht ClusterForge" {
+		t.Fatalf("om 8 uur: %+v", got)
+	}
+	body, _ := got[0]["body"].(string)
+	if body == "" {
+		body, _ = got[0]["message"].(string)
+	}
+	for _, want := range []string{"Nu plat (1): Cluster Media ligt plat", "2 keer een cluster plat, 1 mislukte taak", "1 incident staat open.", "Wat moet ik doen (7):", "- a", "… en nog 5"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("tekst mist %q:\n%s", want, body)
+		}
+	}
+	at = at.Add(3 * time.Hour)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("tweede keer dezelfde dag: %+v", got)
+	}
+	at = at.Add(24 * time.Hour)
+	_ = s.Tick(ctx)
+	if got := h.take(); len(got) != 1 {
+		t.Fatalf("volgende dag: %+v", got)
+	}
+	if m := dailyText(Daily{}, "", at); m.Title != "Dagoverzicht ClusterForge: alles in orde" {
+		t.Fatalf("alles in orde: %+v", m)
+	}
+}
