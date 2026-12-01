@@ -117,16 +117,32 @@ daartussen Jonas' punten 269 tot 274 (recepten bijwerken met back-up). 275
 tot 286 zijn de nieuwe lijst: wat er bij het bijwerken van recepten nog
 openligt, en de nieuwe data zichtbaar maken.
 
+Ronde 24 (1/12 ochtend): punten 275 tot 288 zijn klaar (#551 tot #564), met
+Jonas' SSO-principe als 288. 289 tot 300 zijn de nieuwe lijst: de
+health-check na elke herstart die Jonas vroeg, het SSO-principe afwerken en
+het bijwerken van recepten opvolgen.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
+hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik koppelen in de instellingen, 00221 snapshot vóór Toepassen per cluster, 00220 attention_daily, 00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 286 | API-gids: metrieken, tabellen en alarmen van ronde 23, en lijst ronde 24 | docs | L | Elke ronde afsluiten. |
+| 289 | cssthema en VaultX: na de herstart bij een nieuwe versie wachten tot de node gezond is en de nieuwe commit draait, anders stopt de rollende uitrol op die node (zoals draait_versie bij de homepage) | recept | H | Jonas 1/12: elk app-recept doet bij een versiewijziging ook een health-check. |
+| 290 | Authentik: na een nieuw image wachten tot /-/health/ready/ antwoordt voor de volgende node aan de beurt is | recept | H | De migraties lopen bij de eerste start; de tweede node mag niet te vroeg. |
+| 291 | Venster Toepassen: per recept tonen welke back-up vooraf gemaakt wordt (of dat er geen is) | web | M | Weten wat je kan terugzetten voor je op Toepassen klikt. |
+| 292 | Authentik: commando Back-up van vóór de update terugzetten, als taak over alle nodes (eerst overal stoppen) | recept | M | Nu alleen met de hand (docs/recepten-bijwerken.md). |
+| 293 | Gebruikers (admin): kolom Authentik gekoppeld, en ontkoppelen voor een ander account met bevestiging | auth | M | SSO-principe: koppelingen zichtbaar en terug te draaien. |
+| 294 | Loginpagina: na een geweigerde Authentik-login op een bestaand account een knop Lokaal aanmelden, met daarna de weg naar Authentik koppelen | web | M | De eerste keer na #557 komt Jonas daar meteen terecht. |
+| 295 | Data: tabel `users` (rol, 2FA, Authentik gekoppeld, laatste login, uitgeschakeld), zonder adressen | data | L | Accounts opvolgen in Power BI. |
+| 296 | Prometheus: accounts zonder 2FA en accounts gekoppeld aan Authentik | metrics | L | Een account zonder 2FA valt op. |
+| 297 | Docs: aanmelden (lokaal, Authentik als toevoeging, koppelen, noodweg) | docs | M | Het SSO-principe op één plek. |
+| 298 | Weekrapport: aantal keer Toepassen per cluster en mislukte snapshots vooraf | rapport | L | Hoe vaak er bijgewerkt werd. |
+| 299 | Update-snapshots: in Wat moet ik doen als er snapshots ouder dan 14 dagen staan (geen verwijderen, alleen tonen) | web | L | Oude snapshots houden ruimte vast. |
+| 300 | API-gids: metrieken, tabellen en alarmen van ronde 24, en lijst ronde 25 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -419,3 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 283 | Grafana: VIP-wissels | #561 |
 | 284 | Docs: recepten bijwerken en terugdraaien | #562 |
 | 285 | Data: tabel rollouts | #563 |
+| 286 | API-gids ronde 23 + lijst ronde 24 | #564 |
