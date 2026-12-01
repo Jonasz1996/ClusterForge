@@ -309,4 +309,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 199 | Dempen voor 24 uur of 7 dagen | #474 |
 | 200 | Wat moet ik doen: melding te vaak | #475 |
 | 201 | Stille uren per kanaal | #476 |
-| 202 | Data-export: meldingen per dag | PR_NR |
+| 202 | Data-export: meldingen per dag | #477 |
