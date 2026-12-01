@@ -360,4 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 238 | Wat moet ik doen: al 30 dagen gedempt | #511 |
 | 239 | Grafana-dashboard: luidste meldingen | #512 |
 | 240 | Grafana-dashboard: logins | #513 |
-| 241 | Prometheus: duur van /data per tabel | PR_NR |
+| 241 | Prometheus: duur van /data per tabel | #514 |
