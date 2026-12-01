@@ -404,3 +404,63 @@ func promCrowdSecFrom(m *promWriter, o crowdsec.Overview) {
 		}
 	}
 }
+
+// promKube geeft per Kubernetes-cluster de laatste samenvatting: of de API
+// antwoordt, hoeveel nodes klaar zijn en hoeveel pods aandacht vragen
+// (CrashLoopBackOff, ImagePullBackOff, mislukt). Leest alleen de database.
+func (s *Server) promKube(ctx context.Context, m *promWriter) {
+	rows, err := s.q.ListKubeClusters(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: kubernetes", "err", err)
+		return
+	}
+	promKubeFrom(m, rows)
+}
+
+func promKubeFrom(m *promWriter, rows []store.ListKubeClustersRow) {
+	var synced []store.ListKubeClustersRow
+	for _, k := range rows {
+		if k.Synced {
+			synced = append(synced, k)
+		}
+	}
+	if len(synced) == 0 {
+		return
+	}
+	lbl := func(k store.ListKubeClustersRow) map[string]string {
+		return map[string]string{"cluster": k.Name, "env": string(k.Environment)}
+	}
+	m.help("clusterforge_kube_api_ok", "gauge", "1 als de Kubernetes-API bij de laatste samenvatting antwoordde.")
+	for _, k := range synced {
+		m.line("clusterforge_kube_api_ok", lbl(k), boolGauge(k.ApiOk))
+	}
+	m.help("clusterforge_kube_nodes", "gauge", "Nodes in het Kubernetes-cluster.")
+	for _, k := range synced {
+		m.line("clusterforge_kube_nodes", lbl(k), float64(k.NodesTotal))
+	}
+	m.help("clusterforge_kube_nodes_not_ready", "gauge", "Nodes die niet Ready zijn.")
+	for _, k := range synced {
+		m.line("clusterforge_kube_nodes_not_ready", lbl(k), float64(k.NodesTotal-k.NodesReady))
+	}
+	m.help("clusterforge_kube_pods", "gauge", "Pods per toestand: running, pending en problem (blijft herstarten, image niet te halen of mislukt).")
+	for _, k := range synced {
+		for _, p := range []struct {
+			state string
+			n     int32
+		}{{"running", k.PodsRunning}, {"pending", k.PodsPending}, {"problem", k.PodsProblem}} {
+			l := lbl(k)
+			l["state"] = p.state
+			m.line("clusterforge_kube_pods", l, float64(p.n))
+		}
+	}
+	m.help("clusterforge_kube_workloads_not_ready", "gauge", "Workloads die niet doen wat ze moeten.")
+	for _, k := range synced {
+		m.line("clusterforge_kube_workloads_not_ready", lbl(k), float64(k.WorkloadsTotal-k.WorkloadsReady))
+	}
+	m.help("clusterforge_kube_synced_timestamp_seconds", "gauge", "Wanneer het cluster laatst samengevat werd (Unix-tijd).")
+	for _, k := range synced {
+		if k.SyncedAt != nil {
+			m.line("clusterforge_kube_synced_timestamp_seconds", lbl(k), float64(k.SyncedAt.Unix()))
+		}
+	}
+}

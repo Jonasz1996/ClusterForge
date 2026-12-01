@@ -803,6 +803,37 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_kube_api_ok{(cluster, env)}
+              </code>
+              : 1 als de Kubernetes-API bij de laatste samenvatting antwoordde.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_nodes, clusterforge_kube_nodes_not_ready
+              </code>
+              : nodes in het cluster en hoeveel daarvan niet Ready zijn.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_pods{state}
+              </code>
+              : pods die draaien (running), wachten (pending) of aandacht vragen
+              (problem: blijven herstarten, image niet te halen).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_workloads_not_ready
+              </code>
+              : workloads die niet doen wat ze moeten.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_kube_synced_timestamp_seconds
+              </code>
+              : wanneer het cluster laatst samengevat werd.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

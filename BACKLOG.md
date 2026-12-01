@@ -87,7 +87,6 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 191 | Prometheus: Kubernetes (nodes niet klaar, pods die blijven herstarten) | bewaking | M | De score ziet het, /metrics niet. |
 | 192 | Prometheus: OPNsense (CARP-stand per firewall) | bewaking | M | Een firewall die BACKUP blijft na een wissel, moet opvallen. |
 | 193 | Wat moet ik doen: cluster zonder back-upcontrole in vijf weken | bewaking | M | Eerst nakijken of het beleid dit al meldt. |
 | 194 | Instellingen → API: voorbeeldalarmen als bestand downloaden | UX | L | Kopiëren uit de pagina is foutgevoelig. |
@@ -287,4 +286,5 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 | 187 | Weekrapport Zabbix | #457 |
 | 188 | Weekrapport failovertest per cluster | #458 |
 | 189 | Prometheus publicatie | #459 |
-| 190 | Prometheus CrowdSec | PR_NR |
+| 190 | Prometheus CrowdSec | #460 |
+| 191 | Prometheus Kubernetes | PR_NR |

@@ -217,3 +217,32 @@ func TestPromCrowdSecFrom(t *testing.T) {
 	}
 	checkPromText(t, out)
 }
+
+// Backlog 191: Kubernetes in Prometheus.
+func TestPromKubeFrom(t *testing.T) {
+	m := &promWriter{}
+	promKubeFrom(m, []store.ListKubeClustersRow{{Name: "nooit"}})
+	if m.b.Len() != 0 {
+		t.Fatalf("zonder samenvatting: %s", m.b.String())
+	}
+	at := time.Unix(1700000000, 0)
+	promKubeFrom(m, []store.ListKubeClustersRow{
+		{Name: "k3s", Environment: "production", Synced: true, ApiOk: true, NodesTotal: 3, NodesReady: 2,
+			PodsRunning: 20, PodsPending: 1, PodsProblem: 2, WorkloadsTotal: 10, WorkloadsReady: 9, SyncedAt: &at},
+		{Name: "nooit"},
+	})
+	out := m.b.String()
+	for _, want := range []string{`clusterforge_kube_api_ok{cluster="k3s",env="production"} 1`,
+		`clusterforge_kube_nodes_not_ready{cluster="k3s",env="production"} 1`,
+		`clusterforge_kube_pods{cluster="k3s",env="production",state="problem"} 2`,
+		`clusterforge_kube_workloads_not_ready{cluster="k3s",env="production"} 1`,
+		`clusterforge_kube_synced_timestamp_seconds{cluster="k3s",env="production"} 1.7e+09`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "nooit") {
+		t.Errorf("niet gesynchroniseerd cluster te veel:\n%s", out)
+	}
+	checkPromText(t, out)
+}
