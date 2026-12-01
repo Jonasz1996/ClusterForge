@@ -171,6 +171,17 @@ func TestDataExport(t *testing.T) {
 		!strings.Contains(body, "db1,Media,prod,false,7,2,true,") {
 		t.Errorf("updates: %d %s", st, body)
 	}
+	// Backlog 259: open bevindingen; een opgeloste staat er niet in.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO security_findings (kind, subject, key, severity, title, status, first_seen)
+		VALUES ('port', 'web', 'a', 'hoog', 'Poort 23 open', 'open', now() - interval '3 days'),
+		       ('port', 'web', 'b', 'laag', 'Al dicht', 'opgelost', now())`); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/findings?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "finding_id,kind,subject,node,cluster,environment,severity,title,status,first_seen,last_seen,days_open,accepted_until") ||
+		!strings.Contains(body, ",port,web,,,,hoog,Poort 23 open,open,") || strings.Contains(body, "Al dicht") {
+		t.Errorf("findings: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {

@@ -72,6 +72,18 @@ var dataSets = []dataSet{
 			ORDER BY v.address`,
 	},
 	{
+		// Backlog 259: open en aanvaarde beveiligingsbevindingen, zoals
+		// clusterforge_security_findings_open ze telt; opgeloste niet.
+		Name: "findings", Description: "Elke open of aanvaarde beveiligingsbevinding: soort, onderwerp, node, cluster, ernst, titel, status, eerst en laatst gezien, dagen open en tot wanneer aanvaard.",
+		Columns: []string{"finding_id", "kind", "subject", "node", "cluster", "environment", "severity", "title", "status", "first_seen", "last_seen", "days_open", "accepted_until"},
+		sql: `SELECT f.id::text, f.kind, f.subject, coalesce(n.hostname, ''), coalesce(c.name, ''), coalesce(c.environment::text, ''),
+			f.severity, f.title, f.status, f.first_seen, f.last_seen,
+			floor(extract(epoch FROM now() - f.first_seen) / 86400)::int, f.accepted_until
+			FROM security_findings f LEFT JOIN nodes n ON n.id = f.node_id LEFT JOIN clusters c ON c.id = n.cluster_id
+			WHERE f.status <> 'opgelost'
+			ORDER BY array_position(ARRAY['kritiek','hoog','middel','laag','info'], f.severity), f.first_seen`,
+	},
+	{
 		Name: "uptime_daily", Description: "Per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.", Timed: true,
 		Columns: []string{"day", "cluster_id", "cluster", "environment", "uptime_percent", "down_seconds", "degraded_seconds", "outages"},
 		rows:    dataUptimeDaily,

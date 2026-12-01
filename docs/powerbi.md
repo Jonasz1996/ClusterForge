@@ -16,6 +16,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `nodes` | node, met cluster, adres en agent | nu |
 | `vips` | VIP met cluster, interface, eigenaar nu, `owner_since` en `changes_24h` (wissels van eigenaar in 24 uur) | nu |
 | `updates` | node met openstaande updates (`pending`), waarvan `security`, `reboot_required` en wanneer apt laatst ververste | nu |
+| `findings` | open of aanvaarde beveiligingsbevinding: ernst, titel, node, `days_open`, `accepted_until` (opgeloste niet) | nu |
 | `agents` | agent per node: versie, online, laatst gezien en toestand tegenover de aangeboden agent (`outdated`, `failed` …) | nu |
 | `certificates` | certificaat op een node, in NPM of in Proxmox: waar, uitgever, `not_after`, `days_left` en status | nu |
 | `uptime_daily` | cluster per dag: uptime %, seconden plat en verminderd, aantal keren plat | periode |
