@@ -40,13 +40,13 @@ http://192.168.113.153:8080/api/v1/data/uptime_daily?format=csv&from=${__from:da
 
 ## Klaar dashboard importeren
 
-[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag, de certificaten die het eerst verlopen, de agents met hun versie, Wat moet ik doen per dag en de VIP-wissels van de voorbije 24 uur.
+[`grafana-dashboard.json`](grafana-dashboard.json) is een dashboard met uptime per cluster, Wat moet ik doen, meldingen en taken per uitkomst, incidenten, Vol binnen, de luidste meldingen per titel, de logins per dag, de afleveringen per meldingskanaal, de back-ups per dag, de certificaten die het eerst verlopen, de agents met hun versie, Wat moet ik doen per dag, de VIP-wissels van de voorbije 24 uur, de accounts met 2FA en Authentik, en Toepassen per dag.
 
 1. **Dashboards → New → Import**, en upload het bestand (of plak de inhoud).
 2. Kies bij **Infinity** de bron van stap 2.
 3. Bovenaan staat de variabele **ClusterForge** met het adres; pas die aan als jouw server elders staat (en zet hetzelfde adres bij **Allowed hosts**).
 
-Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doen, Vol binnen, de certificaten, de agents en de VIP-wissels tonen altijd de stand nu.
+Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doen, Vol binnen, de certificaten, de agents, de VIP-wissels en de accounts tonen altijd de stand nu.
 
 ## Handige panelen
 
@@ -64,6 +64,8 @@ Het dashboard volgt de periode rechtsboven (standaard 30 dagen); Wat moet ik doe
 | Wat moet ik doen | `attention`: `tone`, `title`, `count`, `since` | Table |
 | Wat moet ik doen per dag | `attention_daily`: `day`, `tone`, `max_count` met **Grouping to matrix** (`tone` als kolom) | Bar chart, `red` rood en `amber` oranje |
 | VIP-wissels | `vips`: `address`, `cluster`, `owner`, `changes_24h`, aflopend op `changes_24h` | Table, oranje vanaf 1, rood vanaf 3 |
+| Accounts | `users`: `username`, `role`, `totp_enabled`, `authentik_linked`, `last_login_at`, zonder uitgeschakelde | Table, `totp_enabled` nee in rood |
+| Toepassen per dag | `jobs_daily`: `day`, `kind`, `status`, `count`, gefilterd op `kind = cluster.apply`, **Grouping to matrix** (`status` als kolom) | Stacked bar chart, `failed` rood |
 | Verkeer door de firewall | `flows_hourly`: `src_name`, `dst_name`, `count` | Table of een Sankey-plugin |
 
 Welke kolommen een tabel precies heeft, geeft `GET /api/v1/data`.
