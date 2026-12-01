@@ -249,6 +249,7 @@ func (s *Server) promUpdateSnapshots(ctx context.Context, m *promWriter) {
 		}
 	}
 	sort.Strings(keys)
+	s.promApplySnapshotFailed(ctx, m)
 	m.help("clusterforge_update_snapshots_total", "gauge", "Snapshots van vóór een update die nog bestaan, samen.")
 	m.line("clusterforge_update_snapshots_total", nil, float64(len(rows)))
 	m.help("clusterforge_update_snapshots", "gauge", "Snapshots van vóór een update die nog bestaan, per node.")
@@ -258,5 +259,28 @@ func (s *Server) promUpdateSnapshots(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_update_snapshot_oldest_timestamp_seconds", "gauge", "Tijdstip (unix) van de oudste nog bestaande update-snapshot per node.")
 	for _, k := range keys {
 		m.line("clusterforge_update_snapshot_oldest_timestamp_seconds", per[k].l, float64(per[k].oldest))
+	}
+}
+
+// promApplySnapshotFailed: per cluster met de snapshot vóór Toepassen aan
+// (backlog 278), hoe vaak die de voorbije 24 uur mislukte (backlog 281).
+// Toepassen gaat dan door zonder; zo blijft het niet stil.
+func (s *Server) promApplySnapshotFailed(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT c.name, c.environment::text, count(e.id) FROM clusters c
+		LEFT JOIN events e ON e.cluster_id = c.id AND e.action = 'cluster.apply_snapshot_failed' AND e.ts >= now() - interval '24 hours'
+		WHERE c.apply_snapshot GROUP BY c.name, c.environment ORDER BY c.name`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: snapshots vóór Toepassen", "err", err)
+		return
+	}
+	defer rows.Close()
+	m.help("clusterforge_apply_snapshot_failed_24h", "gauge", "Snapshots vóór Toepassen die de voorbije 24 uur mislukten, per cluster (alleen clusters met de snapshot aan).")
+	for rows.Next() {
+		var name, env string
+		var n int64
+		if err := rows.Scan(&name, &env, &n); err != nil {
+			return
+		}
+		m.line("clusterforge_apply_snapshot_failed_24h", map[string]string{"cluster": name, "environment": env}, float64(n))
 	}
 }

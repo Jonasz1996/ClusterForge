@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 )
@@ -48,6 +49,11 @@ func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uui
 		switch {
 		case err != nil:
 			st.Logf("GEEN snapshot van %s: %v. Toepassen gaat door zonder; neem zo nodig zelf een back-up in Proxmox.", n.Hostname, err)
+			// Backlog 281: zichtbaar in /metrics (clusterforge_apply_snapshot_failed_24h).
+			_ = s.ev.Write(ctx, nil, events.Event{
+				Actor: events.System(), SubjectType: "node", SubjectID: n.NodeID.String(), ClusterID: &clusterID,
+				Action: "cluster.apply_snapshot_failed", Payload: map[string]any{"node": n.Hostname, "job_id": j.ID.String(), "error": err.Error()},
+			})
 		case !ok:
 			st.Logf("%s is niet gekoppeld aan een gast in Proxmox; Toepassen gaat door zonder snapshot.", n.Hostname)
 		default:

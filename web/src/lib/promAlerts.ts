@@ -34,6 +34,13 @@ export const promAlerts: PromAlert[] = [
     summary: "Meldingskanaal {{ $labels.channel }} levert niets meer af.",
   },
   {
+    alert: "ClusterForgeSnapshotVoorToepassenMislukt",
+    expr: "clusterforge_apply_snapshot_failed_24h > 0",
+    severity: "warning",
+    summary:
+      "Cluster {{ $labels.cluster }}: {{ $value }} snapshot(s) vóór Toepassen mislukt in 24 uur; Toepassen ging door zonder.",
+  },
+  {
     alert: "ClusterForgeMeldingskanaalHapert",
     expr: 'clusterforge_notify_deliveries_24h{result="failed"} >= 3',
     severity: "warning",
