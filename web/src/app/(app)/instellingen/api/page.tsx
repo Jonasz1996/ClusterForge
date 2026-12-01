@@ -1034,6 +1034,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_data_truncated_total{"{table}"}
+              </code>
+              : Antwoorden van /api/v1/data die op 50.000 rijen afgekapt werden: het rapport mist rijen. Vraag een kortere periode.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

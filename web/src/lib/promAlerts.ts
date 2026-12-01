@@ -223,6 +223,14 @@ export const promAlerts: PromAlert[] = [
       "De tabel {{ $labels.table }} werd al twee dagen niet meer gelezen; ververst Power BI nog?",
   },
   {
+    alert: "ClusterForgeDataAfgekapt",
+    expr: "increase(clusterforge_data_truncated_total[1d]) > 0",
+    for: "0m",
+    severity: "warning",
+    summary:
+      "Een rapport vroeg meer dan 50.000 rijen uit {{ $labels.table }} en kreeg er maar een deel; vraag een kortere periode of minder kolommen.",
+  },
+  {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",

@@ -17,6 +17,8 @@ type dataReads struct {
 type dataRead struct {
 	n    int64
 	last time.Time
+	// cut (backlog 227): antwoorden die op dataMaxRows afgekapt werden.
+	cut int64
 }
 
 func (d *dataReads) note(table string, at time.Time) {
@@ -34,6 +36,15 @@ func (d *dataReads) note(table string, at time.Time) {
 	r.last = at
 }
 
+// truncated telt een afgekapt antwoord (na note voor dezelfde tabel).
+func (d *dataReads) truncated(table string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if r := d.by[table]; r != nil {
+		r.cut++
+	}
+}
+
 // write schrijft de tellers; zonder lezingen staat er niets.
 func (d *dataReads) write(m *promWriter) {
 	d.mu.Lock()
@@ -49,6 +60,10 @@ func (d *dataReads) write(m *promWriter) {
 	m.help("clusterforge_data_reads_total", "counter", "Lezingen van /api/v1/data per tabel sinds de start van deze server.")
 	for _, k := range names {
 		m.line("clusterforge_data_reads_total", map[string]string{"table": k}, float64(d.by[k].n))
+	}
+	m.help("clusterforge_data_truncated_total", "counter", "Antwoorden van /api/v1/data die op 50.000 rijen afgekapt werden; vraag een kortere periode.")
+	for _, k := range names {
+		m.line("clusterforge_data_truncated_total", map[string]string{"table": k}, float64(d.by[k].cut))
 	}
 	m.help("clusterforge_data_last_read_timestamp_seconds", "gauge", "Wanneer deze tabel het laatst gelezen werd (Unix-tijd).")
 	for _, k := range names {

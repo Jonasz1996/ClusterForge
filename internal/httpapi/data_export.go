@@ -313,6 +313,7 @@ func (s *Server) dataSetHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(rows) > dataMaxRows {
 		rows = rows[:dataMaxRows]
+		s.dataReads.truncated(d.Name)
 		w.Header().Set("X-ClusterForge-Truncated", strconv.Itoa(dataMaxRows))
 	}
 	if idx != nil {
