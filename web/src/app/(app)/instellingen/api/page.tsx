@@ -184,6 +184,30 @@ export default function ApiGuidePage() {
         ))}
       </div>
 
+      <Card title="Beschrijving (OpenAPI)">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          De volledige beschrijving van alle aanvragen en antwoorden van deze
+          versie staat in{" "}
+          <a
+            href="/api/openapi.yaml"
+            target="_blank"
+            rel="noreferrer"
+            className="text-brand-600 hover:underline dark:text-sky-300"
+          >
+            openapi.yaml
+          </a>{" "}
+          (
+          <a
+            href="/api/openapi.yaml?download=1"
+            className="text-brand-600 hover:underline dark:text-sky-300"
+          >
+            downloaden
+          </a>
+          ). Een generator zoals openapi-generator of oapi-codegen maakt daar
+          een client van.
+        </p>
+      </Card>
+
       <Card title="Aanmelden">
         <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
           <p>
