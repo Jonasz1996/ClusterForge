@@ -84,6 +84,20 @@ docker compose exec -it server clusterforge-server user reset -gebruiker nood   
 
 Testen: meld elke drie maanden eens aan met het account. **Wat moet ik doen** toont een punt als Authentik aan staat en er geen break-glass-account is, als het geen 2FA heeft, of als er 90 dagen niet mee aangemeld is.
 
+## Overstappen naar Authentik (stappenplan)
+
+De lokale login blijft na de overstap gewoon werken; Authentik komt erbij. Doe het in deze volgorde, dan is er op elk moment een weg terug.
+
+1. **Eerst de noodweg.** Maak een break-glass-account aan en test het ([Break-glass](#break-glass-als-authentik-plat-ligt)). Zet 2FA aan op elk beheerdersaccount (**Wat moet ik doen** toont wie nog geen heeft).
+2. **Accounts klaarzetten.** Maak voor elke persoon een eigen lokaal account met de juiste rol (**Instellingen → Accounts → Lokale gebruiker toevoegen**), zodat niemand een gedeeld account gebruikt.
+3. **Authentik voorbereiden.** Maak in Authentik een OAuth2/OpenID-provider en een applicatie voor ClusterForge, met de redirect URI die **Instellingen → Inloggen via Authentik** toont, en twee groepen (bijvoorbeeld `cf-admins` en `cf-viewers`).
+4. **Instellen en testen.** Vul issuer, client-ID en -geheim en de twee groepen in. Laat **Nieuwe gebruikers meteen een account geven** uit tot iedereen gekoppeld is. Kies **Test** naast de issuer: ClusterForge haalt de configuratie van Authentik op.
+5. **Koppelen.** Elke gebruiker meldt lokaal aan en kiest **Instellingen → Authentik koppelen**. Accounts toont wie al gekoppeld is.
+6. **Proberen.** Meld af en kies op de loginpagina de knop van Authentik. Kijk in het logboek (Aanmelden en accounts) of de login via Authentik binnenkwam.
+7. **Terugweg nakijken.** Zet Authentik even uit (of kies een foute issuer en zet hem daarna terug): de loginpagina opent meteen de lokale login, en **Wat moet ik doen** meldt dat Authentik niet antwoordt.
+
+Terug naar alleen lokaal: zet **Inloggen via Authentik** uit. Niemand verliest zijn account; de koppelingen blijven bewaard voor later.
+
 ## Gevoelige acties met Authentik
 
 Wie via Authentik aanmeldde, bevestigt een gevoelige wijziging die meer dan vijf minuten na het aanmelden komt opnieuw via Authentik, of met het lokale wachtwoord of de lokale code.
