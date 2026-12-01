@@ -32,7 +32,6 @@ ontbreekt nog, of er zit een fout in.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 76 | Meldingen: per kanaal kiezen of het dagoverzicht en herinneringen erheen gaan | feature | L | Telegram wil misschien alleen kritiek, mail het overzicht |
 
 ## Klaar
 
@@ -113,3 +112,4 @@ ontbreekt nog, of er zit een fout in.
 | 73 | Weekrapport telt wegzettingen en herinneringen | #303 |
 | 74 | Geremde cfa_/cfi_-sleutel in het logboek (1× per uur) | #304 |
 | 75 | Hashketen over het logboek (migratie 00203), Logboek → Echtheid | #305 |
+| 76 | Per kanaal: dag-/weekoverzicht en herinneringen altijd/nooit/volgens niveau | #306 |

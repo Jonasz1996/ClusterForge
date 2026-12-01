@@ -337,6 +337,20 @@ func TestChannelMinLevel(t *testing.T) {
 	if err != nil || st.Channels[0].MinLevel != "" || st.Channels[1].MinLevel != "critical" {
 		t.Fatalf("bewaren: %v %+v", err, st.Channels)
 	}
+	// Backlog 76: de keuze voor overzicht en herinneringen wordt bewaard.
+	if _, err := s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{{Kind: "webhook", URL: srvAll.URL, Digests: "soms"}}, nil); err == nil {
+		t.Fatal("onbekende keuze aanvaard")
+	}
+	st, err = s.Update(ctx, events.System(), nil, DefaultRules, []ChannelInput{
+		{Kind: "webhook", Name: "discord", URL: srvAll.URL, MinLevel: "all", Digests: "never", Reminders: "auto"},
+		{Kind: "webhook", Name: "gsm", URL: srvGsm.URL, MinLevel: "critical", Digests: "always"},
+	}, nil)
+	if err != nil || st.Channels[0].Digests != "never" || st.Channels[0].Reminders != "" || st.Channels[1].Digests != "always" {
+		t.Fatalf("bewaren met keuze: %v %+v", err, st.Channels)
+	}
+	if got, err := s.Settings(ctx); err != nil || got.Channels[1].Digests != "always" {
+		t.Fatalf("teruglezen: %v %+v", err, got.Channels)
+	}
 	// Een waarschuwing (SSD-slijtage) en een kritieke (SMART-fout).
 	_ = ev.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: "n1", Action: "disk.wear_high",
 		Payload: map[string]any{"host": "db1", "disk": "/dev/sda", "used": 72, "level": 70}})

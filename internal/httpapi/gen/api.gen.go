@@ -1149,6 +1149,27 @@ func (e CrowdSecListInputScope) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelDigests.
+const (
+	CrowdSecNotifyChannelDigestsAlways CrowdSecNotifyChannelDigests = "always"
+	CrowdSecNotifyChannelDigestsAuto   CrowdSecNotifyChannelDigests = "auto"
+	CrowdSecNotifyChannelDigestsNever  CrowdSecNotifyChannelDigests = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelDigests enum.
+func (e CrowdSecNotifyChannelDigests) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelDigestsAlways:
+		return true
+	case CrowdSecNotifyChannelDigestsAuto:
+		return true
+	case CrowdSecNotifyChannelDigestsNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelKind.
 const (
 	CrowdSecNotifyChannelKindDiscord  CrowdSecNotifyChannelKind = "discord"
@@ -1197,6 +1218,48 @@ func (e CrowdSecNotifyChannelMinLevel) Valid() bool {
 	}
 }
 
+// Defines values for CrowdSecNotifyChannelReminders.
+const (
+	CrowdSecNotifyChannelRemindersAlways CrowdSecNotifyChannelReminders = "always"
+	CrowdSecNotifyChannelRemindersAuto   CrowdSecNotifyChannelReminders = "auto"
+	CrowdSecNotifyChannelRemindersNever  CrowdSecNotifyChannelReminders = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelReminders enum.
+func (e CrowdSecNotifyChannelReminders) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelRemindersAlways:
+		return true
+	case CrowdSecNotifyChannelRemindersAuto:
+		return true
+	case CrowdSecNotifyChannelRemindersNever:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputDigests.
+const (
+	CrowdSecNotifyChannelInputDigestsAlways CrowdSecNotifyChannelInputDigests = "always"
+	CrowdSecNotifyChannelInputDigestsAuto   CrowdSecNotifyChannelInputDigests = "auto"
+	CrowdSecNotifyChannelInputDigestsNever  CrowdSecNotifyChannelInputDigests = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputDigests enum.
+func (e CrowdSecNotifyChannelInputDigests) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputDigestsAlways:
+		return true
+	case CrowdSecNotifyChannelInputDigestsAuto:
+		return true
+	case CrowdSecNotifyChannelInputDigestsNever:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CrowdSecNotifyChannelInputKind.
 const (
 	CrowdSecNotifyChannelInputKindDiscord  CrowdSecNotifyChannelInputKind = "discord"
@@ -1239,6 +1302,27 @@ func (e CrowdSecNotifyChannelInputMinLevel) Valid() bool {
 	case CrowdSecNotifyChannelInputMinLevelCritical:
 		return true
 	case CrowdSecNotifyChannelInputMinLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CrowdSecNotifyChannelInputReminders.
+const (
+	CrowdSecNotifyChannelInputRemindersAlways CrowdSecNotifyChannelInputReminders = "always"
+	CrowdSecNotifyChannelInputRemindersAuto   CrowdSecNotifyChannelInputReminders = "auto"
+	CrowdSecNotifyChannelInputRemindersNever  CrowdSecNotifyChannelInputReminders = "never"
+)
+
+// Valid indicates whether the value is a known member of the CrowdSecNotifyChannelInputReminders enum.
+func (e CrowdSecNotifyChannelInputReminders) Valid() bool {
+	switch e {
+	case CrowdSecNotifyChannelInputRemindersAlways:
+		return true
+	case CrowdSecNotifyChannelInputRemindersAuto:
+		return true
+	case CrowdSecNotifyChannelInputRemindersNever:
 		return true
 	default:
 		return false
@@ -3527,19 +3611,19 @@ func (e PveConsoleInputKind) Valid() bool {
 
 // Defines values for PveHostUpdateInputReboot.
 const (
-	Always PveHostUpdateInputReboot = "always"
-	Needed PveHostUpdateInputReboot = "needed"
-	Never  PveHostUpdateInputReboot = "never"
+	PveHostUpdateInputRebootAlways PveHostUpdateInputReboot = "always"
+	PveHostUpdateInputRebootNeeded PveHostUpdateInputReboot = "needed"
+	PveHostUpdateInputRebootNever  PveHostUpdateInputReboot = "never"
 )
 
 // Valid indicates whether the value is a known member of the PveHostUpdateInputReboot enum.
 func (e PveHostUpdateInputReboot) Valid() bool {
 	switch e {
-	case Always:
+	case PveHostUpdateInputRebootAlways:
 		return true
-	case Needed:
+	case PveHostUpdateInputRebootNeeded:
 		return true
-	case Never:
+	case PveHostUpdateInputRebootNever:
 		return true
 	default:
 		return false
@@ -7768,16 +7852,24 @@ type CrowdSecNotify struct {
 
 // CrowdSecNotifyChannel defines model for CrowdSecNotifyChannel.
 type CrowdSecNotifyChannel struct {
-	Id   string                    `json:"id"`
-	Kind CrowdSecNotifyChannelKind `json:"kind"`
+	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+	Digests *CrowdSecNotifyChannelDigests `json:"digests,omitempty"`
+	Id      string                        `json:"id"`
+	Kind    CrowdSecNotifyChannelKind     `json:"kind"`
 
 	// MinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
 	MinLevel *CrowdSecNotifyChannelMinLevel `json:"min_level,omitempty"`
 	Name     string                         `json:"name"`
 
+	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+	Reminders *CrowdSecNotifyChannelReminders `json:"reminders,omitempty"`
+
 	// Target Adres zonder geheim deel
 	Target string `json:"target"`
 }
+
+// CrowdSecNotifyChannelDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+type CrowdSecNotifyChannelDigests string
 
 // CrowdSecNotifyChannelKind defines model for CrowdSecNotifyChannel.Kind.
 type CrowdSecNotifyChannelKind string
@@ -7785,14 +7877,22 @@ type CrowdSecNotifyChannelKind string
 // CrowdSecNotifyChannelMinLevel Alleen bij de meldingen van ClusterForge: wat naar dit kanaal gaat (alles, vanaf waarschuwing, alleen kritiek)
 type CrowdSecNotifyChannelMinLevel string
 
+// CrowdSecNotifyChannelReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+type CrowdSecNotifyChannelReminders string
+
 // CrowdSecNotifyChannelInput defines model for CrowdSecNotifyChannelInput.
 type CrowdSecNotifyChannelInput struct {
-	Id   *string                        `json:"id,omitempty"`
-	Kind CrowdSecNotifyChannelInputKind `json:"kind"`
+	// Digests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+	Digests *CrowdSecNotifyChannelInputDigests `json:"digests,omitempty"`
+	Id      *string                            `json:"id,omitempty"`
+	Kind    CrowdSecNotifyChannelInputKind     `json:"kind"`
 
 	// MinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
 	MinLevel *CrowdSecNotifyChannelInputMinLevel `json:"min_level,omitempty"`
 	Name     *string                             `json:"name,omitempty"`
+
+	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+	Reminders *CrowdSecNotifyChannelInputReminders `json:"reminders,omitempty"`
 
 	// Token ntfy/webhook: bearer-token; Telegram: bot-token
 	Token *string `json:"token,omitempty"`
@@ -7801,11 +7901,17 @@ type CrowdSecNotifyChannelInput struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// CrowdSecNotifyChannelInputDigests Alleen bij de meldingen van ClusterForge (backlog 76): dagoverzicht en weekmelding naar dit kanaal; auto volgt min_level
+type CrowdSecNotifyChannelInputDigests string
+
 // CrowdSecNotifyChannelInputKind defines model for CrowdSecNotifyChannelInput.Kind.
 type CrowdSecNotifyChannelInputKind string
 
 // CrowdSecNotifyChannelInputMinLevel Alleen bij de meldingen van ClusterForge; leeg = alles
 type CrowdSecNotifyChannelInputMinLevel string
+
+// CrowdSecNotifyChannelInputReminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
+type CrowdSecNotifyChannelInputReminders string
 
 // CrowdSecNotifyInput defines model for CrowdSecNotifyInput.
 type CrowdSecNotifyInput struct {

@@ -138,6 +138,11 @@ type Channel struct {
 	// MinLevel (backlog 18): wat naar dit kanaal gaat: "" of "all" alles,
 	// "warning" vanaf waarschuwing, "critical" alleen kritiek.
 	MinLevel string `json:"min_level,omitempty"`
+	// Digests en Reminders (backlog 76): of het dagoverzicht en de
+	// weekmelding, en de herinneringen, naar dit kanaal gaan: "" volgt
+	// MinLevel, "always" altijd, "never" nooit.
+	Digests   string `json:"digests,omitempty"`
+	Reminders string `json:"reminders,omitempty"`
 }
 
 var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
@@ -148,6 +153,19 @@ var levelRank = map[string]int{"info": 0, "warning": 1, "critical": 2}
 func (c Channel) wants(m Message) bool {
 	if m.Event == "service.up" {
 		return true
+	}
+	choice := ""
+	switch m.Event {
+	case "daily", "weekly":
+		choice = c.Digests
+	case "remind":
+		choice = c.Reminders
+	}
+	switch choice {
+	case "always":
+		return true
+	case "never":
+		return false
 	}
 	switch c.MinLevel {
 	case "warning", "critical":
@@ -161,6 +179,7 @@ func (c Channel) wants(m Message) bool {
 type ChannelInput struct {
 	ID, Kind, Name, URL, Token string
 	MinLevel                   string
+	Digests, Reminders         string
 }
 
 // Settings zijn de meldingen.
@@ -333,8 +352,18 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 		default:
 			return Settings{}, &FieldError{"kanaal " + c.Name + ": kies alles, vanaf waarschuwing of alleen kritiek"}
 		}
+		for _, f := range []*string{&c.Digests, &c.Reminders} {
+			switch *f {
+			case "", "auto":
+				*f = ""
+			case "always", "never":
+			default:
+				return Settings{}, &FieldError{"kanaal " + c.Name + ": kies volgens het niveau, altijd of nooit"}
+			}
+		}
 		sec[c.ID] = v
-		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL), MinLevel: c.MinLevel})
+		out = append(out, Channel{ID: c.ID, Kind: c.Kind, Name: c.Name, Target: Target(c.Kind, v.URL), MinLevel: c.MinLevel,
+			Digests: c.Digests, Reminders: c.Reminders})
 	}
 	var enc []byte
 	keyID := ""
