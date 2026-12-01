@@ -54,7 +54,11 @@ export function useNotifyNoise() {
 export function useMuteNotify() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { event: string; mute: boolean }) => {
+    mutationFn: async (body: {
+      event: string;
+      mute: boolean;
+      hours?: 0 | 24 | 168;
+    }) => {
       unwrap(await api.POST("/notify/mute", { body }));
     },
     onSuccess: () => {

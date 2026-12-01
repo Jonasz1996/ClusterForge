@@ -86,10 +86,10 @@ func TestNoise(t *testing.T) {
 	}
 
 	// Dempen: vip.flapping komt niet meer; kritiek dempen kan niet.
-	if err := s.SetMuted(ctx, events.System(), "vip.flapping", true); err != nil {
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", true, 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetMuted(ctx, events.System(), "service.down", true); err == nil {
+	if err := s.SetMuted(ctx, events.System(), "service.down", true, 0); err == nil {
 		t.Fatal("dienst plat dempen aanvaard")
 	}
 	// De gewone instellingen bewaren houdt de gedempte soort.
@@ -118,11 +118,48 @@ func TestNoise(t *testing.T) {
 	if len(n.Muted) != 1 || n.Muted[0].Event != "vip.flapping" || !n.Muted[0].Muted {
 		t.Errorf("gedempt: %+v", n.Muted)
 	}
-	if err := s.SetMuted(ctx, events.System(), "vip.flapping", false); err != nil {
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", false, 0); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := s.Settings(ctx); len(st.Rules.Muted) != 0 {
 		t.Errorf("weer aan: %+v", st.Rules.Muted)
+	}
+
+	// Backlog 199: voor 24 uur dempen; daarna komt de soort weer.
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", true, 5); err == nil {
+		t.Fatal("5 uur aanvaard")
+	}
+	if err := s.SetMuted(ctx, events.System(), "vip.flapping", true, 24); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Noise(ctx, 7); len(n.Muted) != 1 || n.Muted[0].Until == nil || !n.Muted[0].Until.Equal(clock.Add(24*time.Hour).Truncate(time.Second)) {
+		t.Fatalf("tijdelijk gedempt: %+v", n.Muted)
+	}
+	clock = clock.Add(2 * time.Hour)
+	write("vip.flapping", cs[3], map[string]any{"address": "10.0.0.7", "changes": 4, "minutes": 10})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 0 {
+		t.Fatalf("binnen de 24 uur: %+v", got)
+	}
+	clock = clock.Add(23 * time.Hour)
+	if n, _ := s.Noise(ctx, 7); len(n.Muted) != 0 || n.Sources[0].Muted {
+		t.Fatalf("na de 24 uur nog gedempt: %+v", n.Muted)
+	}
+	write("vip.flapping", cs[3], map[string]any{"address": "10.0.0.8", "changes": 4, "minutes": 10})
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.take(); len(got) != 1 {
+		t.Fatalf("na de 24 uur: %+v", got)
+	}
+	// Opnieuw dempen ruimt de verlopen demping op.
+	if err := s.SetMuted(ctx, events.System(), "job.failed", true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := s.Settings(ctx); len(st.Rules.Muted) != 1 || st.Rules.Muted[0] != "job.failed" || len(st.Rules.MutedUntil) != 0 {
+		t.Errorf("opgeruimd: %+v", st.Rules)
 	}
 }
 

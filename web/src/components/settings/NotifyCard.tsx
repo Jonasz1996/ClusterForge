@@ -671,14 +671,18 @@ const outcomeLabel: Record<string, string> = {
 function Noise({ isAdmin }: { isAdmin: boolean }) {
   const q = useNotifyNoise();
   const mute = useMuteNotify();
+  // Backlog 199: voor altijd, of maar voor een tijd.
+  const [hours, setHours] = useState<0 | 24 | 168>(24);
+  const forWhat =
+    hours === 0 ? "voorgoed" : hours === 24 ? "voor 24 uur" : "voor 7 dagen";
   const set = async (event: string, label: string, on: boolean) => {
     const ok = await askConfirm(
       on
-        ? `"${label}" dempen? Zo'n melding komt dan niet meer, behalve als ze kritiek is. Je kunt het hier weer aanzetten.`
+        ? `"${label}" ${forWhat} dempen? Zo'n melding komt dan niet, behalve als ze kritiek is. Je kunt het hier weer aanzetten.`
         : `"${label}" weer melden?`,
       { confirmLabel: on ? "Dempen" : "Weer melden" },
     );
-    if (ok) mute.mutate({ event, mute: on });
+    if (ok) mute.mutate({ event, mute: on, hours: on ? hours : 0 });
   };
   if (!q.data) return null;
   const d = q.data;
@@ -697,6 +701,21 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
             .join(", ")}
           .
         </p>
+      )}
+      {isAdmin && d.sources.some((s) => s.mutable && !s.muted) && (
+        <label className="flex items-center gap-2 text-xs">
+          Dempen
+          <Select
+            className="w-36"
+            value={String(hours)}
+            onChange={(e) => setHours(Number(e.target.value) as 0 | 24 | 168)}
+            aria-label="Hoe lang dempen"
+          >
+            <option value="24">voor 24 uur</option>
+            <option value="168">voor 7 dagen</option>
+            <option value="0">voor altijd</option>
+          </Select>
+        </label>
       )}
       {d.sources.length > 0 && (
         <table className="w-full text-left text-xs">
@@ -750,7 +769,11 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
           {d.muted.map((s) => (
             <div key={s.event} className="flex items-center gap-2 text-xs">
               <span className="flex-1">
-                {s.label} ({s.held} tegengehouden)
+                {s.label} ({s.held} tegengehouden
+                {s.until
+                  ? `, tot ${new Date(s.until).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}`
+                  : ", voor altijd"}
+                )
               </span>
               {isAdmin && (
                 <Button

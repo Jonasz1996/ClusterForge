@@ -86,6 +86,18 @@ type Rules struct {
 	// Muted zijn soorten meldingen (event) die niet meer komen, behalve als
 	// ze kritiek zijn.
 	Muted []string `json:"muted,omitempty"`
+	// MutedUntil (backlog 199): een soort die maar voor een tijd gedempt
+	// is, met het einde. Na dat einde komt ze gewoon weer.
+	MutedUntil map[string]time.Time `json:"muted_until,omitempty"`
+}
+
+// MutedAt zegt of een soort melding op dat moment gedempt is.
+func (r Rules) MutedAt(event string, now time.Time) bool {
+	if !slices.Contains(r.Muted, event) {
+		return false
+	}
+	until, ok := r.MutedUntil[event]
+	return !ok || now.Before(until)
 }
 
 // DefaultRules: incidenten vanaf hoog buiten lab, met opgelost, mislukte
@@ -385,6 +397,9 @@ func (s *Service) Update(ctx context.Context, actor events.Actor, userID *uuid.U
 	// gewone instellingen), houdt de gedempte soorten.
 	if rules.Muted == nil {
 		rules.Muted = st.Rules.Muted
+	}
+	if rules.MutedUntil == nil {
+		rules.MutedUntil = st.Rules.MutedUntil
 	}
 	if rules.Link != "" && !strings.HasPrefix(rules.Link, "https://") && !strings.HasPrefix(rules.Link, "http://") {
 		return Settings{}, &FieldError{"het adres van ClusterForge begint met http:// of https://"}

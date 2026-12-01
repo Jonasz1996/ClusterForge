@@ -5289,6 +5289,27 @@ func (e SetNodePentestJSONBodyNodeType) Valid() bool {
 	}
 }
 
+// Defines values for MuteNotifyJSONBodyHours.
+const (
+	N0   MuteNotifyJSONBodyHours = 0
+	N168 MuteNotifyJSONBodyHours = 168
+	N24  MuteNotifyJSONBodyHours = 24
+)
+
+// Valid indicates whether the value is a known member of the MuteNotifyJSONBodyHours enum.
+func (e MuteNotifyJSONBodyHours) Valid() bool {
+	switch e {
+	case N0:
+		return true
+	case N168:
+		return true
+	case N24:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendNotifyNowJSONBodyKind.
 const (
 	SendNotifyNowJSONBodyKindDaily  SendNotifyNowJSONBodyKind = "daily"
@@ -14340,6 +14361,9 @@ type NotifyNoiseSource struct {
 	Muted   bool `json:"muted"`
 	Sent    int  `json:"sent"`
 	Total   int  `json:"total"`
+
+	// Until Tot wanneer gedempt; ontbreekt bij voor altijd
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // NotifyRules defines model for NotifyRules.
@@ -18967,8 +18991,14 @@ type GetNodeTimelineParams struct {
 type MuteNotifyJSONBody struct {
 	// Event De soort
 	Event string `json:"event"`
-	Mute  bool   `json:"mute"`
+
+	// Hours Hoe lang gedempt: 0 is voor altijd, 24 of 168 uur (backlog 199)
+	Hours *MuteNotifyJSONBodyHours `json:"hours,omitempty"`
+	Mute  bool                     `json:"mute"`
 }
+
+// MuteNotifyJSONBodyHours defines parameters for MuteNotify.
+type MuteNotifyJSONBodyHours int
 
 // SendNotifyNowJSONBody defines parameters for SendNotifyNow.
 type SendNotifyNowJSONBody struct {
