@@ -13,6 +13,9 @@ import (
 // Backlog 9: "Wat moet ik doen" vraagt bij elke pagina tientallen query's.
 // De lijst gaat daarom 15 seconden in een cache; elke wijzigende vraag aan
 // de API maakt die leeg, zodat je na een knop meteen het nieuwe beeld ziet.
+// Backlog 21: ook wat achter de schermen verandert (een taak die klaar is,
+// een agent die wegvalt) schrijft een event; een nieuw event maakt de cache
+// ongeldig. Dat kost één query op de primaire sleutel van events.
 
 // attnSlow: boven deze tijd komt een regel met de traagste delen in het log.
 const attnSlow = 500 * time.Millisecond
@@ -22,16 +25,20 @@ type attnCache struct {
 	at    time.Time
 	items []gen.AttentionItem
 	gen   uint64
+	// event is het laatste event toen de lijst gemaakt werd.
+	event int64
 }
 
-// get geeft de lijst uit de cache als die jonger is dan ttl, anders roept
-// het load op. Een ttl van 0 zet de cache uit (tests).
-func (c *attnCache) get(ttl time.Duration, load func() ([]gen.AttentionItem, error)) ([]gen.AttentionItem, error) {
+// get geeft de lijst uit de cache als die jonger is dan ttl en er sindsdien
+// geen event bijkwam (event is het laatste event nu; -1 als dat niet te
+// lezen is), anders roept het load op. Een ttl van 0 zet de cache uit
+// (tests).
+func (c *attnCache) get(ttl time.Duration, event int64, load func() ([]gen.AttentionItem, error)) ([]gen.AttentionItem, error) {
 	if ttl <= 0 {
 		return load()
 	}
 	c.mu.Lock()
-	if c.items != nil && time.Since(c.at) < ttl {
+	if c.items != nil && time.Since(c.at) < ttl && event >= 0 && event == c.event {
 		items := c.items
 		c.mu.Unlock()
 		return items, nil
@@ -50,7 +57,7 @@ func (c *attnCache) get(ttl time.Duration, load func() ([]gen.AttentionItem, err
 	// Werd de cache intussen leeggemaakt, dan is dit resultaat misschien
 	// al oud: wel teruggeven, niet bewaren.
 	if c.gen == g {
-		c.items, c.at = items, time.Now()
+		c.items, c.at, c.event = items, time.Now(), event
 	}
 	c.mu.Unlock()
 	return items, nil
