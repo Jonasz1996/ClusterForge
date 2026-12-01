@@ -12353,7 +12353,7 @@ components:
           description: Bij git_mismatch het verschil tussen het bestand in Git en de export
     Health:
       type: object
-      required: [status, version, database, metrics]
+      required: [status, version, database, metrics, nats]
       properties:
         status: { type: string, enum: [ok, degraded] }
         version: { type: string }
@@ -12364,6 +12364,12 @@ components:
           description: >-
             VictoriaMetrics (backlog 70): off als het niet ingesteld is. Onbereikbaar maakt de status degraded,
             maar het antwoord blijft 200: zonder metrics werkt ClusterForge verder, alleen zonder grafieken en trends.
+        nats:
+          type: string
+          enum: [ok, unreachable, "off"]
+          description: >-
+            De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status
+            degraded; het antwoord blijft 200, want de webinterface werkt nog.
     LoginRequest:
       type: object
       required: [username, password]

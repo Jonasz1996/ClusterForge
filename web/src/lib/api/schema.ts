@@ -11729,6 +11729,11 @@ export interface components {
              * @enum {string}
              */
             metrics: "ok" | "unreachable" | "off";
+            /**
+             * @description De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
+             * @enum {string}
+             */
+            nats: "ok" | "unreachable" | "off";
         };
         LoginRequest: {
             username: string;

@@ -522,8 +522,12 @@ func (c *client) login(user, pass, code string) (int, me, apiErr) {
 func TestHealth(t *testing.T) {
 	e := newTestEnv(t)
 	var h map[string]string
-	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["database"] != "ok" {
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["database"] != "ok" || h["nats"] != "ok" {
 		t.Fatalf("health: status %d, body %v", s, h)
+	}
+	// Backlog 84: zonder werkende NATS degraded, maar 200.
+	if (*agentbus.Bus)(nil).Healthy() {
+		t.Fatal("nil-bus gezond")
 	}
 	// Backlog 70: VictoriaMetrics staat in het antwoord; onbereikbaar is
 	// degraded maar blijft 200.
@@ -539,6 +543,11 @@ func TestHealth(t *testing.T) {
 	vm.Close()
 	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["metrics"] != "unreachable" || h["status"] != "degraded" {
 		t.Fatalf("VictoriaMetrics weg: %d %v", s, h)
+	}
+	e.api.metrics = old
+	e.bus.Close()
+	if s := e.client().do("GET", "/api/v1/health", nil, &h); s != 200 || h["nats"] != "unreachable" || h["metrics"] == "unreachable" || h["status"] != "degraded" {
+		t.Fatalf("NATS weg: %d %v", s, h)
 	}
 }
 
