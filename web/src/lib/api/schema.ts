@@ -19127,6 +19127,16 @@ export interface components {
        */
       quiet?: "follow" | "off";
       last?: components["schemas"]["NotifyChannelLast"];
+      /** @description Alleen bij de meldingen van ClusterForge (backlog 262): de laatste 5 afleveringen, nieuwste eerst */
+      recent?: components["schemas"]["NotifyDelivery"][];
+    };
+    NotifyDelivery: {
+      /** Format: date-time */
+      at: string;
+      ok: boolean;
+      test: boolean;
+      /** @description Soort melding (leeg bij een test of overzicht) */
+      event: string;
     };
     /** @description Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt */
     NotifyChannelLast: {

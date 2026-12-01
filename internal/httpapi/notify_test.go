@@ -11,6 +11,10 @@ import (
 type testNotify struct {
 	Channels []struct {
 		ID, Kind, Name, Target string
+		Recent                 []struct {
+			OK   bool `json:"ok"`
+			Test bool `json:"test"`
+		} `json:"recent"`
 	} `json:"channels"`
 	Rules struct {
 		Incidents string `json:"incidents"`
@@ -77,6 +81,10 @@ func TestNotifySettings(t *testing.T) {
 	c.do("GET", "/api/v1/notify", nil, &n)
 	if n.CrowdsecChannels != 1 {
 		t.Fatalf("crowdsec-kanalen: %+v", n)
+	}
+	// Backlog 262: de laatste afleveringen (overzichten en test), nieuwste eerst.
+	if r := n.Channels[0].Recent; len(r) != 3 || !r[0].OK || r[0].Test || !r[2].Test {
+		t.Fatalf("laatste afleveringen: %+v", r)
 	}
 	in["channels"] = []map[string]any{{"id": n.Channels[0].ID, "kind": "webhook", "name": "hook"}}
 	in["from_crowdsec"] = true
