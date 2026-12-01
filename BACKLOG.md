@@ -115,13 +115,15 @@ het Grafana-dashboard aanvullen en de meldingen per kanaal beter volgen.
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal).
+hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal, 00219 snapshot standaard aan in het updatebeleid).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 270 | Jonas 1/12: alle recepten: automatische back-up vóór elke update (versie, pakketten, Toepassen dat herbouwt), met terugzetten vanuit de GUI | recept | H | Elke update moet terug te draaien zijn. |
+| 271 | Jonas 1/12: cssthema-recept: BUG worker herstart niet mee na een herstart van de api op de VIP-node (stond op alle nodes uit) | recept | H | Zonder worker bouwt cssthema geen thema's. |
+| 272 | Jonas 1/12: cssthema-recept: aanmeld-parameter (geen, lokaal, oidc met de OIDC-velden) | recept | H | Aanmelden instellen via ClusterForge. |
+| 273 | Jonas 1/12: cssthema-recept: commando cssthema-account op elke node | recept | M | Accounts beheren zonder SSH. |
 | 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
 | 268 | API-gids: metrieken, tabellen en alarmen van ronde 22 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
@@ -396,3 +398,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 265 | Data: zabbix_problems met tags | #539 |
 | 266 | docs/README.md | #540 |
 | 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | #541 |
+| 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | PR_NR |

@@ -137,4 +137,13 @@ func TestUpdateSnapshotRollback(t *testing.T) {
 	if s := c.do("POST", "/api/v1/update-snapshots/delete", map[string]any{"ids": []string{}}, nil); s != http.StatusBadRequest {
 		t.Fatalf("leeg verwijderen: %d", s)
 	}
+	// Backlog 270: met de hand terugzetten. Hier hangt er geen gast in
+	// Proxmox aan de node, dus weigert het; een onbekende snapshot ook.
+	var ae apiErr
+	if s := c.do("POST", "/api/v1/update-snapshots/"+list.Snapshots[0].ID.String()+"/rollback", nil, &ae); s != http.StatusBadRequest || !strings.Contains(ae.Message, "niet meer aan de node gekoppeld") {
+		t.Fatalf("terugzetten zonder gast: %d %+v", s, ae)
+	}
+	if s := c.do("POST", "/api/v1/update-snapshots/"+uuid.NewString()+"/rollback", nil, &ae); s != http.StatusBadRequest || !strings.Contains(ae.Message, "bestaat niet") {
+		t.Fatalf("terugzetten onbekend: %d %+v", s, ae)
+	}
 }

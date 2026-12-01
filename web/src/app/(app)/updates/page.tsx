@@ -287,7 +287,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
   const [health, setHealth] = useState("120");
   const [reboot, setReboot] = useState(false);
   const [failover, setFailover] = useState(true);
-  const [snapshot, setSnapshot] = useState(false);
+  const [snapshot, setSnapshot] = useState(true);
   const [confirm, setConfirm] = useState("");
   const blocked = (!apt && !docker) || (!!target.prodSlug && !prodConfirmed(target.prodSlug, confirm, totp));
   const backups = target.nodes.filter((n) => !n.vip_holder);

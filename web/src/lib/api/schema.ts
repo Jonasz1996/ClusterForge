@@ -1622,6 +1622,25 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/update-snapshots/{id}/rollback": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Backlog 270: de gast met de hand terugzetten naar deze snapshot en starten; de snapshot blijft staan (admin, taak, met bevestiging in het scherm) */
+    post: operations["rollbackUpdateSnapshot"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/update-snapshots/delete": {
     parameters: {
       query?: never;
@@ -23660,6 +23679,32 @@ export interface operations {
         };
       };
       401: components["responses"]["Error"];
+    };
+  };
+  rollbackUpdateSnapshot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gestart */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
     };
   };
   deleteUpdateSnapshots: {

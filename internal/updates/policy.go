@@ -37,9 +37,10 @@ type Policy struct {
 	Window   string `json:"window"`
 }
 
-// DefaultPolicy staat uit; aangezet werkt ze apt (full-upgrade) en Docker
+// DefaultPolicy staat uit; aangezet werkt ze apt (full-upgrade) en Docker,
+// met eerst een snapshot per node (backlog 270),
 // bij op zondag van 03:00 tot 05:00.
-var DefaultPolicy = Policy{Apt: true, AptFull: true, Docker: true, Window: "zo 03:00-05:00"}
+var DefaultPolicy = Policy{Apt: true, AptFull: true, Docker: true, Snapshot: true, Window: "zo 03:00-05:00"}
 
 // Validate controleert het beleid.
 func (p Policy) Validate() error {

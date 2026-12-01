@@ -43,6 +43,25 @@ export default function UpdateSnapshotsPage() {
       void qc.invalidateQueries({ queryKey: ["update-snapshots"] });
     },
   });
+  // Backlog 270: met de hand terugzetten, na bevestiging.
+  const back = useMutation({
+    mutationFn: (id: string) => call<{ id: string }>("POST", `/update-snapshots/${id}/rollback`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["update-snapshots"] }),
+  });
+  const rollback = async (s: Snap) => {
+    const ok = await askConfirm(`${s.hostname} terugzetten naar snapshot ${s.name}?`, {
+      danger: true,
+      confirmLabel: "Terugzetten",
+      what: (
+        <>
+          {s.type === "lxc" ? "CT" : "VM"} {s.vmid} op {s.host} gaat terug naar de stand van {formatWhen(s.taken_at)} en start daarna weer. Alles wat
+          er sindsdien op die node veranderde, is weg; data op een andere node of in een gedeelde database niet.
+        </>
+      ),
+      undo: "Wil je terug naar nu, neem dan eerst zelf een snapshot in Proxmox. De snapshot zelf blijft staan.",
+    });
+    if (ok) back.mutate(s.id);
+  };
   const list = q.data?.snapshots ?? [];
   const old = list.filter((s) => q.dataUpdatedAt - new Date(s.taken_at).getTime() > OLD_DAYS * 86_400_000);
   const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
@@ -70,7 +89,7 @@ export default function UpdateSnapshotsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Update-snapshots"
-        description="De snapshots die het update-venster in Proxmox nam vóór een update. ClusterForge verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in, dus ruim ze op als de update goed is."
+        description="De snapshots die ClusterForge in Proxmox nam vóór een update of vóór Toepassen van een recept. Terugzetten zet de gast terug en start hem. ClusterForge verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in, dus ruim ze op als de update goed is."
       />
       {del.data && (
         <Alert kind={del.data.failed.length > 0 ? "error" : "success"}>
@@ -78,6 +97,16 @@ export default function UpdateSnapshotsPage() {
           {del.data.failed.length > 0 && <>Niet gelukt: {del.data.failed.join("; ")}</>}
         </Alert>
       )}
+      {back.data && (
+        <Alert kind="success">
+          Terugzetten gestart.{" "}
+          <Link href={`/taken/detail?id=${back.data.id}`} className={linkClass}>
+            Volg de taak
+          </Link>
+          .
+        </Alert>
+      )}
+      {back.error && <Alert>{back.error instanceof Error ? back.error.message : "Terugzetten mislukte"}</Alert>}
       {del.error && <Alert>{del.error instanceof Error ? del.error.message : "Verwijderen mislukte"}</Alert>}
       <QueryState q={q}>
         {list.length === 0 ? (
@@ -111,6 +140,7 @@ export default function UpdateSnapshotsPage() {
                     <th className={thClass}>Snapshot</th>
                     <th className={thClass}>Genomen</th>
                     <th className={thClass}>Stand</th>
+                    {admin && <th className={thClass} aria-label="Acties" />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -150,6 +180,13 @@ export default function UpdateSnapshotsPage() {
                           <Badge tone="slate">bewaard</Badge>
                         )}
                       </td>
+                      {admin && (
+                        <td className={tdClass}>
+                          <Button variant="secondary" disabled={back.isPending} onClick={() => void rollback(s)}>
+                            Terugzetten…
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
