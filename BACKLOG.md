@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 184 | API-gids: metrieken en alarmen van ronde 15 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
 
@@ -269,4 +268,5 @@ Prometheus.
 | 180 | Weekrapport back-upcontrole per cluster | #449 |
 | 181 | Prometheus Zabbix | #450 |
 | 182 | Prometheus drift | #451 |
-| 183 | Prometheus failovertest | PR_NR |
+| 183 | Prometheus failovertest | #452 |
+| 184 | API-gids ronde 15 | PR_NR |

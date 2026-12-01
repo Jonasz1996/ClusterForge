@@ -755,6 +755,30 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_zabbix_problems{"{severity}"}
+              </code>
+              : open Zabbix-problemen per ernst zoals Monitoring ze toont;
+              daarnaast clusterforge_zabbix_level, _problems_unacked, _hosts
+              {"{state}"} en _updated_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_drift_findings{"{node,cluster}"}
+              </code>
+              : afwijkingen van de gewenste staat per node (0 = in orde);
+              clusterforge_drift_check_failed als de controle niet lukt, en
+              _since_timestamp_seconds.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
+                clusterforge_failover_test_ok{"{cluster,result}"}
+              </code>
+              : 1 als de laatste failovertest van het cluster slaagde;
+              _last_timestamp_seconds en _unrestored (tests die het cluster niet
+              terugzetten).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
@@ -852,6 +876,17 @@ export default function ApiGuidePage() {
   expr: clusterforge_login_blocked_24h > 5
 - alert: ClusterForgeBackupcontroleOud
   expr: time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400
+- alert: ClusterForgeZabbixRamp
+  expr: clusterforge_zabbix_problems{severity="disaster"} > 0
+- alert: ClusterForgeZabbixNietGelezen
+  expr: time() - clusterforge_zabbix_updated_timestamp_seconds > 600
+- alert: ClusterForgeDrift
+  expr: clusterforge_drift_findings > 0
+  for: 1d
+- alert: ClusterForgeFailovertestMislukt
+  expr: clusterforge_failover_test_ok == 0
+- alert: ClusterForgeNietTeruggezet
+  expr: clusterforge_failover_test_unrestored > 0
 - alert: ClusterForgeLogboekketen
   expr: clusterforge_audit_chain_ok == 0
 - alert: ClusterForgeWeg
