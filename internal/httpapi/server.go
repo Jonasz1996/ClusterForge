@@ -40,6 +40,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/failover"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
+	"github.com/Jonasz1996/clusterforge/internal/haproxymon"
 	"github.com/Jonasz1996/clusterforge/internal/heal"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
@@ -141,6 +142,7 @@ type Server struct {
 	pvehosts     *pvehost.Service
 	capacity     *capacity.Service
 	syslog       *syslogfwd.Service
+	haproxy      *haproxymon.Service
 	resources    *resources.Service
 	pbs          *pbs.Service
 	truenas      *truenas.Service
@@ -275,6 +277,8 @@ type Deps struct {
 	Capacity *capacity.Service
 	// Syslog stuurt het logboek door naar syslog (backlog 27).
 	Syslog *syslogfwd.Service
+	// HAProxy bewaakt de backends van HAProxy (backlog 30).
+	HAProxy *haproxymon.Service
 	// PBS beheert de Proxmox Backup Servers (fase 32).
 	PBS *pbs.Service
 	// TrueNAS beheert TrueNAS SCALE (fase 37).
@@ -344,6 +348,7 @@ func New(d Deps) *Server {
 		pvehosts:     d.PVEHosts,
 		capacity:     d.Capacity,
 		syslog:       d.Syslog,
+		haproxy:      d.HAProxy,
 		pbs:          d.PBS,
 		truenas:      d.TrueNAS,
 		aiverslag:    d.AIVerslag,
