@@ -12906,6 +12906,25 @@ export interface components {
        * @enum {string}
        */
       mode: "auto" | "notify" | "off";
+      /** @description De laatste 10 ingrepen van het zelfherstel in dit cluster (30 dagen), nieuwste eerst. Alleen bij GET. */
+      recent?: components["schemas"]["DbSelfHealEvent"][];
+    };
+    DbSelfHealEvent: {
+      /** Format: date-time */
+      ts: string;
+      node: string;
+      /** @enum {string} */
+      kind:
+        | "detected"
+        | "killed"
+        | "restarted"
+        | "alarm"
+        | "resolved"
+        | "auto_upgrade_off"
+        | "upgrade_ran"
+        | "upgrade_failed";
+      /** @description De reden, de afgebroken query of de fout. */
+      detail: string;
     };
     HealAutoSetting: {
       enabled: boolean;

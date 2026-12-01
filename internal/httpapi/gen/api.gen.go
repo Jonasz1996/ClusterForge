@@ -1758,6 +1758,42 @@ func (e DbSelfHealMode) Valid() bool {
 	}
 }
 
+// Defines values for DbSelfHealEventKind.
+const (
+	DbSelfHealEventKindAlarm          DbSelfHealEventKind = "alarm"
+	DbSelfHealEventKindAutoUpgradeOff DbSelfHealEventKind = "auto_upgrade_off"
+	DbSelfHealEventKindDetected       DbSelfHealEventKind = "detected"
+	DbSelfHealEventKindKilled         DbSelfHealEventKind = "killed"
+	DbSelfHealEventKindResolved       DbSelfHealEventKind = "resolved"
+	DbSelfHealEventKindRestarted      DbSelfHealEventKind = "restarted"
+	DbSelfHealEventKindUpgradeFailed  DbSelfHealEventKind = "upgrade_failed"
+	DbSelfHealEventKindUpgradeRan     DbSelfHealEventKind = "upgrade_ran"
+)
+
+// Valid indicates whether the value is a known member of the DbSelfHealEventKind enum.
+func (e DbSelfHealEventKind) Valid() bool {
+	switch e {
+	case DbSelfHealEventKindAlarm:
+		return true
+	case DbSelfHealEventKindAutoUpgradeOff:
+		return true
+	case DbSelfHealEventKindDetected:
+		return true
+	case DbSelfHealEventKindKilled:
+		return true
+	case DbSelfHealEventKindResolved:
+		return true
+	case DbSelfHealEventKindRestarted:
+		return true
+	case DbSelfHealEventKindUpgradeFailed:
+		return true
+	case DbSelfHealEventKindUpgradeRan:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepGroupKind.
 const (
 	DepGroupKindCluster  DepGroupKind = "cluster"
@@ -9958,10 +9994,25 @@ type DatabaseUser struct {
 type DbSelfHeal struct {
 	// Mode auto: zelf herstellen; notify: alleen melden; off: uit
 	Mode DbSelfHealMode `json:"mode"`
+
+	// Recent De laatste 10 ingrepen van het zelfherstel in dit cluster (30 dagen), nieuwste eerst. Alleen bij GET.
+	Recent *[]DbSelfHealEvent `json:"recent,omitempty"`
 }
 
 // DbSelfHealMode auto: zelf herstellen; notify: alleen melden; off: uit
 type DbSelfHealMode string
+
+// DbSelfHealEvent defines model for DbSelfHealEvent.
+type DbSelfHealEvent struct {
+	// Detail De reden, de afgebroken query of de fout.
+	Detail string              `json:"detail"`
+	Kind   DbSelfHealEventKind `json:"kind"`
+	Node   string              `json:"node"`
+	Ts     time.Time           `json:"ts"`
+}
+
+// DbSelfHealEventKind defines model for DbSelfHealEvent.Kind.
+type DbSelfHealEventKind string
 
 // DepEdge defines model for DepEdge.
 type DepEdge struct {

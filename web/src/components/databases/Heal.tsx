@@ -133,7 +133,7 @@ function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) 
   const set = useMutation({
     mutationFn: async (mode: "auto" | "notify" | "off") =>
       unwrap(await api.PUT("/clusters/{clusterId}/db-selfheal", { params: { path: { clusterId } }, body: { mode } })),
-    onSuccess: (d) => qc.setQueryData(key, d),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   if (!q.data) return null;
   return (
@@ -158,9 +158,40 @@ function StuckMode({ clusterId, admin }: { clusterId: string; admin: boolean }) 
         automatische mariadb-upgrade bij het starten uit en draait die zelf, met een timeout, als de node Synced is.
       </p>
       {set.isError && <Alert>{set.error.message}</Alert>}
+      {q.data.recent && q.data.recent.length > 0 && (
+        <div>
+          <div className="font-medium">Laatste ingrepen (30 dagen)</div>
+          <ul className="space-y-0.5">
+            {q.data.recent.map((ev, i) => (
+              <li key={i} className={stuckTone[ev.kind] ?? ""}>
+                {new Date(ev.ts).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })} · {ev.node}: {stuckKind[ev.kind]}
+                {ev.detail && <span className="text-slate-500"> ({ev.detail})</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
+
+// Backlog 358: de ingrepen van het zelfherstel in woorden.
+const stuckKind: Record<string, string> = {
+  detected: "zit vast",
+  killed: "query afgebroken",
+  restarted: "MariaDB herstart",
+  alarm: "alarm, ClusterForge grijpt niet meer in",
+  resolved: "zit niet meer vast",
+  auto_upgrade_off: "automatische mariadb-upgrade bij het starten uitgezet",
+  upgrade_ran: "mariadb-upgrade gedraaid",
+  upgrade_failed: "mariadb-upgrade mislukt",
+};
+
+const stuckTone: Record<string, string> = {
+  alarm: "text-red-600 dark:text-red-400",
+  upgrade_failed: "text-red-600 dark:text-red-400",
+  resolved: "text-green-700 dark:text-green-400",
+};
 
 function LastRun({ run }: { run: HealRun }) {
   const job = (

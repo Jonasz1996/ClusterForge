@@ -14030,6 +14030,20 @@ components:
       required: [mode]
       properties:
         mode: { type: string, enum: [auto, notify, off], description: "auto: zelf herstellen; notify: alleen melden; off: uit" }
+        recent:
+          type: array
+          description: "De laatste 10 ingrepen van het zelfherstel in dit cluster (30 dagen), nieuwste eerst. Alleen bij GET."
+          items: { $ref: "#/components/schemas/DbSelfHealEvent" }
+    DbSelfHealEvent:
+      type: object
+      required: [ts, node, kind, detail]
+      properties:
+        ts: { type: string, format: date-time }
+        node: { type: string }
+        kind:
+          type: string
+          enum: [detected, killed, restarted, alarm, resolved, auto_upgrade_off, upgrade_ran, upgrade_failed]
+        detail: { type: string, description: "De reden, de afgebroken query of de fout." }
     HealAutoSetting:
       type: object
       required: [enabled, paused_at, paused_reason]
