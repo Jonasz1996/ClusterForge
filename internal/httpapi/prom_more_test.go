@@ -60,7 +60,7 @@ func TestPromLoginBlocks(t *testing.T) {
 	}
 }
 
-// Backlog 165: de laatste herstelrepetitie per cluster in Prometheus.
+// Backlog 165: de laatste back-upcontrole per cluster in Prometheus.
 func TestPromBackupVerify(t *testing.T) {
 	e, _ := adminClient(t)
 	ctx := context.Background()

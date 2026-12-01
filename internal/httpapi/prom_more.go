@@ -134,8 +134,8 @@ func (s *Server) promLoginBlocks(ctx context.Context, m *promWriter) {
 }
 
 // promBackupVerify schrijft per cluster de laatste afgeronde
-// herstelrepetitie (backlog 165): wanneer en of ze slaagde. Een cluster
-// waar nooit een repetitie liep, staat er niet in.
+// back-upcontrole (backlog 165, een back-up teruggezet in een sandbox):
+// wanneer en of ze slaagde. Een cluster zonder controle staat er niet in.
 func (s *Server) promBackupVerify(ctx context.Context, m *promWriter) {
 	rows, err := s.pool.Query(ctx, `SELECT DISTINCT ON (r.cluster_id) c.name, r.result, r.finished_at
 		FROM test_runs r JOIN clusters c ON c.id = r.cluster_id
@@ -159,11 +159,11 @@ func (s *Server) promBackupVerify(ctx context.Context, m *promWriter) {
 	if rows.Err() != nil || len(all) == 0 {
 		return
 	}
-	m.help("clusterforge_backup_verify_ok", "gauge", "1 als de laatste herstelrepetitie van het cluster slaagde (ook met waarschuwing).")
+	m.help("clusterforge_backup_verify_ok", "gauge", "1 als de laatste back-upcontrole (terugzetten in een sandbox) van het cluster slaagde (ook met waarschuwing).")
 	for _, l := range all {
 		m.line("clusterforge_backup_verify_ok", map[string]string{"cluster": l.cluster, "result": l.result}, boolGauge(l.result == "pass" || l.result == "warning"))
 	}
-	m.help("clusterforge_backup_verify_last_timestamp_seconds", "gauge", "Einde van de laatste herstelrepetitie van het cluster.")
+	m.help("clusterforge_backup_verify_last_timestamp_seconds", "gauge", "Einde van de laatste back-upcontrole van het cluster.")
 	for _, l := range all {
 		m.line("clusterforge_backup_verify_last_timestamp_seconds", map[string]string{"cluster": l.cluster}, float64(l.at.Unix()))
 	}
