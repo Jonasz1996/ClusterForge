@@ -399,4 +399,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 271 | cssthema: worker start mee na een herstart van de api | #545 |
 | 274 | App-recepten: versie bouwt rolling met back-up (vaultx, authentik, test) | #546 |
 | 272 | cssthema: parameter Aanmelden (geen, lokaal, oidc) | #547 |
-| 273 | cssthema: cssthema-account op elke node | PR_NR |
+| 273 | cssthema: cssthema-account op elke node | #548 |
