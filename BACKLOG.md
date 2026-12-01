@@ -377,4 +377,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 242 | Zabbix-dashboards: tabel als CSV | #515 |
 | 243 | Docs: maandrapport met jobs, logins en ruis per titel | #516 |
 | 244 | API-gids ronde 20 (Meldingen en ruis) en ronde 21 | #517 |
-| 245 | Gedempt cluster op de clusterpagina | PR_NR |
+| 245 | Gedempt cluster op de clusterpagina | #519 |
