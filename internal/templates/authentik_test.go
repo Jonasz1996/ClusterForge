@@ -163,6 +163,7 @@ inspect)
   *Config.Env*) cat "$c/env" ;;
   *Mounts*) cat "$c/mounts" 2>/dev/null ;;
   esac ;;
+image) [ -f "$CF_TEST_DIR/beeld" ]; exit $? ;; # image inspect: alleen na "beeld"
 stop) shift; for c in "$@"; do rm -f "$d/$c/running"; done ;;
 start) shift; for c in "$@"; do touch "$d/$c/running"; done ;;
 exec) shift 2; exec "$@" ;;
@@ -505,6 +506,28 @@ func TestAuthentikNieuwCluster(t *testing.T) {
 	if k, _ := os.ReadFile(b.runDir + "/key.env"); string(k) != "AUTHENTIK_SECRET_KEY=sleutel-van-de-template-1234567890\n" {
 		t.Errorf("key.env: %q", k)
 	}
+	// Backlog 277: een nieuw image (nog niet gehaald) in een database die in
+	// gebruik is: eerst een dump, dan pull; met het image er al geen dump.
+	if out, err := a.run(nil, "pull"); err != nil || !strings.Contains(out, "back-up klaar") {
+		t.Fatalf("pull met dump: %v %s", err, out)
+	}
+	if v, _ := os.ReadFile(a.state + "/versie"); strings.TrimSpace(string(v)) == "" {
+		t.Errorf("versie niet onthouden")
+	}
+	if out, err := a.run(nil, "backups"); err != nil || !strings.Contains(out, "-> ") {
+		t.Errorf("backups: %v %s", err, out)
+	}
+	write(t, map[string]string{filepath.Join(a.dir, "beeld"): "x"})
+	if out, err := a.run(nil, "pull"); err != nil || strings.Contains(out, "back-up") {
+		t.Errorf("pull met image: %v %s", err, out)
+	}
+	// Mislukt de dump, dan geen pull.
+	bad := strings.Replace(dbEnv, "PASSWORD=Wachtwoord123", "PASSWORD=fout", 1)
+	write(t, map[string]string{b.etc + "/authentik.env": bad, b.state + "/versie": "2025.1\n"})
+	if out, err := b.run(nil, "pull"); err == nil || !strings.Contains(out, "antwoordt niet") || strings.Contains(b.log(), "docker pull") {
+		t.Errorf("pull zonder back-up: %v %s\n%s", err, out, b.log())
+	}
+	write(t, map[string]string{b.etc + "/authentik.env": dbEnv})
 	// Een database met tabellen maar zonder markering (zelf teruggezet):
 	// vrijgeven.
 	if _, err := admin.Exec(ctx, akn("COMMENT ON DATABASE cf_ak_nieuw IS NULL")); err != nil {

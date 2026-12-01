@@ -18,7 +18,11 @@
 #                                  tijdens de uitrol: een oude Authentik laat poort
 #                                  5432 vrij voor Patroni (node 1) of stopt (kloon)
 #   authentik-ctl.sh vrijgeven     een database die je zelf terugzette, in gebruik nemen
-#   authentik-ctl.sh pull | pulled de images halen / staan ze er?
+#   authentik-ctl.sh pull | pulled de images halen / staan ze er? Is de database
+#                                  in gebruik, dan eerst een dump (voor-update)
+#   authentik-ctl.sh voor-update | backups
+#                                  dump van de database vóór een nieuw image / de
+#                                  dumps van vóór een update
 #   authentik-ctl.sh unchanged | restart-if-changed
 #
 # De database krijgt een markering (commentaar op de database) met een
@@ -97,6 +101,50 @@ stop_foreign() {
       docker stop "$x" >/dev/null 2>&1
     done
     log "oude Authentik (project ${p:-?}) gestopt; start niet meer vanzelf. Terug: docker start \$(docker ps -aq --filter label=com.docker.compose.project=${p:-?})"
+  done
+}
+
+# voor_update (backlog 277, Jonas 1/12): een nieuw image migreert de database
+# bij de eerste start, en dat kan niet terug; een snapshot van één node draait
+# Patroni niet terug. Daarom eerst een dump van de database van het cluster
+# in $VOOR. Lukt de dump niet, dan haalt pull het nieuwe image niet en blijft
+# de oude versie draaien.
+VOOR=$STATE/voor-update
+VOOR_KEEP=${CF_AK_VOOR_KEEP:-10}
+pgdump() {
+  PGPASSWORD=$(envval AUTHENTIK_POSTGRESQL__PASSWORD "$ETC/authentik.env") PGCONNECT_TIMEOUT=5 \
+    pg_dump -Fc --no-owner --no-privileges \
+    -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
+    -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
+    -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
+}
+voor_update() {
+  prev=$(cat "$STATE/versie" 2>/dev/null)
+  if ! meta=$(db_meta 2>/dev/null); then
+    # Draaide hier al een versie, dan zonder dump niet verder.
+    [ -z "$prev" ] || fail "de database antwoordt niet; zonder back-up geen nieuw image (versie $prev blijft)"
+    echo "Database nog niet bereikbaar en nog geen versie gehaald; geen back-up nodig."
+    return 0
+  fi
+  [ -n "$(metafield "$meta" ready)" ] || { echo "Database nog niet in gebruik; geen back-up nodig."; return 0; }
+  say "Back-up van de database vóór $VERSION (nu ${prev:-onbekend})"
+  mkdir -p "$VOOR" && chmod 0700 "$VOOR" || fail "map $VOOR"
+  f=$VOOR/authentik-$(date +%Y%m%d-%H%M%S).dump
+  (umask 077 && pgdump > "$f.part" 2> "$f.log") && [ -s "$f.part" ] && pg_restore --list "$f.part" > /dev/null ||
+    { cat "$f.log" >&2; rm -f "$f.part" "$f.log"; fail "back-up (pg_dump) mislukte (meldt pg_dump een andere serverversie, installeer dan postgresql-client van die versie); het nieuwe image wordt niet gehaald (er is niets veranderd)"; }
+  rm -f "$f.log"
+  mv "$f.part" "$f"
+  echo "${prev:-?} -> $VERSION" > "${f%.dump}.versie"
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | sort -r | tail -n +"$((VOOR_KEEP + 1))" | while read -r old; do rm -f "$old" "${old%.dump}.versie"; done
+  echo "back-up klaar: $f"
+}
+# backups toont de dumps van vóór een update, de nieuwste eerst.
+backups() {
+  # shellcheck disable=SC2012
+  ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | sort -r | while read -r f; do
+    echo "$(basename "$f" .dump)  versie $(cat "${f%.dump}.versie" 2>/dev/null || echo ?)  $(du -h "$f" | cut -f1)"
   done
 }
 
@@ -443,10 +491,21 @@ case "${1:-}" in
     echo "Vrijgegeven met de sleutel $(keyhash); Authentik start op de nodes met dezelfde sleutel."
     ;;
   pull)
-    docker pull "$IMAGE" && docker pull "$REDIS_IMAGE"
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then voor_update; fi
+    docker pull "$IMAGE" && docker pull "$REDIS_IMAGE" || exit 1
+    mkdir -p "$STATE" && echo "$VERSION" > "$STATE/versie"
+    ;;
+  voor-update)
+    voor_update
+    ;;
+  backups)
+    backups
     ;;
   pulled)
-    docker image inspect "$IMAGE" "$REDIS_IMAGE" >/dev/null 2>&1
+    docker image inspect "$IMAGE" "$REDIS_IMAGE" >/dev/null 2>&1 || exit 1
+    # Een cluster van vóór backlog 277: de versie die er staat onthouden.
+    [ "$(cat "$STATE/versie" 2>/dev/null)" = "$VERSION" ] || { mkdir -p "$STATE" && echo "$VERSION" > "$STATE/versie"; } 2>/dev/null
+    exit 0
     ;;
   unchanged)
     systemctl is-active --quiet cf-authentik || exit 0
@@ -456,7 +515,7 @@ case "${1:-}" in
     systemctl try-restart cf-authentik
     ;;
   *)
-    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|unchanged|restart-if-changed" >&2
+    echo "gebruik: $0 up|down|check|status|overnemen|voorbereiden|voorbereid|firewall|firewall-ok|vrijgeven|pull|pulled|voor-update|backups|unchanged|restart-if-changed" >&2
     exit 2
     ;;
 esac
