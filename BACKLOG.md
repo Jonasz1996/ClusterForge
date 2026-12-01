@@ -126,7 +126,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 280 | Data: tabel `update_snapshots` (node, gast, genomen, teruggezet, verwijderd) | data | L | Snapshots opvolgen in Power BI. |
 | 281 | Prometheus: snapshots die vóór Toepassen mislukten (teller per cluster) | metrics | M | Een stille fout zichtbaar maken. |
 | 282 | Grafana-dashboard: paneel Wat moet ik doen per dag (attention_daily) | docs | L | Is het rustiger? |
 | 283 | Grafana-dashboard: paneel VIP-wissels (vips) | docs | L | Flappende VIP's. |
@@ -419,3 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 278 | Snapshot vóór Toepassen per cluster | #555 |
 | 288 | SSO: Authentik alleen expliciet koppelen | #557 |
 | 279 | Update-snapshots: per cluster + taak opruimen | #558 |
+| 280 | Data: tabel update_snapshots | PR_NR |

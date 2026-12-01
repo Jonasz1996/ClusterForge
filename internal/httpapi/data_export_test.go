@@ -188,6 +188,21 @@ func TestDataExport(t *testing.T) {
 		!strings.HasPrefix(body, "day,tone,max_count,last_count") || !strings.Contains(body, time.Now().Format("2006-01-02")+",red,") {
 		t.Errorf("attention_daily: %d %s", st, body)
 	}
+	// Backlog 280: update-snapshots, een open en een verwijderde.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO nodes (hostname) VALUES ('i9')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO update_snapshots (node_id, host_node_id, guest_type, vmid, name, taken_at, deleted_at)
+		SELECT d.id, h.id, 'lxc', 120, x.name, now() - interval '3 days', x.del FROM nodes d, nodes h,
+		(VALUES ('cfupd-open', NULL::timestamptz), ('cfupd-weg', now() - interval '1 day')) x(name, del)
+		WHERE d.hostname = 'db1' AND h.hostname = 'i9'`); err != nil {
+		t.Fatal(err)
+	}
+	if st, body := getBody(t, c.base+"/api/v1/data/update_snapshots?format=csv", tok.Token); st != http.StatusOK ||
+		!strings.HasPrefix(body, "snapshot_id,node,cluster,environment,proxmox_host,guest_type,vmid,name,job_id,job_kind,taken_at,rolled_back_at,deleted_at,deleted_by,age_days") ||
+		!strings.Contains(body, ",db1,Media,prod,i9,lxc,120,cfupd-open,,,") || !strings.Contains(body, "cfupd-weg") {
+		t.Errorf("update_snapshots: %d %s", st, body)
+	}
 	// Backlog 248: de agents (hier geen, dus alleen de kopregel).
 	if st, body := getBody(t, c.base+"/api/v1/data/agents?format=csv", tok.Token); st != http.StatusOK ||
 		!strings.HasPrefix(body, "node,cluster,environment,version,arch,online,last_seen_at,state,why,auto") {
