@@ -217,12 +217,19 @@ runbook:
     start alleen met dezelfde geheime sleutel als de markering in de
     database: zo draait nooit een node met een andere sleutel.
   backup: >-
-    Alles van Authentik staat in de database; zie de dumps hieronder. Media,
+    Alles van Authentik staat in de database; zie de dumps hieronder. Vóór
+    een nieuw image maakt elke node een dump in
+    /var/lib/cf-authentik/voor-update (de laatste 10), want de migraties van
+    een nieuwe versie gaan maar één kant op. Terugdraaien gaat met de hand
+    (cf-authentik op alle nodes stoppen, de oude versie in het recept zetten,
+    pg_restore --clean van de dump). Media,
     sjablonen en certificaten staan in /opt/cf-authentik/files en gaan met
     de sync Authentik-media naar de andere nodes.
   commands:
     - { title: "Stand van deze node", run: "/usr/local/lib/clusterforge/authentik-ctl.sh status", on: all }
     - { title: "Logboek van Authentik", run: "journalctl -u cf-authentik -n 200 --no-pager", on: all }
+    - { title: "Back-ups van vóór een update", run: "/usr/local/lib/clusterforge/authentik-ctl.sh backups", on: all }
+    - { title: "Nu een back-up van de database maken", run: "/usr/local/lib/clusterforge/authentik-ctl.sh voor-update", on: vip }
   alarms:
     - alarm: "Authentik start niet: markering of sleutel klopt niet"
       do: >-
