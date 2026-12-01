@@ -1,6 +1,7 @@
 "use client";
 
 import { askConfirm } from "@/components/Confirm";
+import { Modal } from "@/components/Modal";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ago } from "@/components/inventory/bits";
@@ -22,6 +23,7 @@ import {
   useDashboardPreview,
   useDeleteApiToken,
   useRotateApiToken,
+  useUpdateApiToken,
   ttlOf,
   type ApiToken,
   type DashboardCluster,
@@ -170,6 +172,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
     null,
   );
   const [now] = useState(() => Date.now());
+  const [editing, setEditing] = useState<ApiToken | null>(null);
   if (items.length === 0)
     return <p className="text-slate-500">Nog geen tokens.</p>;
   return (
@@ -234,6 +237,13 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   <Button
                     variant="secondary"
                     className="px-2 py-1 text-xs"
+                    onClick={() => setEditing(t)}
+                  >
+                    Wijzigen
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="px-2 py-1 text-xs"
                     disabled={rotate.isPending}
                     onClick={async () => {
                       const days = ttlOf(t);
@@ -282,6 +292,9 @@ function TokenList({ items }: { items: ApiToken[] }) {
             : "Vernieuwen mislukte"}
         </Alert>
       )}
+      {editing && (
+        <EditToken token={editing} onClose={() => setEditing(null)} />
+      )}
       {fresh && (
         <div className="mt-3 space-y-2">
           <p>
@@ -295,6 +308,122 @@ function TokenList({ items }: { items: ApiToken[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+type Scope = "" | "dashboard" | "pentest" | "metrics";
+
+// EditToken wijzigt naam, scope, clusters en rem; het geheim blijft, dus
+// het dashboard of de scraper merkt niets (backlog 91).
+function EditToken({
+  token,
+  onClose,
+}: {
+  token: ApiToken;
+  onClose: () => void;
+}) {
+  const clusters = useClusters();
+  const update = useUpdateApiToken();
+  const [name, setName] = useState(token.name);
+  const [scope, setScope] = useState<Scope>(token.scopes[0] ?? "");
+  const [picked, setPicked] = useState<string[]>(token.cluster_ids);
+  const [rate, setRate] = useState<"normal" | "high">(token.rate ?? "normal");
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    try {
+      await update.mutateAsync({
+        id: token.id,
+        body: {
+          name,
+          scopes: scope ? [scope] : [],
+          cluster_ids: scope === "metrics" ? [] : picked,
+          rate,
+        },
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Er ging iets mis.");
+    }
+  }
+
+  return (
+    <Modal title={`Token "${token.name}" wijzigen`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3 text-sm">
+        <p className="text-slate-600 dark:text-slate-400">
+          Het geheim blijft hetzelfde: wat het token gebruikt, werkt gewoon
+          verder met de nieuwe instellingen.
+        </p>
+        {error && <Alert>{error}</Alert>}
+        <Field label="Naam" htmlFor="api-token-edit-name">
+          <Input
+            id="api-token-edit-name"
+            value={name}
+            maxLength={100}
+            required
+            onChange={(e) => setName(e.target.value)}
+          />
+        </Field>
+        <Field label="Waarvoor" htmlFor="api-token-edit-scope">
+          <Select
+            id="api-token-edit-scope"
+            value={scope}
+            onChange={(e) => setScope(e.target.value as Scope)}
+          >
+            <option value="">Dashboard-API (zoals voorheen)</option>
+            <option value="dashboard">Alleen de dashboard-API</option>
+            <option value="pentest">Alleen de pentest-inventaris</option>
+            <option value="metrics">Alleen metrics (Prometheus)</option>
+          </Select>
+        </Field>
+        {scope !== "metrics" && (
+          <div>
+            <span className="mb-1 block text-sm font-medium">Clusters</span>
+            <p className="mb-2 text-xs text-slate-500">
+              Niets aangevinkt = alle clusters.
+            </p>
+            <div className="grid gap-1 sm:grid-cols-2">
+              {(clusters.data ?? []).map((c) => (
+                <label key={c.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={picked.includes(c.id)}
+                    onChange={(e) =>
+                      setPicked(
+                        e.target.checked
+                          ? [...picked, c.id]
+                          : picked.filter((id) => id !== c.id),
+                      )
+                    }
+                  />
+                  {c.name}
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+        <Field label="Rem" htmlFor="api-token-edit-rate">
+          <Select
+            id="api-token-edit-rate"
+            value={rate}
+            onChange={(e) => setRate(e.target.value as "normal" | "high")}
+          >
+            <option value="normal">Normaal (60 meteen, 2 per seconde)</option>
+            <option value="high">Ruim (300 meteen, 10 per seconde)</option>
+          </Select>
+        </Field>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={update.isPending}>
+            {update.isPending ? "Opslaan…" : "Opslaan"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Annuleren
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

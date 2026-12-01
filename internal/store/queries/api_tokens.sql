@@ -9,6 +9,15 @@ INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_a
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
+-- name: GetAPIToken :one
+SELECT * FROM api_tokens WHERE id = $1 FOR UPDATE;
+
+-- name: UpdateAPIToken :one
+-- Backlog 91: naam, clusters, scopes en rem wijzigen; het geheim blijft.
+UPDATE api_tokens SET name = $2, cluster_ids = $3, scopes = $4, rate = $5
+WHERE id = $1
+RETURNING *;
+
 -- name: DeleteAPIToken :execrows
 DELETE FROM api_tokens WHERE id = $1;
 
