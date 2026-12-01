@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestPromMetrics: /api/v1/metrics alleen met de scope 'metrics' en voor
@@ -66,5 +67,43 @@ func TestPromMetrics(t *testing.T) {
 func TestPromEscape(t *testing.T) {
 	if got := promEscape("a\"b\\c\nd"); got != `a\"b\\c\nd` {
 		t.Fatalf("%s", got)
+	}
+}
+
+// TestAPITokenRateLimit: per token geremd (backlog 46); een ander token
+// heeft er geen last van.
+func TestAPITokenRateLimit(t *testing.T) {
+	e, c := adminClient(t)
+	e.api.tokenLimiter = newIPLimiter(time.Hour, 3)
+	mint := func(name string) string {
+		var tok struct {
+			Token string `json:"token"`
+		}
+		if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": name, "scopes": []string{"metrics"}}, &tok); s != http.StatusCreated {
+			t.Fatalf("token: %d", s)
+		}
+		return tok.Token
+	}
+	a, b := mint("a"), mint("b")
+	get := func(tok string) *http.Response {
+		req, _ := http.NewRequest("GET", c.base+"/api/v1/metrics", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp
+	}
+	for i := range 3 {
+		if r := get(a); r.StatusCode != http.StatusOK {
+			t.Fatalf("aanvraag %d: %d", i, r.StatusCode)
+		}
+	}
+	if r := get(a); r.StatusCode != http.StatusTooManyRequests || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("vierde: %d %q", r.StatusCode, r.Header.Get("Retry-After"))
+	}
+	if r := get(b); r.StatusCode != http.StatusOK {
+		t.Fatalf("ander token: %d", r.StatusCode)
 	}
 }
