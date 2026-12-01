@@ -19,6 +19,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
+| `attention` | regel van Wat moet ik doen nu, met kleur (`tone`), aantal en sinds wanneer hij er staat | nu |
 | `backups` | bewaakte VM, met de nieuwste back-up en of die vers is | nu |
 | `tests` | back-upcontrole, failovertest, rampoefening of herstelrepetitie | periode |
 | `zabbix_problems` | Zabbix-probleem op een ClusterForge-node, met duur | periode |

@@ -93,6 +93,22 @@ var dataSets = []dataSet{
 			FROM notify_log WHERE ts >= $1 AND ts < $2 GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
 	},
 	{
+		// Backlog 212: Wat moet ik doen, nu.
+		Name: "attention", Description: "Wat moet ik doen nu: elke regel met kleur, aantal en sinds wanneer hij er staat. Wat weggezet is, staat er niet in.",
+		Columns: []string{"id", "tone", "title", "detail", "count", "since", "href"},
+		rows: func(s *Server, ctx context.Context, _, _ time.Time) ([][]any, error) {
+			items, err := s.attentionShared(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := make([][]any, 0, len(items))
+			for _, it := range items {
+				out = append(out, []any{it.Id, string(it.Tone), it.Title, it.Detail, it.Count, it.Since, it.Href})
+			}
+			return out, nil
+		},
+	},
+	{
 		Name: "backups", Description: "Per bewaakte VM de nieuwste back-up en of die vers is.",
 		Columns: []string{"cluster", "node", "proxmox", "vmid", "freshness", "latest_backup_at", "changed_at"},
 		sql: `SELECT coalesce(c.name, ''), coalesce(n.hostname, w.label, ''), pc.name, b.vmid, b.freshness, b.latest_backup_at, b.changed_at
