@@ -24,14 +24,17 @@ import (
 
 // Policy is wat er vanzelf bijgewerkt wordt en wanneer.
 type Policy struct {
-	Enabled       bool   `json:"enabled"`
-	Apt           bool   `json:"apt"`
-	AptFull       bool   `json:"apt_full"`
-	AptAutoremove bool   `json:"apt_autoremove"`
-	Docker        bool   `json:"docker"`
-	DockerPrune   bool   `json:"docker_prune"`
-	Reboot        bool   `json:"reboot"`
-	Window        string `json:"window"`
+	Enabled       bool `json:"enabled"`
+	Apt           bool `json:"apt"`
+	AptFull       bool `json:"apt_full"`
+	AptAutoremove bool `json:"apt_autoremove"`
+	Docker        bool `json:"docker"`
+	DockerPrune   bool `json:"docker_prune"`
+	Reboot        bool `json:"reboot"`
+	// Snapshot neemt voor elke node een Proxmox-snapshot en draait bij een
+	// fout terug (backlog 3).
+	Snapshot bool   `json:"snapshot"`
+	Window   string `json:"window"`
 }
 
 // DefaultPolicy staat uit; aangezet werkt ze apt (full-upgrade) en Docker
@@ -84,7 +87,7 @@ type Policies struct {
 func fromRow(r store.ListUpdatePoliciesRow) Policy {
 	return Policy{
 		Enabled: r.Enabled, Apt: r.Apt, AptFull: r.AptFull, AptAutoremove: r.AptAutoremove,
-		Docker: r.Docker, DockerPrune: r.DockerPrune, Reboot: r.Reboot, Window: r.UpdateWindow,
+		Docker: r.Docker, DockerPrune: r.DockerPrune, Reboot: r.Reboot, Snapshot: r.Snapshot, Window: r.UpdateWindow,
 	}
 }
 
@@ -164,7 +167,7 @@ func (s *Service) SetEnvPolicy(ctx context.Context, actor events.Actor, userID *
 		q := store.New(tx)
 		if _, err := q.UpsertEnvUpdatePolicy(ctx, store.UpsertEnvUpdatePolicyParams{
 			Environment: store.NullEnvironment{Environment: e, Valid: true}, Enabled: p.Enabled, Apt: p.Apt, AptFull: p.AptFull,
-			AptAutoremove: p.AptAutoremove, Docker: p.Docker, DockerPrune: p.DockerPrune, Reboot: p.Reboot,
+			AptAutoremove: p.AptAutoremove, Docker: p.Docker, DockerPrune: p.DockerPrune, Reboot: p.Reboot, Snapshot: p.Snapshot,
 			UpdateWindow: p.Window, UpdatedBy: userID,
 		}); err != nil {
 			return err
@@ -208,7 +211,7 @@ func (s *Service) SetClusterPolicy(ctx context.Context, actor events.Actor, user
 		} else {
 			_, err = q.UpsertClusterUpdatePolicy(ctx, store.UpsertClusterUpdatePolicyParams{
 				ClusterID: &clusterID, Enabled: p.Enabled, Apt: p.Apt, AptFull: p.AptFull, AptAutoremove: p.AptAutoremove,
-				Docker: p.Docker, DockerPrune: p.DockerPrune, Reboot: p.Reboot, UpdateWindow: p.Window, UpdatedBy: userID,
+				Docker: p.Docker, DockerPrune: p.DockerPrune, Reboot: p.Reboot, Snapshot: p.Snapshot, UpdateWindow: p.Window, UpdatedBy: userID,
 			})
 		}
 		if err != nil || s.ev == nil {
@@ -298,7 +301,7 @@ func (s *Service) autoCluster(ctx context.Context, now time.Time, cp ClusterPoli
 		}
 		return record(nil, note)
 	}
-	req := Request{ClusterID: &cp.ClusterID, Reboot: p.Reboot, Auto: true}
+	req := Request{ClusterID: &cp.ClusterID, Reboot: p.Reboot, Snapshot: p.Snapshot, Auto: true}
 	if p.Apt && aptWork {
 		req.Apt = &Apt{Full: p.AptFull, Autoremove: p.AptAutoremove}
 	}

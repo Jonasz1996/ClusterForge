@@ -174,7 +174,7 @@ func (q *Queries) ListUpdateNodes(ctx context.Context) ([]ListUpdateNodesRow, er
 }
 
 const listUpdatePolicies = `-- name: ListUpdatePolicies :many
-SELECT p.id, p.environment, p.cluster_id, p.enabled, p.apt, p.apt_full, p.apt_autoremove, p.docker, p.docker_prune, p.reboot, p.update_window, p.updated_at, p.updated_by, u.username AS updated_by_name
+SELECT p.id, p.environment, p.cluster_id, p.enabled, p.apt, p.apt_full, p.apt_autoremove, p.docker, p.docker_prune, p.reboot, p.update_window, p.updated_at, p.updated_by, p.snapshot, u.username AS updated_by_name
 FROM update_policies p
 LEFT JOIN users u ON u.id = p.updated_by
 ORDER BY p.environment NULLS LAST, p.cluster_id
@@ -194,6 +194,7 @@ type ListUpdatePoliciesRow struct {
 	UpdateWindow  string
 	UpdatedAt     time.Time
 	UpdatedBy     *uuid.UUID
+	Snapshot      bool
 	UpdatedByName *string
 }
 
@@ -221,6 +222,7 @@ func (q *Queries) ListUpdatePolicies(ctx context.Context) ([]ListUpdatePoliciesR
 			&i.UpdateWindow,
 			&i.UpdatedAt,
 			&i.UpdatedBy,
+			&i.Snapshot,
 			&i.UpdatedByName,
 		); err != nil {
 			return nil, err
@@ -298,13 +300,13 @@ func (q *Queries) SetUpdateAutoRun(ctx context.Context, arg SetUpdateAutoRunPara
 }
 
 const upsertClusterUpdatePolicy = `-- name: UpsertClusterUpdatePolicy :one
-INSERT INTO update_policies (cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+INSERT INTO update_policies (cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, snapshot, update_window, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
 ON CONFLICT (cluster_id) DO UPDATE SET
     enabled = EXCLUDED.enabled, apt = EXCLUDED.apt, apt_full = EXCLUDED.apt_full, apt_autoremove = EXCLUDED.apt_autoremove,
-    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot,
+    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot, snapshot = EXCLUDED.snapshot,
     update_window = EXCLUDED.update_window, updated_by = EXCLUDED.updated_by, updated_at = now()
-RETURNING id, environment, cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_at, updated_by
+RETURNING id, environment, cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_at, updated_by, snapshot
 `
 
 type UpsertClusterUpdatePolicyParams struct {
@@ -316,6 +318,7 @@ type UpsertClusterUpdatePolicyParams struct {
 	Docker        bool
 	DockerPrune   bool
 	Reboot        bool
+	Snapshot      bool
 	UpdateWindow  string
 	UpdatedBy     *uuid.UUID
 }
@@ -330,6 +333,7 @@ func (q *Queries) UpsertClusterUpdatePolicy(ctx context.Context, arg UpsertClust
 		arg.Docker,
 		arg.DockerPrune,
 		arg.Reboot,
+		arg.Snapshot,
 		arg.UpdateWindow,
 		arg.UpdatedBy,
 	)
@@ -348,18 +352,19 @@ func (q *Queries) UpsertClusterUpdatePolicy(ctx context.Context, arg UpsertClust
 		&i.UpdateWindow,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Snapshot,
 	)
 	return i, err
 }
 
 const upsertEnvUpdatePolicy = `-- name: UpsertEnvUpdatePolicy :one
-INSERT INTO update_policies (environment, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+INSERT INTO update_policies (environment, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, snapshot, update_window, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
 ON CONFLICT (environment) DO UPDATE SET
     enabled = EXCLUDED.enabled, apt = EXCLUDED.apt, apt_full = EXCLUDED.apt_full, apt_autoremove = EXCLUDED.apt_autoremove,
-    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot,
+    docker = EXCLUDED.docker, docker_prune = EXCLUDED.docker_prune, reboot = EXCLUDED.reboot, snapshot = EXCLUDED.snapshot,
     update_window = EXCLUDED.update_window, updated_by = EXCLUDED.updated_by, updated_at = now()
-RETURNING id, environment, cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_at, updated_by
+RETURNING id, environment, cluster_id, enabled, apt, apt_full, apt_autoremove, docker, docker_prune, reboot, update_window, updated_at, updated_by, snapshot
 `
 
 type UpsertEnvUpdatePolicyParams struct {
@@ -371,6 +376,7 @@ type UpsertEnvUpdatePolicyParams struct {
 	Docker        bool
 	DockerPrune   bool
 	Reboot        bool
+	Snapshot      bool
 	UpdateWindow  string
 	UpdatedBy     *uuid.UUID
 }
@@ -385,6 +391,7 @@ func (q *Queries) UpsertEnvUpdatePolicy(ctx context.Context, arg UpsertEnvUpdate
 		arg.Docker,
 		arg.DockerPrune,
 		arg.Reboot,
+		arg.Snapshot,
 		arg.UpdateWindow,
 		arg.UpdatedBy,
 	)
@@ -403,6 +410,7 @@ func (q *Queries) UpsertEnvUpdatePolicy(ctx context.Context, arg UpsertEnvUpdate
 		&i.UpdateWindow,
 		&i.UpdatedAt,
 		&i.UpdatedBy,
+		&i.Snapshot,
 	)
 	return i, err
 }

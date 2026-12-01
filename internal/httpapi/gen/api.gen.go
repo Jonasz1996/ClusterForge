@@ -15085,6 +15085,9 @@ type UpdateInput struct {
 	// Reboot Herstarten als de node daar na de update om vraagt
 	Reboot *bool `json:"reboot,omitempty"`
 
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit)
+	Snapshot *bool `json:"snapshot,omitempty"`
+
 	// StartFrom Fase 47: een clusterupdate hervatten vanaf deze node; de nodes ervoor zijn al bijgewerkt. Alleen met cluster_id
 	StartFrom *openapi_types.UUID `json:"start_from,omitempty"`
 }
@@ -15193,6 +15196,9 @@ type UpdatePolicy struct {
 	Enabled       bool `json:"enabled"`
 	Reboot        bool `json:"reboot"`
 
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt
+	Snapshot *bool `json:"snapshot,omitempty"`
+
 	// Window Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00"
 	Window string `json:"window"`
 }
@@ -15209,6 +15215,9 @@ type UpdatePolicyInput struct {
 	DockerPrune bool    `json:"docker_prune"`
 	Enabled     bool    `json:"enabled"`
 	Reboot      bool    `json:"reboot"`
+
+	// Snapshot Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt
+	Snapshot *bool `json:"snapshot,omitempty"`
 
 	// Window Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00"
 	Window string `json:"window"`

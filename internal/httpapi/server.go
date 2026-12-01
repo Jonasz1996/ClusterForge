@@ -422,6 +422,8 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
 		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
+		api.With(s.requireSession).Get("/update-snapshots", s.listUpdateSnapshots)
+		api.With(s.requireSession).Post("/update-snapshots/delete", s.deleteUpdateSnapshots)
 		api.With(s.requireSession).Get("/game-modes", s.gameModes)
 		api.With(s.requireSession).Get("/backup-plan", s.backupPlan)
 		api.With(s.requireSession).Get("/disk-wear", s.diskWear)

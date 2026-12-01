@@ -2511,6 +2511,21 @@ type UpdatePolicy struct {
 	UpdateWindow  string
 	UpdatedAt     time.Time
 	UpdatedBy     *uuid.UUID
+	Snapshot      bool
+}
+
+type UpdateSnapshot struct {
+	ID           uuid.UUID
+	NodeID       uuid.UUID
+	HostNodeID   uuid.UUID
+	GuestType    string
+	Vmid         int32
+	Name         string
+	JobID        *uuid.UUID
+	TakenAt      time.Time
+	RolledBackAt *time.Time
+	DeletedAt    *time.Time
+	DeletedBy    *uuid.UUID
 }
 
 type UpkeepPolicy struct {

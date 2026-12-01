@@ -27,6 +27,7 @@ type policyView struct {
 	Docker        bool   `json:"docker"`
 	DockerPrune   bool   `json:"docker_prune"`
 	Reboot        bool   `json:"reboot"`
+	Snapshot      bool   `json:"snapshot"`
 	Window        string `json:"window"`
 }
 
@@ -35,7 +36,7 @@ func toPolicyView(p updates.Policy) policyView { return policyView(p) }
 func fromPolicy(p gen.UpdatePolicy) updates.Policy {
 	return updates.Policy{
 		Enabled: p.Enabled, Apt: p.Apt, AptFull: p.AptFull, AptAutoremove: p.AptAutoremove, Docker: p.Docker,
-		DockerPrune: p.DockerPrune, Reboot: p.Reboot, Window: p.Window,
+		DockerPrune: p.DockerPrune, Reboot: p.Reboot, Snapshot: p.Snapshot != nil && *p.Snapshot, Window: p.Window,
 	}
 }
 
@@ -114,7 +115,7 @@ func (s *Server) SetEnvUpdatePolicy(w http.ResponseWriter, r *http.Request, envi
 	}
 	pol := updates.Policy{
 		Enabled: in.Enabled, Apt: in.Apt, AptFull: in.AptFull, AptAutoremove: in.AptAutoremove, Docker: in.Docker,
-		DockerPrune: in.DockerPrune, Reboot: in.Reboot, Window: in.Window,
+		DockerPrune: in.DockerPrune, Reboot: in.Reboot, Snapshot: in.Snapshot != nil && *in.Snapshot, Window: in.Window,
 	}
 	if err := s.updates.SetEnvPolicy(r.Context(), events.User(p.User.ID), &p.User.ID, environment, pol); err != nil {
 		s.updateError(w, r, err)

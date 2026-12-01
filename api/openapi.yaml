@@ -15915,6 +15915,7 @@ components:
                   to: { type: string }
         reboot: { type: boolean, description: Herstarten als de node daar na de update om vraagt }
         failover: { type: boolean, description: De VIP-houder eerst failoveren naar een bijgewerkte node (standaard aan) }
+        snapshot: { type: boolean, description: Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien (standaard uit) }
         confirm: { type: string, description: De slug van het prodcluster, ter bevestiging }
         start_from: { type: string, format: uuid, description: "Fase 47: een clusterupdate hervatten vanaf deze node; de nodes ervoor zijn al bijgewerkt. Alleen met cluster_id" }
     UpdateResumeHint:
@@ -16002,6 +16003,7 @@ components:
         docker: { type: boolean }
         docker_prune: { type: boolean }
         reboot: { type: boolean }
+        snapshot: { type: boolean, description: Voor elke node een Proxmox-snapshot nemen en bij een fout terugdraaien; snapshots blijven staan tot je ze opruimt }
         window: { type: string, description: Zoals "zo 03:00-05:00" of "dagelijks 02:00-04:00", in de tijdzone van de server }
     UpdatePolicyInput:
       allOf:

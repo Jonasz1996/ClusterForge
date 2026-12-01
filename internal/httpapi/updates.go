@@ -163,7 +163,8 @@ func (s *Server) StartUpdates(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	req := updates.Request{ClusterID: in.ClusterId, Reboot: in.Reboot != nil && *in.Reboot, NoFailover: in.Failover != nil && !*in.Failover, StartFrom: in.StartFrom}
+	req := updates.Request{ClusterID: in.ClusterId, Reboot: in.Reboot != nil && *in.Reboot, NoFailover: in.Failover != nil && !*in.Failover, StartFrom: in.StartFrom,
+		Snapshot: in.Snapshot != nil && *in.Snapshot}
 	if in.NodeIds != nil {
 		req.NodeIDs = *in.NodeIds
 	}
