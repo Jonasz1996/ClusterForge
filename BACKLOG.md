@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00225 (00224 notitie per 
 | 347 | Sessies van een ander account afmelden | #624 |
 | 348 | Accounts: uitleg voor een kijker | #625 |
 | 349 | CLI user create | #626 |
-| 350 | Weekmelding: break-glass niet getest | PR_NR |
+| 350 | Weekmelding: break-glass niet getest | #627 |
