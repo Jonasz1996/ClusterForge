@@ -199,6 +199,14 @@ export const promAlerts: PromAlert[] = [
     summary: "Een CrowdSec-bouncer houdt geen bans meer tegen.",
   },
   {
+    alert: "ClusterForgeMeldingenBovenGrens",
+    expr: 'clusterforge_notify_outcomes_24h{outcome="limited"} > 0',
+    for: "5m",
+    severity: "warning",
+    summary:
+      "Er gingen meldingen niet weg omdat er meer dan 30 per uur waren; kijk bij Instellingen → Meldingen wat zo luid is.",
+  },
+  {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",

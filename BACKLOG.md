@@ -97,7 +97,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 197 | Prometheus: `clusterforge_notify_outcomes_total{outcome}` uit het meldingenlogboek | metrics | M | Zien hoeveel er gebundeld of tegengehouden wordt, ook buiten ClusterForge. |
 | 198 | Dag- en weekoverzicht: hoeveel meldingen gebundeld, herhaald of gedempt waren | meldingen | L | Wie het overzicht leest, ziet dat er ruis tegengehouden is. |
 | 199 | Dempen voor een tijd (24 uur, 7 dagen) naast voor altijd | meldingen | M | Een storing die je kent, wil je even stil; niet voorgoed vergeten. |
 | 200 | Wat moet ik doen: één soort melding meer dan 50 keer per dag | meldingen | M | Ruis valt op, met een knop naar Instellingen → Meldingen. |
@@ -309,4 +308,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 193 | Wat moet ik doen: back-upcontrole | #463 |
 | 194 | Voorbeeldalarmen als bestand | #465 |
 | 195 | Handleiding Prometheus | #466 |
-| 196 | API-gids ronde 16 | PR_NR |
+| 196 | API-gids ronde 16 | #471 |
+| 197 | Prometheus: meldingen per uitkomst | #472 |
