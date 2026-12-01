@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 173 | Test: /metrics is geldige Prometheus-tekst (één HELP en TYPE per naam, geen dubbel voorvoegsel, labels ge-escaped) | test | H | #431 had clusterforge_clusterforge_ en de test zag het niet. |
 | 174 | OpenAPI: ClusterForge zelf (/self, metrics-import, check-image, move, update) | docs | M | Vijf routes nog buiten de beschrijving. |
 | 175 | OpenAPI: aiverslag (overzicht, samenvatting, api, call, install) | docs | M | Vijf routes nog buiten de beschrijving. |
 | 176 | OpenAPI: runbook-steps, vip-advice en game-mode | docs | M | Drie losse routes nog buiten de beschrijving. |
@@ -270,3 +269,4 @@ Prometheus.
 | 170 | OpenAPI mailrelay en params/reveal | #437 |
 | 171 | OpenAPI nodes/{id}/pentest | #438 |
 | 172 | API-gids ronde 14 | PR_NR |
+| 173 | Test Prometheus-tekst | PR_NR |
