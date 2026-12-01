@@ -53,7 +53,7 @@ func jobIDs(jobs []store.Job) []string {
 	return ids
 }
 
-func (s *Server) gameModeStart(w http.ResponseWriter, r *http.Request) {
+func (s *Server) StartGameMode(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -76,7 +76,7 @@ func (s *Server) gameModeStart(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"game_mode": m, "job_ids": jobIDs(jobs)})
 }
 
-func (s *Server) gameModeEnd(w http.ResponseWriter, r *http.Request) {
+func (s *Server) EndGameMode(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

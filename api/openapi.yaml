@@ -782,6 +782,100 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/GameMode" }
         "401": { $ref: "#/components/responses/Error" }
+  /update-snapshots:
+    get:
+      operationId: listUpdateSnapshots
+      summary: Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [snapshots]
+                properties:
+                  snapshots:
+                    type: array
+                    items: { $ref: "#/components/schemas/UpdateSnapshot" }
+        "401": { $ref: "#/components/responses/Error" }
+  /update-snapshots/delete:
+    post:
+      operationId: deleteUpdateSnapshots
+      summary: Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items: { type: string, format: uuid }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /game-mode/start:
+    post:
+      operationId: startGameMode
+      summary: Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id, vmids, hours]
+              properties:
+                node_id: { type: string, format: uuid }
+                vmids:
+                  type: array
+                  items: { type: integer }
+                hours: { type: integer, description: Na zoveel uur een herinnering }
+                accept_degraded: { type: boolean, description: Ook als een cluster daardoor verminderd raakt }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [game_mode, job_ids]
+                properties:
+                  game_mode: { $ref: "#/components/schemas/GameMode" }
+                  job_ids:
+                    type: array
+                    items: { type: string, format: uuid }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /game-mode/end:
+    post:
+      operationId: endGameMode
+      summary: Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id]
+              properties:
+                node_id: { type: string, format: uuid }
+                start: { type: boolean, description: De gasten weer starten }
+      responses:
+        "202": { $ref: "#/components/responses/JobsStarted" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /auth/login-blocks:
     get:
       operationId: listLoginBlocks
@@ -9906,6 +10000,21 @@ components:
       description: Zoekt in action, payload en de namen van gebruiker, cluster, node en taak
       schema: { type: string, maxLength: 200 }
   responses:
+    JobsStarted:
+      description: De gestarte taken
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job_ids]
+            properties:
+              job_ids:
+                type: array
+                items: { type: string, format: uuid }
+              failed:
+                type: array
+                items: { type: string }
+                description: Wat niet kon starten, met de reden
     Error:
       description: Fout
       content:
@@ -18924,6 +19033,21 @@ components:
           items: { type: integer }
         started_at: { type: string, format: date-time }
         remind_at: { type: string, format: date-time }
+    UpdateSnapshot:
+      type: object
+      required: [id, node_id, hostname, cluster, host, type, vmid, name, job_id, taken_at, rolled_back_at]
+      properties:
+        id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster: { type: string }
+        host: { type: string, description: De Proxmox-host }
+        type: { type: string, description: qemu of lxc }
+        vmid: { type: integer }
+        name: { type: string, description: Naam van de snapshot }
+        job_id: { type: string, format: uuid, nullable: true }
+        taken_at: { type: string, format: date-time }
+        rolled_back_at: { type: string, format: date-time, nullable: true }
     LoginBlocks:
       type: object
       required: [blocks]

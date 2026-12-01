@@ -37,7 +37,7 @@ type updateSnapshotOut struct {
 	RolledBackAt *time.Time `json:"rolled_back_at"`
 }
 
-func (s *Server) listUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	rows, err := s.q.ListUpdateSnapshots(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -53,7 +53,7 @@ func (s *Server) listUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"snapshots": out})
 }
 
-func (s *Server) deleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+func (s *Server) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return

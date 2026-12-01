@@ -15949,6 +15949,27 @@ type UpdateResumeInput struct {
 	SkipProjects *[]string           `json:"skip_projects,omitempty"`
 }
 
+// UpdateSnapshot defines model for UpdateSnapshot.
+type UpdateSnapshot struct {
+	Cluster string `json:"cluster"`
+
+	// Host De Proxmox-host
+	Host     string                                `json:"host"`
+	Hostname string                                `json:"hostname"`
+	Id       openapi_types.UUID                    `json:"id"`
+	JobId    nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+
+	// Name Naam van de snapshot
+	Name         string                       `json:"name"`
+	NodeId       openapi_types.UUID           `json:"node_id"`
+	RolledBackAt nullable.Nullable[time.Time] `json:"rolled_back_at"`
+	TakenAt      time.Time                    `json:"taken_at"`
+
+	// Type qemu of lxc
+	Type string `json:"type"`
+	Vmid int    `json:"vmid"`
+}
+
 // User defines model for User.
 type User struct {
 	CreatedAt time.Time          `json:"created_at"`
@@ -16700,6 +16721,13 @@ type TimelineLimit = int
 // TimelineTo defines model for TimelineTo.
 type TimelineTo = time.Time
 
+// JobsStarted defines model for JobsStarted.
+type JobsStarted struct {
+	// Failed Wat niet kon starten, met de reden
+	Failed *[]string            `json:"failed,omitempty"`
+	JobIds []openapi_types.UUID `json:"job_ids"`
+}
+
 // SetAgentEndpointsJSONBody defines parameters for SetAgentEndpoints.
 type SetAgentEndpointsJSONBody struct {
 	// NatsUrl host:poort, bijvoorbeeld 192.168.113.153:4222; leeg is de standaard
@@ -17099,6 +17127,25 @@ type ListFirewallTrafficParams struct {
 	Port      *int                `form:"port,omitempty" json:"port,omitempty"`
 	Hours     *int                `form:"hours,omitempty" json:"hours,omitempty"`
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// EndGameModeJSONBody defines parameters for EndGameMode.
+type EndGameModeJSONBody struct {
+	NodeId openapi_types.UUID `json:"node_id"`
+
+	// Start De gasten weer starten
+	Start *bool `json:"start,omitempty"`
+}
+
+// StartGameModeJSONBody defines parameters for StartGameMode.
+type StartGameModeJSONBody struct {
+	// AcceptDegraded Ook als een cluster daardoor verminderd raakt
+	AcceptDegraded *bool `json:"accept_degraded,omitempty"`
+
+	// Hours Na zoveel uur een herinnering
+	Hours  int                `json:"hours"`
+	NodeId openapi_types.UUID `json:"node_id"`
+	Vmids  []int              `json:"vmids"`
 }
 
 // ListGitChangesParams defines parameters for ListGitChanges.
@@ -17522,6 +17569,11 @@ type ListTestRunsParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// DeleteUpdateSnapshotsJSONBody defines parameters for DeleteUpdateSnapshots.
+type DeleteUpdateSnapshotsJSONBody struct {
+	Ids []openapi_types.UUID `json:"ids"`
+}
+
 // GetZabbixEventsParams defines parameters for GetZabbixEvents.
 type GetZabbixEventsParams struct {
 	Window *GetZabbixEventsParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -17888,6 +17940,12 @@ type AddFirewallRuleJSONRequestBody = FirewallRuleInput
 // UpdateFirewallSettingsJSONRequestBody defines body for UpdateFirewallSettings for application/json ContentType.
 type UpdateFirewallSettingsJSONRequestBody = FirewallSettingsInput
 
+// EndGameModeJSONRequestBody defines body for EndGameMode for application/json ContentType.
+type EndGameModeJSONRequestBody EndGameModeJSONBody
+
+// StartGameModeJSONRequestBody defines body for StartGameMode for application/json ContentType.
+type StartGameModeJSONRequestBody StartGameModeJSONBody
+
 // ApproveGitChangeJSONRequestBody defines body for ApproveGitChange for application/json ContentType.
 type ApproveGitChangeJSONRequestBody = GitApproveInput
 
@@ -18151,6 +18209,9 @@ type TestSyslogJSONRequestBody = SyslogSettings
 
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
+
+// DeleteUpdateSnapshotsJSONRequestBody defines body for DeleteUpdateSnapshots for application/json ContentType.
+type DeleteUpdateSnapshotsJSONRequestBody DeleteUpdateSnapshotsJSONBody
 
 // StartUpdatesJSONRequestBody defines body for StartUpdates for application/json ContentType.
 type StartUpdatesJSONRequestBody = UpdateInput
@@ -18940,6 +19001,12 @@ type ServerInterface interface {
 	// ListFirewallTraffic Verkeer naar dichte poorten, per node, bron en poort (meeste pakketten eerst)
 	// (GET /firewall/traffic)
 	ListFirewallTraffic(w http.ResponseWriter, r *http.Request, params ListFirewallTrafficParams)
+	// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+	// (POST /game-mode/end)
+	EndGameMode(w http.ResponseWriter, r *http.Request)
+	// StartGameMode Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+	// (POST /game-mode/start)
+	StartGameMode(w http.ResponseWriter, r *http.Request)
 	// ListGameModes Hosts waarop de spelmodus nu aan staat
 	// (GET /game-modes)
 	ListGameModes(w http.ResponseWriter, r *http.Request)
@@ -19690,6 +19757,12 @@ type ServerInterface interface {
 	// RestoreTestRun Opnieuw herstellen (admin)
 	// (POST /test-runs/{runId}/restore)
 	RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+	// (GET /update-snapshots)
+	ListUpdateSnapshots(w http.ResponseWriter, r *http.Request)
+	// DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+	// (POST /update-snapshots/delete)
+	DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request)
 	// ListUpdates Updates per node, uit de facts (fase 10)
 	// (GET /updates)
 	ListUpdates(w http.ResponseWriter, r *http.Request)
@@ -21277,6 +21350,18 @@ func (_ Unimplemented) ListFirewallTraffic(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// EndGameMode Spelmodus stoppen; met start gaan de gasten weer aan (admin)
+// (POST /game-mode/end)
+func (_ Unimplemented) EndGameMode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartGameMode Spelmodus aanzetten op een Proxmox-host; de gekozen gasten gaan uit (admin, met bevestiging in het scherm)
+// (POST /game-mode/start)
+func (_ Unimplemented) StartGameMode(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListGameModes Hosts waarop de spelmodus nu aan staat
 // (GET /game-modes)
 func (_ Unimplemented) ListGameModes(w http.ResponseWriter, r *http.Request) {
@@ -22774,6 +22859,18 @@ func (_ Unimplemented) GetTestRun(w http.ResponseWriter, r *http.Request, runId 
 // RestoreTestRun Opnieuw herstellen (admin)
 // (POST /test-runs/{runId}/restore)
 func (_ Unimplemented) RestoreTestRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUpdateSnapshots Snapshots die het update-venster nam; ClusterForge verwijdert ze nooit vanzelf (backlog 3)
+// (GET /update-snapshots)
+func (_ Unimplemented) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteUpdateSnapshots Update-snapshots verwijderen, 1 tot 50 tegelijk; elk wordt een taak (admin, met bevestiging in het scherm)
+// (POST /update-snapshots/delete)
+func (_ Unimplemented) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29483,6 +29580,34 @@ func (siw *ServerInterfaceWrapper) ListFirewallTraffic(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListFirewallTraffic(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndGameMode operation middleware
+func (siw *ServerInterfaceWrapper) EndGameMode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndGameMode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartGameMode operation middleware
+func (siw *ServerInterfaceWrapper) StartGameMode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartGameMode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36286,6 +36411,34 @@ func (siw *ServerInterfaceWrapper) RestoreTestRun(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListUpdateSnapshots operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateSnapshots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUpdateSnapshots operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUpdateSnapshots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUpdateSnapshots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUpdates operation middleware
 func (siw *ServerInterfaceWrapper) ListUpdates(w http.ResponseWriter, r *http.Request) {
 
@@ -37270,6 +37423,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/game-modes", wrapper.ListGameModes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/update-snapshots", wrapper.ListUpdateSnapshots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/update-snapshots/delete", wrapper.DeleteUpdateSnapshots)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/game-mode/start", wrapper.StartGameMode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/game-mode/end", wrapper.EndGameMode)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)
