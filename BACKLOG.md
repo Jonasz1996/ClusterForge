@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 222 | Ruis: periode 24 uur, 7 of 30 dagen | #494 |
 | 223 | Weekrapport noemt de luidste titel | #495 |
 | 224 | Data: tabel notify_titles | #496 |
-| 225 | Data: tabel logins_daily | PR_NR |
+| 225 | Data: tabel logins_daily | #497 |
