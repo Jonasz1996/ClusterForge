@@ -8804,6 +8804,9 @@ type CrowdSecNotifyChannel struct {
 	// Quiet Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles
 	Quiet *CrowdSecNotifyChannelQuiet `json:"quiet,omitempty"`
 
+	// Recent Alleen bij de meldingen van ClusterForge (backlog 262): de laatste 5 afleveringen, nieuwste eerst
+	Recent *[]NotifyDelivery `json:"recent,omitempty"`
+
 	// Reminders Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level
 	Reminders *CrowdSecNotifyChannelReminders `json:"reminders,omitempty"`
 
@@ -14387,6 +14390,16 @@ type NotifyChannelLast struct {
 	Fails *int  `json:"fails,omitempty"`
 	Ok    bool  `json:"ok"`
 	Test  *bool `json:"test,omitempty"`
+}
+
+// NotifyDelivery defines model for NotifyDelivery.
+type NotifyDelivery struct {
+	At time.Time `json:"at"`
+
+	// Event Soort melding (leeg bij een test of overzicht)
+	Event string `json:"event"`
+	Ok    bool   `json:"ok"`
+	Test  bool   `json:"test"`
 }
 
 // NotifyInput defines model for NotifyInput.

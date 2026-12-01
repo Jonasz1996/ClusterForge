@@ -62,6 +62,26 @@ function LastLine({ last }: { last?: Last }) {
   );
 }
 
+type Recent = NonNullable<NotifySettings["channels"][number]["recent"]>;
+
+// RecentLine toont de laatste 5 afleveringen als bolletjes, nieuwste links
+// (backlog 262), zodat je ziet of een kanaal af en toe hapert.
+function RecentLine({ recent }: { recent?: Recent }) {
+  if (!recent || recent.length < 2) return null;
+  return (
+    <p className="flex w-full items-center gap-1 text-xs text-slate-500">
+      Laatste {recent.length}:
+      {recent.map((d, i) => (
+        <span
+          key={i}
+          title={`${new Date(d.at).toLocaleString("nl-BE")}: ${d.test ? "test" : d.event || "overzicht"}, ${d.ok ? "aangekomen" : "mislukt"}`}
+          className={`inline-block h-2.5 w-2.5 rounded-full ${d.ok ? "bg-emerald-500" : "bg-red-500"}`}
+        />
+      ))}
+    </p>
+  );
+}
+
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
   {
     k: "ntfy",
@@ -363,6 +383,9 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                 </Button>
               )}
               <LastLine last={lastOf(x.id)} />
+              <RecentLine
+                recent={n.channels.find((c) => c.id === x.id)?.recent}
+              />
             </div>
           );
         })}

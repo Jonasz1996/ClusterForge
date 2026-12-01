@@ -19975,6 +19975,18 @@ components:
         reminders: { type: string, enum: [auto, always, never], description: "Alleen bij de meldingen van ClusterForge (backlog 76): herinneringen 'nog altijd rood'; auto volgt min_level" }
         quiet: { type: string, enum: [follow, off], description: "Alleen bij de meldingen van ClusterForge (backlog 201): follow volgt de stille uren, off krijgt ook dan alles" }
         last: { $ref: "#/components/schemas/NotifyChannelLast" }
+        recent:
+          type: array
+          description: "Alleen bij de meldingen van ClusterForge (backlog 262): de laatste 5 afleveringen, nieuwste eerst"
+          items: { $ref: "#/components/schemas/NotifyDelivery" }
+    NotifyDelivery:
+      type: object
+      required: [at, ok, test, event]
+      properties:
+        at: { type: string, format: date-time }
+        ok: { type: boolean }
+        test: { type: boolean }
+        event: { type: string, description: "Soort melding (leeg bij een test of overzicht)" }
     NotifyChannelLast:
       type: object
       description: Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt

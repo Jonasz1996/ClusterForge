@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 262 | Meldingen: bij een kanaal de laatste 5 afleveringen tonen (uit notify_deliveries) | meldingen | L | Zien wanneer een kanaal begon te falen. |
 | 263 | Prometheus: afleveringen per kanaal in 24 uur, gelukt en mislukt | metrics | L | Een kanaal dat half werkt opmerken. |
 | 264 | Ruis: de tabel als CSV | meldingen | L | De cijfers verder bekijken. |
 | 265 | Data: `zabbix_problems` krijgt de tags | data | L | Problemen per dienst groeperen. |
@@ -394,3 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 259 | Data: tabel `findings` | #533 |
 | 260 | Grafana-paneel Certificaten | #534 |
 | 261 | Grafana-paneel Agents | #535 |
+| 262 | Laatste 5 afleveringen per kanaal | PR_NR |

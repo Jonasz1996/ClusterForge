@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -178,6 +179,10 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 	if st.Rules.Bundle == "off" {
 		out.Rules.Bundle = ptr(gen.NotifyRulesBundleOff)
 	}
+	recent, err := s.recentDeliveries(r.Context())
+	if err != nil {
+		s.log.WarnContext(r.Context(), "meldingen: laatste afleveringen", "err", err)
+	}
 	for _, c := range st.Channels {
 		lvl := gen.CrowdSecNotifyChannelMinLevelAll
 		if c.MinLevel != "" {
@@ -201,6 +206,9 @@ func (s *Server) writeNotify(w http.ResponseWriter, r *http.Request, st notify.S
 			if l.Error != "" {
 				ch.Last.Error = &l.Error
 			}
+		}
+		if r, ok := recent[c.ID]; ok {
+			ch.Recent = &r
 		}
 		out.Channels = append(out.Channels, ch)
 	}
@@ -271,4 +279,26 @@ func (s *Server) MuteNotify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// recentDeliveries geeft per kanaal-id de laatste 5 afleveringen, nieuwste
+// eerst (backlog 262), uit notify_deliveries.
+func (s *Server) recentDeliveries(ctx context.Context) (map[string][]gen.NotifyDelivery, error) {
+	out := map[string][]gen.NotifyDelivery{}
+	rows, err := s.pool.Query(ctx, `SELECT channel_id, ts, ok, test, event FROM (
+		SELECT channel_id, ts, ok, test, event, row_number() OVER (PARTITION BY channel_id ORDER BY ts DESC, id DESC) AS n
+		FROM notify_deliveries) d WHERE n <= 5 ORDER BY channel_id, ts DESC`)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var d gen.NotifyDelivery
+		if err := rows.Scan(&id, &d.At, &d.Ok, &d.Test, &d.Event); err != nil {
+			return out, err
+		}
+		out[id] = append(out[id], d)
+	}
+	return out, rows.Err()
 }
