@@ -306,6 +306,16 @@ func (s *Service) ResetByCode(ctx context.Context, code string, ttl time.Duratio
 // Bij de eerste login stelt de gebruiker verplicht een eigen wachtwoord en
 // 2FA in, zoals na een reset. actor is de beheerder die het doet.
 func (s *Service) CreateLocalUser(ctx context.Context, actor events.Actor, username string, role store.UserRole, ttl time.Duration) (ResetResult, error) {
+	return s.createLocalUser(ctx, actor, "gui", username, role, ttl)
+}
+
+// CreateLocalUserByCLI (backlog 349) is CreateLocalUser voor `user create`
+// op de server, zonder webinterface.
+func (s *Service) CreateLocalUserByCLI(ctx context.Context, username string, role store.UserRole, ttl time.Duration) (ResetResult, error) {
+	return s.createLocalUser(ctx, events.System(), "cli", username, role, ttl)
+}
+
+func (s *Service) createLocalUser(ctx context.Context, actor events.Actor, via, username string, role store.UserRole, ttl time.Duration) (ResetResult, error) {
 	username = strings.TrimSpace(username)
 	if !usernameRe.MatchString(username) {
 		return ResetResult{}, ValidationError{"gebruikersnaam: 2 tot 64 tekens, letters, cijfers, punt, streepje of underscore"}
@@ -343,7 +353,7 @@ func (s *Service) CreateLocalUser(ctx context.Context, actor events.Actor, usern
 		Actor: actor, SubjectType: "user", SubjectID: user.ID.String(),
 		Action: "user.created",
 		Payload: map[string]any{
-			"username": user.Username, "role": string(user.Role), "via": "gui",
+			"username": user.Username, "role": string(user.Role), "via": via,
 			"expires_at": expires.UTC().Format(time.RFC3339),
 		},
 	})
