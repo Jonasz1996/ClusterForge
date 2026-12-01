@@ -131,10 +131,18 @@ func run(args []string) error {
 		}
 		return adminCreate(args[2:])
 	case "user":
-		if len(args) < 2 || args[1] != "reset" {
+		if len(args) < 2 {
 			return usage()
 		}
-		return userReset(args[2:])
+		switch args[1] {
+		case "reset":
+			return userReset(args[2:])
+		case "list":
+			return userList()
+		case "break-glass":
+			return userBreakGlass(args[2:])
+		}
+		return usage()
 	case "version":
 		fmt.Println(version)
 		return nil
@@ -144,7 +152,7 @@ func run(args []string) error {
 }
 
 func usage() error {
-	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user reset|healthcheck|version>`)
+	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user reset|user list|user break-glass <naam> aan|uit|healthcheck|version>`)
 }
 
 func newLogger(level string) *slog.Logger {

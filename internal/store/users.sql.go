@@ -409,6 +409,53 @@ func (q *Queries) ListUsers(ctx context.Context) ([]ListUsersRow, error) {
 	return items, nil
 }
 
+const listUsersOverview = `-- name: ListUsersOverview :many
+SELECT u.username, u.role, (u.totp_enabled_at IS NOT NULL)::boolean AS totp, u.break_glass, (u.disabled_at IS NOT NULL)::boolean AS disabled,
+    (u.oidc_subject IS NOT NULL)::boolean AS linked,
+    coalesce((SELECT max(e.ts) FROM events e WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text), 'epoch')::timestamptz AS last_login
+FROM users u ORDER BY lower(u.username)
+`
+
+type ListUsersOverviewRow struct {
+	Username   string
+	Role       UserRole
+	Totp       bool
+	BreakGlass bool
+	Disabled   bool
+	Linked     bool
+	LastLogin  time.Time
+}
+
+// Backlog 338: alle accounts voor `user list`, met de laatste login.
+// Nooit aangemeld: last_login is 1970-01-01.
+func (q *Queries) ListUsersOverview(ctx context.Context) ([]ListUsersOverviewRow, error) {
+	rows, err := q.db.Query(ctx, listUsersOverview)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUsersOverviewRow{}
+	for rows.Next() {
+		var i ListUsersOverviewRow
+		if err := rows.Scan(
+			&i.Username,
+			&i.Role,
+			&i.Totp,
+			&i.BreakGlass,
+			&i.Disabled,
+			&i.Linked,
+			&i.LastLogin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const resetUserByCLI = `-- name: ResetUserByCLI :exec
 UPDATE users SET
     password_hash = $2,
@@ -445,6 +492,20 @@ type SetPendingTOTPSecretParams struct {
 
 func (q *Queries) SetPendingTOTPSecret(ctx context.Context, arg SetPendingTOTPSecretParams) error {
 	_, err := q.db.Exec(ctx, setPendingTOTPSecret, arg.ID, arg.TotpSecret)
+	return err
+}
+
+const setUserBreakGlass = `-- name: SetUserBreakGlass :exec
+UPDATE users SET break_glass = $2, updated_at = now() WHERE id = $1
+`
+
+type SetUserBreakGlassParams struct {
+	ID         uuid.UUID
+	BreakGlass bool
+}
+
+func (q *Queries) SetUserBreakGlass(ctx context.Context, arg SetUserBreakGlassParams) error {
+	_, err := q.db.Exec(ctx, setUserBreakGlass, arg.ID, arg.BreakGlass)
 	return err
 }
 
