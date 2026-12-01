@@ -68,6 +68,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	s.promChain(r.Context(), m)
 	s.promLimited(r.Context(), m)
+	s.promRequests(r.Context(), m)
 
 	m.help("clusterforge_clusters", "gauge", "Aantal clusters per status.")
 	cs := map[string]int{}
@@ -331,5 +332,46 @@ func (s *Server) promLimited(ctx context.Context, m *promWriter) {
 	m.help("clusterforge_api_token_rate_limited_total", "counter", "Aanvragen die per token geremd werden (429) sinds de start van de server.")
 	for _, l := range lines {
 		m.line("clusterforge_api_token_rate_limited_total", map[string]string{"token": l.t.name, "kind": l.t.kind}, float64(l.n))
+	}
+}
+
+// promRequests schrijft per API-token de aanvragen sinds de start van de
+// server (backlog 103).
+func (s *Server) promRequests(ctx context.Context, m *promWriter) {
+	if s.tokenUsage == nil {
+		return
+	}
+	totals := s.tokenUsage.totals()
+	if len(totals) == 0 {
+		return
+	}
+	ids := make([]uuid.UUID, 0, len(totals))
+	for id := range totals {
+		ids = append(ids, id)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id, name FROM api_tokens WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return
+	}
+	type line struct {
+		name string
+		n    int64
+	}
+	var lines []line
+	for rows.Next() {
+		var id uuid.UUID
+		var name string
+		if rows.Scan(&id, &name) == nil {
+			lines = append(lines, line{name, totals[id]})
+		}
+	}
+	rows.Close()
+	if len(lines) == 0 {
+		return
+	}
+	sort.Slice(lines, func(i, j int) bool { return lines[i].name < lines[j].name })
+	m.help("clusterforge_api_token_requests_total", "counter", "Aanvragen per API-token sinds de start van de server.")
+	for _, l := range lines {
+		m.line("clusterforge_api_token_requests_total", map[string]string{"token": l.name}, float64(l.n))
 	}
 }
