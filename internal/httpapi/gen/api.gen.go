@@ -14660,6 +14660,9 @@ type OidcAccount struct {
 type OidcLogin struct {
 	ButtonLabel string `json:"button_label"`
 	Enabled     bool   `json:"enabled"`
+
+	// Reachable Backlog 332: antwoordt Authentik (discovery, hoogstens 2 seconden, 1 minuut bewaard). Alleen als enabled; false: de loginpagina opent meteen de lokale login.
+	Reachable *bool `json:"reachable,omitempty"`
 }
 
 // OidcSettings defines model for OidcSettings.

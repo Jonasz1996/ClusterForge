@@ -29,7 +29,10 @@ export default function LoginPage() {
     retry: false,
   });
   const oidcOn = oidc.data?.enabled ?? false;
-  const [showLocal, setShowLocal] = useState(false);
+  const [showLocalClicked, setShowLocal] = useState(false);
+  // Backlog 332: antwoordt Authentik niet, dan meteen de lokale login.
+  const authentikDown = oidcOn && oidc.data?.reachable === false;
+  const showLocal = showLocalClicked || authentikDown;
   const [oidcError, setOidcError] = useState<string | null>(null);
 
   // Kwam je hier vanaf een andere pagina, dan was je sessie verlopen.
@@ -121,6 +124,12 @@ export default function LoginPage() {
                   ? "Meld je hieronder lokaal aan; daarna ga je meteen naar Authentik koppelen."
                   : "Lokaal aanmelden met gebruikersnaam, wachtwoord en code werkt altijd."}
               </span>
+            </Alert>
+          )}
+          {authentikDown && !oidcError && (
+            <Alert kind="info">
+              Authentik antwoordt nu niet. Meld je hieronder lokaal aan met gebruikersnaam, wachtwoord en code (of met het
+              break-glass-account).
             </Alert>
           )}
           {error && <Alert>{error}</Alert>}

@@ -161,7 +161,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 332 | Loginpagina: antwoordt Authentik niet (korte controle, 1 minuut bewaard), dan staat de lokale login meteen open met de uitleg | web | H | SSO-principe: als Authentik plat ligt, zie je meteen de noodweg. |
 | 333 | Wat moet ik doen: inloggen via Authentik staat aan maar Authentik antwoordt niet, met de break-glass-weg in de hulp | aandacht | H | Weten dat SSO stuk is voor iemand belt. |
 | 334 | Prometheus-alarmen ClusterForgeGeenBreakGlass en ClusterForgeBreakGlassNietGetest | metriek | M | Dezelfde bewaking als 328, voor wie in Grafana kijkt. |
 | 335 | Accounts: openstaande tijdelijke wachtwoorden tonen (wacht op eerste login, verloopt om …) | web | M | Zien wie nog niet ingelogd is na aanmaken of herstel. |
@@ -508,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 322 | Draaiboek: alarm nieuwe versie start niet gezond | #606 |
 | 323 | Weekrapport: mislukte Toepassen per cluster | #607 |
 | 324 | API-gids ronde 26 en lijst ronde 27 | #608 |
+| 332 | Loginpagina: lokale login open als Authentik niet antwoordt | PR_NR |

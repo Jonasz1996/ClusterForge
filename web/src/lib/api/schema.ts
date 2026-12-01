@@ -14259,6 +14259,8 @@ export interface components {
     OidcLogin: {
       enabled: boolean;
       button_label: string;
+      /** @description Backlog 332: antwoordt Authentik (discovery, hoogstens 2 seconden, 1 minuut bewaard). Alleen als enabled; false: de loginpagina opent meteen de lokale login. */
+      reachable?: boolean;
     };
     OidcSettings: {
       enabled: boolean;
