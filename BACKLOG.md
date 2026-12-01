@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 223 | Weekrapport noemt de luidste titel | #495 |
 | 224 | Data: tabel notify_titles | #496 |
 | 225 | Data: tabel logins_daily | #497 |
-| 226 | Data: tabel jobs | PR_NR |
+| 226 | Data: tabel jobs | #498 |
