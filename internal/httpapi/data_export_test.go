@@ -85,6 +85,16 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `{"count":2,"day":"`) || !strings.Contains(body, `"event":"job.failed","level":"warning","outcome":"repeat"}`) {
 		t.Errorf("notify_daily: %s", body)
 	}
+	// Backlog 212: Wat moet ik doen, met sinds wanneer (de luide meldingen
+	// van backlog 200 geven een regel).
+	if _, err := e.pool.Exec(ctx, `INSERT INTO notify_log (event, level, title, key, outcome)
+		SELECT 'vip.flapping', 'warning', 't', 'k', 'repeat' FROM generate_series(1, 51)`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/attention", tok.Token)
+	if !strings.Contains(body, `"id":"notify-noise"`) || !strings.Contains(body, `"tone":"amber"`) || !strings.Contains(body, `"since":"`) {
+		t.Errorf("attention: %s", body)
+	}
 	for _, q := range []string{"/data/clusters?format=xml", "/data/incidents?from=gisteren", "/data/incidents?from=2026-01-02&to=2026-01-01", "/data/incidents?from=2020-01-01&to=2026-01-01"} {
 		if s, _ := getBody(t, c.base+"/api/v1"+q, tok.Token); s != http.StatusBadRequest {
 			t.Errorf("%s: %d, 400 verwacht", q, s)

@@ -52,6 +52,20 @@ func (s *Server) GetAttention(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention, error) {
+	items, err := s.attentionShared(ctx)
+	if err != nil {
+		return gen.Attention{}, err
+	}
+	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
+	if s.needs2FA(ctx, p) {
+		items = append(items, gen.AttentionItem{Id: "totp-off", Tone: amber, Title: "Tweestapsverificatie staat uit voor je account", Detail: "Nodig voor acties op prod", Href: "/instellingen#tweestap", Count: 1})
+	}
+	return attentionFinish(items, red), nil
+}
+
+// attentionShared geeft de regels die voor iedereen gelden, zonder wat
+// weggezet is: uit de cache, als kopie die de aanroeper mag wijzigen.
+func (s *Server) attentionShared(ctx context.Context) ([]gen.AttentionItem, error) {
 	event := int64(-1)
 	if s.attnTTL > 0 {
 		if id, err := s.q.MaxEventID(ctx); err == nil {
@@ -62,19 +76,15 @@ func (s *Server) attention(ctx context.Context, p auth.Principal) (gen.Attention
 		return s.attentionBase(ctx)
 	})
 	if err != nil {
-		return gen.Attention{}, err
+		return nil, err
 	}
 	// Een kopie: decorate en de sortering mogen de cache niet wijzigen.
 	items := slices.Clone(base)
-	red, amber := gen.AttentionItemToneRed, gen.AttentionItemToneAmber
 	// Backlog 17: wat iemand tijdelijk wegzette, valt weg.
 	if snoozed, err := s.snoozes(ctx); err == nil {
 		items = withoutSnoozed(items, snoozed)
 	}
-	if s.needs2FA(ctx, p) {
-		items = append(items, gen.AttentionItem{Id: "totp-off", Tone: amber, Title: "Tweestapsverificatie staat uit voor je account", Detail: "Nodig voor acties op prod", Href: "/instellingen#tweestap", Count: 1})
-	}
-	return attentionFinish(items, red), nil
+	return items, nil
 }
 
 // attentionBase verzamelt alles wat niet van de gebruiker afhangt. Het
