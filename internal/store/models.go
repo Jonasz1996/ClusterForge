@@ -2319,6 +2319,8 @@ type SecurityImportToken struct {
 	LastUsedAt *time.Time
 	LastUsedIp string
 	Imports    int32
+	ExpiresAt  *time.Time
+	RotatedAt  *time.Time
 }
 
 type SecurityInventory struct {

@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"context"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -206,6 +208,37 @@ func (s *Server) loginBlockAttention() []gen.AttentionItem {
 	return []gen.AttentionItem{{
 		Id: "login-blocked", Tone: gen.AttentionItemToneAmber, Count: len(blocks), Href: "/logboek",
 		Title:  plural(len(blocks), "blokkade", "blokkades") + " van inloggen na mislukte pogingen",
+		Detail: names(parts), Help: &help,
+	}}
+}
+
+// importTokenAttention (backlog 16): importsleutels die verlopen zijn of
+// binnen twee weken verlopen; het pentestproject kan dan niets meer sturen.
+func (s *Server) importTokenAttention(ctx context.Context) []gen.AttentionItem {
+	if s.security == nil {
+		return nil
+	}
+	list, err := s.security.ImportTokens(ctx)
+	if err != nil {
+		return nil
+	}
+	soon := time.Now().Add(14 * 24 * time.Hour)
+	var parts []string
+	for _, t := range list {
+		switch {
+		case t.Expired:
+			parts = append(parts, t.Name+" (verlopen)")
+		case t.ExpiresAt != nil && t.ExpiresAt.Before(soon):
+			parts = append(parts, t.Name+" (tot "+t.ExpiresAt.Local().Format("2/1")+")")
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	help := "Een importsleutel (cfi_) met een vervaldatum werkt daarna niet meer. Kies Vernieuwen bij de sleutel: je krijgt een nieuw geheim en een nieuwe termijn; zet het geheim daarna in het systeem dat de rapporten stuurt."
+	return []gen.AttentionItem{{
+		Id: "import-tokens-expiring", Tone: gen.AttentionItemToneAmber, Count: len(parts), Href: "/kwetsbaarheden/scans",
+		Title:  plural(len(parts), "importsleutel verloopt (bijna)", "importsleutels verlopen (bijna)"),
 		Detail: names(parts), Help: &help,
 	}}
 }

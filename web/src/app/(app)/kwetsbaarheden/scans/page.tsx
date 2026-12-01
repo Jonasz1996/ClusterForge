@@ -18,6 +18,7 @@ import {
   useImportScan,
   useImportTokens,
   useRevokeImportToken,
+  useRotateImportToken,
   useLinkScanner,
   useRunScan,
   useSaveScan,
@@ -604,10 +605,12 @@ function AutoImport() {
   const list = useImportTokens();
   const create = useCreateImportToken();
   const revoke = useRevokeImportToken();
+  const rotate = useRotateImportToken();
   const [name, setName] = useState("pentest-orchestrator");
+  const [days, setDays] = useState(365);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const path = create.data?.path ?? list.data?.path ?? "/api/import/v1/nmap";
-  const secret = create.data?.secret;
+  const secret = rotate.data?.secret ?? create.data?.secret;
   const cmd = `curl -fsS -H "Authorization: Bearer ${secret ?? "cfi_…"}" ${["02_tcp.xml", "03_udp.xml", "04_full_servers.xml"].map((f) => `-F file=@${f}`).join(" ")} ${origin}${path}`;
   return (
     <details className="rounded border border-slate-200 p-3 dark:border-slate-800">
@@ -623,11 +626,27 @@ function AutoImport() {
           <Field label="Naam van de sleutel" htmlFor="imp-tok">
             <Input id="imp-tok" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Button variant="secondary" disabled={create.isPending} onClick={() => create.mutate(name)}>
+          <Field label="Geldig" htmlFor="imp-days">
+            <Select id="imp-days" value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-auto">
+              <option value={90}>90 dagen</option>
+              <option value={365}>1 jaar</option>
+              <option value={730}>2 jaar</option>
+              <option value={0}>Verloopt niet</option>
+            </Select>
+          </Field>
+          <Button
+            variant="secondary"
+            disabled={create.isPending}
+            onClick={() => {
+              rotate.reset();
+              create.mutate({ name, days });
+            }}
+          >
             Sleutel maken
           </Button>
         </div>
         {create.isError && <Alert>{(create.error as Error).message}</Alert>}
+        {rotate.isError && <Alert>{(rotate.error as Error).message}</Alert>}
         {secret && <Alert kind="info">Kopieer de sleutel nu; ClusterForge toont hem niet opnieuw.</Alert>}
         <pre className="overflow-x-auto rounded bg-slate-50 p-2 text-xs whitespace-pre-wrap break-all dark:bg-slate-800">{cmd}</pre>
         <p className="text-xs text-slate-500">
@@ -642,8 +661,49 @@ function AutoImport() {
                 <span className="text-slate-500">
                   {t.imports} imports
                   {t.last_used_at ? `, laatst ${new Date(t.last_used_at).toLocaleString("nl-BE")} vanaf ${t.last_used_ip}` : ", nog niet gebruikt"}
+                  {t.rotated_at && `, vernieuwd ${new Date(t.rotated_at).toLocaleDateString("nl-BE")}`}
                 </span>
-                <button type="button" className="text-red-600 underline" disabled={revoke.isPending} onClick={() => revoke.mutate(t.id)}>
+                {t.expired ? (
+                  <span className="font-medium text-red-600">verlopen</span>
+                ) : t.expires_at ? (
+                  <span className="text-slate-500">geldig tot {new Date(t.expires_at).toLocaleDateString("nl-BE")}</span>
+                ) : (
+                  <span className="text-slate-500">verloopt niet</span>
+                )}
+                <button
+                  type="button"
+                  className="text-brand-600 underline"
+                  disabled={rotate.isPending}
+                  onClick={async () => {
+                    const ok = await askConfirm(`Sleutel ${t.name} vernieuwen?`, {
+                      title: "Importsleutel vernieuwen",
+                      confirmLabel: "Vernieuwen",
+                      what: `Je krijgt een nieuw geheim, geldig ${days === 0 ? "zonder einddatum" : `${days} dagen`} (de keuze bij Geldig). Het oude geheim werkt meteen niet meer.`,
+                      undo: "Nee: zet daarna het nieuwe geheim in het pentestsysteem.",
+                    });
+                    if (ok) {
+                      create.reset();
+                      rotate.mutate({ id: t.id, days });
+                    }
+                  }}
+                >
+                  vernieuwen
+                </button>
+                <button
+                  type="button"
+                  className="text-red-600 underline"
+                  disabled={revoke.isPending}
+                  onClick={async () => {
+                    const ok = await askConfirm(`Sleutel ${t.name} intrekken?`, {
+                      title: "Importsleutel intrekken",
+                      confirmLabel: "Intrekken",
+                      danger: true,
+                      what: "Het pentestsysteem kan met deze sleutel niets meer sturen.",
+                      undo: "Nee: maak daarna een nieuwe sleutel.",
+                    });
+                    if (ok) revoke.mutate(t.id);
+                  }}
+                >
                   intrekken
                 </button>
               </li>

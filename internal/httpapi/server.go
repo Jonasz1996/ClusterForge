@@ -434,6 +434,7 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/auto-brakes/resume", s.resumeAutoBrake)
 		api.With(s.requireSession).Get("/pbs-orphans", s.pbsOrphans)
 		api.With(s.requireSession).Get("/runbook-steps", s.runbookSteps)
+		api.With(s.requireSession).Post("/security/import-tokens/{tokenId}/rotate", s.rotateImportToken)
 		api.With(s.requireSession).Get("/week-report", s.getWeekReport)
 		api.With(s.requireSession).Get("/update-snapshots", s.listUpdateSnapshots)
 		api.With(s.requireSession).Get("/capacity", s.getCapacity)

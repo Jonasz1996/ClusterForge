@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { call } from "./replace";
 
 // Beveiliging (fase 27): bekende kwetsbaarheden per node (Debian Security
 // Tracker, CISA KEV) en de eigen scopes. De types volgen internal/security.
@@ -625,7 +626,18 @@ export function useSecurityReport(scopeId: string) {
 }
 
 // Fase 43b: importsleutels voor een pentestsysteem dat zelf rapporten stuurt.
-export type ImportToken = { id: string; name: string; created_at: string; last_used_at: string | null; last_used_ip: string; imports: number };
+export type ImportToken = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  last_used_ip: string;
+  imports: number;
+  // Backlog 16: vervaldatum (null = verloopt niet) en laatst vernieuwd.
+  expires_at: string | null;
+  rotated_at: string | null;
+  expired: boolean;
+};
 
 export function useImportTokens() {
   return useQuery({
@@ -637,8 +649,19 @@ export function useImportTokens() {
 export function useCreateImportToken() {
   const done = useInvalidate();
   return useMutation({
-    mutationFn: async (name: string) =>
-      unwrap(await api.POST("/security/import-tokens", { body: { name } })) as unknown as { token: ImportToken; secret: string; path: string },
+    mutationFn: async ({ name, days }: { name: string; days: number }) =>
+      unwrap(await api.POST("/security/import-tokens", { body: { name, days } })) as unknown as { token: ImportToken; secret: string; path: string },
+    onSuccess: done,
+  });
+}
+
+// useRotateImportToken geeft een sleutel een nieuw geheim (backlog 16); het
+// oude werkt meteen niet meer.
+export function useRotateImportToken() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, days }: { id: string; days: number }) =>
+      call<{ token: ImportToken; secret: string; path: string }>("POST", `/security/import-tokens/${id}/rotate`, { days }),
     onSuccess: done,
   });
 }

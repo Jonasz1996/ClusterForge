@@ -320,6 +320,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Instellen van tweestapsverificatie gestart" + vanaf(e)
 	case "auth.rate_limited":
 		return "Loginlimiet bereikt" + vanaf(e)
+	case "security.import_token_created":
+		return "Importsleutel " + str(p, "name") + " gemaakt" + tokenDays(p)
+	case "security.import_token_rotated":
+		return "Importsleutel " + str(p, "name") + " vernieuwd; het oude geheim werkt niet meer" + tokenDays(p)
+	case "security.import_token_revoked":
+		return "Importsleutel " + str(p, "name") + " ingetrokken"
 	case "auth.login_blocked":
 		if str(p, "kind") == "ip" {
 			return fmt.Sprintf("Inloggen met wachtwoord vanaf %s %s minuten geblokkeerd na %s mislukte pogingen", str(p, "key"), num(p["minutes"]), num(p["fails"]))
@@ -1696,4 +1702,12 @@ func changedFields(p map[string]any) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// tokenDays zegt hoe lang een importsleutel geldig is (backlog 16).
+func tokenDays(p map[string]any) string {
+	if d, ok := p["days"].(float64); ok && d > 0 {
+		return fmt.Sprintf(", geldig %d dagen", int(d))
+	}
+	return ""
 }
