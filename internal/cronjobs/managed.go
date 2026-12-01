@@ -362,6 +362,16 @@ func (s *Service) world(ctx context.Context) (world, error) {
 	for _, v := range vips {
 		w.vips[v.ClusterID] = append(w.vips[v.ClusterID], v)
 	}
+	for id, vs := range w.vips {
+		if len(vs) < 2 {
+			continue
+		}
+		own, err := s.componentVIPs(ctx, id)
+		if err != nil {
+			return w, err
+		}
+		w.vips[id] = appVIPs(vs, own)
+	}
 	sets, err := s.q.ListCronNodeSets(ctx)
 	if err != nil {
 		return w, err
@@ -762,4 +772,44 @@ func lastScheduled(sc cronexpr.Schedule, from, until time.Time) time.Time {
 		last, t = next, next
 	}
 	return last
+}
+
+// componentVIPs zijn de eigen VIP's van de onderdelen van een cluster (zoals
+// het VIP dat de database volgt).
+func (s *Service) componentVIPs(ctx context.Context, clusterID uuid.UUID) (map[uuid.UUID]bool, error) {
+	comps, err := s.q.ListClusterComponents(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	own := map[uuid.UUID]bool{}
+	for _, c := range comps {
+		var spec struct {
+			VIP *struct {
+				ID  uuid.UUID `json:"id"`
+				Own bool      `json:"own"`
+			} `json:"vip"`
+		}
+		if json.Unmarshal(c.ClusterComponent.Spec, &spec) == nil && spec.VIP != nil && spec.VIP.Own {
+			own[spec.VIP.ID] = true
+		}
+	}
+	return own, nil
+}
+
+// appVIPs is het VIP van een cluster voor run_on vip en de syncs, zonder de
+// eigen VIP's van onderdelen (het VIP van de database). Met beide draaide een
+// job op de node met het VIP van de app en op die met het VIP van de
+// database, en nam die laatste geen kopie van een sync aan. Heeft het cluster
+// alleen VIP's van onderdelen, dan tellen die.
+func appVIPs(vips []store.ListCronVIPsRow, component map[uuid.UUID]bool) []store.ListCronVIPsRow {
+	var out []store.ListCronVIPsRow
+	for _, v := range vips {
+		if !component[v.ID] {
+			out = append(out, v)
+		}
+	}
+	if len(out) == 0 {
+		return vips
+	}
+	return out
 }
