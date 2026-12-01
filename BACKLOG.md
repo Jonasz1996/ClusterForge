@@ -144,6 +144,14 @@ break-glass). 325 tot 331 gaan vóór de rest van ronde 26; 314 gaat op in
 329. Principe: Authentik is een toevoeging, de lokale login blijft altijd
 werken, ook als Authentik plat ligt.
 
+Ronde 27 (1/12 middag): de lokale gebruikers met rollen van Jonas (325 tot
+331, #591 tot #598) en de rest van ronde 26 (313 tot 324, #589 tot #608)
+zijn klaar: accounts aanmaken, rol wijzigen, herstellen en uitschakelen in
+de GUI, een break-glass-account (migratie 00223) met kritieke melding,
+bewaking en weekrapport, en Toepassen per node en per cluster opgevolgd.
+332 tot 343 zijn de nieuwe lijst: de noodweg ook bewaken als Authentik
+zelf plat ligt, de accounts in data en Grafana, en een flake in de tests.
+
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
@@ -153,7 +161,18 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 324 | API-gids: metrieken, tabellen en alarmen van ronde 26, en lijst ronde 27 | docs | L | Elke ronde afsluiten. |
+| 332 | Loginpagina: antwoordt Authentik niet (korte controle, 1 minuut bewaard), dan staat de lokale login meteen open met de uitleg | web | H | SSO-principe: als Authentik plat ligt, zie je meteen de noodweg. |
+| 333 | Wat moet ik doen: inloggen via Authentik staat aan maar Authentik antwoordt niet, met de break-glass-weg in de hulp | aandacht | H | Weten dat SSO stuk is voor iemand belt. |
+| 334 | Prometheus-alarmen ClusterForgeGeenBreakGlass en ClusterForgeBreakGlassNietGetest | metriek | M | Dezelfde bewaking als 328, voor wie in Grafana kijkt. |
+| 335 | Accounts: openstaande tijdelijke wachtwoorden tonen (wacht op eerste login, verloopt om …) | web | M | Zien wie nog niet ingelogd is na aanmaken of herstel. |
+| 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen zonder login (opnieuw herstellen of uitschakelen) | aandacht | M | Een account dat half aangemaakt bleef. |
+| 337 | Weekrapport: accountwijzigingen van de week (aangemaakt, rol, herstel, uit/aan, break-glass) | rapport | M | Wie veranderde wat bij wie. |
+| 338 | CLI: user list (rol, 2FA, break-glass, laatste login) en user break-glass als noodweg zonder GUI | cli | M | Herstel als de webinterface niet bereikbaar is. |
+| 339 | Data: tabel users krijgt break_glass, last_login_at en temp_password_open | data | L | Power BI en Excel zien dezelfde accounts als de GUI. |
+| 340 | Grafana: paneel break-glass-logins en accounts zonder login | grafana | L | De noodweg zichtbaar in het dashboard. |
+| 341 | Docs: rollen (wat een kijker wel en niet kan) als tabel in docs/aanmelden.md | docs | L | Weten welke rol je iemand geeft. |
+| 342 | Tests: deadlock (40P01) in TestDeployMediaPlatformExisting onderzoeken en oplossen | test | M | Een flake die de volledige testrun af en toe rood maakt. |
+| 343 | API-gids: metrieken, tabellen en alarmen van ronde 27, en lijst ronde 28 | docs | L | Elke ronde afsluiten. |
 
 ## Klaar
 
@@ -488,3 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 321 | Docs: status-commando's en health-check na herstart | #605 |
 | 322 | Draaiboek: alarm nieuwe versie start niet gezond | #606 |
 | 323 | Weekrapport: mislukte Toepassen per cluster | #607 |
+| 324 | API-gids ronde 26 en lijst ronde 27 | #608 |

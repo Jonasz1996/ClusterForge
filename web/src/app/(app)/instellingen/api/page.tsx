@@ -1163,7 +1163,7 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_accounts{"{kind}"}
               </code>
-              : actieve accounts: total, without_2fa, admin_without_2fa (beheerders zonder 2FA; alarm ClusterForgeBeheerderZonder2FA) en authentik_linked (aan Authentik gekoppeld).
+              : actieve accounts: total, without_2fa, admin_without_2fa (beheerders zonder 2FA; alarm ClusterForgeBeheerderZonder2FA), authentik_linked (aan Authentik gekoppeld), break_glass (lokale noodaccounts), break_glass_untested (break-glass 90 dagen niet gebruikt) en stale (90 dagen geen login, zonder break-glass).
             </li>
             <li>
               <code className="font-mono text-xs">
