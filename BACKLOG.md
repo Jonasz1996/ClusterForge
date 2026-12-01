@@ -507,4 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 338 | CLI: user list en user break-glass | #615 |
 | 339 | Data: users met break_glass en tijdelijk wachtwoord | #616 |
 | 340 | Grafana: break-glass-logins en accounts | #617 |
-| 341 | Docs: rollen, en een test dat een kijker niets wijzigt | PR_NR |
+| 341 | Docs: rollen, en een test dat een kijker niets wijzigt | #618 |
