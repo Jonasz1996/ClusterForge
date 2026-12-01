@@ -524,11 +524,29 @@ status() {
   [ -n "$(foreign)" ] && echo "LET OP:     een Authentik buiten het cluster draait hier: $(foreign | tr '\n' ' ')"
   if meta=$(db_meta 2>/dev/null); then
     echo "database:   ${meta:-geen markering} ($(db_tables) tabellen)"
+    # Backlog 310: na terugzetten start Authentik alleen op de versie van de dump.
+    terug=$(metafield "$meta" terug)
+    if [ -n "$terug" ] && [ "$terug" != "$VERSION" ]; then
+      echo "LET OP:     de database is teruggezet naar Authentik $terug; het recept staat op $VERSION, dus Authentik start niet. Zet Versie op $terug (Wijzigen, Toepassen)."
+    elif [ -n "$terug" ]; then
+      echo "teruggezet: naar $terug, het recept staat daar ook op"
+    fi
   else
     echo "database:   antwoordt niet"
   fi
   if [ -s "$KEYFILE" ]; then echo "sleutel:    overgenomen ($(keyhash))"; else echo "sleutel:    van de template ($(keyhash))"; fi
-  echo "versie:     $VERSION"
+  echo "versie:     $VERSION (recept)"
+  # Backlog 310: welk image de server van het cluster nu echt draait.
+  draait=$(docker ps --format "${LB}.Image${RB} ${LB}.Label \"com.docker.compose.project\"${RB} ${LB}.Label \"com.docker.compose.service\"${RB}" 2>/dev/null |
+    awk '$2 == "cf-authentik" && $3 == "server" {print $1; exit}')
+  if [ -z "$draait" ]; then
+    echo "draait:     geen server van het cluster"
+  elif [ "$draait" = "$IMAGE" ]; then
+    echo "draait:     $draait (zoals het recept)"
+  else
+    echo "draait:     $draait, NIET $IMAGE: herstart na Toepassen nog niet gebeurd of mislukt (journalctl -u cf-authentik)"
+  fi
+  echo "back-ups:   $(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | wc -l) van vóór een update in $VOOR"
   return 0
 }
 
