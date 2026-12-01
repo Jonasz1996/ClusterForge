@@ -418,4 +418,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00221 (00220 attention_da
 | 278 | Snapshot vóór Toepassen per cluster | #555 |
 | 288 | SSO: Authentik alleen expliciet koppelen | #557 |
 | 279 | Update-snapshots: per cluster + taak opruimen | #558 |
-| 280 | Data: tabel update_snapshots | PR_NR |
+| 280 | Data: tabel update_snapshots | #559 |
