@@ -42,7 +42,6 @@ zelf beter zichtbaar.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 100 | Wat moet ik doen: API-route met veel fouten (5xx) | feature | M | De meting uit #297 ziet het, niemand anders |
 
 ## Klaar
 
@@ -146,4 +145,5 @@ zelf beter zichtbaar.
 | 96 | "(al 5 uur rood)" achter elke regel | #338 |
 | 97 | Ruime rem voor cfi_ (migratie 00207) | #341 |
 | 98 | Kaart API-tokens + CSV (migratie 00208) | #343 |
-| 99 | GET /audit/integrity/seals + link in Echtheid | PR_NR |
+| 99 | GET /audit/integrity/seals + link in Echtheid | #346 |
+| 100 | Regel api-route-errors (laatste uur) | PR_NR |

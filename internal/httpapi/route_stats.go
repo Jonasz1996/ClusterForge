@@ -30,9 +30,74 @@ type routeHist struct {
 type routeStats struct {
 	mu sync.Mutex
 	m  map[routeKey]*routeHist
+	// recent (backlog 100): per route en methode het laatste uur in
+	// emmers van een minuut, voor de regel over veel 5xx.
+	recent map[string]*[60]minuteBucket
 }
 
-func newRouteStats() *routeStats { return &routeStats{m: map[routeKey]*routeHist{}} }
+type minuteBucket struct {
+	minute       int64
+	total, error uint64
+}
+
+func newRouteStats() *routeStats {
+	return &routeStats{m: map[routeKey]*routeHist{}, recent: map[string]*[60]minuteBucket{}}
+}
+
+// note telt een antwoord in het laatste uur.
+func (rs *routeStats) note(route string, failed bool, now time.Time) {
+	mnt := now.Unix() / 60
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	b := rs.recent[route]
+	if b == nil {
+		b = &[60]minuteBucket{}
+		rs.recent[route] = b
+	}
+	slot := &b[mnt%60]
+	if slot.minute != mnt {
+		*slot = minuteBucket{minute: mnt}
+	}
+	slot.total++
+	if failed {
+		slot.error++
+	}
+}
+
+// routeErrors is een route met veel 5xx in het laatste uur.
+type routeErrors struct {
+	Route         string
+	Total, Errors uint64
+}
+
+// failing geeft de routes met minstens minErr antwoorden 5xx in het laatste
+// uur die samen minstens share van hun antwoorden zijn, meeste fouten eerst.
+func (rs *routeStats) failing(now time.Time, minErr uint64, share float64) []routeErrors {
+	mnt := now.Unix() / 60
+	rs.mu.Lock()
+	var out []routeErrors
+	for route, b := range rs.recent {
+		var e routeErrors
+		e.Route = route
+		for _, slot := range b {
+			if mnt-slot.minute < 60 {
+				e.Total += slot.total
+				e.Errors += slot.error
+			}
+		}
+		if e.Errors >= minErr && float64(e.Errors) >= share*float64(e.Total) {
+			out = append(out, e)
+		}
+	}
+	rs.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Errors != out[j].Errors {
+			return out[i].Errors > out[j].Errors
+		}
+		return out[i].Route < out[j].Route
+	})
+	return out
+}
 
 func (rs *routeStats) observe(k routeKey, d time.Duration) {
 	sec := d.Seconds()
@@ -77,6 +142,7 @@ func (rs *routeStats) middleware(next http.Handler) http.Handler {
 			status = http.StatusOK
 		}
 		rs.observe(routeKey{method: r.Method, route: route, code: fmt.Sprintf("%dxx", status/100)}, time.Since(start))
+		rs.note(r.Method+" "+route, status >= 500, time.Now())
 	})
 }
 
