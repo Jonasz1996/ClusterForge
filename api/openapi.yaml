@@ -1151,6 +1151,64 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /deploy/failed/{id}:
+    get:
+      operationId: getFailedDeploy
+      summary: Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid }, description: De taak van de uitrol }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FailedDeploy" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /deploy/failed/{id}/cleanup:
+    post:
+      operationId: cleanupFailedDeploy
+      summary: Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: De slug van het cluster, als bevestiging }
+                guests: { type: boolean, description: Ook de CT's en VM's die de uitrol maakte verwijderen }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /deploy/network:
+    get:
+      operationId: getDeployNetwork
+      summary: Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+      parameters:
+        - { name: ip, in: query, required: false, schema: { type: string } }
+        - { name: want, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 64 }, description: Hoeveel vrije adressen; standaard 1 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeployNetHint" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10567,6 +10625,52 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    FailedDeployNode:
+      type: object
+      required: [id, hostname, role, lifecycle, existing, gone]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        role: { type: string }
+        lifecycle: { type: string }
+        host: { type: string, description: Proxmox-host van de CT of VM die de uitrol maakte }
+        vmid: { type: integer }
+        existing: { type: boolean, description: Bestond al; gaat alleen uit het cluster }
+        gone: { type: boolean, description: Al uit ClusterForge }
+    FailedDeploy:
+      type: object
+      required: [job_id, status, error, cluster_id, cluster_name, slug, cluster_exists, nodes, can_clean, request, secrets]
+      properties:
+        job_id: { type: string, format: uuid }
+        status: { type: string }
+        error: { type: string }
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        slug: { type: string }
+        vip: { type: string }
+        cluster_exists: { type: boolean }
+        nodes: { type: array, items: { $ref: "#/components/schemas/FailedDeployNode" } }
+        can_clean: { type: boolean }
+        why: { type: string, description: Waarom Opruimen niet kan }
+        cleanup_job_id: { type: string, format: uuid, description: De laatste opruimtaak van deze uitrol }
+        request: { type: object, additionalProperties: true, description: De aanvraag zoals de wizard hem invult, zonder geheimen }
+        secrets: { type: array, items: { type: string }, description: Namen van de geheimen die opnieuw moeten }
+    DeployNetHint:
+      type: object
+      required: [source, free, free_count]
+      properties:
+        prefix: { type: string, description: "Het subnet, zoals 192.168.105.0/24" }
+        first_ip: { type: string, description: "Adres met prefix, zoals 192.168.105.20/24" }
+        vlan: { type: integer }
+        bridge: { type: string }
+        gateway: { type: string }
+        dns: { type: array, items: { type: string } }
+        source: { type: object, additionalProperties: { type: string }, description: "Per veld de bron: firewall, uitrol of regel" }
+        interface: { type: string, description: Interface op de firewall met dit subnet }
+        free: { type: array, items: { type: string } }
+        free_count: { type: integer }
+        wan: { type: string, description: Publiek adres van de firewall }
     AutoChange:
       type: object
       required: [job_id, kind, title, status, at, undo, undo_href]

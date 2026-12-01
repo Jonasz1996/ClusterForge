@@ -9626,6 +9626,31 @@ type DeployInput struct {
 	Template  string        `json:"template"`
 }
 
+// DeployNetHint defines model for DeployNetHint.
+type DeployNetHint struct {
+	Bridge *string   `json:"bridge,omitempty"`
+	Dns    *[]string `json:"dns,omitempty"`
+
+	// FirstIp Adres met prefix, zoals 192.168.105.20/24
+	FirstIp   *string  `json:"first_ip,omitempty"`
+	Free      []string `json:"free"`
+	FreeCount int      `json:"free_count"`
+	Gateway   *string  `json:"gateway,omitempty"`
+
+	// Interface Interface op de firewall met dit subnet
+	Interface *string `json:"interface,omitempty"`
+
+	// Prefix Het subnet, zoals 192.168.105.0/24
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Source Per veld de bron: firewall, uitrol of regel
+	Source map[string]string `json:"source"`
+	Vlan   *int              `json:"vlan,omitempty"`
+
+	// Wan Publiek adres van de firewall
+	Wan *string `json:"wan,omitempty"`
+}
+
 // DeployPlacement defines model for DeployPlacement.
 type DeployPlacement struct {
 	// Address Vast IPv4-adres zonder prefix; leeg is het volgende vrije na first_ip
@@ -10805,6 +10830,51 @@ type Facts struct {
 		Total    int                         `json:"total"`
 	}] `json:"upgrades"`
 	Virtualization string `json:"virtualization"`
+}
+
+// FailedDeploy defines model for FailedDeploy.
+type FailedDeploy struct {
+	CanClean bool `json:"can_clean"`
+
+	// CleanupJobId De laatste opruimtaak van deze uitrol
+	CleanupJobId  *openapi_types.UUID `json:"cleanup_job_id,omitempty"`
+	ClusterExists bool                `json:"cluster_exists"`
+	ClusterId     openapi_types.UUID  `json:"cluster_id"`
+	ClusterName   string              `json:"cluster_name"`
+	Error         string              `json:"error"`
+	JobId         openapi_types.UUID  `json:"job_id"`
+	Nodes         []FailedDeployNode  `json:"nodes"`
+
+	// Request De aanvraag zoals de wizard hem invult
+	Request map[string]interface{} `json:"request"`
+
+	// Secrets Namen van de geheimen die opnieuw moeten
+	Secrets []string `json:"secrets"`
+	Slug    string   `json:"slug"`
+	Status  string   `json:"status"`
+	Vip     *string  `json:"vip,omitempty"`
+
+	// Why Waarom Opruimen niet kan
+	Why *string `json:"why,omitempty"`
+}
+
+// FailedDeployNode defines model for FailedDeployNode.
+type FailedDeployNode struct {
+	Address *string `json:"address,omitempty"`
+
+	// Existing Bestond al; gaat alleen uit het cluster
+	Existing bool `json:"existing"`
+
+	// Gone Al uit ClusterForge
+	Gone bool `json:"gone"`
+
+	// Host Proxmox-host van de CT of VM die de uitrol maakte
+	Host      *string            `json:"host,omitempty"`
+	Hostname  string             `json:"hostname"`
+	Id        openapi_types.UUID `json:"id"`
+	Lifecycle string             `json:"lifecycle"`
+	Role      string             `json:"role"`
+	Vmid      *int               `json:"vmid,omitempty"`
 }
 
 // FailoverDefinition defines model for FailoverDefinition.
@@ -17825,6 +17895,23 @@ type GetDependencyGraphParams struct {
 // GetDependencyGraphParamsLevel defines parameters for GetDependencyGraph.
 type GetDependencyGraphParamsLevel string
 
+// CleanupFailedDeployJSONBody defines parameters for CleanupFailedDeploy.
+type CleanupFailedDeployJSONBody struct {
+	// Confirm De slug van het cluster
+	Confirm string `json:"confirm"`
+
+	// Guests Ook de CT's en VM's die de uitrol maakte verwijderen
+	Guests *bool `json:"guests,omitempty"`
+}
+
+// GetDeployNetworkParams defines parameters for GetDeployNetwork.
+type GetDeployNetworkParams struct {
+	Ip *string `form:"ip,omitempty" json:"ip,omitempty"`
+
+	// Want Hoeveel vrije adressen; standaard 1
+	Want *int `form:"want,omitempty" json:"want,omitempty"`
+}
+
 // GetDockerAllParams defines parameters for GetDockerAll.
 type GetDockerAllParams struct {
 	Path string `form:"path" json:"path"`
@@ -18803,6 +18890,9 @@ type CreateDependencyJSONRequestBody = DependencyInput
 
 // UpdateDependencyJSONRequestBody defines body for UpdateDependency for application/json ContentType.
 type UpdateDependencyJSONRequestBody = DependencyPatch
+
+// CleanupFailedDeployJSONRequestBody defines body for CleanupFailedDeploy for application/json ContentType.
+type CleanupFailedDeployJSONRequestBody CleanupFailedDeployJSONBody
 
 // DeployClusterJSONRequestBody defines body for DeployCluster for application/json ContentType.
 type DeployClusterJSONRequestBody = DeployInput
@@ -19799,6 +19889,15 @@ type ServerInterface interface {
 	// GetDependencyGraph De afhankelijkheidsgraaf in één aanroep
 	// (GET /dependency-graph)
 	GetDependencyGraph(w http.ResponseWriter, r *http.Request, params GetDependencyGraphParams)
+	// GetFailedDeploy Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+	// (GET /deploy/failed/{id})
+	GetFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CleanupFailedDeploy Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+	// (POST /deploy/failed/{id}/cleanup)
+	CleanupFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetDeployNetwork Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+	// (GET /deploy/network)
+	GetDeployNetwork(w http.ResponseWriter, r *http.Request, params GetDeployNetworkParams)
 	// DeployCluster Een nieuw cluster uitrollen uit een template (admin)
 	// (POST /deployments)
 	DeployCluster(w http.ResponseWriter, r *http.Request)
@@ -22082,6 +22181,24 @@ func (_ Unimplemented) UpdateDependency(w http.ResponseWriter, r *http.Request, 
 // GetDependencyGraph De afhankelijkheidsgraaf in één aanroep
 // (GET /dependency-graph)
 func (_ Unimplemented) GetDependencyGraph(w http.ResponseWriter, r *http.Request, params GetDependencyGraphParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFailedDeploy Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48)
+// (GET /deploy/failed/{id})
+func (_ Unimplemented) GetFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CleanupFailedDeploy Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48)
+// (POST /deploy/failed/{id}/cleanup)
+func (_ Unimplemented) CleanupFailedDeploy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDeployNetwork Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48)
+// (GET /deploy/network)
+func (_ Unimplemented) GetDeployNetwork(w http.ResponseWriter, r *http.Request, params GetDeployNetworkParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29458,6 +29575,104 @@ func (siw *ServerInterfaceWrapper) GetDependencyGraph(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDependencyGraph(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFailedDeploy operation middleware
+func (siw *ServerInterfaceWrapper) GetFailedDeploy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFailedDeploy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanupFailedDeploy operation middleware
+func (siw *ServerInterfaceWrapper) CleanupFailedDeploy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanupFailedDeploy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeployNetwork operation middleware
+func (siw *ServerInterfaceWrapper) GetDeployNetwork(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDeployNetworkParams
+
+	// ------------- Optional query parameter "ip" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ip", r.URL.Query(), &params.Ip, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ip"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ip", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "want" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "want", r.URL.Query(), &params.Want, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "want"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "want", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeployNetwork(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39247,6 +39462,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/zabbix-problem/escalate", wrapper.EscalateZabbixProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/deploy/failed/{id}", wrapper.GetFailedDeploy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/deploy/failed/{id}/cleanup", wrapper.CleanupFailedDeploy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/deploy/network", wrapper.GetDeployNetwork)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

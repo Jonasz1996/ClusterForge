@@ -1047,6 +1047,57 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/deploy/failed/{id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Wat er van een mislukte uitrol over is, en de aanvraag zonder geheimen om opnieuw te proberen (admin, fase 48) */
+    get: operations["getFailedDeploy"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/deploy/failed/{id}/cleanup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Een mislukte uitrol opruimen als taak; confirm is de slug van het cluster (admin, fase 48) */
+    post: operations["cleanupFailedDeploy"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/deploy/network": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Bij een eerste adres het subnet, VLAN, gateway, DNS, vrije adressen en het publieke adres van de firewall voorstellen (admin, fase 48) */
+    get: operations["getDeployNetwork"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/resources": {
     parameters: {
       query?: never;
@@ -9589,6 +9640,68 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    FailedDeployNode: {
+      /** Format: uuid */
+      id: string;
+      hostname: string;
+      address?: string;
+      role: string;
+      lifecycle: string;
+      /** @description Proxmox-host van de CT of VM die de uitrol maakte */
+      host?: string;
+      vmid?: number;
+      /** @description Bestond al; gaat alleen uit het cluster */
+      existing: boolean;
+      /** @description Al uit ClusterForge */
+      gone: boolean;
+    };
+    FailedDeploy: {
+      /** Format: uuid */
+      job_id: string;
+      status: string;
+      error: string;
+      /** Format: uuid */
+      cluster_id: string;
+      cluster_name: string;
+      slug: string;
+      vip?: string;
+      cluster_exists: boolean;
+      nodes: components["schemas"]["FailedDeployNode"][];
+      can_clean: boolean;
+      /** @description Waarom Opruimen niet kan */
+      why?: string;
+      /**
+       * Format: uuid
+       * @description De laatste opruimtaak van deze uitrol
+       */
+      cleanup_job_id?: string;
+      /** @description De aanvraag zoals de wizard hem invult */
+      request: {
+        [key: string]: unknown;
+      };
+      /** @description Namen van de geheimen die opnieuw moeten */
+      secrets: string[];
+    };
+    DeployNetHint: {
+      /** @description Het subnet, zoals 192.168.105.0/24 */
+      prefix?: string;
+      /** @description Adres met prefix, zoals 192.168.105.20/24 */
+      first_ip?: string;
+      vlan?: number;
+      bridge?: string;
+      gateway?: string;
+      dns?: string[];
+      /** @description Per veld de bron: firewall, uitrol of regel */
+      source: {
+        [key: string]: string;
+      };
+      /** @description Interface op de firewall met dit subnet */
+      interface?: string;
+      free: string[];
+      free_count: number;
+      /** @description Publiek adres van de firewall */
+      wan?: string;
+    };
     AutoChange: {
       /** Format: uuid */
       job_id: string;
@@ -21606,6 +21719,95 @@ export interface operations {
       403: components["responses"]["Error"];
       404: components["responses"]["Error"];
       409: components["responses"]["Error"];
+    };
+  };
+  getFailedDeploy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description De taak van de uitrol */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FailedDeploy"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  cleanupFailedDeploy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          /** @description De slug van het cluster */
+          confirm: string;
+          /** @description Ook de CT's en VM's die de uitrol maakte verwijderen */
+          guests?: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description Gestart */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Job"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
+      404: components["responses"]["Error"];
+    };
+  };
+  getDeployNetwork: {
+    parameters: {
+      query?: {
+        ip?: string;
+        /** @description Hoeveel vrije adressen; standaard 1 */
+        want?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeployNetHint"];
+        };
+      };
+      400: components["responses"]["Error"];
+      401: components["responses"]["Error"];
+      403: components["responses"]["Error"];
     };
   };
   listResourceProposals: {
