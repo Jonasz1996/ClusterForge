@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 226 | Data: tabel `jobs` (één rij per taak met duur) | data | M | De traagste taken vinden, niet alleen het gemiddelde. |
 | 227 | Prometheus: afgekapte /data-antwoorden per tabel | metrics | L | Zien dat een rapport te veel rijen vraagt. |
 | 228 | Wat moet ik doen: regel als een tabel twee dagen niet meer gelezen werd | aandacht | L | Een stilgevallen Power BI-vernieuwing opmerken zonder Prometheus. |
 | 229 | Grafana: voorbeelddashboard om te importeren (docs/grafana-dashboard.json) | docs | M | In één klik uptime, incidenten en meldingen in Grafana. |
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 223 | Weekrapport noemt de luidste titel | #495 |
 | 224 | Data: tabel notify_titles | #496 |
 | 225 | Data: tabel logins_daily | #497 |
+| 226 | Data: tabel jobs | PR_NR |
