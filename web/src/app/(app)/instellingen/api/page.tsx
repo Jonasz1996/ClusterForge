@@ -1167,6 +1167,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_rollouts_7d{"{cluster,environment,status}"}
+              </code>
+              : Toepassen de voorbije 7 dagen per cluster, status succeeded of failed (elk cluster, ook met 0). Alarm ClusterForgeToepassenMislukt boven 2 mislukte.
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.

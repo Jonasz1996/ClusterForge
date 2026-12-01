@@ -262,3 +262,34 @@ func TestWeekReportUpdateSnapshots(t *testing.T) {
 		t.Fatalf("%+v", out.Updates)
 	}
 }
+
+// Backlog 308: Toepassen per cluster en uitkomst, 7 dagen.
+func TestPromRollouts(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('ro', 'Ro', 'generic', 'prod') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('stil', 'Stil', 'generic', 'lab')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, cluster_id, error, created_at) VALUES
+		('cluster.apply', 'T', 'succeeded', $1, '', now()), ('cluster.apply', 'T', 'failed', $1, 'x', now()),
+		('cluster.apply', 'T', 'failed', $1, 'x', now() - interval '9 days'), ('command.run', 'C', 'failed', $1, 'x', now())`, cid); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promRollouts(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		"# TYPE clusterforge_rollouts_7d gauge",
+		`clusterforge_rollouts_7d{cluster="Ro",environment="prod",status="succeeded"} 1`,
+		`clusterforge_rollouts_7d{cluster="Ro",environment="prod",status="failed"} 1`,
+		`clusterforge_rollouts_7d{cluster="Stil",environment="lab",status="failed"} 0`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+}

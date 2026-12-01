@@ -284,3 +284,29 @@ func (s *Server) promApplySnapshotFailed(ctx context.Context, m *promWriter) {
 		m.line("clusterforge_apply_snapshot_failed_24h", map[string]string{"cluster": name, "environment": env}, float64(n))
 	}
 }
+
+// promRollouts (backlog 308): per cluster hoe vaak Toepassen de voorbije
+// zeven dagen gelukt en mislukt is. Elk cluster staat erin, ook met 0, zodat
+// een alarm op mislukt werkt.
+func (s *Server) promRollouts(ctx context.Context, m *promWriter) {
+	rows, err := s.pool.Query(ctx, `SELECT c.name, c.environment::text,
+			count(j.id) FILTER (WHERE j.status = 'succeeded'), count(j.id) FILTER (WHERE j.status = 'failed')
+		FROM clusters c
+		LEFT JOIN jobs j ON j.cluster_id = c.id AND j.kind = 'cluster.apply' AND j.created_at >= now() - interval '7 days'
+		GROUP BY c.name, c.environment ORDER BY c.name`)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: Toepassen", "err", err)
+		return
+	}
+	defer rows.Close()
+	m.help("clusterforge_rollouts_7d", "gauge", "Toepassen (cluster.apply) de voorbije 7 dagen per cluster en uitkomst (succeeded, failed).")
+	for rows.Next() {
+		var name, env string
+		var ok, failed int64
+		if err := rows.Scan(&name, &env, &ok, &failed); err != nil {
+			return
+		}
+		m.line("clusterforge_rollouts_7d", map[string]string{"cluster": name, "environment": env, "status": "succeeded"}, float64(ok))
+		m.line("clusterforge_rollouts_7d", map[string]string{"cluster": name, "environment": env, "status": "failed"}, float64(failed))
+	}
+}

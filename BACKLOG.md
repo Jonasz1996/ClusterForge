@@ -138,7 +138,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 308 | Prometheus: clusterforge_rollouts_7d{cluster,status} | metriek | M | Toepassen meten zoals updates en back-ups. |
 | 309 | Weekmelding: beheerders zonder 2FA als probleemregel | melding | M | Het weekoverzicht zegt wat er openligt. |
 | 310 | Authentik status: draaiend image tegenover het recept, en de vergrendeling na terugzetten | recept | M | Na een terugzetting meteen zien waarom Authentik niet start. |
 | 311 | cssthema en VaultX status: draait de gebouwde commit en is hij gezond (draait-versie zonder wachten) | recept | L | Hetzelfde antwoord als na Toepassen, maar op vraag. |
@@ -455,3 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 305 | Draaiboek: Terugdraaien na een update | #581 |
 | 306 | Grafana: Accounts en Toepassen per dag | #582 |
 | 307 | Data rollouts: failed_step en failed_node | #583 |
+| 308 | Prometheus: rollouts_7d | #584 |
