@@ -37,6 +37,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		// Backlog 301: beheerders zonder 2FA.
 		{"adminNo2FA", s.adminNo2FAAttention},
 		{"breakGlass", s.breakGlassAttention},
+		{"staleAccounts", s.staleAccountsAttention},
 		{"syslog", s.syslogAttention},
 		{"importToken", s.importTokenAttention},
 		// Backlog 42: VIP's die vaak van eigenaar wisselen.

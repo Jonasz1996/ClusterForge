@@ -71,3 +71,32 @@ func TestBreakGlassAttention(t *testing.T) {
 		t.Fatalf("metriek:\n%s", out)
 	}
 }
+
+// Backlog 315: accounts die 90 dagen niet aanmeldden.
+func TestStaleAccountsAttention(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if items := e.api.staleAccountsAttention(ctx); len(items) != 0 {
+		t.Fatalf("nieuwe accounts: %+v", items)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO users (username, password_hash, role, created_at) VALUES
+		('oud', 'x', 'viewer', now() - interval '200 days'),
+		('recent', 'x', 'viewer', now() - interval '200 days'),
+		('nood', 'x', 'admin', now() - interval '200 days')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE users SET break_glass = true WHERE username = 'nood'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO users (username, password_hash, role, created_at, disabled_at) VALUES ('weg', 'x', 'viewer', now() - interval '200 days', now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload)
+		SELECT 'system', 'user', id::text, 'auth.login', '{}' FROM users WHERE username = 'recent'`); err != nil {
+		t.Fatal(err)
+	}
+	items := e.api.staleAccountsAttention(ctx)
+	if len(items) != 1 || items[0].Id != "accounts-stale" || items[0].Count != 1 || items[0].Detail != "oud" {
+		t.Fatalf("%+v", items)
+	}
+}

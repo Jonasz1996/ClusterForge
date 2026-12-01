@@ -108,3 +108,38 @@ func (s *Server) breakGlassAttention(ctx context.Context) []gen.AttentionItem {
 	}
 	return out
 }
+
+// staleAccountsAttention (backlog 315): actieve accounts die al 90 dagen
+// (of sinds ze bestaan, en dat is langer dan 90 dagen) niet aanmeldden.
+// Break-glass telt niet: dat heeft een eigen punt. Alleen tonen.
+func (s *Server) staleAccountsAttention(ctx context.Context) []gen.AttentionItem {
+	rows, err := s.pool.Query(ctx, `SELECT u.username FROM users u
+		LEFT JOIN LATERAL (SELECT max(e.ts) AS ts FROM events e
+			WHERE e.action = 'auth.login' AND e.subject_type = 'user' AND e.subject_id = u.id::text) l ON true
+		WHERE u.disabled_at IS NULL AND NOT u.break_glass AND coalesce(l.ts, u.created_at) < now() - interval '90 days'
+		ORDER BY lower(u.username)`)
+	if err != nil {
+		s.log.WarnContext(ctx, "ongebruikte accounts lezen", "err", err)
+		return nil
+	}
+	defer rows.Close()
+	var list []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			s.log.WarnContext(ctx, "ongebruikte accounts lezen", "err", err)
+			return nil
+		}
+		list = append(list, name)
+	}
+	if rows.Err() != nil || len(list) == 0 {
+		return nil
+	}
+	return []gen.AttentionItem{{
+		Id: "accounts-stale", Tone: gen.AttentionItemToneAmber, Count: len(list), Href: "/instellingen#accounts",
+		Title:  plural(len(list), "account meldde", "accounts meldden") + " 90 dagen niet aan",
+		Detail: names(list),
+		Help: ptr("Een account dat niemand gebruikt, is een open deur. Kijk bij Instellingen → Accounts of het nog nodig is; zo niet, kies Uitschakelen… " +
+			"(er wordt niets verwijderd en Inschakelen… kan altijd). Sluimer het punt als het account bewust blijft."),
+	}}
+}
