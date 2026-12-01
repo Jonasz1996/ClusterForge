@@ -15438,6 +15438,56 @@ type SelfGuest struct {
 // SelfGuestType defines model for SelfGuest.Type.
 type SelfGuestType string
 
+// SelfHostInfo defines model for SelfHostInfo.
+type SelfHostInfo struct {
+	Cluster    *SelfHostTarget     `json:"cluster,omitempty"`
+	Export     bool                `json:"export"`
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+	Hosts      []SelfHostNode      `json:"hosts"`
+	Image      string              `json:"image"`
+	Jobs       []struct {
+		CreatedAt  time.Time          `json:"created_at"`
+		Error      *string            `json:"error,omitempty"`
+		FinishedAt *time.Time         `json:"finished_at,omitempty"`
+		Id         openapi_types.UUID `json:"id"`
+		Kind       string             `json:"kind"`
+		Status     string             `json:"status"`
+		Title      string             `json:"title"`
+	} `json:"jobs"`
+	MasterKey bool           `json:"master_key"`
+	Mode      string         `json:"mode"`
+	Offline   []SelfHostNode `json:"offline"`
+	Protocol  int            `json:"protocol"`
+	Repo      string         `json:"repo"`
+
+	// Stragglers Online agents te oud om om te zetten
+	Stragglers []SelfHostNode `json:"stragglers"`
+
+	// Targets Clusters met de template clusterforge
+	Targets []SelfHostTarget `json:"targets"`
+	Version string           `json:"version"`
+}
+
+// SelfHostNode defines model for SelfHostNode.
+type SelfHostNode struct {
+	Address  *string            `json:"address,omitempty"`
+	Hostname string             `json:"hostname"`
+	Id       openapi_types.UUID `json:"id"`
+	Online   bool               `json:"online"`
+	Protocol int                `json:"protocol"`
+}
+
+// SelfHostTarget defines model for SelfHostTarget.
+type SelfHostTarget struct {
+	Environment string             `json:"environment"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	Nodes       []SelfHostNode     `json:"nodes"`
+	Slug        string             `json:"slug"`
+	Status      string             `json:"status"`
+	Vip         *string            `json:"vip,omitempty"`
+}
+
 // SelfLocation defines model for SelfLocation.
 type SelfLocation struct {
 	Guest nullable.Nullable[SelfGuest] `json:"guest"`
@@ -18662,6 +18712,37 @@ type GetSecurityReportParams struct {
 	ScopeId openapi_types.UUID `form:"scope_id" json:"scope_id"`
 }
 
+// CheckSelfImageJSONBody defines parameters for CheckSelfImage.
+type CheckSelfImageJSONBody struct {
+	// Image Een tag zoals :916eb16, of een volledig image
+	Image string `json:"image"`
+}
+
+// MoveSelfHostJSONBody defines parameters for MoveSelfHost.
+type MoveSelfHostJSONBody struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+	Force     *bool              `json:"force,omitempty"`
+
+	// HostNodeId De node waarop ClusterForge nu draait
+	HostNodeId openapi_types.UUID `json:"host_node_id"`
+
+	// Metrics De metrics meenemen; standaard true
+	Metrics  *bool   `json:"metrics,omitempty"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
+// UpdateSelfHostJSONBody defines parameters for UpdateSelfHost.
+type UpdateSelfHostJSONBody struct {
+	// HostNodeId In een cluster de node om eerst bij te werken
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+	Image      string              `json:"image"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // GetSocParams defines parameters for GetSoc.
 type GetSocParams struct {
 	Window *GetSocParamsWindow `form:"window,omitempty" json:"window,omitempty"`
@@ -19398,6 +19479,15 @@ type SetSecurityToolScheduleJSONRequestBody = SecurityToolSchedule
 
 // SetSelfLocationJSONRequestBody defines body for SetSelfLocation for application/json ContentType.
 type SetSelfLocationJSONRequestBody = SelfLocationInput
+
+// CheckSelfImageJSONRequestBody defines body for CheckSelfImage for application/json ContentType.
+type CheckSelfImageJSONRequestBody CheckSelfImageJSONBody
+
+// MoveSelfHostJSONRequestBody defines body for MoveSelfHost for application/json ContentType.
+type MoveSelfHostJSONRequestBody MoveSelfHostJSONBody
+
+// UpdateSelfHostJSONRequestBody defines body for UpdateSelfHost for application/json ContentType.
+type UpdateSelfHostJSONRequestBody UpdateSelfHostJSONBody
 
 // CreateServiceJSONRequestBody defines body for CreateService for application/json ContentType.
 type CreateServiceJSONRequestBody = ServiceInput
@@ -20976,6 +21066,9 @@ type ServerInterface interface {
 	// SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 	// (POST /security/tools/{nodeId}/{tool}/{action})
 	SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string)
+	// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+	// (GET /self)
+	GetSelfHost(w http.ResponseWriter, r *http.Request)
 	// DeleteSelfLocation De ingevulde VM weghalen, zodat ClusterForge zelf zoekt (admin)
 	// (DELETE /self-location)
 	DeleteSelfLocation(w http.ResponseWriter, r *http.Request)
@@ -20985,9 +21078,21 @@ type ServerInterface interface {
 	// SetSelfLocation De VM van ClusterForge zelf invullen (admin)
 	// (PUT /self-location)
 	SetSelfLocation(w http.ResponseWriter, r *http.Request)
+	// CheckSelfImage Nakijken of een image van ClusterForge bestaat in het register (admin)
+	// (POST /self/check-image)
+	CheckSelfImage(w http.ResponseWriter, r *http.Request)
+	// GetSelfMetricsImport Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+	// (GET /self/metrics-import)
+	GetSelfMetricsImport(w http.ResponseWriter, r *http.Request)
+	// MoveSelfHost ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+	// (POST /self/move)
+	MoveSelfHost(w http.ResponseWriter, r *http.Request)
 	// GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
 	// (GET /self/routes)
 	GetSelfRoutes(w http.ResponseWriter, r *http.Request)
+	// UpdateSelfHost ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+	// (POST /self/update)
+	UpdateSelfHost(w http.ResponseWriter, r *http.Request)
 	// GetServiceDown Wat nu plat ligt (clusters, en VM's of containers met onboot=1 die al een kwartier uit staan)
 	// (GET /service-down)
 	GetServiceDown(w http.ResponseWriter, r *http.Request)
@@ -24183,6 +24288,12 @@ func (_ Unimplemented) SecurityToolAction(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+// (GET /self)
+func (_ Unimplemented) GetSelfHost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteSelfLocation De ingevulde VM weghalen, zodat ClusterForge zelf zoekt (admin)
 // (DELETE /self-location)
 func (_ Unimplemented) DeleteSelfLocation(w http.ResponseWriter, r *http.Request) {
@@ -24201,9 +24312,33 @@ func (_ Unimplemented) SetSelfLocation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CheckSelfImage Nakijken of een image van ClusterForge bestaat in het register (admin)
+// (POST /self/check-image)
+func (_ Unimplemented) CheckSelfImage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSelfMetricsImport Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+// (GET /self/metrics-import)
+func (_ Unimplemented) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveSelfHost ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+// (POST /self/move)
+func (_ Unimplemented) MoveSelfHost(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSelfRoutes De tien traagste API-routes sinds de start van de server (admin, backlog 83)
 // (GET /self/routes)
 func (_ Unimplemented) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSelfHost ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+// (POST /self/update)
+func (_ Unimplemented) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37970,6 +38105,20 @@ func (siw *ServerInterfaceWrapper) SecurityToolAction(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfHost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSelfLocation operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSelfLocation(w http.ResponseWriter, r *http.Request) {
 
@@ -38012,11 +38161,67 @@ func (siw *ServerInterfaceWrapper) SetSelfLocation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// CheckSelfImage operation middleware
+func (siw *ServerInterfaceWrapper) CheckSelfImage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckSelfImage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSelfMetricsImport operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfMetricsImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) MoveSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveSelfHost(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSelfRoutes operation middleware
 func (siw *ServerInterfaceWrapper) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSelfRoutes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSelfHost operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSelfHost(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39867,6 +40072,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.SetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self", wrapper.GetSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/self/metrics-import", wrapper.GetSelfMetricsImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/check-image", wrapper.CheckSelfImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/update", wrapper.UpdateSelfHost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/self/move", wrapper.MoveSelfHost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/resources", wrapper.ListResourceProposals)

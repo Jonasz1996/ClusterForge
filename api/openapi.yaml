@@ -1331,6 +1331,127 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /self:
+    get:
+      operationId: getSelfHost
+      summary: ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SelfHostInfo" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /self/metrics-import:
+    get:
+      operationId: getSelfMetricsImport
+      summary: Per node hoe het inladen van de metrics van de oude server staat, na een verhuizing (fase 48)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      required: [address, state]
+                      properties:
+                        address: { type: string }
+                        hostname: { type: string }
+                        state: { type: string }
+                        started_at: { type: string, format: date-time }
+                        ended_at: { type: string, format: date-time }
+                        bytes: { type: integer, format: int64 }
+                        reason: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /self/check-image:
+    post:
+      operationId: checkSelfImage
+      summary: Nakijken of een image van ClusterForge bestaat in het register (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string, description: "Een tag zoals :916eb16, of een volledig image" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image, exists]
+                properties:
+                  image: { type: string, description: Het volledige image }
+                  exists: { type: boolean }
+                  error: { type: string, description: Het register was niet te bereiken }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /self/update:
+    post:
+      operationId: updateSelfHost
+      summary: ClusterForge bijwerken naar een image, als taak; vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string }
+                host_node_id: { type: string, format: uuid, description: In een cluster de node om eerst bij te werken }
+                totp_code: { type: string }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /self/move:
+    post:
+      operationId: moveSelfHost
+      summary: ClusterForge verhuizen naar een eigen cluster, als taak; vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cluster_id, host_node_id]
+              properties:
+                cluster_id: { type: string, format: uuid }
+                host_node_id: { type: string, format: uuid, description: De node waarop ClusterForge nu draait }
+                force: { type: boolean }
+                metrics: { type: boolean, description: "De metrics meenemen; standaard true" }
+                totp_code: { type: string }
+                password: { type: string }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /resources:
     get:
       operationId: listResourceProposals
@@ -10747,6 +10868,56 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    SelfHostNode:
+      type: object
+      required: [id, hostname, online, protocol]
+      properties:
+        id: { type: string, format: uuid }
+        hostname: { type: string }
+        address: { type: string }
+        online: { type: boolean }
+        protocol: { type: integer }
+    SelfHostTarget:
+      type: object
+      required: [id, name, slug, environment, status, nodes]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        environment: { type: string }
+        status: { type: string }
+        nodes: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        vip: { type: string }
+    SelfHostInfo:
+      type: object
+      required: [mode, version, image, repo, master_key, export, hosts, targets, jobs, stragglers, offline, protocol]
+      properties:
+        mode: { type: string }
+        version: { type: string }
+        image: { type: string }
+        repo: { type: string }
+        master_key: { type: boolean }
+        export: { type: boolean }
+        host_node_id: { type: string, format: uuid }
+        hosts: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        cluster: { $ref: "#/components/schemas/SelfHostTarget" }
+        targets: { type: array, items: { $ref: "#/components/schemas/SelfHostTarget" }, description: Clusters met de template clusterforge }
+        jobs:
+          type: array
+          items:
+            type: object
+            required: [id, kind, title, status, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string }
+              title: { type: string }
+              status: { type: string }
+              error: { type: string }
+              created_at: { type: string, format: date-time }
+              finished_at: { type: string, format: date-time }
+        stragglers: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" }, description: Online agents te oud om om te zetten }
+        offline: { type: array, items: { $ref: "#/components/schemas/SelfHostNode" } }
+        protocol: { type: integer }
     PentestNode:
       type: object
       description: Een node in de pentestinventaris. Dezelfde vorm geven GET /api/import/v1/nodes (cfi_-sleutel) en GET /api/v1/pentest/nodes (cfa_-token met scope pentest) per item.

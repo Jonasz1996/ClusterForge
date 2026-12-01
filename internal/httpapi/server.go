@@ -463,11 +463,6 @@ func (s *Server) Handler() http.Handler {
 		api.With(s.requireSession).Post("/aiverslag/{node}/call", s.aivCall)
 		api.With(s.requireSession).Post("/aiverslag/{node}/install", s.aivInstall)
 		// ClusterForge zelf (fase 45), buiten de OpenAPI.
-		api.With(s.requireSession).Get("/self", s.selfInfo)
-		api.With(s.requireSession).Get("/self/metrics-import", s.selfMetricsImport)
-		api.With(s.requireSession).Post("/self/check-image", s.selfCheckImage)
-		api.With(s.requireSession).Post("/self/update", s.selfUpdate)
-		api.With(s.requireSession).Post("/self/move", s.selfMove)
 		// Vervangen en opruimen, voorstellen naar het VIP (fase 48), buiten de OpenAPI.
 		api.With(s.requireSession).Get("/vip-advice", s.vipAdvice)
 		// Automatisch onderhoud (fase 46), buiten de OpenAPI.

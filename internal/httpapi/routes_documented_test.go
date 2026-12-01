@@ -87,12 +87,7 @@ var undocumentedRoutes = []string{
 	"GET /pentest/nodes",
 	"GET /pve/console/{}",
 	"GET /runbook-steps",
-	"GET /self",
-	"GET /self/metrics-import",
 	"GET /vip-advice",
 	"POST /aiverslag/{}/call",
 	"POST /aiverslag/{}/install",
-	"POST /self/check-image",
-	"POST /self/move",
-	"POST /self/update",
 }

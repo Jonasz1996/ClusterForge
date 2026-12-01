@@ -14,9 +14,9 @@ import (
 )
 
 // ClusterForge zelf (fase 45): bijwerken vanuit de webinterface en
-// verhuizen naar een eigen cluster. Buiten de OpenAPI, zoals TrueNAS.
+// verhuizen naar een eigen cluster.
 
-func (s *Server) selfInfo(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetSelfHost(w http.ResponseWriter, r *http.Request) {
 	if s.selfHost == nil {
 		writeError(w, http.StatusNotFound, "not_found", "niet beschikbaar")
 		return
@@ -29,7 +29,7 @@ func (s *Server) selfInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, in)
 }
 
-func (s *Server) selfCheckImage(w http.ResponseWriter, r *http.Request) {
+func (s *Server) CheckSelfImage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
@@ -73,7 +73,7 @@ func (s *Server) selfError(w http.ResponseWriter, r *http.Request, err error) {
 	s.internalError(w, r, err)
 }
 
-func (s *Server) selfUpdate(w http.ResponseWriter, r *http.Request) {
+func (s *Server) UpdateSelfHost(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -103,7 +103,7 @@ func (s *Server) selfUpdate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }
 
-func (s *Server) selfMove(w http.ResponseWriter, r *http.Request) {
+func (s *Server) MoveSelfHost(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -148,9 +148,9 @@ func (s *Server) selfExport(w http.ResponseWriter, r *http.Request) {
 	s.selfHost.ServeExport(w, r, chi.URLParam(r, "token"), chi.URLParam(r, "what"))
 }
 
-// selfMetricsImport zegt per node hoe het inladen van de metrics van de
+// GetSelfMetricsImport zegt per node hoe het inladen van de metrics van de
 // oude server staat, na een verhuizing (fase 48, 4.5).
-func (s *Server) selfMetricsImport(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetSelfMetricsImport(w http.ResponseWriter, r *http.Request) {
 	if s.selfHost == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"nodes": []any{}})
 		return

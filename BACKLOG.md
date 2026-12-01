@@ -81,7 +81,6 @@ Prometheus.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 174 | OpenAPI: ClusterForge zelf (/self, metrics-import, check-image, move, update) | docs | M | Vijf routes nog buiten de beschrijving. |
 | 175 | OpenAPI: aiverslag (overzicht, samenvatting, api, call, install) | docs | M | Vijf routes nog buiten de beschrijving. |
 | 176 | OpenAPI: runbook-steps, vip-advice en game-mode | docs | M | Drie losse routes nog buiten de beschrijving. |
 | 177 | OpenAPI: Proxmox-console | docs | L | De laatste sessieroute buiten de beschrijving. |
@@ -268,5 +267,6 @@ Prometheus.
 | 169 | OpenAPI deploy/failed en deploy/network | #436 |
 | 170 | OpenAPI mailrelay en params/reveal | #437 |
 | 171 | OpenAPI nodes/{id}/pentest | #438 |
-| 172 | API-gids ronde 14 | PR_NR |
-| 173 | Test Prometheus-tekst | PR_NR |
+| 172 | API-gids ronde 14 | #442 |
+| 173 | Test Prometheus-tekst | #442 |
+| 174 | OpenAPI /self | PR_NR |
