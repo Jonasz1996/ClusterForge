@@ -129,6 +129,19 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 		w.Lines = append(w.Lines, fmt.Sprintf("Break-glass: %s al 90 dagen niet getest (%s). Meld eens aan in een privévenster.",
 			plural(n, "account", "accounts"), strings.Join(rep.BreakGlassUntested, ", ")))
 	}
+	// Backlog 361: het zelfherstel van MariaDB.
+	if n := len(rep.DBStuck); n > 0 {
+		det, alarms := 0, 0
+		for _, d := range rep.DBStuck {
+			det += d.Detected
+			alarms += d.Alarms
+		}
+		line := fmt.Sprintf("MariaDB: %s vastgelopen in %s", plural(det, "keer", "keer"), plural(n, "cluster", "clusters"))
+		if alarms > 0 {
+			line += fmt.Sprintf(", %s waar ClusterForge niet meer ingreep", plural(alarms, "alarm", "alarmen"))
+		}
+		w.Lines = append(w.Lines, line+"; zie het weekrapport.")
+	}
 	// Backlog 337: wijzigingen aan accounts, alleen het aantal.
 	if n := len(rep.Accounts); n > 0 {
 		w.Lines = append(w.Lines, fmt.Sprintf("Accounts: %s (aangemaakt, rol, herstel, uit/aan, break-glass); zie het weekrapport.", plural(n, "wijziging", "wijzigingen")))

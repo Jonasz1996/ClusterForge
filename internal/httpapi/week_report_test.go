@@ -412,3 +412,30 @@ func TestWeekReportRolloutDurations(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+// Backlog 361: het zelfherstel van MariaDB per cluster in de week.
+func TestWeekReportDBStuck(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	var cid string
+	if err := e.pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('zw', 'Zabbix', 'generic', 'prod') RETURNING id::text`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (ts, actor_type, subject_type, subject_id, cluster_id, action, payload) VALUES
+		(now() - interval '2 hours', 'system', 'node', 'x', $1, 'cluster.database_stuck', '{}'),
+		(now() - interval '2 hours', 'system', 'node', 'x', $1, 'cluster.database_stuck_killed', '{}'),
+		(now() - interval '1 hour', 'system', 'node', 'x', $1, 'cluster.database_stuck', '{}'),
+		(now() - interval '1 hour', 'system', 'node', 'x', $1, 'cluster.database_stuck_alarm', '{}'),
+		(now() - interval '20 days', 'system', 'node', 'x', $1, 'cluster.database_stuck', '{}')`, cid); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{DBStuck: []weekDBStuck{}}
+	now := time.Now()
+	if err := e.api.weekReportDBStuck(ctx, now.Add(-7*24*time.Hour), now.Add(time.Minute), &out); err != nil {
+		t.Fatal(err)
+	}
+	d := out.DBStuck
+	if len(d) != 1 || d[0] != (weekDBStuck{Cluster: "Zabbix", Detected: 2, Killed: 1, Alarms: 1}) {
+		t.Fatalf("%+v", d)
+	}
+}

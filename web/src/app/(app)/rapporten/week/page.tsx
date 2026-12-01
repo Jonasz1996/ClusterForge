@@ -128,6 +128,8 @@ type WeekReport = {
     href?: string;
     at?: string;
   }[];
+  // Backlog 361: het zelfherstel van MariaDB per cluster.
+  db_stuck?: { cluster: string; detected: number; killed: number; restarted: number; alarms: number; upgrades_failed: number }[];
   break_glass?: {
     tone: string;
     title: string;
@@ -363,6 +365,23 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.db_stuck ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Vastgelopen MariaDB">
+              <ul className="space-y-1 text-sm">
+                {(r.db_stuck ?? []).map((d) => (
+                  <li key={d.cluster} className={d.alarms > 0 ? "text-red-600 dark:text-red-400" : ""}>
+                    {d.cluster || "zonder cluster"}: {d.detected} keer vastgelopen{" "}
+                    <span className="text-slate-500">
+                      ({d.killed} query afgebroken, {d.restarted} herstart, {d.alarms} alarm
+                      {d.upgrades_failed > 0 && `, ${d.upgrades_failed} mariadb-upgrade mislukt`})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           </div>
         )}
         {(r.accounts ?? []).length > 0 && (

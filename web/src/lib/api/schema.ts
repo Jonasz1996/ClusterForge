@@ -11004,6 +11004,15 @@ export interface components {
       break_glass?: components["schemas"]["WeekLine"][];
       /** @description Wijzigingen aan accounts in de week (aangemaakt, rol, herstel, uit en aan, break-glass), de nieuwste eerst, met wie het deed (backlog 337, max. 30) */
       accounts?: components["schemas"]["WeekLine"][];
+      /** @description Per cluster hoe vaak een MariaDB vastzat en wat het zelfherstel deed in de week, de meeste eerst (backlog 361) */
+      db_stuck?: {
+        cluster: string;
+        detected: number;
+        killed: number;
+        restarted: number;
+        alarms: number;
+        upgrades_failed: number;
+      }[];
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {
