@@ -264,5 +264,10 @@ func (s *Server) GetSelfRoutes(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireAdmin(w, r); !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"since": processStart, "routes": s.routes.slowest(10, 5)})
+	// Backlog 109: elke route met een serverfout in het laatste uur.
+	failing := []map[string]any{}
+	for _, f := range s.routes.failing(time.Now(), 1, 0) {
+		failing = append(failing, map[string]any{"route": f.Route, "total": f.Total, "errors": f.Errors})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"since": processStart, "routes": s.routes.slowest(10, 5), "failing": failing})
 }

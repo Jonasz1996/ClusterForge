@@ -9132,6 +9132,13 @@ export interface components {
                 /** @description Antwoorden met 5xx */
                 errors: number;
             }[];
+            /** @description Backlog 109: routes met minstens één serverfout (5xx) in het laatste uur, meeste fouten eerst */
+            failing?: {
+                /** @description Methode en patroon, zoals GET /api/v1/clusters */
+                route: string;
+                total: number;
+                errors: number;
+            }[];
         };
         AuditIntegrity: {
             last: components["schemas"]["AuditIntegrityResult"] | null;

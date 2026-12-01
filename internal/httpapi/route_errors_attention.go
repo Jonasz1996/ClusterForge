@@ -29,10 +29,10 @@ func (s *Server) routeErrorsAttention(_ context.Context) []gen.AttentionItem {
 		}
 		parts = append(parts, fmt.Sprintf("%s: %d van %d", b.Route, b.Errors, b.Total))
 	}
-	return []gen.AttentionItem{{Id: "api-route-errors", Tone: gen.AttentionItemToneAmber, Count: len(bad), Href: "/instellingen",
+	return []gen.AttentionItem{{Id: "api-route-errors", Tone: gen.AttentionItemToneAmber, Count: len(bad), Href: "/instellingen#clusterforge-zelf",
 		Title:  plural(len(bad), "API-route geeft", "API-routes geven") + " het laatste uur vaak een serverfout",
 		Detail: strings.Join(parts, "; "),
 		Help: ptr("Een serverfout (5xx) is een fout in ClusterForge of in iets waar het van afhangt, niet in de aanvraag. Kijk in de log van " +
 			"de server naar 'interne fout' met dat pad; vaak is het de database of een dienst die niet antwoordt. Onder Instellingen → " +
-			"ClusterForge zelf staan de traagste routes met hun fouten. De regel verdwijnt vanzelf als de fouten een uur wegblijven.")}}
+			"ClusterForge zelf staan de routes met fouten van het laatste uur. De regel verdwijnt vanzelf als de fouten een uur wegblijven.")}}
 }
