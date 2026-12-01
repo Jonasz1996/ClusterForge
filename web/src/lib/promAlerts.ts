@@ -314,13 +314,41 @@ export function promAlertsYAML(rules: PromAlert[] = promAlerts): string {
 }
 
 // downloadPromAlerts bewaart het regelbestand als clusterforge-alerts.yml.
-export function downloadPromAlerts() {
+export function downloadPromAlerts(rules: PromAlert[] = promAlerts) {
   const url = URL.createObjectURL(
-    new Blob([promAlertsYAML()], { type: "application/yaml" }),
+    new Blob([promAlertsYAML(rules)], { type: "application/yaml" }),
   );
   const a = document.createElement("a");
   a.href = url;
   a.download = "clusterforge-alerts.yml";
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// Backlog 231: de lijst is lang; de gids toont ze per groep. De groep volgt
+// uit de metrieken in de uitdrukking, de eerste die past.
+const alertGroups: [test: RegExp, group: string][] = [
+  [/clusterforge_notify_/, "Meldingen"],
+  [/clusterforge_data_/, "Data en rapporten"],
+  [/clusterforge_kube_/, "Kubernetes"],
+  [/clusterforge_opnsense_/, "OPNsense"],
+  [/clusterforge_zabbix_/, "Zabbix"],
+  [/clusterforge_(backup|capacity|disk)_/, "Back-ups en schijven"],
+  [
+    /clusterforge_(login|security|updates|audit|crowdsec|api_token|syslog)/,
+    "Beveiliging",
+  ],
+];
+
+export function promAlertGroup(a: PromAlert): string {
+  for (const [re, g] of alertGroups) if (re.test(a.expr)) return g;
+  return "Algemeen";
+}
+
+// promAlertGroups geeft de groepen in een vaste volgorde, Algemeen eerst.
+export function promAlertGroups(rules: PromAlert[] = promAlerts): string[] {
+  const seen = new Set(rules.map(promAlertGroup));
+  return ["Algemeen", ...alertGroups.map(([, g]) => g)].filter(
+    (g, i, all) => seen.has(g) && all.indexOf(g) === i,
+  );
 }

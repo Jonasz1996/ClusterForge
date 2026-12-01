@@ -107,7 +107,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 231 | API-gids: voorbeeldalarmen per groep tonen (meldingen, data, kube, OPNsense) | docs | L | De lijst is lang geworden. |
 | 232 | API-gids: metrieken, tabellen en alarmen van ronde 19 | docs | L | Elke ronde afsluiten in Instellingen → API. |
 
 ## Klaar
@@ -344,3 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 228 | Wat moet ik doen: rapport leest /data niet meer | #500 |
 | 229 | Grafana: voorbeelddashboard om te importeren | #501 |
 | 230 | Zabbix-dashboards: grafiek als CSV | #502 |
+| 231 | API-gids: alarmen per groep | PR_NR |
