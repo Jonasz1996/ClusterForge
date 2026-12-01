@@ -1161,6 +1161,12 @@ export default function ApiGuidePage() {
             </li>
             <li>
               <code className="font-mono text-xs">
+                clusterforge_accounts{"{kind}"}
+              </code>
+              : actieve accounts: total, without_2fa, admin_without_2fa (beheerders zonder 2FA; alarm ClusterForgeBeheerderZonder2FA) en authentik_linked (aan Authentik gekoppeld).
+            </li>
+            <li>
+              <code className="font-mono text-xs">
                 clusterforge_vip_owned{"{cluster,address,owner}"}
               </code>
               : 1 met eigenaar, 0 zonder.
