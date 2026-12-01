@@ -527,4 +527,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 351 | Toepassen: duur van de vorige keer | #628 |
 | 352 | Metric duur laatste Toepassen | #629 |
 | 353 | Weekrapport: duur Toepassen | #630 |
-| 354 | Data account_events | PR_NR |
+| 354 | Data account_events | #632 |
