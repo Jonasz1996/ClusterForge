@@ -21,7 +21,7 @@ func (s *Server) syslogOff(w http.ResponseWriter) bool {
 	return false
 }
 
-func (s *Server) getSyslog(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetSyslog(w http.ResponseWriter, r *http.Request) {
 	if s.syslogOff(w) {
 		return
 	}
@@ -33,7 +33,7 @@ func (s *Server) getSyslog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-func (s *Server) putSyslog(w http.ResponseWriter, r *http.Request) {
+func (s *Server) PutSyslog(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok || s.syslogOff(w) {
 		return
@@ -49,7 +49,7 @@ func (s *Server) putSyslog(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, st)
 }
 
-func (s *Server) testSyslog(w http.ResponseWriter, r *http.Request) {
+func (s *Server) TestSyslog(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok || s.syslogOff(w) {
 		return

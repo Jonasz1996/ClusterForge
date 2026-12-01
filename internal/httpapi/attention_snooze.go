@@ -6,16 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 )
 
 // Backlog 17: een regel van Wat moet ik doen tijdelijk wegzetten, met een
 // reden. Ze komt vanzelf terug na de gekozen tijd, of eerder als er meer
-// bij komt (een tweede schijf, een extra node). Buiten de OpenAPI, zoals
-// /runbook-steps.
+// bij komt (een tweede schijf, een extra node).
 
 type attentionSnooze struct {
 	ItemID    string    `json:"item_id"`
@@ -67,7 +64,7 @@ func withoutSnoozed(items []gen.AttentionItem, snoozed []attentionSnooze) []gen.
 	return out
 }
 
-func (s *Server) listAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ListAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
 	list, err := s.snoozes(r.Context())
 	if err != nil {
 		s.internalError(w, r, err)
@@ -76,7 +73,7 @@ func (s *Server) listAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": list})
 }
 
-func (s *Server) snoozeAttention(w http.ResponseWriter, r *http.Request) {
+func (s *Server) SnoozeAttention(w http.ResponseWriter, r *http.Request) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
@@ -131,12 +128,11 @@ func (s *Server) snoozeAttention(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) unsnoozeAttention(w http.ResponseWriter, r *http.Request) {
+func (s *Server) UnsnoozeAttention(w http.ResponseWriter, r *http.Request, id string) {
 	p, ok := requireAdmin(w, r)
 	if !ok {
 		return
 	}
-	id := chi.URLParam(r, "itemId")
 	var title string
 	err := s.pool.QueryRow(r.Context(), `DELETE FROM attention_snoozes WHERE item_id = $1 RETURNING title`, id).Scan(&title)
 	if err != nil {

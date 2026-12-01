@@ -4833,6 +4833,24 @@ func (e AuditActorType) Valid() bool {
 	}
 }
 
+// Defines values for SnoozeAttentionJSONBodyDays.
+const (
+	N1 SnoozeAttentionJSONBodyDays = 1
+	N7 SnoozeAttentionJSONBodyDays = 7
+)
+
+// Valid indicates whether the value is a known member of the SnoozeAttentionJSONBodyDays enum.
+func (e SnoozeAttentionJSONBodyDays) Valid() bool {
+	switch e {
+	case N1:
+		return true
+	case N7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAuditParamsActorType.
 const (
 	ListAuditParamsActorTypeAgent  ListAuditParamsActorType = "agent"
@@ -4980,6 +4998,24 @@ func (e GetMapParamsLayer) Valid() bool {
 	case GetMapParamsLayerNetwork:
 		return true
 	case GetMapParamsLayerPhysical:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SendNotifyNowJSONBodyKind.
+const (
+	SendNotifyNowJSONBodyKindDaily  SendNotifyNowJSONBodyKind = "daily"
+	SendNotifyNowJSONBodyKindWeekly SendNotifyNowJSONBodyKind = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the SendNotifyNowJSONBodyKind enum.
+func (e SendNotifyNowJSONBodyKind) Valid() bool {
+	switch e {
+	case SendNotifyNowJSONBodyKindDaily:
+		return true
+	case SendNotifyNowJSONBodyKindWeekly:
 		return true
 	default:
 		return false
@@ -5718,6 +5754,17 @@ type AttentionItemImpact string
 
 // AttentionItemTone defines model for AttentionItem.Tone.
 type AttentionItemTone string
+
+// AttentionSnooze defines model for AttentionSnooze.
+type AttentionSnooze struct {
+	Count     int       `json:"count"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy string    `json:"created_by"`
+	ItemId    string    `json:"item_id"`
+	Reason    string    `json:"reason"`
+	Title     string    `json:"title"`
+	Until     time.Time `json:"until"`
+}
 
 // AuditArchive defines model for AuditArchive.
 type AuditArchive struct {
@@ -12734,6 +12781,15 @@ type LogViewInput struct {
 	Sources   []LogSource                           `json:"sources"`
 }
 
+// LoginBlocks defines model for LoginBlocks.
+type LoginBlocks struct {
+	Blocks []struct {
+		ByIp  bool      `json:"by_ip"`
+		Key   string    `json:"key"`
+		Until time.Time `json:"until"`
+	} `json:"blocks"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Password string `json:"password"`
@@ -15280,6 +15336,39 @@ type StuckFacts struct {
 	} `json:"processes,omitempty"`
 }
 
+// SyslogSettings defines model for SyslogSettings.
+type SyslogSettings struct {
+	// Address host:poort; zonder poort 514, met TLS 6514
+	Address *string `json:"address,omitempty"`
+
+	// CaPem Eigen CA voor TLS (PEM)
+	CaPem    *string `json:"ca_pem,omitempty"`
+	Enabled  *bool   `json:"enabled,omitempty"`
+	Facility *int    `json:"facility,omitempty"`
+	Tls      *bool   `json:"tls,omitempty"`
+}
+
+// SyslogState defines model for SyslogState.
+type SyslogState struct {
+	// Address host:poort; zonder poort 514, met TLS 6514
+	Address *string `json:"address,omitempty"`
+
+	// Behind Regels die nog niet verstuurd zijn
+	Behind *int64 `json:"behind,omitempty"`
+
+	// CaPem Eigen CA voor TLS (PEM)
+	CaPem        *string                      `json:"ca_pem,omitempty"`
+	Cursor       *int64                       `json:"cursor,omitempty"`
+	Enabled      *bool                        `json:"enabled,omitempty"`
+	Facility     *int                         `json:"facility,omitempty"`
+	FailingSince nullable.Nullable[time.Time] `json:"failing_since,omitempty"`
+	LastError    *string                      `json:"last_error,omitempty"`
+	LastErrorAt  nullable.Nullable[time.Time] `json:"last_error_at,omitempty"`
+	LastSentAt   nullable.Nullable[time.Time] `json:"last_sent_at,omitempty"`
+	SentTotal    *int64                       `json:"sent_total,omitempty"`
+	Tls          *bool                        `json:"tls,omitempty"`
+}
+
 // Template defines model for Template.
 type Template struct {
 	ClusterType ClusterType `json:"cluster_type"`
@@ -16535,6 +16624,16 @@ type ListAssistantConversationsParams struct {
 	All *bool `form:"all,omitempty" json:"all,omitempty"`
 }
 
+// SnoozeAttentionJSONBody defines parameters for SnoozeAttention.
+type SnoozeAttentionJSONBody struct {
+	Days   SnoozeAttentionJSONBodyDays `json:"days"`
+	Id     string                      `json:"id"`
+	Reason string                      `json:"reason"`
+}
+
+// SnoozeAttentionJSONBodyDays defines parameters for SnoozeAttention.
+type SnoozeAttentionJSONBodyDays int
+
 // ListAuditParams defines parameters for ListAudit.
 type ListAuditParams struct {
 	// Before Alleen regels met een kleiner id (de volgende pagina)
@@ -16601,6 +16700,14 @@ type ExportAuditParamsFormat string
 
 // ExportAuditParamsActorType defines parameters for ExportAudit.
 type ExportAuditParamsActorType string
+
+// UnblockLoginJSONBody defines parameters for UnblockLogin.
+type UnblockLoginJSONBody struct {
+	ByIp *bool `json:"by_ip,omitempty"`
+
+	// Key Gebruikersnaam of adres
+	Key string `json:"key"`
+}
 
 // OidcCallbackParams defines parameters for OidcCallback.
 type OidcCallbackParams struct {
@@ -17115,6 +17222,14 @@ type GetNodeTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SendNotifyNowJSONBody defines parameters for SendNotifyNow.
+type SendNotifyNowJSONBody struct {
+	Kind SendNotifyNowJSONBodyKind `json:"kind"`
+}
+
+// SendNotifyNowJSONBodyKind defines parameters for SendNotifyNow.
+type SendNotifyNowJSONBodyKind string
+
 // TestNotifyParams defines parameters for TestNotify.
 type TestNotifyParams struct {
 	// Channel Id van één kanaal (backlog 78)
@@ -17245,6 +17360,12 @@ type UpdateSecurityImportTokenJSONBody struct {
 // UpdateSecurityImportTokenJSONBodyRate defines parameters for UpdateSecurityImportToken.
 type UpdateSecurityImportTokenJSONBodyRate string
 
+// RotateSecurityImportTokenJSONBody defines parameters for RotateSecurityImportToken.
+type RotateSecurityImportTokenJSONBody struct {
+	// Days Nieuwe geldigheid vanaf nu; 0 = verloopt niet
+	Days *int `json:"days,omitempty"`
+}
+
 // TestOidcSettingsJSONBody defines parameters for TestOidcSettings.
 type TestOidcSettingsJSONBody struct {
 	Issuer string `json:"issuer"`
@@ -17350,11 +17471,17 @@ type SaveAssistantSettingsJSONRequestBody = AssistantSettingsInput
 // TestAssistantKeyJSONRequestBody defines body for TestAssistantKey for application/json ContentType.
 type TestAssistantKeyJSONRequestBody = AssistantKeyTest
 
+// SnoozeAttentionJSONRequestBody defines body for SnoozeAttention for application/json ContentType.
+type SnoozeAttentionJSONRequestBody SnoozeAttentionJSONBody
+
 // UpdateAuditArchiveJSONRequestBody defines body for UpdateAuditArchive for application/json ContentType.
 type UpdateAuditArchiveJSONRequestBody = AuditArchiveInput
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
+type UnblockLoginJSONRequestBody UnblockLoginJSONBody
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = ChangePasswordRequest
@@ -17701,6 +17828,9 @@ type CleanupNodeDiskJSONRequestBody CleanupNodeDiskJSONBody
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
 
+// SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
+type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
 // DownloadOpnsenseBackupJSONRequestBody defines body for DownloadOpnsenseBackup for application/json ContentType.
 type DownloadOpnsenseBackupJSONRequestBody = PveObject
 
@@ -17836,6 +17966,9 @@ type CreateSecurityImportTokenJSONRequestBody = SecurityObject
 // UpdateSecurityImportTokenJSONRequestBody defines body for UpdateSecurityImportToken for application/json ContentType.
 type UpdateSecurityImportTokenJSONRequestBody UpdateSecurityImportTokenJSONBody
 
+// RotateSecurityImportTokenJSONRequestBody defines body for RotateSecurityImportToken for application/json ContentType.
+type RotateSecurityImportTokenJSONRequestBody RotateSecurityImportTokenJSONBody
+
 // SetOidcSettingsJSONRequestBody defines body for SetOidcSettings for application/json ContentType.
 type SetOidcSettingsJSONRequestBody = OidcSettingsInput
 
@@ -17874,6 +18007,12 @@ type CreateServiceJSONRequestBody = ServiceInput
 
 // UpdateServiceJSONRequestBody defines body for UpdateService for application/json ContentType.
 type UpdateServiceJSONRequestBody = ServicePatch
+
+// PutSyslogJSONRequestBody defines body for PutSyslog for application/json ContentType.
+type PutSyslogJSONRequestBody = SyslogSettings
+
+// TestSyslogJSONRequestBody defines body for TestSyslog for application/json ContentType.
+type TestSyslogJSONRequestBody = SyslogSettings
 
 // UpdateStackJSONRequestBody defines body for UpdateStack for application/json ContentType.
 type UpdateStackJSONRequestBody = StackUpdateInput
@@ -18018,6 +18157,15 @@ type ServerInterface interface {
 	// GetAttention Wat nu aandacht vraagt (offline agents, clusters in storing, open incidenten, …), met tellers voor het menu
 	// (GET /attention)
 	GetAttention(w http.ResponseWriter, r *http.Request)
+	// ListAttentionSnoozes Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+	// (GET /attention/snoozes)
+	ListAttentionSnoozes(w http.ResponseWriter, r *http.Request)
+	// SnoozeAttention Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+	// (POST /attention/snoozes)
+	SnoozeAttention(w http.ResponseWriter, r *http.Request)
+	// UnsnoozeAttention Een weggezette regel terugzetten (admin)
+	// (DELETE /attention/snoozes/{itemId})
+	UnsnoozeAttention(w http.ResponseWriter, r *http.Request, itemId string)
 	// ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
@@ -18048,6 +18196,12 @@ type ServerInterface interface {
 	// Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 	// (POST /auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
+	// ListLoginBlocks Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+	// (GET /auth/login-blocks)
+	ListLoginBlocks(w http.ResponseWriter, r *http.Request)
+	// UnblockLogin Een login-blokkade opheffen (admin)
+	// (POST /auth/login-blocks/unblock)
+	UnblockLogin(w http.ResponseWriter, r *http.Request)
 	// Logout Uitloggen
 	// (POST /auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
@@ -18903,6 +19057,9 @@ type ServerInterface interface {
 	// UpdateNotify Meldingen en kanalen bewaren (admin)
 	// (PUT /notify)
 	UpdateNotify(w http.ResponseWriter, r *http.Request)
+	// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+	// (POST /notify/send-now)
+	SendNotifyNow(w http.ResponseWriter, r *http.Request)
 	// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 	// (POST /notify/test)
 	TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams)
@@ -19248,6 +19405,9 @@ type ServerInterface interface {
 	// UpdateSecurityImportToken Naam of rem van een importsleutel wijzigen; het geheim blijft (admin, backlog 97 en 107)
 	// (PATCH /security/import-tokens/{tokenId})
 	UpdateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
+	// RotateSecurityImportToken Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+	// (POST /security/import-tokens/{tokenId}/rotate)
+	RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID)
 	// GetOidcSettings Instellingen van inloggen via Authentik (admin)
 	// (GET /security/oidc)
 	GetOidcSettings(w http.ResponseWriter, r *http.Request)
@@ -19338,6 +19498,15 @@ type ServerInterface interface {
 	// UpdateService Een dienst wijzigen, of een voorstel bevestigen, negeren of terugzetten (admin)
 	// (PATCH /services/{serviceId})
 	UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID)
+	// GetSyslog Logboek naar syslog, instellingen en stand (backlog 27)
+	// (GET /settings/syslog)
+	GetSyslog(w http.ResponseWriter, r *http.Request)
+	// PutSyslog Logboek naar syslog instellen (admin)
+	// (PUT /settings/syslog)
+	PutSyslog(w http.ResponseWriter, r *http.Request)
+	// TestSyslog Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+	// (POST /settings/syslog/test)
+	TestSyslog(w http.ResponseWriter, r *http.Request)
 	// GetSoc Beveiligingsoverzicht (SOC, fase 25)
 	// (GET /soc)
 	GetSoc(w http.ResponseWriter, r *http.Request, params GetSocParams)
@@ -19656,6 +19825,24 @@ func (_ Unimplemented) GetAttention(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAttentionSnoozes Regels van Wat moet ik doen die nu weggezet zijn (backlog 17)
+// (GET /attention/snoozes)
+func (_ Unimplemented) ListAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SnoozeAttention Een regel van Wat moet ik doen 1 dag of 1 week wegzetten, met een reden (admin)
+// (POST /attention/snoozes)
+func (_ Unimplemented) SnoozeAttention(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnsnoozeAttention Een weggezette regel terugzetten (admin)
+// (DELETE /attention/snoozes/{itemId})
+func (_ Unimplemented) UnsnoozeAttention(w http.ResponseWriter, r *http.Request, itemId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAudit Het logboek, nieuwste eerst, met een zin per regel (alleen admin)
 // (GET /audit)
 func (_ Unimplemented) ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams) {
@@ -19713,6 +19900,18 @@ func (_ Unimplemented) GetAuditSeals(w http.ResponseWriter, r *http.Request) {
 // Login Inloggen met wachtwoord en, indien ingesteld, TOTP-code
 // (POST /auth/login)
 func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLoginBlocks Lopende login-blokkades per gebruiker of adres (admin, backlog 29)
+// (GET /auth/login-blocks)
+func (_ Unimplemented) ListLoginBlocks(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnblockLogin Een login-blokkade opheffen (admin)
+// (POST /auth/login-blocks/unblock)
+func (_ Unimplemented) UnblockLogin(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21426,6 +21625,12 @@ func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SendNotifyNow Het dagoverzicht of de weekmelding nu sturen naar elk kanaal dat het wil (admin, backlog 37)
+// (POST /notify/send-now)
+func (_ Unimplemented) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 // (POST /notify/test)
 func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams) {
@@ -22116,6 +22321,12 @@ func (_ Unimplemented) UpdateSecurityImportToken(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RotateSecurityImportToken Nieuw geheim voor een importsleutel; het oude werkt meteen niet meer (admin, backlog 16)
+// (POST /security/import-tokens/{tokenId}/rotate)
+func (_ Unimplemented) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request, tokenId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetOidcSettings Instellingen van inloggen via Authentik (admin)
 // (GET /security/oidc)
 func (_ Unimplemented) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
@@ -22293,6 +22504,24 @@ func (_ Unimplemented) DeleteService(w http.ResponseWriter, r *http.Request, ser
 // UpdateService Een dienst wijzigen, of een voorstel bevestigen, negeren of terugzetten (admin)
 // (PATCH /services/{serviceId})
 func (_ Unimplemented) UpdateService(w http.ResponseWriter, r *http.Request, serviceId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSyslog Logboek naar syslog, instellingen en stand (backlog 27)
+// (GET /settings/syslog)
+func (_ Unimplemented) GetSyslog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutSyslog Logboek naar syslog instellen (admin)
+// (PUT /settings/syslog)
+func (_ Unimplemented) PutSyslog(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestSyslog Een testbericht naar de syslogserver met deze instellingen, zonder te bewaren (admin)
+// (POST /settings/syslog/test)
+func (_ Unimplemented) TestSyslog(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -23104,6 +23333,60 @@ func (siw *ServerInterfaceWrapper) GetAttention(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListAttentionSnoozes operation middleware
+func (siw *ServerInterfaceWrapper) ListAttentionSnoozes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttentionSnoozes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SnoozeAttention operation middleware
+func (siw *ServerInterfaceWrapper) SnoozeAttention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SnoozeAttention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnsnoozeAttention operation middleware
+func (siw *ServerInterfaceWrapper) UnsnoozeAttention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsnoozeAttention(w, r, itemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAudit operation middleware
 func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Request) {
 
@@ -23532,6 +23815,34 @@ func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLoginBlocks operation middleware
+func (siw *ServerInterfaceWrapper) ListLoginBlocks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoginBlocks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockLogin operation middleware
+func (siw *ServerInterfaceWrapper) UnblockLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockLogin(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31917,6 +32228,20 @@ func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// SendNotifyNow operation middleware
+func (siw *ServerInterfaceWrapper) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendNotifyNow(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // TestNotify operation middleware
 func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Request) {
 
@@ -34723,6 +35048,32 @@ func (siw *ServerInterfaceWrapper) UpdateSecurityImportToken(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// RotateSecurityImportToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateSecurityImportToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", chi.URLParam(r, "tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateSecurityImportToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOidcSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetOidcSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -35300,6 +35651,48 @@ func (siw *ServerInterfaceWrapper) UpdateService(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateService(w, r, serviceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSyslog operation middleware
+func (siw *ServerInterfaceWrapper) GetSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSyslog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutSyslog operation middleware
+func (siw *ServerInterfaceWrapper) PutSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutSyslog(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestSyslog operation middleware
+func (siw *ServerInterfaceWrapper) TestSyslog(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestSyslog(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36539,6 +36932,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/integrity/seals", wrapper.GetAuditSeals)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify/send-now", wrapper.SendNotifyNow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/settings/syslog", wrapper.GetSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/settings/syslog", wrapper.PutSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/settings/syslog/test", wrapper.TestSyslog)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/login-blocks", wrapper.ListLoginBlocks)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/login-blocks/unblock", wrapper.UnblockLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/import-tokens/{tokenId}/rotate", wrapper.RotateSecurityImportToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attention/snoozes", wrapper.ListAttentionSnoozes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attention/snoozes", wrapper.SnoozeAttention)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/attention/snoozes/{itemId}", wrapper.UnsnoozeAttention)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit/archive", wrapper.GetAuditArchive)
