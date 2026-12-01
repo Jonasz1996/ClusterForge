@@ -8840,6 +8840,11 @@ export interface components {
             /** Format: date-time */
             last_used_at: string | null;
             last_used_ip: string;
+            /**
+             * @description Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+             * @enum {string}
+             */
+            rate?: "normal" | "high";
             /** @description Hoe vaak dit token de voorbije 24 uur 429 kreeg (te veel aanvragen); geteld op deze server */
             limited_24h?: number;
         };
@@ -8851,6 +8856,11 @@ export interface components {
             scopes?: ("pentest" | "dashboard" | "metrics")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
+            /**
+             * @description Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+             * @enum {string}
+             */
+            rate?: "normal" | "high";
         };
         NewApiToken: {
             /** @description Het token (cfa_…); wordt niet opnieuw getoond */

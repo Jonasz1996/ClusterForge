@@ -14,9 +14,9 @@ import (
 )
 
 const createAPIToken = `-- name: CreateAPIToken :one
-INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes
+INSERT INTO api_tokens (name, token_hash, prefix, cluster_ids, scopes, expires_at, created_by, rate)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate
 `
 
 type CreateAPITokenParams struct {
@@ -27,6 +27,7 @@ type CreateAPITokenParams struct {
 	Scopes     []string
 	ExpiresAt  *time.Time
 	CreatedBy  *uuid.UUID
+	Rate       string
 }
 
 func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) (ApiToken, error) {
@@ -38,6 +39,7 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 		arg.Scopes,
 		arg.ExpiresAt,
 		arg.CreatedBy,
+		arg.Rate,
 	)
 	var i ApiToken
 	err := row.Scan(
@@ -52,6 +54,7 @@ func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) 
 		&i.LastUsedAt,
 		&i.LastUsedIp,
 		&i.Scopes,
+		&i.Rate,
 	)
 	return i, err
 }
@@ -377,7 +380,7 @@ func (q *Queries) DeleteAPIToken(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const getAPITokenByHash = `-- name: GetAPITokenByHash :one
-SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes FROM api_tokens WHERE token_hash = $1
+SELECT id, name, token_hash, prefix, cluster_ids, expires_at, created_at, created_by, last_used_at, last_used_ip, scopes, rate FROM api_tokens WHERE token_hash = $1
 `
 
 func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (ApiToken, error) {
@@ -395,12 +398,13 @@ func (q *Queries) GetAPITokenByHash(ctx context.Context, tokenHash []byte) (ApiT
 		&i.LastUsedAt,
 		&i.LastUsedIp,
 		&i.Scopes,
+		&i.Rate,
 	)
 	return i, err
 }
 
 const listAPITokens = `-- name: ListAPITokens :many
-SELECT t.id, t.name, t.token_hash, t.prefix, t.cluster_ids, t.expires_at, t.created_at, t.created_by, t.last_used_at, t.last_used_ip, t.scopes, coalesce(u.username, '')::text AS created_by_name
+SELECT t.id, t.name, t.token_hash, t.prefix, t.cluster_ids, t.expires_at, t.created_at, t.created_by, t.last_used_at, t.last_used_ip, t.scopes, t.rate, coalesce(u.username, '')::text AS created_by_name
 FROM api_tokens t
 LEFT JOIN users u ON u.id = t.created_by
 ORDER BY t.created_at
@@ -418,6 +422,7 @@ type ListAPITokensRow struct {
 	LastUsedAt    *time.Time
 	LastUsedIp    string
 	Scopes        []string
+	Rate          string
 	CreatedByName string
 }
 
@@ -442,6 +447,7 @@ func (q *Queries) ListAPITokens(ctx context.Context) ([]ListAPITokensRow, error)
 			&i.LastUsedAt,
 			&i.LastUsedIp,
 			&i.Scopes,
+			&i.Rate,
 			&i.CreatedByName,
 		); err != nil {
 			return nil, err

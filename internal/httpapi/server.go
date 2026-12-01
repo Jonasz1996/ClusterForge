@@ -158,6 +158,8 @@ type Server struct {
 	// tokenLimiter remt per API-token (backlog 46): een dashboard of
 	// scraper die op hol slaat, kan de server niet platleggen.
 	tokenLimiter *ipLimiter
+	// tokenLimiterHigh remt tokens met rate high (backlog 88).
+	tokenLimiterHigh *ipLimiter
 	// tokenLimited telt per token de geremde aanvragen (backlog 58).
 	tokenLimited *hourCounter
 	// importLimiter remt per importsleutel (cfi_, backlog 69).
@@ -374,13 +376,14 @@ func New(d Deps) *Server {
 		// 10 pogingen direct, daarna één per 6 seconden per IP-adres.
 		loginLimiter: newIPLimiter(6*time.Second, 10),
 		// 60 aanvragen direct, daarna twee per seconde per API-token.
-		tokenLimiter:   newIPLimiter(time.Second/2, 60),
-		tokenLimited:   newHourCounter(),
-		importLimiter:  newIPLimiter(time.Second, 30),
-		routes:         newRouteStats(),
-		loginTimeout:   20 * time.Second,
-		sessionTimeout: 10 * time.Second,
-		enrollLimiter:  newIPLimiter(6*time.Second, 20),
+		tokenLimiter:     newIPLimiter(time.Second/2, 60),
+		tokenLimiterHigh: newIPLimiter(time.Second/10, 300),
+		tokenLimited:     newHourCounter(),
+		importLimiter:    newIPLimiter(time.Second, 30),
+		routes:           newRouteStats(),
+		loginTimeout:     20 * time.Second,
+		sessionTimeout:   10 * time.Second,
+		enrollLimiter:    newIPLimiter(6*time.Second, 20),
 		// 5 aanvragen direct, daarna één per 20 seconden per IP-adres.
 		recoveryLimiter: newIPLimiter(20*time.Second, 5),
 		throttle:        events.NewThrottle(ev),

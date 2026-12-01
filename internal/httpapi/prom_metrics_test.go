@@ -165,6 +165,28 @@ func TestAPITokenRateLimit(t *testing.T) {
 	if got["a"] != 1 || got["b"] != 0 {
 		t.Fatalf("geremd: %v", got)
 	}
+	// Backlog 88: een token met rem high heeft een eigen, ruimere emmer.
+	e.api.tokenLimiterHigh = newIPLimiter(time.Hour, 5)
+	var hi struct {
+		Token string `json:"token"`
+		Item  struct {
+			Rate string `json:"rate"`
+		} `json:"item"`
+	}
+	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "hoog", "scopes": []string{"metrics"}, "rate": "turbo"}, nil); s != http.StatusBadRequest {
+		t.Fatalf("onbekende rem: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/api-tokens", map[string]any{"name": "hoog", "scopes": []string{"metrics"}, "rate": "high"}, &hi); s != http.StatusCreated || hi.Item.Rate != "high" {
+		t.Fatalf("token high: %d %+v", s, hi)
+	}
+	for i := range 5 {
+		if r := get(hi.Token); r.StatusCode != http.StatusOK {
+			t.Fatalf("high %d: %d", i, r.StatusCode)
+		}
+	}
+	if r := get(hi.Token); r.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("high zesde: %d", r.StatusCode)
+	}
 	// Backlog 74: één regel in het logboek, ook na een tweede remming.
 	_ = get(a)
 	var n int

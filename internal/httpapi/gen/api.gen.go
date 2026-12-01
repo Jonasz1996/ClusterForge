@@ -135,6 +135,24 @@ func (e AgentUpgradeAgentState) Valid() bool {
 	}
 }
 
+// Defines values for ApiTokenRate.
+const (
+	ApiTokenRateHigh   ApiTokenRate = "high"
+	ApiTokenRateNormal ApiTokenRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenRate enum.
+func (e ApiTokenRate) Valid() bool {
+	switch e {
+	case ApiTokenRateHigh:
+		return true
+	case ApiTokenRateNormal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApiTokenScopes.
 const (
 	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
@@ -150,6 +168,24 @@ func (e ApiTokenScopes) Valid() bool {
 	case ApiTokenScopesMetrics:
 		return true
 	case ApiTokenScopesPentest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApiTokenInputRate.
+const (
+	ApiTokenInputRateHigh   ApiTokenInputRate = "high"
+	ApiTokenInputRateNormal ApiTokenInputRate = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ApiTokenInputRate enum.
+func (e ApiTokenInputRate) Valid() bool {
+	switch e {
+	case ApiTokenInputRateHigh:
+		return true
+	case ApiTokenInputRateNormal:
 		return true
 	default:
 		return false
@@ -5271,9 +5307,15 @@ type ApiToken struct {
 	// Prefix Het begin van het token
 	Prefix string `json:"prefix"`
 
+	// Rate Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+	Rate *ApiTokenRate `json:"rate,omitempty"`
+
 	// Scopes Leeg = alle lees-routes; anders alleen de genoemde capabilities
 	Scopes []ApiTokenScopes `json:"scopes"`
 }
+
+// ApiTokenRate Backlog 88: de rem; normal = 60 meteen en 2 per seconde, high = 300 meteen en 10 per seconde
+type ApiTokenRate string
 
 // ApiTokenScopes defines model for ApiToken.Scopes.
 type ApiTokenScopes string
@@ -5284,12 +5326,18 @@ type ApiTokenInput struct {
 	ClusterIds *[]openapi_types.UUID `json:"cluster_ids,omitempty"`
 	Name       string                `json:"name"`
 
+	// Rate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+	Rate *ApiTokenInputRate `json:"rate,omitempty"`
+
 	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat, alleen voor een token voor alle clusters). Least-privilege.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit
 	TtlDays *int `json:"ttl_days,omitempty"`
 }
+
+// ApiTokenInputRate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
+type ApiTokenInputRate string
 
 // ApiTokenInputScopes defines model for ApiTokenInput.Scopes.
 type ApiTokenInputScopes string

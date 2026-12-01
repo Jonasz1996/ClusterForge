@@ -422,6 +422,7 @@ type ApiToken struct {
 	LastUsedAt *time.Time
 	LastUsedIp string
 	Scopes     []string
+	Rate       string
 }
 
 type AssistantConversation struct {
@@ -468,8 +469,9 @@ type AssistantSetting struct {
 }
 
 type AttentionSeen struct {
-	ID        string
-	FirstSeen time.Time
+	ID         string
+	FirstSeen  time.Time
+	RemindedAt *time.Time
 }
 
 type AttentionSnooze struct {
@@ -1179,6 +1181,14 @@ type Event struct {
 	Payload     []byte
 	NodeRef     *string
 	JobRef      *string
+}
+
+type EventSeal struct {
+	Seq      int64
+	EventID  int64
+	Digest   []byte
+	Hash     []byte
+	SealedAt time.Time
 }
 
 type EventsArchive struct {
