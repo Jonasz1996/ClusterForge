@@ -36,6 +36,8 @@ export default function UpdateSnapshotsPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["update-snapshots"], queryFn: () => call<{ snapshots: Snap[] }>("GET", "/update-snapshots") });
   const [sel, setSel] = useState<string[]>([]);
+  // Backlog 279: per cluster bekijken.
+  const [cluster, setCluster] = useState("");
   const del = useMutation({
     mutationFn: (ids: string[]) => call<{ job_ids: string[]; failed: string[] }>("POST", "/update-snapshots/delete", { ids }),
     onSuccess: () => {
@@ -62,7 +64,11 @@ export default function UpdateSnapshotsPage() {
     });
     if (ok) back.mutate(s.id);
   };
-  const list = q.data?.snapshots ?? [];
+  const all = q.data?.snapshots ?? [];
+  const clusters = [...new Set(all.map((s) => s.cluster))].sort((a, b) => a.localeCompare(b));
+  const list = cluster === "" ? all : all.filter((s) => (cluster === "-" ? s.cluster === "" : s.cluster === cluster));
+  // Backlog 279: alle snapshots van dezelfde taak (een Toepassen of een update).
+  const ofJob = (s: Snap) => (s.job_id ? all.filter((x) => x.job_id === s.job_id) : [s]);
   const old = list.filter((s) => q.dataUpdatedAt - new Date(s.taken_at).getTime() > OLD_DAYS * 86_400_000);
   const toggle = (id: string) => setSel((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]));
 
@@ -82,7 +88,7 @@ export default function UpdateSnapshotsPage() {
       ),
       undo: "Een verwijderde snapshot kun je niet terughalen; daarna kun je die update niet meer terugdraaien.",
     });
-    if (ok) del.mutate(ids);
+    if (ok) del.mutate(ids.slice(0, 50));
   };
 
   return (
@@ -109,6 +115,29 @@ export default function UpdateSnapshotsPage() {
       {back.error && <Alert>{back.error instanceof Error ? back.error.message : "Terugzetten mislukte"}</Alert>}
       {del.error && <Alert>{del.error instanceof Error ? del.error.message : "Verwijderen mislukte"}</Alert>}
       <QueryState q={q}>
+        {all.length > 0 && clusters.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <label htmlFor="snap-cluster" className="text-slate-600 dark:text-slate-400">
+              Cluster
+            </label>
+            <select
+              id="snap-cluster"
+              className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+              value={cluster}
+              onChange={(e) => {
+                setCluster(e.target.value);
+                setSel([]);
+              }}
+            >
+              <option value="">Alle ({all.length})</option>
+              {clusters.map((c) => (
+                <option key={c || "-"} value={c || "-"}>
+                  {c || "Zonder cluster"} ({all.filter((s) => s.cluster === c).length})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {list.length === 0 ? (
           <Empty>
             Er staan geen update-snapshots. Zet ze aan bij <Link href="/updates" className={linkClass}>Updates → Automatisch</Link> of vink
@@ -182,9 +211,16 @@ export default function UpdateSnapshotsPage() {
                       </td>
                       {admin && (
                         <td className={tdClass}>
-                          <Button variant="secondary" disabled={back.isPending} onClick={() => void rollback(s)}>
-                            Terugzetten…
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button variant="secondary" disabled={back.isPending} onClick={() => void rollback(s)}>
+                              Terugzetten…
+                            </Button>
+                            {ofJob(s).length > 1 && (
+                              <Button variant="secondary" disabled={del.isPending} onClick={() => void remove(ofJob(s).map((x) => x.id))}>
+                                Alles van deze taak verwijderen… ({ofJob(s).length})
+                              </Button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
