@@ -161,7 +161,12 @@ var Templates = map[string][]portSpec{
 		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),
 		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
 		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
-		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081"))),
+		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081")),
+		// Het platform als NAS (plugins nas-sftp, nas-ftp, nas-nfs, nas-smb;
+		// standaard uit): de app publiceert de poorten altijd, maar er luistert
+		// pas iets als de plugin aan staat. Alleen het eigen netwerk.
+		lbl("SFTP (plugin)", tcp(ClassLAN, "2222")), lbl("FTP en FTPS (plugin)", tcp(ClassLAN, "2121", "30000:30009")),
+		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }
