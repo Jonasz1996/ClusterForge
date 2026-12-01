@@ -12155,6 +12155,10 @@ components:
           type: array
           items: { type: string }
           description: Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309)
+        break_glass_untested:
+          type: array
+          items: { type: string }
+          description: Actieve break-glass-accounts zonder login in de laatste 90 dagen, de stand nu (backlog 350)
         break_glass:
           type: array
           items: { $ref: "#/components/schemas/WeekLine" }

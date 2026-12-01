@@ -119,6 +119,8 @@ type WeekReport = {
   failover_tests?: LastTest[];
   // Backlog 309: actieve beheerders zonder 2FA, de stand nu.
   admins_no_2fa?: string[];
+  // Backlog 350: break-glass al 90 dagen niet getest, de stand nu.
+  break_glass_untested?: string[];
   accounts?: {
     tone: string;
     title: string;
@@ -400,6 +402,19 @@ function Report({ r }: { r: WeekReport }) {
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                 Was een login niet gepland, schakel het account dan uit bij
                 Instellingen → Accounts en kijk in het logboek.
+              </p>
+            </Card>
+          </div>
+        )}
+        {(r.break_glass_untested ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Break-glass niet getest">
+              <p className="text-sm">
+                Al 90 dagen geen login (de stand nu):{" "}
+                <span className="font-medium text-amber-700 dark:text-amber-300">
+                  {(r.break_glass_untested ?? []).join(", ")}
+                </span>
+                . Meld eens aan in een privévenster om te zien dat wachtwoord en 2FA nog werken.
               </p>
             </Card>
           </div>
