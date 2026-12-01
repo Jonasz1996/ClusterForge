@@ -435,4 +435,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 285 | Data: tabel rollouts | #563 |
 | 286 | API-gids ronde 23 + lijst ronde 24 | #564 |
 | 289 | cssthema en VaultX wachten na herstart op gezond | #565 |
-| 290 | Authentik wacht na nieuw image op ready | PR_NR |
+| 290 | Authentik wacht na nieuw image op ready | #566 |
