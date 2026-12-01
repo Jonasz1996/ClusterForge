@@ -146,7 +146,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 313 | Accounts: een account uitschakelen of weer inschakelen (beheerder, met bevestiging; nooit het laatste actieve beheerdersaccount) | web | H | Oude accounts opruimen zonder CLI; niets wordt verwijderd. |
 | 314 | Accounts: de 2FA van een ander account wissen (beheerder, eigen wachtwoord, bevestiging) | web | M | Authenticator kwijt zonder de CLI-reset. |
 | 315 | Wat moet ik doen: actieve accounts zonder login in 90 dagen (alleen tonen) | aandacht | M | Ongebruikte accounts zijn een risico. |
 | 316 | Homepage status: draait de gebouwde commit (zoals 311) | recept | L | Hetzelfde antwoord bij elk app-recept. |
@@ -475,3 +474,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 310 | Authentik status: image en vergrendeling | #586 |
 | 311 | cssthema en VaultX status: draait de gebouwde commit | #587 |
 | 312 | API-gids ronde 25 + lijst ronde 26 | #588 |
+| 313 | Accounts uitschakelen/inschakelen | #589 |
