@@ -111,6 +111,10 @@ const dataSetGuide: [string, string][] = [
     "meldingen per dag, soort en uitkomst (los, gebundeld, tegengehouden).",
   ],
   [
+    "jobs",
+    "elke taak met uitkomst, cluster, node en duur: zo vind je de traagste.",
+  ],
+  [
     "logins_daily",
     "logins per dag en gebruiker: gelukt of mislukt, met de manier of de reden.",
   ],

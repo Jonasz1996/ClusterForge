@@ -85,6 +85,15 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `{"count":2,"day":"`) || !strings.Contains(body, `"event":"job.failed","level":"warning","outcome":"repeat"}`) {
 		t.Errorf("notify_daily: %s", body)
 	}
+	// Backlog 226: één rij per taak, met duur.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO jobs (kind, title, status, started_at, finished_at, error)
+		VALUES ('test.slow', 'Trage taak', 'failed', now() - interval '90 seconds', now(), repeat('x', 400))`); err != nil {
+		t.Fatal(err)
+	}
+	_, body = getBody(t, c.base+"/api/v1/data/jobs?columns=kind,status,duration_seconds,error", tok.Token)
+	if !strings.Contains(body, `["test.slow","failed",90,"`+strings.Repeat("x", 300)+`"]`) && !strings.Contains(body, `"duration_seconds":90,"error":"`+strings.Repeat("x", 300)+`","kind":"test.slow","status":"failed"}`) {
+		t.Errorf("jobs: %s", body)
+	}
 	// Backlog 225: logins per dag; een mislukte zonder gebruiker heeft geen naam.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
 		('system', 'user', 'onbekend', 'auth.login_failed', '{"reason": "bad_password", "ip": "10.9.9.9"}')`); err != nil {

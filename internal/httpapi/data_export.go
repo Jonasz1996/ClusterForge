@@ -82,6 +82,15 @@ var dataSets = []dataSet{
 			FROM jobs WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
 	},
 	{
+		// Backlog 226: één rij per taak, om de traagste en de mislukte te vinden.
+		Name: "jobs", Description: "Elke taak die in de periode begon: soort, titel, uitkomst, cluster, node, pogingen en duur; de fout ingekort tot 300 tekens.", Timed: true,
+		Columns: []string{"job_id", "created_at", "kind", "title", "status", "cluster", "node", "attempts", "started_at", "finished_at", "duration_seconds", "error"},
+		sql: `SELECT j.id::text, j.created_at, j.kind, j.title, j.status::text, coalesce(c.name, ''), coalesce(n.hostname, ''), j.attempts,
+				j.started_at, j.finished_at, round(extract(epoch FROM j.finished_at - j.started_at))::bigint, left(j.error, 300)
+			FROM jobs j LEFT JOIN clusters c ON c.id = j.cluster_id LEFT JOIN nodes n ON n.id = j.node_id
+			WHERE j.created_at >= $1 AND j.created_at < $2 ORDER BY j.created_at`,
+	},
+	{
 		Name: "events_daily", Description: "Regels in het logboek per dag en soort: wat er gebeurde, hoe vaak.", Timed: true,
 		Columns: []string{"day", "action", "count"},
 		sql: `SELECT (date_trunc('day', ts AT TIME ZONE $3))::date::text, action, count(*)::bigint
