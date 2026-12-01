@@ -19,7 +19,6 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 33 | Weekrapport: capaciteit (schijven en geheugen vol binnen de drempel) en nieuwe beveiligingsbevindingen van de week erbij | rapport | M | Het rapport is om door te sturen; nu mist het wat er op komst is. |
 | 34 | Capaciteit: CPU per Proxmox-host (vCPU's van de gasten tegenover de cores, en de trend van de belasting) | capaciteit | M | Na schijf en geheugen het derde dat een host vol laat lopen. |
 | 35 | CI sneller: de tests van httpapi in twee of drie delen (shards) naast elkaar | devex | M | Die suite duurt 10 minuten en houdt elke PR op. |
 | 36 | Wat moet ik doen: per regel sinds wanneer ze openstaat | UX | M | Wat al dagen openstaat, verdient een andere aanpak dan wat net binnenkwam. |
@@ -64,3 +63,4 @@ databaseclusters) en wat de wachtrij van CI korter maakt.
 | 30 | HAProxy-backends bewaken: DOWN door L7TOUT/L4TOUT/L4CON in Wat moet ik doen, rood als een backend plat ligt (stats-socket of statistiekpagina, alleen lezen) | #257 |
 | 31 | Doorsturen naar syslog bewaken: fout langer dan 10 minuten (rood na een uur) of meer dan 1000 regels achter in Wat moet ik doen | #258 |
 | 32 | Authentik-outpost die zich niet meldt ook als kritieke melding (Dienst plat), met Werkt weer | #259 |
+| 33 | Weekrapport: onderdelen Capaciteit (vol binnen de drempel) en Beveiliging (nieuwe, kritiek/hoog, opgelost, open), ook in de maandagmelding | #260 |

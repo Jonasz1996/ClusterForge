@@ -86,5 +86,29 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 	} else {
 		w.Lines = append(w.Lines, fmt.Sprintf("Schijven: geen boven %d %%.", int(weekDiskShow*100)))
 	}
+	// Backlog 33: wat vol loopt en de beveiliging, alleen als er iets is.
+	if n := len(rep.Capacity); n > 0 {
+		w.Problems = true
+		names := make([]string, 0, 3)
+		for i, c := range rep.Capacity {
+			if i == 3 {
+				break
+			}
+			names = append(names, fmt.Sprintf("%s over %.0f dagen", c.Label, c.DaysLeft))
+		}
+		more := ""
+		if n > 3 {
+			more = fmt.Sprintf(" en nog %d", n-3)
+		}
+		w.Lines = append(w.Lines, fmt.Sprintf("Capaciteit: vol binnen %d weken: %s%s.", rep.CapacityWeeks, strings.Join(names, ", "), more))
+	}
+	if sec := rep.Security; sec.New > 0 || sec.Resolved > 0 {
+		line := fmt.Sprintf("Beveiliging: %d nieuwe bevindingen", sec.New)
+		if sec.Critical+sec.High > 0 {
+			w.Problems = true
+			line += fmt.Sprintf(" (%d kritiek, %d hoog)", sec.Critical, sec.High)
+		}
+		w.Lines = append(w.Lines, line+fmt.Sprintf(", %d opgelost; nu %d open.", sec.Resolved, sec.Open))
+	}
 	return w
 }

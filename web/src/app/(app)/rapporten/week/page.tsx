@@ -51,6 +51,10 @@ type WeekReport = {
     problems: Line[];
   };
   disks: Disk[];
+  // Backlog 33: wat vol loopt en de beveiliging van de week.
+  capacity?: { kind: "node" | "storage" | "memory"; label: string; location: string; href: string; percent: number; days_left: number }[];
+  capacity_weeks?: number;
+  security?: { new: number; critical: number; high: number; resolved: number; open: number; top: Line[] };
   weeks: string[];
 };
 
@@ -95,7 +99,7 @@ function WeekReportInner() {
       <div className="print:hidden">
         <PageHeader
           title="Weekrapport"
-          description="Hoe de week verliep: uptime per cluster, updates, back-ups en schijven. Afdrukken (of bewaren als PDF via de browser) zet elk onderdeel op een eigen A4. Elke maandag om 8 uur kan er een melding met de link komen (Instellingen → Meldingen)."
+          description="Hoe de week verliep: uptime per cluster, updates, back-ups, schijven, wat vol loopt en de beveiliging. Afdrukken (of bewaren als PDF via de browser) zet elk onderdeel op een eigen A4. Elke maandag om 8 uur kan er een melding met de link komen (Instellingen → Meldingen)."
           actions={
             <>
               <Select aria-label="Week" value={shown} onChange={(e) => router.replace(`${pathname}?week=${e.target.value}`)} className="w-64">
@@ -124,7 +128,7 @@ function PrintHead({ r, part }: { r: WeekReport; part: number }) {
   const to = new Date(new Date(r.to).getTime() - 1);
   return (
     <p className="mb-3 hidden text-xs text-slate-500 print:block">
-      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())} · blad {part} van 4
+      Weekrapport ClusterForge · week van {dayLabel(r.from)} tot {dayLabel(to.toISOString())} · blad {part} van 6
     </p>
   );
 }
@@ -157,6 +161,14 @@ function Report({ r }: { r: WeekReport }) {
       <section className="print:break-before-page">
         <PrintHead r={r} part={4} />
         <DisksCard r={r} />
+      </section>
+      <section className="print:break-before-page">
+        <PrintHead r={r} part={5} />
+        <CapacityCard r={r} />
+      </section>
+      <section className="print:break-before-page">
+        <PrintHead r={r} part={6} />
+        <SecurityCard r={r} />
       </section>
     </article>
   );
@@ -325,6 +337,81 @@ function DisksCard({ r }: { r: WeekReport }) {
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+const capKinds: Record<string, string> = { node: "Bestandssysteem", storage: "Proxmox-opslag", memory: "Geheugen" };
+
+function CapacityCard({ r }: { r: WeekReport }) {
+  const items = r.capacity ?? [];
+  const weeks = r.capacity_weeks ?? 4;
+  return (
+    <Card title="Capaciteit">
+      {items.length === 0 ? (
+        <p className="text-sm text-slate-500">
+          Volgens de trend zit niets binnen {weeks} {weeks === 1 ? "week" : "weken"} vol (schijven en geheugen van de Proxmox-hosts).
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
+            Volgens de trend vol binnen {weeks} {weeks === 1 ? "week" : "weken"} (stand van nu).
+          </p>
+          <table className={tableClass}>
+            <thead className="border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className={thClass}>Soort</th>
+                <th className={thClass}>Naam</th>
+                <th className={thClass}>Waar</th>
+                <th className={thClass}>Bezet</th>
+                <th className={thClass}>Vol over</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {items.map((c, i) => (
+                <tr key={i}>
+                  <td className={tdClass}>{capKinds[c.kind] ?? c.kind}</td>
+                  <td className={tdClass}>
+                    <Link href={c.href || "/onderhoud/capaciteit"} className={linkClass}>
+                      {c.label}
+                    </Link>
+                  </td>
+                  <td className={tdClass}>{c.location}</td>
+                  <td className={tdClass}>{Math.round(c.percent)} %</td>
+                  <td className={tdClass}>
+                    <Badge tone={c.days_left <= 7 ? "red" : "amber"}>{Math.max(0, Math.round(c.days_left))} dagen</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-3 text-xs print:hidden">
+        <Link href="/onderhoud/capaciteit" className={linkClass}>
+          Naar Capaciteit
+        </Link>
+      </p>
+    </Card>
+  );
+}
+
+function SecurityCard({ r }: { r: WeekReport }) {
+  const sec = r.security ?? { new: 0, critical: 0, high: 0, resolved: 0, open: 0, top: [] };
+  return (
+    <Card title="Beveiliging">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Stat label="Nieuwe bevindingen" value={sec.new} tone={sec.critical + sec.high > 0 ? "red" : sec.new > 0 ? "amber" : undefined} />
+        <Stat label="Kritiek of hoog" value={sec.critical + sec.high} tone={sec.critical + sec.high > 0 ? "red" : undefined} />
+        <Stat label="Opgelost" value={sec.resolved} tone={sec.resolved > 0 ? "green" : undefined} />
+        <Stat label="Nu open" value={sec.open} />
+      </div>
+      <Lines items={sec.top} />
+      <p className="mt-3 text-xs print:hidden">
+        <Link href="/kwetsbaarheden" className={linkClass}>
+          Naar Kwetsbaarheden
+        </Link>
+      </p>
     </Card>
   );
 }

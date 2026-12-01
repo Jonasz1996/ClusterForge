@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -52,6 +53,15 @@ func TestWeekReportEndpoint(t *testing.T) {
 	if s, _, _ := c.get("/api/v1/week-report?week=nope"); s != http.StatusBadRequest {
 		t.Fatalf("ongeldig: %d", s)
 	}
+	// Backlog 33: een nieuwe bevinding van deze week en een opgeloste.
+	if _, err := e.pool.Exec(context.Background(), `INSERT INTO security_findings (kind, subject, key, severity, title, summary, fix, detail, first_seen, last_seen)
+		VALUES ('netwerk', 'ip:10.0.0.9', 'a', 'hoog', 'Telnet staat open', '', '', '{}', now(), now()),
+		       ('netwerk', 'ip:10.0.0.9', 'b', 'laag', 'Oud', '', '', '{}', now() - interval '30 days', now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE security_findings SET status = 'opgelost', resolved_at = now() WHERE key = 'b'`); err != nil {
+		t.Fatal(err)
+	}
 	week := time.Now().Format("2006-01-02")
 	s, _, body := c.get("/api/v1/week-report?week=" + week)
 	if s != http.StatusOK {
@@ -63,6 +73,12 @@ func TestWeekReportEndpoint(t *testing.T) {
 	}
 	if out.Complete || len(out.Weeks) != 12 || len(out.Uptime) != 1 || out.Uptime[0].Percent <= 0 {
 		t.Fatalf("rapport: %+v", out)
+	}
+	if sec := out.Security; sec.New != 1 || sec.High != 1 || sec.Resolved != 1 || len(sec.Top) != 1 || sec.Top[0].Title != "Telnet staat open" || sec.Top[0].Detail != "10.0.0.9 · hoog" {
+		t.Fatalf("beveiliging: %+v", sec)
+	}
+	if out.Capacity == nil || out.CapacityWeeks != 4 {
+		t.Fatalf("capaciteit: %+v %d", out.Capacity, out.CapacityWeeks)
 	}
 	if s, _, _ := c.get("/api/v1/week-report"); s != http.StatusOK {
 		t.Fatalf("vorige week: %d", s)
@@ -84,5 +100,16 @@ func TestWeeklySummary(t *testing.T) {
 	}
 	if w.Week != "2026-11-23" || !w.Problems || strings.Join(w.Lines, "|") != strings.Join(want, "|") {
 		t.Fatalf("%+v", w)
+	}
+}
+
+func TestWeeklySummaryCapacitySecurity(t *testing.T) {
+	rep := weekReportOut{From: time.Date(2026, 11, 23, 0, 0, 0, 0, time.Local), CapacityWeeks: 4,
+		Capacity: []weekCapacity{{Label: "i9", Kind: "memory", DaysLeft: 9.6}},
+		Security: weekSecurityOut{New: 3, High: 1, Resolved: 2, Open: 7}}
+	w := weeklySummary(rep)
+	if !w.Problems || len(w.Lines) != 6 || w.Lines[4] != "Capaciteit: vol binnen 4 weken: i9 over 10 dagen." ||
+		w.Lines[5] != "Beveiliging: 3 nieuwe bevindingen (0 kritiek, 1 hoog), 2 opgelost; nu 7 open." {
+		t.Fatalf("%q", w.Lines)
 	}
 }
