@@ -129,6 +129,10 @@ const dataSetGuide: [string, string][] = [
     "elke wijziging en login van een account, met wie het deed en hoe.",
   ],
   [
+    "db_stuck",
+    "elke keer dat een MariaDB vastzat: hoe lang, en wat ClusterForge deed.",
+  ],
+  [
     "notify_channels",
     "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
   ],

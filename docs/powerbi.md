@@ -30,6 +30,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
 | `logins_daily` | dag, gebruiker en uitkomst van de logins (`ok`, `failed`), met manier of reden; geen adressen | periode |
 | `account_events` | elke wijziging en login van een account: tijd, account, soort (`action`), door wie (`by`: gebruiker, `system` of `agent`) en manier van aanmelden; geen adressen | periode |
+| `db_stuck` | elke keer dat een MariaDB-node vastzat: begin, node, cluster, reden, einde, duur, `killed`, `restarted`, `alarm` en wat hielp (`did`); zonder einde zit hij nog vast | periode |
 | `notify_daily` | dag, soort, niveau en uitkomst van de meldingen (los, gebundeld, herhaling, gedempt, grens, stille uren), met aantal | periode |
 | `notify_channels` | dag en meldingskanaal: afleveringen gelukt, mislukt en tests | periode (30 dagen bewaard) |
 | `muted` | wat nu gedempt is (soort, titel of cluster), sinds, tot wanneer en hoeveel er de laatste 24 uur tegengehouden werd | nu |
