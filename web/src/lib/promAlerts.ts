@@ -328,16 +328,13 @@ export function downloadPromAlerts(rules: PromAlert[] = promAlerts) {
 // Backlog 231: de lijst is lang; de gids toont ze per groep. De groep volgt
 // uit de metrieken in de uitdrukking, de eerste die past.
 const alertGroups: [test: RegExp, group: string][] = [
-  [/clusterforge_notify_/, "Meldingen"],
-  [/clusterforge_data_/, "Data en rapporten"],
-  [/clusterforge_kube_/, "Kubernetes"],
-  [/clusterforge_opnsense_/, "OPNsense"],
-  [/clusterforge_zabbix_/, "Zabbix"],
-  [/clusterforge_(backup|capacity|disk)_/, "Back-ups en schijven"],
-  [
-    /clusterforge_(login|security|updates|audit|crowdsec|api_token|syslog)/,
-    "Beveiliging",
-  ],
+  [/_notify_/, "Meldingen"],
+  [/_data_/, "Data en rapporten"],
+  [/_kube_/, "Kubernetes"],
+  [/_opnsense_/, "OPNsense"],
+  [/_zabbix_/, "Zabbix"],
+  [/_(backup|capacity|disk)_/, "Back-ups en schijven"],
+  [/_(login|security|updates|audit|crowdsec|api_token|syslog)/, "Beveiliging"],
 ];
 
 export function promAlertGroup(a: PromAlert): string {
