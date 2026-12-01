@@ -393,4 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 257 | Data: tabel `vips` | #531 |
 | 258 | Data: tabel `updates` | #532 |
 | 259 | Data: tabel `findings` | #533 |
-| 260 | Grafana-paneel Certificaten | PR_NR |
+| 260 | Grafana-paneel Certificaten | #534 |
