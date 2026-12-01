@@ -507,4 +507,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00224 (00223 break-glass,
 | 333 | Wat moet ik doen: Authentik antwoordt niet | #610 |
 | 334 | Prometheus-alarmen break-glass en Authentik onbereikbaar | #611 |
 | 335 | Accounts: openstaande tijdelijke wachtwoorden | #612 |
-| 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen | PR_NR |
+| 336 | Wat moet ik doen: tijdelijk wachtwoord verlopen | #613 |
