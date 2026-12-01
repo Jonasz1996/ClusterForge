@@ -250,9 +250,41 @@ function GraphBody({ p, names }: { p: ZabbixPanel; names: Map<string, string> })
           ))}
         </ul>
       )}
-      <p className="mt-1 text-right text-[11px] text-slate-500">{rangeLabel[range]}</p>
+      <p className="mt-1 flex justify-end gap-3 text-[11px] text-slate-500">
+        {/* Backlog 230: de lijnen als CSV, om verder te bekijken in Excel. */}
+        {merged && (
+          <button type="button" className="underline hover:text-slate-700 dark:hover:text-slate-300" onClick={() => downloadSeriesCsv(p.title || merged.series[0]?.label || "paneel", merged.ts, merged.series)}>
+            CSV
+          </button>
+        )}
+        <span>{rangeLabel[range]}</span>
+      </p>
     </div>
   );
+}
+
+// csvCell zet een waarde tussen aanhalingstekens en zet een ' voor wat
+// Excel als formule zou lezen.
+function csvCell(v: string) {
+  const safe = /^[=+\-@\t\r]/.test(v) ? "'" + v : v;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+// seriesCsv: één rij per tijdstip (UTC, RFC 3339), één kolom per lijn, met
+// een punt als decimaalteken; een ontbrekende waarde is leeg.
+function seriesCsv(ts: number[], series: { label: string; values: (number | null)[] }[]) {
+  const head = ["time", ...series.map((s) => s.label)].map(csvCell).join(",");
+  const rows = ts.map((t, i) => [new Date(t * 1000).toISOString(), ...series.map((s) => (s.values[i] == null ? "" : String(s.values[i])))].join(","));
+  return [head, ...rows].join("\r\n") + "\r\n";
+}
+
+function downloadSeriesCsv(title: string, ts: number[], series: { label: string; values: (number | null)[] }[]) {
+  const url = URL.createObjectURL(new Blob([seriesCsv(ts, series)], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `zabbix-${slugify(title)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function ValueBody({ p, it, error, names }: { p: ZabbixPanel; it: ZabbixLatestItem | undefined; error: unknown; names: Map<string, string> }) {
