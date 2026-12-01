@@ -119,6 +119,13 @@ type WeekReport = {
   failover_tests?: LastTest[];
   // Backlog 309: actieve beheerders zonder 2FA, de stand nu.
   admins_no_2fa?: string[];
+  accounts?: {
+    tone: string;
+    title: string;
+    detail?: string;
+    href?: string;
+    at?: string;
+  }[];
   break_glass?: {
     tone: string;
     title: string;
@@ -352,6 +359,23 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.accounts ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Accounts gewijzigd">
+              <ul className="space-y-1 text-sm">
+                {(r.accounts ?? []).map((l, i) => (
+                  <li key={i}>
+                    {l.title}{" "}
+                    <span className="text-slate-500">
+                      {l.detail}
+                      {l.at && ` (${new Date(l.at).toLocaleString("nl-BE")})`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
           </div>
         )}
         {(r.break_glass ?? []).length > 0 && (

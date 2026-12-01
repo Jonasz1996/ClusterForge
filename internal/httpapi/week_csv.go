@@ -124,6 +124,13 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("break-glass", l.Title, 1, "login", l.Detail+" "+at)
 	}
+	for _, l := range r.Accounts {
+		at := ""
+		if l.At != nil {
+			at = l.At.Format(time.RFC3339)
+		}
+		row("accounts", l.Title, 1, "", l.Detail+" "+at)
+	}
 	if n := len(r.AdminsNo2FA); n > 0 {
 		row("2fa", "beheerders zonder", n, "", strings.Join(r.AdminsNo2FA, ", "))
 	}

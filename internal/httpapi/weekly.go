@@ -123,6 +123,10 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 		w.Problems = true
 		w.Lines = append(w.Lines, fmt.Sprintf("Break-glass: %s met het noodaccount. Was dat gepland?", plural(n, "login", "logins")))
 	}
+	// Backlog 337: wijzigingen aan accounts, alleen het aantal.
+	if n := len(rep.Accounts); n > 0 {
+		w.Lines = append(w.Lines, fmt.Sprintf("Accounts: %s (aangemaakt, rol, herstel, uit/aan, break-glass); zie het weekrapport.", plural(n, "wijziging", "wijzigingen")))
+	}
 	// Backlog 309: beheerders zonder 2FA.
 	if n := len(rep.AdminsNo2FA); n > 0 {
 		w.Problems = true
