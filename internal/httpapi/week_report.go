@@ -126,6 +126,8 @@ type weekReportOut struct {
 	// Rollouts (backlog 298): de keren Toepassen in de week, met de
 	// snapshots vooraf en de mislukte snapshots.
 	Rollouts weekRollouts `json:"rollouts"`
+	// AdminsNo2FA (backlog 309): actieve beheerders zonder 2FA, de stand nu.
+	AdminsNo2FA []string `json:"admins_no_2fa"`
 }
 
 type weekRollouts struct {
@@ -348,6 +350,7 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 	out.Zabbix = weekZabbix{Started: map[string]int{}, Longest: []weekLine{}}
 	out.FailoverTests = []weekVerifyCluster{}
 	out.Rollouts.Lines = []weekLine{}
+	out.AdminsNo2FA = []string{}
 	out.Updates.Failed, out.Updates.Reboot, out.Backups.Problems = []weekLine{}, []string{}, []weekLine{}
 	cur, _, _ := weekBounds(now.In(from.Location()).Format("2006-01-02"), now, from.Location())
 	for i := 0; i < 12; i++ {
@@ -395,6 +398,9 @@ func (s *Server) weekReport(ctx context.Context, from, to, now time.Time) (weekR
 		return out, err
 	}
 	if err := s.weekReportRollouts(ctx, from, end, &out); err != nil {
+		return out, err
+	}
+	if err := s.weekReportAdmins2FA(ctx, &out); err != nil {
 		return out, err
 	}
 	// Zonder zegels (nog niet gestart) blijft de kop leeg.
@@ -982,6 +988,24 @@ func (s *Server) weekReportRollouts(ctx context.Context, from, end time.Time, ou
 			return err
 		}
 		ro.Lines = append(ro.Lines, weekLine{Tone: "red", Title: "Toepassen op " + title + " mislukte", Detail: detail, Href: "/taken/detail?id=" + id, At: &at})
+	}
+	return rows.Err()
+}
+
+// weekReportAdmins2FA (backlog 309): de actieve beheerders zonder 2FA nu.
+func (s *Server) weekReportAdmins2FA(ctx context.Context, out *weekReportOut) error {
+	rows, err := s.pool.Query(ctx, `SELECT username FROM users
+		WHERE disabled_at IS NULL AND role = 'admin' AND totp_enabled_at IS NULL ORDER BY lower(username)`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		out.AdminsNo2FA = append(out.AdminsNo2FA, name)
 	}
 	return rows.Err()
 }

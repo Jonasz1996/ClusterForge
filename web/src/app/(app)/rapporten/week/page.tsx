@@ -117,6 +117,8 @@ type WeekReport = {
   }[];
   // Backlog 188: per cluster de laatste failovertest.
   failover_tests?: LastTest[];
+  // Backlog 309: actieve beheerders zonder 2FA, de stand nu.
+  admins_no_2fa?: string[];
   // Backlog 298: Toepassen en de snapshots vooraf.
   rollouts?: {
     total: number;
@@ -342,6 +344,19 @@ function Report({ r }: { r: WeekReport }) {
         {(r.logins ?? []).length > 0 && (
           <div className="mt-6">
             <LoginsWeekCard items={r.logins ?? []} />
+          </div>
+        )}
+        {(r.admins_no_2fa ?? []).length > 0 && (
+          <div className="mt-6">
+            <Card title="Tweestapsverificatie">
+              <p className="text-sm">
+                Zonder 2FA (beheerders, de stand nu):{" "}
+                <span className="font-medium text-amber-700 dark:text-amber-300">
+                  {(r.admins_no_2fa ?? []).join(", ")}
+                </span>
+                . Zet 2FA aan bij Instellingen → Tweestapsverificatie.
+              </p>
+            </Card>
           </div>
         )}
         {(r.login_blocks?.total ?? 0) > 0 && r.login_blocks && (

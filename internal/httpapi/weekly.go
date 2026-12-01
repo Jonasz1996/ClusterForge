@@ -118,6 +118,11 @@ func weeklySummary(rep weekReportOut) notify.Weekly {
 		}
 		w.Lines = append(w.Lines, line+".")
 	}
+	// Backlog 309: beheerders zonder 2FA.
+	if n := len(rep.AdminsNo2FA); n > 0 {
+		w.Problems = true
+		w.Lines = append(w.Lines, fmt.Sprintf("2FA: %s zonder tweestapsverificatie (%s).", plural(n, "beheerder", "beheerders"), strings.Join(rep.AdminsNo2FA, ", ")))
+	}
 	if sec := rep.Security; sec.New > 0 || sec.Resolved > 0 {
 		line := fmt.Sprintf("Beveiliging: %d nieuwe bevindingen", sec.New)
 		if sec.Critical+sec.High > 0 {

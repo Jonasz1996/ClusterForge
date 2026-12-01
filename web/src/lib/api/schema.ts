@@ -10787,6 +10787,8 @@ export interface components {
         /** @description De mislukte Toepassen */
         lines: components["schemas"]["WeekLine"][];
       };
+      /** @description Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309) */
+      admins_no_2fa?: string[];
       zabbix: {
         /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
         started: {

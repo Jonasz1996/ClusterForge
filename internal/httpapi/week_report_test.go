@@ -285,3 +285,26 @@ func TestWeekReportRollouts(t *testing.T) {
 		t.Fatalf("csv: %s", csv)
 	}
 }
+
+// Backlog 309: beheerders zonder 2FA in het weekrapport en de weekmelding.
+func TestWeekReportAdmins2FA(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE users SET totp_enabled_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO users (username, password_hash, role) VALUES ('bea', 'x', 'admin'), ('kijk', 'x', 'viewer')`); err != nil {
+		t.Fatal(err)
+	}
+	var out weekReportOut
+	if err := e.api.weekReportAdmins2FA(ctx, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.AdminsNo2FA) != 1 || out.AdminsNo2FA[0] != "bea" {
+		t.Fatalf("%v", out.AdminsNo2FA)
+	}
+	w := weeklySummary(out)
+	if !w.Problems || !strings.Contains(strings.Join(w.Lines, "\n"), "2FA: 1 beheerder zonder tweestapsverificatie (bea).") {
+		t.Fatalf("%+v", w)
+	}
+}

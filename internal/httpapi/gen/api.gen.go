@@ -17569,8 +17569,10 @@ type WeekOverview struct {
 
 // WeekReport defines model for WeekReport.
 type WeekReport struct {
-	Api       []WeekAPIToken `json:"api"`
-	Attention struct {
+	// AdminsNo2fa Actieve beheerders zonder tweestapsverificatie, de stand nu (backlog 309)
+	AdminsNo2fa *[]string      `json:"admins_no_2fa,omitempty"`
+	Api         []WeekAPIToken `json:"api"`
+	Attention   struct {
 		Lines    []WeekLine `json:"lines"`
 		Reminded int        `json:"reminded"`
 		Snoozed  int        `json:"snoozed"`
