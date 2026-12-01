@@ -24,19 +24,21 @@ func (s *Server) promLogins(ctx context.Context, m *promWriter) {
 // 2FA (ook alleen de beheerders) en hoeveel aan Authentik gekoppeld
 // (backlog 296). Elke soort staat erin, ook met 0.
 func (s *Server) promAccounts(ctx context.Context, m *promWriter) {
-	var total, no2fa, adminNo2fa, linked, bg, bgUntested int
+	var total, no2fa, adminNo2fa, linked, bg, bgUntested, stale int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*)::int,
 			count(*) FILTER (WHERE totp_enabled_at IS NULL)::int,
 			count(*) FILTER (WHERE totp_enabled_at IS NULL AND role = 'admin')::int,
 			count(*) FILTER (WHERE oidc_subject IS NOT NULL)::int,
 			count(*) FILTER (WHERE break_glass)::int,
 			count(*) FILTER (WHERE break_glass AND coalesce((SELECT max(e.ts) FROM events e WHERE e.action = 'auth.break_glass_login'
+				AND e.subject_type = 'user' AND e.subject_id = u.id::text), u.created_at) < now() - interval '90 days')::int,
+			count(*) FILTER (WHERE NOT break_glass AND coalesce((SELECT max(e.ts) FROM events e WHERE e.action = 'auth.login'
 				AND e.subject_type = 'user' AND e.subject_id = u.id::text), u.created_at) < now() - interval '90 days')::int
-		FROM users u WHERE disabled_at IS NULL`).Scan(&total, &no2fa, &adminNo2fa, &linked, &bg, &bgUntested); err != nil {
+		FROM users u WHERE disabled_at IS NULL`).Scan(&total, &no2fa, &adminNo2fa, &linked, &bg, &bgUntested, &stale); err != nil {
 		s.log.WarnContext(ctx, "metrics: accounts", "err", err)
 		return
 	}
-	m.help("clusterforge_accounts", "gauge", "Actieve accounts: total, without_2fa, admin_without_2fa, authentik_linked, break_glass en break_glass_untested (90 dagen geen login).")
+	m.help("clusterforge_accounts", "gauge", "Actieve accounts: total, without_2fa, admin_without_2fa, authentik_linked, break_glass, break_glass_untested (90 dagen geen login) en stale (90 dagen geen login, zonder break-glass).")
 	m.counts("accounts", "kind", map[string]int{"total": total, "without_2fa": no2fa, "admin_without_2fa": adminNo2fa, "authentik_linked": linked,
-		"break_glass": bg, "break_glass_untested": bgUntested})
+		"break_glass": bg, "break_glass_untested": bgUntested, "stale": stale})
 }

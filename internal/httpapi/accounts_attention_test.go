@@ -99,4 +99,10 @@ func TestStaleAccountsAttention(t *testing.T) {
 	if len(items) != 1 || items[0].Id != "accounts-stale" || items[0].Count != 1 || items[0].Detail != "oud" {
 		t.Fatalf("%+v", items)
 	}
+	// Backlog 319: hetzelfde cijfer in /metrics.
+	m := &promWriter{}
+	e.api.promAccounts(ctx, m)
+	if out := m.b.String(); !strings.Contains(out, `clusterforge_accounts{kind="stale"} 1`) {
+		t.Fatalf("metriek:\n%s", out)
+	}
 }
