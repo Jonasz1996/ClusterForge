@@ -125,6 +125,10 @@ const dataSetGuide: [string, string][] = [
     "logins per dag en gebruiker: gelukt of mislukt, met de manier of de reden.",
   ],
   [
+    "notify_channels",
+    "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
+  ],
+  [
     "notify_titles",
     "meldingen per dag en titel: welke VM of taak het meeste lawaai maakt.",
   ],

@@ -226,6 +226,9 @@ func (s *Service) pruneLog(ctx context.Context) {
 	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_log WHERE ts < $1`, now.Add(-logKeep)); err != nil {
 		s.log.Warn("meldingen: oude regels opruimen mislukt", "err", err)
 	}
+	if _, err := s.pool.Exec(ctx, `DELETE FROM notify_deliveries WHERE ts < $1`, now.Add(-logKeep)); err != nil {
+		s.log.Warn("meldingen: oude afleveringen opruimen mislukt", "err", err)
+	}
 }
 
 // NoiseSource is één soort melding met hoeveel er de laatste dagen kwamen.

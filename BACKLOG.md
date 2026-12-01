@@ -106,13 +106,12 @@ uitbreiden.
 Migraties (1/12): de thread van cssthema gebruikte op main ook 00188 tot
 00193. Bij het samenvoegen met main schoven de migraties van deze stapel zes
 nummers op: 00188 tot 00210 werden 00194 tot 00216 (de nummers in de lijst
-hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldingenlogboek van #470).
+hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldingenlogboek van #470, 00218 de afleveringen per kanaal).
 
 ## Open
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 233 | Data: tabel `notify_channels` (afleveringen per dag en kanaal, gelukt of mislukt) | data | L | Een kanaal dat stilvalt over weken zien. |
 | 234 | Data: tabel `backups_daily` (back-ups per dag en VM: gelukt, mislukt, grootte) | data | M | Back-uptrend in Power BI. |
 | 235 | Data: `incidents` krijgt de oorzaak en wie hem sloot | data | L | Het maandrapport zegt waarom. |
 | 236 | Meldingen: per cluster dempen (bv. een labcluster een week) | meldingen | M | Onderhoud aan één cluster zonder de rest te dempen. |
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 230 | Zabbix-dashboards: grafiek als CSV | #502 |
 | 231 | API-gids: alarmen per groep | #503 |
 | 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | #505 |
+| 233 | Data: tabel notify_channels | #506 |
