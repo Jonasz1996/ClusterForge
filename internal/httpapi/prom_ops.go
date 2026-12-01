@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"math"
+
+	"github.com/Jonasz1996/clusterforge/internal/capacity"
 )
 
 // promIncidents schrijft de open incidenten per ernst (backlog 131), zonder
@@ -71,5 +74,33 @@ func (s *Server) promTokenExpiry(ctx context.Context, m *promWriter) {
 			first = false
 		}
 		m.line("clusterforge_api_token_expiry_seconds", map[string]string{"token": name, "kind": kind}, float64(int64(secs)))
+	}
+}
+
+// promCapacity schrijft per schijf, datastore en host de bezetting en,
+// als de trend het toelaat, over hoeveel dagen hij vol zit (backlog 139),
+// zoals Onderhoud → Capaciteit ze toont. Zonder groei staat er geen
+// days_left-regel.
+func (s *Server) promCapacity(ctx context.Context, m *promWriter) {
+	if s.capacity == nil {
+		return
+	}
+	items, _, err := s.capacity.List(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "metrics: capaciteit", "err", err)
+		return
+	}
+	labels := func(it capacity.Item) map[string]string {
+		return map[string]string{"kind": it.Kind, "name": it.Label, "location": it.Location}
+	}
+	m.help("clusterforge_capacity_used_ratio", "gauge", "Bezetting per schijf, datastore of host (0-1), laatste meting.")
+	for _, it := range items {
+		m.line("clusterforge_capacity_used_ratio", labels(it), it.Percent/100)
+	}
+	m.help("clusterforge_capacity_days_left", "gauge", "Over hoeveel dagen de schijf, datastore of host vol zit volgens de trend; ontbreekt zonder groei.")
+	for _, it := range items {
+		if it.DaysLeft != nil {
+			m.line("clusterforge_capacity_days_left", labels(it), math.Round(*it.DaysLeft*10)/10)
+		}
 	}
 }

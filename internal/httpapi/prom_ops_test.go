@@ -84,3 +84,31 @@ func TestPromTokenExpiry(t *testing.T) {
 		t.Errorf("zonder vervaldatum:\n%s", out)
 	}
 }
+
+// Backlog 139: bezetting en dagen tot vol per schijf.
+func TestPromCapacity(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	// Groeit 1 GiB per dag, 10 van 100 GiB vrij: vol over 10 dagen. De
+	// tweede groeit niet.
+	if _, err := e.pool.Exec(ctx, `INSERT INTO capacity_history (kind, key, day, label, location, used_bytes, size_bytes)
+		SELECT 'node', 'db-01:/', current_date - d, '/', 'db-01', (90 - d)::bigint << 30, 100::bigint << 30 FROM generate_series(0, 9) d
+		UNION ALL SELECT 'node', 'db-01:/var', current_date - d, '/var', 'db-01', 5::bigint << 30, 100::bigint << 30 FROM generate_series(0, 9) d`); err != nil {
+		t.Fatal(err)
+	}
+	m := &promWriter{}
+	e.api.promCapacity(ctx, m)
+	out := m.b.String()
+	for _, want := range []string{
+		`clusterforge_capacity_used_ratio{kind="node",location="db-01",name="/"} 0.9`,
+		`clusterforge_capacity_used_ratio{kind="node",location="db-01",name="/var"} 0.05`,
+		`clusterforge_capacity_days_left{kind="node",location="db-01",name="/"} 10`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("mist %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, `days_left{kind="node",location="db-01",name="/var"}`) {
+		t.Errorf("zonder groei:\n%s", out)
+	}
+}
