@@ -39,7 +39,11 @@ Doel: drie nodes (de bestaande wordt node 1), overname **zonder verlies**.
   `cf-cssthema-worker` alleen op de VIP-node: keepalived start hem
   (`master`) en stopt hem (`vip-weg`); `ExecCondition` laat hem alleen op de
   VIP-node na de overname starten. Zo draait de dagelijkse hostcontrole één
-  keer.
+  keer. Omdat `master` maar één keer komt (Jonas 1/12: na een update stond
+  de worker op alle nodes uit), volgt de worker ook de api: `PartOf=` op
+  `cf-cssthema-api`, `ExecStartPost=cssthema-ctl.sh worker-start` op de api,
+  en de keepalived-check zet hem op de VIP-node hoogstens eens per 30 s
+  terug (`worker-bijsturen`, op de achtergrond).
 - **Configuratie**: `voorstart` schrijft `/etc/cf-cssthema/cssthema.env`
   (0640 root:cssthema) uit `base.env` van de template (database via
   `db_vip`, Redis lokaal) en, na een overname, de instellingen van de oude
