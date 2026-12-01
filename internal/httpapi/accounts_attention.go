@@ -160,7 +160,7 @@ func (s *Server) authentikDownAttention(ctx context.Context) []gen.AttentionItem
 		Title:  "Authentik antwoordt niet",
 		Detail: o.Issuer,
 		Help: ptr("Inloggen via Authentik lukt nu niet; de loginpagina opent vanzelf de lokale login. Meld lokaal aan (of met het break-glass-account) " +
-			"en kijk naar het Authentik-cluster: draait cf-authentik, antwoordt nginx of NPM ervoor, klopt de issuer bij Instellingen → Inloggen via Authentik (Testen)."),
+			"en kijk naar het Authentik-cluster: draait cf-authentik, antwoordt nginx of NPM ervoor, klopt de issuer bij Instellingen → Inloggen via Authentik (Test)."),
 	}}
 }
 
