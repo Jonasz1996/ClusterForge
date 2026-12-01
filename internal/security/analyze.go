@@ -244,10 +244,38 @@ func analyzeHosts(res *protocol.ScanResult, known map[string]*knownNode, probes 
 			rh.Expected = append(rh.Expected, ep)
 			ds = append(ds, portDrafts(p, kn, ep.Known, now)...)
 		}
-		drafts[h.Addr] = ds
+		drafts[h.Addr] = uniqueDrafts(ds)
 		hosts = append(hosts, rh)
 	}
 	return hosts, drafts, open
+}
+
+// uniqueDrafts houdt per sleutel de ernstigste bevinding (bv. de scanner
+// en http-title die allebei de statistiek van HAProxy zien).
+func uniqueDrafts(ds []Draft) []Draft {
+	out := make([]Draft, 0, len(ds))
+	at := map[string]int{}
+	admin := map[string]bool{}
+	for _, d := range ds {
+		if rest, ok := strings.CutPrefix(d.Key, "dienst:haproxy-admin:"); ok {
+			admin[rest] = true
+		}
+	}
+	for _, d := range ds {
+		// Met beheeracties is al de zwaardere bevinding voor dezelfde pagina.
+		if rest, ok := strings.CutPrefix(d.Key, "dienst:haproxy-stats:"); ok && admin[rest] {
+			continue
+		}
+		if i, ok := at[d.Key]; ok {
+			if SeverityRank(d.Severity) > SeverityRank(out[i].Severity) {
+				out[i] = d
+			}
+			continue
+		}
+		at[d.Key] = len(out)
+		out = append(out, d)
+	}
+	return out
 }
 
 // knownNodes leest wat ClusterForge per adres weet.
@@ -372,10 +400,16 @@ WHERE kind = $1 AND subject = ANY($2) AND status <> 'opgelost'`, KindNetwork, go
 	return out, open, found, nil
 }
 
+// haproxyStatsFix is de oplossing voor een statistiekpagina zonder login
+// (backlog 22: op de databaseclusters stond stats op *:7000 open).
+const haproxyStatsFix = "Zet in /etc/haproxy/haproxy.cfg onder de listen-sectie van de statistiek een login (stats auth beheer:<sterk wachtwoord>) " +
+	"en bind de pagina aan 127.0.0.1 of het beheeradres in plaats van *; kijk de configuratie na met haproxy -c -f /etc/haproxy/haproxy.cfg " +
+	"en laad ze met systemctl reload haproxy, op elke node van het cluster. Beperk de poort daarna in Firewall tot het beheernetwerk."
+
 // probeHits zijn de vaste uitkomsten van het aanspreken van een dienst.
 var probeHits = map[string]riskyPort{
-	"haproxy-admin":      {SevHigh, "HAProxy-statistiek met beheeracties zonder login", "Zet stats auth <gebruiker>:<wachtwoord> en bind de statistiek aan 127.0.0.1 of het beheernetwerk: zonder login kan iedereen servers uit de pool halen."},
-	"haproxy-stats":      {SevMedium, "HAProxy-statistiek zonder login", "Zet stats auth <gebruiker>:<wachtwoord> of beperk de poort tot het beheernetwerk."},
+	"haproxy-admin":      {SevHigh, "HAProxy-statistiek met beheeracties zonder login", haproxyStatsFix + " Zonder login kan iedereen hier servers uit de pool halen; haal ook stats admin weg als niemand het gebruikt."},
+	"haproxy-stats":      {SevMedium, "HAProxy-statistiek zonder login", haproxyStatsFix + " Zonder login ziet iedereen welke servers er achter het VIP staan en welke uit de pool liggen."},
 	"dirlist":            {SevLow, "Mappenlijst van een webserver", "Zet autoindex of Indexes uit voor deze map."},
 	"phpmyadmin-open":    {SevHigh, "phpMyAdmin zonder aanmeldscherm", "Zet auth_type op cookie en beperk phpMyAdmin tot het beheernetwerk."},
 	"docker-api":         {SevCritical, "Docker-API zonder TLS-clientcertificaat", "Wie deze API bereikt, is root op de host. Zet de tcp-socket uit of gebruik --tlsverify."},
@@ -421,7 +455,7 @@ func probeTargets(res *protocol.ScanResult) []protocol.ProbeTarget {
 				kind = protocol.ProbeMemcached
 			case p.Tunnel == "ssl" && (strings.HasPrefix(svc, "http") || svc == "" || svc == "ssl"), svc == "https", svc == "https-alt":
 				kind = protocol.ProbeHTTPS
-			case strings.HasPrefix(svc, "http"), slices.Contains([]int{2375, 2379, 9090, 9200}, p.Port):
+			case strings.HasPrefix(svc, "http"), slices.Contains([]int{1936, 2375, 2379, 7000, 8404, 9090, 9200}, p.Port):
 				kind = protocol.ProbeHTTP
 			}
 			if kind != "" && len(out) < protocol.MaxProbeTargets {
@@ -435,6 +469,15 @@ func probeTargets(res *protocol.ScanResult) []protocol.ProbeTarget {
 // scriptDrafts: wat de NSE-scripts van een ingelezen rapport tonen (fase 43).
 func scriptDrafts(p protocol.ScanPort, pp string, detail map[string]any) []Draft {
 	var out []Draft
+	// Backlog 22: in een ingelezen rapport (pentest) toont http-title de
+	// statistiekpagina van HAProxy; dezelfde sleutel als de eigen scanner,
+	// zodat er maar één bevinding is.
+	if strings.Contains(p.Scripts["http-title"], "Statistics Report for HAProxy") {
+		r := probeHits["haproxy-stats"]
+		out = append(out, Draft{Kind: KindNetwork, Key: "dienst:haproxy-stats:" + pp, Severity: r.Severity, Title: r.Title + " (" + pp + ")",
+			Summary: "nmap zag op " + pp + " de statistiekpagina van HAProxy zonder login.", Fix: r.Fix,
+			Detail: map[string]any{"port": p.Port, "proto": p.Proto, "check": "haproxy-stats", "title": firstLine(p.Scripts["http-title"])}})
+	}
 	if g := p.Scripts["http-git"]; strings.Contains(g, ".git") {
 		out = append(out, Draft{Kind: KindNetwork, Key: "http-git:" + pp, Severity: SevHigh, Title: "Publieke .git-map op de webserver (" + pp + ")",
 			Summary: "Via " + pp + " is de .git-map van de site te downloaden, met de broncode en vaak wachtwoorden in de geschiedenis.",

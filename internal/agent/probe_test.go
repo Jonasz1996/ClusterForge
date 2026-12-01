@@ -105,3 +105,25 @@ func TestProbeServices(t *testing.T) {
 		t.Errorf("basic %v", got)
 	}
 }
+
+// Backlog 22: statistiek op /stats, met HAProxy die op / "geen server" zegt.
+func TestProbeHAProxyStatsPath(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/stats" {
+			_, _ = w.Write([]byte(`<title>Statistics Report for HAProxy</title>`))
+			return
+		}
+		w.WriteHeader(503)
+		_, _ = w.Write([]byte(`<html><body><h1>503 Service Unavailable</h1>No server is available to handle this request.</body></html>`))
+	}))
+	defer srv.Close()
+	a := &Agent{}
+	res, err := a.probeServices(context.Background(), &protocol.ProbeSpec{Allowed: []string{"127.0.0.0/8"},
+		Targets: []protocol.ProbeTarget{target(t, srv.URL, "http")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res[0].Hits) != 1 || res[0].Hits[0].ID != "haproxy-stats" {
+		t.Fatalf("statistiek op /stats niet gevonden: %+v", res[0])
+	}
+}

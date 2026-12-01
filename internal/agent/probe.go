@@ -140,6 +140,14 @@ func (h *httpProbe) do(req *http.Request) (int, http.Header, string, error) {
 	return res.StatusCode, res.Header, string(b), nil
 }
 
+// haproxyStatsMark staat op elke statistiekpagina van HAProxy.
+const haproxyStatsMark = "Statistics Report for HAProxy"
+
+var (
+	haproxyStatsPorts = []int{1936, 7000, 8404, 9000}
+	haproxyStatsPaths = []string{"/stats", "/haproxy?stats", "/haproxy-stats"}
+)
+
 func probeHTTP(ctx context.Context, r *protocol.ProbeResult, hostport string, defaults bool) {
 	scheme := "http"
 	if r.Kind == protocol.ProbeHTTPS {
@@ -174,8 +182,21 @@ func probeHTTP(ctx context.Context, r *protocol.ProbeResult, hostport string, de
 	hit := func(id, detail string) { r.Hits = append(r.Hits, protocol.ProbeHit{ID: id, Detail: detail}) }
 	lower := strings.ToLower(body)
 
-	if strings.Contains(body, "Statistics Report for HAProxy") {
-		if strings.Contains(lower, `name="action"`) || strings.Contains(lower, "name=action") {
+	// Backlog 22: de statistiek staat niet altijd op /. Op de gewone
+	// statistiekpoorten (of als HAProxy zelf "geen server" antwoordt) ook
+	// de standaardpaden proberen.
+	statsBody := body
+	if !strings.Contains(body, haproxyStatsMark) && (slices.Contains(haproxyStatsPorts, r.Port) || strings.Contains(body, "No server is available")) {
+		for _, path := range haproxyStatsPaths {
+			if _, _, b, err := h.get(ctx, path, "", ""); err == nil && strings.Contains(b, haproxyStatsMark) {
+				statsBody = b
+				break
+			}
+		}
+	}
+	if strings.Contains(statsBody, haproxyStatsMark) {
+		sl := strings.ToLower(statsBody)
+		if strings.Contains(sl, `name="action"`) || strings.Contains(sl, "name=action") {
 			hit("haproxy-admin", "statistiekpagina met beheeracties, zonder login")
 		} else {
 			hit("haproxy-stats", "statistiekpagina zonder login")
