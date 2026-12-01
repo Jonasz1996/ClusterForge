@@ -393,4 +393,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 254 | Zabbix-dashboards: probleempaneel als CSV | #528 |
 | 255 | Docs: meldingen in één pagina | #529 |
 | 256 | API-gids ronde 21 en ronde 22 | #530 |
-| 257 | Data: tabel `vips` | PR_NR |
+| 257 | Data: tabel `vips` | #531 |
