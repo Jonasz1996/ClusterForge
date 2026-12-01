@@ -104,6 +104,14 @@ func TestDataExport(t *testing.T) {
 	if !strings.Contains(body, `"location":"db-01","name":"/","size_bytes":100,"used_bytes":90`) {
 		t.Errorf("capacity_daily: %s", body)
 	}
+	// Backlog 214: kolommen kiezen.
+	_, body = getBody(t, c.base+"/api/v1/data/capacity_daily?format=csv&columns=used_bytes,+location,used_bytes", tok.Token)
+	if !strings.HasPrefix(body, "used_bytes,location\n90,db-01\n") {
+		t.Errorf("columns: %q", body)
+	}
+	if s, body := getBody(t, c.base+"/api/v1/data/clusters?columns=name,geheim", tok.Token); s != http.StatusBadRequest || !strings.Contains(body, "geheim") {
+		t.Errorf("onbekende kolom: %d %s", s, body)
+	}
 	for _, q := range []string{"/data/clusters?format=xml", "/data/incidents?from=gisteren", "/data/incidents?from=2026-01-02&to=2026-01-01", "/data/incidents?from=2020-01-01&to=2026-01-01"} {
 		if s, _ := getBody(t, c.base+"/api/v1"+q, tok.Token); s != http.StatusBadRequest {
 			t.Errorf("%s: %d, 400 verwacht", q, s)

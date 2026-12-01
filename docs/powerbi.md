@@ -30,6 +30,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 Opties:
 
 - `from` en `to`: een datum (`2026-11-01`, middernacht lokale tijd) of een RFC 3339-tijd. Standaard de laatste 30 dagen; hoogstens 400 dagen per aanvraag.
+- `columns=day,cluster,uptime_percent`: alleen deze kolommen, in deze volgorde. Een onbekende kolom geeft `400` met de lijst die wel bestaat.
 - `format=csv`: CSV met komma's en een punt als decimaalteken, met een kopregel. Zonder `format` krijg je JSON: een lijst rijen.
 
 Tijden staan in UTC. Een antwoord heeft hoogstens 50.000 rijen; staat er meer, dan zegt de kop `X-ClusterForge-Truncated` het en vraag je een kortere periode.
