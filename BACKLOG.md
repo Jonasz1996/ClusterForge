@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 303 | Logboek: snelfilter Aanmelden en accounts | #579 |
 | 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | #580 |
 | 305 | Draaiboek: Terugdraaien na een update | #581 |
-| 306 | Grafana: Accounts en Toepassen per dag | PR_NR |
+| 306 | Grafana: Accounts en Toepassen per dag | #582 |
