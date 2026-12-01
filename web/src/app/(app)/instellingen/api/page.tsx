@@ -108,7 +108,7 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "incidents",
-    "elk incident dat in de periode begon, met duur en wat geraakt was.",
+    "elk incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak.",
   ],
   ["jobs_daily", "taken per dag, soort en uitkomst, met de gemiddelde duur."],
   ["events_daily", "regels in het logboek per dag en soort."],

@@ -15,7 +15,7 @@ Hetzelfde token als voor Prometheus: **Instellingen → API-tokens → Token mak
 | `clusters` | cluster, met de toestand nu | nu |
 | `nodes` | node, met cluster, adres en agent | nu |
 | `uptime_daily` | cluster per dag: uptime %, seconden plat en verminderd, aantal keren plat | periode |
-| `incidents` | incident dat in de periode begon, met duur en wat geraakt was | periode |
+| `incidents` | incident dat in de periode begon, met duur, wat geraakt was en de notitie over de oorzaak (`note`, `note_by`) | periode |
 | `jobs_daily` | dag, soort taak en uitkomst, met aantal en gemiddelde duur | periode |
 | `jobs` | taak die in de periode begon: soort, titel, uitkomst, cluster, node, pogingen, duur en fout (300 tekens) | periode |
 | `events_daily` | dag en soort regel in het logboek, met aantal | periode |
@@ -95,7 +95,7 @@ Een rapport van één pagina dat elke maand hetzelfde toont: hoe beschikbaar all
    - vier **kaarten**: Uptime %, Keren plat, Mislukte taken, Meldingen tegengehouden;
    - een **tabel** met `uptime_daily[cluster]` en Uptime %, oplopend gesorteerd, zodat het slechtste cluster bovenaan staat;
    - een **gestapeld kolomdiagram** van `notify_daily[count]` per week, met `outcome` als legenda: zo zie je of het bundelen en dempen de ruis echt kleiner maakt;
-   - de lijst `incidents` met `title`, `clusters` en `duration_minutes`.
+   - de lijst `incidents` met `title`, `clusters`, `duration_minutes` en `note` (de oorzaak, zoals die bij het incident genoteerd werd).
 5. Publiceer naar de Power BI-service en plan een vernieuwing (dagelijks is genoeg). De service bereikt `192.168.113.153` alleen via een **on-premises data gateway** in je netwerk.
 
 Kloppen de kolomnamen niet met deze voorbeelden, kijk dan bij `GET /api/v1/data`: daar staat per tabel de exacte lijst.

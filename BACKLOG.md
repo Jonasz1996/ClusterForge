@@ -112,7 +112,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 235 | Data: `incidents` krijgt de oorzaak en wie hem sloot | data | L | Het maandrapport zegt waarom. |
 | 236 | Meldingen: per cluster dempen (bv. een labcluster een week) | meldingen | M | Onderhoud aan één cluster zonder de rest te dempen. |
 | 237 | Meldingen: in Ruis een knop naar het logboek met die soort gefilterd | meldingen | L | Van de cijfers naar de gebeurtenissen. |
 | 238 | Wat moet ik doen: een gedempte titel die al 30 dagen gedempt is, terug voorstellen | meldingen | L | Vergeten dempingen opruimen. |
@@ -361,3 +360,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00219 (00217 is het meldi
 | 232 | API-gids ronde 19 (Grafana-dashboard) en ronde 20 | #505 |
 | 233 | Data: tabel notify_channels | #506 |
 | 234 | Data: tabel backups_daily | #507 |
+| 235 | Data: incidents met notitie over de oorzaak | PR_NR |
