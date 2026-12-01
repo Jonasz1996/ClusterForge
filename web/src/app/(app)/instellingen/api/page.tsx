@@ -3,9 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "@/components/Toast";
-import { Button, Card, PageHeader } from "@/components/ui";
+import { Button, Card, PageHeader, Select } from "@/components/ui";
 import { copyText } from "@/lib/clipboard";
-import { downloadPromAlerts, promAlertsYAML } from "@/lib/promAlerts";
+import {
+  downloadPromAlerts,
+  promAlertGroup,
+  promAlertGroups,
+  promAlerts,
+  promAlertsYAML,
+} from "@/lib/promAlerts";
 
 // Backlog 28: de API-handleiding in de app. Het pentestproject en aiverslag
 // gebruiken de import-API (cfi_) en de dashboard-API (cfa_); de uitleg
@@ -202,6 +208,11 @@ function Endpoints({ rows }: { rows: [string, string, string][] }) {
 
 export default function ApiGuidePage() {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
+  // Backlog 231: alarmen per groep; leeg is alles.
+  const [alertGroup, setAlertGroup] = useState("");
+  const shownAlerts = alertGroup
+    ? promAlerts.filter((a) => promAlertGroup(a) === alertGroup)
+    : promAlerts;
   const [lang, setLang] = useState<Lang>(() => {
     try {
       const saved =
@@ -1036,7 +1047,8 @@ export default function ApiGuidePage() {
               <code className="font-mono text-xs">
                 clusterforge_data_truncated_total{"{table}"}
               </code>
-              : Antwoorden van /api/v1/data die op 50.000 rijen afgekapt werden: het rapport mist rijen. Vraag een kortere periode.
+              : Antwoorden van /api/v1/data die op 50.000 rijen afgekapt werden:
+              het rapport mist rijen. Vraag een kortere periode.
             </li>
             <li>
               <code className="font-mono text-xs">
@@ -1093,18 +1105,33 @@ export default function ApiGuidePage() {
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-medium">Voorbeelden van alarmen</h3>
-              <div className="flex gap-2 print:hidden">
+              <div className="flex flex-wrap gap-2 print:hidden">
+                <Select
+                  className="w-auto py-1 text-xs"
+                  value={alertGroup}
+                  onChange={(e) => setAlertGroup(e.target.value)}
+                  aria-label="Groep van alarmen"
+                >
+                  <option value="">Alle {promAlerts.length} alarmen</option>
+                  {promAlertGroups().map((g) => (
+                    <option key={g} value={g}>
+                      {g} (
+                      {promAlerts.filter((a) => promAlertGroup(a) === g).length}
+                      )
+                    </option>
+                  ))}
+                </Select>
                 <Button
                   variant="secondary"
                   className="px-2 py-1 text-xs"
-                  onClick={() => void copyText(promAlertsYAML())}
+                  onClick={() => void copyText(promAlertsYAML(shownAlerts))}
                 >
                   Kopiëren
                 </Button>
                 <Button
                   variant="secondary"
                   className="px-2 py-1 text-xs"
-                  onClick={downloadPromAlerts}
+                  onClick={() => downloadPromAlerts(shownAlerts)}
                 >
                   Downloaden als clusterforge-alerts.yml
                 </Button>
@@ -1116,7 +1143,7 @@ export default function ApiGuidePage() {
               Pas de drempels gerust aan.
             </p>
             <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 font-mono text-xs text-slate-100">
-              {promAlertsYAML()}
+              {promAlertsYAML(shownAlerts)}
             </pre>
           </div>
         </div>
