@@ -121,7 +121,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 271 | Jonas 1/12: cssthema-recept: BUG worker herstart niet mee na een herstart van de api op de VIP-node (stond op alle nodes uit) | recept | H | Zonder worker bouwt cssthema geen thema's. |
 | 272 | Jonas 1/12: cssthema-recept: aanmeld-parameter (geen, lokaal, oidc met de OIDC-velden) | recept | H | Aanmelden instellen via ClusterForge. |
 | 273 | Jonas 1/12: cssthema-recept: commando cssthema-account op elke node | recept | M | Accounts beheren zonder SSH. |
 | 267 | Data: tabel `attention_daily` (regels van Wat moet ik doen per dag en kleur) | data | M | Is het rustiger geworden? |
@@ -399,3 +398,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00220 (00217 is het meldi
 | 266 | docs/README.md | #540 |
 | 269 | cssthema: nieuwe versie met back-up, rolling bouwen en terugzetten | #541 |
 | 270 | Alle recepten: snapshot vóór Toepassen en updates, terugzetten in de GUI | #543 |
+| 271 | cssthema: worker start mee na een herstart van de api | #545 |

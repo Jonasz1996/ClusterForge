@@ -6,6 +6,9 @@
 Description=cssthema worker van {{ .cluster.slug }}
 After=network-online.target redis-server.service cf-cssthema-api.service
 Wants=network-online.target
+# Stopt en herstart mee met de api; starten doet de api (worker-start).
+PartOf=cf-cssthema-api.service
+StartLimitIntervalSec=0
 
 [Service]
 User=cssthema
