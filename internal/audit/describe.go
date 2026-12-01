@@ -649,6 +649,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Weekmelding meteen gestuurd"
 		}
 		return "Dagoverzicht meteen gestuurd"
+	case "vip.flapping":
+		return fmt.Sprintf("VIP %s wisselde %s keer van eigenaar in %s minuten", str(p, "address"), num(p["changes"]), num(p["minutes"]))
 	case "zabbix.settings_changed":
 		if b, _ := p["maintenance_sync"].(bool); b {
 			return "Onderhoud doorzetten naar Zabbix aangezet"

@@ -440,6 +440,7 @@ var Known = map[string]Spec{
 	"zabbix.maintenance_started":  {CategoryLifecycle, "Onderhoud in Zabbix gezet"},
 	"zabbix.maintenance_ended":    {CategoryLifecycle, "Onderhoud in Zabbix weggehaald"},
 	"cluster.status_changed":      {CategoryStatus, "Status van cluster gewijzigd"},
+	"vip.flapping":                {CategoryStatus, "VIP wisselt vaak van eigenaar"},
 	"vip.owner_changed":           {CategoryStatus, "VIP verhuisd"},
 
 	"cluster.database_down":           {CategoryStatus, "Database van cluster weg"},

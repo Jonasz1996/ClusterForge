@@ -467,6 +467,11 @@ type AssistantSetting struct {
 	AutoAnalyze      bool
 }
 
+type AttentionSeen struct {
+	ID        string
+	FirstSeen time.Time
+}
+
 type AttentionSnooze struct {
 	ItemID    string
 	Title     string
@@ -2504,6 +2509,22 @@ type SocSnapshot struct {
 	Hour  time.Time
 	Score int32
 	Level string
+}
+
+type SyslogForward struct {
+	ID           bool
+	Enabled      bool
+	Address      string
+	UseTls       bool
+	CaPem        string
+	Facility     int32
+	Cursor       int64
+	SentTotal    int64
+	LastSentAt   *time.Time
+	LastError    string
+	LastErrorAt  *time.Time
+	UpdatedAt    time.Time
+	FailingSince *time.Time
 }
 
 type TestRun struct {

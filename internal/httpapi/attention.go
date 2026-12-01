@@ -510,6 +510,9 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
 	}
 
+	// Backlog 42: VIP's die vaak van eigenaar wisselen.
+	items = append(items, s.vipFlapAttention(ctx)...)
+
 	// Backlog 41: Galera-nodes die niet Synced zijn, Patroni-replica's die
 	// achterlopen.
 	items = append(items, s.databaseAttention(ctx)...)
