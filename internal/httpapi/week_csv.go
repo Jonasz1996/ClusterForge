@@ -92,6 +92,14 @@ func weekReportCSV(r weekReportOut, loc *time.Location) []byte {
 		}
 		row("back-upcontrole", v.Name, v.Result, "", note)
 	}
+	for _, k := range zabbixSeverityKeys {
+		if n := r.Zabbix.Started[k]; n > 0 {
+			row("zabbix", "begonnen "+k, n, "problemen", "")
+		}
+	}
+	if r.Zabbix.Resolved > 0 {
+		row("zabbix", "opgelost", r.Zabbix.Resolved, "problemen", "")
+	}
 	if b := r.LoginBlocks; b.Total > 0 {
 		row("loginblokkades", "totaal", b.Total, "", fmt.Sprintf("%d op gebruikersnaam, %d op adres", b.ByUser, b.ByIP))
 		for _, k := range b.Top {

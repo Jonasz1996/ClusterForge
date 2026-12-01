@@ -17367,7 +17367,15 @@ type WeekReport struct {
 	Uptime []WeekUptime `json:"uptime"`
 
 	// Weeks De maandagen van de laatste 12 weken
-	Weeks []openapi_types.Date `json:"weeks"`
+	Weeks  []openapi_types.Date `json:"weeks"`
+	Zabbix struct {
+		// Longest De vijf langste opgeloste
+		Longest  []WeekLine `json:"longest"`
+		Resolved int        `json:"resolved"`
+
+		// Started Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified)
+		Started map[string]int `json:"started"`
+	} `json:"zabbix"`
 }
 
 // WeekReportBackupsClustersResult defines model for WeekReport.Backups.Clusters.Result.

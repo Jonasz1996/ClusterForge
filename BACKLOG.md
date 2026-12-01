@@ -87,7 +87,6 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 187 | Weekrapport: Zabbix-problemen van de week per ernst | rapport | M | Hoeveel en hoe lang, naast de eigen cijfers. |
 | 188 | Weekrapport: laatste failovertest per cluster | rapport | M | Zelfde als de back-upcontrole (#449). |
 | 189 | Prometheus: publicatie (proxy hosts die niet antwoorden, certificaten van NPM) | bewaking | M | Staat alleen op de pagina Publicatie. |
 | 190 | Prometheus: CrowdSec (LAPI bereikbaar, actieve bans) | bewaking | M | Een stille CrowdSec valt nu niet op buiten de GUI. |
@@ -287,4 +286,5 @@ failovertests in de rapporten, en zorgt dat de API-gids niet achterop raakt.
 | 183 | Prometheus failovertest | #452 |
 | 184 | API-gids ronde 15 | #453 |
 | 185 | Test metrieken in API-gids | #455 |
-| 186 | Dagoverzicht Zabbix | PR_NR |
+| 186 | Dagoverzicht Zabbix | #456 |
+| 187 | Weekrapport Zabbix | PR_NR |

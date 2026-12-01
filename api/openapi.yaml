@@ -11556,7 +11556,7 @@ components:
         security_resolved: { type: integer }
     WeekReport:
       type: object
-      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks]
+      required: [from, to, complete, generated_at, uptime, updates, backups, disks, capacity, capacity_weeks, security, weeks, attention, chain, api, logins, login_blocks, zabbix]
       properties:
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
@@ -11633,6 +11633,16 @@ components:
             seq: { type: integer, format: int64 }
         api: { type: array, items: { $ref: "#/components/schemas/WeekAPIToken" } }
         logins: { type: array, items: { $ref: "#/components/schemas/WeekLogin" } }
+        zabbix:
+          type: object
+          required: [started, resolved, longest]
+          properties:
+            started:
+              type: object
+              additionalProperties: { type: integer }
+              description: "Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified)"
+            resolved: { type: integer }
+            longest: { type: array, items: { $ref: "#/components/schemas/WeekLine" }, description: De vijf langste opgeloste }
         login_blocks:
           type: object
           required: [total, by_user, by_ip, top]

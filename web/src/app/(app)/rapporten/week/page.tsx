@@ -113,6 +113,12 @@ type WeekReport = {
     new_ips: number;
     ips: string[];
   }[];
+  // Backlog 187: Zabbix-problemen van de week.
+  zabbix?: {
+    started: Record<string, number>;
+    resolved: number;
+    longest: Line[];
+  };
   // Backlog 179: blokkades van inloggen in de week.
   login_blocks?: {
     total: number;
@@ -288,6 +294,13 @@ function Report({ r }: { r: WeekReport }) {
       <section className="print:break-before-page">
         <PrintHead r={r} part={6} />
         <SecurityCard r={r} />
+        {r.zabbix &&
+          (Object.values(r.zabbix.started).some((n) => n > 0) ||
+            r.zabbix.resolved > 0) && (
+            <div className="mt-6">
+              <ZabbixWeekCard z={r.zabbix} />
+            </div>
+          )}
         <div className="mt-6">
           <AttentionWeekCard r={r} />
         </div>
@@ -990,6 +1003,49 @@ function LoginBlocksWeekCard({
         Een blokkade volgt op te veel mislukte pogingen. Veel blokkades van
         verschillende adressen wijzen op een aanval; Instellingen toont de
         lopende.
+      </p>
+    </Card>
+  );
+}
+
+const zabbixSeverities: [string, string][] = [
+  ["disaster", "Ramp"],
+  ["high", "Hoog"],
+  ["average", "Gemiddeld"],
+  ["warning", "Waarschuwing"],
+  ["info", "Info"],
+  ["not_classified", "Niet ingedeeld"],
+];
+
+// ZabbixWeekCard: Zabbix-problemen op nodes van ClusterForge die in de week
+// begonnen, per ernst, en de langste opgeloste (backlog 187).
+function ZabbixWeekCard({ z }: { z: NonNullable<WeekReport["zabbix"]> }) {
+  return (
+    <Card title="Zabbix">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {zabbixSeverities
+          .filter(([k]) => (z.started[k] ?? 0) > 0)
+          .map(([k, label]) => (
+            <Stat
+              key={k}
+              label={label}
+              value={z.started[k]}
+              tone={k === "disaster" || k === "high" ? "red" : undefined}
+            />
+          ))}
+        <Stat label="Opgelost" value={z.resolved} />
+      </div>
+      {z.longest.length > 0 && (
+        <>
+          <h3 className="mt-4 text-xs font-medium text-slate-500">
+            Duurde het langst
+          </h3>
+          <Lines items={z.longest} />
+        </>
+      )}
+      <p className="mt-3 text-xs text-slate-500">
+        Alleen problemen op nodes van ClusterForge, uit het logboek; elk
+        probleem telt één keer, ook op meer nodes.
       </p>
     </Card>
   );

@@ -10551,6 +10551,15 @@ export interface components {
       };
       api: components["schemas"]["WeekAPIToken"][];
       logins: components["schemas"]["WeekLogin"][];
+      zabbix: {
+        /** @description Problemen op nodes van ClusterForge die in de week begonnen, per ernst (disaster, high, average, warning, info, not_classified) */
+        started: {
+          [key: string]: number;
+        };
+        resolved: number;
+        /** @description De vijf langste opgeloste */
+        longest: components["schemas"]["WeekLine"][];
+      };
       login_blocks: {
         total: number;
         by_user: number;

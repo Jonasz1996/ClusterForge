@@ -194,3 +194,28 @@ func TestWeekVerifyClusters(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 }
+
+// Backlog 187: Zabbix-problemen van de week.
+func TestWeekReportZabbix(t *testing.T) {
+	e, _ := adminClient(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO events (actor_type, subject_type, subject_id, action, payload) VALUES
+		('system', 'node', 'a', 'zabbix.problem_started', '{"eventid": "1", "severity": 4, "name": "Schijf vol", "host": "db1"}'),
+		('system', 'node', 'b', 'zabbix.problem_started', '{"eventid": "1", "severity": 4, "name": "Schijf vol", "host": "db2"}'),
+		('system', 'node', 'a', 'zabbix.problem_started', '{"eventid": "2", "severity": 5, "name": "Weg", "host": "web1"}'),
+		('system', 'node', 'a', 'zabbix.problem_resolved', '{"eventid": "1", "name": "Schijf vol", "host": "db1", "duration_s": 600}'),
+		('system', 'node', 'b', 'zabbix.problem_resolved', '{"eventid": "1", "name": "Schijf vol", "host": "db2", "duration_s": 600}'),
+		('system', 'node', 'a', 'zabbix.problem_resolved', '{"eventid": "2", "name": "Weg", "host": "web1", "duration_s": 7200}')`); err != nil {
+		t.Fatal(err)
+	}
+	out := weekReportOut{Zabbix: weekZabbix{Started: map[string]int{}}}
+	now := time.Now()
+	if err := e.api.weekReportZabbix(ctx, now.Add(-time.Hour), now.Add(time.Hour), &out); err != nil {
+		t.Fatal(err)
+	}
+	z := out.Zabbix
+	if z.Started["high"] != 1 || z.Started["disaster"] != 1 || z.Resolved != 2 || len(z.Longest) != 2 ||
+		z.Longest[0].Title != "Weg op web1" || z.Longest[0].Detail != "duurde 2 uur" {
+		t.Fatalf("%+v", z)
+	}
+}
