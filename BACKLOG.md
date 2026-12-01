@@ -454,4 +454,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00223 (00222 Authentik ko
 | 301 | Wat moet ik doen: beheerder zonder 2FA | #577 |
 | 302 | Accounts: laatste login en nooit aangemeld | #578 |
 | 303 | Logboek: snelfilter Aanmelden en accounts | #579 |
-| 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | PR_NR |
+| 304 | Taakdetail: weg terug na mislukte herstart op nieuwe versie | #580 |
