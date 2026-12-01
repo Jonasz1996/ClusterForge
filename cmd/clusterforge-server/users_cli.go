@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -99,5 +100,50 @@ func userBreakGlass(args []string) error {
 	} else {
 		fmt.Printf("%s is geen break-glass-account meer.\n", u.Username)
 	}
+	return nil
+}
+
+// userCreate (backlog 349) maakt een lokale gebruiker met een tijdelijk
+// wachtwoord, zoals Accounts → Lokale gebruiker toevoegen: bij de eerste
+// login stelt de gebruiker verplicht een eigen wachtwoord en 2FA in. Voor
+// een tweede account (bv. break-glass) zonder webinterface.
+func userCreate(args []string) error {
+	fs := flag.NewFlagSet("user create", flag.ContinueOnError)
+	role := fs.String("rol", "viewer", "rol: admin (beheerder) of viewer (alleen-lezen)")
+	ttl := fs.Duration("geldig", 24*time.Hour, "hoe lang het tijdelijke wachtwoord werkt (hoogstens 24h)")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "gebruik: clusterforge-server user create <naam> [-rol admin|viewer] [-geldig 24h]")
+		fs.PrintDefaults()
+	}
+	var name string
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		name, args = args[0], args[1:]
+	}
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if name == "" && fs.NArg() > 0 {
+		name = fs.Arg(0)
+	}
+	if name == "" {
+		fs.Usage()
+		return errors.New("geef een gebruikersnaam")
+	}
+	if *role != "admin" && *role != "viewer" {
+		return errors.New("-rol is admin of viewer")
+	}
+	ctx := context.Background()
+	_, authSvc, done, err := cliStore(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
+	res, err := authSvc.CreateLocalUserByCLI(ctx, name, store.UserRole(*role), *ttl)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("gebruiker %s aangemaakt met rol %s\n", res.User.Username, res.User.Role)
+	fmt.Printf("tijdelijk wachtwoord (één keer, tot %s): %s\n", res.ExpiresAt.Local().Format("2006-01-02 15:04"), res.TempPassword)
+	fmt.Println("Bij de eerste login stelt de gebruiker een eigen wachtwoord en 2FA in. Dit wachtwoord wordt nergens bewaard.")
 	return nil
 }
