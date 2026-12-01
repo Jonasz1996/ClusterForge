@@ -343,4 +343,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 224 | Data: tabel notify_titles | #496 |
 | 225 | Data: tabel logins_daily | #497 |
 | 226 | Data: tabel jobs | #498 |
-| 227 | Prometheus: afgekapte /data-antwoorden | PR_NR |
+| 227 | Prometheus: afgekapte /data-antwoorden | #499 |
