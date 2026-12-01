@@ -308,5 +308,5 @@ hieronder zijn de oude). De volgende vrije migratie is 00218 (00217 is het meldi
 | 202 | Data-export: meldingen per dag | #477 |
 | 203 | OpenAPI: /data beschrijven | vervallen: de OpenAPI beschrijft de routes met een sessie; tokenroutes zoals /metrics en /pentest/nodes staan in de API-gids en docs/powerbi.md |
 | 204 | Handleiding Power BI: maandrapport | #478 |
-| 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | PR_NR |
+| 205 | Zabbix-dashboards: grenzen ook naar beneden (statuspaneel met drempels bestond al) | #479 |
 | 206 | Zabbix-dashboards: exporteren en importeren | vervallen: bestond al (Dashboards → Exporteren, Importeren) |
