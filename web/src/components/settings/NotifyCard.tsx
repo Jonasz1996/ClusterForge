@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { askConfirm } from "@/components/Confirm";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
@@ -813,6 +814,15 @@ function Noise({ isAdmin }: { isAdmin: boolean }) {
               >
                 <td className="py-1">
                   {s.label}
+                  {/* Backlog 237: naar de gebeurtenissen achter de cijfers. */}
+                  {s.event.includes(".") && (
+                    <Link
+                      href={`/logboek?q=${encodeURIComponent(s.event)}`}
+                      className="ml-2 text-brand-700 underline dark:text-brand-300"
+                    >
+                      logboek
+                    </Link>
+                  )}
                   {/* Backlog 219: de luidste titels, zodat je ziet wat je
                       zou dempen. */}
                   {(s.titles?.length ?? 0) > 1 ? (
