@@ -54,7 +54,10 @@ params:
     label: Replicatie van SeaweedFS
     help: >-
       001 is twee kopieën op verschillende nodes (B2 van het platform), 002
-      drie. Dit is de standaard van het cluster (blobs/, voor het platform
+      drie. Met 002 schrijft het cluster nieuwe bestanden eerst met twee
+      kopieën (zo lukt schrijven ook als er één node uit staat); de derde komt
+      elk uur bij voor volumes die vol zijn of een week niet veranderden, zodra
+      alle nodes er zijn. Dit is de standaard van het cluster (blobs/, voor het platform
       PLATFORM_BLOB_DEFAULT_COPIES: 2 of 3). Een map met een eigen regel in
       SeaweedFS (de kopieën per bibliotheek, blobs-r1/ tot blobs-r3/) houdt
       die.
@@ -371,6 +374,18 @@ roles:
           title: replicatie van de bestaande volumes
           run: /usr/local/lib/clusterforge/platform-ctl.sh replicatie
           unless: /usr/local/lib/clusterforge/platform-ctl.sh replicatie --check
+      # Schrijven gaat met 001 als de replicatie 002 is (seaweedfs.yaml); elk uur
+      # gaan volle of stille volumes naar 002 zodra alle nodes er zijn.
+      - file:
+          path: /etc/systemd/system/cf-platform-bijrepliceren.service
+          template: cf-platform-bijrepliceren.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-platform-bijrepliceren.timer
+          template: cf-platform-bijrepliceren.timer.tmpl
+      - command:
+          title: timer voor het bijrepliceren
+          run: systemctl daemon-reload && systemctl enable --now cf-platform-bijrepliceren.timer
+          unless: systemctl is-enabled --quiet cf-platform-bijrepliceren.timer && systemctl is-active --quiet cf-platform-bijrepliceren.timer
       # De stand voor ClusterForge (Aandacht nodig, kaart Applicatie).
       - file:
           path: /etc/systemd/system/cf-platform-status.service

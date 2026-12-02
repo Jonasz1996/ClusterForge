@@ -4,6 +4,10 @@
 # SeaweedFS op {{ .node.hostname }}: master (raft over alle nodes), volume
 # server en filer, in het hostnetwerk. Poorten: 9333/19333 master, 8081/18081
 # volume, 8888/18888 filer.
+#
+# Schrijven met 001 als de replicatie 002 is: een nieuw stuk moet dan alleen op 2 nodes, dus
+# schrijven lukt ook als er één node uit staat (storing 2-12). platform-ctl.sh replicatie zet
+# volle of stille volumes later op 002 (bijrepliceren, elk uur).
 name: cf-seaweedfs
 
 x-weed: &weed
@@ -17,7 +21,7 @@ services:
     command: >-
       master -ip={{ .node.address }} -ip.bind=0.0.0.0 -port=9333 -mdir=/data
       -peers={{ range $i, $n := .nodes }}{{ if $i }},{{ end }}{{ $n.address }}:9333{{ end }}
-      -defaultReplication={{ .params.replication }} -volumeSizeLimitMB=1024
+      -defaultReplication={{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }} -volumeSizeLimitMB=1024
     volumes:
       - /srv/seaweedfs/master:/data
 
@@ -37,6 +41,6 @@ services:
     command: >-
       filer -ip={{ .node.address }} -ip.bind=0.0.0.0 -port=8888
       -master={{ range $i, $n := .nodes }}{{ if $i }},{{ end }}{{ $n.address }}:9333{{ end }}
-      -defaultReplicaPlacement={{ .params.replication }}
+      -defaultReplicaPlacement={{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }}
     volumes:
       - /etc/seaweedfs/filer.toml:/etc/seaweedfs/filer.toml:ro
