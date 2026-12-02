@@ -209,6 +209,7 @@ func (a *Agent) Connect() error {
 	a.initFaults()
 	a.initKube()
 	a.factsNow = make(chan struct{}, 1)
+	setStatusHooks(a.Log, func() { a.signal(a.factsNow) })
 	a.connected = make(chan struct{}, 1)
 	a.nc, err = nats.Connect(a.Config.NatsURL,
 		nats.Nkey(pub, kp.Sign),

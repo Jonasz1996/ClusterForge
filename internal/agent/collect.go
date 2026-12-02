@@ -6,7 +6,6 @@ import (
 	"context"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -128,14 +127,8 @@ func (c *Collector) run(ctx context.Context, name string, args ...string) ([]byt
 	if c.Run != nil {
 		return c.Run(ctx, name, args...)
 	}
-	if _, err := exec.LookPath(name); err != nil {
-		return nil, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	return cmd.Output()
+	out, _, err := statusOutput(ctx, 30*time.Second, name, args...)
+	return out, err
 }
 
 func (c *Collector) machineID() string {
@@ -230,7 +223,17 @@ func (c *Collector) Facts(ctx context.Context) protocol.Facts {
 	f.PBS = c.pbs(ctx)
 	f.TrueNAS = c.trueNAS(ctx)
 	f.AIVerslag = c.aiverslag(ctx)
+	f.HungCommands = c.hungCommands()
 	return f
+}
+
+// hungCommands geeft de hangende statuscommando's; in tests (met een
+// eigen Run) zijn er geen.
+func (c *Collector) hungCommands() []protocol.HungCommand {
+	if c.Run != nil {
+		return nil
+	}
+	return statusCmds.hung(c.Root)
 }
 
 // tools zegt of nft en tc er zijn, voor storingsinjectie.
