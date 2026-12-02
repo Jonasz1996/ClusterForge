@@ -1948,3 +1948,52 @@ func TestMediaPlatformVirusscan(t *testing.T) {
 		t.Fatalf("virusscan uit: %v %s\n%s", err, out, n.log())
 	}
 }
+
+// TestMediaPlatformSchrijf001: met replicatie 002 schrijven master en filer met 001, zodat
+// schrijven ook lukt als één node uit staat (storing 2-12). Een volume op 001 gaat pas naar
+// 002 als het vol of een week stil is, en alleen als alle volume servers er zijn.
+func TestMediaPlatformSchrijf001(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"replication": "002"})
+	files, _ := npmFiles(t, tpl, c)
+	sw := files["/etc/clusterforge/seaweedfs.yaml"]
+	if !strings.Contains(sw, "-defaultReplication=001 ") || !strings.Contains(sw, "-defaultReplicaPlacement=001") {
+		t.Errorf("seaweedfs.yaml schrijft niet met 001:\n%s", sw)
+	}
+	for _, f := range []string{"/etc/systemd/system/cf-platform-bijrepliceren.service", "/etc/systemd/system/cf-platform-bijrepliceren.timer"} {
+		if files[f] == "" {
+			t.Errorf("%s ontbreekt", f)
+		}
+	}
+	n := newMPNode(t, files)
+	nu := int(time.Now().Unix())
+	v := func(id, size, mod int) map[string]any {
+		return map[string]any{"Id": id, "Collection": "", "Size": size, "ModifiedAtSecond": mod,
+			"ReplicaPlacement": map[string]int{"node": 1}, "Ttl": nil}
+	}
+	vols := func() []any {
+		return []any{v(11, 10<<20, nu-60), v(12, 1020<<20, nu-60), v(13, 10<<20, nu-8*24*3600)}
+	}
+	drie := map[string][]any{"192.168.10.146:8081": vols(), "192.168.10.147:8081": vols(), "192.168.10.148:8081": vols()}
+	n.set(map[string]*string{"leader": on(""), "vol-status": on(volStatus(t, false, drie)), "weed-in": nil})
+	if _, err := n.run("replicatie", "--nu"); err != nil {
+		t.Fatal(err)
+	}
+	in, _ := os.ReadFile(filepath.Join(n.dir, "weed-in"))
+	if want := "lock\nvolume.configure.replication -volumeId 12 -replication 002\n" +
+		"volume.configure.replication -volumeId 13 -replication 002\nvolume.fix.replication\nunlock\n"; string(in) != want {
+		t.Errorf("weed shell met drie nodes:\n%s", in)
+	}
+	// Een node weg: niets omzetten, en --check blijft groen.
+	twee := map[string][]any{"192.168.10.146:8081": vols(), "192.168.10.147:8081": vols()}
+	n.set(map[string]*string{"vol-status": on(volStatus(t, false, twee)), "weed-in": nil})
+	if out, err := n.run("replicatie", "--check"); err != nil {
+		t.Errorf("--check met een node weg: %v %s", err, out)
+	}
+
+	// Met 001 verandert er niets.
+	tpl, c = mpContext(t, map[string]any{"replication": "001"})
+	files, _ = npmFiles(t, tpl, c)
+	if sw := files["/etc/clusterforge/seaweedfs.yaml"]; !strings.Contains(sw, "-defaultReplication=001 ") {
+		t.Errorf("seaweedfs.yaml met 001:\n%s", sw)
+	}
+}

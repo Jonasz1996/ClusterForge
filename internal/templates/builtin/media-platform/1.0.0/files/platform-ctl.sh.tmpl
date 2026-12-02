@@ -1217,10 +1217,38 @@ volumes_default() {
       if (match(rp, /"(node|SameRackCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); n = v }
       if (match(rp, /"(rack|DiffRackCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); r = v }
       if (match(rp, /"(dc|DiffDataCenterCount)": *[0-9]+/)) { v = substr(rp, RSTART, RLENGTH); sub(/.*: */, "", v); d = v }
-      print id, d r n }'
+      sz = mt = 0
+      if (match($0, /"Size": *[0-9]+/)) { sz = substr($0, RSTART, RLENGTH); sub(/.*: */, "", sz) }
+      if (match($0, /"ModifiedAtSecond": *[0-9]+/)) { mt = substr($0, RSTART, RLENGTH); sub(/.*: */, "", mt) }
+      print id, d r n, sz, mt }'
 }
-# De ids van de volumes zonder collectie die niet op $REPLICATIE staan.
-volumes_other() { volumes_default | awk -v want="$REPLICATIE" '$2 != want { print $1 }' | sort -un; }
+# Schrijven gaat met SCHRIJF (seaweedfs.yaml): met replicatie 002 is dat 001, zodat nieuwe
+# bestanden ook met 2 van de 3 nodes te schrijven zijn (storing 2-12). De derde kopie komt
+# later: een volume op 001 gaat pas naar 002 als het vol is of een week niet meer veranderde,
+# en alleen als alle volume servers er zijn (bijrepliceren, elk uur). Zo blijven er altijd
+# schrijfbare volumes op 001, en groeit het aantal volumes niet elk uur.
+SCHRIJF='{{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }}'
+NODES='{{ .params.nodes }}'
+VOL_VOL=$((1024 * 1024 * 1024 * 95 / 100))
+VOL_STIL=$((7 * 24 * 3600))
+# Hoeveel volume servers kent de master nu (ip:poort met een lijst volumes)?
+volume_servers() {
+  curl -fsS --noproxy '*' --max-time 20 http://127.0.0.1:9333/vol/status 2>/dev/null | tr -d '\n' |
+    grep -oE '"[0-9a-fA-F.:]+:[0-9]+": *\[' | sort -u | wc -l
+}
+# De ids van de volumes zonder collectie die niet op $REPLICATIE staan. Een volume op SCHRIJF
+# (lager dan REPLICATIE) telt alleen als het vol of stil is en alle nodes er zijn.
+volumes_other() {
+  alle=0
+  if [ "$SCHRIJF" != "$REPLICATIE" ] && [ "$(volume_servers)" -ge "$NODES" ]; then alle=1; fi
+  volumes_default | awk -v want="$REPLICATIE" -v schrijf="$SCHRIJF" -v alle="$alle" \
+    -v vol="$VOL_VOL" -v stil="$VOL_STIL" -v nu="$(date +%s)" '
+    $2 == want { next }
+    $2 == schrijf && schrijf != want {
+      if (alle && ($3 + 0 >= vol || nu - $4 >= stil)) print $1
+      next }
+    { print $1 }' | sort -un
+}
 replicatie() {
   if ! weed_leader; then
     # Net na een herstart kiezen de masters nog: even wachten op een leider.
