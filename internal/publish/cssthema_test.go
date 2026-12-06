@@ -288,7 +288,7 @@ func TestCssthemaSaveAndPush(t *testing.T) {
 	s.saveCssthemaPage(ctx, cssTarget{HostID: 99, Domain: "weg.jbogaert.be"}, CssthemaPage{Path: "/", Status: CSSSent}, true)
 	s.saveCssthemaPage(ctx, tg, CssthemaPage{Page: "oud", Path: "/oud", Status: CSSSent}, true)
 	pages, _ = s.cssthemaPages(ctx)
-	s.cleanCssthemaPages(ctx, []HostView{{ID: 9}}, CssthemaSettings{}, pages)
+	s.cleanCssthemaPages(ctx, map[int]bool{9: true}, CssthemaSettings{}, pages)
 	pages, _ = s.cssthemaPages(ctx)
 	if _, ok := pages[cssKey{99, cssthemaStart}]; ok || len(pages) != 1 {
 		t.Fatalf("opruimen: %+v", pages)
@@ -710,5 +710,50 @@ func TestCssthemaRound(t *testing.T) {
 	counts = s.runCssJobs(ctx, srv.URL, key, due, pages, false, s.Now())
 	if counts[CSSDeferred] != 10 || bus.calls.Load() != before {
 		t.Fatalf("ronde 3: %v, %d agent-oproepen", counts, bus.calls.Load()-before)
+	}
+}
+
+// Herkende webdiensten zonder proxy host gaan ook naar cssthema, onder
+// <label>.<node> (of <label>.<cluster> op elke node), met een vaste negatieve id.
+func TestCssTargetsUnpublished(t *testing.T) {
+	n1 := uuid.New()
+	nodes := []nodeRow{{ID: n1, Hostname: "Node3", Online: true, Protocol: protocol.PageSince}}
+	ov := &Overview{
+		Services: []ServiceRow{
+			{Key: "pub", Port: 81, Kind: protocol.WebKindHTTP, Web: true, Label: "npm", Nodes: []NodeShort{{ID: n1}}},
+			{Key: "zbx", Port: 8080, Kind: protocol.WebKindHTTP, Web: true, Label: "Zabbix", Image: "zabbix/zabbix-web:8.0.0", Nodes: []NodeShort{{ID: n1}}},
+			{Key: "vx", Port: 8443, Kind: protocol.WebKindHTTPS, Web: true, Label: "vaultx", OnAll: true, ClusterName: "vault-x", Nodes: []NodeShort{{ID: n1}}},
+			{Key: "ssh", Port: 22, Web: false, Label: "ssh", Nodes: []NodeShort{{ID: n1}}},
+		},
+		Hosts: []HostView{{ID: 1, Domains: []string{"nginx.jbogaert.be"}, Enabled: true, ServiceKey: "pub"}},
+	}
+	got := cssTargets(ov, nodes, nil, nil, nil)
+	domains := map[string]cssTarget{}
+	for _, g := range got {
+		domains[g.Domain] = g
+	}
+	if len(got) != 3 {
+		t.Fatalf("%+v", got)
+	}
+	z, ok := domains["zabbix.node3"]
+	if !ok || z.HostID >= 0 || z.HostID != cssUnpublishedID("zbx") || z.App != "zabbix-web" || z.Version != "8.0.0" || z.Port != 8080 {
+		t.Fatalf("zabbix: %+v", z)
+	}
+	if v, ok := domains["vaultx.vault-x"]; !ok || !v.HTTPS {
+		t.Fatalf("vault-x: %+v", domains)
+	}
+	// Uitzetten zoals een proxy host, en de skip-woorden gelden ook.
+	if n := len(cssTargets(ov, nodes, nil, []int{z.HostID}, nil)); n != 2 {
+		t.Fatalf("uit: %d", n)
+	}
+	if n := len(cssTargets(ov, nodes, []string{"vault"}, nil, nil)); n != 2 {
+		t.Fatalf("skip: %d", n)
+	}
+	if only := cssTargets(ov, nodes, nil, nil, []int{z.HostID}); len(only) != 1 || only[0].Domain != "zabbix.node3" {
+		t.Fatalf("only: %+v", only)
+	}
+	// Ze tellen als levend: hun stand blijft bij het opruimen.
+	if alive := cssAlive(ov); !alive[1] || !alive[z.HostID] || alive[cssUnpublishedID("ssh")] {
+		t.Fatalf("alive: %v", alive)
 	}
 }

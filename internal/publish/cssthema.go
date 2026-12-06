@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -311,7 +312,8 @@ func (s *Service) SaveCssthema(ctx context.Context, actor events.Actor, in Cssth
 	if in.SkipHosts != nil {
 		skipHosts = skipHosts[:0]
 		for _, id := range in.SkipHosts {
-			if id > 0 && !slices.Contains(skipHosts, int32(id)) && len(skipHosts) < 1000 {
+			// Negatief: een herkende webdienst zonder proxy host (cssUnpublishedID).
+			if id != 0 && !slices.Contains(skipHosts, int32(id)) && len(skipHosts) < 1000 {
 				skipHosts = append(skipHosts, int32(id))
 			}
 		}
@@ -624,7 +626,80 @@ func cssTargets(ov *Overview, nodes []nodeRow, skip []string, skipHosts, only []
 		out = append(out, cssTarget{HostID: h.ID, Domain: domain, NodeID: pick.ID, Node: pick.Hostname, Port: r.Port,
 			HTTPS: r.Kind == protocol.WebKindHTTPS, App: app, Version: version})
 	}
+	return append(out, cssUnpublished(ov, byID, skip, skipHosts, only)...)
+}
+
+// cssUnpublished zijn de herkende webdiensten zonder proxy host in NPM: ook
+// die gaan naar cssthema, onder de naam <label>.<node> (of <label>.<cluster>
+// als de dienst op elke node draait), met een vaste negatieve host-id uit de
+// sleutel van de dienst. Zo kan cssthema er ook een thema voor maken; per
+// dienst uit te zetten zoals een proxy host (skipHosts).
+func cssUnpublished(ov *Overview, byID map[uuid.UUID]nodeRow, skip []string, skipHosts, only []int) []cssTarget {
+	used := map[string]bool{}
+	for _, h := range ov.Hosts {
+		if h.ServiceKey != "" {
+			used[h.ServiceKey] = true
+		}
+	}
+	var out []cssTarget
+	for _, r := range ov.Services {
+		if !r.Web || r.Port < 1 || used[r.Key] || len(r.Published) > 0 {
+			continue
+		}
+		id := cssUnpublishedID(r.Key)
+		if slices.Contains(skipHosts, id) || (len(only) > 0 && !slices.Contains(only, id)) {
+			continue
+		}
+		var pick *nodeRow
+		for _, ns := range r.Nodes {
+			if n, ok := byID[ns.ID]; ok && n.Ready() == "" && n.Protocol >= protocol.PageSince {
+				pick = &n
+				break
+			}
+		}
+		if pick == nil {
+			continue
+		}
+		domain, ok := cssUnpublishedDomain(r, pick.Hostname)
+		if !ok || slices.ContainsFunc(skip, func(w string) bool { return strings.Contains(domain, w) }) {
+			continue
+		}
+		app, version := appOf(r)
+		out = append(out, cssTarget{HostID: id, Domain: domain, NodeID: pick.ID, Node: pick.Hostname, Port: r.Port,
+			HTTPS: r.Kind == protocol.WebKindHTTPS, App: app, Version: version})
+	}
 	return out
+}
+
+var cssLabelRe = regexp.MustCompile(`[^a-z0-9-]+`)
+
+// cssUnpublishedDomain maakt de naam waaronder een dienst zonder proxy host
+// in cssthema komt: <label>.<node>, of <label>.<cluster> als hij op elke node
+// draait.
+func cssUnpublishedDomain(r ServiceRow, node string) (string, bool) {
+	part := func(s string) string { return strings.Trim(cssLabelRe.ReplaceAllString(strings.ToLower(s), "-"), "-") }
+	label := part(r.Label)
+	if label == "" {
+		label, _ = appOf(r)
+		label = part(label)
+	}
+	where := part(node)
+	if r.OnAll && r.ClusterName != "" {
+		where = part(r.ClusterName)
+	}
+	if label == "" || where == "" || len(label) > 63 || len(where) > 63 {
+		return "", false
+	}
+	domain := label + "." + where
+	return domain, cssDomainRe.MatchString(domain)
+}
+
+// cssUnpublishedID is de vaste host-id van een dienst zonder proxy host:
+// negatief, zodat hij nooit botst met een id van NPM.
+func cssUnpublishedID(key string) int {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	return -int(h.Sum32()&0x3fffffff) - 1
 }
 
 // cssHostDomain geeft het domein van een host die naar cssthema mag: aan,
@@ -870,7 +945,7 @@ func (s *Service) SyncCssthema(ctx context.Context, force bool, only []int, page
 	versions := s.nodeVersions(ctx)
 	now := s.Now()
 	if len(only) == 0 && len(ov.Hosts) > 0 {
-		s.cleanCssthemaPages(ctx, ov.Hosts, st, pages)
+		s.cleanCssthemaPages(ctx, cssAlive(ov), st, pages)
 	}
 	due := cssDueJobs(cssTargets(ov, nodes, st.Skip, st.SkipHosts, only), versions, pages, st, force, page, now)
 	return s.runCssJobs(ctx, st.URL, key, due, pages, force, now), nil
@@ -931,13 +1006,24 @@ func (s *Service) cssthemaLastRound(ctx context.Context) *CssthemaRound {
 	return &r
 }
 
-// cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan
-// en van extra pagina's die niet meer ingesteld zijn.
-func (s *Service) cleanCssthemaPages(ctx context.Context, hosts []HostView, st CssthemaSettings, pages map[cssKey]CssthemaPage) {
+// cssAlive zijn de host-id's die nog bestaan: de proxy hosts van NPM en de
+// herkende webdiensten zonder proxy host.
+func cssAlive(ov *Overview) map[int]bool {
 	alive := map[int]bool{}
-	for _, h := range hosts {
+	for _, h := range ov.Hosts {
 		alive[h.ID] = true
 	}
+	for _, r := range ov.Services {
+		if r.Web {
+			alive[cssUnpublishedID(r.Key)] = true
+		}
+	}
+	return alive
+}
+
+// cleanCssthemaPages haalt de stand weg van hosts die niet meer in NPM staan
+// en van extra pagina's die niet meer ingesteld zijn.
+func (s *Service) cleanCssthemaPages(ctx context.Context, alive map[int]bool, st CssthemaSettings, pages map[cssKey]CssthemaPage) {
 	wanted := func(p CssthemaPage, name string) bool {
 		for _, pg := range hostPages(st, p.Domain) {
 			if pg[0] == name {
