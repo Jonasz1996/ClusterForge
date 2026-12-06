@@ -424,8 +424,10 @@ func (s *Server) oidcReauth(w http.ResponseWriter, r *http.Request, ctx context.
 	}
 	// prompt=login vraagt Authentik om opnieuw aan te melden; auth_time
 	// zegt of dat ook gebeurde.
-	if claims.AuthTime != 0 && time.Unix(claims.AuthTime, 0).Before(st.created.Add(-30*time.Second)) {
-		oidcFail(w, r, "reauth", "Authentik vroeg niet opnieuw aan te melden; probeer opnieuw")
+	// Zonder auth_time, of met een oude, is er niet echt opnieuw aangemeld:
+	// dan niet falen maar lokaal laten bevestigen (fix 7/12).
+	if claims.AuthTime == 0 || time.Unix(claims.AuthTime, 0).Before(st.created.Add(-30*time.Second)) {
+		oidcFail(w, r, "reauth", "Authentik liet je niet opnieuw aanmelden (geen verse auth_time). Bevestig met je ClusterForge-wachtwoord of de code van je tweestapsverificatie.")
 		return
 	}
 	n, err := s.q.SetSessionReauth(ctx, store.SetSessionReauthParams{ID: st.sessionID, UserID: userID, Mfa: mfa})
@@ -1259,6 +1261,49 @@ func (s *Server) SetAccountNote(w http.ResponseWriter, r *http.Request, userID u
 	_ = s.ev.Write(ctx, nil, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: userID.String(),
 		Action: "user.note_changed", Payload: map[string]any{"username": username},
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ReauthLocal bevestigt een gevoelige actie met het ClusterForge-wachtwoord
+// of de TOTP-code, ook in een sessie via Authentik (opdracht Jonas 7/12:
+// alles moet standalone blijven werken; Authentik is hoogstens een extra
+// manier). Daarna geldt de sessie als net bevestigd, zoals na opnieuw
+// aanmelden bij Authentik.
+func (s *Server) ReauthLocal(w http.ResponseWriter, r *http.Request) {
+	p, ok := principalFrom(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "log eerst in")
+		return
+	}
+	var in gen.ReauthLocalJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	pw, code := strings.TrimSpace(deref(in.Password)), strings.TrimSpace(deref(in.TotpCode))
+	if pw == "" && code == "" {
+		writeError(w, http.StatusBadRequest, "invalid", "vul je ClusterForge-wachtwoord of de code van je tweestapsverificatie in")
+		return
+	}
+	ctx := r.Context()
+	// Met een ingevuld wachtwoord of een code neemt Confirm altijd de
+	// lokale weg, ook in een sessie via Authentik.
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), code, "reauth")) {
+		return
+	}
+	mfa := p.User.TotpEnabledAt != nil && p.User.TotpSecret != nil
+	n, err := s.q.SetSessionReauth(ctx, store.SetSessionReauthParams{ID: p.SessionID, UserID: p.User.ID, Mfa: mfa})
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if n == 0 {
+		writeError(w, http.StatusUnauthorized, "unauthorized", "je sessie is verlopen; log opnieuw in")
+		return
+	}
+	_ = s.ev.Write(events.WithRequest(ctx, clientIP(r), p.SessionID), nil, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "user", SubjectID: p.User.ID.String(),
+		Action: "auth.reauth", Payload: map[string]any{"method": "local", "mfa": mfa},
 	})
 	w.WriteHeader(http.StatusNoContent)
 }

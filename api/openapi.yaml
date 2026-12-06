@@ -303,6 +303,27 @@ paths:
         - { name: terug, in: query, schema: { type: string }, description: Pad binnen ClusterForge om na het inloggen naar terug te gaan }
       responses:
         "302": { description: Door naar Authentik }
+  /auth/reauth:
+    post:
+      operationId: reauthLocal
+      summary: Een gevoelige actie lokaal bevestigen met je ClusterForge-wachtwoord of de code van je tweestapsverificatie
+      description: |
+        Werkt altijd, ook als je via Authentik aangemeld bent of Authentik plat ligt (SSO is een toevoeging, nooit een
+        vervanging). Met tweestapsverificatie de code, anders het wachtwoord. Daarna geldt de sessie als net bevestigd.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string }
+                totp_code: { type: string }
+      responses:
+        "204": { description: Bevestigd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
   /auth/oidc/unlink:
     post:
       operationId: unlinkOidc

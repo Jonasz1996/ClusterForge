@@ -18901,6 +18901,12 @@ type UnlinkOidcJSONBody struct {
 	Password string `json:"password"`
 }
 
+// ReauthLocalJSONBody defines parameters for ReauthLocal.
+type ReauthLocalJSONBody struct {
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // ResumeAutoBrakeJSONBody defines parameters for ResumeAutoBrake.
 type ResumeAutoBrakeJSONBody struct {
 	Kind     string             `json:"kind"`
@@ -20013,6 +20019,9 @@ type ChangePasswordJSONRequestBody = ChangePasswordRequest
 // SetPreferencesJSONRequestBody defines body for SetPreferences for application/json ContentType.
 type SetPreferencesJSONRequestBody = Preferences
 
+// ReauthLocalJSONRequestBody defines body for ReauthLocal for application/json ContentType.
+type ReauthLocalJSONRequestBody ReauthLocalJSONBody
+
 // AccountRecoveryHelpJSONRequestBody defines body for AccountRecoveryHelp for application/json ContentType.
 type AccountRecoveryHelpJSONRequestBody = RecoveryRequest
 
@@ -20882,6 +20891,9 @@ type ServerInterface interface {
 	// SetPreferences Voorkeuren van de ingelogde gebruiker, zoals de leermodus van Kubernetes
 	// (PUT /auth/preferences)
 	SetPreferences(w http.ResponseWriter, r *http.Request)
+	// ReauthLocal Een gevoelige actie lokaal bevestigen met je ClusterForge-wachtwoord of de code van je tweestapsverificatie
+	// (POST /auth/reauth)
+	ReauthLocal(w http.ResponseWriter, r *http.Request)
 	// AccountRecoveryHelp Een herstelcode aanvragen die de beheerder in de CLI plakt
 	// (POST /auth/recovery)
 	AccountRecoveryHelp(w http.ResponseWriter, r *http.Request)
@@ -22910,6 +22922,12 @@ func (_ Unimplemented) ChangePassword(w http.ResponseWriter, r *http.Request) {
 // SetPreferences Voorkeuren van de ingelogde gebruiker, zoals de leermodus van Kubernetes
 // (PUT /auth/preferences)
 func (_ Unimplemented) SetPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReauthLocal Een gevoelige actie lokaal bevestigen met je ClusterForge-wachtwoord of de code van je tweestapsverificatie
+// (POST /auth/reauth)
+func (_ Unimplemented) ReauthLocal(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27812,6 +27830,20 @@ func (siw *ServerInterfaceWrapper) SetPreferences(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReauthLocal operation middleware
+func (siw *ServerInterfaceWrapper) ReauthLocal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReauthLocal(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42157,6 +42189,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/auth/oidc/start", wrapper.StartOidcLogin)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/auth/reauth", wrapper.ReauthLocal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/oidc/unlink", wrapper.UnlinkOidc)
