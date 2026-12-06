@@ -61,6 +61,13 @@ if [ -z "${CF_BOUW_IN_SLICE:-}" ] && [ "$(id -u)" = 0 ] && command -v systemd-ru
 fi
 export GOFLAGS="${GOFLAGS:--p=1}" GOGC="${GOGC:-50}" GOMAXPROCS="${GOMAXPROCS:-1}"
 export MAKEFLAGS="${MAKEFLAGS:--j1}" NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=768}"
+# Tijdelijke bestanden en de Go-cache op schijf, niet in /tmp: in een LXC (en
+# op Debian 13) is /tmp een tmpfs die als geheugen telt (incident 6/12:
+# 1,6 GB "shared" op cf-02). Na afloop gaan de tijdelijke bestanden weg.
+CF_BOUW_TMP=${CF_BOUW_TMP:-/var/tmp/cf-bouw}
+mkdir -p "$CF_BOUW_TMP/tmp" "$CF_BOUW_TMP/go-build" 2>/dev/null || true
+export TMPDIR="$CF_BOUW_TMP/tmp" GOTMPDIR="$CF_BOUW_TMP/tmp" GOCACHE="${GOCACHE:-$CF_BOUW_TMP/go-build}"
+trap 'rm -rf "$CF_BOUW_TMP/tmp"' EXIT
 docker() {
   case "$1 ${2:-}" in
     "build "* | "buildx build" | "image build")

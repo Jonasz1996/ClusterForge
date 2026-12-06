@@ -70,19 +70,23 @@ func TestWrapHeavy(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := filepath.Join(dir, "s.sh")
-	body := Strict(WrapHeavy("docker build -t x:1 .\ndocker ps\necho \"GOFLAGS=$GOFLAGS GOGC=$GOGC\"\n"))
+	body := Strict(WrapHeavy("docker build -t x:1 .\ndocker ps\necho \"GOFLAGS=$GOFLAGS GOGC=$GOGC\"\necho \"TMPDIR=$TMPDIR\"\n"))
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("/bin/sh", script)
-	cmd.Env = append(os.Environ(), "PATH="+dir+":/usr/bin:/bin", "CF_BOUW_IN_SLICE=1")
+	cmd.Env = append(os.Environ(), "PATH="+dir+":/usr/bin:/bin", "CF_BOUW_IN_SLICE=1", "CF_BOUW_TMP="+dir+"/bouw")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	want := "docker build -t x:1 . --cgroup-parent=cf-bouw.slice --build-arg GOFLAGS=-p=1 --build-arg GOGC=50\ndocker ps\nGOFLAGS=-p=1 GOGC=50\n"
+	want := "docker build -t x:1 . --cgroup-parent=cf-bouw.slice --build-arg GOFLAGS=-p=1 --build-arg GOGC=50\ndocker ps\nGOFLAGS=-p=1 GOGC=50\nTMPDIR=" + dir + "/bouw/tmp\n"
 	if string(out) != want {
 		t.Fatalf("uitvoer:\n%s\nwil\n%s", out, want)
+	}
+	// Incident 6/12: geen bouwrommel in /tmp (tmpfs) en niets achterlaten.
+	if _, err := os.Stat(filepath.Join(dir, "bouw", "tmp")); !os.IsNotExist(err) {
+		t.Fatal("tijdelijke map bleef staan")
 	}
 	if got := WrapHeavy("#!/usr/bin/env python3\nprint(1)\n"); got != "#!/usr/bin/env python3\nprint(1)\n" {
 		t.Fatalf("python: %q", got)
