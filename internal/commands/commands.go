@@ -57,6 +57,10 @@ type Service struct {
 	runner  *jobs.Runner
 	updates *updates.Service
 	Run     *noderun.Runner
+	// SelfCluster is de slug van het cluster van ClusterForge zelf
+	// (CF_SELF_CLUSTER): daar wordt alleen gebouwd als alle nodes er zijn,
+	// en nooit op de VIP-node (HA 6/12, punt 5).
+	SelfCluster string
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus noderun.Bus, up *updates.Service) *Service {
@@ -339,6 +343,15 @@ func (s *Service) StartOnce(ctx context.Context, actor events.Actor, o Once, req
 }
 
 func (s *Service) enqueue(ctx context.Context, actor events.Actor, p params, t Target) (store.Job, error) {
+	if Heavy(p.Script) && s.SelfCluster != "" {
+		all, err := s.updates.Overview(ctx)
+		if err != nil {
+			return store.Job{}, err
+		}
+		if err := heavyCheck(s.SelfCluster, all, t.Nodes); err != nil {
+			return store.Job{}, err
+		}
+	}
 	p.Skipped = t.Skipped
 	var cluster *uuid.UUID
 	same := true
@@ -395,18 +408,22 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	// Een leescommando loopt op alle nodes door en meldt de fouten aan het
 	// eind (2.2), met een korte tijdslimiet per node (2.3).
 	readOnly := ReadOnly(p.Script)
+	heavy := Heavy(p.Script)
 	cont := p.ContinueOnError || readOnly
 	timeout := p.TimeoutSeconds
 	if readOnly && (timeout <= 0 || timeout > ReadTimeoutSeconds) {
 		timeout = ReadTimeoutSeconds
 	}
-	if len(p.Skipped) > 0 || readOnly {
+	if len(p.Skipped) > 0 || readOnly || heavy {
 		_ = j.Step(ctx, "Voorbereiden", func(ctx context.Context, st *jobs.Step) error {
 			if len(p.Skipped) > 0 {
 				st.Logf("overgeslagen, niet verbonden: %s", strings.Join(p.Skipped, ", "))
 			}
 			if readOnly {
 				st.Logf("leescommando: loopt door op alle nodes, hoogstens %d seconden per node", timeout)
+			}
+			if heavy {
+				st.Logf("zwaar commando (bouwen): per node in een slice met een geheugengrens, nice 19, ionice idle, één go-compiler")
 			}
 			return nil
 		})
@@ -420,14 +437,29 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if p.Once {
 			title = fmt.Sprintf("%s (eenmalig) op %s als %s", p.Name, n.Hostname, p.RunAs)
 		}
+		script := p.Script
+		if heavy {
+			script = WrapHeavy(script)
+		}
 		spec := protocol.RunSpec{
 			ID: fmt.Sprintf("%s-%d-%d-cmd", j.ID, j.Attempts, i), Kind: protocol.RunScript,
 			Title:  title,
-			Script: Strict(p.Script), User: p.RunAs, TimeoutSeconds: timeout,
+			Script: Strict(script), User: p.RunAs, TimeoutSeconds: timeout,
 		}
 		err := j.Step(ctx, name, func(ctx context.Context, st *jobs.Step) error {
 			// De agent bewaakt de tijdslimiet zelf; dit vangt een node die
 			// niet meer antwoordt, zodat de volgende nodes niet blijven wachten.
+			if heavy && s.SelfCluster != "" {
+				// Vlak voor de node nog eens: is het cluster nog gezond en
+				// heeft deze node intussen het VIP niet gekregen?
+				all, err := s.updates.Overview(ctx)
+				if err != nil {
+					return err
+				}
+				if err := heavyCheck(s.SelfCluster, all, slices.DeleteFunc(slices.Clone(all), func(x updates.Node) bool { return x.NodeID != n.ID })); err != nil {
+					return err
+				}
+			}
 			nctx, cancel := context.WithTimeout(ctx, spec.Timeout()+2*time.Minute)
 			defer cancel()
 			res, err := s.Run.Do(nctx, st, n.ID, spec)
