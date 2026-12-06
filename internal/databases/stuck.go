@@ -82,6 +82,10 @@ type stuckObs struct {
 	Mode      string
 	// Busy: er loopt een taak in het cluster; dan geen ingreep.
 	Busy bool
+	// Proto is de protocolversie van de agent; Maint: de node staat in
+	// onderhoud (of draint), dan start ClusterForge MariaDB niet vanzelf.
+	Proto int
+	Maint bool
 	// Res is nil als de agent niet antwoordde.
 	Res *protocol.DBStuckResult
 }
@@ -118,6 +122,17 @@ type stuckTrack struct {
 	// liep; dropInTried: de drop-in is geprobeerd.
 	upgradedStart time.Time
 	dropInTried   bool
+	// rootTried: de drop-in met systemctl als root is geprobeerd.
+	rootTried bool
+	// Een MariaDB die gefaald is bij het starten (startstep.go):
+	// startSince begin van de episode, startTriedAt het herstel,
+	// startAlarmedAt het alarm, lastStartFix het laatste herstel, ook uit
+	// een vorige episode.
+	startSince     time.Time
+	startReason    string
+	startTriedAt   time.Time
+	startAlarmedAt time.Time
+	lastStartFix   time.Time
 }
 
 // Wat stuckStep vraagt.
@@ -127,6 +142,11 @@ const (
 	stuckRestart  = "restart"
 	stuckAlarm    = "alarm"
 	stuckResolved = "resolved"
+	// Een gefaalde start (startstep.go).
+	startDetected = "start_detected"
+	startFix      = "start_fix"
+	startAlarm    = "start_alarm"
+	startResolved = "start_resolved"
 )
 
 type stuckAction struct {
@@ -136,6 +156,8 @@ type stuckAction struct {
 	Reason string
 	// Did is bij stuckResolved wat ClusterForge in de episode deed.
 	Did []string
+	// Cause is bij een gefaalde start de bekende oorzaak.
+	Cause string
 }
 
 // observe werkt de tellers van een node bij en geeft de verhouding van
