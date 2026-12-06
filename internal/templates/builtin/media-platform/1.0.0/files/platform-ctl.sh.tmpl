@@ -112,6 +112,10 @@ DB_WACHT=${DB_WACHT:-300}
 APP_START=/run/cf-platform-start
 POGINGEN=/run/cf-platform-startpogingen
 START_WACHT=900
+# Na een herstart door de waakhond (zelfde versie, geen migraties) wacht check
+# korter op /health/ready voor de volgende poging of het VIP afgeven.
+WAAKHOND_START=/run/cf-platform-waakhond-herstart
+WAAKHOND_WACHT=180
 START_POGINGEN=2
 ENV=/etc/clusterforge/platform.env
 VIP='{{ .params.vip }}'
@@ -878,13 +882,23 @@ app_herstart() {
   systemctl restart --no-block cf-platform
   return 0
 }
+# app_ok: werkt de app echt? /health/ready (platform na 6/12: database en
+# datamap, 503 met de reden); een oudere versie zonder die route: /health.
+app_ok() {
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 http://127.0.0.1:80/health/ready 2>/dev/null)
+  case "$code" in
+    200) return 0 ;;
+    404) curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:80/health 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
 # gezond: 1 als de app hier al GEZOND_WACHT s niet antwoordt (zie GEZOND).
 # Het bestand: <start van cf-platform> ok, of <start> fout <sinds epoch>.
 gezond() {
   start=$(systemctl show -p ActiveEnterTimestampMonotonic --value cf-platform 2>/dev/null)
-  if curl -fsS -o /dev/null --max-time 4 http://127.0.0.1:80/health 2>/dev/null; then
+  if app_ok; then
     echo "$start ok" >"$GEZOND"
-    rm -f "$POGINGEN"
+    rm -f "$POGINGEN" "$WAAKHOND_START"
     return 0
   fi
   if app_gestopt; then
@@ -899,9 +913,11 @@ gezond() {
     b=$(cat "$APP_START" 2>/dev/null)
     case "$b" in '' | *[!0-9]*) return 0 ;; esac
     nu=$(date +%s)
-    [ $((nu - b)) -ge "$START_WACHT" ] || return 0
+    wacht=$START_WACHT
+    [ -f "$WAAKHOND_START" ] && wacht=$WAAKHOND_WACHT
+    [ $((nu - b)) -ge "$wacht" ] || return 0
     db_weg && return 0
-    app_herstart "De app antwoordt $((nu - b)) s na zijn start nog niet op /health"
+    app_herstart "De app antwoordt $((nu - b)) s na zijn start nog niet op /health/ready"
     return
   fi
   nu=$(date +%s)
@@ -912,8 +928,11 @@ gezond() {
   fi
   case "$sinds" in '' | *[!0-9]*) echo "$start fout $nu" >"$GEZOND"; return 0 ;; esac
   [ $((nu - sinds)) -ge "$GEZOND_WACHT" ] || return 0
-  echo "De app antwoordt al $((nu - sinds)) s niet op /health (de database wel): VIP afgeven" >&2
-  return 1
+  # Storing 6/12: de API viel weg na 2 dagen en het VIP verhuisde meteen, terwijl
+  # een herstart hier volstond. Eerst hier opnieuw starten (hoogstens
+  # START_POGINGEN keer, dan pas het VIP afgeven: app_herstart).
+  : >"$WAAKHOND_START"
+  app_herstart "De app antwoordt al $((nu - sinds)) s niet op /health/ready (de database wel)"
 }
 # De poort van pprof alleen voor deze node zelf (loopback). Na een herstart
 # van de CT is de tabel weg; mount_start zet hem dan opnieuw.
@@ -1380,7 +1399,7 @@ human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "$1 B"; }
 status() {
   STIL=""; [ "${1:-}" = --stil ] && STIL=1
   rev=$(cat /var/lib/clusterforge/platform-image.rev 2>/dev/null)
-  role=stand-by; has_vip && role=actief
+  role="stand-by"; has_vip && role=actief
   overgestapt || role=voor-overstap
   [ -n "$STIL" ] || echo "== $(hostname) ($role), versie $REF ${rev:+(${rev%"${rev#????????????}"})}"
   # Elke node
@@ -1425,6 +1444,22 @@ status() {
   fi
   last=$(ls -1t "$BACKUPS"/platform-*.dump 2>/dev/null | head -n 1)
   [ -n "$last" ] && val backup "Laatste back-up van de database" "$(basename "$last") ($(human "$(stat -c %s "$last")"))"
+  # Een stand-by: kan hij het platform overnemen als de actieve node wegvalt?
+  # (storing 6/12: na een failover lagen sommige functies plat.)
+  if [ "$role" = stand-by ]; then
+    mis=""
+    [ -s /var/lib/clusterforge/platform-image.rev ] && docker image inspect cf-platform:local >/dev/null 2>&1 || mis="$mis image van het platform ontbreekt (platform-src.sh);"
+    systemctl is-active --quiet keepalived || mis="$mis keepalived draait niet;"
+    systemctl is-failed --quiet cf-platform && mis="$mis cf-platform staat op failed;"
+    db_klaar || mis="$mis database niet bereikbaar;"
+    if arr_on; then
+      [ -s "$ARR_LOCAL/qbittorrent/qBittorrent/qBittorrent.conf" ] || mis="$mis config van qBittorrent nog niet gesynct (sync platform-arr);"
+      [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && mis="$mis config van mediabeheer niet overgezet;"
+    fi
+    if analyse_on; then modellen_ready || mis="$mis modellen ontbreken;"; fi
+    if nas_on; then nas_stand || mis="$mis NAS-share niet gemount op deze node;"; fi
+    chk overname "Klaar om het platform over te nemen" "$([ -z "$mis" ] && echo 1 || echo 0)" amber "${mis:-ja}"
+  fi
   # Alleen de node met het VIP: het platform zelf.
   if [ "$role" = actief ]; then
     app=0; systemctl is-active --quiet cf-platform && app=1
@@ -1433,12 +1468,13 @@ status() {
       bad=$(docker ps -a --filter label=com.docker.compose.project=cf-platform --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Status{{"}}"}}' |
         grep -v ' (healthy)' | grep -v '^[^ ]* Up [^(]*$' | grep -v 'analyse-omzetten' | cut -d' ' -f1 | tr '\n' ' ')
       chk containers "Containers gezond" "$([ -z "$bad" ] && echo 1 || echo 0)" red "${bad:-alle containers gezond}"
-      code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
-      chk http "App antwoordt (/health)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
+      code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health/ready)
+      [ "$code" = 404 ] && code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
+      chk http "App werkt (/health/ready: database en bestanden)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
       # De waakhond van check: hoelang /health al faalt (zie gezond).
       if [ -f "$GEZOND" ] && read -r _ st sinds <"$GEZOND" && [ "$st" = fout ]; then
         case "$sinds" in '' | *[!0-9]*) ;; *)
-          chk waakhond "Waakhond van de app" 0 amber "/health faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s gaat het VIP naar een andere node" ;;
+          chk waakhond "Waakhond van de app" 0 amber "/health/ready faalt al $(($(date +%s) - sinds)) s; na ${GEZOND_WACHT} s herstart check het platform hier (hoogstens ${START_POGINGEN} keer), daarna gaat het VIP naar een andere node" ;;
         esac
       fi
       # De app start nog (nog nooit gezond sinds compose up), of check startte
