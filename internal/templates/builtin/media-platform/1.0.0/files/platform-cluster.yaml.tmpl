@@ -22,6 +22,9 @@ services:
       PLATFORM_CLUSTER_API_PORT: "80"
       PLATFORM_CLUSTER_APP_ONE_NODE: "true"
       PLATFORM_COMMIT: ${PLATFORM_COMMIT:-}
+      # De sleutels van de GPU-helpers (bug 3 van 6/12; een oudere versie negeert ze).
+      PLATFORM_UPSCALE_WORKER_KEY: ${UPSCALE_WORKER_KEY:-}
+      PLATFORM_WHISPER_WORKER_KEY: ${WHISPER_WORKER_KEY:-}
     # Virusscan (plugin virusscan): clamd op de node zelf (VIRUSSCAN in platform.env,
     # platform-ctl.sh virusscan), voor de app als clamav:3310.
     extra_hosts:

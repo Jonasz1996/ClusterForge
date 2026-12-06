@@ -309,7 +309,8 @@ w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep 
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
 inspect) cat "$CF_TEST_DIR/app-state" 2>/dev/null;;
-ps) [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
+ps) case "$*" in *project=cf-upscaler*|*project=cf-ondertitelaar*) [ -f "$CF_TEST_DIR/gpu-running" ] && echo gpu1; exit 0;; esac
+  [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
   case "$*" in *service=qbittorrent*) echo qbit1;; *service=prowlarr*) echo prowl1;; esac;;
 compose) case "$*" in
   *" config --services"*) cat "$CF_TEST_DIR/services";;
@@ -2103,4 +2104,68 @@ func TestMediaPlatformQbitStandby(t *testing.T) {
 	if stop < 0 || koppel < stop || !strings.Contains(lees(), "Session\\StartPaused=false\n") {
 		t.Fatalf("VIP-start: stop %d koppel %d\n%s\n%s", stop, koppel, l, lees())
 	}
+}
+
+// TestMediaPlatformGpu (bug 3 van 6/12): de GPU-helpers draaien alleen op een
+// node met de toegelaten kaart, met de sleutels en het VIP van het cluster.
+func TestMediaPlatformGpu(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	env := files["/etc/clusterforge/platform.env"]
+	if !strings.Contains(env, "\nGPU_NAAM=3060 Ti\n") || !strings.Contains(env, "\nWHISPER_WORKER_KEY=") {
+		t.Fatalf("platform.env: %s", env)
+	}
+	if !strings.Contains(files["/etc/clusterforge/platform-cluster.yaml"], "PLATFORM_WHISPER_WORKER_KEY: ${WHISPER_WORKER_KEY:-}") {
+		t.Fatal("platform-cluster.yaml zonder de sleutel van de ondertitelaar")
+	}
+	n := newMPNode(t, files)
+	smi := filepath.Join(n.dir, "bin/nvidia-smi")
+	n.set(map[string]*string{"src/infra/upscaler/compose.yaml": on("services: {}\n"), "src/infra/ondertitelaar/compose.yaml": on("services: {}\n")})
+
+	// Geen nvidia-smi: niets te doen, check in orde.
+	if out, err := n.run("gpu", "--check"); err != nil {
+		t.Fatalf("gpu --check zonder kaart: %v %s", err, out)
+	}
+	// Een andere kaart (3080 Ti): nooit gebruiken.
+	must(t, os.WriteFile(smi, []byte("#!/bin/sh\necho '0, NVIDIA GeForce RTX 3080 Ti'\n"), 0o755))
+	if out, err := n.run("gpu"); err != nil || strings.Contains(n.log(), "docker compose") {
+		t.Fatalf("gpu met een 3080 Ti: %v %s\n%s", err, out, n.log())
+	}
+	// De 3060 Ti als tweede kaart: beide helpers op kaart 1, naar het VIP.
+	must(t, os.WriteFile(smi, []byte("#!/bin/sh\necho '0, NVIDIA GeForce RTX 3080 Ti'\necho '1, NVIDIA GeForce RTX 3060 Ti'\n"), 0o755))
+	if _, err := n.run("gpu", "--check"); err == nil {
+		t.Fatal("gpu --check zonder draaiende helpers")
+	}
+	out, err := n.run("gpu")
+	l := n.log()
+	if err != nil || !strings.Contains(l, "docker compose -p cf-upscaler") || !strings.Contains(l, "docker compose -p cf-ondertitelaar") ||
+		!strings.Contains(out, "op kaart 1") {
+		t.Fatalf("gpu: %v %s\n%s", err, out, l)
+	}
+	b, _ := os.ReadFile(filepath.Join(n.dir, "etc/platform-gpu.env"))
+	if g := string(b); !strings.Contains(g, "PLATFORM_URL=http://192.168.10.150\n") || !strings.Contains(g, "WHISPER_GPU=1\n") ||
+		!strings.Contains(g, "UPSCALER_TOKEN="+envValue(env, "UPSCALE_WORKER_KEY")+"\n") {
+		t.Fatalf("platform-gpu.env:\n%s", g)
+	}
+	n.set(map[string]*string{"gpu-running": on("")})
+	if out, err := n.run("gpu", "--check"); err != nil {
+		t.Fatalf("gpu --check na de start: %v %s", err, out)
+	}
+	// De kaart weg (of GPU_NAAM leeg): stoppen.
+	must(t, os.Remove(smi))
+	if _, err := n.run("gpu", "--check"); err == nil {
+		t.Fatal("gpu --check met helpers zonder kaart")
+	}
+	if out, err := n.run("gpu"); err != nil || !strings.Contains(n.log(), "docker stop gpu1") {
+		t.Fatalf("gpu zonder kaart: %v %s\n%s", err, out, n.log())
+	}
+}
+
+func envValue(env, key string) string {
+	for _, line := range strings.Split(env, "\n") {
+		if v, ok := strings.CutPrefix(line, key+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
