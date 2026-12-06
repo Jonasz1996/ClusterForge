@@ -220,9 +220,7 @@ func TestWeekReportZabbix(t *testing.T) {
 	}
 }
 
-// Backlog 188: per cluster de laatste failovertest. 50 dagen: het rapport
-// gaat over de vorige week, dus op zondag ligt 40 dagen geleden maar 34
-// dagen voor het einde van die week (onder weekVerifyOld).
+// Backlog 188: per cluster de laatste failovertest.
 func TestWeekFailoverTests(t *testing.T) {
 	e, _ := adminClient(t)
 	ctx := context.Background()
