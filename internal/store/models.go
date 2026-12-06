@@ -2614,6 +2614,15 @@ type TestRun struct {
 	ClusterIds   []uuid.UUID
 }
 
+type ToolQueue struct {
+	NodeID      uuid.UUID
+	Tool        string
+	Action      string
+	RequestedBy *uuid.UUID
+	QueuedAt    time.Time
+	StartedAt   *time.Time
+}
+
 type UpdateAutoRun struct {
 	ClusterID uuid.UUID
 	StartedAt time.Time

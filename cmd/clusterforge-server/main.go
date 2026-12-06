@@ -322,6 +322,7 @@ func serve() error {
 	socs := soc.NewService(pool, log)
 	// Fase 27: kwetsbaarheden (Debian Security Tracker, CISA KEV) via agentprotocol 40.
 	secs := security.NewService(pool, ev, bus, log)
+	secs.SelfCluster = os.Getenv("CF_SELF_CLUSTER")
 	// Een eigen spiegel van de feeds, bijvoorbeeld als de server niet zelf naar buiten mag.
 	if u := os.Getenv("CF_SECURITY_DEBIAN_URL"); u != "" {
 		secs.DebianURL = u
