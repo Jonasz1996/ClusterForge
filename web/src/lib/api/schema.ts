@@ -1121,6 +1121,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * De plugins van ClusterForge en of ze aan staan
+         * @description Regel Jonas 6/12: elke functie buiten de kern is een plugin. Staat een plugin uit, dan draaien zijn
+         *     achtergrondlussen niet, geeft zijn API 404 plugin_off en staat hij niet in het menu. Zijn gegevens blijven.
+         */
+        get: operations["listPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plugins/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Een plugin aan- of uitzetten (admin) */
+        put: operations["setPlugin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/upkeep": {
         parameters: {
             query?: never;
@@ -12890,6 +12930,22 @@ export interface components {
             /** @description Zelfherstel vanzelf van het cluster, ook voor een losse server in een cluster; null bij een node zonder cluster. */
             auto: components["schemas"]["HealAuto"] | null;
         };
+        Plugin: {
+            key: string;
+            name: string;
+            description: string;
+            enabled: boolean;
+            /** @description De stand als niemand hem ooit aan- of uitzette */
+            default: boolean;
+            /** @description Plugins die eerst aan moeten */
+            requires: string[];
+            /** @description Containers of compose-profielen die hij nodig heeft */
+            containers: string[];
+            /** @description Paden in de webinterface die bij hem horen */
+            web: string[];
+            /** Format: date-time */
+            updated_at?: string;
+        };
         DbSelfHeal: {
             /**
              * @description auto: zelf herstellen; notify: alleen melden; off: uit
@@ -22901,6 +22957,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listPlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        plugins: components["schemas"]["Plugin"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plugin"];
                 };
             };
             400: components["responses"]["Error"];

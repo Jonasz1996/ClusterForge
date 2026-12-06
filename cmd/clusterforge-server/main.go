@@ -78,6 +78,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
+	"github.com/Jonasz1996/clusterforge/internal/plugins"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
@@ -203,6 +204,7 @@ func serve() error {
 
 	q := store.New(pool)
 	ev := events.NewWriter(q, log)
+	plg := plugins.NewService(pool, ev, log)
 	authSvc, err := auth.NewService(q, ev, cfg.SessionTTL)
 	if err != nil {
 		return err
@@ -581,44 +583,54 @@ func serve() error {
 	dcs.Deploy, dcs.GitOps, dcs.Backups, dcs.Risk, dcs.Box, dcs.Events = dep, git, bk, rsk, box, ev
 	dcs.Components = cmps
 	dcs.Opts = docs.Opts{Usernames: cfg.DocsUsernames}
-	goLoop(ctx, log, "hub", hub.Run)
-	goLoop(ctx, log, "eval", eval.Run)
-	goLoop(ctx, log, "ingest", ingest.Run)
-	goLoop(ctx, log, "pve", pve.Run)
-	goLoop(ctx, log, "bk", bk.Run)
-	goLoop(ctx, log, "drf", drf.Run)
-	goLoop(ctx, log, "sched", sched.Run)
-	goLoop(ctx, log, "dps", dps.Run)
-	goLoop(ctx, log, "analyzer", analyzer.Run)
-	goLoop(ctx, log, "rsk", rsk.Run)
-	goLoop(ctx, log, "dcs", dcs.Run)
-	goLoop(ctx, log, "kub", kub.Run)
-	goLoop(ctx, log, "dbs", dbs.Run)
-	goLoop(ctx, log, "crons", crons.Run)
-	goLoop(ctx, log, "heal", hl.Run)
-	goLoop(ctx, log, "upg", upg.Run)
-	goLoop(ctx, log, "cmps", cmps.Run)
-	goLoop(ctx, log, "crowdsec", csec.Loop)
-	goLoop(ctx, log, "zabbixagent", zba.Loop)
-	goLoop(ctx, log, "opnsense", opnSvc.Loop)
-	goLoop(ctx, log, "opnflows", opnSvc.FlowsLoop)
-	goLoop(ctx, log, "opnauto", opnSvc.AutoLoop)
-	goLoop(ctx, log, "publish", pub.Loop)
-	goLoop(ctx, log, "notify", ntf.Loop)
-	goLoop(ctx, log, "eventarchive", arch.Loop)
-	goLoop(ctx, log, "eventseal", seal.Loop)
-	goLoop(ctx, log, "publish-feeds", pub.FeedLoop)
-	goLoop(ctx, log, "zabbixmon", zbm.Loop)
-	goLoop(ctx, log, "firewall", fw.Loop)
-	goLoop(ctx, log, "security", secs.Loop)
-	goLoop(ctx, log, "soc", socs.Run)
-	goLoop(ctx, log, "docker", dkr.Loop)
-	goLoop(ctx, log, "pbs", pbsSvc.Watch)
-	goLoop(ctx, log, "truenas", tnSvc.Watch)
-	goLoop(ctx, log, "aiverslag", aivSvc.Watch)
-	goLoop(ctx, log, "mailrelay", mrl.Watch)
+	// Plugins (regel Jonas 6/12): de lus van een plugin die uit staat,
+	// draait niet; aan- en uitzetten start of stopt hem meteen.
+	if err := plg.Load(ctx); err != nil {
+		log.Warn("plugins lezen mislukt; de standaard geldt", "err", err)
+	}
+	goLoop(ctx, log, "plugins", plg.Run)
+	startLoop := func(c context.Context, name string, run func(context.Context)) { goLoop(c, log, name, run) }
+	loop := func(name string, run func(context.Context)) {
+		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
+	}
+	loop("hub", hub.Run)
+	loop("eval", eval.Run)
+	loop("ingest", ingest.Run)
+	loop("pve", pve.Run)
+	loop("bk", bk.Run)
+	loop("drf", drf.Run)
+	loop("sched", sched.Run)
+	loop("dps", dps.Run)
+	loop("analyzer", analyzer.Run)
+	loop("rsk", rsk.Run)
+	loop("dcs", dcs.Run)
+	loop("kub", kub.Run)
+	loop("dbs", dbs.Run)
+	loop("crons", crons.Run)
+	loop("heal", hl.Run)
+	loop("upg", upg.Run)
+	loop("cmps", cmps.Run)
+	loop("crowdsec", csec.Loop)
+	loop("zabbixagent", zba.Loop)
+	loop("opnsense", opnSvc.Loop)
+	loop("opnflows", opnSvc.FlowsLoop)
+	loop("opnauto", opnSvc.AutoLoop)
+	loop("publish", pub.Loop)
+	loop("notify", ntf.Loop)
+	loop("eventarchive", arch.Loop)
+	loop("eventseal", seal.Loop)
+	loop("publish-feeds", pub.FeedLoop)
+	loop("zabbixmon", zbm.Loop)
+	loop("firewall", fw.Loop)
+	loop("security", secs.Loop)
+	loop("soc", socs.Run)
+	loop("docker", dkr.Loop)
+	loop("pbs", pbsSvc.Watch)
+	loop("truenas", tnSvc.Watch)
+	loop("aiverslag", aivSvc.Watch)
+	loop("mailrelay", mrl.Watch)
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
-	goLoop(ctx, log, "diskwear", pvh.DiskWearLoop)
+	loop("diskwear", pvh.DiskWearLoop)
 	// Backlog 43: de datastores van de Proxmox Backup Servers.
 	capa.PBS = func(ctx context.Context) ([]capacity.ExtStore, error) {
 		list, err := pbsSvc.Usage(ctx)
@@ -632,11 +644,11 @@ func serve() error {
 		}
 		return out, nil
 	}
-	goLoop(ctx, log, "capacity", capa.Loop)
-	goLoop(ctx, log, "syslog", sfw.Loop)
-	goLoop(ctx, log, "haproxy", hap.Loop)
+	loop("capacity", capa.Loop)
+	loop("syslog", sfw.Loop)
+	loop("haproxy", hap.Loop)
 	if git.Enabled() {
-		goLoop(ctx, log, "git", git.Run)
+		loop("git", git.Run)
 	}
 	jobsDone := make(chan struct{})
 	go func() {
@@ -647,6 +659,7 @@ func serve() error {
 	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
 
 	api := httpapi.New(httpapi.Deps{
+		Plugins:        plg,
 		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,

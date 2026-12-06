@@ -1291,6 +1291,52 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /plugins:
+    get:
+      operationId: listPlugins
+      summary: De plugins van ClusterForge en of ze aan staan
+      description: |
+        Regel Jonas 6/12: elke functie buiten de kern is een plugin. Staat een plugin uit, dan draaien zijn
+        achtergrondlussen niet, geeft zijn API 404 plugin_off en staat hij niet in het menu. Zijn gegevens blijven.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plugins]
+                properties:
+                  plugins:
+                    type: array
+                    items: { $ref: "#/components/schemas/Plugin" }
+        "401": { $ref: "#/components/responses/Error" }
+  /plugins/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setPlugin
+      summary: Een plugin aan- of uitzetten (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plugin" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /upkeep:
     get:
       operationId: getUpkeep
@@ -14046,6 +14092,19 @@ components:
           nullable: true
           description: Zelfherstel vanzelf van het cluster, ook voor een losse server in een cluster; null bij een node zonder cluster.
           allOf: [{ $ref: "#/components/schemas/HealAuto" }]
+    Plugin:
+      type: object
+      required: [key, name, description, enabled, default, requires, containers, web]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+        default: { type: boolean, description: "De stand als niemand hem ooit aan- of uitzette" }
+        requires: { type: array, items: { type: string }, description: "Plugins die eerst aan moeten" }
+        containers: { type: array, items: { type: string }, description: "Containers of compose-profielen die hij nodig heeft" }
+        web: { type: array, items: { type: string }, description: "Paden in de webinterface die bij hem horen" }
+        updated_at: { type: string, format: date-time }
     DbSelfHeal:
       type: object
       required: [mode]
