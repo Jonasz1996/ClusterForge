@@ -64,6 +64,10 @@ type mirror struct {
 	url     string
 	pending []byte
 	failing bool
+	// busy: er loopt een schrijver; retryAt: vóór dit tijdstip geen nieuwe
+	// poging (de spiegel faalde).
+	busy    bool
+	retryAt time.Time
 }
 
 // SetMirrors zet de andere VictoriaMetrics (komma-gescheiden URL's) waar
@@ -292,7 +296,9 @@ func (i *Ingester) Run(ctx context.Context) {
 }
 
 // Flush stuurt alles wat wacht naar VictoriaMetrics. Lukt dat niet, dan blijft
-// het wachten voor de volgende poging.
+// het wachten voor de volgende poging. De andere VictoriaMetrics (spiegels)
+// krijgen het op de achtergrond: een node die uit staat, houdt het schrijven
+// naar de eigen VictoriaMetrics niet op (HA 6/12, punt 1).
 func (i *Ingester) Flush(ctx context.Context) {
 	i.mu.Lock()
 	data := i.pending
@@ -301,7 +307,7 @@ func (i *Ingester) Flush(ctx context.Context) {
 	if len(data) == 0 {
 		return
 	}
-	i.flushMirrors(ctx, data)
+	i.flushMirrors(data)
 	if err := i.send(ctx, data); err != nil {
 		i.log.Warn("metrics naar VictoriaMetrics schrijven mislukt", "err", err, "bytes", len(data))
 		i.mu.Lock()
@@ -312,40 +318,63 @@ func (i *Ingester) Flush(ctx context.Context) {
 	}
 }
 
-// flushMirrors stuurt data (en wat nog wachtte) naar elke spiegel, tegelijk.
-func (i *Ingester) flushMirrors(ctx context.Context, data []byte) {
+const (
+	// mirrorTimeout is hoelang één schrijfpoging naar een spiegel mag duren.
+	mirrorTimeout = 5 * time.Second
+	// mirrorRetry is hoelang een spiegel die faalde met rust gelaten wordt.
+	mirrorRetry = 30 * time.Second
+)
+
+// flushMirrors zet data bij elke spiegel klaar en start per spiegel een
+// schrijver op de achtergrond, als die er nog niet is. Een spiegel die
+// faalde, krijgt pas na mirrorRetry een nieuwe poging; tot dan wacht zijn
+// data (tot maxPending).
+func (i *Ingester) flushMirrors(data []byte) {
 	i.mu.Lock()
-	ms := slices.Clone(i.mirrors)
-	i.mu.Unlock()
-	var wg sync.WaitGroup
-	for _, m := range ms {
-		wg.Add(1)
-		go func(m *mirror) {
-			defer wg.Done()
-			i.mu.Lock()
-			out := append(m.pending, data...)
-			m.pending = nil
-			i.mu.Unlock()
-			err := i.post(ctx, m.url, out)
-			i.mu.Lock()
-			defer i.mu.Unlock()
-			if err != nil {
-				if !m.failing {
-					i.log.Warn("metrics naar een andere VictoriaMetrics schrijven mislukt", "url", m.url, "err", err)
-				}
-				m.failing = true
-				if len(out)+len(m.pending) <= maxPending {
-					m.pending = append(out, m.pending...)
-				}
-				return
-			}
-			if m.failing {
-				i.log.Info("andere VictoriaMetrics weer bereikbaar", "url", m.url)
-			}
-			m.failing = false
-		}(m)
+	defer i.mu.Unlock()
+	now := time.Now()
+	for _, m := range i.mirrors {
+		if len(m.pending)+len(data) <= maxPending {
+			m.pending = append(m.pending, data...)
+		} else {
+			m.pending = slices.Clone(data)
+		}
+		if m.busy || now.Before(m.retryAt) {
+			continue
+		}
+		m.busy = true
+		go i.sendMirror(m)
 	}
-	wg.Wait()
+}
+
+// sendMirror schrijft wat bij spiegel m wacht, met een korte timeout.
+func (i *Ingester) sendMirror(m *mirror) {
+	i.mu.Lock()
+	out := m.pending
+	m.pending = nil
+	i.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), mirrorTimeout)
+	err := i.post(ctx, m.url, out)
+	cancel()
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	m.busy = false
+	if err != nil {
+		if !m.failing {
+			i.log.Warn("metrics naar een andere VictoriaMetrics schrijven mislukt; nieuwe poging over 30 s", "url", m.url, "err", err)
+		}
+		m.failing = true
+		m.retryAt = time.Now().Add(mirrorRetry)
+		if len(out)+len(m.pending) <= maxPending {
+			m.pending = append(out, m.pending...)
+		}
+		return
+	}
+	if m.failing {
+		i.log.Info("andere VictoriaMetrics weer bereikbaar", "url", m.url)
+	}
+	m.failing = false
+	m.retryAt = time.Time{}
 }
 
 func (i *Ingester) send(ctx context.Context, data []byte) error { return i.post(ctx, i.url, data) }
