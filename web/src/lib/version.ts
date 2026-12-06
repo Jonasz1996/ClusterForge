@@ -26,6 +26,23 @@ export function useServerUpdated(enabled: boolean) {
   return changed;
 }
 
+// useReadOnly zegt of ClusterForge in alleen-lezen staat (HA 6/12, punt 2):
+// de meerderheid van het eigen cluster is weg. Lezen kan, wijzigen niet;
+// zodra de meerderheid terug is, verdwijnt de balk vanzelf.
+export function useReadOnly(enabled: boolean) {
+  const q = useQuery({
+    queryKey: ["health", "read_only"],
+    queryFn: async () => {
+      const d = (await api.GET("/health")).data;
+      return { readOnly: !!d?.read_only, since: d?.read_only_since ?? null };
+    },
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+    enabled,
+  });
+  return q.data ?? { readOnly: false, since: null };
+}
+
 const reloadKey = "cf-chunk-reload";
 
 // useReloadOnStaleChunks vernieuwt de pagina één keer als een stuk van de

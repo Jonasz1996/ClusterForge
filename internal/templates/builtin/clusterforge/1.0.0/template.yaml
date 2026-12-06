@@ -189,6 +189,22 @@ roles:
           title: server herstarten na een wijziging
           run: /usr/local/lib/clusterforge/clusterforge-ctl.sh restart-if-changed
           unless: /usr/local/lib/clusterforge/clusterforge-ctl.sh unchanged
+      # Incident 6/12: geen enkele node nam het VIP over. keepalived komt
+      # vanzelf terug als hij stopt of door de OOM-killer valt, en wordt als
+      # laatste gekozen om te killen.
+      - directory: { path: /etc/systemd/system/keepalived.service.d, mode: "0755" }
+      - file:
+          path: /etc/systemd/system/keepalived.service.d/cf-clusterforge.conf
+          content: "# Beheerd door ClusterForge: keepalived blijft draaien, ook onder geheugendruk.\n[Unit]\nStartLimitIntervalSec=0\n\n[Service]\nRestart=always\nRestartSec=2\nOOMScoreAdjust=-900\n"
+          mode: "0644"
+      # Het logboek op schijf met een grens: in een LXC is /run een tmpfs en
+      # telt een vluchtig journal mee als geheugen (shared).
+      - directory: { path: /etc/systemd/journald.conf.d, mode: "0755" }
+      - file:
+          path: /etc/systemd/journald.conf.d/cf-clusterforge.conf
+          content: "# Beheerd door ClusterForge: logboek op schijf, begrensd.\n[Journal]\nStorage=persistent\nRuntimeMaxUse=32M\nSystemMaxUse=500M\n"
+          mode: "0644"
+          notify: [service:systemd-journald:restart]
       - file:
           path: /etc/keepalived/keepalived.conf
           template: keepalived.conf.tmpl

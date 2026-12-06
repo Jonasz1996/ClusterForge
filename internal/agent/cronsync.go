@@ -98,7 +98,7 @@ func (r *CronRunner) runSync(ctx context.Context, job protocol.ManagedCron, out 
 		sshCmd = syncSSH(r.Root)
 	}
 	var results []protocol.SyncResult
-	exit, refused := 0, 0
+	exit, refused, ok, unreachable, other := 0, 0, 0, 0, 0
 	// Stacks pauzeren (fase 21): eerst een kopie terwijl alles draait, dan
 	// pauzeren en een tweede kopie met alleen wat intussen veranderde.
 	if projects, ok := protocol.PauseProjects(spec.Before); ok {
@@ -142,8 +142,17 @@ func (r *CronRunner) runSync(ctx context.Context, job protocol.ManagedCron, out 
 		case code == 0 || code == 24:
 			res.Result = protocol.SyncOK
 			res.Files, res.Bytes, res.Deleted = int(statInt(statFiles, text)), statInt(statBytes, text), int(statInt(statDeleted, text))
+		case targetUnreachable(code, text):
+			res.Result, res.Error = protocol.SyncFailed, "onbereikbaar: "+lastLineWith(text, "ssh")
+			unreachable++
 		default:
 			res.Result, res.Error = protocol.SyncFailed, lastLineWith(text, "rsync")
+		}
+		switch {
+		case res.Result == protocol.SyncOK:
+			ok++
+		case res.Result == protocol.SyncFailed && !strings.HasPrefix(res.Error, "onbereikbaar: "):
+			other++
 		}
 		if res.Result == protocol.SyncFailed && exit == 0 {
 			exit = max(code, 1)
@@ -154,7 +163,34 @@ func (r *CronRunner) runSync(ctx context.Context, job protocol.ManagedCron, out 
 	if exit == 0 && refused == len(spec.Targets) {
 		exit = 1
 	}
+	// Meerderheid (HA 6/12, punt 1): staat een minderheid van de nodes uit
+	// of is ze onbereikbaar, dan is de run toch geslaagd zolang de
+	// meerderheid van het cluster (deze node plus de geslaagde doelen) de
+	// kopie heeft. Een node die terugkomt, krijgt ze bij de volgende run.
+	if exit != 0 && other == 0 && unreachable > 0 && majority(1+ok, 1+len(spec.Targets)) {
+		_, _ = fmt.Fprintf(out, "%d van de %d nodes onbereikbaar; de meerderheid (%d van %d) heeft de kopie. Geslaagd.\n",
+			unreachable, 1+len(spec.Targets), 1+ok, 1+len(spec.Targets))
+		exit = 0
+	}
 	return exit, results, false, nil
+}
+
+// majority zegt of have van de total nodes een meerderheid is.
+func majority(have, total int) bool { return have*2 > total }
+
+// targetUnreachable zegt of rsync faalde omdat ssh het doel niet bereikte
+// (de node staat uit of hangt), niet door een fout op het doel zelf.
+func targetUnreachable(code int, text string) bool {
+	if code != 255 {
+		return false
+	}
+	for _, s := range []string{"Connection timed out", "No route to host", "Connection refused", "Network is unreachable",
+		"Host is down", "connection unexpectedly closed", "Connection reset by peer", "banner exchange"} {
+		if strings.Contains(text, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // Uitkomst van de voorbereiding van een sync.

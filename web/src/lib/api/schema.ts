@@ -14176,6 +14176,18 @@ export interface components {
              * @enum {string}
              */
             nats: "ok" | "unreachable" | "off";
+            /** @description HA 6/12, punt 2: de database laat alleen lezen toe (in het eigen cluster: de meerderheid van de nodes is weg en de server leest uit de replica op zijn eigen node). De webinterface en de status blijven leesbaar; wijzigingen geven 503 met code read_only. Het antwoord blijft 200, zodat keepalived het VIP houdt. */
+            read_only?: boolean;
+            /**
+             * Format: date-time
+             * @description Sinds wanneer alleen lezen.
+             */
+            read_only_since?: string;
+            /**
+             * @description Uitkomst van de schrijftest (alleen met ?write=true); skipped in alleen-lezen.
+             * @enum {string}
+             */
+            write?: "ok" | "failed" | "skipped";
         };
         LoginRequest: {
             username: string;
@@ -21039,7 +21051,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     getHealth: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description HA 6/12, punt 3: ook een schrijftest op de database (één rij in health_probe, binnen 1,5 s). Mislukt ze terwijl de database niet in alleen-lezen staat, dan 503. Voor de check van keepalived. */
+                write?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

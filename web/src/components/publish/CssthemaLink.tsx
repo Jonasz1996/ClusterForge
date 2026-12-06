@@ -228,7 +228,10 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
         Authentik ervoor. ClusterForge levert hem aan cssthema; daar staat hij
         bij Services met het label ClusterForge en test je je thema in de editor
         op de echte pagina. Na een update van de app komt er binnen vijf minuten
-        een nieuwe pagina, anders elke zes uur.
+        een nieuwe pagina, anders elke zes uur. Ook herkende webdiensten zonder
+        proxy host gaan mee, als <code>dienst.node</code> (of{" "}
+        <code>dienst.cluster</code> als hij op elke node draait); zet er een uit
+        zoals een gewone host.
       </p>
       {admin && (
         <div className="space-y-3 rounded border border-slate-200 p-3 dark:border-slate-800">
@@ -554,6 +557,15 @@ function Pages({
                 <span className="text-slate-400">
                   {p.path !== "/" ? p.path : ""}
                 </span>
+                {p.host_id < 0 && (
+                  <span
+                    className="ml-1 text-xs text-slate-400"
+                    title="Herkende webdienst zonder proxy host in NPM"
+                    data-testid="cssthema-unpublished"
+                  >
+                    (geen proxy host)
+                  </span>
+                )}
               </td>
               <td className="py-1.5 pr-3">
                 {p.app || "–"}{" "}

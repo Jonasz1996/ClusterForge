@@ -62,6 +62,8 @@ type Service struct {
 	dummyHash string
 	reauth    reauthLimiter
 	guard     guardBackend
+	// mem: sessies als de database alleen lezen toelaat (HA 6/12, punt 2).
+	mem memSessions
 }
 
 func NewService(q *store.Queries, ev *events.Writer, sessionTTL time.Duration) (*Service, error) {
@@ -231,6 +233,11 @@ func (s *Service) newSession(ctx context.Context, user store.User, ip, userAgent
 		AuthMethod: method,
 		Mfa:        mfa,
 	})
+	if store.IsReadOnly(err) {
+		// Alleen lezen: de sessie blijft in het geheugen van deze server.
+		s.mem.put(hashToken(token), memSession{user: user, csrf: csrf, created: now, expires: expires, method: method, mfa: mfa})
+		return Session{Token: token, CSRFToken: csrf, ExpiresAt: expires, User: user, AuthMethod: method, MFA: mfa}, nil
+	}
 	if err != nil {
 		return Session{}, fmt.Errorf("sessie aanmaken: %w", err)
 	}
@@ -301,6 +308,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	id := hashToken(token)
 	row, err := s.q.GetSessionWithUser(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
+		if m, ok := s.mem.get(id); ok && s.now().Before(m.expires) {
+			return Principal{User: m.user, SessionID: id, CSRFToken: m.csrf, ExpiresAt: m.expires, AuthMethod: m.method, MFA: m.mfa, CreatedAt: m.created}, nil
+		}
 		return Principal{}, ErrNoSession
 	}
 	if err != nil {
@@ -317,7 +327,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 	if now.Sub(row.Session.LastSeenAt) > touchInterval {
 		p.ExpiresAt = s.capExpiry(row.Session.CreatedAt, now.Add(s.ttl))
 		p.Refreshed = true
-		if err := s.q.TouchSession(ctx, store.TouchSessionParams{ID: id, ExpiresAt: p.ExpiresAt}); err != nil {
+		if err := s.q.TouchSession(ctx, store.TouchSessionParams{ID: id, ExpiresAt: p.ExpiresAt}); store.IsReadOnly(err) {
+			// Alleen lezen: de sessie geldt nog tot de oude vervaldatum.
+			p.ExpiresAt, p.Refreshed = row.Session.ExpiresAt, false
+		} else if err != nil {
 			return Principal{}, err
 		}
 	}
@@ -325,6 +338,9 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 }
 
 func (s *Service) Logout(ctx context.Context, p Principal) error {
+	if s.mem.drop(p.SessionID) {
+		return nil
+	}
 	if err := s.q.DeleteSession(ctx, p.SessionID); err != nil {
 		return err
 	}
@@ -563,6 +579,13 @@ func (s *Service) useTOTP(ctx context.Context, user store.User, code string) err
 		return ErrInvalidTOTP
 	}
 	n, err := s.q.UseTOTPStep(ctx, store.UseTOTPStepParams{ID: user.ID, TotpLastStep: &step})
+	if store.IsReadOnly(err) {
+		// Alleen lezen: de laatst gebruikte stap in het geheugen.
+		if !s.mem.useTOTP(user.ID, user.TotpLastStep, step) {
+			return ErrInvalidTOTP
+		}
+		return nil
+	}
 	if err != nil {
 		return err
 	}

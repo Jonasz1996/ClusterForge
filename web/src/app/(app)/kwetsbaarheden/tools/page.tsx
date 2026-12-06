@@ -82,7 +82,7 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
         /* de rij toont de fout bij de volgende stand */
       }
     }
-    setBulk(`${ok} van ${list.length} gestart.`);
+    setBulk(`${ok} van ${list.length} in de wachtrij: ClusterForge start ze gespreid (hoogstens 5 tegelijk, 2 per Proxmox-host).`);
   };
   return (
     <div className="space-y-4">
@@ -117,6 +117,7 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
         </div>
       )}
       {action.isError && <Alert>{(action.error as Error).message}</Alert>}
+      <QueueCard o={o} tool={info.id} />
       <Card>
         {nodes.length === 0 ? (
           <p className="text-sm text-slate-500">Geen nodes waar {info.name} op past.</p>
@@ -354,5 +355,32 @@ function Schedule({ n, r }: { n: ToolsNode; r: ToolRow }) {
         </span>
       )}
     </div>
+  );
+}
+
+// QueueCard toont de wachtrij van deze tool: zware acties starten gespreid
+// (HA 6/12, punt 6).
+function QueueCard({ o, tool }: { o: ToolsOverview; tool: string }) {
+  const list = (o.queue ?? []).filter((q) => q.tool === tool);
+  if (list.length === 0) return null;
+  const waiting = list.filter((q) => !q.started_at);
+  return (
+    <Card>
+      <p className="mb-2 text-sm font-medium">
+        Wachtrij: {waiting.length} wachtend, {list.length - waiting.length} net gestart
+      </p>
+      <p className="mb-2 text-xs text-slate-500">
+        Hoogstens 5 tegelijk, 2 per Proxmox-host en 1 per cluster; AIDE-basislijnen alleen &apos;s nachts en één per host; ClusterForge zelf als laatste.
+      </p>
+      <ul className="space-y-1 text-sm">
+        {list.map((q) => (
+          <li key={q.node_id + q.tool}>
+            <span className="font-medium">{q.hostname}</span> · {q.action}
+            {q.host ? <span className="text-slate-500"> · {q.host}</span> : null}
+            <span className="text-slate-500"> · {q.started_at ? "gestart" : (q.why ?? "wacht")}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
