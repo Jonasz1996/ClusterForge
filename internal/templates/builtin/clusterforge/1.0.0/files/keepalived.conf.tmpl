@@ -48,3 +48,7 @@ vrrp_instance VI_{{ .params.vrid }} {
     notify_fault "/usr/local/lib/clusterforge/clusterforge-ctl.sh backup"
 }
 
+
+# Het eigen VIP van PostgreSQL (ClusterForge, Database). Incident 6/12: zonder
+# deze regel viel het DB-VIP weg bij de reload na Drift herstellen.
+include /etc/keepalived/conf.d/*.conf

@@ -118,7 +118,7 @@ func Script(p Plan) string {
 		if bouncerChanged {
 			w("if [ \"$OLD_BOUNCER\" != \"$(cat %s)\" ] || [ -n \"${BOUNCER_PORT_CHANGED:-}\" ] || ! systemctl is-active --quiet crowdsec-firewall-bouncer; then systemctl restart crowdsec-firewall-bouncer; fi", bouncerLocal)
 		} else {
-			w("if [ -n \"${BOUNCER_PORT_CHANGED:-}\" ]; then systemctl restart crowdsec-firewall-bouncer; fi")
+			w("if [ -n \"${BOUNCER_PORT_CHANGED:-}\" ] || ! systemctl is-active --quiet crowdsec-firewall-bouncer; then systemctl restart crowdsec-firewall-bouncer; fi")
 		}
 		w("systemctl is-active --quiet crowdsec-firewall-bouncer || { journalctl -u crowdsec-firewall-bouncer -n 30 --no-pager >&2; exit 1; }")
 	} else {
@@ -244,7 +244,22 @@ if [ -f "$CFG" ]; then
   fi
   sed -i "s#^\([[:space:]]*listen_uri:[[:space:]]*\)[\"]\{0,1\}[^\"[:space:]]*[\"]\{0,1\}#\1127.0.0.1:$NEW#" "$CFG"
   [ -f "$CRED" ] && sed -i "s#^url:.*#url: http://127.0.0.1:$NEW#" "$CRED"
-  [ -f "$BCFG" ] && sed -i "s#^api_url:.*#api_url: http://127.0.0.1:$NEW/#" "$BCFG"
+  if [ -f "$BCFG" ]; then
+    # Incident 6/12: de bouncer stond op 127.0.0.1:8080 (de server van
+    # ClusterForge) terwijl de lokale API op 8079 luisterde: 404, de
+    # bouncer crashte en de node was degraded. api_url volgt altijd de
+    # gekozen poort, en een gewijzigde api_url herstart de bouncer.
+    OLD_API=$(sed -n 's/^api_url:[[:space:]]*//p' "$BCFG" | head -n1)
+    if grep -q '^api_url:' "$BCFG"; then
+      sed -i "s#^api_url:.*#api_url: http://127.0.0.1:$NEW/#" "$BCFG"
+    else
+      printf 'api_url: http://127.0.0.1:%s/\n' "$NEW" >> "$BCFG"
+    fi
+    if [ "$OLD_API" != "http://127.0.0.1:$NEW/" ]; then
+      echo "  bouncer: api_url ${OLD_API:-leeg} -> http://127.0.0.1:$NEW/"
+      BOUNCER_PORT_CHANGED=1
+    fi
+  fi
   if [ "$NEW" != "$CUR" ] && systemctl is-active --quiet crowdsec-firewall-bouncer 2>/dev/null; then BOUNCER_PORT_CHANGED=1; fi
 fi
 `

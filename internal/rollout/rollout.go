@@ -96,6 +96,9 @@ type Service struct {
 	// Snaps neemt vóór Toepassen op een bestaande node een snapshot van zijn
 	// gast (backlog 270). Zonder Snaps gebeurt dat niet.
 	Snaps Snapshotter
+	// LoadWait is hoe lang de taak wacht tot de load van een node zakt
+	// (preflight.go); 0 is LoadWait.
+	LoadWait time.Duration
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, bus deploy.Commander,
@@ -194,9 +197,12 @@ type PlanNode struct {
 	NodeID   uuid.UUID `json:"node_id"`
 	Hostname string    `json:"hostname"`
 	// Role is de rol uit de template, zoals server of worker.
-	Role  string     `json:"role,omitempty"`
-	VIPs  []string   `json:"vips"`
-	Steps []PlanStep `json:"steps"`
+	Role string   `json:"role,omitempty"`
+	VIPs []string `json:"vips"`
+	// DBPrimary: de primary van een database staat op deze node; hij komt
+	// als allerlaatste (incident 6/12).
+	DBPrimary bool       `json:"db_primary,omitempty"`
+	Steps     []PlanStep `json:"steps"`
 	// Ignored zijn genegeerde stappen die blijven zoals ze zijn.
 	Ignored []string `json:"ignored"`
 	// Services zijn de services die het herstel herlaadt, herstart of
@@ -257,6 +263,10 @@ func (s *Service) PlanRemediation(ctx context.Context, clusterID uuid.UUID, choi
 	if err != nil {
 		return Plan{}, err
 	}
+	primaries, err := s.dbPrimaries(ctx, clusterID)
+	if err != nil {
+		return Plan{}, err
+	}
 
 	byNode := map[uuid.UUID]PlanNode{}
 	for _, ch := range choices {
@@ -288,7 +298,7 @@ func (s *Service) PlanRemediation(ctx context.Context, clusterID uuid.UUID, choi
 		if err != nil {
 			return Plan{}, err
 		}
-		pn.NodeID, pn.VIPs = n.ID, owned[n.ID]
+		pn.NodeID, pn.VIPs, pn.DBPrimary = n.ID, owned[n.ID], primaries[n.ID]
 		if k := slices.IndexFunc(d.Spec.Nodes, func(sn deploy.SpecNode) bool { return sn.NodeID == n.ID }); k >= 0 {
 			pn.Role = d.Spec.Nodes[k].Role
 		}
@@ -405,12 +415,22 @@ func planNode(hostname string, steps []templates.Step, findings []drift.Finding,
 }
 
 // Order zet de nodes in de volgorde van de taak: eerst die zonder VIP, dan
-// de eigenaars, elk in de volgorde van de spec.
+// de eigenaars, en de primary van een database als allerlaatste (incident
+// 6/12), elk in de volgorde van de spec.
 func Order(spec []uuid.UUID, nodes map[uuid.UUID]PlanNode) []PlanNode {
 	out := []PlanNode{}
-	for _, owners := range []bool{false, true} {
+	rank := func(n PlanNode) int {
+		switch {
+		case n.DBPrimary:
+			return 2
+		case len(n.VIPs) > 0:
+			return 1
+		}
+		return 0
+	}
+	for r := range 3 {
 		for _, id := range spec {
-			if n, ok := nodes[id]; ok && (len(n.VIPs) > 0) == owners {
+			if n, ok := nodes[id]; ok && rank(n) == r {
 				out = append(out, n)
 			}
 		}
@@ -519,6 +539,16 @@ func notes(p Plan) []string {
 			out = append(out, fmt.Sprintf("%s heeft nu %s en komt daarom als laatste. Daar wordt keepalived herladen of herstart, dus het VIP kan kort naar een andere node gaan; de taak gaat alleen door als een andere node het kan overnemen.",
 				n.Hostname, strings.Join(n.VIPs, ", ")))
 		}
+	}
+	for _, n := range p.Nodes {
+		if n.DBPrimary {
+			out = append(out, fmt.Sprintf("Op %s schrijft de database (primary); die node komt als allerlaatste, en pas als zijn load laag is.", n.Hostname))
+		}
+	}
+	if slices.ContainsFunc(p.Nodes, func(n PlanNode) bool {
+		return slices.ContainsFunc(n.Steps, func(ps PlanStep) bool { return ps.Step == "file:"+templates.KeepalivedConf })
+	}) {
+		out = append(out, "Voor een node met een nieuwe keepalived.conf kijkt de taak of daarmee geen VIP verdwijnt (ook het eigen VIP van de database in conf.d); anders past ze er niets toe.")
 	}
 	if len(p.NewNodes) > 0 {
 		hosts := make([]string, len(p.NewNodes))
@@ -643,6 +673,10 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 	if err != nil {
 		return Plan{}, err
 	}
+	primaries, err := s.dbPrimaries(ctx, in.ClusterID)
+	if err != nil {
+		return Plan{}, err
+	}
 	byNode := map[uuid.UUID]PlanNode{}
 	order := make([]uuid.UUID, 0, len(in.Nodes))
 	for _, cn := range in.Nodes {
@@ -656,7 +690,8 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 		if err := nodeUsable(rows[i], ModeChange); err != nil {
 			return Plan{}, err
 		}
-		pn := PlanNode{NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], Steps: cn.Steps, Ignored: []string{}, Services: cn.Services}
+		pn := PlanNode{NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], DBPrimary: primaries[cn.NodeID],
+			Steps: cn.Steps, Ignored: []string{}, Services: cn.Services}
 		if pn.VIPs == nil {
 			pn.VIPs = []string{}
 		}

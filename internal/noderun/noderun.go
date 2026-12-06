@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Jonasz1996/clusterforge/internal/agentbus"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
@@ -29,8 +30,19 @@ type Runner struct {
 	// Poll is hoe vaak de uitvoer opgehaald wordt; nul is een seconde.
 	Poll time.Duration
 	// Offline is hoe lang een agent onbereikbaar mag zijn tijdens een run;
-	// nul is vijf minuten.
+	// nul is vijf minuten. Zo lang wacht de runner ook op een agent die bij
+	// de start nog niet verbonden is.
 	Offline time.Duration
+	// ConnectPoll is hoe vaak hij dan opnieuw probeert; nul is 5 s.
+	ConnectPoll time.Duration
+}
+
+// connectPoll is hoe vaak de runner kijkt of een agent weer verbonden is.
+func (r *Runner) connectPoll() time.Duration {
+	if r.ConnectPoll > 0 {
+		return r.ConnectPoll
+	}
+	return 5 * time.Second
 }
 
 // state is de state van de stap.
@@ -92,6 +104,22 @@ func (r *Runner) do(ctx context.Context, log Log, ss StepState, nodeID uuid.UUID
 	if !ss.State(&s) || s.RunID == "" || s.Status != nil {
 		s = state{RunID: spec.ID}
 		res, err := r.request(ctx, nodeID, protocol.RunRequest{Op: protocol.RunStart, Spec: &spec})
+		// Incident 6/12: na een update van de server waren de agents nog
+		// niet terug verbonden, en 31 taken faalden meteen met "de agent is
+		// niet verbonden". Wachten tot de agent er is, hoogstens offline.
+		if errors.Is(err, agentbus.ErrAgentOffline) {
+			log.Logf("de agent is (nog) niet verbonden; wachten tot hij er is, hoogstens %s", offline)
+			_ = log.Flush(ctx)
+			deadline := time.Now().Add(offline)
+			for errors.Is(err, agentbus.ErrAgentOffline) && time.Now().Before(deadline) {
+				select {
+				case <-ctx.Done():
+					return protocol.RunStatus{}, context.Cause(ctx)
+				case <-time.After(r.connectPoll()):
+				}
+				res, err = r.request(ctx, nodeID, protocol.RunRequest{Op: protocol.RunStart, Spec: &spec})
+			}
+		}
 		if err != nil {
 			return protocol.RunStatus{}, fmt.Errorf("de run starten: %w", err)
 		}

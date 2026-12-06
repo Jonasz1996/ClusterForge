@@ -280,6 +280,14 @@ func (s *Service) remediate(ctx context.Context, j *jobs.Job, st *jobs.Step, p P
 // nil is niets.
 func (s *Service) apply(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan, n *PlanNode, ns *nodeState, ids []string, steps []templates.Step,
 	prepare func() error) error {
+	if ns.AppliedAt == nil {
+		if err := s.vipLoss(ctx, st, p, n, steps); err != nil {
+			return err
+		}
+		if err := s.loadGate(ctx, st, n); err != nil {
+			return err
+		}
+	}
 	if err := s.takeover(ctx, p, n, st); err != nil {
 		return err
 	}
