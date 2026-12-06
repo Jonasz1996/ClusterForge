@@ -73,7 +73,7 @@ pg() {
     -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
     -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
     -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
-    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")"
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
 }
 db_meta() { pg -c "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = current_database()"; }
 db_tables() { pg -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"; }
