@@ -119,7 +119,7 @@ pgdump() {
     -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
     -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
     -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
-    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")"
 }
 voor_update() {
   prev=$(cat "$STATE/versie" 2>/dev/null)
@@ -154,6 +154,7 @@ terugzetten() {
     case "$1" in /*) d=$1 ;; *) d=$VOOR/${1%.dump}.dump ;; esac
   else
     # shellcheck disable=SC2012
+    # shellcheck disable=SC2010
     d=$(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | grep -v -- '-voor-terugzetten\.dump$' | sort -r | head -n 1)
   fi
   [ -n "$d" ] && [ -s "$d" ] || fail "geen dump gevonden in $VOOR (backups toont ze)"
