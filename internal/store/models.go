@@ -2623,6 +2623,13 @@ type ToolQueue struct {
 	StartedAt   *time.Time
 }
 
+type UnitFailed struct {
+	NodeID     uuid.UUID
+	Unit       string
+	Since      time.Time
+	NotifiedAt *time.Time
+}
+
 type UpdateAutoRun struct {
 	ClusterID uuid.UUID
 	StartedAt time.Time
