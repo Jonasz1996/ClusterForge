@@ -143,6 +143,15 @@ LIDARR_MUZIEK=/var/lib/cf-platform/lidarr-muziek
 # het starten zelf en het stoppen in down wachten op elkaar via ARR_LOCK.
 ARR_MAG=/run/cf-platform-arr.mag
 ARR_LOCK=/run/cf-platform-arr.lock
+# qBittorrent draait op elke node met mediabeheer (bug 2 van 6/12), met de
+# config (en dus de login) van de node met het VIP via de sync platform-arr.
+# Op een stand-by start zijn sessie gepauzeerd (Session\StartPaused, vanaf
+# qBittorrent 5.0): hij downloadt niets dubbel, maar de login werkt en na een
+# failover staan de torrents er al.
+QBIT_CONF=$ARR_LOCAL/qbittorrent/qBittorrent/qBittorrent.conf
+QBIT_LOGIN=/run/cf-platform-arr.qbit-login
+QBIT_LOCK=/run/cf-platform-arr.qbit-lock
+QBIT_LOG=/var/log/cf-platform-qbit.log
 arr_on() { [ "$(env_get ARR)" = aan ] && [ -f "$SRC/compose.arr.yaml" ]; }
 # Lidarr (fixlijst 26-11, punt 8): mee met mediabeheer, als deze versie hem
 # in compose.arr.yaml heeft.
@@ -1133,6 +1142,65 @@ arr_lokaal() {
   fi
   return 0
 }
+qbit_ids() { docker ps -q --filter label=com.docker.compose.project=cf-platform --filter label=com.docker.compose.service=qbittorrent 2>/dev/null; }
+# De login in qBittorrent.conf (gebruiker en hash), als vingerafdruk.
+qbit_login() { grep -E '^WebUI\\(Username|Password_PBKDF2)=' "$QBIT_CONF" 2>/dev/null | sha256sum | cut -d' ' -f1; }
+# qbit_pauze true|false: Session\StartPaused in [BitTorrent] van qBittorrent.conf.
+qbit_pauze() {
+  [ -f "$QBIT_CONF" ] || return 0
+  awk -v v="$1" '
+    { line[NR] = $0 }
+    END {
+      sec = ""; found = 0
+      for (i = 1; i <= NR; i++) {
+        if (line[i] ~ /^\[/) sec = line[i]
+        else if (sec == "[BitTorrent]" && line[i] ~ /^Session\\StartPaused=/) { line[i] = "Session\\StartPaused=" v; found = 1 }
+      }
+      for (i = 1; i <= NR; i++) {
+        print line[i]
+        if (!found && line[i] == "[BitTorrent]") { print "Session\\StartPaused=" v; found = 1 }
+      }
+      if (!found) { print ""; print "[BitTorrent]"; print "Session\\StartPaused=" v }
+    }
+  ' "$QBIT_CONF" >"$QBIT_CONF.cf-tmp" || { rm -f "$QBIT_CONF.cf-tmp"; return 1; }
+  chown --reference="$QBIT_CONF" "$QBIT_CONF.cf-tmp" 2>/dev/null || :
+  mv -f "$QBIT_CONF.cf-tmp" "$QBIT_CONF"
+}
+# qbit_stop: qBittorrent hier stoppen zonder dat hij de config overschrijft
+# (hij schrijft zijn oude instellingen bij het stoppen; de gesyncte winnen).
+qbit_stop() {
+  ids=$(qbit_ids)
+  [ -n "$ids" ] || return 0
+  [ -f "$QBIT_CONF" ] && cp -p "$QBIT_CONF" "$QBIT_CONF.cf-bewaar"
+  # shellcheck disable=SC2086
+  docker stop $ids >/dev/null
+  [ -f "$QBIT_CONF.cf-bewaar" ] && mv -f "$QBIT_CONF.cf-bewaar" "$QBIT_CONF"
+  rm -f "$QBIT_LOGIN"
+}
+# qbit_standby: op een node zonder het VIP qBittorrent laten draaien
+# (gepauzeerd), met dezelfde login als de actieve node; veranderde de login
+# (de sync), dan opnieuw starten. Op de achtergrond: check wacht er niet op.
+qbit_standby() {
+  [ -s "$QBIT_CONF" ] || return 0
+  [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && return 0
+  (
+    flock -n 9 || exit 0
+    has_vip && exit 0
+    login=$(qbit_login)
+    if [ -n "$(qbit_ids)" ]; then
+      [ "$login" = "$(cat "$QBIT_LOGIN" 2>/dev/null)" ] && exit 0
+      qbit_stop
+    fi
+    mkdir -p "$ARR_TORRENTS" && chown 10001:10001 "$ARR_TORRENTS"
+    qbit_pauze true
+    if compose up -d --no-deps qbittorrent </dev/null >/dev/null 2>&1; then
+      echo "$login" >"$QBIT_LOGIN"
+      echo "Mediabeheer: qBittorrent draait hier als stand-by (gepauzeerd)" >&2
+    else
+      echo "Mediabeheer: qBittorrent kon hier niet starten (stand-by)" >&2
+    fi
+  ) 9>"$QBIT_LOCK" </dev/null >>"$QBIT_LOG" 2>&1 &
+}
 # arr-klaar: voorbereiding van de sync platform-arr. Alleen de node met het
 # VIP stuurt, met mediabeheer aan en het platform draaiend.
 arr_klaar() {
@@ -1168,6 +1236,9 @@ arr_start() {
     echo "Mediabeheer: de config staat nog niet op deze node (overzetten mislukte); qBittorrent en Prowlarr starten niet" >&2
     return 1
   fi
+  # Draaide qBittorrent hier als stand-by: stoppen, de pauze eraf, dan koppelen.
+  ( flock -w 60 9; qbit_stop ) 9>"$QBIT_LOCK"
+  qbit_pauze false
   compose exec -T platform python -m app.cli arr-koppel </dev/null ||
     { echo "Mediabeheer: koppelen lukte niet (app.cli arr-koppel); qBittorrent en Prowlarr starten niet" >&2; return 1; }
   (
@@ -1455,6 +1526,7 @@ status() {
     if arr_on; then
       [ -s "$ARR_LOCAL/qbittorrent/qBittorrent/qBittorrent.conf" ] || mis="$mis config van qBittorrent nog niet gesynct (sync platform-arr);"
       [ -f "$ARR_LOCAL/.overzetten-mislukt" ] && mis="$mis config van mediabeheer niet overgezet;"
+      [ -n "$(qbit_ids)" ] || mis="$mis qBittorrent draait hier niet;"
     fi
     if analyse_on; then modellen_ready || mis="$mis modellen ontbreken;"; fi
     if nas_on; then nas_stand || mis="$mis NAS-share niet gemount op deze node;"; fi
@@ -1630,6 +1702,8 @@ case "${1:-}" in
         # De app hangt: VIP afgeven (notify_fault stopt het platform hier).
         exit 1
       fi
+    elif arr_on; then
+      qbit_standby
     fi
     exit 0
     ;;
