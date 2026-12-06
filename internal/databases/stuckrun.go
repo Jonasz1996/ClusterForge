@@ -86,7 +86,8 @@ func (s *Service) CheckStuck(ctx context.Context) error {
 	}
 	s.stuck.mu.Unlock()
 	rows, err := s.pool.Query(ctx, `SELECT n.id, n.hostname, n.cluster_id, coalesce(c.name, ''), coalesce(h.mode, 'auto'),
-			n.cluster_id IS NOT NULL AND EXISTS (SELECT 1 FROM jobs j WHERE j.cluster_id = n.cluster_id AND j.status IN ('queued', 'running'))
+			n.cluster_id IS NOT NULL AND EXISTS (SELECT 1 FROM jobs j WHERE j.cluster_id = n.cluster_id AND j.status IN ('queued', 'running')),
+			a.protocol_version, n.lifecycle IN ('maintenance', 'draining', 'decommissioned')
 		FROM db_servers d
 		JOIN nodes n ON n.id = d.node_id
 		JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
@@ -99,7 +100,9 @@ func (s *Service) CheckStuck(ctx context.Context) error {
 	}
 	obs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (stuckObs, error) {
 		var o stuckObs
-		err := r.Scan(&o.NodeID, &o.Hostname, &o.ClusterID, &o.Cluster, &o.Mode, &o.Busy)
+		var proto int32
+		err := r.Scan(&o.NodeID, &o.Hostname, &o.ClusterID, &o.Cluster, &o.Mode, &o.Busy, &proto, &o.Maint)
+		o.Proto = int(proto)
 		return o, err
 	})
 	if err != nil {
@@ -126,6 +129,23 @@ func (s *Service) CheckStuck(ctx context.Context) error {
 			s.stuckDo(ctx, a)
 		}
 		s.stuckUpkeep(ctx, key, group, now)
+	}
+	// Een MariaDB die gefaald is bij het starten (startstep.go).
+	for _, o := range obs {
+		if o.Res == nil {
+			continue
+		}
+		s.stuck.mu.Lock()
+		t := s.stuck.tracks[o.NodeID]
+		if t == nil {
+			t = &stuckTrack{}
+			s.stuck.tracks[o.NodeID] = t
+		}
+		acts := startStep(t, o, now)
+		s.stuck.mu.Unlock()
+		for _, a := range acts {
+			s.stuckDo(ctx, a)
+		}
 	}
 	return nil
 }
@@ -194,6 +214,27 @@ func (s *Service) stuckDo(ctx context.Context, a stuckAction) {
 		s.stuckEvent(ctx, o, "cluster.database_stuck_alarm", map[string]any{"reason": a.Reason, "did": strings.Join(a.Did, ", ")})
 	case stuckResolved:
 		s.stuckEvent(ctx, o, "cluster.database_stuck_resolved", map[string]any{"reason": a.Reason, "did": strings.Join(a.Did, ", ")})
+	case startDetected:
+		s.stuckEvent(ctx, o, "cluster.database_start_failed", map[string]any{"reason": a.Reason, "cause": a.Cause, "cause_text": causeText(a.Cause), "mode": o.Mode})
+	case startFix:
+		// Starten kan met een SST minuten duren: de bewaking wacht niet.
+		// Lukt het niet, dan ziet de volgende ronde de unit weer gefaald
+		// en geeft alarm.
+		go func(ctx context.Context) {
+			p := map[string]any{"reason": a.Reason, "cause": a.Cause, "cause_text": causeText(a.Cause)}
+			res, err := s.stuckCall(ctx, o.NodeID, protocol.StuckFixStart, 0, protocol.StuckTimeout)
+			if res != nil {
+				p["done"] = res.Done
+			}
+			if err != nil {
+				p["error"] = err.Error()
+			}
+			s.stuckEvent(ctx, o, "cluster.database_start_fixed", p)
+		}(context.WithoutCancel(ctx))
+	case startAlarm:
+		s.stuckEvent(ctx, o, "cluster.database_start_alarm", map[string]any{"reason": a.Reason, "cause": a.Cause, "cause_text": causeText(a.Cause)})
+	case startResolved:
+		s.stuckEvent(ctx, o, "cluster.database_start_resolved", map[string]any{"reason": a.Reason, "did": strings.Join(a.Did, ", ")})
 	}
 }
 
@@ -211,7 +252,22 @@ func (s *Service) stuckUpkeep(ctx context.Context, key string, group []stuckObs,
 		if dropIn {
 			t.dropInTried = true
 		}
+		root := t != nil && o.Res.RootDropIn && !t.rootTried && o.Proto >= protocol.StuckStartSince
+		if root {
+			t.rootTried = true
+		}
 		s.stuck.mu.Unlock()
+		if root {
+			// De regels met systemctl als root, voor de volgende start
+			// (6/12): anders faalt MariaDB in een unprivileged LXC.
+			p := map[string]any{"unit": o.Res.Unit}
+			if res, err := s.stuckCall(ctx, o.NodeID, protocol.StuckRootDropIn, 0, s.Timeout); err != nil {
+				p["error"] = err.Error()
+			} else if res != nil {
+				p["done"] = res.Done
+			}
+			s.stuckEvent(ctx, o, "cluster.database_root_dropin", p)
+		}
 		if !dropIn {
 			continue
 		}

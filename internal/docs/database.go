@@ -230,6 +230,13 @@ func galeraRunbooks(d *doc, c *Cluster, cp DBComponent, db string) {
 		"mariadb -e \"SET SESSION wsrep_on=OFF; KILL <id>\"   # zonder wsrep_on=OFF geeft KILL ERROR 1047")
 	d.p("Breek nooit een thread van " + code("system user") + " af: dat is de applier van Galera. ClusterForge zet ook de automatische " + code("mariadb-upgrade") +
 		" bij het starten uit (drop-in " + code("/etc/systemd/system/mariadb.service.d/cf-geen-auto-upgrade.conf") + ") en draait hem zelf als de node Synced is, één node tegelijk, met een timeout van 10 minuten.")
+	d.h3("Een node die niet start")
+	d.p("Staat "+code("mariadb.service")+" op failed, dan leest ClusterForge de reden uit de journal van de laatste startpoging. Een bekende oorzaak lost het zelf op,",
+		"één keer per uur: "+code("Failed to set environment: Access denied")+" (systemctl als mysql in een unprivileged LXC; ClusterForge schrijft de drop-in "+
+			code("/etc/systemd/system/mariadb.service.d/zz-cf-systemctl-als-root.conf")+" die de regels met systemctl als root laat lopen, op elke MariaDB-node, ook vooraf),",
+		"een ontbrekende "+code("/run/mysqld")+" of een mislukte SST (opnieuw starten). Een onbekende oorzaak of een volle schijf geeft een alarm met de regel uit de journal.",
+		"Een dienst die langer dan een uur gefaald is, geeft altijd een melding. Met de hand, op die node:")
+	d.code("sh", "journalctl -u mariadb -n 50 --no-pager\ncf-agent mariadb-systemd   # de drop-in schrijven\nsystemctl reset-failed mariadb && systemctl start mariadb")
 	d.p("Zonder webinterface zet je de stand op de ClusterForge-server:")
 	d.code("sh", "docker compose exec server clusterforge-server db selfheal                  # alle clusters met MariaDB en hun stand\n"+
 		"docker compose exec server clusterforge-server db selfheal "+c.Slug+" notify   # of auto, off")

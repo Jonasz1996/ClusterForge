@@ -481,6 +481,13 @@ var Known = map[string]Spec{
 	"cluster.database_stuck_alarm":      {CategoryStatus, "Vastgelopen MariaDB: alarm"},
 	"cluster.database_stuck_resolved":   {CategoryStatus, "MariaDB niet meer vastgelopen"},
 	"cluster.database_auto_upgrade_off": {CategoryStatus, "Automatische mariadb-upgrade bij het starten uitgezet"},
+	"cluster.database_start_failed":     {CategoryStatus, "MariaDB gefaald bij het starten"},
+	"cluster.database_start_fixed":      {CategoryStatus, "Gefaalde start van MariaDB hersteld"},
+	"cluster.database_start_alarm":      {CategoryStatus, "MariaDB start niet: alarm"},
+	"cluster.database_start_resolved":   {CategoryStatus, "MariaDB draait weer na een gefaalde start"},
+	"cluster.database_root_dropin":      {CategoryStatus, "MariaDB: systemctl als root (drop-in)"},
+	"node.service_failed_long":          {CategoryStatus, "Dienst langer dan een uur gefaald"},
+	"node.service_failed_recovered":     {CategoryStatus, "Dienst werkt weer na meer dan een uur gefaald"},
 	"cluster.database_upgrade_ran":      {CategoryStatus, "mariadb-upgrade gedraaid"},
 	"cluster.database_upgrade_failed":   {CategoryStatus, "mariadb-upgrade mislukt"},
 

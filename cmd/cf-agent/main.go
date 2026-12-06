@@ -37,6 +37,10 @@ Gebruik:
                      exit 0 als de database op deze node mag schrijven: MariaDB
                      Synced en Primary in Galera, of PostgreSQL de primary van
                      Patroni; keepalived roept dit aan voor het VIP
+  cf-agent mariadb-systemd [-check]
+                     schrijft de drop-in zz-cf-systemctl-als-root.conf voor de
+                     unit van MariaDB: de regels met systemctl als root, nodig
+                     in een unprivileged LXC; -check: exit 1 als dat moet
   cf-agent fault-clear
                      draait achtergebleven storingen van een rampoefening terug;
                      cf-agent-fault-clear.service doet dit bij elke start
@@ -86,6 +90,8 @@ func main() {
 		err = faultClear(os.Args[2:], log)
 	case "check":
 		os.Exit(check(os.Args[2:]))
+	case "mariadb-systemd":
+		os.Exit(mariadbSystemd(os.Args[2:]))
 	case "cron-run":
 		os.Exit(cronRun(os.Args[2:]))
 	case "run-exec":
@@ -372,4 +378,27 @@ func waitEnroll(ctx context.Context, log *slog.Logger, config, enrollFile, claim
 		case <-time.After(delay):
 		}
 	}
+}
+
+// mariadbSystemd is cf-agent mariadb-systemd [-check]: exit 0 als alles in
+// orde is of de drop-in geschreven is, 1 als -check zegt dat hij moet, 2 bij
+// een fout.
+func mariadbSystemd(args []string) int {
+	check := len(args) == 1 && args[0] == "-check"
+	if len(args) > 1 || len(args) == 1 && !check {
+		fmt.Fprintln(os.Stderr, "gebruik: cf-agent mariadb-systemd [-check]")
+		return 2
+	}
+	todo, msg, err := agent.MariaDBSystemctlRoot(context.Background(), check)
+	if msg != "" {
+		fmt.Println(msg)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "fout:", err)
+		return 2
+	}
+	if check && todo {
+		return 1
+	}
+	return 0
 }

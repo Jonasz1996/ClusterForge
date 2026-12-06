@@ -522,6 +522,35 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "cluster.database_start_failed":
+		return fmt.Sprintf("MariaDB op %s is gefaald bij het starten", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_start_fixed":
+		s := fmt.Sprintf("Gefaalde start van MariaDB op %s hersteld", str(p, "hostname"))
+		if c := str(p, "cause_text"); c != "" {
+			s += " (" + c + ")"
+		}
+		if e := str(p, "error"); e != "" {
+			return s + "; mislukt: " + e
+		}
+		return s + colon(str(p, "done"))
+	case "cluster.database_start_alarm":
+		return fmt.Sprintf("Alarm: MariaDB op %s start niet en ClusterForge lost het niet vanzelf op", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_start_resolved":
+		s := fmt.Sprintf("MariaDB op %s draait weer na een gefaalde start", str(p, "hostname"))
+		if d := str(p, "did"); d != "" {
+			s += " (" + d + ")"
+		}
+		return s
+	case "cluster.database_root_dropin":
+		s := fmt.Sprintf("MariaDB op %s: regels met systemctl als root (drop-in zz-cf-systemctl-als-root.conf)", str(p, "hostname"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s
+	case "node.service_failed_long":
+		return fmt.Sprintf("Dienst %s op %s is al %s gefaald", str(p, "unit"), str(p, "hostname"), str(p, "for"))
+	case "node.service_failed_recovered":
+		return fmt.Sprintf("Dienst %s op %s werkt weer (was %s gefaald)", str(p, "unit"), str(p, "hostname"), str(p, "for"))
 	case "cluster.database_upgrade_ran":
 		return fmt.Sprintf("mariadb-upgrade gedraaid op %s", str(p, "hostname"))
 	case "cluster.database_upgrade_failed":
