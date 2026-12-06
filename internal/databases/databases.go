@@ -69,6 +69,7 @@ type Service struct {
 
 	kick  chan struct{}
 	stuck stuckState
+	pgc   pgConnsState
 }
 
 func NewService(pool *pgxpool.Pool, bus Requester, log *slog.Logger) *Service {
@@ -100,6 +101,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		if err := s.CheckStuck(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("vastgelopen MariaDB bekijken mislukt", "err", err)
+		}
+		if err := s.CheckPGConns(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("verbindingen van PostgreSQL bekijken mislukt", "err", err)
 		}
 		select {
 		case <-ctx.Done():

@@ -765,6 +765,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
 	// alarm, altijd.
 	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
+	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
+	// rolinstelling, altijd.
+	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -835,6 +838,25 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"key"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "cluster.database_conns_alarm" || e.Action == "cluster.database_conns_role_timeout" {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		if e.Action == "cluster.database_conns_alarm" {
+			m.Title = "PostgreSQL op " + host + ": verbindingen bijna op"
+			m.Body = reason + ". Nieuwe verbindingen worden weldra geweigerd (apps geven fout 500). ClusterForge brak al idle verbindingen af; " +
+				"kijk welke app zoveel openhoudt (Databases → verbindingen) of verhoog max_connections."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		} else {
+			role, _ := e.Payload["role"].(string)
+			m.Title = "PostgreSQL op " + host + ": idle_session_timeout op " + role
+			m.Body = reason + ". ClusterForge zette idle_session_timeout = 120s op die rol, zodat PostgreSQL verbindingen die 2 minuten niets doen zelf sluit."
+			m.Tags = []string{"wrench"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
 		}
 		return m, true
 	}

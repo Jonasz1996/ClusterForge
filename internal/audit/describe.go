@@ -494,6 +494,22 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.database_node_out":
 		return fmt.Sprintf("%s doet niet mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name) + colon(str(p, "reason"))
+	case "cluster.database_conns_freed":
+		s := fmt.Sprintf("PostgreSQL op %s: %s idle verbindingen afgebroken", str(p, "hostname"), num(p["terminated"]))
+		if e := str(p, "error"); e != "" {
+			s = fmt.Sprintf("PostgreSQL op %s: idle verbindingen afbreken mislukt (%s)", str(p, "hostname"), e)
+		}
+		return s + colon(str(p, "reason"))
+	case "cluster.database_conns_role_timeout":
+		s := fmt.Sprintf("PostgreSQL op %s: idle_session_timeout = %ss op de rol %s", str(p, "hostname"), num(p["seconds"]), str(p, "role"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s + colon(str(p, "reason"))
+	case "cluster.database_conns_alarm":
+		return fmt.Sprintf("Alarm: PostgreSQL op %s heeft bijna geen verbindingen meer", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_conns_resolved":
+		return fmt.Sprintf("PostgreSQL op %s: verbindingen weer normaal", str(p, "hostname")) + colon(str(p, "reason"))
 	case "cluster.database_stuck":
 		return fmt.Sprintf("MariaDB op %s zit vast", str(p, "hostname")) + colon(str(p, "reason"))
 	case "cluster.database_stuck_killed":

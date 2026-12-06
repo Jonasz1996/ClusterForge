@@ -13,6 +13,7 @@ import (
 	"net"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -135,6 +136,23 @@ func PGEnsure(req protocol.DBEnsureRequest, verifier string) (string, error) {
 		case verifier != "":
 			fmt.Fprintf(&b, "ALTER ROLE %s WITH LOGIN PASSWORD '%s';\n", ident(req.User), verifier)
 		}
+		keys := make([]string, 0, len(req.RoleSettings))
+		for k := range req.RoleSettings {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			v := req.RoleSettings[k]
+			if !slices.Contains(protocol.PGRoleSettingKeys, k) {
+				return "", fmt.Errorf("rolinstelling %q mag niet (alleen %s)", k, strings.Join(protocol.PGRoleSettingKeys, ", "))
+			}
+			if !pgDurationRe.MatchString(v) {
+				return "", fmt.Errorf("rolinstelling %s: %q is geen duur zoals 120s", k, v)
+			}
+			fmt.Fprintf(&b, "ALTER ROLE %s SET %s = '%s';\n", ident(req.User), k, v)
+		}
+	} else if len(req.RoleSettings) > 0 {
+		return "", errors.New("rolinstellingen zonder gebruiker")
 	}
 	if req.Database != "" {
 		if err := CheckPGDatabase(req.Database); err != nil {
@@ -230,3 +248,44 @@ func PGRestoreCreate(source, target string) (string, error) {
 // hij daarna weg kan.
 const PGRestoreFinish = "\nSELECT format('REASSIGN OWNED BY CURRENT_USER TO %I', pg_get_userbyid(datdba)) " +
 	"FROM pg_database WHERE datname = current_database()\\gexec\n"
+
+// pgDurationRe is een duur voor een rolinstelling: 0, 120s, 5min, 500ms.
+var pgDurationRe = regexp.MustCompile(`^[0-9]{1,7}(ms|s|min|h)?$`)
+
+// Verbindingen van PostgreSQL (protocol.DBPGConns).
+const (
+	// PGConnsInfo: versie, primary, max_connections, superuser_reserved_connections.
+	PGConnsInfo = "SELECT current_setting('server_version_num')::int / 10000, NOT pg_is_in_recovery(), " +
+		"current_setting('max_connections'), current_setting('superuser_reserved_connections')"
+	// PGConnsRoles: per rol het totaal, idle, de langste idle tijd, de
+	// idle_session_timeout van de rol en of hij superuser is.
+	PGConnsRoles = "SELECT a.usename, count(*), count(*) FILTER (WHERE a.state = 'idle'), " +
+		"coalesce(max(extract(epoch FROM now() - a.state_change)::bigint) FILTER (WHERE a.state = 'idle'), 0), " +
+		"coalesce((SELECT split_part(c, '=', 2) FROM pg_db_role_setting s, unnest(s.setconfig) c " +
+		"WHERE s.setrole = r.oid AND s.setdatabase = 0 AND c LIKE 'idle_session_timeout=%' LIMIT 1), ''), r.rolsuper " +
+		"FROM pg_stat_activity a JOIN pg_roles r ON r.rolname = a.usename " +
+		"WHERE a.backend_type = 'client backend' AND a.pid <> pg_backend_pid() GROUP BY a.usename, r.oid, r.rolsuper ORDER BY 2 DESC"
+)
+
+// PGTerminateIdle breekt idle client-verbindingen af die langer dan
+// seconds idle zijn, nooit van een superuser of de eigen sessie.
+func PGTerminateIdle(seconds int) (string, error) {
+	if seconds < 60 {
+		return "", errors.New("idle verbindingen pas afbreken na minstens 60 s")
+	}
+	return fmt.Sprintf("SELECT count(*) FILTER (WHERE pg_terminate_backend(a.pid)) FROM pg_stat_activity a JOIN pg_roles r ON r.rolname = a.usename "+
+		"WHERE a.backend_type = 'client backend' AND a.state = 'idle' AND a.pid <> pg_backend_pid() AND NOT r.rolsuper "+
+		"AND now() - a.state_change > interval '%d seconds'", seconds), nil
+}
+
+// PGRoleIdleTimeout zet idle_session_timeout op role (geen superuser).
+func PGRoleIdleTimeout(role string, seconds int) (string, error) {
+	if err := CheckPGUser(role); err != nil {
+		return "", err
+	}
+	if seconds < 30 || seconds > 86400 {
+		return "", errors.New("idle_session_timeout tussen 30 s en een dag")
+	}
+	return fmt.Sprintf("SELECT format('ALTER ROLE %%I SET idle_session_timeout = %%L', rolname, '%ds') FROM pg_roles WHERE rolname = '%s' AND NOT rolsuper\\gexec\n",
+		seconds, role), nil
+}

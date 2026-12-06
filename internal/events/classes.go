@@ -36,6 +36,8 @@ var classes = map[string]Class{
 	"cluster.database_node_back": ClassInfo, "cluster.database_restarted": ClassChange, "cluster.database_failover": ClassSymptom,
 	"cluster.database_state_transfer": ClassInfo,
 	"cluster.database_stuck":          ClassSymptom, "cluster.database_stuck_killed": ClassChange, "cluster.database_stuck_restarted": ClassChange,
+	"cluster.database_conns_freed": ClassChange, "cluster.database_conns_role_timeout": ClassChange,
+	"cluster.database_conns_alarm": ClassSymptom, "cluster.database_conns_resolved": ClassInfo,
 	"cluster.database_stuck_alarm": ClassSymptom, "cluster.database_stuck_resolved": ClassInfo, "cluster.database_auto_upgrade_off": ClassChange,
 	"cluster.database_upgrade_ran": ClassChange, "cluster.database_upgrade_failed": ClassSymptom, "cluster.db_selfheal_changed": ClassChange,
 	"cluster.database_created": ClassChange, "cluster.database_dropped": ClassChange, "cluster.database_password": ClassChange,
