@@ -173,8 +173,10 @@ func (a *Agent) toolStart(ctx context.Context, tool, action string) error {
 	if err := os.WriteFile(script, []byte(toolScript(tool, action, body)), 0o700); err != nil {
 		return err
 	}
-	// Laag in prioriteit, zodat de diensten op de node voorgaan.
-	if out, err := a.exec(ctx, "systemd-run", "--unit="+toolUnit(tool), "--collect", "--property=Nice=10", "--property=IOSchedulingClass=idle",
+	// Laag in prioriteit, zodat de diensten op de node voorgaan (HA 6/12,
+	// punt 6: nice 19, IO idle, laagste CPU- en IO-gewicht).
+	if out, err := a.exec(ctx, "systemd-run", "--unit="+toolUnit(tool), "--collect", "--property=Nice=19", "--property=IOSchedulingClass=idle",
+		"--property=CPUWeight=10", "--property=IOWeight=10",
 		"--description=ClusterForge: "+tool+" "+action, "/bin/sh", toolsDir+"/"+tool+"/"+action+".sh"); err != nil {
 		return fmt.Errorf("%s starten mislukt: %s", tool, dpkgError(out, err))
 	}

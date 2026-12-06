@@ -177,6 +177,7 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
+| 371 | Snelle echte check (health met schrijftest, 1-2 s, fall 3) ook voor de andere HA-templates (authentik, npm, homepage, vaultx, cssthema, rustdesk, media-platform, home-assistant, postfix) | ha | H | HA 6/12 punt 3: ClusterForge zelf heeft het sinds #652; een vastgelopen host gaf 2/12 bij de andere clusters ook trage failover. Per template de bestaande check en timeouts nakijken (media: fall 6 x timeout 30). |
 | 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
 | 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
 | 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |

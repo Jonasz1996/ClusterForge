@@ -367,10 +367,27 @@ var Rules = []Rule{
 	{ID: "svc-auto-upgrades", Category: "Diensten", Title: "Beveiligingsupdates worden niet vanzelf geïnstalleerd", Severity: SevLow,
 		Fix: "Laat ClusterForge bijwerken (Updates → automatisch, clusterbewust) of `apt install unattended-upgrades && dpkg-reconfigure -plow unattended-upgrades`.",
 		check: func(h HardeningContext) (string, string, string) {
+			if h.Router {
+				// HA 6/12, punt 4: een clusternode werkt ClusterForge bij,
+				// node per node; zie svc-auto-upgrades-cluster.
+				return ResultSkip, "clusternode", "via ClusterForge"
+			}
 			if h.Audit.AutoUpgrades == "1" {
 				return ResultPass, "aan", "aan"
 			}
 			return ResultFail, "uit", "aan"
+		}},
+	{ID: "svc-auto-upgrades-cluster", Category: "Diensten", Title: "unattended-upgrades op een clusternode (keepalived)", Severity: SevMedium,
+		Fix: "Op een node met keepalived kunnen alle nodes van het cluster tegelijk bijwerken en Docker of de app herstarten (2/12: ClusterForge plat). " +
+			"Zet het uit (`systemctl disable --now unattended-upgrades apt-daily-upgrade.timer`) en laat ClusterForge bijwerken: Updates → automatisch, één node tegelijk, het VIP eerst weg.",
+		check: func(h HardeningContext) (string, string, string) {
+			if !h.Router {
+				return ResultSkip, "geen clusternode", "uit"
+			}
+			if h.Audit.AutoUpgrades == "1" {
+				return ResultFail, "aan", "uit"
+			}
+			return ResultPass, "uit", "uit"
 		}},
 	{ID: "svc-telnet", Category: "Diensten", Title: "telnet of rsh draait", Severity: SevHigh,
 		Fix: "`systemctl disable --now telnet.socket rsh.socket` en verwijder de pakketten; gebruik SSH.",

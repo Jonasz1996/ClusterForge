@@ -28,6 +28,9 @@ type Scheduler struct {
 	log   *slog.Logger
 	tasks []Task
 	kick  chan struct{}
+	// Paused: nu niets plannen, bv. omdat de database alleen lezen toelaat
+	// (HA 6/12, punt 2). nil: nooit.
+	Paused func() bool
 
 	// Interval is hoe vaak de planner kijkt.
 	Interval time.Duration
@@ -66,6 +69,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 // Tick loopt één keer langs alle taken, onder de advisory lock. Een fout in
 // de ene taak houdt de andere niet tegen.
 func (s *Scheduler) Tick(ctx context.Context) {
+	if s.Paused != nil && s.Paused() {
+		return
+	}
 	conn, err := s.pool.Acquire(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

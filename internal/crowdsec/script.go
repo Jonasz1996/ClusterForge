@@ -21,9 +21,11 @@ func Script(p Plan) string {
 	w("export DEBIAN_FRONTEND=noninteractive LC_ALL=C")
 	w("STATE=%s", protocol.CrowdSecStateFile)
 	w("BACKUP=$(mktemp -d /var/tmp/cf-crowdsec.XXXXXX)")
-	w("trap 'rm -rf \"$BACKUP\"' EXIT")
+	w("trap 'cf_norestart_off; rm -rf \"$BACKUP\"' EXIT")
 	b.WriteString(nginxGuardScript)
 	w("cf_nginx_guard")
+	w("")
+	b.WriteString(portPreflightScript)
 	w("")
 	w(`echo "== CrowdSec installeren"`)
 	w("if ! command -v cscli >/dev/null 2>&1; then")
@@ -33,8 +35,10 @@ func Script(p Plan) string {
 	w("  curl -fsSL https://packagecloud.io/crowdsec/crowdsec/gpgkey | gpg --dearmor --yes -o /etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg")
 	w(`  echo "deb [signed-by=/etc/apt/keyrings/crowdsec_crowdsec-archive-keyring.gpg] https://packagecloud.io/crowdsec/crowdsec/any any main" > /etc/apt/sources.list.d/crowdsec_crowdsec.list`)
 	w("  apt-get update -q")
-	w("  # Botst de standaardpoort 8080 (bv. de ClusterForge-server zelf), dan start")
-	w("  # CrowdSec bij de installatie niet; de poort gaat hieronder om en dan opnieuw.")
+	w("  # Het pakket start CrowdSec meteen op 127.0.0.1:8080, de poort van de")
+	w("  # ClusterForge-server. Tijdens de installatie mag geen dienst starten; de")
+	w("  # poort gaat hieronder eerst om en pas dan start CrowdSec.")
+	w("  cf_norestart_on")
 	w("  apt-get install -y -q crowdsec || INSTALL_RETRY=1")
 	w("else")
 	w(`  echo "CrowdSec staat er al: $(cscli version 2>&1 | grep -m1 -o 'v[0-9][0-9.]*' || true)"`)
@@ -42,9 +46,11 @@ func Script(p Plan) string {
 	if p.Bouncer {
 		w("if ! command -v crowdsec-firewall-bouncer >/dev/null 2>&1; then")
 		w(`  echo "== nftables-bouncer installeren"`)
+		w("  cf_norestart_on")
 		w("  apt-get install -y -q crowdsec-firewall-bouncer-nftables")
 		w("fi")
 	}
+	w("cf_norestart_off")
 	w("")
 	b.WriteString(lapiPortScript)
 	w("if [ -n \"${INSTALL_RETRY:-}\" ]; then dpkg --configure -a; fi")
@@ -161,19 +167,22 @@ const nginxGuardScript = `cf_nginx_guard() {
 }
 `
 
-// lapiPortScript houdt de lokale API van CrowdSec weg van poorten die iets
-// anders nodig heeft. Standaard luistert die op 127.0.0.1:8080, net als de
-// ClusterForge-server en veel containers; wie dan als laatste start, faalt.
-// De poort gaat om als iets anders dan CrowdSec op die poort luistert, of
-// als een container (ook een gestopte) die poort op de host publiceert. Een
-// eerder gekozen andere poort blijft staan; elke keer toepassen controleert
-// het opnieuw, zodat ClusterForge nooit naar 8080 terugzet.
-const lapiPortScript = `echo "== Poort van de lokale API"
-CFG=/etc/crowdsec/config.yaml
+// portPreflightScript zoekt de poort voor de lokale API van CrowdSec vóór er
+// iets geïnstalleerd wordt. Standaard luistert die op 127.0.0.1:8080, de poort
+// van de ClusterForge-server en veel containers; wie dan als laatste start,
+// faalt (storing 2026-11-17, en op de CF-nodes 2026-12-02). Daarom gebruikt
+// ClusterForge 8080 nooit, ook niet als die poort net vrij is (een herstartende
+// server laat hem even los). Voorkeur 8079 (zo staat het op de CF-nodes), dan
+// 8081-8099. Een poort is bezet als iets anders dan CrowdSec erop luistert of
+// een container (ook een gestopte) hem op de host publiceert. Is er geen vrije
+// poort, dan stopt het script vóór de installatie.
+const portPreflightScript = `CFG=/etc/crowdsec/config.yaml
 CRED=/etc/crowdsec/local_api_credentials.yaml
 BCFG=/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+CF_LAPI_FORBIDDEN=8080
 cf_port_taken() {
   local p=$1
+  [ "$p" = "$CF_LAPI_FORBIDDEN" ] && return 0
   if ss -ltnpH "sport = :$p" 2>/dev/null | grep -v '"crowdsec"' | grep -q .; then return 0; fi
   if command -v docker >/dev/null 2>&1; then
     local ids; ids=$(docker ps -aq 2>/dev/null || true)
@@ -181,17 +190,55 @@ cf_port_taken() {
   fi
   return 1
 }
+cf_lapi_current() {
+  [ -f "$CFG" ] || return 0
+  sed -n 's/^[[:space:]]*listen_uri:[[:space:]]*["]\{0,1\}[^:"]*:\([0-9]\{1,5\}\).*/\1/p' "$CFG" | head -n1
+}
+cf_lapi_pick() {
+  local cur p
+  cur=$(cf_lapi_current)
+  if [ -n "$cur" ] && ! cf_port_taken "$cur"; then echo "$cur"; return 0; fi
+  for p in 8079 $(seq 8081 8099); do
+    [ "$p" = "$cur" ] && continue
+    if ! cf_port_taken "$p" && ! ss -ltnH "sport = :$p" 2>/dev/null | grep -q .; then echo "$p"; return 0; fi
+  done
+  return 1
+}
+echo "== Poortcontrole vooraf"
+if ! LAPI_PORT=$(cf_lapi_pick); then
+  echo "Geen vrije poort voor de lokale API van CrowdSec (8079, 8081-8099 zijn bezet; 8080 is voor ClusterForge). Er is niets geïnstalleerd." >&2
+  exit 1
+fi
+echo "  lokale API: 127.0.0.1:$LAPI_PORT"
+# Geen dienst laten starten zolang de pakketten geïnstalleerd worden.
+CF_POLICY=/usr/sbin/policy-rc.d
+cf_norestart_on() {
+  [ -n "${CF_NORESTART:-}" ] && return 0
+  if [ -e "$CF_POLICY" ]; then cp -a "$CF_POLICY" "$BACKUP/policy-rc.d"; fi
+  printf '#!/bin/sh\n# ClusterForge: tijdelijk tijdens de CrowdSec-installatie\nexit 101\n' > "$CF_POLICY"
+  chmod 0755 "$CF_POLICY"
+  CF_NORESTART=1
+}
+cf_norestart_off() {
+  [ -n "${CF_NORESTART:-}" ] || return 0
+  if [ -e "$BACKUP/policy-rc.d" ]; then cp -a "$BACKUP/policy-rc.d" "$CF_POLICY"; else rm -f "$CF_POLICY"; fi
+  CF_NORESTART=""
+}
+`
+
+// lapiPortScript zet de gekozen poort (LAPI_PORT uit portPreflightScript) in
+// de configuratie van CrowdSec en de bouncer. Elke keer toepassen controleert
+// het opnieuw, zodat ClusterForge nooit naar 8080 terugzet.
+const lapiPortScript = `echo "== Poort van de lokale API"
 if [ -f "$CFG" ]; then
-  CUR=$(sed -n 's/^[[:space:]]*listen_uri:[[:space:]]*["]\{0,1\}[^:"]*:\([0-9]\{1,5\}\).*/\1/p' "$CFG" | head -n1)
+  CUR=$(cf_lapi_current)
   CUR=${CUR:-8080}
-  NEW=$CUR
-  if cf_port_taken "$CUR"; then
-    NEW=""
-    for p in $(seq 8081 8099); do
-      if ! cf_port_taken "$p" && ! ss -ltnH "sport = :$p" 2>/dev/null | grep -q .; then NEW=$p; break; fi
-    done
-    [ -n "$NEW" ] || { echo "Geen vrije poort tussen 8081 en 8099 voor de lokale API van CrowdSec." >&2; exit 1; }
-    echo "  poort $CUR is bezet door iets anders: de lokale API gaat naar 127.0.0.1:$NEW"
+  if cf_port_taken "$LAPI_PORT"; then
+    LAPI_PORT=$(cf_lapi_pick) || { echo "Geen vrije poort meer voor de lokale API van CrowdSec." >&2; exit 1; }
+  fi
+  NEW=$LAPI_PORT
+  if [ "$NEW" != "$CUR" ]; then
+    echo "  poort $CUR is niet bruikbaar (8080 is voor ClusterForge, of bezet): de lokale API gaat naar 127.0.0.1:$NEW"
   else
     echo "  127.0.0.1:$CUR"
   fi

@@ -380,13 +380,27 @@ export type ToolsNode = {
   error: string;
   tools: ToolRow[];
 };
-export type ToolsOverview = { protocol: number; tools: ToolInfo[]; nodes: ToolsNode[] };
+// De wachtrij van zware toolacties (HA 6/12, punt 6).
+export type ToolQueueEntry = {
+  node_id: string;
+  hostname: string;
+  tool: string;
+  action: string;
+  queued_at: string;
+  started_at?: string;
+  host?: string;
+  why?: string;
+};
+export type ToolsOverview = { protocol: number; tools: ToolInfo[]; nodes: ToolsNode[]; queue?: ToolQueueEntry[] };
 
 export function useSecurityTools() {
   return useQuery({
     queryKey: [...key, "tools"],
     queryFn: async () => unwrap(await api.GET("/security/tools")) as unknown as ToolsOverview,
-    refetchInterval: (q) => ((q.state.data as ToolsOverview | undefined)?.nodes.some((n) => n.tools.some((t) => t.running)) ? 10_000 : 60_000),
+    refetchInterval: (q) => {
+      const d = q.state.data as ToolsOverview | undefined;
+      return d?.nodes.some((n) => n.tools.some((t) => t.running)) || (d?.queue?.length ?? 0) > 0 ? 10_000 : 60_000;
+    },
   });
 }
 
