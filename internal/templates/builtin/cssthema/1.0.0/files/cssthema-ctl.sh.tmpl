@@ -140,7 +140,7 @@ draait_versie() {
     i=$((i + 1))
     sleep "${CF_CT_SLEEP:-2}"
   done
-  echo "cssthema antwoordt niet gezond op /readyz na de herstart${want:+ (commit $want)}; laatste regels van "$API":" >&2
+  echo "cssthema antwoordt niet gezond op /readyz na de herstart${want:+ (commit $want)}; laatste regels van $API:" >&2
   journalctl -u "$API" -n 15 --no-pager -o cat 2>/dev/null >&2
   return 1
 }
