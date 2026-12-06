@@ -32,7 +32,16 @@ database:
     # verbindt het vanaf zijn container.
     client_networks: 172.16.0.0/12
   steps:
-    - { kind: db_user, user: authentik, password: "{{ .params.db_password }}", grant_on: authentik }
+    # Authentik 2025.10+ heeft geen Redis meer en houdt per node ~100 idle
+    # verbindingen open; zonder deze grens liep max_connections vol en gaf
+    # Authentik fout 500 (1/12). Een verbinding die 2 minuten niets doet,
+    # sluit PostgreSQL zelf; Authentik opent een nieuwe als hij er een nodig
+    # heeft.
+    - kind: db_user
+      user: authentik
+      password: "{{ .params.db_password }}"
+      grant_on: authentik
+      role_settings: { idle_session_timeout: 120s }
 
 params:
   - name: vip

@@ -15,7 +15,7 @@ const StuckSince = 59
 
 // StuckStartSince is de eerste protocolversie die een gefaalde start van
 // MariaDB leest en herstelt (StuckFixStart, StuckRootDropIn; 6/12).
-const StuckStartSince = 60
+const StuckStartSince = 61
 
 // DBStuck is het databaseverzoek voor een vastgelopen MariaDB.
 const DBStuck = "stuck"

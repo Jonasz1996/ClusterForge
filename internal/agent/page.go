@@ -40,6 +40,19 @@ var (
 	pageStyleRe  = regexp.MustCompile(`(?is)<(style|noscript|template)\b[^>]*>.*?</(style|noscript|template)\s*>`)
 	pageTagRe    = regexp.MustCompile(`(?s)<[^>]*>`)
 	pageHeadRe   = regexp.MustCompile(`(?is)<head\b.*?</head\s*>`)
+	// Scripts op dezelfde host en de CSS-bestanden die ze pas later laden (code-splitting:
+	// Vite, webpack). Zo ziet cssthema na een app-update ook die regels.
+	pageScriptSrcRe = regexp.MustCompile(`(?is)<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']`)
+	pageLaterCSSRe  = regexp.MustCompile("[\"'`]((?:\\.{0,2}/)?[A-Za-z0-9_./-]+\\.css)(?:\\?[^\"'`\\s]*)?[\"'`]")
+	pageHeadEndRe   = regexp.MustCompile(`(?i)</head\s*>`)
+)
+
+// Grenzen voor de CSS die scripts pas later laden: niet meer dan zoveel scripts lezen, en
+// stoppen zodra alle CSS samen zo groot is (de zip mag gecomprimeerd 640 kB zijn).
+const (
+	maxLaterScripts  = 8
+	maxLaterSheets   = 15
+	maxLaterCSSBytes = 1536 << 10
 )
 
 // pageAssetExt zijn de afbeeldingen en fonts die mee mogen.
@@ -266,7 +279,9 @@ func (f *pageFetcher) capture(ctx context.Context, start string) (*protocol.Page
 				attrs[k] = v
 			}
 		}
-		if !strings.Contains(" "+strings.ToLower(attrs["rel"])+" ", " stylesheet ") || attrs["href"] == "" {
+		rel := " " + strings.ToLower(attrs["rel"]) + " "
+		preload := strings.Contains(rel, " preload ") && strings.EqualFold(attrs["as"], "style")
+		if (!strings.Contains(rel, " stylesheet ") && !preload) || attrs["href"] == "" {
 			return tag
 		}
 		u, ok := f.sameHost(base, attrs["href"])
@@ -286,6 +301,59 @@ func (f *pageFetcher) capture(ctx context.Context, start string) (*protocol.Page
 		}
 		return []byte(`<link rel="stylesheet" href="` + name + `"` + media + `>`)
 	})
+
+	// CSS die de app pas later laadt (een route, een dialoog): uit de scripts op dezelfde
+	// host. Wat niet bestaat is een gok die niet uitkwam, geen ontbrekende stylesheet.
+	size := 0
+	for _, sh := range sheets {
+		size += len(sh.data)
+	}
+	var later []string
+	scripts := 0
+	for _, m := range pageScriptSrcRe.FindAllSubmatch(body, -1) {
+		if scripts >= maxLaterScripts || len(later) >= maxLaterSheets || size >= maxLaterCSSBytes {
+			break
+		}
+		su, ok := f.sameHost(base, html.UnescapeString(string(m[1])))
+		if !ok || !strings.HasSuffix(strings.ToLower(su.Path), ".js") {
+			continue
+		}
+		scripts++
+		res, js, err := f.get(ctx, su, protocol.MaxPageHTML, "*/*")
+		if err != nil || res.StatusCode != http.StatusOK {
+			continue
+		}
+		for _, cm := range pageLaterCSSRe.FindAllSubmatch(js, -1) {
+			if len(later) >= maxLaterSheets || size >= maxLaterCSSBytes {
+				break
+			}
+			ref := string(cm[1])
+			// Vite schrijft "assets/x.css" ten opzichte van de basis van de app.
+			cu, ok := f.sameHost(base, ref)
+			if !ok || seen[zipName(cu)] {
+				continue
+			}
+			missing := len(out.Missing)
+			name, ok := addSheet(cu, 0)
+			out.Missing = out.Missing[:missing]
+			if !ok {
+				continue
+			}
+			later = append(later, name)
+			size += len(sheets[len(sheets)-1].data)
+		}
+	}
+	if len(later) > 0 {
+		var links bytes.Buffer
+		for _, name := range later {
+			links.WriteString(`<link rel="stylesheet" href="` + name + `" data-later>`)
+		}
+		if loc := pageHeadEndRe.FindIndex(page); loc != nil {
+			page = append(page[:loc[0]:loc[0]], append(links.Bytes(), page[loc[0]:]...)...)
+		} else {
+			page = append(page, links.Bytes()...)
+		}
+	}
 
 	sum := sha256.New()
 	sum.Write(page)

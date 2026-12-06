@@ -227,6 +227,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-waakhond-herstart", dir+"/run-waakhond-herstart",
 		"/sys/fs/cgroup", dir+"/cg",
 		"/var/log/cf-platform-heap", dir+"/heaplog",
+		"/var/log/cf-platform-qbit.log", dir+"/qbitlog",
 		"/var/backups/cf-platform", dir+"/backups",
 		"/var/lib/clusterforge", dir+"/varlib",
 		"/var/lib/cf-platform", dir+"/cfp",
@@ -2041,5 +2042,65 @@ func TestMediaPlatformOvername(t *testing.T) {
 	n.set(map[string]*string{"vip": on("")})
 	if out, _ := n.run("status"); strings.Contains(out, "Klaar om het platform over te nemen") {
 		t.Fatalf("status van de actieve node:\n%s", out)
+	}
+}
+
+// TestMediaPlatformQbitStandby (bug 2 van 6/12): qBittorrent draait op elke
+// node met mediabeheer, op een stand-by gepauzeerd en met de login van de
+// actieve node; de node die het VIP krijgt, haalt de pauze eraf.
+func TestMediaPlatformQbitStandby(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"arr": true})
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	conf := filepath.Join(n.dir, "cfp/arr/qbittorrent/qBittorrent/qBittorrent.conf")
+	must(t, os.MkdirAll(filepath.Dir(conf), 0o755))
+	must(t, os.WriteFile(conf, []byte("[BitTorrent]\nSession\\DefaultSavePath=/downloads\n\n[Preferences]\nWebUI\\Username=Jonas\n"), 0o644))
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "data/.cf-platform-active": on("x\n"),
+		"src/infra/single/compose.arr.yaml": on(""),
+	})
+	lees := func() string { b, _ := os.ReadFile(conf); return string(b) }
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("check: %v %s", err, out)
+	}
+	n.waitFor("qBittorrent start op de stand-by", func() bool { return strings.Contains(n.log(), " up -d --no-deps qbittorrent\n") })
+	n.waitFor("login bewaard", func() bool { _, err := os.Stat(filepath.Join(n.dir, "run-arr.qbit-login")); return err == nil })
+	if c := lees(); !strings.Contains(c, "[BitTorrent]\nSession\\StartPaused=true\nSession\\DefaultSavePath=/downloads\n") {
+		t.Fatalf("pauze niet gezet:\n%s", c)
+	}
+	// Draait al met dezelfde login: niets.
+	n.set(map[string]*string{"arr-running": on("")})
+	_ = os.Remove(filepath.Join(n.dir, "log"))
+	if _, err := n.run("check"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if l := n.log(); strings.Contains(l, "up -d") || strings.Contains(l, "docker stop") {
+		t.Fatalf("herstart zonder reden:\n%s", n.log())
+	}
+	// Een nieuwe login via de sync: stoppen (zonder de config te verliezen) en opnieuw starten.
+	must(t, os.WriteFile(conf, []byte(strings.Replace(lees(), "Username=Jonas", "Username=Ander", 1)), 0o644))
+	if _, err := n.run("check"); err != nil {
+		t.Fatal(err)
+	}
+	n.waitFor("herstart na een nieuwe login", func() bool {
+		l := n.log()
+		return strings.Contains(l, "docker stop qbit1") && strings.Contains(l, " up -d --no-deps qbittorrent\n")
+	})
+	if !strings.Contains(lees(), "Username=Ander") {
+		t.Fatalf("de gesyncte login ging verloren:\n%s", lees())
+	}
+	// De node krijgt het VIP: stoppen, pauze eraf, koppelen, starten.
+	time.Sleep(200 * time.Millisecond)
+	n.set(map[string]*string{"vip": on(""), "healthy": on(""),
+		"services": on("platform\nqbittorrent\nprowlarr\n"), "cli-arr-koppel": on("qBittorrent: al gekoppeld\n")})
+	out, err := n.upArr()
+	if err != nil {
+		t.Fatalf("up: %v %s", err, out)
+	}
+	l := n.log()
+	stop, koppel := strings.Index(l, "docker stop qbit1"), strings.Index(l, "arr-koppel")
+	if stop < 0 || koppel < stop || !strings.Contains(lees(), "Session\\StartPaused=false\n") {
+		t.Fatalf("VIP-start: stop %d koppel %d\n%s\n%s", stop, koppel, l, lees())
 	}
 }

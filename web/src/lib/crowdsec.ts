@@ -140,7 +140,7 @@ export function crowdSecState(n: CrowdSecNode): { label: string; tone: "slate" |
   return { label: "beschermd", tone: "green" };
 }
 
-export const originLabel: Record<string, string> = { auto: "herkend", extra: "zelf aangezet", off: "uitgezet" };
+export const originLabel: Record<string, string> = { auto: "herkend", cluster: "van het cluster", extra: "zelf aangezet", off: "uitgezet" };
 
 const flagBase = 0x1f1e6;
 /** Vlag-emoji van een landcode, zoals NL → 🇳🇱. */

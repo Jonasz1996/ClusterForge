@@ -718,7 +718,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready",
+	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready", "crowdsec.parser_silent",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -769,6 +769,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// gefaald is (opdracht Jonas 6/12): altijd.
 	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
 		"node.service_failed_long", "node.service_failed_recovered")
+	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
+	// rolinstelling, altijd.
+	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -839,6 +842,36 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"key"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "crowdsec.parser_silent" {
+		host, _ := e.Payload["hostname"].(string)
+		src, _ := e.Payload["source"].(string)
+		m.Title = "CrowdSec op " + host + " herkent niets in " + src
+		m.Body = e.Summary + ". Aanvallen in die logs ziet CrowdSec dus niet. Kijk bij CrowdSec → node → profielen of de collectie en het logtype kloppen (cscli metrics op de node)."
+		m.Tags = []string{"shield"}
+		if r.Link != "" {
+			m.Link = r.Link + "/crowdsec"
+		}
+		return m, true
+	}
+	if e.Action == "cluster.database_conns_alarm" || e.Action == "cluster.database_conns_role_timeout" {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		if e.Action == "cluster.database_conns_alarm" {
+			m.Title = "PostgreSQL op " + host + ": verbindingen bijna op"
+			m.Body = reason + ". Nieuwe verbindingen worden weldra geweigerd (apps geven fout 500). ClusterForge brak al idle verbindingen af; " +
+				"kijk welke app zoveel openhoudt (Databases → verbindingen) of verhoog max_connections."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		} else {
+			role, _ := e.Payload["role"].(string)
+			m.Title = "PostgreSQL op " + host + ": idle_session_timeout op " + role
+			m.Body = reason + ". ClusterForge zette idle_session_timeout = 120s op die rol, zodat PostgreSQL verbindingen die 2 minuten niets doen zelf sluit."
+			m.Tags = []string{"wrench"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
 		}
 		return m, true
 	}
