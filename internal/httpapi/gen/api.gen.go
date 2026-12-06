@@ -1505,15 +1505,18 @@ func (e CrowdSecNotifyChannelInputReminders) Valid() bool {
 
 // Defines values for CrowdSecProfileOrigin.
 const (
-	CrowdSecProfileOriginAuto  CrowdSecProfileOrigin = "auto"
-	CrowdSecProfileOriginExtra CrowdSecProfileOrigin = "extra"
-	CrowdSecProfileOriginOff   CrowdSecProfileOrigin = "off"
+	CrowdSecProfileOriginAuto    CrowdSecProfileOrigin = "auto"
+	CrowdSecProfileOriginCluster CrowdSecProfileOrigin = "cluster"
+	CrowdSecProfileOriginExtra   CrowdSecProfileOrigin = "extra"
+	CrowdSecProfileOriginOff     CrowdSecProfileOrigin = "off"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecProfileOrigin enum.
 func (e CrowdSecProfileOrigin) Valid() bool {
 	switch e {
 	case CrowdSecProfileOriginAuto:
+		return true
+	case CrowdSecProfileOriginCluster:
 		return true
 	case CrowdSecProfileOriginExtra:
 		return true

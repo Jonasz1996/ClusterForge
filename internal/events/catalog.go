@@ -200,6 +200,8 @@ var Known = map[string]Spec{
 	"crowdsec.node_managed":          {CategorySecurity, "CrowdSec aangezet op node"},
 	"crowdsec.node_unmanaged":        {CategorySecurity, "CrowdSec-beheer uitgezet op node"},
 	"crowdsec.node_configured":       {CategorySecurity, "CrowdSec-profielen of bouncer van node gewijzigd"},
+	"crowdsec.parser_silent":         {CategorySecurity, "CrowdSec: logbron zonder één herkende regel"},
+	"crowdsec.parser_ok":             {CategorySecurity, "CrowdSec: logbron wordt weer herkend"},
 	"crowdsec.applied":               {CategorySecurity, "CrowdSec-configuratie toegepast op node"},
 	"crowdsec.apply_failed":          {CategorySecurity, "CrowdSec toepassen mislukt"},
 	"crowdsec.removed":               {CategorySecurity, "CrowdSec verwijderd van node"},

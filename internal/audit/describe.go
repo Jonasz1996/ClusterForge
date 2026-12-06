@@ -494,6 +494,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.database_node_out":
 		return fmt.Sprintf("%s doet niet mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name) + colon(str(p, "reason"))
+	case "crowdsec.parser_silent":
+		return fmt.Sprintf("CrowdSec op %s: bron %s las %s regels en herkende er geen enkele (verkeerd type of parser?)", str(p, "hostname"), str(p, "source"), num(p["read"]))
+	case "crowdsec.parser_ok":
+		return fmt.Sprintf("CrowdSec op %s: bron %s wordt weer herkend", str(p, "hostname"), str(p, "source"))
 	case "cluster.database_conns_freed":
 		s := fmt.Sprintf("PostgreSQL op %s: %s idle verbindingen afgebroken", str(p, "hostname"), num(p["terminated"]))
 		if e := str(p, "error"); e != "" {

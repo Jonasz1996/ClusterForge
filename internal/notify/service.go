@@ -718,7 +718,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping", "auth.login_new_ip",
+	"vip.flapping", "auth.login_new_ip", "crowdsec.parser_silent",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -838,6 +838,17 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"key"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "crowdsec.parser_silent" {
+		host, _ := e.Payload["hostname"].(string)
+		src, _ := e.Payload["source"].(string)
+		m.Title = "CrowdSec op " + host + " herkent niets in " + src
+		m.Body = e.Summary + ". Aanvallen in die logs ziet CrowdSec dus niet. Kijk bij CrowdSec → node → profielen of de collectie en het logtype kloppen (cscli metrics op de node)."
+		m.Tags = []string{"shield"}
+		if r.Link != "" {
+			m.Link = r.Link + "/crowdsec"
 		}
 		return m, true
 	}

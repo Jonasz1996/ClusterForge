@@ -49,6 +49,7 @@ var classes = map[string]Class{
 	"logs.view_saved": ClassInfo, "logs.view_deleted": ClassInfo,
 	"stack.imported": ClassInfo, "stack.saved": ClassChange, "stack.released": ClassChange, "stack.action": ClassChange,
 	"crowdsec.settings_changed": ClassChange, "crowdsec.node_managed": ClassChange, "crowdsec.node_unmanaged": ClassChange,
+	"crowdsec.parser_silent": ClassSymptom, "crowdsec.parser_ok": ClassInfo,
 	"crowdsec.node_configured": ClassChange, "crowdsec.applied": ClassChange, "crowdsec.apply_failed": ClassSymptom,
 	"crowdsec.removed": ClassChange, "crowdsec.ban_added": ClassInfo, "crowdsec.ban_removed": ClassInfo, "crowdsec.ban_shared": ClassInfo,
 	"firewall.settings_changed": ClassChange, "firewall.mode_changed": ClassChange, "firewall.applied": ClassChange,

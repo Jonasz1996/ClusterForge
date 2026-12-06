@@ -19687,7 +19687,7 @@ export interface components {
             key: string;
             name: string;
             /** @enum {string} */
-            origin: "auto" | "extra" | "off";
+            origin: "auto" | "cluster" | "extra" | "off";
             reason?: string;
             note?: string;
             sources?: string[];

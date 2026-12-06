@@ -177,7 +177,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 370 | CrowdSec: apps op een agent herkennen (bv. Authentik, NPM) en automatisch de juiste collecties en parsers installeren, gelijk op alle nodes van een cluster, met alarm als een parser 0 regels herkent | crowdsec | H | Opdracht Jonas 1/12: wat met de hand gebeurt, moet automatisch. Na de tokenstop, direct na 368-369. |
 | 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
 | 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
 | 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |
@@ -551,3 +550,4 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 363 | CLI db selfheal | #641 |
 | 368 | Authentik: idle_session_timeout = 120s op de rol authentik (role_settings in db_user) | PG-verbindingen |
 | 369 | Zelfherstel PostgreSQL-verbindingen: idle afbreken vanaf 80%, idle_session_timeout op een rol met veel idle verbindingen, alarm vanaf 90% | PG-verbindingen |
+| 370 | CrowdSec: profielen gelijk op alle nodes van een cluster (oorsprong "van het cluster"), alarm crowdsec.parser_silent als een bron niets herkent | PG-verbindingen |

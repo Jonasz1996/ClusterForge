@@ -67,6 +67,9 @@ type Service struct {
 
 	tick      sync.Mutex
 	lastPrune time.Time
+	// silent: bronnen (node/bron) waarvoor het alarm "parser herkent niets"
+	// al gegeven is (backlog 370).
+	silent map[string]bool
 
 	listMu   sync.Mutex
 	listKick chan struct{}
@@ -233,7 +236,26 @@ func (s *Service) refreshPlan(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return s.savePlan(ctx, n, Build(n.Signals(), n.Config(), set.Whitelist))
+	cfg, err := s.configWithPeers(ctx, n)
+	if err != nil {
+		return err
+	}
+	return s.savePlan(ctx, n, Build(n.Signals(), cfg, set.Whitelist))
+}
+
+// configWithPeers is de stand van n met de profielen van de andere nodes
+// van zijn cluster (backlog 370).
+func (s *Service) configWithPeers(ctx context.Context, n Node) (NodeConfig, error) {
+	cfg := n.Config()
+	if n.ClusterID == nil {
+		return cfg, nil
+	}
+	nodes, err := s.Nodes(ctx)
+	if err != nil {
+		return cfg, err
+	}
+	cfg.Peers = ClusterPeers(nodes)[n.NodeID]
+	return cfg, nil
 }
 
 func (s *Service) savePlan(ctx context.Context, n Node, p Plan) error {
@@ -364,7 +386,11 @@ func (s *Service) prepare(ctx context.Context, p applyParams) (script, hash stri
 	if err != nil {
 		return "", "", Plan{}, err
 	}
-	plan = Build(n.Signals(), n.Config(), set.Whitelist)
+	cfg, err := s.configWithPeers(ctx, n)
+	if err != nil {
+		return "", "", Plan{}, err
+	}
+	plan = Build(n.Signals(), cfg, set.Whitelist)
 	if err := s.savePlan(ctx, n, plan); err != nil {
 		return "", "", Plan{}, err
 	}
@@ -424,6 +450,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	now := s.Now()
+	peers := ClusterPeers(nodes)
 	var fresh []sharedBan
 	// De enroll-sleutel wordt pas ontsleuteld als een node hem nodig heeft.
 	consoleKey, consoleErr := "", error(nil)
@@ -443,7 +470,10 @@ func (s *Service) Tick(ctx context.Context) error {
 			nodes[i] = n
 		}
 		if n.Status != nil {
-			plan := Build(n.Signals(), n.Config(), set.Whitelist)
+			s.checkSilent(ctx, n)
+			cfg := n.Config()
+			cfg.Peers = peers[n.NodeID]
+			plan := Build(n.Signals(), cfg, set.Whitelist)
 			if plan.Hash != n.PlanHash {
 				if err := s.savePlan(ctx, n, plan); err != nil {
 					return err
@@ -800,4 +830,29 @@ func (s *Service) Refresh(ctx context.Context, id uuid.UUID) (Node, error) {
 		return Node{}, err
 	}
 	return s.Node(ctx, id)
+}
+
+// SilentMinRead: vanaf zoveel gelezen regels zonder één herkende regel is
+// een logbron verdacht (verkeerd type of een parser die niet past).
+const SilentMinRead = 100
+
+// checkSilent geeft één alarm per node en bron als CrowdSec regels leest
+// maar er geen enkele herkent, en een melding als dat weer goed is
+// (backlog 370).
+func (s *Service) checkSilent(ctx context.Context, n Node) {
+	if s.silent == nil {
+		s.silent = map[string]bool{}
+	}
+	for _, src := range n.Status.Sources {
+		key := n.NodeID.String() + "|" + src.Source
+		bad := src.Read > SilentMinRead && src.Parsed == 0
+		switch {
+		case bad && !s.silent[key]:
+			s.silent[key] = true
+			s.event(ctx, events.System(), &n, "crowdsec.parser_silent", map[string]any{"source": src.Source, "read": src.Read, "unparsed": src.Unparsed})
+		case !bad && s.silent[key] && src.Parsed > 0:
+			delete(s.silent, key)
+			s.event(ctx, events.System(), &n, "crowdsec.parser_ok", map[string]any{"source": src.Source, "parsed": src.Parsed})
+		}
+	}
 }

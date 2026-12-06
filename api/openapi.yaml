@@ -20822,7 +20822,7 @@ components:
       properties:
         key: { type: string }
         name: { type: string }
-        origin: { type: string, enum: [auto, extra, off] }
+        origin: { type: string, enum: [auto, cluster, extra, off] }
         reason: { type: string }
         note: { type: string }
         sources: { type: array, items: { type: string } }
