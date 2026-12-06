@@ -10,6 +10,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +37,8 @@ type RecipeDBStep struct {
 	Path           string
 	TrustFunctions bool
 	Unless         string
+	// RoleSettings: ALTER ROLE ... SET bij PostgreSQL (backlog 368).
+	RoleSettings map[string]string
 }
 
 // RecipeDBResult is wat een stap deed, voor het logboek. Het wachtwoord
@@ -91,6 +95,15 @@ func (s *Service) RunRecipeDatabase(ctx context.Context, clusterID, id uuid.UUID
 			msg = "gebruiker " + st.User + " met zijn wachtwoord"
 			if st.GrantOn != "" {
 				msg += " en alle rechten op " + st.GrantOn
+			}
+			if len(st.RoleSettings) > 0 && t.engine == protocol.DBPostgreSQL {
+				if agents[t.node.NodeID] >= protocol.PGConnsSince {
+					req.Ensure.RoleSettings = st.RoleSettings
+					msg += ", " + roleSettingsText(st.RoleSettings)
+				} else {
+					msg += fmt.Sprintf("; rolinstellingen (%s) NIET gezet: de agent op %s heeft protocol %d en dat vraagt %d (Nodes → Agents bijwerken)",
+						roleSettingsText(st.RoleSettings), t.node.Hostname, agents[t.node.NodeID], protocol.PGConnsSince)
+				}
 			}
 		case "db_import":
 			req = protocol.DBRequest{Op: protocol.DBImport, Import: &protocol.DBImportRequest{
@@ -172,7 +185,8 @@ func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUI
 	run := make([]RecipeDBStep, len(steps))
 	for i, st := range steps {
 		run[i] = RecipeDBStep{Kind: st.Kind, Database: st.Database, Charset: st.Charset, Collation: st.Collation, User: st.User,
-			Password: st.Password, GrantOn: st.GrantOn, Path: st.Path, TrustFunctions: st.TrustFunctions, Unless: st.Unless}
+			Password: st.Password, GrantOn: st.GrantOn, Path: st.Path, TrustFunctions: st.TrustFunctions, Unless: st.Unless,
+			RoleSettings: st.RoleSettings}
 	}
 	if compID == uuid.Nil {
 		// Na een nieuwe versie toepassen: de database van het cluster, als
@@ -227,4 +241,18 @@ func (s *Service) WaitRecipes() {
 	s.wgMu.Lock()
 	defer s.wgMu.Unlock()
 	s.wg.Wait()
+}
+
+// roleSettingsText is k = v, gesorteerd, voor het logboek.
+func roleSettingsText(m map[string]string) string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, len(keys))
+	for i, k := range keys {
+		parts[i] = k + " = " + m[k]
+	}
+	return strings.Join(parts, ", ")
 }

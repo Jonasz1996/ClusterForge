@@ -97,6 +97,9 @@ type DBStep struct {
 	Path           string `yaml:"path,omitempty" json:"path,omitempty"`
 	TrustFunctions bool   `yaml:"trust_functions,omitempty" json:"trust_functions,omitempty"`
 	Unless         string `yaml:"unless,omitempty" json:"unless,omitempty"`
+	// RoleSettings zet bij db_user op PostgreSQL instellingen op de rol,
+	// zoals idle_session_timeout: 120s (backlog 368).
+	RoleSettings map[string]string `yaml:"role_settings,omitempty" json:"role_settings,omitempty"`
 }
 
 var dbStepKinds = map[string]bool{"db_database": true, "db_user": true, "db_import": true}

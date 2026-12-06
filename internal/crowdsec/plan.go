@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 // DefaultWhitelist zijn de netwerken die CrowdSec nooit bant: de eigen
@@ -21,14 +23,18 @@ type NodeConfig struct {
 	// Extra zijn profielen die Jonas zelf aanzet; Disabled die hij uitzet.
 	Extra    []string
 	Disabled []string
+	// Peers zijn profielen die op een andere node van hetzelfde cluster
+	// herkend zijn (backlog 370): elke node van een cluster krijgt dezelfde
+	// collecties, zodat een failover (NPM actief/passief) niets mist.
+	Peers map[string]*Match
 }
 
 // PlannedProfile is een profiel in het plan van een node.
 type PlannedProfile struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-	// Origin is auto (herkend), extra (zelf aangezet) of off (herkend maar
-	// uitgezet).
+	// Origin is auto (herkend), cluster (herkend op een andere node van
+	// het cluster), extra (zelf aangezet) of off (herkend maar uitgezet).
 	Origin  string   `json:"origin"`
 	Reason  string   `json:"reason,omitempty"`
 	Note    string   `json:"note,omitempty"`
@@ -83,6 +89,9 @@ func Build(s Signals, cfg NodeConfig, whitelist []string) Plan {
 			continue
 		case m != nil:
 			pp.Origin, pp.Reason, pp.Note = "auto", m.Reason, m.Note
+		case cfg.Peers[prof.Key] != nil:
+			m = cfg.Peers[prof.Key]
+			pp.Origin, pp.Reason, pp.Note = "cluster", m.Reason, m.Note
 		case slices.Contains(cfg.Extra, prof.Key):
 			pp.Origin = "extra"
 			m = &Match{Note: "Niet herkend op deze node: alleen de collection staat erop, zonder logbron."}
@@ -210,4 +219,55 @@ func whitelistYAML(list []string) string {
 		fmt.Fprintf(&b, "    - %s\n", yamlQuote(c))
 	}
 	return b.String()
+}
+
+// ClusterPeers geeft per node de profielen die op een andere node van
+// hetzelfde cluster herkend zijn en op deze node niet. Nodes zonder stand of
+// zonder cluster tellen niet mee.
+func ClusterPeers(nodes []Node) map[uuid.UUID]map[string]*Match {
+	type hit struct {
+		host string
+		m    *Match
+	}
+	byCluster := map[uuid.UUID]map[string]hit{}
+	own := map[uuid.UUID]map[string]bool{}
+	for _, n := range nodes {
+		if n.ClusterID == nil || n.Status == nil {
+			continue
+		}
+		sig := n.Signals()
+		own[n.NodeID] = map[string]bool{}
+		for _, prof := range Catalog {
+			if prof.Key == "linux" {
+				continue
+			}
+			m := prof.Detect(sig)
+			if m == nil {
+				continue
+			}
+			own[n.NodeID][prof.Key] = true
+			if byCluster[*n.ClusterID] == nil {
+				byCluster[*n.ClusterID] = map[string]hit{}
+			}
+			if _, ok := byCluster[*n.ClusterID][prof.Key]; !ok {
+				byCluster[*n.ClusterID][prof.Key] = hit{n.Hostname, m}
+			}
+		}
+	}
+	out := map[uuid.UUID]map[string]*Match{}
+	for _, n := range nodes {
+		if n.ClusterID == nil || own[n.NodeID] == nil {
+			continue
+		}
+		for key, h := range byCluster[*n.ClusterID] {
+			if own[n.NodeID][key] {
+				continue
+			}
+			if out[n.NodeID] == nil {
+				out[n.NodeID] = map[string]*Match{}
+			}
+			out[n.NodeID][key] = &Match{Reason: "herkend op " + h.host + " (zelfde cluster)", Sources: h.m.Sources, Note: h.m.Note}
+		}
+	}
+	return out
 }

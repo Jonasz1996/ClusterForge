@@ -438,6 +438,8 @@ type DBRequest struct {
 	Import *DBImportRequest `json:"import,omitempty"`
 	// Stuck hoort bij DBStuck.
 	Stuck *DBStuckRequest `json:"stuck,omitempty"`
+	// PGConns hoort bij DBPGConns.
+	PGConns *DBPGConnsRequest `json:"pg_conns,omitempty"`
 }
 
 // DBImportTimeout is hoe lang de agent een schema mag laden.
@@ -739,6 +741,10 @@ type DBEnsureRequest struct {
 	// dump terug te zetten: SUPERUSER, en geldig tot DBTempRoleTTL. Alleen
 	// voor een naam volgens DBTempRolePattern.
 	Restore bool `json:"restore,omitempty"`
+	// RoleSettings zet, bij PostgreSQL, instellingen op User met ALTER ROLE
+	// ... SET (sinds PGConnsSince; een oudere agent negeert ze). Alleen de
+	// sleutels in PGRoleSettingKeys, zoals idle_session_timeout = 120s.
+	RoleSettings map[string]string `json:"role_settings,omitempty"`
 }
 
 // DBDropRequest haalt Database weg, of User op elke host in Hosts.
@@ -872,6 +878,8 @@ type DBResponse struct {
 	Import *DBImportResult `json:"import,omitempty"`
 	// Stuck is het antwoord op DBStuck.
 	Stuck *DBStuckResult `json:"stuck,omitempty"`
+	// PGConns is het antwoord op DBPGConns.
+	PGConns *DBPGConnsResult `json:"pg_conns,omitempty"`
 }
 
 // DBServer is één MariaDB of PostgreSQL op een node.
