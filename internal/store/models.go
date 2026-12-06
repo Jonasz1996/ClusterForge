@@ -1904,6 +1904,13 @@ type PasswordResetRequest struct {
 	UsedAt    *time.Time
 }
 
+type Plugin struct {
+	Key       string
+	Enabled   bool
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
 type ProxmoxBackup struct {
 	ConnectionID uuid.UUID
 	Volid        string
