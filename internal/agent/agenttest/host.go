@@ -849,11 +849,26 @@ func (h *Host) systemctl(args []string) ([]byte, error) {
 	verb, name := args[0], strings.TrimSuffix(args[len(args)-1], ".service")
 	u, ok := h.units[name]
 	if verb == "cat" && ok {
-		// Zoals de unit van MariaDB op Debian: debian-start na het starten,
-		// tenzij de drop-in van ClusterForge er is.
-		out := "# /usr/lib/systemd/system/" + name + ".service\n[Service]\nExecStartPost=/etc/mysql/debian-start\n"
-		if h.MariaDB != nil && h.MariaDB.NoDebianStart {
-			out = "# /usr/lib/systemd/system/" + name + ".service\n[Service]\n"
+		// Zoals de unit van MariaDB op Debian 13 (11.8): systemctl als
+		// mysql in ExecStartPre/ExecStartPost en debian-start na het
+		// starten, en daarna de drop-ins uit /etc/systemd/system.
+		out := "# /usr/lib/systemd/system/" + name + ".service\n[Unit]\nDescription=MariaDB database server\n\n[Service]\nUser=mysql\n" +
+			"ExecStartPre=+/usr/bin/install -m 755 -o mysql -g root -d /var/run/mysqld\n" +
+			"ExecStartPre=/bin/sh -c \"systemctl unset-environment _WSREP_START_POSITION\"\n" +
+			"ExecStartPre=/bin/sh -c \"[ ! -e /usr/bin/galera_recovery ] && VAR= || \\\n" +
+			" VAR=`cd /usr/bin/..; /usr/bin/galera_recovery`; [ $? -eq 0 ] \\\n" +
+			" && systemctl set-environment _WSREP_START_POSITION=$VAR || exit 1\"\n" +
+			"ExecStart=/usr/sbin/mariadbd $MYSQLD_OPTS $_WSREP_NEW_CLUSTER $_WSREP_START_POSITION\n" +
+			"ExecStartPost=/bin/sh -c \"systemctl unset-environment _WSREP_START_POSITION\"\n"
+		if h.MariaDB == nil || !h.MariaDB.NoDebianStart {
+			out += "ExecStartPost=/etc/mysql/debian-start\n"
+		}
+		dir := filepath.Join("/etc/systemd/system", name+".service.d")
+		files, _ := filepath.Glob(filepath.Join(h.Root, dir, "*.conf"))
+		slices.Sort(files)
+		for _, f := range files {
+			b, _ := os.ReadFile(f)
+			out += "\n# " + filepath.Join(dir, filepath.Base(f)) + "\n" + string(b)
 		}
 		return []byte(out), nil
 	}
@@ -880,7 +895,18 @@ func (h *Host) systemctl(args []string) ([]byte, error) {
 			u.Active = false
 		}
 	case "start", "restart", "reload-or-restart":
+		if m := h.MariaDB; m != nil && (name == "mariadb" || name == "mysql") {
+			if _, err := os.Stat(filepath.Join(h.Root, "etc/systemd/system", name+".service.d", "zz-cf-systemctl-als-root.conf")); m.StartNeedsRoot && err != nil {
+				u.Active, u.Failed, u.Activating = false, true, false
+				return []byte("Job for " + name + ".service failed because the control process exited with error code.\n"), errors.New("exit status 1")
+			}
+			if m.UpOnStart {
+				m.Down = false
+			}
+		}
 		u.Active, u.Failed, u.Activating = true, false, false
+	case "reset-failed":
+		u.Failed = false
 	case "stop":
 		u.Active, u.Activating = false, false
 	default:

@@ -30,7 +30,7 @@ const stuckDropIn = `# ClusterForge: geen automatische mariadb-upgrade bij het s
 # timeout, als de node Synced is. Weghalen: dit bestand en daemon-reload.
 [Service]
 ExecStartPost=
-ExecStartPost=/bin/sh -c "systemctl unset-environment _WSREP_START_POSITION"
+ExecStartPost=+/bin/sh -c "systemctl unset-environment _WSREP_START_POSITION"
 `
 
 func (a *Agent) dbStuck(ctx context.Context, req *protocol.DBStuckRequest) protocol.DBResponse {
@@ -53,6 +53,12 @@ func (a *Agent) dbStuck(ctx context.Context, req *protocol.DBStuckRequest) proto
 	if dropIn, err := a.stuckAutoUpgrade(ctx, u.Name); err == nil {
 		st.AutoUpgrade = dropIn
 	}
+	if _, _, todo, err := a.rootDropInState(ctx, u.Name); err == nil {
+		st.RootDropIn = todo
+	}
+	if !st.Running && u.Active == "failed" {
+		a.stuckFailInfo(ctx, &st)
+	}
 	switch req.Action {
 	case protocol.StuckInspect:
 	case protocol.StuckKill:
@@ -67,6 +73,17 @@ func (a *Agent) dbStuck(ctx context.Context, req *protocol.DBStuckRequest) proto
 		err = a.stuckUpgrade(ctx, &st)
 	case protocol.StuckNoAutoUpgrade:
 		err = a.stuckNoAutoUpgrade(ctx, &st)
+	case protocol.StuckRootDropIn:
+		var changed bool
+		if changed, err = a.writeRootDropIn(ctx, u.Name); err == nil {
+			st.RootDropIn = false
+			st.Done = "niets te doen: de regels met systemctl lopen al als root"
+			if changed {
+				st.Done = "drop-in " + protocol.StuckRootDropInName + " geschreven: de regels met systemctl lopen als root"
+			}
+		}
+	case protocol.StuckFixStart:
+		err = a.stuckFixStart(ctx, &st)
 	default:
 		err = fmt.Errorf("onbekende actie %q", req.Action)
 	}
@@ -205,6 +222,12 @@ func (a *Agent) stuckNoAutoUpgrade(ctx context.Context, st *protocol.DBStuckResu
 	}
 	if err := os.WriteFile(filepath.Join(dir, protocol.StuckDropIn), []byte(stuckDropIn), 0o644); err != nil {
 		return err
+	}
+	// De drop-in met de regels als root komt na deze en zet ExecStartPost
+	// opnieuw: uitrekenen met de nieuwe drop-in erbij (doet zelf
+	// daemon-reload als hij wijzigt).
+	if _, err := a.writeRootDropIn(ctx, st.Unit); err != nil {
+		return fmt.Errorf("de drop-in %s: %w", protocol.StuckRootDropInName, err)
 	}
 	if _, err := a.dbRun(ctx, "systemctl", "daemon-reload"); err != nil {
 		return fmt.Errorf("systemctl daemon-reload: %w", err)

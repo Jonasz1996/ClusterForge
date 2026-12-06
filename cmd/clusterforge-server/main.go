@@ -96,6 +96,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/syslogfwd"
 	"github.com/Jonasz1996/clusterforge/internal/topo"
 	"github.com/Jonasz1996/clusterforge/internal/truenas"
+	"github.com/Jonasz1996/clusterforge/internal/unitfail"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 	"github.com/Jonasz1996/clusterforge/internal/upkeep"
 	"github.com/Jonasz1996/clusterforge/internal/whatbroke"
@@ -594,6 +595,9 @@ func serve() error {
 	goLoop(ctx, log, "dcs", dcs.Run)
 	goLoop(ctx, log, "kub", kub.Run)
 	goLoop(ctx, log, "dbs", dbs.Run)
+	uf := unitfail.NewService(pool, log)
+	uf.Events = ev
+	goLoop(ctx, log, "unitfail", uf.Run)
 	goLoop(ctx, log, "crons", crons.Run)
 	goLoop(ctx, log, "heal", hl.Run)
 	goLoop(ctx, log, "upg", upg.Run)

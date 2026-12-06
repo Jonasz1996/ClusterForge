@@ -58,6 +58,18 @@ roles:
             command -v galera_recovery >/dev/null ||
             ! apt-get -s -q install --no-install-recommends --no-remove
             "mariadb-server-galera=$(dpkg-query -W -f='${Version}' mariadb-server)" >/dev/null 2>&1
+      # In een unprivileged LXC weigert systemd "systemctl set-environment"
+      # van de gebruiker mysql, en dan start MariaDB niet ("Access denied";
+      # HomeAssistant3, 6/12). De agent schrijft een drop-in die de regels
+      # met systemctl als root laat lopen ('+'), uitgerekend uit de unit van
+      # deze versie. Een agent die dat nog niet kent, slaat de stap over; de
+      # zelfheling schrijft hem dan na de agentupdate.
+      - command:
+          title: systemctl in de unit van MariaDB als root (unprivileged LXC)
+          run: /usr/local/bin/cf-agent mariadb-systemd
+          unless: >-
+            ! /usr/local/bin/cf-agent help 2>/dev/null | grep -q mariadb-systemd ||
+            /usr/local/bin/cf-agent mariadb-systemd -check >/dev/null
       - directory: { path: /var/lib/clusterforge, mode: "0755" }
       - file:
           path: /etc/mysql/mariadb.conf.d/99-clusterforge-galera.cnf

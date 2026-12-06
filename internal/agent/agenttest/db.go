@@ -45,6 +45,12 @@ type MariaDB struct {
 	// draait geen debian-start (geen automatische upgrade bij het starten).
 	UpgradeOutput string
 	NoDebianStart bool
+	// StartNeedsRoot speelt een unprivileged LXC na (6/12): systemctl start
+	// faalt met "Failed to set environment: Access denied" tot de drop-in
+	// zz-cf-systemctl-als-root.conf er is. UpOnStart: na een geslaagde
+	// start antwoordt MariaDB weer (Down wordt false).
+	StartNeedsRoot bool
+	UpOnStart      bool
 	// Recovered is wat galera_recovery vindt als MariaDB stilstaat, zoals
 	// uuid:seqno; leeg laat galera_recovery mislukken.
 	Recovered string

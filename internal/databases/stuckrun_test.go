@@ -5,6 +5,7 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -41,6 +42,12 @@ func (b *stuckBus) DB(_ context.Context, id uuid.UUID, req protocol.DBRequest) (
 	}
 	if req.Stuck.Action == protocol.StuckNoAutoUpgrade {
 		st.AutoUpgrade = false
+	}
+	if req.Stuck.Action == protocol.StuckRootDropIn {
+		st.RootDropIn = false
+	}
+	if req.Stuck.Action == protocol.StuckFixStart && protocol.FailFixable(st.FailCause) {
+		st.Running, st.Failed, st.FailCause, st.FailReason, st.RootDropIn, st.Done = true, false, "", "", false, "MariaDB gestart"
 	}
 	c := *st
 	return protocol.DBResponse{Stuck: &c}, nil
@@ -211,5 +218,105 @@ func TestSelfHealCLI(t *testing.T) {
 	}
 	if rows, _ := s.SelfHealList(ctx); rows[0].Mode != SelfHealNotify {
 		t.Fatalf("%+v", rows)
+	}
+}
+
+// HomeAssistant3 op 6/12: de joiner faalt bij het starten met "Failed to set
+// environment: Access denied". ClusterForge herstelt dat zelf; een
+// onbekende oorzaak geeft alarm. Op de gezonde nodes komt de drop-in er
+// vooraf bij.
+func TestCheckStuckFailedStart(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	var cid uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment) VALUES ('homeassistant3', 'HomeAssistant3', 'generic', 'prod') RETURNING id`).Scan(&cid); err != nil {
+		t.Fatal(err)
+	}
+	bus := &stuckBus{state: map[uuid.UUID]*protocol.DBStuckResult{}, host: map[uuid.UUID]string{}}
+	ids := map[string]uuid.UUID{}
+	for i, h := range []string{"ha3-1", "ha3-2", "ha3-3"} {
+		ids[h] = seedNode(t, pool, h, &cid, protocol.StuckStartSince, time.Second, "", "mariadb")
+		o := synced(ids[h], h, 2)
+		if i == 2 {
+			o.Res = &protocol.DBStuckResult{Unit: "mariadb", Failed: true, FailCause: protocol.FailSystemctlDenied,
+				FailReason: "Failed to set environment: Access denied", RootDropIn: true, Threads: []protocol.DBThread{}}
+		}
+		if i == 1 {
+			o.Res.RootDropIn = true
+		}
+		bus.state[ids[h]], bus.host[ids[h]] = o.Res, h
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := NewService(pool, bus, log)
+	s.Events = events.NewWriter(store.New(pool), log)
+	now := time.Date(2026, 12, 6, 15, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	if err := s.SyncAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CheckStuck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	count := func(host, action string) int {
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM events WHERE action = $1 AND subject_id = $2`, action, ids[host].String()).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for count("ha3-3", "cluster.database_start_fixed") == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	// mariadb-upgrade op de gezonde nodes doet hier niet ter zake.
+	did := func() []string {
+		return slices.DeleteFunc(bus.did(), func(a string) bool { return strings.HasSuffix(a, ":upgrade") })
+	}
+	got := did()
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"ha3-2:root_dropin", "ha3-3:fix_start"}) {
+		t.Fatalf("acties: %q", got)
+	}
+	if count("ha3-3", "cluster.database_start_failed") != 1 || count("ha3-3", "cluster.database_start_fixed") != 1 ||
+		count("ha3-2", "cluster.database_root_dropin") != 1 || count("ha3-3", "cluster.database_start_alarm") != 0 {
+		t.Fatal("events")
+	}
+	// Weer gezond: opgelost.
+	bus.mu.Lock()
+	bus.state[ids["ha3-3"]] = synced(ids["ha3-3"], "ha3-3", 3).Res
+	bus.mu.Unlock()
+	now = now.Add(time.Minute)
+	if err := s.CheckStuck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if count("ha3-3", "cluster.database_start_resolved") != 1 {
+		t.Fatal("niet opgelost")
+	}
+	// Opnieuw gefaald met een onbekende oorzaak: alarm, geen herstel.
+	bus.mu.Lock()
+	bus.state[ids["ha3-3"]] = &protocol.DBStuckResult{Unit: "mariadb", Failed: true, FailReason: "[ERROR] InnoDB: Plugin initialization aborted", Threads: []protocol.DBThread{}}
+	bus.mu.Unlock()
+	now = now.Add(time.Minute)
+	if err := s.CheckStuck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if count("ha3-3", "cluster.database_start_alarm") != 1 || len(did()) != 2 {
+		t.Fatalf("alarm: %q", did())
+	}
+	var reason string
+	_ = pool.QueryRow(ctx, `SELECT payload->>'reason' FROM events WHERE action = 'cluster.database_start_alarm'`).Scan(&reason)
+	if !strings.Contains(reason, "InnoDB") || !strings.Contains(reason, "geen bekende oorzaak") {
+		t.Fatalf("reden: %q", reason)
+	}
+	// Eén alarm per episode.
+	now = now.Add(time.Minute)
+	if err := s.CheckStuck(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if count("ha3-3", "cluster.database_start_alarm") != 1 {
+		t.Fatal("twee alarmen")
+	}
+	for s.upgradingAny() {
+		time.Sleep(10 * time.Millisecond)
 	}
 }
