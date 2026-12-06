@@ -718,7 +718,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping", "auth.login_new_ip",
+	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -858,6 +858,16 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek"
 		}
+		return m, true
+	}
+	if e.Action == "clusterforge.standby_not_ready" {
+		// Incident 6/12: een CF-node die de server niet kan overnemen.
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		m.Title = "ClusterForge: " + host + " kan niet overnemen"
+		m.Body = host + " kan de server van ClusterForge niet overnemen als de VIP-node wegvalt: " + reason +
+			". Valt de VIP-node nu uit, dan is ClusterForge onbereikbaar. Kijk op " + host + ": clusterforge-ctl.sh klaar en clusterforge-ctl.sh status."
+		m.Level, m.Tags = "critical", []string{"rotating_light"}
 		return m, true
 	}
 	if e.Action == "auth.break_glass_login" {

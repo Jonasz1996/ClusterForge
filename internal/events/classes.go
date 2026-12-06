@@ -93,6 +93,7 @@ var classes = map[string]Class{
 	"docker.action_requested": ClassChange, "docker.console_opened": ClassInfo,
 	"clusterforge.update_started": ClassInfo, "clusterforge.updated": ClassChange, "clusterforge.update_failed": ClassSymptom,
 	"clusterforge.move_started": ClassInfo, "clusterforge.moved": ClassChange, "clusterforge.move_failed": ClassSymptom,
+	"clusterforge.standby_not_ready": ClassSymptom, "clusterforge.standby_ready": ClassChange, "clusterforge.standby_fixed": ClassChange,
 	"settings.agent_endpoints": ClassChange, "node.agent_reconfigured": ClassChange, "node.agent_reconfigure_failed": ClassInfo,
 	"agent.revoked": ClassChange, "enrollment_token.created": ClassInfo, "enrollment_token.deleted": ClassInfo,
 	"api_token.created": ClassInfo, "api_token.rotated": ClassInfo, "api_token.updated": ClassInfo, "api_token.new_ip": ClassInfo, "api_token.known_ips_cleared": ClassInfo, "api_token.rate_limited": ClassInfo, "api_token.deleted": ClassInfo,

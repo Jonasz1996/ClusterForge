@@ -52,6 +52,11 @@ GRACE=180
 # Hoe vaak de split-brain-controle (arping) draait, in seconden.
 SPLIT_EVERY=10
 SPLIT=$STATE/splitcheck
+STRAY_EVERY=60
+STRAY=$STATE/straycheck
+# Onder deze hoeveelheid vrij geheugen (MB) kan een standby de server niet
+# starten: dat is een alarm (incident 6/12).
+MIN_MEM_MB=400
 VIP='{{ .params.vip }}'
 INDEX='{{ .node.index }}'
 IFACE='{{ .node.interface }}'
@@ -450,6 +455,41 @@ metrics_status() {
   done
 }
 
+# klaar zegt of deze node de server kan overnemen (of draaien, met het VIP).
+# Een gefaalde cf-clusterforge op een standby wordt hier gewist. Eén regel
+# per veld: klaar=0|1, reden=..., mem_mb=..., hersteld=...
+klaar() {
+  why=""
+  add() { why="${why:+$why; }$1"; }
+  fixed=""
+  mem=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
+  systemctl is-active --quiet docker || add "Docker draait niet"
+  systemctl is-active --quiet keepalived || add "keepalived draait niet (keepalived: $(systemctl is-active keepalived 2>/dev/null))"
+  if has_vip; then
+    if systemctl is-active --quiet cf-clusterforge && healthy; then :; else add "de server met het VIP is niet gezond"; fi
+  else
+    if systemctl is-failed --quiet cf-clusterforge; then
+      systemctl reset-failed cf-clusterforge 2>/dev/null && fixed="cf-clusterforge stond op failed; gewist"
+    fi
+    can_serve || add "geen hoofdsleutel of image (sync ClusterForge-sleutel en instellingen nakijken)"
+    img=$(image)
+    if [ -n "$img" ] && systemctl is-active --quiet docker && ! docker image inspect "$img" >/dev/null 2>&1; then
+      add "image $img staat hier niet; overnemen moet het eerst downloaden"
+    fi
+    if ! timeout 5 "$0" check >/dev/null 2>&1; then
+      add "de keepalived-check faalt (node staat in FAULT en neemt het VIP niet over)"
+    fi
+  fi
+  if [ -n "$mem" ] && [ "$mem" -lt "$MIN_MEM_MB" ]; then
+    add "maar $mem MB geheugen vrij (minder dan $MIN_MEM_MB MB)"
+  fi
+  if [ -n "$why" ]; then echo "klaar=0"; else echo "klaar=1"; fi
+  echo "reden=$why"
+  echo "mem_mb=${mem:-}"
+  echo "hersteld=$fixed"
+  if has_vip; then echo "vip=1"; else echo "vip=0"; fi
+}
+
 # Voor de server: één regel per veld.
 rol() {
   echo "index=$INDEX"
@@ -510,11 +550,20 @@ case "${1:-}" in
       rm -f "$YIELD"
     fi
     if ! has_vip; then
+      # Standby: zo goedkoop mogelijk, want keepalived roept dit elke seconde
+      # aan en een check die onder zware last (incident 6/12: load 31, 25 MB
+      # vrij) langer dan 3 s duurt, zet de node in FAULT: dan neemt hij het
+      # VIP niet over. docker inspect hoogstens elke STRAY_EVERY seconden.
       if systemctl is-active --quiet cf-clusterforge; then
         log "de server draait hier zonder het VIP; stoppen"
         systemctl stop --no-block cf-clusterforge
-      elif running; then
-        compose stop >/dev/null 2>&1
+      else
+        last=$(cat "$STRAY" 2>/dev/null || echo 0)
+        case "$last" in '' | *[!0-9]*) last=0 ;; esac
+        if [ $(($(date +%s) - last)) -ge "$STRAY_EVERY" ]; then
+          date +%s > "$STRAY"
+          if running; then (compose stop >/dev/null 2>&1 &); fi
+        fi
       fi
       rm -f "$UNHEALTHY"
       exit 0
@@ -556,6 +605,7 @@ case "${1:-}" in
     ;;
   status) status ;;
   rol) rol ;;
+  klaar) klaar ;;
   metrics-import) metrics_import ;;
   metrics-status) metrics_status ;;
   mappen) mappen ;;
@@ -595,7 +645,7 @@ case "${1:-}" in
     systemctl try-restart cf-clusterforge
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|overnemen|ontvang|pull|set-image|bijwerken|metrics-status" >&2
+    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|klaar|overnemen|ontvang|pull|set-image|bijwerken|metrics-status" >&2
     exit 2
     ;;
 esac
