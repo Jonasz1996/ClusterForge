@@ -58,7 +58,8 @@ type QueuePlan struct {
 }
 
 // PlanAll kiest de clusters: lab en test eerst, prod als laatste (alleen
-// met includeProd), daarna de nodes zonder cluster. Proxmox-hosts en
+// met includeProd), daarna de nodes zonder cluster en helemaal op het einde
+// het cluster van ClusterForge zelf. Proxmox-hosts en
 // clusters met een node die offline is of een te oude agent heeft, doen niet
 // mee.
 func (s *Service) PlanAll(ctx context.Context, includeProd bool) (QueuePlan, error) {
@@ -111,6 +112,9 @@ func (s *Service) PlanAll(ctx context.Context, includeProd bool) (QueuePlan, err
 	}
 	rank := func(g *grp) int {
 		switch {
+		case s.SelfCluster != "" && g.slug == s.SelfCluster:
+			// HA 6/12, punt 4: ClusterForge zelf als allerlaatste.
+			return 4
 		case g.g.ClusterID == nil:
 			return 3
 		case g.env == string(store.EnvironmentProd):

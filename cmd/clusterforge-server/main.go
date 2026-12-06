@@ -293,6 +293,7 @@ func serve() error {
 	go self.WatchStandbys(ctx, 2*time.Minute, roMon.ReadOnly)
 	// Fase 10: pakketten en Docker bijwerken, en eigen commando's draaien.
 	upd := updates.NewService(pool, ev, runner, bus)
+	upd.SelfCluster = os.Getenv("CF_SELF_CLUSTER")
 	cmds := commands.NewService(pool, ev, runner, bus, upd)
 	// Fase 14: CrowdSec op de nodes, via agentprotocol 28 en runs.
 	brake := autobrake.New(pool, ev)
