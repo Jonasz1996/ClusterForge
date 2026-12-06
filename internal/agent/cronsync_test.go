@@ -360,3 +360,60 @@ func TestSyncReceiveRefuses(t *testing.T) {
 		t.Errorf("toegestaan: %d %v", code, ran)
 	}
 }
+
+// TestSyncMajority: staat een minderheid van de nodes uit (ssh bereikt ze
+// niet), dan slaagt de sync zolang de meerderheid de kopie heeft (HA 6/12,
+// punt 1). Twee van de drie weg, of een echte fout op een doel: mislukt.
+func TestSyncMajority(t *testing.T) {
+	bin := t.TempDir()
+	script := `#!/bin/sh
+for a in "$@"; do last=$a; done
+case "$last" in
+  root@10.0.0.3:*|root@10.0.0.4:*) echo "ssh: connect to host ${last%%:*} port 22: No route to host" >&2
+    echo "rsync: connection unexpectedly closed (0 bytes received so far) [sender]" >&2; exit 255 ;;
+  root@10.0.0.5:*) echo "rsync: [receiver] mkstemp failed: Permission denied (13)" >&2; exit 23 ;;
+esac
+echo 'Number of regular files transferred: 1'
+`
+	if err := os.WriteFile(filepath.Join(bin, "rsync"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	target := func(addr string) protocol.SyncTarget {
+		return protocol.SyncTarget{NodeID: nodeDst, Hostname: "n" + addr[len(addr)-1:], Address: addr}
+	}
+	r := &CronRunner{Root: t.TempDir(), SSH: "ssh"}
+	for _, c := range []struct {
+		name    string
+		targets []string
+		exit    bool
+	}{
+		{"alle doelen bereikbaar", []string{"10.0.0.2", "10.0.0.6"}, false},
+		{"één van drie uit", []string{"10.0.0.2", "10.0.0.3"}, false},
+		{"twee van drie uit", []string{"10.0.0.3", "10.0.0.4"}, true},
+		{"één van twee uit", []string{"10.0.0.3"}, true},
+		{"echte fout plus één uit", []string{"10.0.0.5", "10.0.0.3", "10.0.0.2", "10.0.0.6"}, true},
+	} {
+		var ts []protocol.SyncTarget
+		for _, a := range c.targets {
+			ts = append(ts, target(a))
+		}
+		job := protocol.ManagedCron{ID: jobA, Kind: protocol.CronKindSync, Sync: &protocol.SyncSpec{Source: "/data/", Target: "/data/", Targets: ts}}
+		var out strings.Builder
+		code, res, _, err := r.runSync(context.Background(), job, &out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (code != 0) != c.exit {
+			t.Errorf("%s: exit %d, wil fout=%v\n%s", c.name, code, c.exit, out.String())
+		}
+		if len(res) != len(c.targets) {
+			t.Errorf("%s: %d uitkomsten", c.name, len(res))
+		}
+		for _, r := range res {
+			if r.Hostname == "n3" && (r.Result != protocol.SyncFailed || !strings.HasPrefix(r.Error, "onbereikbaar: ")) {
+				t.Errorf("%s: n3 %+v", c.name, r)
+			}
+		}
+	}
+}
