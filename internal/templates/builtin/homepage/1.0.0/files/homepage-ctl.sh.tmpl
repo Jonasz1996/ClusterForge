@@ -941,6 +941,7 @@ voor_update() {
   say "Back-up vóór de nieuwe versie"
   f=$(voor_dump) || fail "back-up (pg_dump) mislukte; de nieuwe versie wordt niet gebouwd (er is niets veranderd)"
   # shellcheck disable=SC2012
+  # shellcheck disable=SC2010 # vaste namen van dumps zonder spaties
   ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | grep -v -- -voor-terugzetten | sort -r | tail -n +"$((VOOR_KEEP + 1))" |
     while read -r old; do rm -f "$old" "${old%.dump}.commit" "${old%.dump}.timescaledb"; done
   echo "back-up klaar: $f"
@@ -957,6 +958,7 @@ terugzetten() {
     case "$src" in *.dump) ;; *) src=$src.dump ;; esac
   else
     # shellcheck disable=SC2012
+    # shellcheck disable=SC2010 # vaste namen van dumps zonder spaties
     src=$(ls -1 "$VOOR"/homepage-*.dump 2>/dev/null | grep -v -- -voor-terugzetten | sort -r | head -n 1)
   fi
   [ -n "$src" ] && [ -s "$src" ] || fail "geen back-up gevonden${1:+ ($1)} (backups toont wat er is)"

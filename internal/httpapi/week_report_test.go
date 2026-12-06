@@ -229,7 +229,7 @@ func TestWeekFailoverTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
-		('failover.test', $1, '{}', 'pass', now() - interval '40 days', now() - interval '40 days'),
+		('failover.test', $1, '{}', 'pass', now() - interval '50 days', now() - interval '50 days'),
 		('backup.verify', $1, '{}', 'fail', now() - interval '1 day', now() - interval '1 day')`, a); err != nil {
 		t.Fatal(err)
 	}
