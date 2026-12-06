@@ -98,6 +98,9 @@ type Runner struct {
 	StaleAfter time.Duration
 	// MaxAttempts is hoe vaak een taak onderbroken mag worden.
 	MaxAttempts int32
+	// Paused zegt dat er nu geen taken mogen starten, bv. omdat de database
+	// alleen lezen toelaat (HA 6/12, punt 2). nil: nooit.
+	Paused func() bool
 
 	retryable []string
 	finished  map[string][]FinishedFunc
@@ -420,11 +423,17 @@ func (r *Runner) worker(ctx context.Context) {
 
 // runOne voert de oudste wachtende taak uit; false als er geen was.
 func (r *Runner) runOne(ctx context.Context) bool {
+	if r.Paused != nil && r.Paused() {
+		return false
+	}
 	j, err := r.q.ClaimJob(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false
 	}
 	if err != nil {
+		if store.IsReadOnly(err) {
+			return false
+		}
 		if ctx.Err() == nil {
 			r.log.Error("taak ophalen", "err", err)
 		}

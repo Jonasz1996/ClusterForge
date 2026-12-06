@@ -5,8 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // cfContext is het eigen cluster van ClusterForge met drie nodes.
@@ -45,7 +47,7 @@ func TestRenderClusterForge(t *testing.T) {
 		}
 	}
 	for path, want := range map[string][]string{
-		"/etc/cf-clusterforge/base.env": {"CF_DATABASE_URL=postgres://clusterforge:dbWachtwoord123@192.0.2.61:5432/clusterforge?sslmode=disable",
+		"/etc/cf-clusterforge/base.env": {"CF_DATABASE_URL=postgres://clusterforge:dbWachtwoord123@192.0.2.61:5432,127.0.0.1:5432/clusterforge?sslmode=disable&target_session_attrs=any&connect_timeout=3",
 			"CF_NATS_ADVERTISE=192.0.2.60", "CF_VICTORIAMETRICS_URL=http://127.0.0.1:8428",
 			"CF_VICTORIAMETRICS_MIRRORS=http://192.0.2.63:8428,http://192.0.2.64:8428", "CF_SELF_CLUSTER=clusterforge",
 			"CF_MASTER_KEY_FILE=/etc/clusterforge/master.key", "CF_HTTP_BIND=0.0.0.0"},
@@ -135,7 +137,7 @@ func newCFNode(t *testing.T, node int) *cfNode {
 		"ip":        `[ "$1" = neigh ] && exit 0; [ -f "$CF_TEST_DIR/vip" ] && echo "2: eth0    inet 192.0.2.60/24 scope global secondary eth0"; exit 0`,
 		"arping":    `exit 0`,
 		"ping":      `exit 0`,
-		"curl":      `[ -f "$CF_TEST_DIR/healthy" ]`,
+		"curl":      `echo "curl $*" >> "$CF_TEST_DIR/curl.log"; [ -f "$CF_TEST_DIR/healthy" ]`,
 		"logger":    `echo "logger $*" >> "$CF_TEST_DIR/log"`,
 		"chown":     `exit 0`,
 		"systemctl": `case "$1 $2" in "is-active --quiet") [ "$3" = cf-clusterforge ] && { [ -f "$CF_TEST_DIR/active" ]; exit $?; }; exit 0;; "is-failed --quiet") exit 1;; esac; echo "systemctl $*" >> "$CF_TEST_DIR/log"; exit 0`,
@@ -246,9 +248,122 @@ func TestClusterForgeCtl(t *testing.T) {
 	}
 }
 
+// TestClusterForgeCheckFast (HA 6/12, punt 3): de check van keepalived
+// vraagt de health met schrijftest binnen 2 s; antwoordt een server die al
+// gezond was niet meer (vastgelopen host, database die niet schrijft), dan
+// faalt elke check meteen, zodat keepalived (fall 3, elke seconde) het VIP
+// binnen enkele seconden weghaalt. Een net gestarte server krijgt
+// opstarttijd.
+func TestClusterForgeCheckFast(t *testing.T) {
+	n := newCFNode(t, 1)
+	n.touch("vip")
+	n.touch("active")
+	must(t, os.WriteFile(filepath.Join(n.etc, "master.key"), []byte("c2xldXRlbA==\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(n.etc, "image.env"), []byte("CF_IMAGE=ghcr.io/jonasz1996/clusterforge-server:abc1234\n"), 0o600))
+	// Net gestart en nog niet gezond: binnen de opstarttijd geen fout.
+	must(t, os.WriteFile(filepath.Join(n.state, "started"), []byte(strconv.FormatInt(time.Now().Unix(), 10)+"\n"), 0o644))
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("net gestart: %v\n%s", err, out)
+	}
+	// Gezond: de check vraagt de schrijftest met een korte grens, en de
+	// opstarttijd is voorbij.
+	n.touch("healthy")
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("gezond: %v\n%s", err, out)
+	}
+	calls, _ := os.ReadFile(filepath.Join(n.dir, "curl.log"))
+	if !strings.Contains(string(calls), "-m 2") || !strings.Contains(string(calls), "/api/v1/health?write=true") {
+		t.Fatalf("curl: %s", calls)
+	}
+	if _, err := os.Stat(filepath.Join(n.state, "started")); !os.IsNotExist(err) {
+		t.Fatal("na de eerste gezonde check telt de opstarttijd nog")
+	}
+	// Vastgelopen: elke check faalt meteen (niet pas na 5 keer).
+	must(t, os.Remove(filepath.Join(n.dir, "healthy")))
+	for i := range 3 {
+		if _, err := n.run("check"); err == nil {
+			t.Fatalf("check %d gaf 0 terwijl de server niet antwoordt", i+1)
+		}
+	}
+	log, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+	if strings.Count(string(log), "geeft deze node het VIP af") != 1 {
+		t.Errorf("logboek: %s", log)
+	}
+	// keepalived.conf: elke seconde, fall 3.
+	tpl, c := cfContext(t, nil, 1)
+	files, _ := npmFiles(t, tpl, c)
+	conf := files["/etc/keepalived/keepalived.conf"]
+	for _, want := range []string{"interval 1", "timeout 3", "fall 3"} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("keepalived.conf mist %q", want)
+		}
+	}
+}
+
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Incident 6/12: een standby moet klaarstaan. De check op een standby roept
+// docker hoogstens eens per minuut aan; klaar wist een gefaalde
+// cf-clusterforge en meldt wat een overname zou tegenhouden.
+func TestClusterForgeStandbyReady(t *testing.T) {
+	n := newCFNode(t, 2)
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin", "systemctl"), []byte(`#!/bin/sh
+case "$1 $2" in
+"is-active --quiet") [ "$3" = cf-clusterforge ] && { [ -f "$CF_TEST_DIR/active" ]; exit $?; }; exit 0;;
+"is-failed --quiet") [ -f "$CF_TEST_DIR/failed" ]; exit $?;;
+esac
+[ "$1" = reset-failed ] && rm -f "$CF_TEST_DIR/failed"
+echo "systemctl $*" >> "$CF_TEST_DIR/log"; exit 0
+`), 0o755))
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin", "docker"), []byte(`#!/bin/sh
+echo "docker $*" >> "$CF_TEST_DIR/log"
+[ "$1 $2" = "image inspect" ] && [ -f "$CF_TEST_DIR/noimage" ] && exit 1
+exit 0
+`), 0o755))
+	must(t, os.WriteFile(filepath.Join(n.etc, "master.key"), []byte("c2xldXRlbA==\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(n.etc, "image.env"), []byte("CF_IMAGE=ghcr.io/jonasz1996/clusterforge-server:abc1234\n"), 0o600))
+	for range 3 {
+		if out, err := n.run("check"); err != nil {
+			t.Fatalf("standby-check: %v\n%s", err, out)
+		}
+	}
+	log, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+	if c := strings.Count(string(log), "docker inspect"); c > 1 {
+		t.Fatalf("docker inspect %d keer in 3 checks:\n%s", c, log)
+	}
+	out, err := n.run("klaar")
+	if err != nil || !strings.Contains(out, "klaar=1") || !strings.Contains(out, "vip=0") || !strings.Contains(out, "mem_mb=") {
+		t.Fatalf("klaar: %v\n%s", err, out)
+	}
+	// Gefaald en zonder image: gewist, en niet klaar met een reden.
+	n.touch("failed")
+	n.touch("noimage")
+	out, _ = n.run("klaar")
+	if !strings.Contains(out, "klaar=0") || !strings.Contains(out, "image ghcr.io/jonasz1996/clusterforge-server:abc1234 staat hier niet") ||
+		!strings.Contains(out, "hersteld=cf-clusterforge stond op failed; gewist") {
+		t.Fatalf("klaar: %s", out)
+	}
+	if _, err := os.Stat(filepath.Join(n.dir, "failed")); !os.IsNotExist(err) {
+		t.Fatal("failed niet gewist")
+	}
+	// Zonder hoofdsleutel: de check faalt (FAULT), en klaar zegt het.
+	must(t, os.Remove(filepath.Join(n.etc, "master.key")))
+	out, _ = n.run("klaar")
+	if !strings.Contains(out, "geen hoofdsleutel") || !strings.Contains(out, "FAULT") {
+		t.Fatalf("klaar zonder sleutel: %s", out)
+	}
+	// keepalived komt vanzelf terug en het journal blijft begrensd.
+	tpl, c := cfContext(t, nil, 2)
+	files, _ := npmFiles(t, tpl, c)
+	if d := files["/etc/systemd/system/keepalived.service.d/cf-clusterforge.conf"]; !strings.Contains(d, "Restart=always") || !strings.Contains(d, "OOMScoreAdjust=-900") {
+		t.Fatalf("keepalived drop-in: %q", d)
+	}
+	if j := files["/etc/systemd/journald.conf.d/cf-clusterforge.conf"]; !strings.Contains(j, "RuntimeMaxUse=32M") {
+		t.Fatalf("journald: %q", j)
 	}
 }

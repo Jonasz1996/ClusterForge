@@ -50,6 +50,10 @@ type Service struct {
 	InventoryRetry time.Duration
 	TickEvery      time.Duration
 	Now            func() time.Time
+	// SelfCluster is de slug van het cluster van ClusterForge zelf
+	// (CF_SELF_CLUSTER); de wachtrij van de tools doet het als laatste.
+	SelfCluster string
+	queueMu     sync.Mutex
 
 	tick sync.Mutex
 	mu   sync.Mutex
