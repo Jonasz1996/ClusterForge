@@ -17,7 +17,7 @@ import { setupPending, useLogout, useRequireMe } from "@/lib/auth";
 import { useLiveUpdates } from "@/lib/live";
 import { titleFor } from "@/lib/nav";
 import { useTheme, type Theme } from "@/lib/theme";
-import { useReloadOnStaleChunks, useServerUpdated } from "@/lib/version";
+import { useReadOnly, useReloadOnStaleChunks, useServerUpdated } from "@/lib/version";
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
 
 const themeNext: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
@@ -45,6 +45,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const helpClosedHere = useHelpClosed().includes(pathname);
   const badges = useAttentionBadges(ready);
   const updated = useServerUpdated(ready);
+  const readOnly = useReadOnly(ready);
   useReloadOnStaleChunks();
 
   // De titel van het tabblad volgt de pagina (React zet <title> in <head>).
@@ -211,6 +212,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </span>
           </div>
         </header>
+        {readOnly.readOnly && (
+          <div role="alert" className="bg-amber-500 px-4 py-2 text-center text-sm font-medium text-slate-950 print:hidden">
+            Alleen lezen: te weinig nodes van het ClusterForge-cluster zijn bereikbaar
+            {readOnly.since ? ` (sinds ${new Date(readOnly.since).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}. Je kunt
+            alles bekijken; wijzigen kan weer vanzelf zodra de meerderheid terug is.
+          </div>
+        )}
         {updated && (
           <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-brand-600 px-4 py-2 text-sm text-white print:hidden">
             ClusterForge is bijgewerkt. Vernieuw de pagina om de nieuwe versie te gebruiken.

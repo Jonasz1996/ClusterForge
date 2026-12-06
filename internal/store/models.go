@@ -1392,6 +1392,12 @@ type HealAuto struct {
 	UpdatedBy    *uuid.UUID
 }
 
+type HealthProbe struct {
+	ID   int16
+	Host string
+	At   time.Time
+}
+
 type HomeApp struct {
 	Key         string
 	Name        string
@@ -2606,6 +2612,15 @@ type TestRun struct {
 	FinishedAt   *time.Time
 	ScenarioID   *uuid.UUID
 	ClusterIds   []uuid.UUID
+}
+
+type ToolQueue struct {
+	NodeID      uuid.UUID
+	Tool        string
+	Action      string
+	RequestedBy *uuid.UUID
+	QueuedAt    time.Time
+	StartedAt   *time.Time
 }
 
 type UpdateAutoRun struct {

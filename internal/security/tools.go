@@ -89,6 +89,8 @@ type ToolsOverview struct {
 	Protocol int         `json:"protocol"`
 	Tools    []ToolInfo  `json:"tools"`
 	Nodes    []ToolsNode `json:"nodes"`
+	// Queue is de wachtrij van zware acties (HA 6/12, punt 6).
+	Queue []QueueEntry `json:"queue"`
 }
 
 // ErrToolBusy: de tool is al bezig op die node.
@@ -146,6 +148,9 @@ func (s *Service) Tools(ctx context.Context) (ToolsOverview, error) {
 			}
 		}
 		o.Nodes = append(o.Nodes, tn)
+	}
+	if o.Queue, err = s.ToolQueue(ctx); err != nil {
+		return o, err
 	}
 	return o, nil
 }
@@ -226,6 +231,10 @@ func (s *Service) ToolAction(ctx context.Context, actor events.Actor, nodeID uui
 	}
 	if info.Docker && !n.docker && action != protocol.ToolRemove {
 		return &FieldError{info.Name + " heeft alleen zin op een node met Docker."}
+	}
+	if queued(action) {
+		// HA 6/12, punt 6: gespreid via de wachtrij.
+		return s.enqueueTool(ctx, actor, n, tool, action)
 	}
 	if err := s.toolRequest(ctx, n, &protocol.ToolsSpec{Action: action, Tool: tool}); err != nil {
 		if strings.Contains(err.Error(), "al bezig") {
@@ -477,5 +486,5 @@ WHERE schedule <> 'uit' AND next_run_at IS NOT NULL AND next_run_at <= $1`, now)
 			s.log.Info("geplande run van een tool niet gestart", "tool", d.tool, "node", d.node, "err", err)
 		}
 	}
-	return nil
+	return s.dispatchTools(ctx)
 }

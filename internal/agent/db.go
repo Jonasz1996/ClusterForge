@@ -160,6 +160,8 @@ func (a *Agent) dbOp(ctx context.Context, req protocol.DBRequest) protocol.DBRes
 		res = a.dbImport(ctx, req.Import)
 	case protocol.DBStuck:
 		res = a.dbStuck(ctx, req.Stuck)
+	case protocol.DBPGConns:
+		res = a.dbPGConns(ctx, req.PGConns)
 	default:
 		res = protocol.DBResponse{Error: "onbekend databaseverzoek " + req.Op, Servers: []protocol.DBServer{}}
 	}

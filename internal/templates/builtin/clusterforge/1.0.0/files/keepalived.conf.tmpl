@@ -9,11 +9,14 @@ global_defs {
 
 # Zonder Docker, als de server van ClusterForge hier faalt, of als een node met een hogere
 # prioriteit het VIP ook heeft (split-brain), geeft deze node het VIP af.
+# HA 6/12, punt 3: elke seconde, met een echte check (health met
+# schrijftest, 2 s); na 3 mislukkingen gaat het VIP weg, ook als de host
+# vastzit en de agent nog leeft. Doel: failover binnen 10 s.
 vrrp_script chk_clusterforge {
     script "/usr/local/lib/clusterforge/clusterforge-ctl.sh check"
-    interval 3
-    timeout 10
-    fall 2
+    interval 1
+    timeout 3
+    fall 3
     rise 2
 }
 

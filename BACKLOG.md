@@ -177,9 +177,7 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 
 | # | Punt | Soort | Prio | Waarom |
 |---|---|---|---|---|
-| 368 | Authentik-specificatie: `idle_session_timeout = 120s` op de PostgreSQL-rol authentik (vanaf 2025.10 geen Redis; ~100 idle verbindingen per node) | recept | H | Opdracht Jonas 1/12: max_connections (300) liep vol, Authentik gaf fout 500. Na de tokenstop als eerste. |
-| 369 | Zelfherstel PostgreSQL-verbindingen voor elke app met PostgreSQL: bewaken dat max_connections niet volloopt, idle verbindingen afbreken, alarm (zoals het MariaDB-zelfherstel) | db | H | Opdracht Jonas 1/12, samen met 368; commit melden als het op main staat. |
-| 370 | CrowdSec: apps op een agent herkennen (bv. Authentik, NPM) en automatisch de juiste collecties en parsers installeren, gelijk op alle nodes van een cluster, met alarm als een parser 0 regels herkent | crowdsec | H | Opdracht Jonas 1/12: wat met de hand gebeurt, moet automatisch. Na de tokenstop, direct na 368-369. |
+| 371 | Snelle echte check (health met schrijftest, 1-2 s, fall 3) ook voor de andere HA-templates (authentik, npm, homepage, vaultx, cssthema, rustdesk, media-platform, home-assistant, postfix) | ha | H | HA 6/12 punt 3: ClusterForge zelf heeft het sinds #652; een vastgelopen host gaf 2/12 bij de andere clusters ook trage failover. Per template de bestaande check en timeouts nakijken (media: fall 6 x timeout 30). |
 | 364 | Knop: automatische mariadb-upgrade terugzetten (met bevestiging) | gui | L | De drop-in moet ongedaan te maken zijn. |
 | 365 | Draaiboek: alarm vastgelopen MariaDB, wat je zelf doet | docs | M | Als ClusterForge niet meer ingrijpt. |
 | 366 | Test met echte Galera: kill met wsrep_on=OFF op een Joined node | test | M | De fake-agent bewijst niet dat MariaDB het echt toelaat. |
@@ -551,3 +549,6 @@ hieronder zijn de oude). De volgende vrije migratie is 00226 (00225 vastgelopen 
 | 361 | Weekrapport: vastgelopen MariaDB per cluster | #639 |
 | 362 | Grafana: vastgelopen MariaDB | #640 |
 | 363 | CLI db selfheal | #641 |
+| 368 | Authentik: idle_session_timeout = 120s op de rol authentik (role_settings in db_user) | PG-verbindingen |
+| 369 | Zelfherstel PostgreSQL-verbindingen: idle afbreken vanaf 80%, idle_session_timeout op een rol met veel idle verbindingen, alarm vanaf 90% | PG-verbindingen |
+| 370 | CrowdSec: profielen gelijk op alle nodes van een cluster (oorsprong "van het cluster"), alarm crowdsec.parser_silent als een bron niets herkent | PG-verbindingen |

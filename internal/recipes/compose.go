@@ -10,6 +10,7 @@ package recipes
 import (
 	"fmt"
 	"io/fs"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -290,7 +291,7 @@ func Compose(c Composition, version string, recipes map[string]*Recipe) (*Compos
 				if err != nil {
 					return nil, composeErr(field+".recipe", "%s regel %d: %v", rec.Name, st.Line, err)
 				}
-				if !slices.Contains(dbSteps, ds) {
+				if !slices.ContainsFunc(dbSteps, func(x templates.DBStep) bool { return reflect.DeepEqual(x, ds) }) {
 					dbSteps = append(dbSteps, ds)
 				}
 				continue

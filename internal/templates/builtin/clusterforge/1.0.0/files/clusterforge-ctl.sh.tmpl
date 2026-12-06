@@ -46,7 +46,17 @@ UNHEALTHY=$STATE/unhealthy
 YIELD=$STATE/yielded
 HASH=${CF_CF_HASH:-/run/cf-clusterforge.hash}
 UPDATING=${CF_CF_UPDATING:-/run/cf-clusterforge-bijwerken}
-GRACE=300
+# Zo lang mag een net gestarte server ongezond zijn; zodra hij één keer
+# gezond antwoordde, telt elke mislukte check (HA 6/12, punt 3).
+GRACE=180
+# Hoe vaak de split-brain-controle (arping) draait, in seconden.
+SPLIT_EVERY=10
+SPLIT=$STATE/splitcheck
+STRAY_EVERY=60
+STRAY=$STATE/straycheck
+# Onder deze hoeveelheid vrij geheugen (MB) kan een standby de server niet
+# starten: dat is een alarm (incident 6/12).
+MIN_MEM_MB=400
 VIP='{{ .params.vip }}'
 INDEX='{{ .node.index }}'
 IFACE='{{ .node.interface }}'
@@ -82,6 +92,10 @@ db_tables() { pg -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
 # ontvangen kopie.
 can_serve() { { [ -s "$KEY" ] && [ -s "$IMG" ]; } || [ -f "$IN/MANIFEST" ]; }
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1:8080/api/v1/health" 2>/dev/null; }
+# Voor keepalived (HA 6/12, punt 3): een echte check met schrijftest op de
+# database, binnen 2 s. Een vastgelopen host of database laat het VIP
+# verhuizen, ook al leeft de agent nog.
+alive() { curl -fsS -m 2 -o /dev/null "http://127.0.0.1:8080/api/v1/health?write=true" 2>/dev/null; }
 
 better_has_vip() {
   [ -n "$BETTER" ] || return 1
@@ -441,6 +455,41 @@ metrics_status() {
   done
 }
 
+# klaar zegt of deze node de server kan overnemen (of draaien, met het VIP).
+# Een gefaalde cf-clusterforge op een standby wordt hier gewist. Eén regel
+# per veld: klaar=0|1, reden=..., mem_mb=..., hersteld=...
+klaar() {
+  why=""
+  add() { why="${why:+$why; }$1"; }
+  fixed=""
+  mem=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
+  systemctl is-active --quiet docker || add "Docker draait niet"
+  systemctl is-active --quiet keepalived || add "keepalived draait niet (keepalived: $(systemctl is-active keepalived 2>/dev/null))"
+  if has_vip; then
+    if systemctl is-active --quiet cf-clusterforge && healthy; then :; else add "de server met het VIP is niet gezond"; fi
+  else
+    if systemctl is-failed --quiet cf-clusterforge; then
+      systemctl reset-failed cf-clusterforge 2>/dev/null && fixed="cf-clusterforge stond op failed; gewist"
+    fi
+    can_serve || add "geen hoofdsleutel of image (sync ClusterForge-sleutel en instellingen nakijken)"
+    img=$(image)
+    if [ -n "$img" ] && systemctl is-active --quiet docker && ! docker image inspect "$img" >/dev/null 2>&1; then
+      add "image $img staat hier niet; overnemen moet het eerst downloaden"
+    fi
+    if ! timeout 5 "$0" check >/dev/null 2>&1; then
+      add "de keepalived-check faalt (node staat in FAULT en neemt het VIP niet over)"
+    fi
+  fi
+  if [ -n "$mem" ] && [ "$mem" -lt "$MIN_MEM_MB" ]; then
+    add "maar $mem MB geheugen vrij (minder dan $MIN_MEM_MB MB)"
+  fi
+  if [ -n "$why" ]; then echo "klaar=0"; else echo "klaar=1"; fi
+  echo "reden=$why"
+  echo "mem_mb=${mem:-}"
+  echo "hersteld=$fixed"
+  if has_vip; then echo "vip=1"; else echo "vip=0"; fi
+}
+
 # Voor de server: één regel per veld.
 rol() {
   echo "index=$INDEX"
@@ -487,7 +536,12 @@ case "${1:-}" in
       [ "$INDEX" = 1 ] && exit 0
       exit 1
     fi
-    if has_vip || [ -f "$YIELD" ]; then
+    # De split-brain-controle (arping, tot 3 s) niet bij elke check van
+    # keepalived (elke seconde), wel elke SPLIT_EVERY seconden.
+    last=$(cat "$SPLIT" 2>/dev/null || echo 0)
+    case "$last" in '' | *[!0-9]*) last=0 ;; esac
+    if { has_vip || [ -f "$YIELD" ]; } && [ $(($(date +%s) - last)) -ge "$SPLIT_EVERY" ]; then
+      date +%s > "$SPLIT"
       if peer=$(better_has_vip); then
         [ -f "$YIELD" ] || log "split-brain: $peer heeft het VIP $VIP ook, deze node geeft het af"
         date +%s > "$YIELD"
@@ -496,11 +550,20 @@ case "${1:-}" in
       rm -f "$YIELD"
     fi
     if ! has_vip; then
+      # Standby: zo goedkoop mogelijk, want keepalived roept dit elke seconde
+      # aan en een check die onder zware last (incident 6/12: load 31, 25 MB
+      # vrij) langer dan 3 s duurt, zet de node in FAULT: dan neemt hij het
+      # VIP niet over. docker inspect hoogstens elke STRAY_EVERY seconden.
       if systemctl is-active --quiet cf-clusterforge; then
         log "de server draait hier zonder het VIP; stoppen"
         systemctl stop --no-block cf-clusterforge
-      elif running; then
-        compose stop >/dev/null 2>&1
+      else
+        last=$(cat "$STRAY" 2>/dev/null || echo 0)
+        case "$last" in '' | *[!0-9]*) last=0 ;; esac
+        if [ $(($(date +%s) - last)) -ge "$STRAY_EVERY" ]; then
+          date +%s > "$STRAY"
+          if running; then (compose stop >/dev/null 2>&1 &); fi
+        fi
       fi
       rm -f "$UNHEALTHY"
       exit 0
@@ -513,22 +576,21 @@ case "${1:-}" in
       systemctl start --no-block cf-clusterforge
       exit 0
     fi
+    if alive; then
+      # Eén keer gezond: de opstarttijd is voorbij.
+      rm -f "$UNHEALTHY" "$STARTED"
+      exit 0
+    fi
     started=$(cat "$STARTED" 2>/dev/null || echo 0)
-    if [ $(($(date +%s) - started)) -lt "$GRACE" ]; then
-      rm -f "$UNHEALTHY"
+    case "$started" in '' | *[!0-9]*) started=0 ;; esac
+    if [ "$started" -gt 0 ] && [ $(($(date +%s) - started)) -lt "$GRACE" ]; then
       exit 0
     fi
-    if healthy; then
-      rm -f "$UNHEALTHY"
-      exit 0
-    fi
+    # keepalived telt zelf (fall 3, elke seconde): na ~3 s gaat het VIP weg.
     n=$(($(cat "$UNHEALTHY" 2>/dev/null || echo 0) + 1))
     echo "$n" > "$UNHEALTHY"
-    if [ "$n" -ge 5 ]; then
-      log "de server antwoordt niet ($n checks); deze node geeft het VIP af"
-      exit 1
-    fi
-    exit 0
+    [ "$n" = 1 ] && log "de server antwoordt niet of kan niet schrijven; na 3 mislukte checks geeft deze node het VIP af"
+    exit 1
     ;;
   master)
     systemctl reset-failed cf-clusterforge 2>/dev/null
@@ -543,6 +605,7 @@ case "${1:-}" in
     ;;
   status) status ;;
   rol) rol ;;
+  klaar) klaar ;;
   metrics-import) metrics_import ;;
   metrics-status) metrics_status ;;
   mappen) mappen ;;
@@ -582,7 +645,7 @@ case "${1:-}" in
     systemctl try-restart cf-clusterforge
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|overnemen|ontvang|pull|set-image|bijwerken|metrics-status" >&2
+    echo "gebruik: $0 up|down|check|master|backup|snapshot|status|rol|klaar|overnemen|ontvang|pull|set-image|bijwerken|metrics-status" >&2
     exit 2
     ;;
 esac

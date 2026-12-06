@@ -14,7 +14,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
-func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
+func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request, params gen.GetHealthParams) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	h := gen.Health{Status: gen.HealthStatusOk, Version: s.version, Database: gen.HealthDatabaseOk, Metrics: gen.HealthMetricsOff}
@@ -29,6 +29,10 @@ func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if err := s.pool.Ping(ctx); err != nil {
 		h.Status, h.Database, status = gen.HealthStatusDegraded, gen.HealthDatabaseUnreachable, http.StatusServiceUnavailable
+	} else if s.ro.ReadOnly() {
+		// HA 6/12, punt 2: lezen werkt, dus 200 (keepalived houdt het VIP).
+		ro, since := true, s.ro.Since()
+		h.Status, h.ReadOnly, h.ReadOnlySince = gen.HealthStatusDegraded, &ro, &since
 	}
 	// Backlog 84: de ingebouwde NATS-server en de eigen verbinding.
 	h.Nats = gen.HealthNatsOff
@@ -37,6 +41,28 @@ func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 		if !b.Healthy() {
 			h.Status, h.Nats = gen.HealthStatusDegraded, gen.HealthNatsUnreachable
 		}
+	}
+	// HA 6/12, punt 3: met ?write=true ook echt schrijven, met een korte
+	// grens. Een vastgelopen schijf of database laat het VIP verhuizen.
+	if params.Write != nil && *params.Write && h.Database == gen.HealthDatabaseOk {
+		wr := gen.HealthWriteOk
+		switch {
+		case s.ro.ReadOnly():
+			wr = gen.HealthWriteSkipped
+		default:
+			wctx, wcancel := context.WithTimeout(r.Context(), 1500*time.Millisecond)
+			_, err := s.pool.Exec(wctx, `INSERT INTO health_probe (id, host, at) VALUES (1, $1, now())
+ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, at = EXCLUDED.at`, probeHost())
+			wcancel()
+			if store.IsReadOnly(err) {
+				s.ro.MarkReadOnly()
+				wr = gen.HealthWriteSkipped
+			} else if err != nil {
+				s.log.Warn("health: schrijftest mislukt", "err", err)
+				wr, h.Status, status = gen.HealthWriteFailed, gen.HealthStatusDegraded, http.StatusServiceUnavailable
+			}
+		}
+		h.Write = &wr
 	}
 	if err, ok := <-vm; ok {
 		h.Metrics = gen.HealthMetricsOk
@@ -250,6 +276,11 @@ func (s *Server) internalError(w http.ResponseWriter, r *http.Request, err error
 		// Eigen time-out van de server, niet een browser die afhaakte.
 		s.log.ErrorContext(r.Context(), "interne fout: geen antwoord op tijd (databaseverbindingen bezet of database traag?)", "path", r.URL.Path, "err", err)
 		writeError(w, http.StatusServiceUnavailable, "timeout", "de server antwoordt niet op tijd; probeer het straks opnieuw")
+		return
+	}
+	if store.IsReadOnly(err) {
+		s.ro.MarkReadOnly()
+		writeError(w, http.StatusServiceUnavailable, "read_only", readOnlyMessage)
 		return
 	}
 	s.log.ErrorContext(r.Context(), "interne fout", "path", r.URL.Path, "err", err)

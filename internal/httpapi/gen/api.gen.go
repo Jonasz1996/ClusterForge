@@ -1505,15 +1505,18 @@ func (e CrowdSecNotifyChannelInputReminders) Valid() bool {
 
 // Defines values for CrowdSecProfileOrigin.
 const (
-	CrowdSecProfileOriginAuto  CrowdSecProfileOrigin = "auto"
-	CrowdSecProfileOriginExtra CrowdSecProfileOrigin = "extra"
-	CrowdSecProfileOriginOff   CrowdSecProfileOrigin = "off"
+	CrowdSecProfileOriginAuto    CrowdSecProfileOrigin = "auto"
+	CrowdSecProfileOriginCluster CrowdSecProfileOrigin = "cluster"
+	CrowdSecProfileOriginExtra   CrowdSecProfileOrigin = "extra"
+	CrowdSecProfileOriginOff     CrowdSecProfileOrigin = "off"
 )
 
 // Valid indicates whether the value is a known member of the CrowdSecProfileOrigin enum.
 func (e CrowdSecProfileOrigin) Valid() bool {
 	switch e {
 	case CrowdSecProfileOriginAuto:
+		return true
+	case CrowdSecProfileOriginCluster:
 		return true
 	case CrowdSecProfileOriginExtra:
 		return true
@@ -2736,6 +2739,27 @@ func (e HealthStatus) Valid() bool {
 	case HealthStatusDegraded:
 		return true
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthWrite.
+const (
+	HealthWriteFailed  HealthWrite = "failed"
+	HealthWriteOk      HealthWrite = "ok"
+	HealthWriteSkipped HealthWrite = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the HealthWrite enum.
+func (e HealthWrite) Valid() bool {
+	switch e {
+	case HealthWriteFailed:
+		return true
+	case HealthWriteOk:
+		return true
+	case HealthWriteSkipped:
 		return true
 	default:
 		return false
@@ -12328,9 +12352,18 @@ type Health struct {
 	Metrics HealthMetrics `json:"metrics"`
 
 	// Nats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
-	Nats    HealthNats   `json:"nats"`
-	Status  HealthStatus `json:"status"`
-	Version string       `json:"version"`
+	Nats HealthNats `json:"nats"`
+
+	// ReadOnly HA 6/12, punt 2: de database laat alleen lezen toe (in het eigen cluster: de meerderheid van de nodes is weg en de server leest uit de replica op zijn eigen node). De webinterface en de status blijven leesbaar; wijzigingen geven 503 met code read_only. Het antwoord blijft 200, zodat keepalived het VIP houdt.
+	ReadOnly *bool `json:"read_only,omitempty"`
+
+	// ReadOnlySince Sinds wanneer alleen lezen.
+	ReadOnlySince *time.Time   `json:"read_only_since,omitempty"`
+	Status        HealthStatus `json:"status"`
+	Version       string       `json:"version"`
+
+	// Write Uitkomst van de schrijftest (alleen met ?write=true); skipped in alleen-lezen.
+	Write *HealthWrite `json:"write,omitempty"`
 }
 
 // HealthDatabase defines model for Health.Database.
@@ -12344,6 +12377,9 @@ type HealthNats string
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthWrite Uitkomst van de schrijftest (alleen met ?write=true); skipped in alleen-lezen.
+type HealthWrite string
 
 // HeartbeatStatus defines model for HeartbeatStatus.
 type HeartbeatStatus struct {
@@ -19199,6 +19235,12 @@ type ListGitChangesParams struct {
 	Limit     *int                `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetHealthParams defines parameters for GetHealth.
+type GetHealthParams struct {
+	// Write HA 6/12, punt 3: ook een schrijftest op de database (één rij in health_probe, binnen 1,5 s). Mislukt ze terwijl de database niet in alleen-lezen staat, dan 503. Voor de check van keepalived.
+	Write *bool `form:"write,omitempty" json:"write,omitempty"`
+}
+
 // DecideHomeAppDoubtJSONBody defines parameters for DecideHomeAppDoubt.
 type DecideHomeAppDoubtJSONBody struct {
 	Choice *DecideHomeAppDoubtJSONBodyChoice `json:"choice,omitempty"`
@@ -21505,7 +21547,7 @@ type ServerInterface interface {
 	RunHeal(w http.ResponseWriter, r *http.Request)
 	// GetHealth Gezondheid van de server en de database
 	// (GET /health)
-	GetHealth(w http.ResponseWriter, r *http.Request)
+	GetHealth(w http.ResponseWriter, r *http.Request, params GetHealthParams)
 	// ListHomeApps De apps van de homepage-API zoals de beheerder ze ziet, met de twijfelgevallen en de velden per tegel
 	// (GET /home-apps)
 	ListHomeApps(w http.ResponseWriter, r *http.Request)
@@ -24199,7 +24241,7 @@ func (_ Unimplemented) RunHeal(w http.ResponseWriter, r *http.Request) {
 
 // GetHealth Gezondheid van de server en de database
 // (GET /health)
-func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request, params GetHealthParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33658,8 +33700,27 @@ func (siw *ServerInterfaceWrapper) RunHeal(w http.ResponseWriter, r *http.Reques
 // GetHealth operation middleware
 func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHealthParams
+
+	// ------------- Optional query parameter "write" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "write", r.URL.Query(), &params.Write, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "write"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "write", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetHealth(w, r)
+		siw.Handler.GetHealth(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

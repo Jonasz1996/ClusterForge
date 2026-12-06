@@ -159,3 +159,46 @@ func TestIsShell(t *testing.T) {
 		t.Error("zonder script is het geen SPA")
 	}
 }
+
+// V6 (cssthema): CSS via <link rel="preload" as="style"> en CSS die een script pas later
+// laadt (code-splitting) gaan mee; een gok die niet bestaat is geen ontbrekende stylesheet.
+func TestPageTakesPreloadAndLaterCSS(t *testing.T) {
+	a := pageAgent(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, `<html><head><title>App</title>
+<link rel="preload" as="style" href="/assets/vooraf.css">
+<script type="module" src="/assets/index-1.js"></script>
+<script src="https://cdn.example.com/x.js"></script></head><body><div id="app"></div></body></html>`)
+		case "/assets/vooraf.css":
+			_, _ = io.WriteString(w, `.vooraf{color:red}`)
+		case "/assets/index-1.js":
+			_, _ = io.WriteString(w, `const m=["assets/Tabel-9.css","./assets/Dialoog-2.css?v=1","assets/weg.css"];import("./Tabel-9.js")`)
+		case "/assets/Tabel-9.css":
+			_, _ = io.WriteString(w, `.list-table{background:#fff}`)
+		case "/assets/Dialoog-2.css":
+			_, _ = io.WriteString(w, `.dialoog{background:#fff}`)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	res := a.web(context.Background(), protocol.WebRequest{Op: protocol.WebOpPage, Page: &protocol.WebPage{Port: 81, Host: "app.jbogaert.be"}})
+	p := res.Page
+	if res.Error != "" || p == nil {
+		t.Fatalf("%+v", res)
+	}
+	if p.Sheets != 3 || len(p.Missing) != 0 {
+		t.Fatalf("sheets %d missing %v", p.Sheets, p.Missing)
+	}
+	files := unzip(t, p.Zip)
+	if files["assets/vooraf.css"] != ".vooraf{color:red}" || files["assets/Tabel-9.css"] == "" {
+		t.Fatalf("zip %v", files)
+	}
+	index := files["index.html"]
+	if !strings.Contains(index, `<link rel="stylesheet" href="assets/vooraf.css">`) ||
+		!strings.Contains(index, `href="assets/Tabel-9.css" data-later>`) ||
+		!strings.Contains(index, `data-later></head>`) {
+		t.Errorf("html %s", index)
+	}
+}

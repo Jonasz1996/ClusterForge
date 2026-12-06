@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -243,5 +244,38 @@ func TestScriptRuns(t *testing.T) {
 	}
 	if len(Script(p3)) > protocol.MaxRunScript {
 		t.Error("script te lang voor een run")
+	}
+}
+
+// Backlog 370: NPM draait actief/passief; de standby krijgt dezelfde
+// collectie en logbron, zodat een failover niets mist.
+func TestClusterPeers(t *testing.T) {
+	c := uuid.New()
+	npm := protocol.CrowdSecContainer{Name: "cf-npm", Image: "jc21/nginx-proxy-manager:2.12.3", Mounts: map[string]string{"/data": "/opt/cf-npm/data"}}
+	a := Node{NodeID: uuid.New(), Hostname: "npm-01", ClusterID: &c, Status: &protocol.CrowdSecStatus{Containers: []protocol.CrowdSecContainer{npm}}}
+	b := Node{NodeID: uuid.New(), Hostname: "npm-02", ClusterID: &c, Status: &protocol.CrowdSecStatus{}}
+	other := Node{NodeID: uuid.New(), Hostname: "los", Status: &protocol.CrowdSecStatus{}}
+	peers := ClusterPeers([]Node{a, b, other})
+	m := peers[b.NodeID]["nginx-proxy-manager"]
+	if m == nil || !strings.Contains(m.Reason, "npm-01") || len(m.Sources) == 0 {
+		t.Fatalf("%+v", peers)
+	}
+	if peers[a.NodeID]["nginx-proxy-manager"] != nil || peers[other.NodeID] != nil {
+		t.Fatalf("%+v", peers)
+	}
+	cfg := b.Config()
+	cfg.Peers = peers[b.NodeID]
+	p := Build(b.Signals(), cfg, nil)
+	if !slices.Contains(p.Collections, "crowdsecurity/nginx-proxy-manager") {
+		t.Fatalf("%v", p.Collections)
+	}
+	found := false
+	for _, pp := range p.Profiles {
+		if pp.Key == "nginx-proxy-manager" && pp.Origin == "cluster" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("%+v", p.Profiles)
 	}
 }
