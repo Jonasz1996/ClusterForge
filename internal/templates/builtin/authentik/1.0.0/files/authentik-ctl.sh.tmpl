@@ -113,13 +113,14 @@ stop_foreign() {
 # de oude versie draaien.
 VOOR=$STATE/voor-update
 VOOR_KEEP=${CF_AK_VOOR_KEEP:-10}
+# shellcheck disable=SC2120 # argumenten zijn optioneel
 pgdump() {
   PGPASSWORD=$(envval AUTHENTIK_POSTGRESQL__PASSWORD "$ETC/authentik.env") PGCONNECT_TIMEOUT=5 \
     pg_dump -Fc --no-owner --no-privileges \
     -h "$(envval AUTHENTIK_POSTGRESQL__HOST "$ETC/authentik.env")" \
     -p "$(envval AUTHENTIK_POSTGRESQL__PORT "$ETC/authentik.env")" \
     -U "$(envval AUTHENTIK_POSTGRESQL__USER "$ETC/authentik.env")" \
-    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")"
+    -d "$(envval AUTHENTIK_POSTGRESQL__NAME "$ETC/authentik.env")" "$@"
 }
 voor_update() {
   prev=$(cat "$STATE/versie" 2>/dev/null)
@@ -153,7 +154,8 @@ terugzetten() {
   if [ -n "${1:-}" ]; then
     case "$1" in /*) d=$1 ;; *) d=$VOOR/${1%.dump}.dump ;; esac
   else
-    # shellcheck disable=SC2012,SC2010
+    # shellcheck disable=SC2012
+    # shellcheck disable=SC2010 # vaste namen van dumps zonder spaties
     d=$(ls -1 "$VOOR"/authentik-*.dump 2>/dev/null | grep -v -- '-voor-terugzetten\.dump$' | sort -r | head -n 1)
   fi
   [ -n "$d" ] && [ -s "$d" ] || fail "geen dump gevonden in $VOOR (backups toont ze)"
