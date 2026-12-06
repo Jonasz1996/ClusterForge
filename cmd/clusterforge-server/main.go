@@ -364,6 +364,7 @@ func serve() error {
 	// Backlog 75: hashketen over het logboek.
 	seal := eventseal.NewService(pool, log)
 	ntf.Box = box
+	ntf.Muted = func(action string) bool { return plg.Off(plugins.EventOwner(action)) }
 	ntf.Certs = func(ctx context.Context) ([]notify.CertAlert, error) {
 		src, err := certs.Read(ctx, store.New(pool), pub)
 		if err != nil {

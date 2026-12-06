@@ -8,7 +8,10 @@
 //   - Requires: andere plugins die eerst aan moeten;
 //   - Loops: de namen van zijn achtergrondlussen (main start ze via Go);
 //   - API: de padprefixen onder /api/v1 die bij hem horen;
-//   - Web: de paden in de webinterface (het menu verbergt ze);
+//   - Web: de paden in de webinterface (het menu verbergt ze, en de
+//     aandachtspunten die ernaar wijzen vallen weg);
+//   - Events: prefixen van zijn acties in het logboek (geen meldingen als
+//     hij uit staat);
 //   - Containers: compose-profielen of containers die hij nodig heeft, als
 //     uitleg in de webinterface.
 //
@@ -46,6 +49,7 @@ type Plugin struct {
 	Loops      []string
 	API        []string
 	Web        []string
+	Events     []string
 	Containers []string
 }
 
@@ -53,27 +57,27 @@ type Plugin struct {
 // opgesplitst; wat hier niet staat, hoort (nog) bij de kern.
 var Catalog = []Plugin{
 	{Key: "opnsense", Name: "OPNsense", Description: "Firewallregels, flows en automatische blokkades op OPNsense.",
-		Default: true, Loops: []string{"opnsense", "opnflows", "opnauto"}, API: []string{"/opnsense"}, Web: []string{"/opnsense"}},
+		Default: true, Loops: []string{"opnsense", "opnflows", "opnauto"}, API: []string{"/opnsense"}, Web: []string{"/opnsense"}, Events: []string{"opnsense."}},
 	{Key: "truenas", Name: "TrueNAS", Description: "Pools, shares en snapshots van TrueNAS bewaken.",
-		Default: true, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}},
+		Default: true, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}, Events: []string{"truenas."}},
 	{Key: "pbs", Name: "Proxmox Backup Server", Description: "Datastores, back-ups en wezen op PBS.",
-		Default: true, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}},
+		Default: true, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}, Events: []string{"pbs."}},
 	{Key: "aiverslag", Name: "AI-verslag", Description: "Verslagen van het AI-verslagproject koppelen.",
-		Default: true, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}},
+		Default: true, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
 	{Key: "zabbix", Name: "Zabbix", Description: "Zabbix-problemen, dashboards en de Zabbix-agent op de nodes.",
-		Default: true, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}},
+		Default: true, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
 	{Key: "crowdsec", Name: "CrowdSec", Description: "CrowdSec op de nodes: collecties, bouncer, gedeelde bans.",
-		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}},
+		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
 	{Key: "soc", Name: "SOC", Description: "Beveiligingsmeldingen samenvoegen en beoordelen.",
 		Default: true, Loops: []string{"soc"}, API: []string{"/soc"}, Web: []string{"/soc"}},
 	{Key: "kubernetes", Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
-		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}},
+		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
 	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
-		Default: true, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}},
+		Default: true, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}, Events: []string{"gitops."}},
 	{Key: "docker", Name: "Docker", Description: "Containers en stacks op de nodes.",
-		Default: true, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}},
+		Default: true, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}, Events: []string{"docker."}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
-		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}},
+		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.
@@ -84,6 +88,31 @@ func LoopOwner(loop string) string {
 		}
 	}
 	return ""
+}
+
+// WebOwner geeft de plugin waartoe een pagina (href, met of zonder query)
+// hoort, of "" voor de kern.
+func WebOwner(href string) string {
+	path, _, _ := strings.Cut(href, "?")
+	path, _, _ = strings.Cut(path, "#")
+	return longest(path, func(p Plugin) []string { return p.Web })
+}
+
+// EventOwner geeft de plugin waartoe een actie in het logboek hoort.
+func EventOwner(action string) string {
+	for _, p := range Catalog {
+		for _, prefix := range p.Events {
+			if strings.HasPrefix(action, prefix) {
+				return p.Key
+			}
+		}
+	}
+	return ""
+}
+
+// Off zegt of key een plugin is die uit staat; de kern ("") nooit.
+func (s *Service) Off(key string) bool {
+	return key != "" && !s.Enabled(key)
 }
 
 // Find geeft de plugin met key.
@@ -325,9 +354,13 @@ func name(key string) string {
 // Owner geeft de plugin waartoe een API-pad (zonder /api/v1) hoort, of ""
 // voor de kern.
 func Owner(path string) string {
+	return longest(path, func(p Plugin) []string { return p.API })
+}
+
+func longest(path string, prefixes func(Plugin) []string) string {
 	best, bestLen := "", 0
 	for _, p := range Catalog {
-		for _, prefix := range p.API {
+		for _, prefix := range prefixes(p) {
 			if (path == prefix || strings.HasPrefix(path, strings.TrimSuffix(prefix, "/")+"/")) && len(prefix) > bestLen {
 				best, bestLen = p.Key, len(prefix)
 			}

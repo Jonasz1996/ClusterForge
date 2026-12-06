@@ -193,3 +193,38 @@ func TestGoCoreAlwaysRuns(t *testing.T) {
 		t.Fatal("lus zonder service draait niet")
 	}
 }
+
+func TestWebAndEventOwner(t *testing.T) {
+	web := map[string]string{
+		"/zabbix/problemen?x=1": "zabbix",
+		"/docker/stacks#a":      "docker",
+		"/containers":           "docker",
+		"/clusters":             "",
+		"/instellingen#plugins": "",
+	}
+	for href, want := range web {
+		if got := WebOwner(href); got != want {
+			t.Errorf("WebOwner(%q) = %q, wil %q", href, got, want)
+		}
+	}
+	ev := map[string]string{
+		"zabbix.problem_escalated": "zabbix",
+		"zabbixagent.installed":    "zabbix",
+		"crowdsec.parser_silent":   "crowdsec",
+		"kube.deployed":            "kubernetes",
+		"cluster.down":             "",
+	}
+	for a, want := range ev {
+		if got := EventOwner(a); got != want {
+			t.Errorf("EventOwner(%q) = %q, wil %q", a, got, want)
+		}
+	}
+	s := newTest(t)
+	if s.Off("") || s.Off("zabbix") {
+		t.Fatal("kern en standaard staan aan")
+	}
+	s.set(t, "zabbix", false)
+	if !s.Off("zabbix") {
+		t.Fatal("zabbix staat uit")
+	}
+}

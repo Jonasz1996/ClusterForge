@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"slices"
 	"testing"
+
+	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -63,5 +66,20 @@ func TestPlugins(t *testing.T) {
 	}
 	if s := c.do("GET", "/api/v1/crowdsec", nil, nil); s != 200 {
 		t.Fatalf("crowdsec weer aan: %d", s)
+	}
+}
+
+func TestAttentionWithoutOffPlugins(t *testing.T) {
+	e, c := adminClient(t)
+	items := []gen.AttentionItem{{Id: "a", Href: "/zabbix/problemen"}, {Id: "b", Href: "/clusters"}, {Id: "c", Href: "/crowdsec?x=1"}}
+	if got := e.api.withoutOffPlugins(slices.Clone(items)); len(got) != 3 {
+		t.Fatalf("alles aan: %d", len(got))
+	}
+	if s := c.do("PUT", "/api/v1/plugins/zabbix", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("uitzetten: %d", s)
+	}
+	got := e.api.withoutOffPlugins(slices.Clone(items))
+	if len(got) != 2 || got[0].Id != "b" || got[1].Id != "c" {
+		t.Fatalf("zabbix uit: %+v", got)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/firewall"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/plugins"
 	"github.com/Jonasz1996/clusterforge/internal/resources"
 	"github.com/Jonasz1996/clusterforge/internal/servicedown"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
@@ -80,11 +81,21 @@ func (s *Server) attentionShared(ctx context.Context) ([]gen.AttentionItem, erro
 	}
 	// Een kopie: decorate en de sortering mogen de cache niet wijzigen.
 	items := slices.Clone(base)
+	items = s.withoutOffPlugins(items)
 	// Backlog 17: wat iemand tijdelijk wegzette, valt weg.
 	if snoozed, err := s.snoozes(ctx); err == nil {
 		items = withoutSnoozed(items, snoozed)
 	}
 	return items, nil
+}
+
+// withoutOffPlugins laat de regels weg die naar een pagina van een
+// uitgezette plugin wijzen: die vraagt geen aandacht (regel Jonas 6/12).
+func (s *Server) withoutOffPlugins(items []gen.AttentionItem) []gen.AttentionItem {
+	if s.plugins == nil {
+		return items
+	}
+	return slices.DeleteFunc(items, func(i gen.AttentionItem) bool { return s.plugins.Off(plugins.WebOwner(i.Href)) })
 }
 
 // attentionBase verzamelt alles wat niet van de gebruiker afhangt. Het
