@@ -85,6 +85,7 @@ import (
 
 type Server struct {
 	cfg config.Config
+	ro  *store.ReadOnlyMonitor
 	// attnCache en attnTTL: korte cache voor "Wat moet ik doen" (backlog 9).
 	attnCache    attnCache
 	attnTTL      time.Duration
@@ -210,11 +211,14 @@ type Deps struct {
 	Config         config.Config
 	Log            *slog.Logger
 	Pool           *pgxpool.Pool
-	Auth           *auth.Service
-	Bus            AgentBus
-	Hub            *live.Hub
-	Proxmox        *proxmox.Service
-	Jobs           *jobs.Runner
+	// ReadOnly zegt of de database alleen lezen toelaat (HA 6/12, punt 2);
+	// nil: nooit.
+	ReadOnly *store.ReadOnlyMonitor
+	Auth     *auth.Service
+	Bus      AgentBus
+	Hub      *live.Hub
+	Proxmox  *proxmox.Service
+	Jobs     *jobs.Runner
 	// Lifecycle voert acties op nodes uit via hun agent.
 	Lifecycle *lifecycle.Service
 	// Deploy rolt clusters uit templates uit.
@@ -338,6 +342,7 @@ func New(d Deps) *Server {
 		cfg:          d.Config,
 		log:          d.Log,
 		pool:         d.Pool,
+		ro:           d.ReadOnly,
 		q:            store.New(d.Pool),
 		ev:           ev,
 		auth:         d.Auth,
@@ -449,6 +454,7 @@ func (s *Server) Handler() http.Handler {
 	r.Use(requestLogger(s.log))
 	r.Use(s.routes.middleware)
 	r.Use(securityHeaders)
+	r.Use(s.refuseWhenReadOnly)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)

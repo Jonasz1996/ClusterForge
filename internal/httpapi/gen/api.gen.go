@@ -12328,9 +12328,15 @@ type Health struct {
 	Metrics HealthMetrics `json:"metrics"`
 
 	// Nats De ingebouwde NATS-server voor de agents (backlog 84): off zonder agentbus. Onbereikbaar maakt de status degraded; het antwoord blijft 200, want de webinterface werkt nog.
-	Nats    HealthNats   `json:"nats"`
-	Status  HealthStatus `json:"status"`
-	Version string       `json:"version"`
+	Nats HealthNats `json:"nats"`
+
+	// ReadOnly HA 6/12, punt 2: de database laat alleen lezen toe (in het eigen cluster: de meerderheid van de nodes is weg en de server leest uit de replica op zijn eigen node). De webinterface en de status blijven leesbaar; wijzigingen geven 503 met code read_only. Het antwoord blijft 200, zodat keepalived het VIP houdt.
+	ReadOnly *bool `json:"read_only,omitempty"`
+
+	// ReadOnlySince Sinds wanneer alleen lezen.
+	ReadOnlySince *time.Time   `json:"read_only_since,omitempty"`
+	Status        HealthStatus `json:"status"`
+	Version       string       `json:"version"`
 }
 
 // HealthDatabase defines model for Health.Database.

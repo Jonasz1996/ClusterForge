@@ -45,7 +45,7 @@ func TestRenderClusterForge(t *testing.T) {
 		}
 	}
 	for path, want := range map[string][]string{
-		"/etc/cf-clusterforge/base.env": {"CF_DATABASE_URL=postgres://clusterforge:dbWachtwoord123@192.0.2.61:5432/clusterforge?sslmode=disable",
+		"/etc/cf-clusterforge/base.env": {"CF_DATABASE_URL=postgres://clusterforge:dbWachtwoord123@192.0.2.61:5432,127.0.0.1:5432/clusterforge?sslmode=disable&target_session_attrs=any&connect_timeout=3",
 			"CF_NATS_ADVERTISE=192.0.2.60", "CF_VICTORIAMETRICS_URL=http://127.0.0.1:8428",
 			"CF_VICTORIAMETRICS_MIRRORS=http://192.0.2.63:8428,http://192.0.2.64:8428", "CF_SELF_CLUSTER=clusterforge",
 			"CF_MASTER_KEY_FILE=/etc/clusterforge/master.key", "CF_HTTP_BIND=0.0.0.0"},

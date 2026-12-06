@@ -184,9 +184,22 @@ func serve() error {
 		return err
 	}
 	defer pool.Close()
-	if err := store.Migrate(ctx, pool); err != nil {
+	// HA 6/12, punt 2: laat de database alleen lezen toe (de meerderheid van
+	// het eigen cluster is weg), dan start de server toch, leesbaar, en
+	// wachten de migraties tot de primary terug is.
+	roMon := store.NewReadOnlyMonitor(pool, log)
+	roMon.Check(ctx)
+	if roMon.ReadOnly() {
+		log.Warn("de database laat alleen lezen toe: de server start in alleen-lezen; migraties volgen zodra de primary terug is")
+		roMon.OnWritable(func(ctx context.Context) {
+			if err := store.Migrate(ctx, pool); err != nil {
+				log.Error("migraties na alleen-lezen", "err", err)
+			}
+		})
+	} else if err := store.Migrate(ctx, pool); err != nil {
 		return err
 	}
+	go roMon.Run(ctx, 5*time.Second)
 
 	q := store.New(pool)
 	ev := events.NewWriter(q, log)
@@ -230,6 +243,7 @@ func serve() error {
 	bus.SetJournalLogins(cfg.JournalLogins)
 	hub := live.NewHub(pool, log)
 	runner := jobs.NewRunner(pool, ev, log)
+	runner.Paused = roMon.ReadOnly
 	pve := proxmox.NewService(pool, ev, log, box, runner)
 	pve.Changed = eval.Kick
 	life := lifecycle.NewService(pool, ev, log, runner, bus)
@@ -478,6 +492,7 @@ func serve() error {
 		planner.Task{Name: "incidenten automatisch analyseren", Tick: asst.AutoAnalyze},
 		planner.Task{Name: "health score vastleggen", Tick: func(ctx context.Context, now time.Time) error { return rsk.Snapshot(ctx, now) }},
 		planner.Task{Name: "rapport Herstelbaarheid bewaren", Tick: rep.Save})
+	sched.Paused = roMon.ReadOnly
 	// Rampoefeningen in lab en test; de wat-als voorspelt, de meting kijkt
 	// of het klopte.
 	dis = disaster.NewService(pool, ev, log, runner, bus)
@@ -628,6 +643,7 @@ func serve() error {
 	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
 
 	api := httpapi.New(httpapi.Deps{
+		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,

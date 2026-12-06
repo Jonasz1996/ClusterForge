@@ -29,6 +29,10 @@ func (s *Server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if err := s.pool.Ping(ctx); err != nil {
 		h.Status, h.Database, status = gen.HealthStatusDegraded, gen.HealthDatabaseUnreachable, http.StatusServiceUnavailable
+	} else if s.ro.ReadOnly() {
+		// HA 6/12, punt 2: lezen werkt, dus 200 (keepalived houdt het VIP).
+		ro, since := true, s.ro.Since()
+		h.Status, h.ReadOnly, h.ReadOnlySince = gen.HealthStatusDegraded, &ro, &since
 	}
 	// Backlog 84: de ingebouwde NATS-server en de eigen verbinding.
 	h.Nats = gen.HealthNatsOff
@@ -250,6 +254,11 @@ func (s *Server) internalError(w http.ResponseWriter, r *http.Request, err error
 		// Eigen time-out van de server, niet een browser die afhaakte.
 		s.log.ErrorContext(r.Context(), "interne fout: geen antwoord op tijd (databaseverbindingen bezet of database traag?)", "path", r.URL.Path, "err", err)
 		writeError(w, http.StatusServiceUnavailable, "timeout", "de server antwoordt niet op tijd; probeer het straks opnieuw")
+		return
+	}
+	if store.IsReadOnly(err) {
+		s.ro.MarkReadOnly()
+		writeError(w, http.StatusServiceUnavailable, "read_only", readOnlyMessage)
 		return
 	}
 	s.log.ErrorContext(r.Context(), "interne fout", "path", r.URL.Path, "err", err)
