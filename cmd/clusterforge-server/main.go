@@ -295,6 +295,7 @@ func serve() error {
 	upd := updates.NewService(pool, ev, runner, bus)
 	upd.SelfCluster = os.Getenv("CF_SELF_CLUSTER")
 	cmds := commands.NewService(pool, ev, runner, bus, upd)
+	cmds.SelfCluster = os.Getenv("CF_SELF_CLUSTER")
 	// Fase 14: CrowdSec op de nodes, via agentprotocol 28 en runs.
 	brake := autobrake.New(pool, ev)
 	csec := crowdsec.NewService(pool, ev, runner, bus, log)
