@@ -92,6 +92,10 @@ type Service struct {
 	// Snaps neemt en herstelt snapshots (backlog 3). Mag nil zijn; een
 	// update met snapshot faalt dan voor ze begint.
 	Snaps Snapshotter
+	// SelfCluster is de slug van het cluster waarop ClusterForge zelf
+	// draait (CF_SELF_CLUSTER); leeg buiten zo'n cluster. Dat cluster wordt
+	// apart en als laatste bijgewerkt (HA 6/12, punt 4).
+	SelfCluster string
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus Commander) *Service {
@@ -376,6 +380,19 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, req Request, no
 		g.nodes = append(g.nodes, n)
 	}
 	what := whatText(req.Apt, req.Docker)
+	// HA 6/12, punt 4: het cluster van ClusterForge zelf gaat nooit samen
+	// met andere clusters, en pas als er geen andere update meer loopt.
+	if self := s.selfGroup(nodes); self != nil {
+		if len(groups) > 1 {
+			skipped = append(skipped, fmt.Sprintf("%s (ClusterForge zelf) wordt apart bijgewerkt, als laatste, na de andere clusters", self.ClusterName))
+			groups = slices.DeleteFunc(groups, func(g *group) bool { return g.cluster != nil && *g.cluster == *self.ClusterID })
+		} else if n, err := s.otherUpdates(ctx); err != nil {
+			return nil, nil, err
+		} else if n > 0 {
+			return nil, nil, &ConflictError{fmt.Sprintf("%s (ClusterForge zelf) komt als laatste: er %s nog %d andere update%s bezig", self.ClusterName,
+				map[bool]string{true: "is", false: "zijn"}[n == 1], n, map[bool]string{true: "", false: "s"}[n == 1])}
+		}
+	}
 	for _, g := range groups {
 		p := params{Apt: req.Apt, Docker: req.Docker, Reboot: req.Reboot, NoFailover: req.NoFailover, Auto: req.Auto, Snapshot: req.Snapshot}
 		for _, n := range g.nodes {
@@ -423,6 +440,27 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, req Request, no
 	}
 	s.runner.Kick()
 	return started, skipped, nil
+}
+
+// selfGroup geeft een node van het eigen cluster van ClusterForge uit nodes,
+// of nil.
+func (s *Service) selfGroup(nodes []Node) *Node {
+	if s.SelfCluster == "" {
+		return nil
+	}
+	for i := range nodes {
+		if nodes[i].ClusterID != nil && nodes[i].ClusterSlug == s.SelfCluster {
+			return &nodes[i]
+		}
+	}
+	return nil
+}
+
+// otherUpdates telt de clusterupdates die nu lopen of wachten.
+func (s *Service) otherUpdates(ctx context.Context) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, "SELECT count(*) FROM jobs WHERE kind = $1 AND status IN ('queued', 'running')", Kind).Scan(&n)
+	return n, err
 }
 
 func whatText(a *Apt, d *Docker) string {
