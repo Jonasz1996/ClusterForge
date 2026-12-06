@@ -224,6 +224,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/run/cf-platform-mount.", dir+"/run-mount.",
 		"/run/cf-platform-start", dir+"/run-start",
 		"/run/cf-platform-verfris", dir+"/run-verfris",
+		"/run/cf-platform-waakhond-herstart", dir+"/run-waakhond-herstart",
 		"/sys/fs/cgroup", dir+"/cg",
 		"/var/log/cf-platform-heap", dir+"/heaplog",
 		"/var/backups/cf-platform", dir+"/backups",
@@ -283,8 +284,12 @@ while case "$1" in --*) true;; *) false;; esac; do shift; done; exec "$@"`,
 		"sleep": `exit 0`,
 		"nproc": `cat "$CF_TEST_DIR/nproc" 2>/dev/null || echo 8`,
 		"curl": `case "$*" in
-*/health*) [ -f "$CF_TEST_DIR/healthy" ] && [ -f "$CF_TEST_DIR/app-up" ] || exit 1
-  [ -f "$CF_TEST_DIR/health-drops-vip" ] && rm -f "$CF_TEST_DIR/vip"; exit 0;;
+*/health*) code=""; case "$*" in *http_code*) code=1;; esac
+  if [ -f "$CF_TEST_DIR/healthy" ] && [ -f "$CF_TEST_DIR/app-up" ]; then
+    [ -f "$CF_TEST_DIR/health-drops-vip" ] && rm -f "$CF_TEST_DIR/vip"
+    [ -n "$code" ] && printf 200; exit 0
+  fi
+  [ -n "$code" ] && printf 503; exit 22;;
 */vol/status*) cat "$CF_TEST_DIR/vol-status";;
 */debug/pprof/*) [ -f "$CF_TEST_DIR/pprof-up" ] || exit 7
   o=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done
@@ -1547,12 +1552,27 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 	if out, err := n.run("check"); err != nil || !strings.HasPrefix(lees(), "500 fout ") {
 		t.Fatalf("check eerste fout: %v %s %q", err, out, lees())
 	}
-	// Al 2 min geen antwoord: VIP afgeven.
+	// Al 2 min geen antwoord (storing 6/12): eerst hier herstarten, met een
+	// kortere wachttijd daarna; pas na 2 pogingen het VIP afgeven.
 	oud := fmt.Sprintf("500 fout %d\n", time.Now().Unix()-120)
 	n.set(map[string]*string{"run-gezond": on(oud)})
-	if out, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, "/health") {
-		t.Fatalf("check met een hangende app: %v %s", err, out)
+	if out, err := n.run("check"); err != nil || !strings.Contains(out, "/health/ready") || !strings.Contains(out, "poging 1 van 2") ||
+		!strings.Contains(n.log(), "systemctl restart --no-block cf-platform\n") {
+		t.Fatalf("check met een hangende app: %v %s\n%s", err, out, n.log())
 	}
+	if _, err := os.Stat(filepath.Join(n.dir, "run-waakhond-herstart")); err != nil {
+		t.Fatal("geen markering van de herstart door de waakhond")
+	}
+	// Na de herstart 4 min nog niet gezond: poging 2 (niet de 15 min van een nieuwe versie).
+	n.set(map[string]*string{"run-start": on(fmt.Sprintf("%d\n", time.Now().Unix()-240)), "platform-start": on("510\n")})
+	if out, err := n.run("check"); err != nil || !strings.Contains(out, "poging 2 van 2") {
+		t.Fatalf("check na een herstart door de waakhond: %v %s\n%s", err, out, n.log())
+	}
+	n.set(map[string]*string{"run-start": on(fmt.Sprintf("%d\n", time.Now().Unix()-240)), "platform-start": on("520\n")})
+	if out, err := n.run("check"); !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(out, "VIP afgeven") {
+		t.Fatalf("check na 2 pogingen: %v %s", err, out)
+	}
+	n.set(map[string]*string{"run-startpogingen": nil, "run-waakhond-herstart": nil, "platform-start": on("500\n")})
 	// De database is weg: verhuizen helpt niet, de klok start opnieuw.
 	n.set(map[string]*string{"run-gezond": on(oud), "db-weg": on("")})
 	if out, err := n.run("check"); err != nil || lees() == strings.TrimSpace(oud) {
@@ -1567,7 +1587,7 @@ func TestMediaPlatformWaakhond(t *testing.T) {
 
 	// De status toont de waakhond die telt,.
 	n.set(map[string]*string{"healthy": nil, "run-gezond": on(fmt.Sprintf("600 fout %d\n", time.Now().Unix()-30))})
-	if out, _ := n.run("status"); !strings.Contains(out, "/health faalt al 3") {
+	if out, _ := n.run("status"); !strings.Contains(out, "/health/ready faalt al 3") {
 		t.Errorf("status met een falende app:\n%s", out)
 	}
 	// Geheugen van de mount: veel cache is goed, veel anon niet.
@@ -1995,5 +2015,31 @@ func TestMediaPlatformSchrijf001(t *testing.T) {
 	files, _ = npmFiles(t, tpl, c)
 	if sw := files["/etc/clusterforge/seaweedfs.yaml"]; !strings.Contains(sw, "-defaultReplication=001 ") {
 		t.Errorf("seaweedfs.yaml met 001:\n%s", sw)
+	}
+}
+
+// TestMediaPlatformOvername: een stand-by meldt in de status of hij het
+// platform kan overnemen (storing 6/12: na een failover lagen functies plat).
+func TestMediaPlatformOvername(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "data/.cf-platform-active": on("x\n"),
+	})
+	out, _ := n.run("status")
+	if !strings.Contains(out, "Klaar om het platform over te nemen") || !strings.Contains(out, "image van het platform ontbreekt") ||
+		!strings.Contains(out, "keepalived draait niet") {
+		t.Fatalf("status van een stand-by zonder image:\n%s", out)
+	}
+	n.set(map[string]*string{"varlib/platform-image.rev": on("abc\n"), "active-keepalived": on("")})
+	out, _ = n.run("status")
+	if strings.Contains(out, "image van het platform ontbreekt") || strings.Contains(out, "keepalived draait niet") {
+		t.Fatalf("status van een klare stand-by:\n%s", out)
+	}
+	// De actieve node meldt dit niet.
+	n.set(map[string]*string{"vip": on("")})
+	if out, _ := n.run("status"); strings.Contains(out, "Klaar om het platform over te nemen") {
+		t.Fatalf("status van de actieve node:\n%s", out)
 	}
 }
