@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"net/http"
+	"os"
 	"strings"
 )
 
@@ -30,4 +31,13 @@ func (s *Server) refuseWhenReadOnly(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// probeHost is de naam van deze machine, voor de rij van de schrijftest.
+func probeHost() string {
+	h, err := os.Hostname()
+	if err != nil || h == "" {
+		return "onbekend"
+	}
+	return h
 }

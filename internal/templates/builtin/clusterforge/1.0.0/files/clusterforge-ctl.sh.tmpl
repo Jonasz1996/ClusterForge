@@ -46,7 +46,12 @@ UNHEALTHY=$STATE/unhealthy
 YIELD=$STATE/yielded
 HASH=${CF_CF_HASH:-/run/cf-clusterforge.hash}
 UPDATING=${CF_CF_UPDATING:-/run/cf-clusterforge-bijwerken}
-GRACE=300
+# Zo lang mag een net gestarte server ongezond zijn; zodra hij één keer
+# gezond antwoordde, telt elke mislukte check (HA 6/12, punt 3).
+GRACE=180
+# Hoe vaak de split-brain-controle (arping) draait, in seconden.
+SPLIT_EVERY=10
+SPLIT=$STATE/splitcheck
 VIP='{{ .params.vip }}'
 INDEX='{{ .node.index }}'
 IFACE='{{ .node.interface }}'
@@ -82,6 +87,10 @@ db_tables() { pg -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
 # ontvangen kopie.
 can_serve() { { [ -s "$KEY" ] && [ -s "$IMG" ]; } || [ -f "$IN/MANIFEST" ]; }
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1:8080/api/v1/health" 2>/dev/null; }
+# Voor keepalived (HA 6/12, punt 3): een echte check met schrijftest op de
+# database, binnen 2 s. Een vastgelopen host of database laat het VIP
+# verhuizen, ook al leeft de agent nog.
+alive() { curl -fsS -m 2 -o /dev/null "http://127.0.0.1:8080/api/v1/health?write=true" 2>/dev/null; }
 
 better_has_vip() {
   [ -n "$BETTER" ] || return 1
@@ -487,7 +496,12 @@ case "${1:-}" in
       [ "$INDEX" = 1 ] && exit 0
       exit 1
     fi
-    if has_vip || [ -f "$YIELD" ]; then
+    # De split-brain-controle (arping, tot 3 s) niet bij elke check van
+    # keepalived (elke seconde), wel elke SPLIT_EVERY seconden.
+    last=$(cat "$SPLIT" 2>/dev/null || echo 0)
+    case "$last" in '' | *[!0-9]*) last=0 ;; esac
+    if { has_vip || [ -f "$YIELD" ]; } && [ $(($(date +%s) - last)) -ge "$SPLIT_EVERY" ]; then
+      date +%s > "$SPLIT"
       if peer=$(better_has_vip); then
         [ -f "$YIELD" ] || log "split-brain: $peer heeft het VIP $VIP ook, deze node geeft het af"
         date +%s > "$YIELD"
@@ -513,22 +527,21 @@ case "${1:-}" in
       systemctl start --no-block cf-clusterforge
       exit 0
     fi
+    if alive; then
+      # Eén keer gezond: de opstarttijd is voorbij.
+      rm -f "$UNHEALTHY" "$STARTED"
+      exit 0
+    fi
     started=$(cat "$STARTED" 2>/dev/null || echo 0)
-    if [ $(($(date +%s) - started)) -lt "$GRACE" ]; then
-      rm -f "$UNHEALTHY"
+    case "$started" in '' | *[!0-9]*) started=0 ;; esac
+    if [ "$started" -gt 0 ] && [ $(($(date +%s) - started)) -lt "$GRACE" ]; then
       exit 0
     fi
-    if healthy; then
-      rm -f "$UNHEALTHY"
-      exit 0
-    fi
+    # keepalived telt zelf (fall 3, elke seconde): na ~3 s gaat het VIP weg.
     n=$(($(cat "$UNHEALTHY" 2>/dev/null || echo 0) + 1))
     echo "$n" > "$UNHEALTHY"
-    if [ "$n" -ge 5 ]; then
-      log "de server antwoordt niet ($n checks); deze node geeft het VIP af"
-      exit 1
-    fi
-    exit 0
+    [ "$n" = 1 ] && log "de server antwoordt niet of kan niet schrijven; na 3 mislukte checks geeft deze node het VIP af"
+    exit 1
     ;;
   master)
     systemctl reset-failed cf-clusterforge 2>/dev/null

@@ -1392,6 +1392,12 @@ type HealAuto struct {
 	UpdatedBy    *uuid.UUID
 }
 
+type HealthProbe struct {
+	ID   int16
+	Host string
+	At   time.Time
+}
+
 type HomeApp struct {
 	Key         string
 	Name        string

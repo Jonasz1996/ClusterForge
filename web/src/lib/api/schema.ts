@@ -14183,6 +14183,11 @@ export interface components {
              * @description Sinds wanneer alleen lezen.
              */
             read_only_since?: string;
+            /**
+             * @description Uitkomst van de schrijftest (alleen met ?write=true); skipped in alleen-lezen.
+             * @enum {string}
+             */
+            write?: "ok" | "failed" | "skipped";
         };
         LoginRequest: {
             username: string;
@@ -21046,7 +21051,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     getHealth: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description HA 6/12, punt 3: ook een schrijftest op de database (één rij in health_probe, binnen 1,5 s). Mislukt ze terwijl de database niet in alleen-lezen staat, dan 503. Voor de check van keepalived. */
+                write?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;

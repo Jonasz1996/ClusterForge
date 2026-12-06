@@ -5,8 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // cfContext is het eigen cluster van ClusterForge met drie nodes.
@@ -135,7 +137,7 @@ func newCFNode(t *testing.T, node int) *cfNode {
 		"ip":        `[ "$1" = neigh ] && exit 0; [ -f "$CF_TEST_DIR/vip" ] && echo "2: eth0    inet 192.0.2.60/24 scope global secondary eth0"; exit 0`,
 		"arping":    `exit 0`,
 		"ping":      `exit 0`,
-		"curl":      `[ -f "$CF_TEST_DIR/healthy" ]`,
+		"curl":      `echo "curl $*" >> "$CF_TEST_DIR/curl.log"; [ -f "$CF_TEST_DIR/healthy" ]`,
 		"logger":    `echo "logger $*" >> "$CF_TEST_DIR/log"`,
 		"chown":     `exit 0`,
 		"systemctl": `case "$1 $2" in "is-active --quiet") [ "$3" = cf-clusterforge ] && { [ -f "$CF_TEST_DIR/active" ]; exit $?; }; exit 0;; "is-failed --quiet") exit 1;; esac; echo "systemctl $*" >> "$CF_TEST_DIR/log"; exit 0`,
@@ -243,6 +245,58 @@ func TestClusterForgeCtl(t *testing.T) {
 	img, _ = os.ReadFile(filepath.Join(n3.etc, "image.env"))
 	if !strings.Contains(string(img), ":def5678") {
 		t.Fatalf("de oudere kopie zette het image terug: %s", img)
+	}
+}
+
+// TestClusterForgeCheckFast (HA 6/12, punt 3): de check van keepalived
+// vraagt de health met schrijftest binnen 2 s; antwoordt een server die al
+// gezond was niet meer (vastgelopen host, database die niet schrijft), dan
+// faalt elke check meteen, zodat keepalived (fall 3, elke seconde) het VIP
+// binnen enkele seconden weghaalt. Een net gestarte server krijgt
+// opstarttijd.
+func TestClusterForgeCheckFast(t *testing.T) {
+	n := newCFNode(t, 1)
+	n.touch("vip")
+	n.touch("active")
+	must(t, os.WriteFile(filepath.Join(n.etc, "master.key"), []byte("c2xldXRlbA==\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(n.etc, "image.env"), []byte("CF_IMAGE=ghcr.io/jonasz1996/clusterforge-server:abc1234\n"), 0o600))
+	// Net gestart en nog niet gezond: binnen de opstarttijd geen fout.
+	must(t, os.WriteFile(filepath.Join(n.state, "started"), []byte(strconv.FormatInt(time.Now().Unix(), 10)+"\n"), 0o644))
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("net gestart: %v\n%s", err, out)
+	}
+	// Gezond: de check vraagt de schrijftest met een korte grens, en de
+	// opstarttijd is voorbij.
+	n.touch("healthy")
+	if out, err := n.run("check"); err != nil {
+		t.Fatalf("gezond: %v\n%s", err, out)
+	}
+	calls, _ := os.ReadFile(filepath.Join(n.dir, "curl.log"))
+	if !strings.Contains(string(calls), "-m 2") || !strings.Contains(string(calls), "/api/v1/health?write=true") {
+		t.Fatalf("curl: %s", calls)
+	}
+	if _, err := os.Stat(filepath.Join(n.state, "started")); !os.IsNotExist(err) {
+		t.Fatal("na de eerste gezonde check telt de opstarttijd nog")
+	}
+	// Vastgelopen: elke check faalt meteen (niet pas na 5 keer).
+	must(t, os.Remove(filepath.Join(n.dir, "healthy")))
+	for i := range 3 {
+		if _, err := n.run("check"); err == nil {
+			t.Fatalf("check %d gaf 0 terwijl de server niet antwoordt", i+1)
+		}
+	}
+	log, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+	if strings.Count(string(log), "geeft deze node het VIP af") != 1 {
+		t.Errorf("logboek: %s", log)
+	}
+	// keepalived.conf: elke seconde, fall 3.
+	tpl, c := cfContext(t, nil, 1)
+	files, _ := npmFiles(t, tpl, c)
+	conf := files["/etc/keepalived/keepalived.conf"]
+	for _, want := range []string{"interval 1", "timeout 3", "fall 3"} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("keepalived.conf mist %q", want)
+		}
 	}
 }
 
