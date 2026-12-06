@@ -220,7 +220,9 @@ func TestWeekReportZabbix(t *testing.T) {
 	}
 }
 
-// Backlog 188: per cluster de laatste failovertest.
+// Backlog 188: per cluster de laatste failovertest. 50 dagen: het rapport
+// gaat over de vorige week, dus op zondag ligt 40 dagen geleden maar 34
+// dagen voor het einde van die week (onder weekVerifyOld).
 func TestWeekFailoverTests(t *testing.T) {
 	e, _ := adminClient(t)
 	ctx := context.Background()
@@ -229,7 +231,7 @@ func TestWeekFailoverTests(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := e.pool.Exec(ctx, `INSERT INTO test_runs (kind, cluster_id, definition, result, created_at, finished_at) VALUES
-		('failover.test', $1, '{}', 'pass', now() - interval '40 days', now() - interval '40 days'),
+		('failover.test', $1, '{}', 'pass', now() - interval '50 days', now() - interval '50 days'),
 		('backup.verify', $1, '{}', 'fail', now() - interval '1 day', now() - interval '1 day')`, a); err != nil {
 		t.Fatal(err)
 	}
