@@ -1545,7 +1545,7 @@ human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "$1 B"; }
 status() {
   STIL=""; [ "${1:-}" = --stil ] && STIL=1
   rev=$(cat /var/lib/clusterforge/platform-image.rev 2>/dev/null)
-  role=stand-by; has_vip && role=actief
+  role="stand-by"; has_vip && role=actief
   overgestapt || role=voor-overstap
   [ -n "$STIL" ] || echo "== $(hostname) ($role), versie $REF ${rev:+(${rev%"${rev#????????????}"})}"
   # Elke node
