@@ -768,6 +768,10 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Een vastgelopen MariaDB (opdracht Jonas 1/12): elke ingreep en het
 	// alarm, altijd.
 	actions = append(actions, "cluster.database_stuck_killed", "cluster.database_stuck_restarted", "cluster.database_stuck_alarm")
+	// Een MariaDB die niet start en een dienst die langer dan een uur
+	// gefaald is (opdracht Jonas 6/12): altijd.
+	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
+		"node.service_failed_long", "node.service_failed_recovered")
 	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
 	// rolinstelling, altijd.
 	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
@@ -893,6 +897,42 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		case "cluster.database_stuck_restarted":
 			m.Title = "MariaDB op " + host + " herstart omdat hij vastzat"
 			m.Tags = []string{"arrows_counterclockwise"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
+	if strings.HasPrefix(e.Action, "cluster.database_start_") {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		switch e.Action {
+		case "cluster.database_start_alarm":
+			m.Title = "MariaDB start niet op " + host
+			m.Body = "MariaDB op " + host + " is gefaald bij het starten: " + reason + ". ClusterForge lost dit niet vanzelf op; " +
+				"bekijk journalctl -u mariadb op die node (draaiboek van de database)."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		case "cluster.database_start_fixed":
+			m.Title = "MariaDB op " + host + ": gefaalde start hersteld"
+			m.Tags = []string{"wrench"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
+	if e.Action == "node.service_failed_long" || e.Action == "node.service_failed_recovered" {
+		host, _ := e.Payload["hostname"].(string)
+		unit, _ := e.Payload["unit"].(string)
+		if e.Action == "node.service_failed_long" {
+			m.Title = "Dienst " + unit + " op " + host + " al meer dan een uur gefaald"
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+			if reason, _ := e.Payload["reason"].(string); reason != "" {
+				m.Body += ". Laatste fout: " + reason
+			}
+		} else {
+			m.Title = "Dienst " + unit + " op " + host + " werkt weer"
+			m.Level, m.Tags = "info", []string{"white_check_mark"}
 		}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek"

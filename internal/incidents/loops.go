@@ -72,7 +72,8 @@ func dbStuck(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error {
 	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (e.subject_id) n.id, n.hostname, n.cluster_id, coalesce(cl.environment::text, ''),
 			e.action, coalesce(e.payload->>'reason', ''), e.ts
 		FROM events e JOIN nodes n ON n.id::text = e.subject_id LEFT JOIN clusters cl ON cl.id = n.cluster_id
-		WHERE e.subject_type = 'node' AND e.action IN ('cluster.database_stuck_alarm', 'cluster.database_stuck_resolved') AND e.ts > $1
+		WHERE e.subject_type = 'node' AND e.action IN ('cluster.database_stuck_alarm', 'cluster.database_stuck_resolved',
+			'cluster.database_start_alarm', 'cluster.database_start_resolved') AND e.ts > $1
 		ORDER BY e.subject_id, e.ts DESC`, now.Add(-7*24*time.Hour))
 	if err != nil {
 		return err
@@ -86,7 +87,7 @@ func dbStuck(ctx context.Context, tx pgx.Tx, w *World, now time.Time) error {
 		if err := rows.Scan(&nodeID, &host, &clusterID, &env, &action, &reason, &at); err != nil {
 			return err
 		}
-		if action != "cluster.database_stuck_alarm" {
+		if action != "cluster.database_stuck_alarm" && action != "cluster.database_start_alarm" {
 			continue
 		}
 		k := Key{SubjectDBStuck, nodeID}
