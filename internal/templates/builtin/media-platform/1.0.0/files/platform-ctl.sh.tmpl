@@ -1261,6 +1261,81 @@ arr_stop() {
   done
 }
 
+# --- GPU-helpers (bug 3 van 6/12) --------------------------------------------
+# De upscaler en de ondertitelaar van het platform (infra/upscaler,
+# infra/ondertitelaar) draaien op elke node met een NVIDIA-kaart waarvan de
+# naam GPU_NAAM bevat, los van het VIP: ze praten met de app via het VIP. De
+# instellingen (venster, videogeheugen, model) staan in de database; de
+# sleutels zijn die van het cluster. Een node zonder zo'n kaart draait ze niet.
+GPU_ENV=/etc/clusterforge/platform-gpu.env
+GPU_HASH=/var/lib/cf-platform/gpu/stand
+GPU_WORK=/var/lib/cf-platform/gpu
+GPU_HELPERS="upscaler ondertitelaar"
+# gpu_index: het nummer van de kaart (nvidia-smi), of niets.
+gpu_index() {
+  n=$(env_get GPU_NAAM)
+  [ -n "$n" ] || return 0
+  command -v nvidia-smi >/dev/null 2>&1 || return 0
+  timeout 15 nvidia-smi --query-gpu=index,name --format=csv,noheader 2>/dev/null |
+    grep -F -- "$n" | head -n 1 | cut -d, -f1 | tr -d ' '
+}
+gpu_ids() { docker ps -q --filter "label=com.docker.compose.project=cf-$1" 2>/dev/null; }
+gpu_compose() {
+  h=$1; shift
+  d=$SRC/../$h
+  docker compose -p "cf-$h" --project-directory "$d" --env-file "$GPU_ENV" -f "$d/compose.yaml" "$@"
+}
+gpu_env() {
+  printf '%s\n' \
+    "PLATFORM_URL=http://$VIP" \
+    "UPSCALER_TOKEN=$(env_get UPSCALE_WORKER_KEY)" "WHISPER_TOKEN=$(env_get WHISPER_WORKER_KEY)" \
+    "UPSCALER_GPU=$1" "WHISPER_GPU=$1" \
+    "UPSCALER_WORK_DIR=$GPU_WORK/upscaler" "WHISPER_WORK_DIR=$GPU_WORK/ondertitelaar" \
+    "WHISPER_MODELS_DIR=$GPU_WORK/modellen" \
+    "UPSCALER_ENV_FILE=$GPU_ENV" "WHISPER_ENV_FILE=$GPU_ENV"
+}
+gpu() {
+  idx=$(gpu_index)
+  if [ -z "$idx" ]; then
+    # Geen (toegelaten) kaart hier: niets mag draaien.
+    for h in $GPU_HELPERS; do
+      ids=$(gpu_ids "$h")
+      if [ -n "$ids" ]; then
+        [ "${1:-}" = --check ] && return 1
+        # shellcheck disable=SC2086
+        docker stop $ids >/dev/null && echo "GPU-helper $h gestopt (geen kaart met \"$(env_get GPU_NAAM)\" op deze node)"
+      fi
+    done
+    return 0
+  fi
+  rev=$(git -C "$SRC/../.." rev-parse HEAD 2>/dev/null)
+  stand=$( { gpu_env "$idx"; echo "$rev"; } | sha256sum | cut -d' ' -f1)
+  if [ "${1:-}" = --check ]; then
+    [ "$(cat "$GPU_HASH" 2>/dev/null)" = "$stand" ] || return 1
+    for h in $GPU_HELPERS; do
+      [ -f "$SRC/../$h/compose.yaml" ] || continue
+      [ -n "$(gpu_ids "$h")" ] || return 1
+    done
+    return 0
+  fi
+  mkdir -p "$GPU_WORK/upscaler" "$GPU_WORK/ondertitelaar" "$GPU_WORK/modellen" || return 1
+  old=$(umask); umask 077
+  gpu_env "$idx" >"$GPU_ENV.tmp" && mv -f "$GPU_ENV.tmp" "$GPU_ENV"
+  umask "$old"
+  rc=0
+  for h in $GPU_HELPERS; do
+    [ -f "$SRC/../$h/compose.yaml" ] || { echo "GPU-helper $h: deze versie van het platform heeft hem niet"; continue; }
+    if gpu_compose "$h" up -d --build --remove-orphans </dev/null; then
+      echo "GPU-helper $h draait op kaart $idx ($(env_get GPU_NAAM)), naar http://$VIP"
+    else
+      echo "GPU-helper $h kon niet starten (docker compose -p cf-$h logs)" >&2
+      rc=1
+    fi
+  done
+  [ "$rc" = 0 ] && echo "$stand" >"$GPU_HASH"
+  return "$rc"
+}
+
 # --- replicatie van SeaweedFS -----------------------------------------------
 # Verandert de replicatie in ClusterForge (Wijzigen, Replicatie), dan zet de
 # leider van de masters de bestaande volumes om en maakt hij de ontbrekende
@@ -1738,6 +1813,7 @@ case "${1:-}" in
   mapregels) shift; mapregels "$@" ;;
   sleutels-klaar) sleutels_klaar ;;
   arr-klaar) arr_klaar ;;
+  gpu) shift; gpu "$@" ;;
   mount) mount_start ;;
   geheugen) geheugen ;;
   verfris) verfris ;;

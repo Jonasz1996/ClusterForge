@@ -182,6 +182,16 @@ params:
       hetzelfde pad. De app ziet hem als /nas. Leeg = uit.
     default: ""
     pattern: '(/[A-Za-z0-9._/-]*[A-Za-z0-9._-])?'
+  - name: gpu_naam
+    type: string
+    label: Kaart voor de GPU-helpers
+    help: >-
+      De upscaler en de ondertitelaar (Whisper) draaien op elke node met een
+      NVIDIA-kaart waarvan de naam dit bevat (nvidia-smi), met de instellingen
+      van /beheer (database) en een sleutel van het cluster: niets per node
+      invullen. Alleen de RTX 3060 Ti mag (jbogaertmedia2). Leeg = uit.
+    default: "3060 Ti"
+    pattern: '[A-Za-z0-9 ._-]{0,40}'
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -333,6 +343,11 @@ roles:
           title: code en image van het platform
           run: /usr/local/lib/clusterforge/platform-src.sh
           unless: /usr/local/lib/clusterforge/platform-src.sh --check
+      # De GPU-helpers (upscaler, ondertitelaar) op de node met de kaart (bug 3 van 6/12).
+      - command:
+          title: GPU-helpers (upscaler en ondertitels)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh gpu
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh gpu --check
       - file:
           path: /etc/clusterforge/platform-analyse.yaml
           template: platform-analyse.yaml.tmpl
