@@ -60,3 +60,31 @@ Geen agentprotocol en geen migratie.
 - TCP 21115 (NAT-test), TCP 21116 + UDP 21116 (ID, hole punching), TCP 21117 (relay): verplicht.
 - TCP 21118/21119 (websocket): alleen voor de webclient, liever via NPM.
 - TCP 21114 (API): niet via NAT, maar via NPM met https (proxy host naar `http://VIP:21114`).
+
+## Versie 1.1.0: Remote & Gaming (7/12)
+
+Template `rustdesk` 1.1.0 heet in de GUI "Remote & Gaming" en zet naast
+RustDesk twee onderdelen op dezelfde nodes. Beide draaien alleen op de node
+met het VIP en volgen het mee; het VIP zelf hangt alleen van RustDesk af.
+
+- **Moonlight Web** (parameter `moonlight`, standaard aan): de webbrug naar
+  Sunshine (`sunshine_host`, bv. game-VM 101). Image
+  `mrcreativ3001/moonlight-web-stream:v3.0.2`, web op `moonlight_port`
+  (8080), WebRTC op UDP `moonlight_udp_min`-`moonlight_udp_max`
+  (40000-40100). nft zet het bronadres van die reeks op het VIP. De
+  gebruikers en koppelingen (`/opt/cf-moonlight/server/data.json`) reizen in
+  de kopie van RustDesk (map `moonlight`), dus na een failover blijft de
+  koppeling met Sunshine. Script: `moonlight-ctl.sh`, unit `cf-moonlight`.
+- **RustDesk-webclient** (parameter `webclient`, standaard uit): een image
+  met de RustDesk-desktopclient, Xvfb en noVNC (geleverd door het
+  media-platform). ClusterForge geeft het `RUSTDESK_ID_SERVER`,
+  `RUSTDESK_RELAY_SERVER`, `RUSTDESK_API_SERVER`, `RUSTDESK_KEY`,
+  `WEBCLIENT_PORT` en `WEBCLIENT_TOKEN`, en mount de publieke sleutel op
+  `/etc/rustdesk-server/id_ed25519.pub`. De sleutel leest `rdweb-ctl.sh` bij
+  elke start uit de RustDesk-server op de node; hij staat nooit in de
+  template. Unit `cf-rdweb`.
+
+Bijwerken van 1.0.0: clusterpagina → kaart Specificatie → Wijzigen… →
+versie 1.1.0 → Plan bekijken → Toepassen. Nieuwe parameters krijgen hun standaardwaarde, het
+nieuwe geheim `webclient_token` maakt ClusterForge zelf; er komt geen node
+bij en er gaat geen data verloren.

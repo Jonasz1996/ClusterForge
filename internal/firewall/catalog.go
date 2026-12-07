@@ -103,6 +103,8 @@ var Catalog = []Software{
 		Procs: []string{"hbbs", "hbbr"}, Units: []string{"cf-rustdesk"},
 		Ports: slices.Concat(tcp(ClassAny, "21115", "21116", "21117"), udp(ClassAny, "21116"), lbl("websocket (webclient)", tcp(ClassLAN, "21118", "21119")),
 			lbl("API-server", tcp(ClassLAN, "21114"))), Fixed: true, Default: ClassAny},
+	{Key: "moonlight-web", Name: "Moonlight Web", Images: []string{"moonlight-web-stream"}, Units: []string{"cf-moonlight"},
+		Ports: slices.Concat(tcp(ClassLAN, "8080"), lbl("WebRTC", udp(ClassLAN, "40000:40100"))), Fixed: true, Default: ClassLAN},
 	{Key: "vaultx", Name: "VaultX", Units: []string{"cf-vaultx", "vaultx"}, Ports: tcp(ClassLAN, "80", "443"), Fixed: true, Default: ClassLAN},
 	{Key: "ntfy", Name: "ntfy", Procs: []string{"ntfy"}, Units: []string{"cf-ntfy", "ntfy"}, Ports: tcp(ClassLAN, "80"), Fixed: true, Default: ClassLAN},
 	{Key: "cssthema", Name: "cssthema", Units: []string{"cf-cssthema-api", "cssthema-api"}, Ports: tcp(ClassLAN, "80"), Fixed: true, Default: ClassLAN},
@@ -149,7 +151,11 @@ var Templates = map[string][]portSpec{
 	"home-assistant":      lbl("Home Assistant", tcp(ClassLAN, "8123")),
 	"postfix-relay":       slices.Concat(lbl("SMTP (relay)", tcp(ClassLAN, "25")), lbl("ntfy", tcp(ClassLAN, "80"))),
 	"rustdesk": slices.Concat(lbl("RustDesk", tcp(ClassAny, "21115", "21116", "21117")), lbl("RustDesk", udp(ClassAny, "21116")),
-		lbl("websocket (webclient)", tcp(ClassLAN, "21118", "21119")), lbl("RustDesk-API", tcp(ClassLAN, "21114")), lbl("SSH (syncs)", tcp(ClassCluster, "22"))),
+		lbl("websocket (webclient)", tcp(ClassLAN, "21118", "21119")), lbl("RustDesk-API", tcp(ClassLAN, "21114")), lbl("SSH (syncs)", tcp(ClassCluster, "22")),
+		// Remote & Gaming (1.1.0): Moonlight Web en de RustDesk-webclient
+		// met hun standaardpoorten, alleen het eigen netwerk.
+		lbl("Moonlight Web", tcp(ClassLAN, "8080")), lbl("Moonlight Web (WebRTC)", udp(ClassLAN, "40000:40100")),
+		lbl("RustDesk-webclient (noVNC)", tcp(ClassLAN, "6080"))),
 	"vaultx": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("VaultX", tcp(ClassLAN, "80", "443"))),
 	"cssthema": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
