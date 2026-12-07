@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 	"time"
 
 	"github.com/google/uuid"
@@ -69,8 +71,8 @@ func TestBuiltinAll(t *testing.T) {
 			if p.HostGroup == "" || (p.Key != "clusterforge" && !strings.Contains(p.TemplateYAML, `group="`+p.HostGroup+`"`)) {
 				t.Errorf("hostgroep %q niet gebruikt in de berekende items", p.HostGroup)
 			}
-			if n := strings.Count(p.TemplateYAML, "DISCARD_UNCHANGED_HEARTBEAT"); n > 3 {
-				t.Errorf("%d keer DISCARD_UNCHANGED_HEARTBEAT", n)
+			for _, k := range heartbeatWindowed(t, p.TemplateYAML) {
+				t.Errorf("%s: DISCARD_UNCHANGED_HEARTBEAT met een min/max/count-trigger (venster blijft leeg)", k)
 			}
 		})
 	}
@@ -309,4 +311,49 @@ func TestZabbixAPI(t *testing.T) {
 			t.Errorf("geen %s in %v", m, f.calls)
 		}
 	}
+}
+
+// heartbeatWindowed geeft items met DISCARD_UNCHANGED_HEARTBEAT waarop een
+// trigger min(), max(), avg() of count() over een tijdvenster gebruikt.
+func heartbeatWindowed(t *testing.T, y string) []string {
+	t.Helper()
+	var doc struct {
+		Export struct {
+			Templates []struct {
+				Template string `yaml:"template"`
+				Items    []struct {
+					Key  string `yaml:"key"`
+					Prep []struct {
+						Type string `yaml:"type"`
+					} `yaml:"preprocessing"`
+				} `yaml:"items"`
+			} `yaml:"templates"`
+			Triggers []struct {
+				Expression string `yaml:"expression"`
+			} `yaml:"triggers"`
+		} `yaml:"zabbix_export"`
+	}
+	if err := yaml.Unmarshal([]byte(y), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var bad []string
+	for _, tp := range doc.Export.Templates {
+		for _, it := range tp.Items {
+			hb := false
+			for _, pp := range it.Prep {
+				hb = hb || pp.Type == "DISCARD_UNCHANGED_HEARTBEAT"
+			}
+			if !hb {
+				continue
+			}
+			ref := "/" + tp.Template + "/" + it.Key + ","
+			for _, fn := range []string{"min(", "max(", "avg(", "count("} {
+				if strings.Contains(y, fn+ref) {
+					bad = append(bad, it.Key)
+					break
+				}
+			}
+		}
+	}
+	return bad
 }

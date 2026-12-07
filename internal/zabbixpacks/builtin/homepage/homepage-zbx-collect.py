@@ -6,7 +6,7 @@ Draait als root via systemd-timer (homepage-zbx.timer, elke 30 s) en schrijft
 (UserParameter homepage.status), zodat de agent geen root, docker- of
 journal-rechten nodig heeft. Alleen standaardbibliotheek, geen geheimen.
 
-Instellingen (optioneel) in $CF_ZBX_CONF (via ClusterForge) of /etc/zabbix/homepage-zbx.conf (KEY=waarde).
+Instellingen (optioneel) in /etc/zabbix/homepage-zbx.conf (KEY=waarde).
 """
 import json, os, re, socket, subprocess, sys, time, urllib.request
 

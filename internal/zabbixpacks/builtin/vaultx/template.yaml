@@ -378,6 +378,9 @@ zabbix_export:
         parameters:
         - $.backup_size
         error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
       master_item:
         key: vaultx.status
       tags:
@@ -751,11 +754,11 @@ zabbix_export:
       valuemap:
         name: VX pg_isready
       triggers:
-      - uuid: e0d7f996a69048ee88b02b008368b6e9
-        expression: min(/Vault-X node by Zabbix agent/vaultx.pg.isready,{$VX.PG.STUCK.TIME})>=1 and max(/Vault-X node by Zabbix agent/vaultx.pg.isready,{$VX.PG.STUCK.TIME})<=2
-        name: 'Vault-X-node: PostgreSQL weigert verbindingen (vast in shutdown?)'
+      - uuid: 0465931ab6e144f196458fd4b24004a7
+        expression: min(/Vault-X node by Zabbix agent/vaultx.pg.isready,{$VX.PG.STUCK.TIME})>=1
+        name: 'Vault-X-node: PostgreSQL weigert verbindingen of antwoordt niet'
         priority: HIGH
-        description: pg_isready weigert (1) of antwoordt niet (2) sinds {$VX.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
+        description: pg_isready = 'weigert' of 'geen antwoord' sinds {$VX.PG.STUCK.TIME}. Op 6/12 bleef een oude postmaster hangen in 'shutting down' na een OOM-kill van Patroni; alleen pg_ctl stop -m immediate hielp.
         dependencies: *id002
         tags:
         - tag: scope

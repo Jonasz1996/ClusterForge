@@ -354,7 +354,10 @@ func Builtin() []Pack {
 	vx := appPack("vaultx", "Vault-X", "VX", "Vault-X",
 		"Bewaking van het Vault-X-cluster: API, health (DB, migraties), back-up, VIP's, keepalived, "+
 			"Patroni/PostgreSQL en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
-	return []Pack{cf, hp, vx}
+	ct := appPack("cssthema", "cssthema", "CT", "cssthema",
+		"Bewaking van het cssthema-cluster: API, /readyz (DB, Redis), worker, back-up, VIP's, keepalived, "+
+			"Patroni/PostgreSQL en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
+	return []Pack{cf, hp, vx, ct}
 }
 
 // appPack bouwt een ingebouwd pakket voor een app-cluster met de vaste
