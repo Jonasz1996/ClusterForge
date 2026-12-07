@@ -19,6 +19,8 @@ func TestLoadGateVerdict(t *testing.T) {
 		{"vm rustig", gateLoad{load: 1.5, cpus: 1}, true, ""},
 		{"ct zonder meting (oude agent)", gateLoad{load: 24.1, cpus: 1, container: true}, true, "de load-gate slaat over"},
 		{"ct rustig, host druk", gateLoad{load: 24.1, cpus: 1, container: true, pressure: p(0.4)}, true, ""},
+		{"host met D-state-load maar rustige CPU (Z2mini)", gateLoad{load: 23, cpus: 6, pressure: p(1.2)}, true, ""},
+		{"host met echte CPU-druk", gateLoad{load: 23, cpus: 6, pressure: p(72)}, false, "relay-02 heeft CPU-druk 72 %; wachten"},
 		{"ct zelf druk", gateLoad{load: 0.1, cpus: 1, container: true, pressure: p(87)}, false, "CPU-druk 87 % in de eigen cgroup"},
 	}
 	for _, c := range cases {

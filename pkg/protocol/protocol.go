@@ -124,11 +124,12 @@ type Heartbeat struct {
 	// ReconfigureRolledBack is het NATS-adres van een herconfiguratie die
 	// teruggezet werd omdat de agent er de server niet mee bereikte.
 	ReconfigureRolledBack string `json:"reconfigure_rolled_back,omitempty"`
-	// CPUPressure is in een container (LXC) de CPU-druk van de eigen cgroup:
-	// "some avg10" uit /sys/fs/cgroup/cpu.pressure, in procent van de tijd
-	// dat een taak op CPU wachtte. In een LXC is /proc/loadavg die van de
-	// host (bug 7/12: relay-02 "load 24.1 op 1 CPU" was de load van de
-	// Proxmox-host). nil buiten een container of zonder PSI.
+	// CPUPressure is de CPU-druk, "some avg10" in procent van de tijd dat
+	// een taak op CPU wachtte: in een container (LXC) uit cpu.pressure van
+	// de eigen cgroup, anders uit /proc/pressure/cpu. In een LXC is
+	// /proc/loadavg die van de host (bug 7/12: relay-02 "load 24.1 op 1
+	// CPU"), en loadavg telt D-state mee (Z2mini: load 23 bij 83 % idle
+	// door een hangende thermal-zone). nil zonder PSI.
 	CPUPressure *float64 `json:"cpu_pressure,omitempty"`
 }
 

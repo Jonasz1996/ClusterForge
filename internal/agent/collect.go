@@ -613,12 +613,15 @@ func heartbeatState(u UnitInfo) string {
 	return u.Active
 }
 
-// cgroupCPUPressure is in een container (systemd zet /run/systemd/container,
-// zoals "lxc") de "some avg10" uit cpu.pressure van de eigen cgroup; nil
-// buiten een container of als de kernel geen PSI heeft.
+// cgroupCPUPressure is de "some avg10" uit cpu.pressure: in een container
+// (systemd zet /run/systemd/container, zoals "lxc") die van de eigen
+// cgroup, anders die van het hele systeem (/proc/pressure/cpu). nil als de
+// kernel geen PSI heeft. Bug 7/12 (Z2mini): de loadavg telt threads in
+// D-state mee (een hangende sensorlezing gaf load 23 bij 83 % idle), de
+// CPU-druk niet; daarom kijkt de load-gate ook op hosts naar deze waarde.
 func (c *Collector) cgroupCPUPressure() *float64 {
 	if c.read("/run/systemd/container") == "" {
-		return nil
+		return parseCPUPressure(c.read("/proc/pressure/cpu"))
 	}
 	return parseCPUPressure(c.read("/sys/fs/cgroup/cpu.pressure"))
 }

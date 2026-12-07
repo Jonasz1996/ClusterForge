@@ -174,7 +174,11 @@ func (c *Collector) hwmonMetrics(m *metricSet) {
 		inputs, _ := filepath.Glob(filepath.Join(dir, "temp*_input"))
 		for _, in := range inputs {
 			sensor := strings.TrimSuffix(filepath.Base(in), "_input")
-			v, err := strconv.ParseFloat(c.read(rel+"/"+filepath.Base(in)), 64)
+			raw, ok := readSensor(in)
+			if !ok {
+				continue
+			}
+			v, err := strconv.ParseFloat(raw, 64)
 			if err != nil {
 				continue
 			}
