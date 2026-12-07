@@ -503,9 +503,16 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	}
 
 	if s.mailrelay != nil {
-		var crit, warn []string
-		critHref, warnHref := "/clusters", "/clusters"
+		var crit, warn, nt []string
+		critHref, warnHref, ntHref := "/clusters", "/clusters", "/clusters"
 		for _, n := range s.mailrelay.Notices() {
+			if n.Kind == "ntfy" {
+				if s.plugins == nil || s.plugins.Enabled("ntfy") {
+					nt = append(nt, n.Text)
+					ntHref = n.Href
+				}
+				continue
+			}
 			if n.Level == "crit" {
 				crit = append(crit, n.Text)
 				critHref = n.Href
@@ -516,6 +523,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 		}
 		add("mailrelay-crit", red, plural(len(crit), "probleem met de Postfix-relay", "problemen met de Postfix-relay"), names(crit), critHref, len(crit))
 		add("mailrelay-queue", amber, plural(len(warn), "melding over de Postfix-wachtrij", "meldingen over de Postfix-wachtrij"), names(warn), warnHref, len(warn))
+		add("mailrelay-ntfy", amber, plural(len(nt), "node waar ntfy niet draait", "nodes waar ntfy niet draait"), names(nt), ntHref, len(nt))
 	}
 
 	t.mark("volgorde")

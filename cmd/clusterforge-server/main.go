@@ -408,6 +408,7 @@ func serve() error {
 	rpl.Pub, rpl.PVE = pub, pvh
 	// Testlijst 3, N30: de Postfix-relays volgen en testmails sturen.
 	mrl := mailrelay.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})
+	mrl.Specs, mrl.Notify = dep, ntf
 	opnSvc.Box = box
 	dep.Hosts = pvh
 	// Een database als onderdeel van een cluster: MariaDB Galera op de

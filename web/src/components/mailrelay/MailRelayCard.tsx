@@ -20,6 +20,8 @@ type RelayNode = {
   relay: "closed" | "open" | "error" | "";
   queue_warn: number;
   growing: boolean;
+  ntfy?: "" | "off" | "ok" | "down";
+  ntfy_version?: string;
   at: string;
   error?: string;
 };
@@ -78,6 +80,8 @@ export function MailRelayCard({ clusterId, isAdmin }: { clusterId: string; isAdm
                   {n.deferred > 0 ? ` (${n.deferred} uitgesteld)` : ""}
                   {n.growing ? ", groeit" : ""}
                 </Badge>
+                {n.ntfy === "ok" && <Badge tone="green">ntfy {n.ntfy_version}</Badge>}
+                {n.ntfy === "down" && <Badge tone="red">ntfy draait niet</Badge>}
               </>
             )}
           </li>
