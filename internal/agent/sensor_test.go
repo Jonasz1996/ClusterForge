@@ -56,6 +56,6 @@ func TestReadSensorSlowSkipped(t *testing.T) {
 	}
 	// Lezing losmaken zodat de goroutine eindigt.
 	if f, err := os.OpenFile(slow, os.O_WRONLY, 0); err == nil {
-		f.Close()
+		_ = f.Close()
 	}
 }
