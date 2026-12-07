@@ -5160,6 +5160,27 @@ func (e ZabbixAgentNodesInputAction) Valid() bool {
 	}
 }
 
+// Defines values for ZabbixTemplateFileTarget.
+const (
+	Alertscripts    ZabbixTemplateFileTarget = "alertscripts"
+	Externalscripts ZabbixTemplateFileTarget = "externalscripts"
+	Scripts         ZabbixTemplateFileTarget = "scripts"
+)
+
+// Valid indicates whether the value is a known member of the ZabbixTemplateFileTarget enum.
+func (e ZabbixTemplateFileTarget) Valid() bool {
+	switch e {
+	case Alertscripts:
+		return true
+	case Externalscripts:
+		return true
+	case Scripts:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditActorType.
 const (
 	AuditActorTypeAgent  AuditActorType = "agent"
@@ -18534,6 +18555,129 @@ type ZabbixState struct {
 	Reasons []string `json:"reasons"`
 }
 
+// ZabbixTemplateApplyResult defines model for ZabbixTemplateApplyResult.
+type ZabbixTemplateApplyResult struct {
+	// Error Wat er misliep bij importeren of starten; leeg als alles lukte
+	Error string `json:"error"`
+	Ok    bool   `json:"ok"`
+}
+
+// ZabbixTemplateEntry defines model for ZabbixTemplateEntry.
+type ZabbixTemplateEntry struct {
+	Builtin          bool                         `json:"builtin"`
+	ClusterTemplates []string                     `json:"cluster_templates"`
+	CollectEvery     int                          `json:"collect_every"`
+	Collector        string                       `json:"collector"`
+	Conf             string                       `json:"conf"`
+	Description      string                       `json:"description"`
+	Enabled          bool                         `json:"enabled"`
+	Files            []ZabbixTemplateFile         `json:"files"`
+	HostGroup        string                       `json:"host_group"`
+	Hosts            []ZabbixTemplateHost         `json:"hosts"`
+	ImportError      string                       `json:"import_error"`
+	Imported         bool                         `json:"imported"`
+	ImportedAt       nullable.Nullable[time.Time] `json:"imported_at"`
+	Key              string                       `json:"key"`
+	MatchAll         bool                         `json:"match_all"`
+	MatchClusters    []openapi_types.UUID         `json:"match_clusters"`
+	MatchTemplates   []string                     `json:"match_templates"`
+	Name             string                       `json:"name"`
+	Nodes            []ZabbixTemplateNode         `json:"nodes"`
+	TemplateYaml     string                       `json:"template_yaml"`
+	Templates        []string                     `json:"templates"`
+	UpdatedAt        nullable.Nullable[time.Time] `json:"updated_at"`
+	Userparams       string                       `json:"userparams"`
+}
+
+// ZabbixTemplateFile defines model for ZabbixTemplateFile.
+type ZabbixTemplateFile struct {
+	Content string `json:"content"`
+	Name    string `json:"name"`
+
+	// Target scripts = /etc/zabbix/scripts/<pakket>/ op de nodes; externalscripts en alertscripts = /usr/lib/zabbix/... op de Zabbix-server
+	Target ZabbixTemplateFileTarget `json:"target"`
+}
+
+// ZabbixTemplateFileTarget scripts = /etc/zabbix/scripts/<pakket>/ op de nodes; externalscripts en alertscripts = /usr/lib/zabbix/... op de Zabbix-server
+type ZabbixTemplateFileTarget string
+
+// ZabbixTemplateHost defines model for ZabbixTemplateHost.
+type ZabbixTemplateHost struct {
+	ClusterId   openapi_types.UUID `json:"cluster_id"`
+	ClusterName string             `json:"cluster_name"`
+	Error       string             `json:"error"`
+	Host        string             `json:"host"`
+	HostId      string             `json:"host_id"`
+}
+
+// ZabbixTemplateInput defines model for ZabbixTemplateInput.
+type ZabbixTemplateInput struct {
+	ClusterTemplates []string             `json:"cluster_templates"`
+	CollectEvery     int                  `json:"collect_every"`
+	Collector        string               `json:"collector"`
+	Conf             string               `json:"conf"`
+	Description      string               `json:"description"`
+	Enabled          bool                 `json:"enabled"`
+	Files            []ZabbixTemplateFile `json:"files"`
+	HostGroup        string               `json:"host_group"`
+	MatchAll         bool                 `json:"match_all"`
+	MatchClusters    []openapi_types.UUID `json:"match_clusters"`
+	MatchTemplates   []string             `json:"match_templates"`
+	Name             string               `json:"name"`
+	TemplateYaml     string               `json:"template_yaml"`
+	Userparams       string               `json:"userparams"`
+}
+
+// ZabbixTemplateNode defines model for ZabbixTemplateNode.
+type ZabbixTemplateNode struct {
+	Agent       bool                                  `json:"agent"`
+	AppliedAt   nullable.Nullable[time.Time]          `json:"applied_at"`
+	ClusterName string                                `json:"cluster_name"`
+	Error       string                                `json:"error"`
+	FailedAt    nullable.Nullable[time.Time]          `json:"failed_at"`
+	Hostname    string                                `json:"hostname"`
+	JobId       nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	NodeId      openapi_types.UUID                    `json:"node_id"`
+	Pending     bool                                  `json:"pending"`
+	Running     bool                                  `json:"running"`
+	ServerFiles []string                              `json:"server_files"`
+	Templates   []string                              `json:"templates"`
+
+	// Wanted De node hoort bij het pakket; false = wordt weggehaald
+	Wanted bool `json:"wanted"`
+}
+
+// ZabbixTemplatePack defines model for ZabbixTemplatePack.
+type ZabbixTemplatePack struct {
+	Builtin          bool                 `json:"builtin"`
+	ClusterTemplates []string             `json:"cluster_templates"`
+	CollectEvery     int                  `json:"collect_every"`
+	Collector        string               `json:"collector"`
+	Conf             string               `json:"conf"`
+	Description      string               `json:"description"`
+	Enabled          bool                 `json:"enabled"`
+	Files            []ZabbixTemplateFile `json:"files"`
+	HostGroup        string               `json:"host_group"`
+	Key              string               `json:"key"`
+	MatchAll         bool                 `json:"match_all"`
+	MatchClusters    []openapi_types.UUID `json:"match_clusters"`
+	MatchTemplates   []string             `json:"match_templates"`
+	Name             string               `json:"name"`
+	TemplateYaml     string               `json:"template_yaml"`
+	Templates        []string             `json:"templates"`
+	Userparams       string               `json:"userparams"`
+}
+
+// ZabbixTemplatesOverview defines model for ZabbixTemplatesOverview.
+type ZabbixTemplatesOverview struct {
+	// AutoProd Ook automatisch op productie (instelling van Zabbix-agents)
+	AutoProd bool                  `json:"auto_prod"`
+	Packs    []ZabbixTemplateEntry `json:"packs"`
+
+	// Ready Adres en token van de Zabbix-API staan ingesteld (Zabbix-agents)
+	Ready bool `json:"ready"`
+}
+
 // ZabbixTopCount defines model for ZabbixTopCount.
 type ZabbixTopCount struct {
 	Count    int                               `json:"count"`
@@ -20692,6 +20836,9 @@ type UpdateZabbixAgentSettingsJSONRequestBody = ZabbixAgentSettingsInput
 // EscalateZabbixProblemJSONRequestBody defines body for EscalateZabbixProblem for application/json ContentType.
 type EscalateZabbixProblemJSONRequestBody EscalateZabbixProblemJSONBody
 
+// SaveZabbixTemplateJSONRequestBody defines body for SaveZabbixTemplate for application/json ContentType.
+type SaveZabbixTemplateJSONRequestBody = ZabbixTemplateInput
+
 // CreateZabbixDashboardJSONRequestBody defines body for CreateZabbixDashboard for application/json ContentType.
 type CreateZabbixDashboardJSONRequestBody = ZabbixDashboardInput
 
@@ -22479,6 +22626,18 @@ type ServerInterface interface {
 	// EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
 	// (POST /zabbix-problem/escalate)
 	EscalateZabbixProblem(w http.ResponseWriter, r *http.Request)
+	// GetZabbixTemplates Zabbix-templates per app (plugin zabbixtemplates)
+	// (GET /zabbix-templates)
+	GetZabbixTemplates(w http.ResponseWriter, r *http.Request)
+	// DeleteZabbixTemplate Een eigen pakket verwijderen (admin)
+	// (DELETE /zabbix-templates/{key})
+	DeleteZabbixTemplate(w http.ResponseWriter, r *http.Request, key string)
+	// SaveZabbixTemplate Een pakket bewaren (admin)
+	// (PUT /zabbix-templates/{key})
+	SaveZabbixTemplate(w http.ResponseWriter, r *http.Request, key string)
+	// ApplyZabbixTemplate Een pakket meteen toepassen (admin)
+	// (POST /zabbix-templates/{key}/apply)
+	ApplyZabbixTemplate(w http.ResponseWriter, r *http.Request, key string)
 	// ListZabbixDashboards Eigen Zabbix-dashboards
 	// (GET /zabbix/dashboards)
 	ListZabbixDashboards(w http.ResponseWriter, r *http.Request)
@@ -26076,6 +26235,30 @@ func (_ Unimplemented) GetZabbixProblem(w http.ResponseWriter, r *http.Request, 
 // EscalateZabbixProblem Een open probleem doorgeven, met een bericht in Zabbix en een melding op alle kanalen (admin, backlog 8)
 // (POST /zabbix-problem/escalate)
 func (_ Unimplemented) EscalateZabbixProblem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZabbixTemplates Zabbix-templates per app (plugin zabbixtemplates)
+// (GET /zabbix-templates)
+func (_ Unimplemented) GetZabbixTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteZabbixTemplate Een eigen pakket verwijderen (admin)
+// (DELETE /zabbix-templates/{key})
+func (_ Unimplemented) DeleteZabbixTemplate(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveZabbixTemplate Een pakket bewaren (admin)
+// (PUT /zabbix-templates/{key})
+func (_ Unimplemented) SaveZabbixTemplate(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyZabbixTemplate Een pakket meteen toepassen (admin)
+// (POST /zabbix-templates/{key}/apply)
+func (_ Unimplemented) ApplyZabbixTemplate(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -41640,6 +41823,98 @@ func (siw *ServerInterfaceWrapper) EscalateZabbixProblem(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetZabbixTemplates operation middleware
+func (siw *ServerInterfaceWrapper) GetZabbixTemplates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZabbixTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteZabbixTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteZabbixTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteZabbixTemplate(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveZabbixTemplate operation middleware
+func (siw *ServerInterfaceWrapper) SaveZabbixTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveZabbixTemplate(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyZabbixTemplate operation middleware
+func (siw *ServerInterfaceWrapper) ApplyZabbixTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyZabbixTemplate(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListZabbixDashboards operation middleware
 func (siw *ServerInterfaceWrapper) ListZabbixDashboards(w http.ResponseWriter, r *http.Request) {
 
@@ -43292,6 +43567,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/zabbix-agents/nodes", wrapper.SetZabbixAgentNodes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zabbix-templates", wrapper.GetZabbixTemplates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/zabbix-templates/{key}", wrapper.DeleteZabbixTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/zabbix-templates/{key}", wrapper.SaveZabbixTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/zabbix-templates/{key}/apply", wrapper.ApplyZabbixTemplate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zabbix/overview", wrapper.GetZabbixOverview)

@@ -6797,6 +6797,68 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /zabbix-templates:
+    get:
+      operationId: getZabbixTemplates
+      summary: Zabbix-templates per app (plugin zabbixtemplates)
+      description: Alle pakketten (ingebouwd en eigen) met hun stand in Zabbix, per node en per cluster. Ook voor viewers.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZabbixTemplatesOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+  /zabbix-templates/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: saveZabbixTemplate
+      summary: Een pakket bewaren (admin)
+      description: |
+        Maakt of wijzigt een eigen pakket. Bij een ingebouwd pakket tellen alleen enabled en conf. De volgende ronde
+        importeert de template, zet de bestanden op de nodes en koppelt de template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ZabbixTemplateInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZabbixTemplatePack" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteZabbixTemplate
+      summary: Een eigen pakket verwijderen (admin)
+      description: Haalt het pakket eerst van de nodes en ontkoppelt de template; daarna verdwijnt het uit de lijst.
+      responses:
+        "204": { description: Verwijderd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /zabbix-templates/{key}/apply:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: applyZabbixTemplate
+      summary: Een pakket meteen toepassen (admin)
+      description: Importeert de template opnieuw en zet het pakket op al zijn nodes, ook op productie.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZabbixTemplateApplyResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /zabbix/overview:
     get:
       operationId: getZabbixOverview
@@ -20007,6 +20069,92 @@ components:
         token_set: { type: boolean }
         available: { type: boolean, description: De server heeft een masterkey om sleutels te bewaren }
         updated_at: { type: string, format: date-time }
+    ZabbixTemplateFile:
+      type: object
+      required: [name, target, content]
+      properties:
+        name: { type: string }
+        target: { type: string, enum: [scripts, externalscripts, alertscripts], description: "scripts = /etc/zabbix/scripts/<pakket>/ op de nodes; externalscripts en alertscripts = /usr/lib/zabbix/... op de Zabbix-server" }
+        content: { type: string }
+    ZabbixTemplateInput:
+      type: object
+      required: [name, description, enabled, template_yaml, cluster_templates, userparams, files, collector, collect_every,
+        conf, match_all, match_templates, match_clusters, host_group]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+        template_yaml: { type: string }
+        cluster_templates: { type: array, items: { type: string } }
+        userparams: { type: string }
+        files: { type: array, items: { $ref: "#/components/schemas/ZabbixTemplateFile" } }
+        collector: { type: string }
+        collect_every: { type: integer }
+        conf: { type: string }
+        match_all: { type: boolean }
+        match_templates: { type: array, items: { type: string } }
+        match_clusters: { type: array, items: { type: string, format: uuid } }
+        host_group: { type: string }
+    ZabbixTemplatePack:
+      allOf:
+        - $ref: "#/components/schemas/ZabbixTemplateInput"
+        - type: object
+          required: [key, builtin, templates]
+          properties:
+            key: { type: string }
+            builtin: { type: boolean }
+            templates: { type: array, items: { type: string } }
+    ZabbixTemplateNode:
+      type: object
+      required: [node_id, hostname, cluster_name, agent, applied_at, server_files, templates, job_id, running, error, failed_at, wanted, pending]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster_name: { type: string }
+        agent: { type: boolean }
+        applied_at: { type: string, format: date-time, nullable: true }
+        server_files: { type: array, items: { type: string } }
+        templates: { type: array, items: { type: string } }
+        job_id: { type: string, format: uuid, nullable: true }
+        running: { type: boolean }
+        error: { type: string }
+        failed_at: { type: string, format: date-time, nullable: true }
+        wanted: { type: boolean, description: De node hoort bij het pakket; false = wordt weggehaald }
+        pending: { type: boolean }
+    ZabbixTemplateHost:
+      type: object
+      required: [cluster_id, cluster_name, host, host_id, error]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        cluster_name: { type: string }
+        host: { type: string }
+        host_id: { type: string }
+        error: { type: string }
+    ZabbixTemplateEntry:
+      allOf:
+        - $ref: "#/components/schemas/ZabbixTemplatePack"
+        - type: object
+          required: [imported, imported_at, import_error, updated_at, nodes, hosts]
+          properties:
+            imported: { type: boolean }
+            imported_at: { type: string, format: date-time, nullable: true }
+            import_error: { type: string }
+            updated_at: { type: string, format: date-time, nullable: true }
+            nodes: { type: array, items: { $ref: "#/components/schemas/ZabbixTemplateNode" } }
+            hosts: { type: array, items: { $ref: "#/components/schemas/ZabbixTemplateHost" } }
+    ZabbixTemplatesOverview:
+      type: object
+      required: [packs, ready, auto_prod]
+      properties:
+        packs: { type: array, items: { $ref: "#/components/schemas/ZabbixTemplateEntry" } }
+        ready: { type: boolean, description: Adres en token van de Zabbix-API staan ingesteld (Zabbix-agents) }
+        auto_prod: { type: boolean, description: Ook automatisch op productie (instelling van Zabbix-agents) }
+    ZabbixTemplateApplyResult:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { type: boolean }
+        error: { type: string, description: Wat er misliep bij importeren of starten; leeg als alles lukte }
     ZabbixAgentSettingsInput:
       type: object
       required: [auto_apply, auto_prod, server, server_active, version, host_metadata, api_url, host_group, templates,

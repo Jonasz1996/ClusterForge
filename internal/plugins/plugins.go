@@ -66,6 +66,8 @@ var Catalog = []Plugin{
 		Default: true, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
 	{Key: "zabbix", Name: "Zabbix", Description: "Zabbix-problemen, dashboards en de Zabbix-agent op de nodes.",
 		Default: true, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
+	{Key: "zabbixtemplates", Name: "Zabbix-templates per app", Description: "Zabbix-templates per app automatisch uitrollen: template importeren, scripts, UserParameters en collector op de nodes zetten en de template aan de hosts koppelen.",
+		Default: false, Requires: []string{"zabbix"}, Loops: []string{"zabbixpacks"}, API: []string{"/zabbix-templates"}, Web: []string{"/zabbix/templates"}, Events: []string{"zabbixpacks."}},
 	{Key: "crowdsec", Name: "CrowdSec", Description: "CrowdSec op de nodes: collecties, bouncer, gedeelde bans.",
 		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
 	{Key: "soc", Name: "SOC", Description: "Beveiligingsmeldingen samenvoegen en beoordelen.",

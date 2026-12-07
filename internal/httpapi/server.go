@@ -82,6 +82,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/webui"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
 )
 
 type Server struct {
@@ -139,6 +140,7 @@ type Server struct {
 	upkeep       *upkeep.Service
 	plugins      *plugins.Service
 	zabbixAgents *zabbixagent.Service
+	zabbixPacks  *zabbixpacks.Service
 	zabbixMon    *zabbixmon.Service
 	soc          *soc.Service
 	security     *security.Service
@@ -292,6 +294,8 @@ type Deps struct {
 	Plugins *plugins.Service
 	// ZabbixAgents zet zabbix-agent2 met een eigen PSK op de nodes.
 	ZabbixAgents *zabbixagent.Service
+	// ZabbixPacks rolt Zabbix-templates per app uit (plugin zabbixtemplates).
+	ZabbixPacks *zabbixpacks.Service
 	// ZabbixMon leest de Zabbix-API voor de dashboards (fase 33).
 	ZabbixMon *zabbixmon.Service
 	// SOC is het beveiligingsoverzicht (fase 25).
@@ -383,6 +387,7 @@ func New(d Deps) *Server {
 		upkeep:       d.Upkeep,
 		plugins:      d.Plugins,
 		zabbixAgents: d.ZabbixAgents,
+		zabbixPacks:  d.ZabbixPacks,
 		zabbixMon:    d.ZabbixMon,
 		soc:          d.SOC,
 		stacks:       d.Stacks,

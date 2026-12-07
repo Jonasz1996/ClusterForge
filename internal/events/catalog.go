@@ -372,6 +372,16 @@ var Known = map[string]Spec{
 	"pbs.token_created":               {CategoryProxmox, "API-token op Proxmox Backup Server gemaakt"},
 	"pbs.linked":                      {CategoryProxmox, "Proxmox Backup Server aan Proxmox gekoppeld"},
 	// Zabbix: agents (zbxfix) en monitoring (fase 33).
+	// Zabbix-templates per app (plugin zabbixtemplates, 7/12).
+	"zabbixpacks.saved":            {CategoryAgents, "Zabbix-template (pakket) bewaard"},
+	"zabbixpacks.deleted":          {CategoryAgents, "Zabbix-template (pakket) verwijderd"},
+	"zabbixpacks.apply_requested":  {CategoryAgents, "Zabbix-template meteen toepassen gevraagd"},
+	"zabbixpacks.imported":         {CategoryAgents, "Zabbix-template in Zabbix geïmporteerd"},
+	"zabbixpacks.import_failed":    {CategoryAgents, "Zabbix-template importeren mislukt"},
+	"zabbixpacks.applied":          {CategoryAgents, "Zabbix-template op node gezet en gekoppeld"},
+	"zabbixpacks.removed":          {CategoryAgents, "Zabbix-template van node gehaald"},
+	"zabbixpacks.apply_failed":     {CategoryAgents, "Zabbix-template op node zetten mislukt"},
+	"zabbixpacks.cluster_host":     {CategoryAgents, "Hulphost voor clustertemplate bijgewerkt"},
 	"zabbixagent.settings_changed": {CategoryAgents, "Instellingen van de Zabbix-agents gewijzigd"},
 	"zabbixagent.node_managed":     {CategoryAgents, "Zabbix-agent op node gezet"},
 	"zabbixagent.node_unmanaged":   {CategoryAgents, "Zabbix-agent van node gehaald"},

@@ -2808,6 +2808,54 @@ type ZabbixMonitorSetting struct {
 	UpdatedBy       *uuid.UUID
 }
 
+type ZabbixPack struct {
+	Key              string
+	Name             string
+	Description      string
+	Builtin          bool
+	Enabled          bool
+	Deleted          bool
+	TemplateYaml     string
+	ClusterTemplates []string
+	Userparams       string
+	Files            []byte
+	Collector        string
+	CollectEvery     int32
+	Conf             string
+	MatchAll         bool
+	MatchTemplates   []string
+	MatchClusters    []uuid.UUID
+	HostGroup        string
+	ImportedHash     string
+	ImportedAt       *time.Time
+	ImportError      string
+	UpdatedBy        *uuid.UUID
+	UpdatedAt        time.Time
+}
+
+type ZabbixPackHost struct {
+	PackKey     string
+	ClusterID   uuid.UUID
+	Host        string
+	HostID      string
+	AppliedHash string
+	Error       string
+	UpdatedAt   time.Time
+}
+
+type ZabbixPackNode struct {
+	PackKey     string
+	NodeID      uuid.UUID
+	AppliedHash string
+	AppliedAt   *time.Time
+	Agent       bool
+	ServerFiles []string
+	Templates   []string
+	JobID       *uuid.UUID
+	Error       string
+	FailedAt    *time.Time
+}
+
 type ZabbixSnapshot struct {
 	At           time.Time
 	Disaster     int32
