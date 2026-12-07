@@ -98,13 +98,12 @@ type Pack struct {
 	// legacyUnits zijn systemd-units van een handmatige installatie die het
 	// pakket vervangt (alleen ingebouwd).
 	legacyUnits []string
-	// macroAlias: extra macro's op de hulphost uit parameters van het
-	// cluster, bv. {$CF.APP.VIP} = vip (alleen ingebouwd).
-	macroAlias map[string]string
+	// macros: extra macro's op de hulphost; {param} wordt de waarde van een
+	// parameter van het cluster, {nodes} het aantal nodes. Een macro met een
+	// ontbrekende parameter wordt overgeslagen.
+	macros map[string]string
 	// confAlias: extra regels in de conf uit parameters, bv. APP_VIP = vip.
 	confAlias map[string]string
-	// urlMacro: {$CF.URL} = http://<param>:<poort> op de hulphost.
-	urlMacro string
 }
 
 // NodeTemplates zijn de templates die op de host van de nodes komen.
@@ -345,11 +344,43 @@ func Builtin() []Pack {
 		MatchTemplates: []string{"clusterforge"},
 		HostGroup:      "ClusterForge",
 		legacyUnits:    []string{"clusterforge-zbx.timer", "clusterforge-zbx.service"},
-		macroAlias:     map[string]string{"{$CF.APP.VIP}": "vip", "{$CF.DB.VIP}": "db_vip"},
-		confAlias:      map[string]string{"APP_VIP": "vip", "DB_VIP": "db_vip"},
-		urlMacro:       "vip:8080",
+		macros: map[string]string{"{$CF.APP.VIP}": "{vip}", "{$CF.DB.VIP}": "{db_vip}",
+			"{$CF.URL}": "http://{vip}:8080"},
+		confAlias: map[string]string{"APP_VIP": "vip", "DB_VIP": "db_vip"},
 	}
-	return []Pack{cf}
+	hp := appPack("homepage", "Homepage", "HP", "Homepage",
+		"Bewaking van het Homepage-cluster: API, worker, health, VIP's, keepalived, Patroni/PostgreSQL, "+
+			"geheugen en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
+	vx := appPack("vaultx", "Vault-X", "VX", "Vault-X",
+		"Bewaking van het Vault-X-cluster: API, health (DB, migraties), back-up, VIP's, keepalived, "+
+			"Patroni/PostgreSQL en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
+	return []Pack{cf, hp, vx}
+}
+
+// appPack bouwt een ingebouwd pakket voor een app-cluster met de vaste
+// indeling van Jonas' templates: builtin/<key>/{template.yaml,
+// userparameter_<key>.conf,<key>-zbx-collect.py}, templates "<Naam> node by
+// Zabbix agent" en "<Naam> cluster", macro's {$<PRE>.*} en hostgroep <groep>
+// (die gebruiken de berekende items van de clustertemplate).
+func appPack(key, name, prefix, group, desc string) Pack {
+	collector := key + "-zbx-collect.py"
+	return Pack{
+		Key: key, Name: name, Builtin: true, Enabled: true, Description: desc,
+		TemplateYAML:     mustRead("builtin/" + key + "/template.yaml"),
+		ClusterTemplates: []string{name + " cluster"},
+		UserParams:       mustRead("builtin/" + key + "/userparameter_" + key + ".conf"),
+		Files: []File{{Name: collector, Target: TargetScripts,
+			Content: mustRead("builtin/" + key + "/" + collector)}},
+		Collector: collector, CollectEvery: 30,
+		MatchTemplates: []string{key},
+		HostGroup:      group,
+		legacyUnits:    []string{key + "-zbx.timer", key + "-zbx.service"},
+		macros: map[string]string{
+			"{$" + prefix + ".APP.VIP}": "{vip}", "{$" + prefix + ".DB.VIP}": "{db_vip}",
+			"{$" + prefix + ".URL}": "http://{vip}", "{$" + prefix + ".NODES.MIN}": "{nodes}",
+		},
+		confAlias: map[string]string{"APP_VIP": "vip", "DB_VIP": "db_vip"},
+	}
 }
 
 // builtinPack geeft het ingebouwde pakket met key.

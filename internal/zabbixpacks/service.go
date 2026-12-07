@@ -691,15 +691,9 @@ func (s *Service) syncHosts(ctx context.Context, api *zabbixagent.Client, w worl
 		for k, v := range c.IPs {
 			macros["{$CF.PARAM."+envName(k)+"}"] = v
 		}
-		for m, param := range e.macroAlias {
-			if v, ok := c.IPs[param]; ok {
+		for m, tpl := range e.macros {
+			if v, ok := expandMacro(tpl, c.IPs, count); ok {
 				macros[m] = v
-			}
-		}
-		if e.urlMacro != "" {
-			param, port, _ := strings.Cut(e.urlMacro, ":")
-			if v, ok := c.IPs[param]; ok {
-				macros["{$CF.URL}"] = "http://" + v + ":" + port
 			}
 		}
 		h := hostHash(host, group, e.ClusterTemplates, macros, e.ImportedHash)
@@ -754,4 +748,33 @@ func hostHash(host, group string, tpls []string, macros map[string]string, impor
 		_, _ = fmt.Fprintf(h, "\x00%s=%s", k, macros[k])
 	}
 	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+// expandMacro vult {param} met parameters van het cluster en {nodes} met
+// het aantal nodes; ok is false als een parameter ontbreekt of leeg is.
+func expandMacro(tpl string, params map[string]string, nodes int) (string, bool) {
+	var b strings.Builder
+	for {
+		i := strings.IndexByte(tpl, '{')
+		if i < 0 {
+			b.WriteString(tpl)
+			return b.String(), true
+		}
+		j := strings.IndexByte(tpl[i:], '}')
+		if j < 0 {
+			b.WriteString(tpl)
+			return b.String(), true
+		}
+		name := tpl[i+1 : i+j]
+		b.WriteString(tpl[:i])
+		switch v, ok := params[name]; {
+		case name == "nodes":
+			b.WriteString(strconv.Itoa(nodes))
+		case ok && v != "":
+			b.WriteString(v)
+		default:
+			return "", false
+		}
+		tpl = tpl[i+j+1:]
+	}
 }

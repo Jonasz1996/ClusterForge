@@ -43,6 +43,58 @@ func TestBuiltinClusterForge(t *testing.T) {
 	}
 }
 
+// Alle ingebouwde pakketten: geldig, clustertemplate aanwezig, collector
+// leest CF_ZBX_CONF, elke {$..}-macro die CF op de hulphost zet bestaat in de
+// clustertemplate, en geen heartbeat-discard op getallen met tijdvenster.
+func TestBuiltinAll(t *testing.T) {
+	for _, p := range Builtin() {
+		t.Run(p.Key, func(t *testing.T) {
+			if err := p.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			if len(p.NodeTemplates()) != 1 || len(p.ClusterTemplates) != 1 {
+				t.Fatalf("templates %v cluster %v", p.Templates, p.ClusterTemplates)
+			}
+			if !strings.Contains(p.Files[0].Content, "CF_ZBX_CONF") {
+				t.Fatal("collector leest CF_ZBX_CONF niet")
+			}
+			if keys := UserParamKeys(p.UserParams); len(keys) != 1 || keys[0] != p.Key+".status" {
+				t.Fatalf("userparams %v", keys)
+			}
+			for m := range p.macros {
+				if !strings.Contains(p.TemplateYAML, "macro: '"+m+"'") {
+					t.Errorf("macro %s bestaat niet in de template", m)
+				}
+			}
+			if p.HostGroup == "" || (p.Key != "clusterforge" && !strings.Contains(p.TemplateYAML, `group="`+p.HostGroup+`"`)) {
+				t.Errorf("hostgroep %q niet gebruikt in de berekende items", p.HostGroup)
+			}
+			if n := strings.Count(p.TemplateYAML, "DISCARD_UNCHANGED_HEARTBEAT"); n > 3 {
+				t.Errorf("%d keer DISCARD_UNCHANGED_HEARTBEAT", n)
+			}
+		})
+	}
+}
+
+func TestExpandMacro(t *testing.T) {
+	ip := map[string]string{"vip": "10.0.0.10", "leeg": ""}
+	for _, c := range []struct {
+		in, want string
+		ok       bool
+	}{
+		{"http://{vip}:8080", "http://10.0.0.10:8080", true},
+		{"{nodes}", "3", true},
+		{"vast", "vast", true},
+		{"{db_vip}", "", false},
+		{"{leeg}", "", false},
+	} {
+		got, ok := expandMacro(c.in, ip, 3)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%q: %q %v", c.in, got, ok)
+		}
+	}
+}
+
 func TestNormalizeRejects(t *testing.T) {
 	ok := Pack{Key: "mijn-app", UserParams: "UserParameter=mijn.app[*],/etc/zabbix/scripts/mijn-app/x.sh $1",
 		Files: []File{{Name: "x.sh", Content: "#!/bin/sh\necho 1\n"}}, Collector: "x.sh"}
