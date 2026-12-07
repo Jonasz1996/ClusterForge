@@ -130,6 +130,11 @@ export const navGroups: NavGroup[] = [
             keywords: "beschikbaarheid koppelen",
           },
           {
+            href: "/zabbix/templates",
+            label: "Templates",
+            keywords: "zabbix templates userparameter scripts collector uitrollen koppelen externalscripts",
+          },
+          {
             href: "/zabbix",
             label: "Agents",
             keywords: "zabbix-agents agent2 psk sleutel",

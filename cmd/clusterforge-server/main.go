@@ -103,6 +103,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/whatbroke"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
+	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -314,6 +315,7 @@ func serve() error {
 	zba := zabbixagent.NewService(pool, ev, runner, bus, log)
 	zbm := zabbixmon.NewService(pool, ev, zba, log)
 	zba.Box = box
+	zbp := zabbixpacks.NewService(pool, ev, runner, bus, zba, log)
 	// Fase 21: Docker-stacks via agentprotocol 33 en runs.
 	stk := stacks.NewService(pool, ev, runner, bus, log)
 	stk.Box = box
@@ -618,6 +620,7 @@ func serve() error {
 	loop("cmps", cmps.Run)
 	loop("crowdsec", csec.Loop)
 	loop("zabbixagent", zba.Loop)
+	loop("zabbixpacks", zbp.Loop)
 	loop("opnsense", opnSvc.Loop)
 	loop("opnflows", opnSvc.FlowsLoop)
 	loop("opnauto", opnSvc.AutoLoop)
@@ -671,7 +674,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/plugins"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -25,8 +26,8 @@ func TestPlugins(t *testing.T) {
 		t.Fatalf("lijst: %d %+v", s, list)
 	}
 	for _, p := range list.Plugins {
-		if !p.Enabled {
-			t.Fatalf("%s staat standaard uit", p.Key)
+		if cat, _ := plugins.Find(p.Key); p.Enabled != cat.Default {
+			t.Fatalf("%s: aan=%v, standaard %v", p.Key, p.Enabled, cat.Default)
 		}
 	}
 	if s := c.do("GET", "/api/v1/crowdsec", nil, nil); s != 200 {
