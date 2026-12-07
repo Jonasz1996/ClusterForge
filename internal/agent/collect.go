@@ -44,6 +44,9 @@ var WatchedServices = []string{
 	// staan, ook als ze even niet luisteren.
 	"ufw", "cf-npm", "cf-rustdesk", "cf-authentik", "cf-vaultx", "cf-cssthema-api", "cf-cssthema-worker", "cf-homepage-api", "cf-homepage-worker", "cf-homepage-syslog", "cf-homeassistant", "cf-seaweedfs", "cf-platform", "cf-platform-mount", "zabbix-server", "zabbix-agent", "zabbix-agent2",
 	"mosquitto", "smbd", "nfs-server",
+	// Template clusterforge (incident 6/12: de uitrol wachtte op
+	// cf-clusterforge-vm en zag hem altijd als onbekend).
+	"cf-clusterforge", "cf-clusterforge-vm",
 }
 
 // WatchedPatterns zijn units met een variabel deel. postgresql.service is op
@@ -51,7 +54,10 @@ var WatchedServices = []string{
 // instantie, zoals postgresql@16-main, zegt of de database draait. systemctl
 // show vindt via een patroon alleen geladen units, en dat is een instantie
 // zodra ze enabled is of draait.
-var WatchedPatterns = []string{"postgresql@*-main.service"}
+//
+// cf-*.service zijn de units van de templates van ClusterForge: zo ziet een
+// uitrol ook een nieuwe unit zonder dat de agent haar bij naam moet kennen.
+var WatchedPatterns = []string{"postgresql@*-main.service", "cf-*.service"}
 
 // realFilesystems zijn de bestandssysteemtypes die in de facts komen.
 var realFilesystems = []string{"ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "f2fs", "vfat", "ntfs3", "bcachefs"}
@@ -406,6 +412,7 @@ func parseSystemctlShow(out []byte) []protocol.Service {
 
 func parseUnits(out []byte) []UnitInfo {
 	res := []UnitInfo{}
+	seen := map[string]bool{}
 	for block := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n\n") {
 		kv := map[string]string{}
 		for line := range strings.SplitSeq(block, "\n") {
@@ -413,9 +420,11 @@ func parseUnits(out []byte) []UnitInfo {
 				kv[k] = v
 			}
 		}
-		if kv["Id"] == "" || kv["LoadState"] == "not-found" {
+		// Een unit bij naam en via een patroon staat er twee keer.
+		if kv["Id"] == "" || kv["LoadState"] == "not-found" || seen[kv["Id"]] {
 			continue
 		}
+		seen[kv["Id"]] = true
 		u := UnitInfo{
 			Name: strings.TrimSuffix(kv["Id"], ".service"), Active: kv["ActiveState"], Enabled: kv["UnitFileState"],
 			Result: kv["Result"],

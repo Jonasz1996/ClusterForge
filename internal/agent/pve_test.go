@@ -444,3 +444,61 @@ func TestPVEBootstrap(t *testing.T) {
 		t.Fatalf("stand %s (%s)\n%s", st.State, st.Error, out)
 	}
 }
+
+// Incident 7/12 (media3): geen snapshot van een CT met een FUSE-mount, en
+// na een mislukte snapshot altijd ontdooien, ontgrendelen en opruimen.
+func TestPVESnapshotLXC(t *testing.T) {
+	root := pveRoot(t)
+	write := func(p, s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, p), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("/proc/4242/mounts", "lxcfs /proc/cpuinfo fuse.lxcfs rw 0 0\nweed /mnt/media fuse.seaweedfs rw 0 0\n")
+	write("/proc/4343/mounts", "lxcfs /proc/cpuinfo fuse.lxcfs rw 0 0\n")
+	write("/sys/fs/cgroup/lxc/149/ns/cgroup.freeze", "1\n")
+	run := protocol.PVERun{Action: protocol.PVESnapshot, Type: "lxc", VMID: 148, Snapshot: "cfupd20261206T2358"}
+	h := &fakeHost{reply: func(cmd string) (string, int) {
+		if cmd == "lxc-info -n 148 -p -H" {
+			return "4242\n", 0
+		}
+		return "", 0
+	}}
+	_, st := pveRun(t, root, h, nil, run)
+	if st.State != protocol.RunFailed || !strings.Contains(st.Error, "FUSE") || len(h.called("pct snapshot")) != 0 {
+		t.Fatalf("FUSE: stand %s (%s), calls %v", st.State, st.Error, h.calls)
+	}
+	// Alleen lxcfs: wel een snapshot; mislukt hij, dan ontdooien en opruimen.
+	run.VMID = 149
+	h = &fakeHost{reply: func(cmd string) (string, int) {
+		switch {
+		case cmd == "lxc-info -n 149 -p -H":
+			return "4343\n", 0
+		case strings.HasPrefix(cmd, "pct snapshot"):
+			return "snapshot feature is not available", 1
+		}
+		return "", 0
+	}}
+	_, st = pveRun(t, root, h, nil, run)
+	if st.State != protocol.RunFailed || len(h.called("pct unlock 149")) != 1 || len(h.called("pct delsnapshot 149 cfupd20261206T2358 --force")) != 1 {
+		t.Fatalf("mislukt: stand %s (%s), calls %v", st.State, st.Error, h.calls)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "/sys/fs/cgroup/lxc/149/ns/cgroup.freeze")); strings.TrimSpace(string(b)) != "0" {
+		t.Fatalf("niet ontdooid: %q", b)
+	}
+	// Gelukt: alleen de snapshot.
+	h = &fakeHost{reply: func(cmd string) (string, int) {
+		if cmd == "lxc-info -n 149 -p -H" {
+			return "4343\n", 0
+		}
+		return "", 0
+	}}
+	_, st = pveRun(t, root, h, nil, run)
+	if st.State != protocol.RunOK || len(h.called("pct snapshot 149 cfupd20261206T2358")) != 1 || len(h.called("pct unlock")) != 0 {
+		t.Fatalf("gelukt: stand %s (%s), calls %v", st.State, st.Error, h.calls)
+	}
+}

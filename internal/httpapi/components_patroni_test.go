@@ -446,7 +446,7 @@ func TestClusterComponentPatroni(t *testing.T) {
 			"bestand /usr/local/lib/clusterforge/drop-main.sh", "het lege cluster main van Debian weghalen", "gebruiker etcd",
 			"bestand /usr/local/lib/clusterforge/install-etcd.sh", "etcd v3.5.34 installeren", "map /etc/etcd", "bestand /etc/etcd/clusterforge.yml",
 			"bestand /etc/systemd/system/etcd.service", "etcd starten", "service etcd", "map /etc/patroni", "bestand /etc/patroni/clusterforge.env",
-			"bestand /etc/patroni/clusterforge.yml",
+			"bestand /etc/patroni/clusterforge.yml", "bestand /usr/local/lib/clusterforge/patroni-stop-post.sh",
 			"bestand /etc/systemd/system/patroni.service", "service patroni", "pakket keepalived", "map /etc/keepalived/conf.d",
 			"bestand /etc/keepalived/conf.d/clusterforge-postgresql.conf"}, append(include, "keepalived starten of herladen")...)
 		if n.Role != "data" || n.Index != i+1 || n.NeedBytes != 912<<20 || n.VIPInstance != "cf-nextcloud-postgresql" || !slices.Equal(n.Steps, want) {

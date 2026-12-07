@@ -512,6 +512,24 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s + colon(str(p, "reason"))
 	case "cluster.database_conns_alarm":
 		return fmt.Sprintf("Alarm: PostgreSQL op %s heeft bijna geen verbindingen meer", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_orphan_stopped":
+		s := fmt.Sprintf("PostgreSQL op %s: achtergebleven postmaster %s gestopt (immediate)", str(p, "hostname"), num(p["pid"]))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s + colon(str(p, "reason"))
+	case "cluster.database_orphan_alarm":
+		return fmt.Sprintf("Alarm: PostgreSQL op %s heeft een achtergebleven postmaster", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_replica_alarm":
+		return fmt.Sprintf("Alarm: replica %s repliceert niet", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_replica_resolved":
+		return fmt.Sprintf("Replica %s repliceert weer", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_replica_reinit":
+		s := fmt.Sprintf("Replica %s opnieuw opgebouwd vanaf de leader (Patroni reinitialize)", str(p, "hostname"))
+		if e := str(p, "error"); e != "" {
+			s += " (mislukt: " + e + ")"
+		}
+		return s + colon(str(p, "reason"))
 	case "cluster.database_conns_resolved":
 		return fmt.Sprintf("PostgreSQL op %s: verbindingen weer normaal", str(p, "hostname")) + colon(str(p, "reason"))
 	case "cluster.database_stuck":

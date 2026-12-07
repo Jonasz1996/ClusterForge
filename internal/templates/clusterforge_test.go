@@ -54,7 +54,7 @@ func TestRenderClusterForge(t *testing.T) {
 		"/opt/cf-clusterforge/compose.yaml": {"network_mode: host", "env_file: /etc/cf-clusterforge/server.env", `restart: "no"`,
 			"/etc/cf-clusterforge/master.key:/etc/clusterforge/master.key:ro", "image: ${CF_IMAGE}-scanner", "cf-clusterforge-server"},
 		"/opt/cf-clusterforge/vm.yaml":                   {"-retentionPeriod=90d", "-httpListenAddr=:8428", "/var/lib/cf-clusterforge/vm:/victoria-metrics-data"},
-		"/etc/keepalived/keepalived.conf":                {"virtual_router_id 70", "192.0.2.60/24 dev eth0", "nopreempt", `script "/usr/local/lib/clusterforge/clusterforge-ctl.sh check"`},
+		"/etc/keepalived/keepalived.conf":                {"virtual_router_id 70", "192.0.2.60/24 dev eth0", "nopreempt", "include /etc/keepalived/conf.d/*.conf", `script "/usr/local/lib/clusterforge/clusterforge-ctl.sh check"`},
 		"/etc/systemd/system/cf-clusterforge.service":    {"ExecStart=/usr/local/lib/clusterforge/clusterforge-ctl.sh up", "BindsTo=keepalived.service"},
 		"/etc/systemd/system/cf-clusterforge-vm.service": {"WantedBy=multi-user.target", "vm.yaml"},
 		"/usr/local/lib/clusterforge/clusterforge-ctl.sh": {"VIP='192.0.2.60'", "INDEX='1'", "SCANNER='1'", "PEERS='192.0.2.63 192.0.2.64 '",

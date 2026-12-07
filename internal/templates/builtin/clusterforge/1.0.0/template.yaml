@@ -205,6 +205,7 @@ roles:
           content: "# Beheerd door ClusterForge: logboek op schijf, begrensd.\n[Journal]\nStorage=persistent\nRuntimeMaxUse=32M\nSystemMaxUse=500M\n"
           mode: "0644"
           notify: [service:systemd-journald:restart]
+      - directory: { path: /etc/keepalived/conf.d, mode: "0755" }
       - file:
           path: /etc/keepalived/keepalived.conf
           template: keepalived.conf.tmpl

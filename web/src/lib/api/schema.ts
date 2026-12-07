@@ -319,6 +319,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een gevoelige actie lokaal bevestigen met je ClusterForge-wachtwoord of de code van je tweestapsverificatie
+         * @description Werkt altijd, ook als je via Authentik aangemeld bent of Authentik plat ligt (SSO is een toevoeging, nooit een
+         *     vervanging). Met tweestapsverificatie de code, anders het wachtwoord. Daarna geldt de sessie als net bevestigd.
+         */
+        post: operations["reauthLocal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oidc/unlink": {
         parameters: {
             query?: never;
@@ -21559,6 +21580,34 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    reauthLocal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bevestigd */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     unlinkOidc: {

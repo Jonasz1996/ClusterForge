@@ -775,6 +775,10 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
 	// rolinstelling, altijd.
 	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
+	// Incident 6/12: een achtergebleven postmaster en replica's die niet
+	// repliceren of opnieuw opgebouwd worden, altijd.
+	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
+		"cluster.database_replica_alarm", "cluster.database_replica_reinit")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -875,6 +879,38 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 			m.Title = "PostgreSQL op " + host + ": idle_session_timeout op " + role
 			m.Body = reason + ". ClusterForge zette idle_session_timeout = 120s op die rol, zodat PostgreSQL verbindingen die 2 minuten niets doen zelf sluit."
 			m.Tags = []string{"wrench"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
+	if strings.HasPrefix(e.Action, "cluster.database_orphan_") || strings.HasPrefix(e.Action, "cluster.database_replica_") {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		failed, _ := e.Payload["error"].(string)
+		m.Body = e.Summary
+		switch e.Action {
+		case "cluster.database_orphan_stopped":
+			m.Title = "PostgreSQL op " + host + ": achtergebleven postmaster gestopt"
+			m.Body = reason + ". ClusterForge stopte hem met immediate; Patroni start PostgreSQL zelf opnieuw."
+			m.Tags = []string{"wrench"}
+		case "cluster.database_orphan_alarm":
+			m.Title = "PostgreSQL op " + host + ": achtergebleven postmaster"
+			m.Body = reason + ". Patroni kan PostgreSQL niet starten zolang die draait. Zelfherstel staat op melden: stop hem met pg_ctl stop -m immediate."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		case "cluster.database_replica_alarm":
+			m.Title = "Replica " + host + " repliceert niet"
+			m.Body = reason + ". Zonder werkende replica heeft de database geen HA meer."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		case "cluster.database_replica_reinit":
+			m.Title = "Replica " + host + " opnieuw opgebouwd"
+			m.Body = reason + ". Patroni kopieert de data opnieuw van de leader."
+			m.Tags = []string{"arrows_counterclockwise"}
+		}
+		if failed != "" {
+			m.Body += " Mislukt: " + failed
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
 		}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek"

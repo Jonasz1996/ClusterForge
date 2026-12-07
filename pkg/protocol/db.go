@@ -440,6 +440,8 @@ type DBRequest struct {
 	Stuck *DBStuckRequest `json:"stuck,omitempty"`
 	// PGConns hoort bij DBPGConns.
 	PGConns *DBPGConnsRequest `json:"pg_conns,omitempty"`
+	// PGOrphan hoort bij DBPGOrphan.
+	PGOrphan *DBPGOrphanRequest `json:"pg_orphan,omitempty"`
 }
 
 // DBImportTimeout is hoe lang de agent een schema mag laden.
@@ -880,6 +882,8 @@ type DBResponse struct {
 	Stuck *DBStuckResult `json:"stuck,omitempty"`
 	// PGConns is het antwoord op DBPGConns.
 	PGConns *DBPGConnsResult `json:"pg_conns,omitempty"`
+	// PGOrphan is het antwoord op DBPGOrphan.
+	PGOrphan *DBPGOrphanResult `json:"pg_orphan,omitempty"`
 }
 
 // DBServer is één MariaDB of PostgreSQL op een node.

@@ -193,6 +193,24 @@ func TestOIDCLogin(t *testing.T) {
 	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 200 {
 		t.Fatalf("prod-2fa uit na reauth: %d %+v", s, er)
 	}
+	// Fix 7/12: lokaal bevestigen kan altijd, ook in een sessie via
+	// Authentik (Authentik plat of geen verse aanmelding).
+	b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": true}, nil)
+	if _, err := e.pool.Exec(ctx, `UPDATE sessions SET created_at = now() - interval '10 minutes', reauth_at = NULL WHERE auth_method = 'oidc'`); err != nil {
+		t.Fatal(err)
+	}
+	if s := b.do("POST", "/api/v1/auth/reauth", map[string]any{"password": "fout-wachtwoord"}, &er); s != 400 || er.Code != "invalid_credentials" {
+		t.Fatalf("lokaal bevestigen met een fout wachtwoord: %d %+v", s, er)
+	}
+	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 403 || er.Code != "oidc_reauth_required" {
+		t.Fatalf("prod-2fa uit zonder bevestiging: %d %+v", s, er)
+	}
+	if s := b.do("POST", "/api/v1/auth/reauth", map[string]any{"password": "een-lang-wachtwoord"}, &er); s != 204 {
+		t.Fatalf("lokaal bevestigen: %d %+v", s, er)
+	}
+	if s := b.do("PUT", "/api/v1/security/prod-2fa", map[string]any{"required": false}, &er); s != 200 {
+		t.Fatalf("prod-2fa uit na lokaal bevestigen: %d %+v", s, er)
+	}
 
 	// Niet in een groep: geweigerd.
 	if loc := oidcLogin(t, e.browser(), f, "/api/v1/auth/oidc/start", map[string]any{

@@ -89,6 +89,9 @@ func (r *RunExecutor) pve(ctx context.Context, dir string, p *protocol.PVERun, o
 	case protocol.PVEResize:
 		return r.step(ctx, out, nil, tool, "resize", id, p.Disk, p.Size)
 	case protocol.PVESnapshot:
+		if p.Type == "lxc" {
+			return r.pveSnapshotLXC(ctx, p, out)
+		}
 		argv := []string{tool, "snapshot", id, p.Snapshot}
 		if p.Description != "" {
 			argv = append(argv, "--description", p.Description)

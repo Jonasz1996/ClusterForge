@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -168,4 +169,60 @@ func (s *Service) StartSnapshotRollback(ctx context.Context, actor events.Actor,
 	})
 	s.jobs.Kick()
 	return j, nil
+}
+
+// Prune ruimt oude snapshots van ClusterForge (cfupd…) van de gast achter een
+// node op en houdt de nieuwste keep (opdracht Jonas 7/12: CT 148 had er 12
+// sinds 1/12, plus een half-afgebroken). Eén voor één, via de agent op de
+// host; een snapshot die al weg is, telt als opgeruimd. Geeft hoeveel er weg
+// zijn.
+func (u UpdateSnapshots) Prune(ctx context.Context, log noderun.Log, nodeID uuid.UUID, keep int) (int, error) {
+	s := u.S
+	host, g, ok, err := s.nodeGuest(ctx, nodeID)
+	if err != nil || !ok {
+		return 0, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT name FROM update_snapshots WHERE node_id = $1 AND deleted_at IS NULL`, nodeID)
+	if err != nil {
+		return 0, err
+	}
+	tracked, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	old := pruneNames(g.Snapshots, tracked, keep)
+	done := 0
+	for _, name := range old {
+		op := protocol.PVERun{Action: protocol.PVEDelSnapshot, Type: g.Type, VMID: g.VMID, Snapshot: name}
+		if _, err := s.Do(ctx, log, &memState{}, host, op, "Oude snapshot "+name+" van "+g.Name+" weg"); err != nil {
+			return done, fmt.Errorf("snapshot %s verwijderen: %w", name, err)
+		}
+		if _, err := s.pool.Exec(ctx, `UPDATE update_snapshots SET deleted_at = now() WHERE node_id = $1 AND name = $2 AND deleted_at IS NULL`, nodeID, name); err != nil {
+			return done, err
+		}
+		done++
+	}
+	return done, nil
+}
+
+// pruneNames zijn de snapshots cfupd… die weg mogen: elke die ClusterForge
+// niet als gelukt kent (half afgebroken), en van de rest alles buiten de
+// nieuwste keep (de naam bevat de tijd, dus op naam sorteren is op tijd).
+func pruneNames(snaps []protocol.PVESnapshotInfo, tracked []string, keep int) []string {
+	var good, out []string
+	for _, x := range snaps {
+		switch {
+		case !strings.HasPrefix(x.Name, "cfupd"):
+		case slices.Contains(tracked, x.Name):
+			good = append(good, x.Name)
+		default:
+			out = append(out, x.Name)
+		}
+	}
+	slices.Sort(good)
+	if len(good) > keep {
+		out = append(out, good[:len(good)-keep]...)
+	}
+	slices.Sort(out)
+	return out
 }

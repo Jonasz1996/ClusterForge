@@ -46,6 +46,11 @@ type Template struct {
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het
 	// cluster overnam, als het uit staat.
 	Autostart bool `yaml:"autostart"`
+	// NoSnapshot: geen Proxmox-snapshot vóór Toepassen (incident 7/12 op
+	// media3). Een snapshot bevriest een CT, en een FUSE-mount erin (zoals
+	// de weed-mount van het mediaplatform) kan niet bevriezen: de CT bleef
+	// met zijn VIP's minuten bevroren.
+	NoSnapshot bool `yaml:"no_snapshot"`
 	// Kubernetes zegt welke Kubernetes deze versie installeert; alleen bij
 	// cluster_type kubernetes, en daar verplicht.
 	Kubernetes *KubeInfo `yaml:"kubernetes"`
@@ -746,7 +751,91 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		}
 		out = append(out, s)
 	}
-	return out, nil
+	return withKeepalivedInclude(out), nil
+}
+
+// KeepalivedConf is het configbestand van keepalived, en KeepalivedConfDir
+// de map waarin ClusterForge eigen VIP's zet, zoals dat van de database.
+const (
+	KeepalivedConf     = "/etc/keepalived/keepalived.conf"
+	KeepalivedConfDir  = "/etc/keepalived/conf.d"
+	KeepalivedInclude  = "include " + KeepalivedConfDir + "/*.conf"
+	keepalivedIncluded = "\n# Eigen VIP's van ClusterForge, zoals dat van de database (Database toevoegen),\n" +
+		"# staan in conf.d. Zonder deze regel valt zo'n VIP weg bij de volgende reload.\n" + KeepalivedInclude + "\n"
+)
+
+// withKeepalivedInclude zorgt dat elke keepalived.conf van een template conf.d
+// opneemt (incident 6/12: Drift herstellen schreef de
+// keepalived.conf van de template clusterforge zonder include, en bij de
+// reload viel het DB-VIP weg, waarna ClusterForge zelf zijn database niet
+// meer bereikte).
+func withKeepalivedInclude(steps []Step) []Step {
+	i := slices.IndexFunc(steps, func(s Step) bool { return s.File != nil && s.File.Path == KeepalivedConf })
+	if i < 0 {
+		return steps
+	}
+	if !HasKeepalivedInclude(steps[i].File.Content) {
+		f := *steps[i].File
+		f.Content = strings.TrimRight(f.Content, "\n") + "\n" + keepalivedIncluded
+		steps[i].File = &f
+	}
+	// Geen map erbij: een include die niets vindt, laat keepalived gewoon
+	// starten, en wie iets in conf.d zet (Database toevoegen) maakt de map.
+	return steps
+}
+
+// HasKeepalivedInclude zegt of een keepalived.conf conf.d opneemt (een
+// regel include met een pad in conf.d, buiten commentaar).
+func HasKeepalivedInclude(content string) bool {
+	for line := range strings.SplitSeq(content, "\n") {
+		f := strings.Fields(line)
+		if len(f) >= 2 && f[0] == "include" && strings.HasPrefix(f[1], KeepalivedConfDir+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// KeepalivedVIPs geeft de adressen in de virtual_ipaddress-blokken van een
+// keepalived.conf, zonder prefix.
+func KeepalivedVIPs(content string) []string {
+	var out []string
+	depth, in := 0, -1
+	for line := range strings.SplitSeq(content, "\n") {
+		line, _, _ = strings.Cut(line, "#")
+		line, _, _ = strings.Cut(line, "!")
+		f := strings.Fields(line)
+		if len(f) > 0 && (f[0] == "virtual_ipaddress" || f[0] == "virtual_ipaddress_excluded") && strings.Contains(line, "{") {
+			in = depth
+		} else if in >= 0 && depth == in+1 && len(f) > 0 && f[0] != "}" {
+			addr, _, _ := strings.Cut(f[0], "/")
+			if !slices.Contains(out, addr) {
+				out = append(out, addr)
+			}
+		}
+		depth += strings.Count(line, "{") - strings.Count(line, "}")
+		if in >= 0 && depth <= in {
+			in = -1
+		}
+	}
+	return out
+}
+
+// KeepalivedVIPLoss zegt welke van vips na het schrijven van content (een
+// keepalived.conf) en een reload niet meer in keepalived staan: niet in een
+// virtual_ipaddress, en conf.d is niet opgenomen. inConfD zijn de VIP's die
+// ClusterForge in conf.d zet.
+func KeepalivedVIPLoss(content string, vips, inConfD []string) []string {
+	listed := KeepalivedVIPs(content)
+	include := HasKeepalivedInclude(content)
+	var out []string
+	for _, v := range vips {
+		if slices.Contains(listed, v) || (include && slices.Contains(inConfD, v)) {
+			continue
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 func (t *Template) fileContent(f *fileSpec, data map[string]any) (string, error) {

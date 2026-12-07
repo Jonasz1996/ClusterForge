@@ -2,20 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/Modal";
-import { Alert, Button } from "@/components/ui";
-import { setReauthHandler } from "@/lib/api/client";
+import { Alert, Button, Field, Input } from "@/components/ui";
+import { ApiError, api, setReauthHandler, unwrap } from "@/lib/api/client";
 
 export const REAUTH_CHANNEL = "cf-oidc-reauth";
 export type ReauthMessage = { type: "cf-oidc-reauth"; ok: boolean; error?: string };
 
-// ReauthDialog vraagt opnieuw aan te melden bij Authentik als een gevoelige
-// wijziging dat nodig heeft (sessie via Authentik, laatste aanmelding meer
-// dan 5 minuten oud). Het venster opent pas na een klik: anders houdt de
-// pop-upblokkering het tegen. Daarna gaat de wijziging vanzelf door.
+// ReauthDialog vraagt een gevoelige wijziging te bevestigen als de sessie via
+// Authentik loopt en de laatste aanmelding meer dan 5 minuten oud is. Lokaal
+// bevestigen met het ClusterForge-wachtwoord of de TOTP-code kan altijd, ook
+// als Authentik plat ligt (opdracht Jonas 7/12: alles werkt standalone);
+// opnieuw aanmelden bij Authentik is een extra mogelijkheid. Het venster van
+// Authentik opent pas na een klik: anders houdt de pop-upblokkering het
+// tegen. Daarna gaat de wijziging vanzelf door.
 export function ReauthDialog() {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
   useEffect(() => {
@@ -30,6 +36,8 @@ export function ReauthDialog() {
           };
           setError(null);
           setWaiting(false);
+          setPassword("");
+          setCode("");
           setOpen(true);
         }),
     );
@@ -83,23 +91,46 @@ export function ReauthDialog() {
     }
   }
 
+  async function confirmLocal(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      unwrap(await api.POST("/auth/reauth", { body: { password: password || undefined, totp_code: code || undefined } }));
+      finish(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Bevestigen lukte niet.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!open) return null;
   return (
-    <Modal title="Bevestig via Authentik" onClose={() => finish(false)}>
+    <Modal title="Bevestig deze wijziging" onClose={() => finish(false)}>
       <div className="space-y-4 text-sm">
         {error && <Alert>{error}</Alert>}
-        <p>
-          Dit is een gevoelige wijziging. Je bent via Authentik ingelogd, dus bevestig je door opnieuw aan te melden bij
-          Authentik (met je tweede factor). Daarna gaat de wijziging vanzelf door.
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={start} disabled={waiting}>
-            {waiting ? "Wacht op Authentik…" : "Aanmelden bij Authentik"}
-          </Button>
-          <Button variant="ghost" onClick={() => finish(false)}>
-            Annuleren
-          </Button>
-        </div>
+        <p>Dit is een gevoelige wijziging. Bevestig met je ClusterForge-wachtwoord, of met de code van je tweestapsverificatie als je die hebt.</p>
+        <form onSubmit={confirmLocal} className="space-y-3">
+          <Field label="Wachtwoord" htmlFor="reauth-password">
+            <Input id="reauth-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label="Code (tweestapsverificatie)" htmlFor="reauth-code" hint="Met tweestapsverificatie volstaat de code.">
+            <Input id="reauth-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy || (!password && !code)}>
+              {busy ? "Bevestigen…" : "Bevestigen"}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => finish(false)}>
+              Annuleren
+            </Button>
+          </div>
+        </form>
+        <p className="text-slate-600 dark:text-slate-400">Of meld je opnieuw aan bij Authentik (met je tweede factor):</p>
+        <Button variant="ghost" onClick={start} disabled={waiting}>
+          {waiting ? "Wacht op Authentik…" : "Aanmelden bij Authentik"}
+        </Button>
       </div>
     </Modal>
   );

@@ -154,6 +154,10 @@ roles:
           mode: "0644"
           notify: [service:patroni:reload]
       - file:
+          path: /usr/local/lib/clusterforge/patroni-stop-post.sh
+          template: patroni-stop-post.sh.tmpl
+          mode: "0755"
+      - file:
           path: /etc/systemd/system/patroni.service
           template: patroni.service.tmpl
           mode: "0644"

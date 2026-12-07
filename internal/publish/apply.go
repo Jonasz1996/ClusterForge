@@ -1179,14 +1179,9 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 		default:
 			if ph.ProviderPK > 0 && st.AuthentikLinked() {
 				if akNode, err := s.akNode(ctx, st); err == nil {
-					status, data, err := s.akCall(ctx, st, akNode, http.MethodPatch, fmt.Sprintf("/providers/proxy/%d/", ph.ProviderPK), map[string]any{"external_host": "https://" + ph.Domain})
-					if err == nil && status >= 300 {
-						err = fmt.Errorf("%s", akMessage(status, data))
+					if err := s.akRename(ctx, st, akNode, ph.ProviderPK, ph.Domain, step.Logf); err != nil {
+						return err
 					}
-					if err != nil {
-						return fmt.Errorf("provider in Authentik hernoemen: %w", err)
-					}
-					step.Logf("Provider %d in Authentik: https://%s", ph.ProviderPK, ph.Domain)
 				}
 			}
 			if _, err := s.npmWrite(ctx, st, node, hostID, ph.Body, false); err != nil {

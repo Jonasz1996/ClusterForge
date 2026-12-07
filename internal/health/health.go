@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // Poll roept check aan tot die true geeft, een fout geeft of ctx afloopt.
@@ -54,11 +55,22 @@ func NewGate(pool *pgxpool.Pool) *Gate {
 // tonen: één kan nog onderweg geweest zijn toen het commando klaar was.
 const Heartbeats = 2
 
+// UnknownAfter is na hoeveel verse heartbeats zonder een unit cf-* NodeReady
+// die unit niet meer afwacht, bij een agent van voor protocol.CFUnitsSince.
+const UnknownAfter = 3
+
 // NodeReady wacht tot de node na since minstens twee heartbeats stuurde
 // waarin alle services active zijn. progress hoort elke nieuwe heartbeat.
+
 func (g *Gate) NodeReady(ctx context.Context, nodeID uuid.UUID, since time.Time, services []string, progress func(string)) error {
 	seen := map[time.Time]bool{}
 	last := ""
+	// Een unit cf-* die in UnknownAfter verse heartbeats nooit voorkomt,
+	// volgt een oudere agent niet; daar valt niets op te wachten
+	// (incident 6/12: cf-clusterforge-vm bleef "onbekend" en elk herstel
+	// faalde na 2 minuten).
+	missing := map[string]map[time.Time]bool{}
+	skipped := map[string]bool{}
 	return Poll(ctx, g.Poll, func(ctx context.Context) (bool, error) {
 		rt, err := g.q.GetNodeRuntime(ctx, nodeID)
 		if err != nil {
@@ -70,6 +82,22 @@ func (g *Gate) NodeReady(ctx context.Context, nodeID uuid.UUID, since time.Time,
 		states := ServiceStates(rt.Services)
 		var waiting []string
 		for _, s := range services {
+			if skipped[s] {
+				continue
+			}
+			if _, ok := states[s]; !ok && len(states) > 0 && strings.HasPrefix(s, "cf-") && rt.AgentProtocol < protocol.CFUnitsSince {
+				if missing[s] == nil {
+					missing[s] = map[time.Time]bool{}
+				}
+				missing[s][*rt.HeartbeatAt] = true
+				if len(missing[s]) >= UnknownAfter {
+					skipped[s] = true
+					if progress != nil {
+						progress(fmt.Sprintf("%s: de agent volgt %s niet (werk de agent bij); daar wacht de taak niet op", rt.Hostname, s))
+					}
+					continue
+				}
+			}
 			switch st := states[s]; st {
 			case "active":
 			case "failed":

@@ -211,3 +211,19 @@ func TestNotes(t *testing.T) {
 		t.Fatalf("%d zinnen: %q", len(got), got)
 	}
 }
+
+func TestOrderDBPrimaryLast(t *testing.T) {
+	a, b, c := uuid.New(), uuid.New(), uuid.New()
+	nodes := map[uuid.UUID]PlanNode{
+		a: {Hostname: "cf-01", VIPs: []string{"192.168.113.153"}},
+		b: {Hostname: "cf-02", DBPrimary: true},
+		c: {Hostname: "cf-03"},
+	}
+	var got []string
+	for _, n := range Order([]uuid.UUID{a, b, c}, nodes) {
+		got = append(got, n.Hostname)
+	}
+	if !slices.Equal(got, []string{"cf-03", "cf-01", "cf-02"}) {
+		t.Fatalf("volgorde %v", got)
+	}
+}
