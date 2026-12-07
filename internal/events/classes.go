@@ -40,6 +40,7 @@ var classes = map[string]Class{
 	"cluster.database_conns_alarm": ClassSymptom, "cluster.database_conns_resolved": ClassInfo,
 	"cluster.database_orphan_alarm": ClassSymptom, "cluster.database_orphan_stopped": ClassChange,
 	"cluster.database_replica_alarm": ClassSymptom, "cluster.database_replica_resolved": ClassInfo, "cluster.database_replica_reinit": ClassChange,
+	"cluster.database_replica_healed": ClassChange, "cluster.database_replica_reinit_failed": ClassSymptom,
 	"cluster.database_stuck_alarm": ClassSymptom, "cluster.database_stuck_resolved": ClassInfo, "cluster.database_auto_upgrade_off": ClassChange,
 	"cluster.database_start_failed": ClassSymptom, "cluster.database_start_fixed": ClassChange, "cluster.database_start_alarm": ClassSymptom,
 	"cluster.database_start_resolved": ClassInfo, "cluster.database_root_dropin": ClassChange,

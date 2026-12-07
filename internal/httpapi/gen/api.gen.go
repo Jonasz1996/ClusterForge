@@ -825,6 +825,7 @@ func (e ComponentDumpStatus) Valid() bool {
 // Defines values for ComponentDumpTrigger.
 const (
 	ComponentDumpTriggerManual   ComponentDumpTrigger = "manual"
+	ComponentDumpTriggerReinit   ComponentDumpTrigger = "reinit"
 	ComponentDumpTriggerSchedule ComponentDumpTrigger = "schedule"
 )
 
@@ -832,6 +833,8 @@ const (
 func (e ComponentDumpTrigger) Valid() bool {
 	switch e {
 	case ComponentDumpTriggerManual:
+		return true
+	case ComponentDumpTriggerReinit:
 		return true
 	case ComponentDumpTriggerSchedule:
 		return true

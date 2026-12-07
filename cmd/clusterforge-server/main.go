@@ -423,6 +423,9 @@ func serve() error {
 	cmps := components.NewService(pool, ev, log, runner, bus, dep)
 	cmps.Changed = eval.Kick
 	cmps.DBChanged = dbs.Kick
+	// Een replica van Patroni die niet repliceert: eerst een back-up op de
+	// primary, dan opnieuw opbouwen, dan een melding (opdracht 7/12).
+	dbs.Reinit = cmps.AutoReinit
 	// Een database verhuizen begint bij een server onder Databases.
 	cmps.Overview = dbs.Overview
 	memory := metrics.NewClient(cfg.VictoriaMetricsURL)

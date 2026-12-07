@@ -540,7 +540,18 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return fmt.Sprintf("Alarm: replica %s repliceert niet", str(p, "hostname")) + colon(str(p, "reason"))
 	case "cluster.database_replica_resolved":
 		return fmt.Sprintf("Replica %s repliceert weer", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_replica_healed":
+		return fmt.Sprintf("Replica %s vanzelf hersteld: back-up op de primary, opnieuw opgebouwd, repliceert weer", str(p, "hostname")) + colon(str(p, "reason"))
+	case "cluster.database_replica_reinit_failed":
+		s := fmt.Sprintf("Replica %s vanzelf herstellen mislukt", str(p, "hostname"))
+		if e := str(p, "error"); e != "" {
+			s += " (" + e + ")"
+		}
+		return s + colon(str(p, "reason"))
 	case "cluster.database_replica_reinit":
+		if b, _ := p["backup"].(bool); b {
+			return fmt.Sprintf("Replica %s wordt vanzelf opnieuw opgebouwd, met eerst een back-up op de primary", str(p, "hostname")) + colon(str(p, "reason"))
+		}
 		s := fmt.Sprintf("Replica %s opnieuw opgebouwd vanaf de leader (Patroni reinitialize)", str(p, "hostname"))
 		if e := str(p, "error"); e != "" {
 			s += " (mislukt: " + e + ")"

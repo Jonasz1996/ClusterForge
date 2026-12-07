@@ -66,6 +66,10 @@ type Service struct {
 	// Events schrijft de stappen bij een vastgelopen MariaDB (stuck.go);
 	// nil schrijft niets.
 	Events *events.Writer
+	// Reinit zet een automatische heropbouw van een replica van Patroni in
+	// de wachtrij, met eerst een back-up op de primary
+	// (components.AutoReinit). nil: meteen reinitialize via de agent.
+	Reinit func(ctx context.Context, clusterID, nodeID uuid.UUID, reason string) (uuid.UUID, error)
 
 	kick  chan struct{}
 	stuck stuckState

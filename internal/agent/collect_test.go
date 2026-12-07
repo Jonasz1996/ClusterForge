@@ -147,3 +147,21 @@ func TestHeartbeatStateAutoRestart(t *testing.T) {
 		}
 	}
 }
+
+// Bug 7/12: in een LXC is /proc/loadavg die van de host; de heartbeat
+// stuurt daar de CPU-druk van de eigen cgroup mee.
+func TestCgroupCPUPressure(t *testing.T) {
+	root := t.TempDir()
+	c := &Collector{Root: root}
+	writeFile(t, root, "sys/fs/cgroup/cpu.pressure", "some avg10=12.50 avg60=3.00 avg300=1.00 total=123\nfull avg10=1.00 avg60=0.00 avg300=0.00 total=1\n")
+	if p := c.cgroupCPUPressure(); p != nil {
+		t.Fatalf("buiten een container: %v", *p)
+	}
+	writeFile(t, root, "run/systemd/container", "lxc\n")
+	if p := c.cgroupCPUPressure(); p == nil || *p != 12.5 {
+		t.Fatalf("in een LXC: %v", p)
+	}
+	if p := parseCPUPressure("rommel"); p != nil {
+		t.Fatalf("rommel: %v", *p)
+	}
+}

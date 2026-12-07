@@ -189,6 +189,8 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 	// verder.
 	runner.Register(ManageKind, s.runManage)
 	runner.Retryable(ManageKind)
+	// Een automatische heropbouw maakt eerst dumps (back-up vooraf).
+	runner.OnFinished(ManageKind, s.failDumpsOf)
 	// Bijwerken zet per node merktekens van de taak, dus een hervatte taak
 	// doet niets twee keer.
 	runner.Register(UpdateKind, s.runUpdate)

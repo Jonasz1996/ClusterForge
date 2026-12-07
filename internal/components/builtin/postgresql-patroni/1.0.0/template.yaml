@@ -153,6 +153,14 @@ roles:
           template: patroni.yml.tmpl
           mode: "0644"
           notify: [service:patroni:reload]
+      # patronictl als root zonder KeyError 'password' (7/12): deze
+      # wrapper in /usr/local/sbin (voor /usr/bin in het PATH van root)
+      # leest het wachtwoord uit clusterforge.env en neemt standaard
+      # clusterforge.yml. Zo staat er geen wachtwoord in clusterforge.yml.
+      - file:
+          path: /usr/local/sbin/patronictl
+          template: patronictl.sh.tmpl
+          mode: "0755"
       - file:
           path: /usr/local/lib/clusterforge/patroni-stop-post.sh
           template: patroni-stop-post.sh.tmpl

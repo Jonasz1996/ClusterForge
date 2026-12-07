@@ -13246,7 +13246,7 @@ components:
         database: { type: string }
         node: { type: string, description: De node waarop de dump staat }
         file: { type: string, description: "De naam in /var/backups/clusterforge-db/<database>/" }
-        trigger: { type: string, enum: [schedule, manual] }
+        trigger: { type: string, enum: [schedule, manual, reinit] }
         status:
           type: string
           enum: [running, ok, suspect, failed]

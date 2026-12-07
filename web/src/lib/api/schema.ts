@@ -11938,7 +11938,7 @@ export interface components {
             /** @description De naam in /var/backups/clusterforge-db/<database>/ */
             file: string;
             /** @enum {string} */
-            trigger: "schedule" | "manual";
+            trigger: "schedule" | "manual" | "reinit";
             /**
              * @description suspect: compleet, maar meer dan de helft kleiner dan de vorige goede, of er mist een tabel
              * @enum {string}
