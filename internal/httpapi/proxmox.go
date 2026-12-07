@@ -15,6 +15,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
+	"github.com/Jonasz1996/clusterforge/internal/rollout"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -308,15 +309,35 @@ func (s *Server) proxmoxError(w http.ResponseWriter, r *http.Request, err error)
 
 // --- taken ---
 
+// jobRetryable: de taak is mislukt of geannuleerd en kan opnieuw vanaf de
+// mislukte stap. Een uitrol waarvan het cluster opgeruimd is, kan niet meer
+// opnieuw; van cluster.apply alleen een wijziging (Toepassen), geen herstel.
+func jobRetryable(j store.Job) bool {
+	if j.Status != store.JobStatusFailed && j.Status != store.JobStatusCanceled {
+		return false
+	}
+	switch {
+	case j.Kind == rollout.Kind:
+		return rollout.RetryCheck(j) == nil
+	case j.Kind == deploy.Kind:
+		return j.ClusterID != nil
+	}
+	return retryableKinds[j.Kind]
+}
+
+func jobRunning(st store.JobStatus) bool {
+	return st == store.JobStatusQueued || st == store.JobStatusRunning
+}
+
 func toAPIJob(j store.Job, requestedBy *string) gen.Job {
 	return gen.Job{
 		Id: j.ID, Kind: j.Kind, Title: j.Title, Status: gen.JobStatus(j.Status), Error: j.Error,
 		ClusterId: nullableOf(j.ClusterID), NodeId: nullableOf(j.NodeID), ProxmoxId: nullableOf(j.ProxmoxID),
 		RequestedBy: nullableOf(requestedBy), Attempts: int(j.Attempts), CancelRequested: j.CancelRequested,
-		// Een uitrol waarvan het cluster opgeruimd is, kan niet meer opnieuw.
-		Retryable: retryableKinds[j.Kind] && (j.Status == store.JobStatusFailed || j.Status == store.JobStatusCanceled) &&
-			(j.Kind != deploy.Kind || j.ClusterID != nil),
-		CreatedAt: j.CreatedAt, StartedAt: nullableOf(j.StartedAt), FinishedAt: nullableOf(j.FinishedAt),
+		Retryable:      jobRetryable(j),
+		CanSkipGates:   j.Kind == rollout.Kind && j.GatesSkippedAt == nil && (jobRunning(j.Status) || jobRetryable(j)),
+		GatesSkippedAt: nullableOf(j.GatesSkippedAt),
+		CreatedAt:      j.CreatedAt, StartedAt: nullableOf(j.StartedAt), FinishedAt: nullableOf(j.FinishedAt),
 	}
 }
 
@@ -377,7 +398,7 @@ func (s *Server) GetJob(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	d := gen.JobDetail{
 		Id: j.Id, Kind: j.Kind, Title: j.Title, Status: j.Status, Error: j.Error, ClusterId: j.ClusterId,
 		NodeId: j.NodeId, ProxmoxId: j.ProxmoxId, RequestedBy: j.RequestedBy, Attempts: j.Attempts,
-		CancelRequested: j.CancelRequested, Retryable: j.Retryable, CreatedAt: j.CreatedAt, StartedAt: j.StartedAt,
+		CancelRequested: j.CancelRequested, Retryable: j.Retryable, CanSkipGates: j.CanSkipGates, GatesSkippedAt: j.GatesSkippedAt, CreatedAt: j.CreatedAt, StartedAt: j.StartedAt,
 		FinishedAt: j.FinishedAt, Steps: make([]gen.JobStep, 0, len(steps)),
 	}
 	for _, st := range steps {
@@ -387,6 +408,39 @@ func (s *Server) GetJob(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 		})
 	}
 	writeJSON(w, http.StatusOK, d)
+}
+
+// SkipJobGates is Toch doorgaan: de load-gate laat de rest van de taak door
+// (auditlog job.gates_skipped); een mislukte taak gaat verder bij de stap
+// die misliep.
+func (s *Server) SkipJobGates(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if cur, err := s.q.GetJob(r.Context(), id); err == nil && cur.Job.Kind != rollout.Kind {
+		writeError(w, http.StatusConflict, "conflict", "deze taak heeft geen load-gate")
+		return
+	}
+	j, err := s.jobs.SkipGates(r.Context(), id, p.User.ID, events.User(p.User.ID))
+	switch {
+	case errors.Is(err, jobs.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "taak niet gevonden")
+	case errors.Is(err, jobs.ErrFinished):
+		writeError(w, http.StatusConflict, "conflict", "de taak is al klaar")
+	case errors.Is(err, jobs.ErrNotRetryable), errors.Is(err, jobs.ErrNotFailed), errors.Is(err, jobs.ErrGatesSkipped),
+		errors.Is(err, rollout.ErrRemediateRetry), errors.As(err, new(jobs.BusyError)):
+		writeError(w, http.StatusConflict, "conflict", err.Error())
+	case err != nil:
+		s.internalError(w, r, err)
+	default:
+		row, err := s.q.GetJob(r.Context(), j.ID)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, toAPIJob(row.Job, row.RequestedByName))
+	}
 }
 
 func (s *Server) CancelJob(w http.ResponseWriter, r *http.Request, id uuid.UUID) {

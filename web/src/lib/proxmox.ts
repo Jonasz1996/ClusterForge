@@ -178,6 +178,16 @@ export function useCancelJob() {
   });
 }
 
+// useSkipJobGates is Toch doorgaan: de load-gate laat de rest van de taak
+// door; een mislukte taak gaat verder bij de stap die misliep (bug 7/12).
+export function useSkipJobGates() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/jobs/{jobId}/skip-gates", { params: { path: { jobId: id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["jobs"] }),
+  });
+}
+
 // percent zet een verhouding om naar een geheel percentage.
 export function percent(used: number, total: number) {
   return total > 0 ? Math.round((used / total) * 100) : 0;

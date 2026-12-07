@@ -4418,6 +4418,22 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /jobs/{jobId}/skip-gates:
+    parameters:
+      - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: skipJobGates
+      summary: "Toch doorgaan (admin): de load-gate laat de rest van deze taak door; een mislukte taak gaat verder bij de stap die misliep. Komt in het auditlog."
+      responses:
+        "202":
+          description: Doorgelaten (en bij een mislukte taak weer in de wachtrij)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /jobs/{jobId}/retry:
     parameters:
       - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -19429,10 +19445,12 @@ components:
         queued_prod: { type: array, items: { type: string }, description: "Prodclusters in de rij, één voor één" }
     Job:
       type: object
-      required: [id, kind, title, status, error, cluster_id, node_id, proxmox_id, requested_by, attempts, cancel_requested, retryable, created_at, started_at, finished_at]
+      required: [id, kind, title, status, error, cluster_id, node_id, proxmox_id, requested_by, attempts, cancel_requested, retryable, can_skip_gates, gates_skipped_at, created_at, started_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         retryable: { type: boolean, description: De taak is mislukt en kan opnieuw vanaf de mislukte stap }
+        can_skip_gates: { type: boolean, description: "Toch doorgaan kan: de taak heeft een load-gate (Toepassen) en loopt nog of kan opnieuw" }
+        gates_skipped_at: { type: string, format: date-time, nullable: true, description: Wanneer een beheerder Toch doorgaan koos }
         kind: { type: string }
         title: { type: string }
         status: { $ref: "#/components/schemas/JobStatus" }

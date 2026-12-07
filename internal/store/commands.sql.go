@@ -169,7 +169,7 @@ func (q *Queries) ListCommandRevisions(ctx context.Context, commandID uuid.UUID)
 }
 
 const listCommandRuns = `-- name: ListCommandRuns :many
-SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, u.username AS requested_by_name
+SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, j.resumes, j.gates_skipped_by, j.gates_skipped_at, u.username AS requested_by_name
 FROM jobs j LEFT JOIN users u ON u.id = j.requested_by
 WHERE j.kind = 'command.run' AND j.params->>'command_id' = $1::text
 ORDER BY j.created_at DESC
@@ -214,6 +214,9 @@ func (q *Queries) ListCommandRuns(ctx context.Context, arg ListCommandRunsParams
 			&i.Job.HeartbeatAt,
 			&i.Job.ClusterSlot,
 			&i.Job.SlotClusters,
+			&i.Job.Resumes,
+			&i.Job.GatesSkippedBy,
+			&i.Job.GatesSkippedAt,
 			&i.RequestedByName,
 		); err != nil {
 			return nil, err
@@ -280,7 +283,7 @@ func (q *Queries) ListCommands(ctx context.Context) ([]ListCommandsRow, error) {
 
 const listLastCommandRuns = `-- name: ListLastCommandRuns :many
 SELECT DISTINCT ON (j.params->>'command_id') (j.params->>'command_id')::uuid AS command_id,
-       j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, u.username AS requested_by_name
+       j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, j.resumes, j.gates_skipped_by, j.gates_skipped_at, u.username AS requested_by_name
 FROM jobs j LEFT JOIN users u ON u.id = j.requested_by
 WHERE j.kind = 'command.run'
 ORDER BY j.params->>'command_id', j.created_at DESC
@@ -321,6 +324,9 @@ func (q *Queries) ListLastCommandRuns(ctx context.Context) ([]ListLastCommandRun
 			&i.Job.HeartbeatAt,
 			&i.Job.ClusterSlot,
 			&i.Job.SlotClusters,
+			&i.Job.Resumes,
+			&i.Job.GatesSkippedBy,
+			&i.Job.GatesSkippedAt,
 			&i.RequestedByName,
 		); err != nil {
 			return nil, err

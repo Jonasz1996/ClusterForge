@@ -267,6 +267,7 @@ var Known = map[string]Spec{
 	"job.canceled":         {CategoryJobs, "Taak geannuleerd"},
 	"job.cancel_requested": {CategoryJobs, "Annuleren van taak gevraagd"},
 	"job.retried":          {CategoryJobs, "Taak opnieuw gestart"},
+	"job.gates_skipped":    {CategoryJobs, "Toch doorgaan: load-gate overgeslagen"},
 
 	"agent.enrolled":                    {CategoryAgents, "Agent aangemeld"},
 	"agent.enroll_failed":               {CategoryAgents, "Aanmelding van agent geweigerd"},

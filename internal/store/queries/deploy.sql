@@ -49,7 +49,7 @@ WHERE n.id = $1;
 
 -- name: RetryJob :one
 UPDATE jobs
-SET status = 'queued', error = '', cancel_requested = false, attempts = 0, finished_at = NULL, heartbeat_at = NULL
+SET status = 'queued', error = '', cancel_requested = false, attempts = 0, resumes = 0, finished_at = NULL, heartbeat_at = NULL
 WHERE id = @id AND status IN ('failed', 'canceled') AND kind = ANY(@kinds::text[])
 RETURNING *;
 

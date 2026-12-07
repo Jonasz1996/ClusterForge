@@ -92,6 +92,19 @@ type Collector struct {
 	// opn praat met de lokale API van OPNsense (fase 34); opnAPI maakt hem.
 	opnOnce sync.Once
 	opn     *opnAPI
+
+	// throttle is de vorige meting van cpu.stat (throttled_usec), voor de
+	// CPU-druk van een container zonder cpu.pressure.
+	throttleMu sync.Mutex
+	throttle   throttleSample
+	// now geeft de tijd; nil is time.Now. Tests zetten het.
+	now func() time.Time
+}
+
+type throttleSample struct {
+	at   time.Time
+	usec uint64
+	ok   bool
 }
 
 // UnitInfo is wat systemctl show over een gevolgde unit zegt.
@@ -614,16 +627,67 @@ func heartbeatState(u UnitInfo) string {
 }
 
 // cgroupCPUPressure is de "some avg10" uit cpu.pressure: in een container
-// (systemd zet /run/systemd/container, zoals "lxc") die van de eigen
-// cgroup, anders die van het hele systeem (/proc/pressure/cpu). nil als de
-// kernel geen PSI heeft. Bug 7/12 (Z2mini): de loadavg telt threads in
-// D-state mee (een hangende sensorlezing gaf load 23 bij 83 % idle), de
-// CPU-druk niet; daarom kijkt de load-gate ook op hosts naar deze waarde.
+// die van de eigen cgroup, anders die van het hele systeem
+// (/proc/pressure/cpu). nil als de kernel geen PSI heeft. Bug 7/12 (Z2mini):
+// de loadavg telt threads in D-state mee (een hangende sensorlezing gaf
+// load 23 bij 83 % idle), de CPU-druk niet; daarom kijkt de load-gate ook
+// op hosts naar deze waarde. In een container zonder cpu.pressure is het
+// het deel van de tijd dat de cgroup afgeknepen werd (cpu.stat
+// throttled_usec sinds de vorige heartbeat); nooit de druk van de host.
 func (c *Collector) cgroupCPUPressure() *float64 {
-	if c.read("/run/systemd/container") == "" {
+	if !c.inContainer() {
 		return parseCPUPressure(c.read("/proc/pressure/cpu"))
 	}
-	return parseCPUPressure(c.read("/sys/fs/cgroup/cpu.pressure"))
+	if p := parseCPUPressure(c.read("/sys/fs/cgroup/cpu.pressure")); p != nil {
+		return p
+	}
+	return c.throttlePressure()
+}
+
+// inContainer: systemd zet /run/systemd/container (zoals "lxc"); zonder
+// systemd staat container= in de omgeving van PID 1.
+func (c *Collector) inContainer() bool {
+	if c.read("/run/systemd/container") != "" {
+		return true
+	}
+	for _, kv := range strings.Split(c.read("/proc/1/environ"), "\x00") {
+		if v, ok := strings.CutPrefix(kv, "container="); ok && v != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// throttlePressure is het percentage van de tijd sinds de vorige meting dat
+// de cgroup afgeknepen werd (cpu.max). nil bij de eerste meting of zonder
+// cpu.stat.
+func (c *Collector) throttlePressure() *float64 {
+	var usec uint64
+	found := false
+	for line := range strings.SplitSeq(c.read("/sys/fs/cgroup/cpu.stat"), "\n") {
+		if v, ok := strings.CutPrefix(line, "throttled_usec "); ok {
+			if x, err := strconv.ParseUint(strings.TrimSpace(v), 10, 64); err == nil {
+				usec, found = x, true
+			}
+		}
+	}
+	if !found {
+		return nil
+	}
+	now := time.Now()
+	if c.now != nil {
+		now = c.now()
+	}
+	c.throttleMu.Lock()
+	defer c.throttleMu.Unlock()
+	prev := c.throttle
+	c.throttle = throttleSample{at: now, usec: usec, ok: true}
+	wall := now.Sub(prev.at).Microseconds()
+	if !prev.ok || wall <= 0 || usec < prev.usec {
+		return nil
+	}
+	p := min(100*float64(usec-prev.usec)/float64(wall), 100)
+	return &p
 }
 
 // parseCPUPressure leest avg10 uit de regel "some avg10=1.23 avg60=... ".

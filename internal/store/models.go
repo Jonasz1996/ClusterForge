@@ -1485,6 +1485,9 @@ type Job struct {
 	HeartbeatAt     *time.Time
 	ClusterSlot     bool
 	SlotClusters    []uuid.UUID
+	Resumes         int32
+	GatesSkippedBy  *uuid.UUID
+	GatesSkippedAt  *time.Time
 }
 
 type JobStep struct {

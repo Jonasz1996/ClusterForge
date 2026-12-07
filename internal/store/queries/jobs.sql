@@ -41,7 +41,18 @@ WHERE status = 'running' AND heartbeat_at < now() - make_interval(secs => @stale
 RETURNING id;
 
 -- name: RequeueJob :exec
-UPDATE jobs SET status = 'queued' WHERE id = @id AND attempts = @attempts AND status = 'running';
+-- Een nette hervatting (de server stopt): resumes telt mee, zodat ze niet
+-- als onderbreking telt (bug 7/12, homepage b6eec42).
+UPDATE jobs SET status = 'queued', resumes = resumes + 1 WHERE id = @id AND attempts = @attempts AND status = 'running';
+
+-- name: SkipJobGates :one
+-- "Toch doorgaan": de load-gate laat de rest van de taak door.
+UPDATE jobs SET gates_skipped_by = @user_id, gates_skipped_at = now()
+WHERE id = @id AND gates_skipped_at IS NULL AND status IN ('queued', 'running', 'failed', 'canceled')
+RETURNING *;
+
+-- name: JobGatesSkipped :one
+SELECT (gates_skipped_at IS NOT NULL)::boolean AS skipped FROM jobs WHERE id = $1;
 
 -- name: FinishJob :one
 UPDATE jobs SET status = @status, error = @error, finished_at = now()

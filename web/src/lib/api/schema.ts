@@ -3818,6 +3818,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{jobId}/skip-gates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Toch doorgaan (admin): de load-gate laat de rest van deze taak door; een mislukte taak gaat verder bij de stap die misliep. Komt in het auditlog. */
+        post: operations["skipJobGates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{jobId}/retry": {
         parameters: {
             query?: never;
@@ -18182,6 +18201,13 @@ export interface components {
             id: string;
             /** @description De taak is mislukt en kan opnieuw vanaf de mislukte stap */
             retryable: boolean;
+            /** @description Toch doorgaan kan: de taak heeft een load-gate (Toepassen) en loopt nog of kan opnieuw */
+            can_skip_gates: boolean;
+            /**
+             * Format: date-time
+             * @description Wanneer een beheerder Toch doorgaan koos
+             */
+            gates_skipped_at: string | null;
             kind: string;
             title: string;
             status: components["schemas"]["JobStatus"];
@@ -27864,6 +27890,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Geannuleerd of annuleren gevraagd */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    skipJobGates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Doorgelaten (en bij een mislukte taak weer in de wachtrij) */
             202: {
                 headers: {
                     [name: string]: unknown;

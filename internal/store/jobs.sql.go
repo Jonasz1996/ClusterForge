@@ -13,7 +13,7 @@ import (
 )
 
 const cancelQueuedJob = `-- name: CancelQueuedJob :one
-UPDATE jobs SET status = 'canceled', finished_at = now() WHERE id = $1 AND status = 'queued' RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+UPDATE jobs SET status = 'canceled', finished_at = now() WHERE id = $1 AND status = 'queued' RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 func (q *Queries) CancelQueuedJob(ctx context.Context, id uuid.UUID) (Job, error) {
@@ -38,6 +38,9 @@ func (q *Queries) CancelQueuedJob(ctx context.Context, id uuid.UUID) (Job, error
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }
@@ -48,7 +51,7 @@ SET status = 'running', attempts = attempts + 1, started_at = coalesce(started_a
 WHERE id = (
     SELECT j.id FROM jobs j WHERE j.status = 'queued' ORDER BY j.created_at FOR UPDATE SKIP LOCKED LIMIT 1
 )
-RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 // Neemt de oudste wachtende taak; SKIP LOCKED laat meerdere workers naast
@@ -75,6 +78,9 @@ func (q *Queries) ClaimJob(ctx context.Context) (Job, error) {
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }
@@ -82,7 +88,7 @@ func (q *Queries) ClaimJob(ctx context.Context) (Job, error) {
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (kind, title, params, cluster_id, node_id, proxmox_id, requested_by, cluster_slot, slot_clusters)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, coalesce($9::uuid[], '{}'))
-RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 type CreateJobParams struct {
@@ -129,6 +135,9 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }
@@ -136,7 +145,7 @@ func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (Job, erro
 const finishJob = `-- name: FinishJob :one
 UPDATE jobs SET status = $1, error = $2, finished_at = now()
 WHERE id = $3 AND attempts = $4 AND status = 'running'
-RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 type FinishJobParams struct {
@@ -173,6 +182,9 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) (Job, erro
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }
@@ -201,7 +213,7 @@ func (q *Queries) GetClusterSlotJob(ctx context.Context, clusterID uuid.UUID) (G
 }
 
 const getJob = `-- name: GetJob :one
-SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, u.username AS requested_by_name
+SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, j.resumes, j.gates_skipped_by, j.gates_skipped_at, u.username AS requested_by_name
 FROM jobs j LEFT JOIN users u ON u.id = j.requested_by
 WHERE j.id = $1
 `
@@ -233,9 +245,23 @@ func (q *Queries) GetJob(ctx context.Context, id uuid.UUID) (GetJobRow, error) {
 		&i.Job.HeartbeatAt,
 		&i.Job.ClusterSlot,
 		&i.Job.SlotClusters,
+		&i.Job.Resumes,
+		&i.Job.GatesSkippedBy,
+		&i.Job.GatesSkippedAt,
 		&i.RequestedByName,
 	)
 	return i, err
+}
+
+const jobGatesSkipped = `-- name: JobGatesSkipped :one
+SELECT (gates_skipped_at IS NOT NULL)::boolean AS skipped FROM jobs WHERE id = $1
+`
+
+func (q *Queries) JobGatesSkipped(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, jobGatesSkipped, id)
+	var skipped bool
+	err := row.Scan(&skipped)
+	return skipped, err
 }
 
 const jobHeartbeat = `-- name: JobHeartbeat :one
@@ -290,7 +316,7 @@ func (q *Queries) ListJobSteps(ctx context.Context, jobID uuid.UUID) ([]JobStep,
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, u.username AS requested_by_name
+SELECT j.id, j.kind, j.title, j.status, j.params, j.cluster_id, j.node_id, j.proxmox_id, j.requested_by, j.error, j.cancel_requested, j.attempts, j.created_at, j.started_at, j.finished_at, j.heartbeat_at, j.cluster_slot, j.slot_clusters, j.resumes, j.gates_skipped_by, j.gates_skipped_at, u.username AS requested_by_name
 FROM jobs j LEFT JOIN users u ON u.id = j.requested_by
 WHERE ($1::uuid IS NULL OR j.node_id = $1)
   AND ($2::uuid IS NULL OR j.proxmox_id = $2)
@@ -356,6 +382,9 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]ListJobsR
 			&i.Job.HeartbeatAt,
 			&i.Job.ClusterSlot,
 			&i.Job.SlotClusters,
+			&i.Job.Resumes,
+			&i.Job.GatesSkippedBy,
+			&i.Job.GatesSkippedAt,
 			&i.RequestedByName,
 		); err != nil {
 			return nil, err
@@ -382,7 +411,7 @@ func (q *Queries) LockClusterForJob(ctx context.Context, id uuid.UUID) (string, 
 }
 
 const requestJobCancel = `-- name: RequestJobCancel :one
-UPDATE jobs SET cancel_requested = true WHERE id = $1 AND status = 'running' RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+UPDATE jobs SET cancel_requested = true WHERE id = $1 AND status = 'running' RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 func (q *Queries) RequestJobCancel(ctx context.Context, id uuid.UUID) (Job, error) {
@@ -407,12 +436,15 @@ func (q *Queries) RequestJobCancel(ctx context.Context, id uuid.UUID) (Job, erro
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }
 
 const requeueJob = `-- name: RequeueJob :exec
-UPDATE jobs SET status = 'queued' WHERE id = $1 AND attempts = $2 AND status = 'running'
+UPDATE jobs SET status = 'queued', resumes = resumes + 1 WHERE id = $1 AND attempts = $2 AND status = 'running'
 `
 
 type RequeueJobParams struct {
@@ -420,6 +452,8 @@ type RequeueJobParams struct {
 	Attempts int32
 }
 
+// Een nette hervatting (de server stopt): resumes telt mee, zodat ze niet
+// als onderbreking telt (bug 7/12, homepage b6eec42).
 func (q *Queries) RequeueJob(ctx context.Context, arg RequeueJobParams) error {
 	_, err := q.db.Exec(ctx, requeueJob, arg.ID, arg.Attempts)
 	return err
@@ -494,4 +528,45 @@ func (q *Queries) SaveJobStep(ctx context.Context, arg SaveJobStepParams) error 
 		arg.Attempts,
 	)
 	return err
+}
+
+const skipJobGates = `-- name: SkipJobGates :one
+UPDATE jobs SET gates_skipped_by = $1, gates_skipped_at = now()
+WHERE id = $2 AND gates_skipped_at IS NULL AND status IN ('queued', 'running', 'failed', 'canceled')
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
+`
+
+type SkipJobGatesParams struct {
+	UserID *uuid.UUID
+	ID     uuid.UUID
+}
+
+// "Toch doorgaan": de load-gate laat de rest van de taak door.
+func (q *Queries) SkipJobGates(ctx context.Context, arg SkipJobGatesParams) (Job, error) {
+	row := q.db.QueryRow(ctx, skipJobGates, arg.UserID, arg.ID)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Title,
+		&i.Status,
+		&i.Params,
+		&i.ClusterID,
+		&i.NodeID,
+		&i.ProxmoxID,
+		&i.RequestedBy,
+		&i.Error,
+		&i.CancelRequested,
+		&i.Attempts,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.HeartbeatAt,
+		&i.ClusterSlot,
+		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
+	)
+	return i, err
 }
