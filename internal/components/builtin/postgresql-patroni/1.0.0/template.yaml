@@ -148,15 +148,19 @@ roles:
           path: /etc/patroni/clusterforge.env
           template: patroni.env.tmpl
           mode: "0600"
-      # 0640 voor root en de groep postgres: de ctl-sectie (patronictl)
-      # heeft het wachtwoord van de REST-API.
       - file:
           path: /etc/patroni/clusterforge.yml
           template: patroni.yml.tmpl
-          mode: "0640"
-          owner: root
-          group: postgres
+          mode: "0644"
           notify: [service:patroni:reload]
+      # patronictl als root zonder KeyError 'password' (7/12): deze
+      # wrapper in /usr/local/sbin (voor /usr/bin in het PATH van root)
+      # leest het wachtwoord uit clusterforge.env en neemt standaard
+      # clusterforge.yml. Zo staat er geen wachtwoord in clusterforge.yml.
+      - file:
+          path: /usr/local/sbin/patronictl
+          template: patronictl.sh.tmpl
+          mode: "0755"
       - file:
           path: /usr/local/lib/clusterforge/patroni-stop-post.sh
           template: patroni-stop-post.sh.tmpl

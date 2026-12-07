@@ -15,14 +15,6 @@ restapi:
   authentication:
     username: clusterforge
 
-# patronictl op de node (als root): zonder wachtwoord hier gaf het
-# "KeyError: 'password'" (7/12). Daarom staat dit bestand op 0640, alleen
-# voor root en de groep postgres.
-ctl:
-  authentication:
-    username: clusterforge
-    password: "{{ .params.rest_password }}"
-
 etcd3:
   hosts:{{ range .nodes }}
     - {{ .address }}:2379{{ end }}
