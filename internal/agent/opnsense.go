@@ -201,6 +201,21 @@ func fillOPNConfig(f *protocol.OPNsenseFacts, cfg *xmlNode, ifc map[string]opnIf
 		f.CARP.Maintenance = true
 	}
 
+	// De echte VLAN-tags: de devicenaam (vlan042) is een volgnummer.
+	type vlanDev struct {
+		tag    int
+		parent string
+	}
+	vlans := map[string]vlanDev{}
+	for _, v := range cfg.path("vlans").all("vlan") {
+		tag, err := strconv.Atoi(strings.TrimSpace(v.text("tag")))
+		dev := strings.TrimSpace(v.text("vlanif"))
+		if err != nil || tag < 1 || tag > 4094 || dev == "" {
+			continue
+		}
+		vlans[dev] = vlanDev{tag: tag, parent: strings.TrimSpace(v.text("if"))}
+	}
+
 	devices := map[string]string{}
 	if ifs := cfg.child("interfaces"); ifs != nil {
 		for _, n := range ifs.Children {
@@ -210,6 +225,10 @@ func fillOPNConfig(f *protocol.OPNsenseFacts, cfg *xmlNode, ifc map[string]opnIf
 			}
 			devices[n.Name] = dev
 			oi := protocol.OPNsenseInterface{Name: n.Name, Device: dev, Descr: n.text("descr")}
+			if v, ok := vlans[dev]; ok {
+				tag := v.tag
+				oi.VLAN, oi.VLANParent = &tag, v.parent
+			}
 			if e := n.child("enable"); e != nil && strings.TrimSpace(e.Text) != "0" {
 				oi.Enabled = true
 			}

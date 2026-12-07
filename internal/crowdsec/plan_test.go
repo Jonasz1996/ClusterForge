@@ -279,3 +279,23 @@ func TestClusterPeers(t *testing.T) {
 		t.Fatalf("%+v", p.Profiles)
 	}
 }
+
+// 7/12: een beheerde bouncer die crasht, laat ClusterForge opnieuw toepassen.
+func TestBouncerBroken(t *testing.T) {
+	for _, c := range []struct {
+		bouncer bool
+		st      *protocol.CrowdSecStatus
+		want    bool
+	}{
+		{true, &protocol.CrowdSecStatus{Installed: true, Bouncer: "failed"}, true},
+		{true, &protocol.CrowdSecStatus{Installed: true, Bouncer: "activating"}, true},
+		{true, &protocol.CrowdSecStatus{Installed: true, Bouncer: "active"}, false},
+		{false, &protocol.CrowdSecStatus{Installed: true, Bouncer: "failed"}, false},
+		{true, &protocol.CrowdSecStatus{Installed: false, Bouncer: "failed"}, false},
+		{true, nil, false},
+	} {
+		if got := (Node{Bouncer: c.bouncer, Status: c.st}).BouncerBroken(); got != c.want {
+			t.Errorf("%v %+v: %v", c.bouncer, c.st, got)
+		}
+	}
+}

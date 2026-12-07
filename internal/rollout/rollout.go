@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -200,9 +201,12 @@ type PlanNode struct {
 	Role string   `json:"role,omitempty"`
 	VIPs []string `json:"vips"`
 	// DBPrimary: de primary van een database staat op deze node; hij komt
-	// als allerlaatste (incident 6/12).
-	DBPrimary bool       `json:"db_primary,omitempty"`
-	Steps     []PlanStep `json:"steps"`
+	// na de gewone nodes, vóór de eigenaar van het VIP van het cluster.
+	DBPrimary bool `json:"db_primary,omitempty"`
+	// AppVIP: de node heeft een VIP van het cluster dat niet het eigen VIP
+	// van een database is; hij komt altijd als allerlaatste (7/12).
+	AppVIP bool       `json:"app_vip,omitempty"`
+	Steps  []PlanStep `json:"steps"`
 	// Ignored zijn genegeerde stappen die blijven zoals ze zijn.
 	Ignored []string `json:"ignored"`
 	// Services zijn de services die het herstel herlaadt, herstart of
@@ -259,7 +263,7 @@ func (s *Service) PlanRemediation(ctx context.Context, clusterID uuid.UUID, choi
 	if err != nil {
 		return Plan{}, err
 	}
-	owned, err := s.ownedVIPs(ctx, clusterID)
+	owned, appVIP, err := s.ownedVIPs(ctx, clusterID)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -298,7 +302,7 @@ func (s *Service) PlanRemediation(ctx context.Context, clusterID uuid.UUID, choi
 		if err != nil {
 			return Plan{}, err
 		}
-		pn.NodeID, pn.VIPs, pn.DBPrimary = n.ID, owned[n.ID], primaries[n.ID]
+		pn.NodeID, pn.VIPs, pn.DBPrimary, pn.AppVIP = n.ID, owned[n.ID], primaries[n.ID], appVIP[n.ID]
 		if k := slices.IndexFunc(d.Spec.Nodes, func(sn deploy.SpecNode) bool { return sn.NodeID == n.ID }); k >= 0 {
 			pn.Role = d.Spec.Nodes[k].Role
 		}
@@ -338,19 +342,54 @@ func nodeUsable(n store.ListDriftNodesRow, mode string) error {
 }
 
 // ownedVIPs geeft per node de VIP's die hij volgens de laatste heartbeat
-// heeft.
-func (s *Service) ownedVIPs(ctx context.Context, clusterID uuid.UUID) (map[uuid.UUID][]string, error) {
+// heeft, en de nodes met een VIP van het cluster dat niet het eigen VIP van
+// een database is.
+func (s *Service) ownedVIPs(ctx context.Context, clusterID uuid.UUID) (map[uuid.UUID][]string, map[uuid.UUID]bool, error) {
 	vips, err := s.q.ListVIPsByCluster(ctx, clusterID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dbVIPs, err := s.dbOwnVIPs(ctx, clusterID)
+	if err != nil {
+		return nil, nil, err
+	}
+	out, app := map[uuid.UUID][]string{}, map[uuid.UUID]bool{}
+	for _, v := range vips {
+		if v.Vip.OwnerNodeID != nil {
+			addr := v.Vip.Address.String()
+			out[*v.Vip.OwnerNodeID] = append(out[*v.Vip.OwnerNodeID], addr)
+			if !dbVIPs[addr] {
+				app[*v.Vip.OwnerNodeID] = true
+			}
+		}
+	}
+	return out, app, nil
+}
+
+// dbOwnVIPs zijn de eigen VIP's van de databases van het cluster.
+func (s *Service) dbOwnVIPs(ctx context.Context, clusterID uuid.UUID) (map[string]bool, error) {
+	out := map[string]bool{}
+	if s.pool == nil {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT spec -> 'vip' ->> 'address' FROM cluster_components
+		WHERE cluster_id = $1 AND coalesce((spec -> 'vip' ->> 'own')::boolean, false)
+		  AND coalesce(spec -> 'vip' ->> 'address', '') <> ''`, clusterID)
 	if err != nil {
 		return nil, err
 	}
-	out := map[uuid.UUID][]string{}
-	for _, v := range vips {
-		if v.Vip.OwnerNodeID != nil {
-			out[*v.Vip.OwnerNodeID] = append(out[*v.Vip.OwnerNodeID], v.Vip.Address.String())
+	defer rows.Close()
+	for rows.Next() {
+		var a string
+		if err := rows.Scan(&a); err != nil {
+			return nil, err
 		}
+		if p, err := netip.ParsePrefix(a); err == nil {
+			a = p.Addr().String()
+		}
+		out[a] = true
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // planNode zet de keuze voor één node om in stappen, in de volgorde van de
@@ -415,15 +454,17 @@ func planNode(hostname string, steps []templates.Step, findings []drift.Finding,
 }
 
 // Order zet de nodes in de volgorde van de taak: eerst die zonder VIP, dan
-// de eigenaars, en de primary van een database als allerlaatste (incident
-// 6/12), elk in de volgorde van de spec.
+// de primary van een database en de houders van alleen een database-VIP,
+// en de eigenaar van het VIP van het cluster als allerlaatste (7/12: het
+// VIP verhuist hoogstens één keer, ook als de primary op een andere node
+// staat), elk in de volgorde van de spec.
 func Order(spec []uuid.UUID, nodes map[uuid.UUID]PlanNode) []PlanNode {
 	out := []PlanNode{}
 	rank := func(n PlanNode) int {
 		switch {
-		case n.DBPrimary:
+		case n.AppVIP:
 			return 2
-		case len(n.VIPs) > 0:
+		case n.DBPrimary || len(n.VIPs) > 0:
 			return 1
 		}
 		return 0
@@ -542,7 +583,7 @@ func notes(p Plan) []string {
 	}
 	for _, n := range p.Nodes {
 		if n.DBPrimary {
-			out = append(out, fmt.Sprintf("Op %s schrijft de database (primary); die node komt als allerlaatste, en pas als zijn load laag is.", n.Hostname))
+			out = append(out, fmt.Sprintf("Op %s schrijft de database (primary); die node komt na de gewone nodes (vóór de eigenaar van het VIP), en pas als zijn load laag is.", n.Hostname))
 		}
 	}
 	if slices.ContainsFunc(p.Nodes, func(n PlanNode) bool {
@@ -669,7 +710,7 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 	if err != nil {
 		return Plan{}, err
 	}
-	owned, err := s.ownedVIPs(ctx, in.ClusterID)
+	owned, appVIP, err := s.ownedVIPs(ctx, in.ClusterID)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -690,7 +731,7 @@ func (s *Service) PlanChange(ctx context.Context, in ChangeInput) (Plan, error) 
 		if err := nodeUsable(rows[i], ModeChange); err != nil {
 			return Plan{}, err
 		}
-		pn := PlanNode{NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], DBPrimary: primaries[cn.NodeID],
+		pn := PlanNode{NodeID: cn.NodeID, Hostname: cn.Hostname, Role: cn.Role, VIPs: owned[cn.NodeID], DBPrimary: primaries[cn.NodeID], AppVIP: appVIP[cn.NodeID],
 			Steps: cn.Steps, Ignored: []string{}, Services: cn.Services}
 		if pn.VIPs == nil {
 			pn.VIPs = []string{}

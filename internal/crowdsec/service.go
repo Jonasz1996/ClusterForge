@@ -67,6 +67,9 @@ type Service struct {
 
 	tick      sync.Mutex
 	lastPrune time.Time
+	// repaired: wanneer ClusterForge per node voor het laatst opnieuw
+	// toepaste omdat de bouncer niet draaide.
+	repaired map[uuid.UUID]time.Time
 	// silent: bronnen (node/bron) waarvoor het alarm "parser herkent niets"
 	// al gegeven is (backlog 370).
 	silent map[string]bool
@@ -437,6 +440,19 @@ func (s *Service) Loop(ctx context.Context) {
 	}
 }
 
+// RepairEvery is hoe vaak ClusterForge hoogstens opnieuw toepast omdat de
+// bouncer van een node niet draait.
+const RepairEvery = time.Hour
+
+func (s *Service) repairedAt(id uuid.UUID) time.Time { return s.repaired[id] }
+
+func (s *Service) markRepaired(id uuid.UUID, at time.Time) {
+	if s.repaired == nil {
+		s.repaired = map[uuid.UUID]time.Time{}
+	}
+	s.repaired[id] = at
+}
+
 // Tick is één ronde van de poller.
 func (s *Service) Tick(ctx context.Context) error {
 	s.tick.Lock()
@@ -480,7 +496,12 @@ func (s *Service) Tick(ctx context.Context) error {
 				}
 				n.PlanHash = plan.Hash
 			}
-			if set.AutoApply && n.Pending() && !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed) {
+			repair := n.BouncerBroken() && now.Sub(s.repairedAt(n.NodeID)) >= RepairEvery
+			if ((set.AutoApply && n.Pending()) || repair) && !n.ApplyRunning && (n.ApplyFailedAt == nil || now.Sub(*n.ApplyFailedAt) >= RetryFailed) {
+				if repair {
+					s.markRepaired(n.NodeID, now)
+					s.log.Info("CrowdSec-bouncer draait niet; ClusterForge past opnieuw toe", "node", n.Hostname, "bouncer", n.Status.Bouncer)
+				}
 				if stop, err := s.Brake.Check(ctx, Kind, n.NodeID, n.Hostname); err != nil || stop {
 					if err != nil {
 						s.log.Warn("rem op automatisch toepassen", "node", n.Hostname, "err", err)

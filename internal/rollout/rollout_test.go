@@ -212,18 +212,30 @@ func TestNotes(t *testing.T) {
 	}
 }
 
-func TestOrderDBPrimaryLast(t *testing.T) {
+// 7/12: de eigenaar van het VIP van het cluster komt altijd als laatste,
+// ook als de primary van de database op een andere node staat.
+func TestOrderVIPOwnerLast(t *testing.T) {
 	a, b, c := uuid.New(), uuid.New(), uuid.New()
 	nodes := map[uuid.UUID]PlanNode{
-		a: {Hostname: "cf-01", VIPs: []string{"192.168.113.153"}},
-		b: {Hostname: "cf-02", DBPrimary: true},
-		c: {Hostname: "cf-03"},
+		a: {Hostname: "media1", VIPs: []string{"192.168.113.160"}, AppVIP: true},
+		b: {Hostname: "media2", DBPrimary: true, VIPs: []string{"192.168.113.161"}},
+		c: {Hostname: "media3"},
 	}
 	var got []string
 	for _, n := range Order([]uuid.UUID{a, b, c}, nodes) {
 		got = append(got, n.Hostname)
 	}
-	if !slices.Equal(got, []string{"cf-03", "cf-01", "cf-02"}) {
+	if !slices.Equal(got, []string{"media3", "media2", "media1"}) {
+		t.Fatalf("volgorde %v", got)
+	}
+	// Primary en VIP op dezelfde node: die node als laatste.
+	nodes[a] = PlanNode{Hostname: "media1"}
+	nodes[b] = PlanNode{Hostname: "media2", DBPrimary: true, VIPs: []string{"192.168.113.160"}, AppVIP: true}
+	got = nil
+	for _, n := range Order([]uuid.UUID{a, b, c}, nodes) {
+		got = append(got, n.Hostname)
+	}
+	if !slices.Equal(got, []string{"media1", "media3", "media2"}) {
 		t.Fatalf("volgorde %v", got)
 	}
 }

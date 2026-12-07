@@ -129,7 +129,10 @@ func Build(s Signals, cfg NodeConfig, whitelist []string) Plan {
 func (p Plan) hash() string {
 	h := sha256.New()
 	// v2: het script controleert nginx (fase 47); elke node past één keer opnieuw toe.
-	_, _ = fmt.Fprintf(h, "v2\nbouncer=%v\n", p.Bouncer)
+	// v3 (7/12): de api_url van de bouncer volgt de poort van de lokale API
+	// (#665). Nodes die al toegepast waren, ook de Proxmox-hosts, kregen die
+	// fix nooit en hielden :8080; met v3 past elke node één keer opnieuw toe.
+	_, _ = fmt.Fprintf(h, "v3\nbouncer=%v\n", p.Bouncer)
 	for _, c := range p.Collections {
 		_, _ = fmt.Fprintf(h, "col %s\n", c)
 	}
