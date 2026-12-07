@@ -207,10 +207,26 @@ func checkParams(f *File, c *Cluster, tpl *templates.Template, fail func(string,
 		}
 		var v any
 		switch {
-		case strings.TrimSpace(text(raw)) == "" && !p.Optional:
-			fail(field, "%s mag niet leeg zijn", p.Label)
-			continue
-		case strings.TrimSpace(text(raw)) != "":
+		case strings.TrimSpace(text(raw)) == "":
+			// Leeg = niet gezet (bug 7/12, templates.Empty).
+			var cur any
+			had := false
+			if c != nil && c.Spec != nil {
+				cur, had = c.Spec.Params[p.Name]
+			}
+			ev, ok := tpl.Empty(p.Name)
+			switch {
+			case had && (p.Immutable || slices.Contains(vmParams, p.Name)):
+				ev, ok = cur, true
+			case !ok:
+				ev, ok = tpl.Unset(p.Name, cur, had)
+			}
+			if !ok {
+				fail(field, "%s mag niet leeg zijn", p.Label)
+				continue
+			}
+			v = ev
+		default:
 			n, err := tpl.Normalize(p.Name, raw)
 			if err != nil {
 				fail(field, "%s: %s", p.Label, err.Error())

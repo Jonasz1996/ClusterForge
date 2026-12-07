@@ -10,6 +10,9 @@
 #                                    opnieuw starten na een nieuwe versie of instelling,
 #                                    met eerst een back-up van de database
 #   platform-ctl.sh db-backup        back-up van de database (/var/backups/cf-platform)
+#   platform-ctl.sh turn-koppel [--check]
+#                                    het geheim (en met TURN_ADRES de adressen) van de
+#                                    TURN-server in de plugin Gesprekken
 #   platform-ctl.sh status [--stil]  de stand op deze node (ook voor ClusterForge)
 #   platform-ctl.sh modellen [--check]
 #                                    de modellen van gezichten en zoeken op beeld
@@ -64,6 +67,8 @@ ACTIVE=$DATA/.cf-platform-active
 # lokale kopie. Een vastgelopen mount laat ze zo niet hangen. check zet hem
 # zodra de gedeelde er is; bij het starten kijkt het nog eens naar de gedeelde.
 ACTIVE_LOCAL=/var/lib/cf-platform/actief
+# De TURN-server van Gesprekken (7/12) volgt het VIP: master en backup roepen hem aan.
+TURN_CTL=/usr/local/lib/clusterforge/turn-ctl.sh
 # Back-up van deze CT (vzdump): de mount staat los zolang dit bestand er is
 # (hoogstens 6 uur). Het slot op de gedeelde map laat één node tegelijk los.
 PAUZE=/run/cf-platform-backup.pauze
@@ -575,6 +580,62 @@ ai_koppel() {
     echo "AI-assistent: aan in het platform, Ollama $a_url${a_model:+, model $a_model}${a_pauze:+, pauze $a_pauze}"
   else
     echo "AI-assistent: ingesteld; deze versie van het platform heeft de plugin assistent nog niet (hij komt aan met een versie die hem heeft)"
+  fi
+}
+
+# De TURN-server van Gesprekken (7/12, turn-ctl.sh): hetzelfde geheim in de
+# plugin Gesprekken van het platform (setting 'plugins', gesprekken.options
+# turn_secret), en met TURN_ADRES ook de adressen voor de browsers (turn en
+# stun). Zonder TURN_ADRES blijven die zoals ze in /beheer staan. De rest van
+# de instellingen van de plugin blijft.
+turn_koppel() {
+  tenv=/etc/clusterforge/turn.env
+  [ "$(sed -n 's/^TURN=//p' "$tenv" 2>/dev/null | tail -n 1)" = aan ] || return 0
+  [ -f "$SRC/../turn/compose.yaml" ] || return 0
+  sec=$(sed -n 's/^TURN_SECRET=//p' "$tenv" | tail -n 1)
+  adres=$(sed -n 's/^TURN_ADRES=//p' "$tenv" | tail -n 1)
+  [ -n "$sec" ] || return 0
+  turl=""; surl=""
+  if [ -n "$adres" ]; then
+    turl="turn:$adres:3478?transport=udp,turn:$adres:3478?transport=tcp"
+    surl="stun:$adres:3478"
+  fi
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; het geheim van de TURN-server niet gezet" >&2; return 1; }
+  url=$(env_get PLATFORM_DATABASE_URL)
+  rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
+  user=${cred%%:*}; pass=${cred#*:}
+  host=${hostdb%%/*}; db=${hostdb#*/}; port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  q() { PGPASSWORD=$pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$host" -p "$port" -U "$user" -d "$db" -v sec="$sec" -v turl="$turl" -v surl="$surl" "$@"; }
+  have=$(q -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "TURN: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  # Met TURN_ADRES ook turn en stun; anders alleen het geheim.
+  if [ -n "$adres" ]; then
+    zet="jsonb_build_object('turn_secret', :'sec'::text, 'turn', :'turl'::text, 'stun', :'surl'::text)"
+    ok="(value::jsonb #>> '{gesprekken,options,turn_secret}') = :'sec' AND (value::jsonb #>> '{gesprekken,options,turn}') = :'turl' AND (value::jsonb #>> '{gesprekken,options,stun}') = :'surl'"
+  else
+    zet="jsonb_build_object('turn_secret', :'sec'::text)"
+    ok="(value::jsonb #>> '{gesprekken,options,turn_secret}') = :'sec'"
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT $ok FROM setting WHERE key = 'plugins';" | q 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{gesprekken}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'gesprekken' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{gesprekken,options}' END, '{}'::jsonb)" \
+    "  || $zet), true)::json, updated_at = now() WHERE key = 'plugins';" |
+    q || { echo "het geheim van de TURN-server niet gezet in de database van het platform" >&2; return 1; }
+  if [ -n "$adres" ]; then
+    echo "TURN: geheim en adressen ($turl) staan in het platform (Beheer, Plugins, Gesprekken)"
+  else
+    echo "TURN: het geheim staat in het platform (Beheer, Plugins, Gesprekken); de adressen (TURN-server(s)) blijven zoals ze daar staan"
   fi
 }
 
@@ -1922,11 +1983,14 @@ case "${1:-}" in
   master)
     systemctl reset-failed cf-platform 2>/dev/null
     if overgestapt && start_ok; then systemctl start --no-block cf-platform; fi
+    # De TURN-server volgt het VIP (los van het platform; 7/12).
+    [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
     exit 0
     ;;
   backup)
     rm -f "$POGINGEN"
     systemctl stop --no-block cf-platform
+    [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
     exit 0
     ;;
   unchanged)
@@ -1942,6 +2006,7 @@ case "${1:-}" in
     ;;
   db-backup) db_backup ;;
   camera-koppel) shift; camera_koppel "$@" ;;
+  turn-koppel) shift; turn_koppel "$@" ;;
   ai-koppel) shift; ai_koppel "$@" ;;
   status) shift; status "$@" ;;
   modellen) shift; modellen "$@" ;;
