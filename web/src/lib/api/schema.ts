@@ -18040,6 +18040,8 @@ export interface components {
             cluster_id?: string;
             /** @description Ook op de volgende nodes draaien als het op een node mislukt */
             continue_on_error?: boolean;
+            /** @description Script stoppen bij de eerste fout (set -e en pipefail); standaard uit, het script draait zoals het geschreven is */
+            stop_on_error?: boolean;
             /** @description Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando */
             timeout_seconds?: number;
             /** @description De slug van het prodcluster */
@@ -18057,6 +18059,8 @@ export interface components {
             /** Format: uuid */
             cluster_id?: string;
             continue_on_error?: boolean;
+            /** @description Script stoppen bij de eerste fout (set -e en pipefail); standaard uit */
+            stop_on_error?: boolean;
             /** @description De slug van het prodcluster */
             confirm?: string;
         };
