@@ -121,8 +121,8 @@ type Node struct {
 	ClusterEnv  string
 	// Appliance is "opnsense" of "truenas" (alleen bij OverviewWithAppliances).
 	Appliance string
-	Online      bool
-	Protocol    int
+	Online    bool
+	Protocol  int
 	// Supported: de agent kent runs (protocol 25).
 	Supported bool
 	// Smart: de agent kent de updates van fase 15 (protocol 29).
