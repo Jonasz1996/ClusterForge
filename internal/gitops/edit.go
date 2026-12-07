@@ -341,9 +341,21 @@ func (s *Service) checkEdit(cl *Cluster, e Edit) (*Checked, error) {
 		var v any
 		raw := e.Params[name]
 		if strings.TrimSpace(text(raw)) == "" {
-			if !p.Optional {
+			// Leeg = niet gezet (bug 7/12): zie templates.Empty. Een waarde
+			// die na de uitrol vastligt, blijft dan wat ze was.
+			cur, had := old.Params[name]
+			if had && (p.Immutable || slices.Contains(vm, name)) {
+				params[name] = cur
+				continue
+			}
+			ev, ok := tpl.Empty(name)
+			if !ok {
+				ev, ok = tpl.Unset(name, cur, had)
+			}
+			if !ok {
 				return nil, ValidationError{Field: field, Msg: p.Label + " mag niet leeg zijn"}
 			}
+			v = ev
 		} else {
 			n, err := tpl.Normalize(name, raw)
 			if err != nil {

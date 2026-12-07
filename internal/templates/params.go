@@ -184,6 +184,53 @@ func (t *Template) Normalize(name string, v any) (any, error) {
 	return nil, fmt.Errorf("onbekende parameter %s", name)
 }
 
+// Empty zegt wat een lege waarde (niets of alleen spaties) van een
+// parameter betekent bij een wijziging of in Git (bug 7/12: de GUI en de API
+// sturen "" mee voor optionele velden die niet gebruikt worden, zoals
+// camera_host of lidarr_image, en kregen "mag niet leeg zijn"). Voor elke
+// template hetzelfde:
+//   - optional: niet gezet (nil);
+//   - een string die leeg mag zijn (zijn pattern aanvaardt "", of zonder
+//     pattern met standaard ""): leeg, zoals "Leeg = uit" of "Leeg =
+//     ClusterForge kiest".
+//
+// Anders is ok false: dan blijft de huidige waarde (Keep), en een parameter
+// zonder huidige waarde en zonder standaard mag niet leeg zijn.
+func (t *Template) Empty(name string) (v any, ok bool) {
+	p, found := t.Param(name)
+	if !found || p.Type == "secret" {
+		return nil, false
+	}
+	switch {
+	case p.Optional:
+		return nil, true
+	case p.Type == "string" && p.re != nil && p.re.MatchString(""):
+		return "", true
+	case p.Type == "string" && p.re == nil && p.Default == "":
+		return "", true
+	}
+	return nil, false
+}
+
+// Unset is de waarde van een lege parameter die niet leeg kan zijn (Empty
+// gaf ok false): de huidige waarde als die er is (niet gezet = niet
+// veranderen, nooit stil terug naar de standaard, zoals Versie naar main),
+// anders de standaardwaarde. ok is false zonder beide.
+func (t *Template) Unset(name string, cur any, had bool) (any, bool) {
+	if had && cur != nil {
+		return cur, true
+	}
+	p, found := t.Param(name)
+	if !found || p.Default == nil {
+		return nil, false
+	}
+	n, err := p.normalize(p.Default, true)
+	if err != nil {
+		return nil, false
+	}
+	return n, true
+}
+
 var paramRefRe = regexp.MustCompile(`\.params\.([a-z][a-z0-9_]*)`)
 
 // VMParams zijn de parameters die de vorm van de VM's bepalen. Na de uitrol
