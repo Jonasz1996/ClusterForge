@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
@@ -82,5 +83,51 @@ func TestAttentionWithoutOffPlugins(t *testing.T) {
 	got := e.api.withoutOffPlugins(slices.Clone(items))
 	if len(got) != 2 || got[0].Id != "b" || got[1].Id != "c" {
 		t.Fatalf("zabbix uit: %+v", got)
+	}
+}
+
+// Kwetsbaarheden uit: zijn API weg, maar /security/oidc en prod-2fa
+// (kern) blijven werken.
+func TestPluginKwetsbaarhedenKeepsCoreSecurity(t *testing.T) {
+	_, c := adminClient(t)
+	if s := c.do("PUT", "/api/v1/plugins/kwetsbaarheden", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("uitzetten: %d", s)
+	}
+	var errBody struct {
+		Error string `json:"error"`
+	}
+	if s := c.do("GET", "/api/v1/security", nil, &errBody); s != 404 || errBody.Error != "plugin_off" {
+		t.Fatalf("/security: %d %+v", s, errBody)
+	}
+	for _, p := range []string{"/api/v1/security/oidc", "/api/v1/security/prod-2fa"} {
+		if s := c.do("GET", p, nil, nil); s != 200 {
+			t.Fatalf("%s: %d", p, s)
+		}
+	}
+	var a struct {
+		Items []struct {
+			Href string `json:"href"`
+		} `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/attention", nil, &a); s != 200 {
+		t.Fatalf("aandacht: %d", s)
+	}
+	for _, it := range a.Items {
+		if strings.HasPrefix(it.Href, "/kwetsbaarheden") {
+			t.Fatalf("regel van uitgezette plugin: %+v", it)
+		}
+	}
+}
+
+func TestPluginPublicatie(t *testing.T) {
+	_, c := adminClient(t)
+	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 200 {
+		t.Fatalf("aan: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("uitzetten: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 404 {
+		t.Fatalf("uit: %d", s)
 	}
 }

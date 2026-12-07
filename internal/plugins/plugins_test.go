@@ -74,6 +74,10 @@ func TestOwner(t *testing.T) {
 		"/clusters":             "",
 		"/plugins":              "",
 		"/assistant/ask":        "assistant",
+		"/security":             "kwetsbaarheden",
+		"/security/findings/1":  "kwetsbaarheden",
+		"/security/oidc":        "",
+		"/security/prod-2fa":    "",
 	}
 	for path, want := range cases {
 		if got := Owner(path); got != want {

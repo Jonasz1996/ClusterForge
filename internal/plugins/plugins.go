@@ -7,7 +7,8 @@
 // Een plugin zegt in de catalogus:
 //   - Requires: andere plugins die eerst aan moeten;
 //   - Loops: de namen van zijn achtergrondlussen (main start ze via Go);
-//   - API: de padprefixen onder /api/v1 die bij hem horen;
+//   - API: de padprefixen onder /api/v1 die bij hem horen; met = ervoor
+//     alleen dat pad zelf (/security is van de plugin, /security/oidc niet);
 //   - Web: de paden in de webinterface (het menu verbergt ze, en de
 //     aandachtspunten die ernaar wijzen vallen weg);
 //   - Events: prefixen van zijn acties in het logboek (geen meldingen als
@@ -72,6 +73,15 @@ var Catalog = []Plugin{
 		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
 	{Key: "soc", Name: "SOC", Description: "Beveiligingsmeldingen samenvoegen en beoordelen.",
 		Default: true, Loops: []string{"soc"}, API: []string{"/soc"}, Web: []string{"/soc"}},
+	{Key: "kwetsbaarheden", Name: "Kwetsbaarheden", Description: "CVE's en actief misbruikte lekken per node, verharding, netwerkscans en de scannercontainer.",
+		Default: true, Loops: []string{"security"},
+		API: []string{"=/security", "/security/refresh", "/security/hardening", "/security/findings", "/security/scopes", "/security/scans",
+			"/security/scan-runs", "/security/report", "/security/fixes", "/security/tools", "/security/scanner", "/security/import-tokens"},
+		Web:        []string{"/kwetsbaarheden"},
+		Events:     []string{"security.import_token", "security.scope", "security.finding", "security.kev", "security.scan"},
+		Containers: []string{"scanner (compose-profiel scanner)"}},
+	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
+		Default: true, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
 	{Key: "kubernetes", Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
 		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
 	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
@@ -369,6 +379,12 @@ func longest(path string, prefixes func(Plugin) []string) string {
 	best, bestLen := "", 0
 	for _, p := range Catalog {
 		for _, prefix := range prefixes(p) {
+			if exact, ok := strings.CutPrefix(prefix, "="); ok {
+				if path == exact && len(exact) > bestLen {
+					best, bestLen = p.Key, len(exact)
+				}
+				continue
+			}
 			if (path == prefix || strings.HasPrefix(path, strings.TrimSuffix(prefix, "/")+"/")) && len(prefix) > bestLen {
 				best, bestLen = p.Key, len(prefix)
 			}

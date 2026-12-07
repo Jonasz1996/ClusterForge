@@ -27,6 +27,7 @@ import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
 import { AccountsCard } from "@/components/settings/AccountsCard";
 import { PluginsCard } from "@/components/settings/PluginsCard";
+import { usePluginOff } from "@/lib/plugins";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
@@ -51,6 +52,7 @@ const sections: { id: string; label: string }[] = [
 
 export default function SettingsPage() {
   const isAdmin = useIsAdmin();
+  const pluginOff = usePluginOff();
   return (
     <div className="space-y-6">
       <PageHeader title="Instellingen" description="Je eigen account bovenaan, daaronder de instellingen van ClusterForge zelf." />
@@ -178,11 +180,13 @@ export default function SettingsPage() {
             <ApiTokensCard isAdmin={isAdmin} />
           </div>
         </Tile>
-        <Tile wide>
-          <div id="publicatie" className="scroll-mt-20">
-            <PublishSettingsCard isAdmin={isAdmin} />
-          </div>
-        </Tile>
+        {!pluginOff("/publicatie") && (
+          <Tile wide>
+            <div id="publicatie" className="scroll-mt-20">
+              <PublishSettingsCard isAdmin={isAdmin} />
+            </div>
+          </Tile>
+        )}
       </TileGrid>
     </div>
   );
