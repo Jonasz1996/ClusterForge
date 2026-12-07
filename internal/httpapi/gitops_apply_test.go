@@ -382,6 +382,8 @@ func (f *applySnaps) Take(_ context.Context, _ noderun.Log, nodeID, _ uuid.UUID,
 	return uuid.New(), true, nil
 }
 
+func (f *applySnaps) Prune(context.Context, noderun.Log, uuid.UUID, int) (int, error) { return 0, nil }
+
 func (f *applySnaps) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

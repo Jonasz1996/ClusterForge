@@ -35,6 +35,10 @@ failback: false
 # die het cluster overnam (CT 146 stond uit na een reboot; fixlijst 26-11,
 # punt 4). Toepassen en Herstel zetten het aan als het uit staat.
 autostart: true
+# Incident 7/12 (media3): geen Proxmox-snapshot vóór Toepassen. De snapshot
+# bevriest de CT, en de FUSE-mount van SeaweedFS (weed mount) kan niet
+# bevriezen: de CT bleef met zijn VIP's minuten bevroren.
+no_snapshot: true
 
 params:
   - name: vip

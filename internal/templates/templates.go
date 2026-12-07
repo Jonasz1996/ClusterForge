@@ -46,6 +46,11 @@ type Template struct {
 	// Toepassen en Herstel zetten het ook bij een bestaande gast die het
 	// cluster overnam, als het uit staat.
 	Autostart bool `yaml:"autostart"`
+	// NoSnapshot: geen Proxmox-snapshot vóór Toepassen (incident 7/12 op
+	// media3). Een snapshot bevriest een CT, en een FUSE-mount erin (zoals
+	// de weed-mount van het mediaplatform) kan niet bevriezen: de CT bleef
+	// met zijn VIP's minuten bevroren.
+	NoSnapshot bool `yaml:"no_snapshot"`
 	// Kubernetes zegt welke Kubernetes deze versie installeert; alleen bij
 	// cluster_type kubernetes, en daar verplicht.
 	Kubernetes *KubeInfo `yaml:"kubernetes"`

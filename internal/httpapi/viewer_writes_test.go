@@ -19,7 +19,7 @@ var viewerWrites = map[string]string{
 	"Login": "aanmelden", "Logout": "afmelden", "AccountRecoveryHelp": "herstelcode aanvragen op de loginpagina",
 	"ChangePassword": "eigen wachtwoord", "ClearMyKnownIps": "eigen bekende adressen", "EndOtherSessions": "eigen sessies",
 	"EndMySession": "eigen sessie", "BeginTotpSetup": "eigen 2FA", "EnableTotp": "eigen 2FA", "DisableTotp": "eigen 2FA",
-	"SetPreferences": "eigen voorkeuren", "UnlinkOidc": "eigen Authentik-koppeling", "CompleteResetPassword": "eigen nieuw wachtwoord na een reset",
+	"SetPreferences": "eigen voorkeuren", "UnlinkOidc": "eigen Authentik-koppeling", "ReauthLocal": "eigen sessie lokaal bevestigen", "CompleteResetPassword": "eigen nieuw wachtwoord na een reset",
 	"RefreshCronjobs": "opnieuw inlezen, verandert niets", "RefreshZabbix": "opnieuw inlezen, verandert niets", "CheckRecipe": "een recept nakijken, bewaart niets",
 	"EnrollAgent": "agent met enrolltoken, geen gebruiker", "ClaimAgent": "agent die wacht op goedkeuring, geen gebruiker",
 	"AnalyzeIncident": "de assistent leest; een kijker krijgt minder context", "CreateAssistantConversation": "eigen gesprek met de assistent",
