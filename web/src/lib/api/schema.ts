@@ -1717,6 +1717,302 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De stand van de AI (plugin ai, 7/12): Ollama, model, GPU-venster, wachtrij, voorstellen en de laatste scan */
+        get: operations["getAiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De instellingen van de AI (adres van Ollama, model, contextgrootte, GPU-vensters) */
+        get: operations["getAiSettings"];
+        /** De instellingen bewaren (admin). Een ander adres van Ollama of commando's toelaten vraagt je wachtwoord of code */
+        put: operations["updateAiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ollama nu nakijken (admin): bereikbaar, versie, modellen, wat er in de GPU staat en of het venster open is. Leest alleen; laadt geen model */
+        post: operations["testAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Je gesprekken met de AI-assistent, nieuwste eerst */
+        get: operations["listAiConversations"];
+        put?: never;
+        /** Een vraag stellen, in een nieuw of bestaand gesprek. De vraag wacht in de wachtrij op een GPU-venster; het antwoord komt in het gesprek */
+        post: operations["askAi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /** Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht */
+        get: operations["getAiConversation"];
+        put?: never;
+        post?: never;
+        /** Een gesprek wissen (de voorstellen en het auditlog blijven) */
+        delete: operations["deleteAiConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet */
+        get: operations["getAiJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/jobs/{jobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een wachtende of lopende vraag of scan annuleren */
+        post: operations["cancelAiJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De laatste AI-scans en de scan die nog wacht of loopt (admin) */
+        get: operations["listAiScans"];
+        put?: never;
+        /** Een AI-scan starten (admin): de hele toestand van ClusterForge naar het model, dat bevindingen met impact en fixes geeft */
+        post: operations["startAiScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/scans/{scanId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Een AI-scan met zijn voorgestelde acties (admin) */
+        get: operations["getAiScan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De acties die de AI voorstelde (assistent, scan, API), nieuwste eerst (admin) */
+        get: operations["listAiActions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/actions/{actionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Een voorgestelde actie (admin) */
+        get: operations["getAiAction"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/actions/{actionId}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een voorgestelde actie bevestigen en uitvoeren (admin), met jouw sessie en de controles van de gewone knop: op prod de slug overtikken, bij hoog risico je wachtwoord of code. Antwoordt 409 needs_confirmation of 403 met wat er nog nodig is; de actie blijft dan wachten. */
+        post: operations["executeAiAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/actions/{actionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een voorgestelde actie weigeren (admin) */
+        post: operations["rejectAiAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Het auditlog van de AI (admin): elke tool die hij las, elke vraag aan het model, elk voorstel, elke bevestiging en weigering; 90 dagen */
+        get: operations["listAiAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Het tool-schema voor een AI-client (de AI-API, /api/ai/v1): de leestools en de acties per scope */
+        get: operations["listAiTools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ollama-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Toegang tot Ollama (plugin ollama-toegang, 7/12): wie naar Ollama op de AI-machine mag en de regels daarvoor */
+        get: operations["getOllamaAccess"];
+        /** Extra bronnen en "de rest dicht" bewaren (admin); de regels volgen meteen */
+        put: operations["updateOllamaAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ollama-access/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De regels nu bijwerken (admin) */
+        post: operations["syncOllamaAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runbook-steps": {
         parameters: {
             query?: never;
@@ -10707,6 +11003,334 @@ export interface components {
              */
             since?: number;
         };
+        AiSettings: {
+            /** @description Het adres van Ollama, zoals http://192.168.10.151:11434 */
+            ollama_url: string;
+            /** @description Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander */
+            model: string;
+            /** @description De contextgrootte; dezelfde als de andere gebruikers van het model, anders laadt Ollama het opnieuw */
+            num_ctx: number;
+            /** @description De minuten van elk uur waarin ClusterForge de GPU mag gebruiken, zoals 00-20,35-45; leeg = altijd */
+            windows: string;
+            windows_label: string;
+            request_timeout_seconds: number;
+            max_wait_minutes: number;
+            /** @description Het model niet langer in de GPU houden dan het venster (keep_alive tot het einde), tenzij het al langer geladen was; nooit korter dan het al had */
+            release_at_end: boolean;
+            /** @description De AI mag shellcommando's voorstellen (altijd met bevestiging) */
+            allow_commands: boolean;
+            /** @description Viewers mogen vragen stellen (alleen lezen, zonder acties) */
+            viewer_access: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        AiSettingsInput: {
+            ollama_url: string;
+            model: string;
+            num_ctx: number;
+            windows: string;
+            request_timeout_seconds: number;
+            max_wait_minutes: number;
+            release_at_end: boolean;
+            allow_commands: boolean;
+            viewer_access: boolean;
+            password?: string;
+            totp_code?: string;
+        };
+        AiModel: {
+            name: string;
+            /** Format: int64 */
+            size: number;
+            family?: string;
+            parameter_size?: string;
+            quantization_level?: string;
+        };
+        AiLoadedModel: {
+            name: string;
+            /** Format: int64 */
+            size_vram: number;
+            context_length: number;
+            /** Format: date-time */
+            expires_at: string | null;
+        };
+        AiGate: {
+            /** @description Een vraag kan nu: venster open, Ollama bereikbaar, model aanwezig, geen ander model in de GPU */
+            ok: boolean;
+            /** @description Waarom niet */
+            why: string;
+            /** Format: date-time */
+            checked_at: string | null;
+            reachable: boolean;
+            version: string;
+            models: components["schemas"]["AiModel"][];
+            model_present: boolean;
+            loaded: components["schemas"]["AiLoadedModel"][];
+            /** @description De contextgrootte voor de volgende vraag (die van het geladen model) */
+            num_ctx: number;
+            window_open: boolean;
+            /** Format: date-time */
+            closes_at: string | null;
+            /** Format: date-time */
+            next_open_at: string | null;
+        };
+        AiProgress: {
+            /** @description lezen, denken of voorstellen */
+            phase: string;
+            round: number;
+            reading: string[];
+        };
+        AiJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "ask" | "scan";
+            /** @enum {string} */
+            status: "queued" | "running" | "done" | "failed" | "timeout" | "canceled";
+            attempts: number;
+            error: string;
+            /** Format: uuid */
+            result_id: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deadline: string;
+            /** Format: date-time */
+            started_at: string | null;
+            /** Format: date-time */
+            finished_at: string | null;
+            /** @description De plaats in de wachtrij (1 = de volgende); 0 als hij niet wacht */
+            position: number;
+            /** @description Waarop een wachtende vraag wacht */
+            waiting: string;
+            progress: components["schemas"]["AiProgress"];
+        };
+        AiStatus: {
+            settings: components["schemas"]["AiSettings"];
+            gate: components["schemas"]["AiGate"];
+            queued: number;
+            running: number;
+            pending_actions: number;
+            last_scan: components["schemas"]["AiScan"] | null;
+            scan_job: components["schemas"]["AiJob"] | null;
+            /** @description Jij mag vragen stellen */
+            can_ask: boolean;
+            /** @description Jij mag acties bevestigen en scans starten (beheerder) */
+            can_act: boolean;
+        };
+        AiConversation: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AiRead: {
+            tool: string;
+            input?: {
+                [key: string]: unknown;
+            };
+            ok: boolean;
+            error?: string;
+        };
+        AiMessageMeta: {
+            model?: string;
+            rounds?: number;
+            reads?: components["schemas"]["AiRead"][];
+            /** @description De ids van de voorgestelde acties */
+            actions?: string[];
+            notes?: string[];
+            seconds?: number;
+        };
+        AiMessage: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string;
+            meta: components["schemas"]["AiMessageMeta"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        AiConversationDetail: components["schemas"]["AiConversation"] & {
+            messages: components["schemas"]["AiMessage"][];
+            actions: components["schemas"]["AiAction"][];
+            job: components["schemas"]["AiJob"] | null;
+        };
+        AiAction: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "assistant" | "scan" | "api";
+            tool: string;
+            label: string;
+            title: string;
+            reason: string;
+            /** @enum {string} */
+            risk: "laag" | "middel" | "hoog";
+            args: {
+                [key: string]: unknown;
+            };
+            method: string;
+            /** @description De aanroep van de API van ClusterForge (zonder /api/v1) */
+            path: string;
+            body: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Bevestigingen die de knop kan vragen: confirm (slug), password, totp_code */
+            confirm_fields: string[];
+            /** @enum {string} */
+            status: "pending" | "running" | "done" | "failed" | "rejected" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Wie bevestigde of weigerde */
+            decided_by: string;
+            /** Format: date-time */
+            decided_at: string | null;
+            result_status: number | null;
+            /** @description Het antwoord van de API */
+            result: unknown;
+            /**
+             * Format: uuid
+             * @description De taak die de actie startte
+             */
+            job_id: string | null;
+            /** Format: uuid */
+            conversation_id: string | null;
+            /** Format: uuid */
+            scan_id: string | null;
+            /** @description Het API-token dat de actie voorstelde */
+            token_name?: string;
+        };
+        AiExecuteInput: {
+            /** @description De slug van een prodcluster */
+            confirm?: string;
+            password?: string;
+            totp_code?: string;
+        };
+        AiExecuteResult: {
+            action: components["schemas"]["AiAction"];
+            /** @description De HTTP-status van de aanroep */
+            status: number;
+            /** @description Het antwoord van de API */
+            result: unknown;
+        };
+        AiFinding: {
+            title: string;
+            /** @enum {string} */
+            severity: "kritiek" | "hoog" | "middel" | "laag";
+            impact: string;
+            cause: string;
+            fix: string;
+            link: string;
+            actions: string[];
+            notes: string[];
+        };
+        AiScan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            model: string;
+            summary: string;
+            findings: components["schemas"]["AiFinding"][];
+            /** @description Hoeveel tekens van de toestand het model kreeg */
+            input_chars: number;
+            /** @description Delen die niet in de context pasten */
+            dropped: string[];
+            actions: components["schemas"]["AiAction"][];
+        };
+        AiAuditEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            source: "assistant" | "scan" | "api" | "gui";
+            /** @enum {string} */
+            kind: "read" | "model" | "propose" | "execute" | "reject";
+            tool: string;
+            /** @description De invoer (bij model de tellers) */
+            args: unknown;
+            ok: boolean;
+            status: number;
+            error: string;
+            duration_ms: number;
+            username: string;
+            token_name: string;
+            /** Format: uuid */
+            job_id: string | null;
+            /** Format: uuid */
+            action_id: string | null;
+            ip: string;
+        };
+        AiToolDef: {
+            name: string;
+            /** @enum {string} */
+            kind: "read" | "action";
+            scope: string;
+            description: string;
+            risk?: string;
+            /** @description JSON-schema van de invoer */
+            parameters: {
+                [key: string]: unknown;
+            };
+        };
+        OllamaAccessSource: {
+            address: string;
+            label: string;
+            /** @enum {string} */
+            kind: "media" | "clusterforge" | "extra";
+            /** Format: uuid */
+            cluster_id?: string;
+            /** Format: uuid */
+            node_id?: string;
+        };
+        OllamaAccessTarget: {
+            url: string;
+            host: string;
+            port: string;
+            users: string[];
+            /** Format: uuid */
+            node_id: string | null;
+            hostname: string;
+            /** @description De stand van de firewall van de AI-machine: off, preview, managed; leeg als ze geen node is */
+            firewall: string;
+            applied: boolean;
+            sources: components["schemas"]["OllamaAccessSource"][];
+            rules: {
+                /** @enum {string} */
+                action: "open" | "close";
+                source: string;
+                comment: string;
+                present: boolean;
+            }[];
+            /** @description Verkeer naar de Ollama-poort dat ufw de laatste 24 uur weggooide */
+            blocked: {
+                source: string;
+                /** Format: int64 */
+                count: number;
+                /** Format: date-time */
+                last_seen: string;
+            }[];
+            notes: string[];
+        };
+        OllamaAccess: {
+            settings: {
+                extra_sources: string[];
+                /** @description De Ollama-poort dichtzetten voor alle andere adressen (standaard uit) */
+                only_allowed: boolean;
+                /** Format: date-time */
+                updated_at: string | null;
+            };
+            targets: components["schemas"]["OllamaAccessTarget"][];
+            /** Format: date-time */
+            synced_at: string | null;
+            error: string;
+        };
         AivInstance: {
             /** Format: uuid */
             node_id: string;
@@ -11406,7 +12030,7 @@ export interface components {
             cluster_ids: string[];
             cluster_names: string[];
             /** @description Leeg = alle lees-routes; anders alleen de genoemde capabilities */
-            scopes: ("pentest" | "dashboard" | "metrics")[];
+            scopes: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose")[];
             /** Format: date-time */
             expires_at: string | null;
             /** Format: date-time */
@@ -11508,7 +12132,7 @@ export interface components {
             /** @description Leeg = alle clusters */
             cluster_ids?: string[];
             /** @description Leeg = alle lees-routes */
-            scopes?: ("pentest" | "dashboard" | "metrics")[];
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose")[];
             /** @enum {string} */
             rate?: "normal" | "high";
         };
@@ -11516,8 +12140,8 @@ export interface components {
             name: string;
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
-            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. */
-            scopes?: ("pentest" | "dashboard" | "metrics")[];
+            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
+            scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
             /**
@@ -24375,6 +24999,580 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             502: components["responses"]["Error"];
+        };
+    };
+    getAiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    testAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Leeg = het bewaarde adres */
+                    ollama_url?: string;
+                    /** @description Leeg = het bewaarde model */
+                    model?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiGate"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAiConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiConversation"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    askAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /** Format: uuid */
+                    conversation_id?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description In de wachtrij */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConversationDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getAiConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConversationDetail"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteAiConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gewist */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getAiJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    cancelAiJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAiScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiScan"][];
+                        job: components["schemas"]["AiJob"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startAiScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In de wachtrij */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getAiScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiScan"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAiActions: {
+        parameters: {
+            query?: {
+                status?: "pending" | "running" | "done" | "failed" | "rejected" | "expired";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiAction"][];
+                        /** @description Voorstellen die op een bevestiging wachten */
+                        pending: number;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAiAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAction"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    executeAiAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AiExecuteInput"];
+            };
+        };
+        responses: {
+            /** @description Uitgevoerd (of mislukt; zie status van de actie) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiExecuteResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    rejectAiAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                actionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAction"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAiAudit: {
+        parameters: {
+            query?: {
+                /** @description Het id van de laatste regel van de vorige pagina */
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiAuditEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAiTools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tools: components["schemas"]["AiToolDef"][];
+                        scopes: {
+                            scope: string;
+                            description: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    getOllamaAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateOllamaAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    extra_sources: string[];
+                    /** @description De Ollama-poort dichtzetten voor alle andere adressen (standaard uit: andere gebruikers van Ollama blijven erbij) */
+                    only_allowed: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaAccess"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    syncOllamaAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OllamaAccess"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     listRunbookSteps: {

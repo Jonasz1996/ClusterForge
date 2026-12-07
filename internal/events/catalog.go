@@ -382,8 +382,17 @@ var Known = map[string]Spec{
 	"truenas.call_requested":          {CategoryProxmox, "Actie op TrueNAS gevraagd"},
 	"aiverslag.call_requested":        {CategorySecurity, "Actie in AI-verslag gevraagd"},
 	"aiverslag.ext_install_requested": {CategorySecurity, "Koppeling ClusterForge in AI-verslag installeren gevraagd"},
-	"pbs.token_created":               {CategoryProxmox, "API-token op Proxmox Backup Server gemaakt"},
-	"pbs.linked":                      {CategoryProxmox, "Proxmox Backup Server aan Proxmox gekoppeld"},
+	// AI-assistent en AI-scan met het lokale model (plugin ai, Jonas 7/12)
+	// en de toegang van de media-nodes tot Ollama (plugin ollama-toegang).
+	"ai.settings_updated":            {CategoryAssistant, "Instellingen van de AI (Ollama, model, GPU-vensters) gewijzigd"},
+	"ai.action_proposed":             {CategoryAssistant, "AI stelde een actie voor (wacht op bevestiging)"},
+	"ai.action_executed":             {CategoryAssistant, "Actie van de AI na bevestiging uitgevoerd"},
+	"ai.action_failed":               {CategoryAssistant, "Actie van de AI mislukt"},
+	"ai.action_rejected":             {CategoryAssistant, "Actie van de AI geweigerd"},
+	"ai.scan_finished":               {CategoryAssistant, "AI-scan klaar"},
+	"ollama_access.settings_updated": {CategorySecurity, "Ollama-toegang: instellingen gewijzigd"},
+	"pbs.token_created":              {CategoryProxmox, "API-token op Proxmox Backup Server gemaakt"},
+	"pbs.linked":                     {CategoryProxmox, "Proxmox Backup Server aan Proxmox gekoppeld"},
 	// Zabbix: agents (zbxfix) en monitoring (fase 33).
 	// Zabbix-templates per app (plugin zabbixtemplates, 7/12).
 	"zabbixpacks.saved":            {CategoryAgents, "Zabbix-template (pakket) bewaard"},

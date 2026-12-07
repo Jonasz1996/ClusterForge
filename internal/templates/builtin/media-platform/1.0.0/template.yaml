@@ -298,6 +298,43 @@ params:
     default: 16G
     min: 8G
     max: 256G
+  - name: ai_assistent
+    type: bool
+    label: AI-assistent in het platform (Ollama)
+    help: >-
+      De plugin AI-assistent van het platform (docs/assistent.md van het
+      platform, een versie die hem heeft): ClusterForge zet hem aan en vult
+      het adres van Ollama, het model en de pauzevensters in. Uit zet hem uit
+      (zijn instellingen blijven). In het platform uitgezet zet ClusterForge
+      hem bij Toepassen weer aan: aan of uit gaat hier. Met de plugin
+      Toegang tot Ollama mogen alleen deze nodes naar de Ollama-poort.
+      ClusterForge beheert Ollama zelf niet.
+    default: true
+  - name: ollama_url
+    type: string
+    label: Adres van Ollama
+    help: >-
+      De Ollama-server op de AI-machine (CT 151), met poort. Ook voor de
+      firewallregels van Toegang tot Ollama.
+    default: "http://192.168.10.151:11434"
+    pattern: 'https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?'
+  - name: ollama_model
+    type: string
+    label: Model van de AI-assistent
+    help: >-
+      Leeg = het model dat Ollama nu geladen heeft. Ingevuld: alleen dat model
+      (zoals qwen3.5:9b); staat er een ander geladen, dan wacht de assistent.
+      Het platform laadt nooit een ander model in.
+    default: ""
+    pattern: '([A-Za-z0-9._/-]+(:[A-Za-z0-9._-]+)?)?'
+  - name: ai_pauze
+    type: string
+    label: Pauzevensters van de AI-assistent
+    help: >-
+      Minuten van elk uur waarin vragen wachten, omdat de GPU dan van een
+      ander is (:20-35 upscaling, :45-60 pentest). Leeg = altijd.
+    default: "20-35,45-60"
+    pattern: '([0-9]{1,2}-[0-9]{1,2}(,[0-9]{1,2}-[0-9]{1,2})*)?'
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -490,6 +527,16 @@ roles:
           title: camera-opnemer in het platform
           run: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel
           unless: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel --check
+      # De AI-assistent van het platform (plugin assistent, 7/12): aan of uit
+      # en Ollama op de AI-machine, rechtstreeks in de stand van de plugins.
+      - file:
+          path: /etc/clusterforge/platform-ai.env
+          template: platform-ai.env.tmpl
+          mode: "0600"
+      - command:
+          title: AI-assistent in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh ai-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh ai-koppel --check
       - file:
           path: /etc/systemd/system/cf-platform.service
           template: cf-platform.service.tmpl

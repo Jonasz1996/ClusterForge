@@ -65,6 +65,28 @@ export const navGroups: NavGroup[] = [
     items: [
       navHome,
       {
+        href: "/ai",
+        label: "AI-assistent",
+        keywords: "ai assistent scan ollama qwen lokaal model vraag impact fix voorstel actie bevestigen gpu",
+        tabs: [
+          { href: "/ai", label: "Vragen" },
+          { href: "/ai/scan", label: "Scan", adminOnly: true, keywords: "ai scan analyse impact fix toestand" },
+          {
+            href: "/ai/acties",
+            label: "Voorstellen",
+            adminOnly: true,
+            keywords: "ai acties voorstellen bevestigen uitvoeren weigeren",
+          },
+          { href: "/ai/auditlog", label: "Auditlog", adminOnly: true, keywords: "ai audit log wie wat gelezen" },
+          {
+            href: "/ai/instellingen",
+            label: "Instellingen",
+            adminOnly: true,
+            keywords: "ai ollama model gpu venster tijdslot num_ctx context tools",
+          },
+        ],
+      },
+      {
         href: "/incidenten",
         label: "Incidenten",
         keywords: "storing problemen",
@@ -318,7 +340,19 @@ export const navGroups: NavGroup[] = [
         keywords:
           "cve kev exploit debian security tracker pakketten lek patch verharding hardening cis lynis ssh sysctl suid scopes scan nmap subnet vlan pentest",
       },
-      { href: "/firewall", label: "Firewall", keywords: "ufw poorten" },
+      {
+        href: "/firewall",
+        label: "Firewall",
+        keywords: "ufw poorten",
+        tabs: [
+          { href: "/firewall", label: "Firewall" },
+          {
+            href: "/firewall/ollama",
+            label: "Toegang tot Ollama",
+            keywords: "ollama ai poort 11434 media assistent lokaleai gpu",
+          },
+        ],
+      },
       { href: "/crowdsec", label: "CrowdSec", keywords: "bans bouncer alerts" },
       {
         href: "/aiverslag",

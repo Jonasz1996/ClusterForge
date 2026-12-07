@@ -136,6 +136,10 @@ func (s *Server) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 			clusterIDs = append(clusterIDs, id)
 		}
 	}
+	if hasAIScopes(scopes) && len(clusterIDs) > 0 {
+		writeError(w, http.StatusBadRequest, "validation", aiScopeClusterMsg)
+		return
+	}
 	var expires *time.Time
 	if ttl > 0 {
 		e := time.Now().Add(time.Duration(ttl) * 24 * time.Hour)
@@ -288,9 +292,18 @@ func (s *Server) dashboardRoutes(r chi.Router) {
 // requireAPIToken laat alleen een geldig API-token door, als
 // "Authorization: Bearer cfa_…" of "X-API-Key: cfa_…". Een fout token remt
 // het IP-adres net als een foute login.
-func (s *Server) requireAPIToken(next http.Handler) http.Handler {
+func (s *Server) requireAPIToken(next http.Handler) http.Handler { return s.apiToken(false)(next) }
+
+// apiToken is requireAPIToken; writes laat ook POST en DELETE door. Alleen
+// de AI-API (plugin ai) gebruikt dat, en die stelt alleen voor: een
+// beheerder bevestigt elke actie in ClusterForge.
+func (s *Server) apiToken(writes bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler { return s.apiTokenHandler(writes, next) }
+}
+
+func (s *Server) apiTokenHandler(writes bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if !writes && r.Method != http.MethodGet && r.Method != http.MethodHead {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "de dashboard-API kan alleen lezen (GET)")
 			return
 		}
