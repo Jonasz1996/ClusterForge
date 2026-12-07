@@ -10,6 +10,7 @@ import { useIsAdmin } from "@/lib/inventory";
 import {
   useSecurityTools,
   useToolAction,
+  useToolOff,
   useToolSchedule,
   type ToolAction,
   type ToolID,
@@ -117,6 +118,7 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
         </div>
       )}
       {action.isError && <Alert>{(action.error as Error).message}</Alert>}
+      <OffCard o={o} info={info} isAdmin={isAdmin} />
       <QueueCard o={o} tool={info.id} />
       <Card>
         {nodes.length === 0 ? (
@@ -146,8 +148,79 @@ function ToolSection({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; i
   );
 }
 
+// OffCard (7/12): een tool uitzetten voor een heel cluster. Uit: geen
+// installatie, run of basislijn meer (ook niet gepland) en een lopende run
+// stopt. Per node kan het ook, in de rij.
+function OffCard({ o, info, isAdmin }: { o: ToolsOverview; info: ToolInfo; isAdmin: boolean }) {
+  const off = useToolOff();
+  const [cluster, setCluster] = useState("");
+  const offs = (o.off ?? []).filter((x) => x.tool === info.id);
+  const clusters = new Map<string, string>();
+  for (const n of o.nodes) if (n.cluster_id) clusters.set(n.cluster_id, n.cluster_name);
+  const free = [...clusters].filter(([id]) => !offs.some((x) => x.cluster_id === id)).sort((a, b) => a[1].localeCompare(b[1]));
+  if (!isAdmin && offs.length === 0) return null;
+  return (
+    <Card>
+      <div className="space-y-2 text-sm">
+        <div className="font-medium">{info.name} uitzetten</div>
+        <p className="text-xs text-slate-500">
+          Uit: ClusterForge installeert, draait en plant {info.name} daar niet meer, wachtende acties vallen weg en een lopende run stopt. Wat al
+          geïnstalleerd is, blijft staan (verwijderen kan apart).
+        </p>
+        {offs.length > 0 && (
+          <ul className="flex flex-wrap gap-2">
+            {offs.map((x) => (
+              <li key={(x.cluster_id ?? "") + (x.node_id ?? "")} className="flex items-center gap-1">
+                <Badge tone="amber">
+                  uit: {x.cluster_id ? "cluster " : "node "}
+                  {x.name}
+                </Badge>
+                {isAdmin && (
+                  <Button
+                    variant="ghost"
+                    disabled={off.isPending}
+                    onClick={() => off.mutate({ tool: info.id, cluster_id: x.cluster_id, node_id: x.node_id, off: false })}
+                  >
+                    Aanzetten
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {isAdmin && free.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Cluster"
+              className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+              value={cluster}
+              onChange={(e) => setCluster(e.target.value)}
+            >
+              <option value="">Kies een cluster…</option>
+              {free.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              disabled={!cluster || off.isPending}
+              onClick={() => off.mutate({ tool: info.id, cluster_id: cluster, off: true }, { onSuccess: () => setCluster("") })}
+            >
+              Uitzetten voor dit cluster
+            </Button>
+          </div>
+        )}
+        {off.isError && <Alert>{(off.error as Error).message}</Alert>}
+      </div>
+    </Card>
+  );
+}
+
 function NodeRow({ o, n, r, info, isAdmin }: { o: ToolsOverview; n: ToolsNode; r: ToolRow; info: ToolInfo; isAdmin: boolean }) {
   const action = useToolAction();
+  const off = useToolOff();
   const ready = n.online && n.protocol >= o.protocol;
   const busy = !!r.running || action.isPending;
   const install = r.state.last?.install;
@@ -182,12 +255,28 @@ function NodeRow({ o, n, r, info, isAdmin }: { o: ToolsOverview; n: ToolsNode; r
           <div className="text-xs text-amber-700 dark:text-amber-400">{n.online ? `agent ouder dan protocol ${o.protocol}` : "offline"}</div>
         )}
         {n.error && <div className="text-xs text-red-600">{n.error}</div>}
+        {r.off && (
+          <div className="mt-1">
+            <Badge tone="amber">{r.off}</Badge>
+          </div>
+        )}
       </td>
       <td className={tdClass}>{info.run ? <LastRun r={r} tool={info.id} /> : <AuditdState r={r} />}</td>
       {info.run && <td className={tdClass}>{isAdmin && r.installed ? <Schedule n={n} r={r} /> : <ScheduleText r={r} />}</td>}
       {isAdmin && (
         <td className={tdClass}>
           <div className="flex flex-wrap gap-1">
+            {!r.off ? (
+              <Button variant="ghost" disabled={off.isPending} onClick={() => off.mutate({ tool: info.id, node_id: n.node_id, off: true })}>
+                Uitzetten
+              </Button>
+            ) : (
+              (o.off ?? []).some((x) => x.tool === info.id && x.node_id === n.node_id) && (
+                <Button variant="ghost" disabled={off.isPending} onClick={() => off.mutate({ tool: info.id, node_id: n.node_id, off: false })}>
+                  Aanzetten
+                </Button>
+              )
+            )}
             {!r.installed && (
               <Button variant="secondary" disabled={!ready || busy} onClick={() => act("install")}>
                 Installeren

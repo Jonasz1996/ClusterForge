@@ -64,11 +64,13 @@ const auditdRules = `## Beheerd door ClusterForge (Kwetsbaarheden → Tools).
 //   - AIDE zelf draait met nice 19, ionice idle en een harde tijdslimiet
 //     (aideTimeout; systemd stopt de unit na aideRuntimeMax).
 const (
-	aideConfFile   = "/etc/aide/aide.conf.d/10_aide_clusterforge"
-	aideTimeout    = "6h"
-	aideRuntimeMax = "7h"
+	aideConfFile = "/etc/aide/aide.conf.d/10_aide_clusterforge"
+	// 7/12 10:10: AIDE liep 6 u in de media-CT's en op I9; een scan die
+	// langer dan 2 u loopt, stopt (en de server geeft een alarm).
+	aideTimeout    = "2h"
+	aideRuntimeMax = "2h15min"
 	// Scan 7/12: op I9 nam dailyaidecheck 11,8G geheugen en 6,7G swap.
-	aideMemoryMax = "3G"
+	aideMemoryMax = "1536M"
 	aideCPUQuota  = "50%"
 	aideDropIn    = "/etc/systemd/system/dailyaidecheck.service.d/90-clusterforge.conf"
 )
@@ -81,9 +83,14 @@ var aideLimits = []string{"Nice=19", "IOSchedulingClass=idle", "CPUWeight=10", "
 // aideExcludes zijn de vaste uitsluitingen (AIDE-regex, verankerd aan het
 // begin van het pad).
 var aideExcludes = []string{
-	"/proc", "/sys", "/dev", "/run", "/var/run", "/var/lock", "/tmp/systemd-private-[^/]+",
+	"/proc", "/sys", "/dev", "/run", "/var/run", "/var/lock", "/tmp", "/var/tmp",
+	// Data in plaats van systeem (7/12 10:10: AIDE scande op de media-nodes
+	// de SeaweedFS-volumes): /srv, databases, caches, logs en back-ups.
+	"/srv", "/var/cache/weed-mount", "/var/lib/seaweedfs", "/var/lib/postgresql", "/var/lib/mysql", "/var/lib/mariadb",
+	"/var/lib/patroni", "/var/lib/etcd", "/var/lib/redis", "/var/backups", "/var/log", "/var/cache", "/var/mail",
+	"/home/[^/]+/\\.cache", "/root/\\.cache",
 	// Proxmox: gasten, ISO's en back-ups, opslag van PVE.
-	"/rpool/data", "/var/lib/vz", "/mnt/pve", "/etc/pve", "/var/lib/lxcfs", "/var/lib/pve-cluster",
+	"/rpool", "/var/lib/vz", "/mnt/pve", "/etc/pve", "/var/lib/lxcfs", "/var/lib/pve-cluster",
 	"/[^/]+/subvol-[0-9]+-disk-[0-9]+", "/[^/]+/basevol-[0-9]+-disk-[0-9]+",
 	"/[^/]+/data/subvol-[0-9]+-disk-[0-9]+",
 	// Docker en containerd (lagen en overlay).
@@ -171,6 +178,95 @@ func rootkitLimited(cmd string) string {
 		"exit $rc"
 }
 
+// aideWatch (7/12 10:10): op elke node met AIDE zet de agent bij de start
+// de uitsluitingen en de grenzen (ook zonder actie uit ClusterForge, zodat
+// een scan van vóór de update ze krijgt) en stopt hij om het kwartier een
+// AIDE-run van ClusterForge die langer dan aideTimeout loopt.
+func (a *Agent) aideWatch(ctx context.Context) {
+	dir, err := a.path("/etc/aide")
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(dir); err != nil {
+		return
+	}
+	if out, err := a.execTimeout(ctx, 2*time.Minute, "sh", "-c", aideSetup); err != nil && a.Log != nil {
+		a.Log.Warn("AIDE-uitsluitingen zetten mislukt", "err", err, "output", strings.TrimSpace(string(out)))
+	}
+	limit, _ := time.ParseDuration(aideTimeout)
+	unit := toolUnit(protocol.ToolAIDE) + ".service"
+	props := []string{"set-property", "--runtime", unit}
+	for _, l := range aideLimits {
+		if strings.HasPrefix(l, "MemoryMax=") || strings.HasPrefix(l, "CPUQuota=") || strings.HasPrefix(l, "MemorySwapMax=") ||
+			strings.HasPrefix(l, "CPUWeight=") || strings.HasPrefix(l, "IOWeight=") {
+			props = append(props, l)
+		}
+	}
+	t := time.NewTicker(15 * time.Minute)
+	defer t.Stop()
+	for {
+		out, _ := a.exec(ctx, "systemctl", "show", unit, "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic")
+		kv := map[string]string{}
+		for _, l := range strings.Split(string(out), "\n") {
+			if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+				kv[k] = v
+			}
+		}
+		if kv["ActiveState"] == "active" || kv["ActiveState"] == "activating" {
+			// Een run van vóór de update krijgt de grenzen alsnog.
+			_, _ = a.exec(ctx, "systemctl", props...)
+			if since, ok := a.unitAge(kv["ActiveEnterTimestampMonotonic"]); ok && since > limit {
+				if a.Log != nil {
+					a.Log.Warn("AIDE loopt te lang; gestopt", "duur", since.Round(time.Minute))
+				}
+				_, _ = a.execTimeout(ctx, 2*time.Minute, "systemctl", "stop", unit)
+				if d, err := a.path(toolsDir + "/" + protocol.ToolAIDE); err == nil {
+					for _, act := range []string{protocol.ToolRun, protocol.ToolBaseline, protocol.ToolInstall} {
+						if _, err := os.Stat(filepath.Join(d, act+".started")); err == nil {
+							if _, err := os.Stat(filepath.Join(d, act+".ended")); err != nil {
+								_ = os.WriteFile(filepath.Join(d, act+".exit"), []byte("124\n"), 0o600)
+								_ = os.WriteFile(filepath.Join(d, act+".ended"), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
+							}
+						}
+					}
+					_ = os.Remove(filepath.Join(d, "running"))
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// unitAge rekent ActiveEnterTimestampMonotonic (µs sinds de start) om naar
+// hoe lang de unit al loopt.
+func (a *Agent) unitAge(mono string) (time.Duration, bool) {
+	us, err := strconv.ParseInt(strings.TrimSpace(mono), 10, 64)
+	if err != nil || us <= 0 {
+		return 0, false
+	}
+	p, err := a.path("/proc/uptime")
+	if err != nil {
+		return 0, false
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return 0, false
+	}
+	f := strings.Fields(string(b))
+	if len(f) == 0 {
+		return 0, false
+	}
+	up, err := strconv.ParseFloat(f[0], 64)
+	if err != nil {
+		return 0, false
+	}
+	return time.Duration(up*float64(time.Second)) - time.Duration(us)*time.Microsecond, true
+}
+
 type toolDef struct {
 	pkg     string // pakket voor de stand (dpkg)
 	install string
@@ -235,7 +331,19 @@ func (a *Agent) tools(ctx context.Context, spec *protocol.ToolsSpec) (*protocol.
 	if spec == nil {
 		return nil, errors.New("geen toolverzoek")
 	}
-	if spec.Action != protocol.ToolStatus {
+	switch spec.Action {
+	case protocol.ToolStatus:
+	case protocol.ToolStop:
+		if _, ok := toolDefs[spec.Tool]; !ok {
+			return nil, fmt.Errorf("onbekende tool %q", spec.Tool)
+		}
+		if out, err := a.execTimeout(ctx, 2*time.Minute, "systemctl", "stop", toolUnit(spec.Tool)+".service"); err != nil {
+			return nil, fmt.Errorf("%s stoppen mislukt: %s", spec.Tool, strings.TrimSpace(string(out)))
+		}
+		if dir, err := a.path(toolsDir + "/" + spec.Tool); err == nil {
+			_ = os.Remove(filepath.Join(dir, "running"))
+		}
+	default:
 		if err := a.toolStart(ctx, spec.Tool, spec.Action); err != nil {
 			return nil, err
 		}

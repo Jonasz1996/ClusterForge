@@ -155,7 +155,11 @@ func TestCgroupCPUPressure(t *testing.T) {
 	c := &Collector{Root: root}
 	writeFile(t, root, "sys/fs/cgroup/cpu.pressure", "some avg10=12.50 avg60=3.00 avg300=1.00 total=123\nfull avg10=1.00 avg60=0.00 avg300=0.00 total=1\n")
 	if p := c.cgroupCPUPressure(); p != nil {
-		t.Fatalf("buiten een container: %v", *p)
+		t.Fatalf("buiten een container zonder /proc/pressure: %v", *p)
+	}
+	writeFile(t, root, "proc/pressure/cpu", "some avg10=3.00 avg60=2.00 avg300=1.00 total=9\n")
+	if p := c.cgroupCPUPressure(); p == nil || *p != 3 {
+		t.Fatalf("op een host: %v", p)
 	}
 	writeFile(t, root, "run/systemd/container", "lxc\n")
 	if p := c.cgroupCPUPressure(); p == nil || *p != 12.5 {

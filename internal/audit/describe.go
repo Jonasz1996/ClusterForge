@@ -510,6 +510,18 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s + colon(str(p, "reason"))
+	case "security.tool_timeout":
+		return fmt.Sprintf("%s op %s afgebroken na %s min (tijdslimiet)", str(p, "tool"), str(p, "hostname"), num(p["minutes"]))
+	case "security.tool_off":
+		return fmt.Sprintf("%s uitgezet", str(p, "tool"))
+	case "security.tool_on":
+		return fmt.Sprintf("%s weer aangezet", str(p, "tool"))
+	case "security.tool_stop":
+		return fmt.Sprintf("%s op %s gestopt", str(p, "tool"), str(p, "hostname"))
+	case "node.service_crashloop":
+		return fmt.Sprintf("%s op %s crasht steeds opnieuw: %s herstarts in het laatste uur", str(p, "unit"), str(p, "hostname"), num(p["restarts"])) + colon(str(p, "reason"))
+	case "node.service_crashloop_over":
+		return fmt.Sprintf("%s op %s crasht niet meer", str(p, "unit"), str(p, "hostname"))
 	case "zfs.arc_prune_alarm":
 		return fmt.Sprintf("Alarm: ZFS op %s", str(p, "hostname")) + colon(str(p, "reason"))
 	case "zfs.arc_prune_resolved":

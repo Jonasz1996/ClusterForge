@@ -93,6 +93,10 @@ const (
 	ToolStatus  = "status"
 	ToolInstall = "install"
 	ToolRun     = "run"
+	// ToolStop stopt een lopende run, installatie of basislijn (tool uit
+	// gezet, 7/12). Een oudere agent kent hem niet; dan loopt de run door
+	// tot zijn tijdslimiet.
+	ToolStop = "stop"
 	// ToolBaseline maakt de AIDE-basislijn opnieuw (na een verwachte
 	// wijziging, zoals een update).
 	ToolBaseline = "baseline"

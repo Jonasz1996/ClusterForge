@@ -110,9 +110,12 @@ func (s *Service) vipLoss(ctx context.Context, st *jobs.Step, p Plan, n *PlanNod
 
 // loadGate wacht tot de load van de node onder LoadPerCPU per CPU zakt. In
 // een container (LXC) is de load die van de Proxmox-host (bug 7/12:
-// relay-02 wachtte op "load 24.1 op 1 CPU's", de load van Z2mini); daar
-// telt de CPU-druk van de eigen cgroup (CPUPressureMax), en zonder die
-// meting (oudere agent) slaat de gate over.
+// relay-02 wachtte op "load 24.1 op 1 CPU's", de load van Z2mini), en
+// loadavg telt threads in D-state mee (Z2mini: load 23 bij 83 % idle door
+// een hangende thermal-zone). Daarom telt overal de CPU-druk (PSI,
+// CPUPressureMax) als de agent die meestuurt; zonder die meting (oudere
+// agent) slaat de gate in een container over en kijkt hij op een host of
+// VM nog naar de load.
 func (s *Service) loadGate(ctx context.Context, st *jobs.Step, n *PlanNode) error {
 	wait := s.LoadWait
 	if wait <= 0 {
@@ -155,7 +158,7 @@ func (s *Service) loadGate(ctx context.Context, st *jobs.Step, n *PlanNode) erro
 	return err
 }
 
-// CPUPressureMax is in een container de hoogste CPU-druk (some avg10, in
+// CPUPressureMax is de hoogste CPU-druk (some avg10, in
 // procent: hoe vaak een taak op CPU wachtte) waarbij de taak de node nog
 // aanpakt.
 const CPUPressureMax = 50.0
@@ -176,8 +179,11 @@ type gateLoad struct {
 }
 
 func (g gateLoad) what() string {
-	if g.container && g.pressure != nil {
-		return fmt.Sprintf("CPU-druk %.0f %% in de eigen cgroup", *g.pressure)
+	if g.pressure != nil {
+		if g.container {
+			return fmt.Sprintf("CPU-druk %.0f %% in de eigen cgroup", *g.pressure)
+		}
+		return fmt.Sprintf("CPU-druk %.0f %%", *g.pressure)
 	}
 	return fmt.Sprintf("load %.1f op %d CPU's", g.load, max(g.cpus, 1))
 }
@@ -185,14 +191,14 @@ func (g gateLoad) what() string {
 // verdict zegt of de node aangepakt mag worden, en wat er in het logboek
 // van de stap komt.
 func (g gateLoad) verdict(host string) (bool, string) {
-	if g.container {
-		if g.pressure == nil {
-			return true, host + " is een container: de load is die van de host, dus de load-gate slaat over (werk de agent bij voor de CPU-druk van de container)"
-		}
+	if g.pressure != nil {
 		if *g.pressure <= CPUPressureMax {
 			return true, ""
 		}
 		return false, fmt.Sprintf("%s heeft %s; wachten tot die zakt", host, g.what())
+	}
+	if g.container {
+		return true, host + " is een container: de load is die van de host, dus de load-gate slaat over (werk de agent bij voor de CPU-druk van de container)"
 	}
 	if g.load <= LoadPerCPU*float64(max(g.cpus, 1)) {
 		return true, ""

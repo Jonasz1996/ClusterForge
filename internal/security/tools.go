@@ -68,12 +68,15 @@ type ToolRow struct {
 	Hour      int                `json:"hour"`
 	NextRunAt *time.Time         `json:"next_run_at"`
 	UpdatedAt time.Time          `json:"updated_at"`
+	// Off zegt waarom de tool op deze node uit staat ("" = aan).
+	Off string `json:"off,omitempty"`
 }
 
 // ToolsNode is een node op de pagina Tools.
 type ToolsNode struct {
 	NodeID         uuid.UUID  `json:"node_id"`
 	Hostname       string     `json:"hostname"`
+	ClusterID      *uuid.UUID `json:"cluster_id,omitempty"`
 	ClusterName    string     `json:"cluster_name"`
 	Online         bool       `json:"online"`
 	Protocol       int        `json:"protocol"`
@@ -91,6 +94,8 @@ type ToolsOverview struct {
 	Nodes    []ToolsNode `json:"nodes"`
 	// Queue is de wachtrij van zware acties (HA 6/12, punt 6).
 	Queue []QueueEntry `json:"queue"`
+	// Off zijn de tools die uit staan per cluster of node (7/12).
+	Off []ToolOff `json:"off"`
 }
 
 // ErrToolBusy: de tool is al bezig op die node.
@@ -137,8 +142,11 @@ func (s *Service) Tools(ctx context.Context) (ToolsOverview, error) {
 		meta[id] = m
 	}
 	r.Close()
+	if o.Off, err = s.toolOffs(ctx); err != nil {
+		return o, err
+	}
 	for _, n := range nodes {
-		tn := ToolsNode{NodeID: n.NodeID, Hostname: n.Hostname, ClusterName: n.ClusterName, Online: n.Online, Protocol: n.Protocol,
+		tn := ToolsNode{NodeID: n.NodeID, Hostname: n.Hostname, ClusterID: n.ClusterID, ClusterName: n.ClusterName, Online: n.Online, Protocol: n.Protocol,
 			Virtualization: n.Virtualization, Docker: n.docker, FetchedAt: meta[n.NodeID].at, Error: meta[n.NodeID].err, Tools: []ToolRow{}}
 		for _, t := range protocol.SecurityTools {
 			if row, ok := rows[n.NodeID][t]; ok {
@@ -146,6 +154,7 @@ func (s *Service) Tools(ctx context.Context) (ToolsOverview, error) {
 			} else {
 				tn.Tools = append(tn.Tools, ToolRow{Tool: t, Schedule: ScheduleOff, Hour: 3})
 			}
+			tn.Tools[len(tn.Tools)-1].Off = offReason(o.Off, t, n.NodeID, n.ClusterID)
 		}
 		o.Nodes = append(o.Nodes, tn)
 	}
@@ -232,6 +241,15 @@ func (s *Service) ToolAction(ctx context.Context, actor events.Actor, nodeID uui
 	if info.Docker && !n.docker && action != protocol.ToolRemove {
 		return &FieldError{info.Name + " heeft alleen zin op een node met Docker."}
 	}
+	if action != protocol.ToolRemove {
+		reason, err := s.toolOffFor(ctx, tool, n)
+		if err != nil {
+			return err
+		}
+		if reason != "" {
+			return toolOffError(reason)
+		}
+	}
 	if queued(action) {
 		// HA 6/12, punt 6: gespreid via de wachtrij.
 		return s.enqueueTool(ctx, actor, n, tool, action)
@@ -314,6 +332,22 @@ ON CONFLICT (node_id, tool) DO UPDATE SET installed = $3, version = $4, running 
 	if _, err := s.pool.Exec(ctx, `INSERT INTO security_tool_nodes (node_id, fetched_at, error) VALUES ($1, now(), '')
 ON CONFLICT (node_id) DO UPDATE SET fetched_at = now(), error = ''`, n.NodeID); err != nil {
 		return err
+	}
+	// 7/12: een run of basislijn die de agent afbrak na zijn tijdslimiet
+	// (exitcode 124, of 137/143 als systemd hem stopte), is een alarm.
+	for _, st := range res.Tools {
+		for _, action := range []string{protocol.ToolRun, protocol.ToolBaseline, protocol.ToolInstall} {
+			now := st.Last[action]
+			old := before[n.NodeID][st.Tool].State.Last[action]
+			if now.Ended == nil || now.Exit == nil || (old.Ended != nil && !now.Ended.After(*old.Ended)) {
+				continue
+			}
+			if *now.Exit == 124 || *now.Exit == 137 || *now.Exit == 143 {
+				s.event(ctx, events.System(), "node", n.NodeID.String(), n.ClusterID, "security.tool_timeout",
+					map[string]any{"hostname": n.Hostname, "tool": st.Tool, "action": action, "exit": *now.Exit,
+						"minutes": int(now.Ended.Sub(*now.Started) / time.Minute)})
+			}
+		}
 	}
 	// Een nieuwe Lynis-run: de verharding opnieuw uitlezen (het rapport).
 	for _, st := range res.Tools {

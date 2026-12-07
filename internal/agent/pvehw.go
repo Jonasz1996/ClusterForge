@@ -303,7 +303,11 @@ func (h pveHost) temps() []protocol.PVETemp {
 		sort.Strings(inputs)
 		for _, in := range inputs {
 			base := strings.TrimSuffix(in, "_input")
-			v, err := strconv.ParseFloat(readTrim(in), 64)
+			raw, ok := readSensor(in)
+			if !ok {
+				continue
+			}
+			v, err := strconv.ParseFloat(raw, 64)
 			if err != nil {
 				continue
 			}

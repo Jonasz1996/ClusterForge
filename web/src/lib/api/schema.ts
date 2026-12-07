@@ -9082,6 +9082,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security/tools-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een tool uit- of aanzetten voor een cluster of een node (admin); uit stopt ook een lopende run */
+        post: operations["setSecurityToolOff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/tools/{nodeId}/{tool}/schedule": {
         parameters: {
             query?: never;
@@ -36106,6 +36123,39 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    setSecurityToolOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    tool: "clamav" | "aide" | "rkhunter" | "chkrootkit" | "lynis" | "auditd" | "trivy";
+                    /** Format: uuid */
+                    cluster_id?: string;
+                    /** Format: uuid */
+                    node_id?: string;
+                    off: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     setSecurityToolSchedule: {
