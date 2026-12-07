@@ -441,7 +441,7 @@ func (s *Service) importTemplate(ctx context.Context, api *zabbixagent.Client, e
 	if err := s.ensureRow(ctx, e.Key); err != nil {
 		return err
 	}
-	err := importYAML(ctx, api, e.TemplateYAML)
+	err := importYAML(ctx, api, FixUUIDs(e.TemplateYAML))
 	bg := context.WithoutCancel(ctx)
 	if err != nil {
 		_, _ = s.pool.Exec(bg, `UPDATE zabbix_packs SET import_error = $2 WHERE key = $1`, e.Key, err.Error())

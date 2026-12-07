@@ -833,7 +833,7 @@ zabbix_export:
         value: nats
       valuemap:
         name: CF ja/nee
-    - uuid: b96a486ca92b58df8ab361d596272c36
+    - uuid: b96a486ca92b48df8ab361d596272c36
       name: 'etcd: service'
       type: DEPENDENT
       key: clusterforge.etcd.service
@@ -852,7 +852,7 @@ zabbix_export:
       valuemap:
         name: CF systemd
       triggers:
-      - uuid: f1167906693e5e2695c46c34d7516e5d
+      - uuid: f1167906693e4e2695c46c34d7516e5d
         expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
         name: 'ClusterForge-node: etcd draait niet'
         priority: HIGH
@@ -863,7 +863,7 @@ zabbix_export:
         dependencies:
         - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-    - uuid: fac02e8a48145490a480453c6cfce90c
+    - uuid: fac02e8a48144490a480453c6cfce90c
       name: 'etcd: lokaal gezond'
       type: DEPENDENT
       key: clusterforge.etcd.healthy
@@ -883,7 +883,7 @@ zabbix_export:
       valuemap:
         name: CF ja/nee
       triggers:
-      - uuid: c6863469652851648a765910bb60826a
+      - uuid: c6863469652841648a765910bb60826a
         expression: max(/ClusterForge node by Zabbix agent/clusterforge.etcd.healthy,3m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.etcd.service)=1
         name: 'ClusterForge-node: etcd draait maar is niet gezond'
         priority: AVERAGE
@@ -896,7 +896,7 @@ zabbix_export:
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
         - name: 'ClusterForge-node: etcd draait niet'
           expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
-    - uuid: 337425eb436750e388cf2acc30d5a316
+    - uuid: 337425eb436740e388cf2acc30d5a316
       name: 'etcd: leden'
       type: DEPENDENT
       key: clusterforge.etcd.members
@@ -912,7 +912,7 @@ zabbix_export:
       tags:
       - tag: component
         value: etcd
-    - uuid: 1ff4a3cecbf0567595dcff43f377ecb6
+    - uuid: 1ff4a3cecbf0467595dcff43f377ecb6
       name: 'etcd: gezonde leden'
       type: DEPENDENT
       key: clusterforge.etcd.members_healthy
@@ -929,7 +929,7 @@ zabbix_export:
       - tag: component
         value: etcd
       triggers:
-      - uuid: 617bbe7b45065cfab6aa0f96b4f025f7
+      - uuid: 617bbe7b45064cfab6aa0f96b4f025f7
         expression: last(/ClusterForge node by Zabbix agent/clusterforge.etcd.members)>0 and max(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,2m)*2<=last(/ClusterForge node by Zabbix
           agent/clusterforge.etcd.members)
         name: 'ClusterForge: etcd heeft geen quorum ({ITEM.LASTVALUE1} leden, {ITEM.LASTVALUE2} gezond)'
@@ -943,7 +943,7 @@ zabbix_export:
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
         - name: 'ClusterForge-node: etcd draait niet'
           expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
-      - uuid: 6b2ca1bfca495a91ae5c28a72cda9896
+      - uuid: 6b2ca1bfca494a91ae5c28a72cda9896
         expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,5m)<last(/ClusterForge node by Zabbix agent/clusterforge.etcd.members) and max(/ClusterForge node by Zabbix agent/clusterforge.etcd.members_healthy,2m)*2>last(/ClusterForge
           node by Zabbix agent/clusterforge.etcd.members)
         name: 'ClusterForge: etcd-lid onbereikbaar ({ITEM.LASTVALUE1} van {ITEM.LASTVALUE2} gezond)'
@@ -957,7 +957,7 @@ zabbix_export:
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
         - name: 'ClusterForge-node: etcd draait niet'
           expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
-    - uuid: d2c51fa00148592d92a615620456ee5b
+    - uuid: d2c51fa00148492d92a615620456ee5b
       name: 'etcd: ziet een leider'
       type: DEPENDENT
       key: clusterforge.etcd.leader
@@ -976,7 +976,7 @@ zabbix_export:
       valuemap:
         name: CF ja/nee
       triggers:
-      - uuid: 61d07d6f54825306b776b89faad1dd20
+      - uuid: 61d07d6f54824306b776b89faad1dd20
         expression: max(/ClusterForge node by Zabbix agent/clusterforge.etcd.leader,2m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.etcd.service)=1
         name: 'ClusterForge-node: etcd ziet geen leider'
         priority: HIGH
@@ -989,7 +989,7 @@ zabbix_export:
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
         - name: 'ClusterForge-node: etcd draait niet'
           expression: min(/ClusterForge node by Zabbix agent/clusterforge.etcd.service,2m)<>1
-    - uuid: 3384377851d75b5eaf9bea8633d7fce6
+    - uuid: 3384377851d74b5eaf9bea8633d7fce6
       name: 'Standby: klaar om VIP over te nemen'
       type: DEPENDENT
       key: clusterforge.standby.ready
@@ -1008,7 +1008,7 @@ zabbix_export:
       description: 'clusterforge-ctl.sh klaar: Docker, keepalived-check, image, hoofdsleutel, vrij geheugen. -1 = niet gemeten.'
       valuemap:
         name: CF ja/nee
-    - uuid: 6f0c5e65f4f958b19727458f280a4773
+    - uuid: 6f0c5e65f4f948b19727458f280a4773
       name: 'Standby: reden niet klaar'
       type: DEPENDENT
       key: clusterforge.standby.reason
@@ -1029,7 +1029,7 @@ zabbix_export:
         value: standby
       history: 7d
       trends: '0'
-    - uuid: b61d1d821c2550bfb8fcab5059c174f2
+    - uuid: b61d1d821c2540bfb8fcab5059c174f2
       name: 'Health: alleen-lezen'
       type: DEPENDENT
       key: clusterforge.health.readonly
@@ -1048,7 +1048,7 @@ zabbix_export:
       description: 1 = de database laat alleen lezen toe (meerderheid weg); CF geeft 503 read_only op wijzigingen.
       valuemap:
         name: CF ja/nee
-    - uuid: ea270d4e933c50e69b039f670c0ae9b8
+    - uuid: ea270d4e933c40e69b039f670c0ae9b8
       name: 'Health: NATS van de server'
       type: DEPENDENT
       key: clusterforge.health.nats
@@ -1065,7 +1065,7 @@ zabbix_export:
       - tag: component
         value: health
       description: 1 ok, 0 onbereikbaar, -1 uit of niet gemeten.
-    - uuid: 5b2a8b0b126a5f7da0549ffb67ff8340
+    - uuid: 5b2a8b0b126a4f7da0549ffb67ff8340
       name: 'Health: VictoriaMetrics vanuit de server'
       type: DEPENDENT
       key: clusterforge.health.metrics
@@ -1082,7 +1082,7 @@ zabbix_export:
       - tag: component
         value: health
       description: 1 ok, 0 onbereikbaar, -1 uit of niet gemeten.
-    - uuid: 044d7bbc0a535fab99679080c887ea68
+    - uuid: 044d7bbc0a534fab99679080c887ea68
       name: 'VictoriaMetrics: service cf-clusterforge-vm'
       type: DEPENDENT
       key: clusterforge.vm.service
@@ -1101,7 +1101,7 @@ zabbix_export:
       valuemap:
         name: CF systemd
       triggers:
-      - uuid: b3cdc38c3f9d561191d11622576315fa
+      - uuid: b3cdc38c3f9d461191d11622576315fa
         expression: min(/ClusterForge node by Zabbix agent/clusterforge.vm.service,5m)<>1
         name: 'ClusterForge-node: VictoriaMetrics (cf-clusterforge-vm) draait niet'
         priority: AVERAGE
@@ -1112,7 +1112,7 @@ zabbix_export:
         dependencies:
         - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-    - uuid: dd71fcf74b8c500e9c8d1c3aaf339a6c
+    - uuid: dd71fcf74b8c400e9c8d1c3aaf339a6c
       name: 'Docker: service'
       type: DEPENDENT
       key: clusterforge.docker.service
@@ -1131,7 +1131,7 @@ zabbix_export:
       valuemap:
         name: CF systemd
       triggers:
-      - uuid: 4a52ce20bfb856cdbdbfe261711ab53c
+      - uuid: 4a52ce20bfb846cdbdbfe261711ab53c
         expression: min(/ClusterForge node by Zabbix agent/clusterforge.docker.service,2m)<>1
         name: 'ClusterForge-node: Docker draait niet'
         priority: HIGH
@@ -1142,7 +1142,7 @@ zabbix_export:
         dependencies:
         - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
           expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-    - uuid: e1ba3ebbb68c5ae88bdb486fad8ac8ff
+    - uuid: e1ba3ebbb68c4ae88bdb486fad8ac8ff
       name: 'PostgreSQL: postmaster zonder Patroni'
       type: DEPENDENT
       key: clusterforge.pg.orphan
@@ -1161,7 +1161,7 @@ zabbix_export:
       description: 1 = er draait een postmaster waarvan de ouder geen Patroni is (6/12). CF ruimt dit na 2 min op (agent 62).
       valuemap:
         name: CF ja/nee
-    - uuid: ab193c8be23954bf976a86e4d1ffe75d
+    - uuid: ab193c8be23944bf976a86e4d1ffe75d
       name: 'Patroni: herstart nodig'
       type: DEPENDENT
       key: clusterforge.pg.pending_restart
@@ -1179,7 +1179,7 @@ zabbix_export:
         value: patroni
       valuemap:
         name: CF ja/nee
-    - uuid: 9f82a5cfcf8150699f1f39cfe95062a8
+    - uuid: 9f82a5cfcf8140699f1f39cfe95062a8
       name: 'Patroni: replica-reinits laatste 6 u'
       type: DEPENDENT
       key: clusterforge.pg.reinit_6h
@@ -1196,7 +1196,7 @@ zabbix_export:
       - tag: component
         value: patroni
       description: Aantal reinitialize-meldingen van Patroni in de journal van de laatste 6 uur. CF doet hoogstens één automatische reinit per 6 u.
-    - uuid: c889e11677485b1a961a2ed18714a6d5
+    - uuid: c889e11677484b1a961a2ed18714a6d5
       name: 'PostgreSQL: verbindingen'
       type: DEPENDENT
       key: clusterforge.pg.connections
@@ -1212,7 +1212,7 @@ zabbix_export:
       tags:
       - tag: component
         value: postgresql
-    - uuid: 8892e4ee00975d24880985fb69ce9c3b
+    - uuid: 8892e4ee00974d24880985fb69ce9c3b
       name: 'PostgreSQL: idle verbindingen'
       type: DEPENDENT
       key: clusterforge.pg.connections_idle
@@ -1228,7 +1228,7 @@ zabbix_export:
       tags:
       - tag: component
         value: postgresql
-    - uuid: e6785b3473115f3281f4b7e6c441d9d0
+    - uuid: e6785b3473114f3281f4b7e6c441d9d0
       name: 'PostgreSQL: max_connections'
       type: DEPENDENT
       key: clusterforge.pg.max_connections
@@ -1244,7 +1244,7 @@ zabbix_export:
       tags:
       - tag: component
         value: postgresql
-    - uuid: 038906a8c7095f31938f9ef0929a2778
+    - uuid: 038906a8c7094f31938f9ef0929a2778
       name: 'PostgreSQL: verbindingen in gebruik'
       type: DEPENDENT
       key: clusterforge.pg.connections_pct
@@ -1262,7 +1262,7 @@ zabbix_export:
         value: postgresql
       units: '%'
       description: -1 = niet gemeten (PostgreSQL weigert of psql ontbreekt).
-    - uuid: 25e09841052259ad80052f336b83f44f
+    - uuid: 25e09841052249ad80052f336b83f44f
       name: 'Schijf: / gebruikt'
       type: DEPENDENT
       key: clusterforge.disk.root_pct
@@ -1279,7 +1279,7 @@ zabbix_export:
       - tag: component
         value: disk
       units: '%'
-    - uuid: 839c2ed6eb4551bea03fa0fa1a4e7b6a
+    - uuid: 839c2ed6eb4541bea03fa0fa1a4e7b6a
       name: 'Schijf: /var/lib/postgresql gebruikt'
       type: DEPENDENT
       key: clusterforge.disk.pg_pct
@@ -1296,7 +1296,7 @@ zabbix_export:
       - tag: component
         value: disk
       units: '%'
-    - uuid: 3e3319cd0aa25257acafe15f8995d070
+    - uuid: 3e3319cd0aa24257acafe15f8995d070
       name: 'Schijf: inodes / gebruikt'
       type: DEPENDENT
       key: clusterforge.disk.inode_pct
@@ -1313,7 +1313,7 @@ zabbix_export:
       - tag: component
         value: disk
       units: '%'
-    - uuid: edd3a32093ec50c68de992b7d73b4481
+    - uuid: edd3a32093ec40c68de992b7d73b4481
       name: 'VIP: app-VIP ook elders actief'
       type: DEPENDENT
       key: clusterforge.vip.app_dup
@@ -1332,7 +1332,7 @@ zabbix_export:
       description: 'Alleen op de node met het VIP: arping -D ziet een ander MAC-adres op het VIP. -1 = niet gemeten.'
       valuemap:
         name: CF ja/nee
-    - uuid: 3d670c0429af57b3b42089e00d3dda77
+    - uuid: 3d670c0429af47b3b42089e00d3dda77
       name: 'VIP: DB-VIP ook elders actief'
       type: DEPENDENT
       key: clusterforge.vip.db_dup
@@ -1350,7 +1350,7 @@ zabbix_export:
         value: vip
       valuemap:
         name: CF ja/nee
-    - uuid: 6bd3f3b7c27c5e0ba77574a4bebca6ff
+    - uuid: 6bd3f3b7c27c4e0ba77574a4bebca6ff
       name: 'Certificaat: dagen geldig'
       type: DEPENDENT
       key: clusterforge.cert.days
@@ -1477,7 +1477,7 @@ zabbix_export:
         newvalue: geen antwoord
       - value: '3'
         newvalue: geen poging
-  - uuid: 8267db2cb05e590ea1546a0ec2f5345a
+  - uuid: 8267db2cb05e490ea1546a0ec2f5345a
     template: ClusterForge cluster
     name: ClusterForge cluster
     description: 'Clusterblik op ClusterForge: health via het app-VIP (met schrijftest), DB-VIP en NATS via het VIP, en tellingen over de nodes in hostgroep ClusterForge (VIP''s, Patroni-leider, replica''s,
@@ -1485,7 +1485,7 @@ zabbix_export:
     groups:
     - name: Templates/ClusterForge
     items:
-    - uuid: 7343c605c1b154c19f5f9ffc9e269e77
+    - uuid: 7343c605c1b144c19f5f9ffc9e269e77
       name: Health via app-VIP (ruw)
       type: HTTP_AGENT
       key: clusterforge.vip.health
@@ -1503,7 +1503,7 @@ zabbix_export:
       - tag: component
         value: health
       description: 'GET {$CF.URL}{$CF.HEALTH.PATH}?write=true: met schrijftest (HA 6/12). 503 = database onbereikbaar of schrijven faalt.'
-    - uuid: ba7d7dcec87c5b0c96fb6700ebcf09ed
+    - uuid: ba7d7dcec87c4b0c96fb6700ebcf09ed
       name: 'Health via app-VIP: in orde'
       type: DEPENDENT
       key: clusterforge.vip.health.ok
@@ -1521,7 +1521,7 @@ zabbix_export:
         value: health
       valuemap:
         name: CF ja/nee
-    - uuid: 2d906669070d5dab9257463bd43f9d94
+    - uuid: 2d906669070d4dab9257463bd43f9d94
       name: 'Health via app-VIP: status'
       type: DEPENDENT
       key: clusterforge.vip.health.status
@@ -1538,7 +1538,7 @@ zabbix_export:
       - tag: component
         value: health
       trends: '0'
-    - uuid: 4f344d162d6e56239dab7a4f08bbafdc
+    - uuid: 4f344d162d6e46239dab7a4f08bbafdc
       name: 'Health via app-VIP: alleen-lezen'
       type: DEPENDENT
       key: clusterforge.vip.health.readonly
@@ -1556,7 +1556,7 @@ zabbix_export:
         value: health
       valuemap:
         name: CF ja/nee
-    - uuid: b173a03b75c157c088498d956ff44e3d
+    - uuid: b173a03b75c147c088498d956ff44e3d
       name: 'Health via app-VIP: schrijftest'
       type: DEPENDENT
       key: clusterforge.vip.health.write
@@ -1572,7 +1572,7 @@ zabbix_export:
       tags:
       - tag: component
         value: health
-    - uuid: fa419de521f85e5989b573b75b87a711
+    - uuid: fa419de521f84e5989b573b75b87a711
       name: 'Health via app-VIP: NATS'
       type: DEPENDENT
       key: clusterforge.vip.health.nats
@@ -1588,7 +1588,7 @@ zabbix_export:
       tags:
       - tag: component
         value: health
-    - uuid: 95b9306658205d6dabd6fc5c12bafd3e
+    - uuid: 95b9306658204d6dabd6fc5c12bafd3e
       name: 'Health via app-VIP: metrics'
       type: DEPENDENT
       key: clusterforge.vip.health.metrics
@@ -1604,7 +1604,7 @@ zabbix_export:
       tags:
       - tag: component
         value: health
-    - uuid: 9683536a5c78583f9be8c181de3c17ed
+    - uuid: 9683536a5c78483f9be8c181de3c17ed
       name: Versie via app-VIP
       type: DEPENDENT
       key: clusterforge.vip.version
@@ -1621,7 +1621,7 @@ zabbix_export:
       - tag: component
         value: health
       trends: '0'
-    - uuid: ece258f4268a56b79342349574530387
+    - uuid: ece258f4268a46b79342349574530387
       name: 'DB-VIP: poort 5432'
       type: SIMPLE
       key: net.tcp.service[tcp,{$CF.DB.VIP},5432]
@@ -1631,7 +1631,7 @@ zabbix_export:
       tags:
       - tag: component
         value: postgresql
-    - uuid: 4734805028385099bde0ba64f48aaff7
+    - uuid: 4734805028384099bde0ba64f48aaff7
       name: 'App-VIP: NATS 4222'
       type: SIMPLE
       key: net.tcp.service[tcp,{$CF.APP.VIP},4222]
@@ -1641,7 +1641,7 @@ zabbix_export:
       tags:
       - tag: component
         value: nats
-    - uuid: 09fbc3da4d705fc38c8642441c64e767
+    - uuid: 09fbc3da4d704fc38c8642441c64e767
       name: Nodes met app-VIP
       type: CALCULATED
       key: clusterforge.cluster.vip_app
@@ -1651,7 +1651,7 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
-    - uuid: 2940d7739f455c3f87b7a9a8b8cf2f21
+    - uuid: 2940d7739f454c3f87b7a9a8b8cf2f21
       name: Nodes met DB-VIP
       type: CALCULATED
       key: clusterforge.cluster.vip_db
@@ -1661,7 +1661,7 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
-    - uuid: da6ed66cb4c15393bad5d8b85a96abf6
+    - uuid: da6ed66cb4c14393bad5d8b85a96abf6
       name: Patroni-leiders
       type: CALCULATED
       key: clusterforge.cluster.leaders
@@ -1671,7 +1671,7 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
-    - uuid: 91d07a25f25355d3b1be853aa6b04e70
+    - uuid: 91d07a25f25345d3b1be853aa6b04e70
       name: Streamende replica's
       type: CALCULATED
       key: clusterforge.cluster.streaming
@@ -1681,7 +1681,7 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
-    - uuid: 621875ac9ee35e8e9a6142efabb0469e
+    - uuid: 621875ac9ee34e8e9a6142efabb0469e
       name: Nodes met verse status
       type: CALCULATED
       key: clusterforge.cluster.reporting
@@ -1691,7 +1691,7 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
-    - uuid: c8ce0eea93c258f9a2067c4d63430a5c
+    - uuid: c8ce0eea93c248f9a2067c4d63430a5c
       name: Nodes klaar om over te nemen
       type: CALCULATED
       key: clusterforge.cluster.standby_ready
@@ -1702,7 +1702,7 @@ zabbix_export:
       - tag: component
         value: cluster
       description: Telt ook de VIP-node mee (die meldt klaar als hij gezond is).
-    - uuid: 82375ce1c8ca507389d95f7e6cf370df
+    - uuid: 82375ce1c8ca407389d95f7e6cf370df
       name: 'etcd: gezonde leden (laagste blik)'
       type: CALCULATED
       key: clusterforge.cluster.etcd_healthy
@@ -1737,7 +1737,7 @@ zabbix_export:
     - tag: target
       value: clusterforge
     valuemaps:
-    - uuid: 746a55b36fe751879b99d76e2c351d97
+    - uuid: 746a55b36fe741879b99d76e2c351d97
       name: CF ja/nee
       mappings:
       - value: '0'
@@ -1869,7 +1869,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: a684e967bfc25578842cae4746ccd311
+  - uuid: a684e967bfc24578842cae4746ccd311
     expression: max(/ClusterForge node by Zabbix agent/clusterforge.standby.ready,3m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=0 and length(last(/ClusterForge node by Zabbix agent/clusterforge.standby.reason))>=0
     name: 'ClusterForge-node: standby kan het VIP niet overnemen'
     priority: HIGH
@@ -1881,7 +1881,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 83f1d218e3f35c5685fcfca23e78d3b3
+  - uuid: 83f1d218e3f34c5685fcfca23e78d3b3
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.readonly,2m)=1 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
     name: 'ClusterForge: server staat in alleen-lezen'
     priority: HIGH
@@ -1892,7 +1892,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 91b52bf91ded5eae95dff527cc7e2d55
+  - uuid: 91b52bf91ded4eae95dff527cc7e2d55
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.nats,2m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
     name: 'ClusterForge: NATS van de server onbereikbaar'
     priority: HIGH
@@ -1903,7 +1903,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 63de3ab0bc545aeaa4306ef5316673ce
+  - uuid: 63de3ab0bc544aeaa4306ef5316673ce
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.health.metrics,10m)=0 and last(/ClusterForge node by Zabbix agent/clusterforge.vip.app)=1
     name: 'ClusterForge: server bereikt VictoriaMetrics niet'
     priority: WARNING
@@ -1914,7 +1914,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: a99d110787ab50bda515a073eac5521a
+  - uuid: a99d110787ab40bda515a073eac5521a
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.orphan,5m)=1
     name: 'ClusterForge-node: postmaster draait zonder Patroni'
     priority: HIGH
@@ -1925,7 +1925,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 942de29730ca5237a0952d3bf4b08ca8
+  - uuid: 942de29730ca4237a0952d3bf4b08ca8
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.pending_restart,1h)=1
     name: 'ClusterForge-node: Patroni wacht op een herstart (pending_restart)'
     priority: INFO
@@ -1936,7 +1936,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 3a47e0a3c6065ff3a772405ceb378794
+  - uuid: 3a47e0a3c6064ff3a772405ceb378794
     expression: last(/ClusterForge node by Zabbix agent/clusterforge.pg.reinit_6h)=1
     name: 'ClusterForge-node: replica opnieuw opgebouwd (reinit)'
     priority: WARNING
@@ -1947,7 +1947,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 48d7ab125f59535197d1360105bcd876
+  - uuid: 48d7ab125f59435197d1360105bcd876
     expression: last(/ClusterForge node by Zabbix agent/clusterforge.pg.reinit_6h)>1
     name: 'ClusterForge-node: replica meermaals opnieuw opgebouwd in 6 u ({ITEM.LASTVALUE})'
     priority: HIGH
@@ -1958,7 +1958,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 1ef4ef6a9fbe5cc2bad47a8ef3692cde
+  - uuid: 1ef4ef6a9fbe4cc2bad47a8ef3692cde
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.connections_pct,5m)>{$CF.PG.CONN.WARN}
     name: 'ClusterForge-node: PostgreSQL-verbindingen > {$CF.PG.CONN.WARN}%'
     priority: WARNING
@@ -1970,7 +1970,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: f482b5b80759559aa462c18c075c52b5
+  - uuid: f482b5b80759459aa462c18c075c52b5
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.pg.connections_pct,2m)>{$CF.PG.CONN.HIGH}
     name: 'ClusterForge-node: PostgreSQL-verbindingen > {$CF.PG.CONN.HIGH}%'
     priority: HIGH
@@ -1981,7 +1981,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: a4be91b1c2885d8d8c96cefeceb14b29
+  - uuid: a4be91b1c2884d8d8c96cefeceb14b29
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.root_pct,10m)>{$CF.DISK.WARN} or min(/ClusterForge node by Zabbix agent/clusterforge.disk.pg_pct,10m)>{$CF.DISK.WARN}
     name: 'ClusterForge-node: schijf > {$CF.DISK.WARN}%'
     priority: WARNING
@@ -1992,7 +1992,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 4f706c7c59a156b0ae4d9a14e3d8b0a1
+  - uuid: 4f706c7c59a146b0ae4d9a14e3d8b0a1
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.root_pct,5m)>{$CF.DISK.HIGH} or min(/ClusterForge node by Zabbix agent/clusterforge.disk.pg_pct,5m)>{$CF.DISK.HIGH}
     name: 'ClusterForge-node: schijf > {$CF.DISK.HIGH}%'
     priority: HIGH
@@ -2003,7 +2003,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 15455dbc67025dd19b7d64c18c60680a
+  - uuid: 15455dbc67024dd19b7d64c18c60680a
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.disk.inode_pct,10m)>{$CF.DISK.HIGH}
     name: 'ClusterForge-node: inodes > {$CF.DISK.HIGH}%'
     priority: AVERAGE
@@ -2014,7 +2014,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: c9cbfa363db259898565174fdd9e5ffe
+  - uuid: c9cbfa363db249898565174fdd9e5ffe
     expression: max(/ClusterForge node by Zabbix agent/clusterforge.vip.app_dup,1m)=1 or max(/ClusterForge node by Zabbix agent/clusterforge.vip.db_dup,1m)=1
     name: 'ClusterForge: VIP op twee nodes tegelijk (split-brain)'
     priority: DISASTER
@@ -2025,7 +2025,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 916612b0683350ab8f5654ff0b8a5a4a
+  - uuid: 916612b0683340ab8f5654ff0b8a5a4a
     expression: last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)>=0 and last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)<{$CF.CERT.WARN}
     name: 'ClusterForge: certificaat verloopt binnen {$CF.CERT.WARN} dagen ({ITEM.LASTVALUE} d)'
     priority: WARNING
@@ -2036,7 +2036,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 40d8f48116ed5114b4f0f2c158759ab7
+  - uuid: 40d8f48116ed4114b4f0f2c158759ab7
     expression: last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)>=0 and last(/ClusterForge node by Zabbix agent/clusterforge.cert.days)<{$CF.CERT.CRIT}
     name: 'ClusterForge: certificaat verloopt binnen {$CF.CERT.CRIT} dagen ({ITEM.LASTVALUE} d)'
     priority: HIGH
@@ -2047,7 +2047,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: 2b9e063600aa5a5ca2e9e940607291f3
+  - uuid: 2b9e063600aa4a5ca2e9e940607291f3
     expression: min(/ClusterForge node by Zabbix agent/clusterforge.cert.days,30m)=-2
     name: 'ClusterForge: certificaat ongeldig of niet op te halen'
     priority: AVERAGE
@@ -2058,7 +2058,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge-node: geen verse statusgegevens (collector of agent ligt stil)'
       expression: nodata(/ClusterForge node by Zabbix agent/clusterforge.status,5m)=1 or last(/ClusterForge node by Zabbix agent/clusterforge.status.age)>{$CF.STATUS.MAXAGE}
-  - uuid: c819b47df6715dbb9e700bccddab6253
+  - uuid: c819b47df6714dbb9e700bccddab6253
     expression: min(/ClusterForge cluster/clusterforge.vip.health.readonly,2m)=1
     name: 'ClusterForge: alleen-lezen (via VIP)'
     priority: HIGH
@@ -2069,7 +2069,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
       expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
-  - uuid: 3b2b4a35cc955fa793359d525bd011d8
+  - uuid: 3b2b4a35cc954fa793359d525bd011d8
     expression: max(/ClusterForge cluster/clusterforge.vip.health.write,2m)=0
     name: 'ClusterForge: schrijftest faalt (via VIP)'
     priority: HIGH
@@ -2080,7 +2080,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
       expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
-  - uuid: 90e1814dd2085bd8b98e4fa64e2ebbbd
+  - uuid: 90e1814dd2084bd8b98e4fa64e2ebbbd
     expression: max(/ClusterForge cluster/clusterforge.vip.health.nats,2m)=0 or max(/ClusterForge cluster/net.tcp.service[tcp,{$CF.APP.VIP},4222],3m)=0
     name: 'ClusterForge: NATS onbereikbaar via het VIP'
     priority: HIGH
@@ -2091,7 +2091,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
       expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
-  - uuid: c94c79879b535f5882d98c64e153533e
+  - uuid: c94c79879b534f5882d98c64e153533e
     expression: min(/ClusterForge cluster/clusterforge.vip.health.metrics,10m)=0
     name: 'ClusterForge: VictoriaMetrics onbereikbaar'
     priority: WARNING
@@ -2102,7 +2102,7 @@ zabbix_export:
     dependencies:
     - name: 'ClusterForge: niet bereikbaar of niet gezond via app-VIP'
       expression: nodata(/ClusterForge cluster/clusterforge.vip.health,3m)=1 or max(/ClusterForge cluster/clusterforge.vip.health.ok,2m)=0
-  - uuid: 20c41b8803ae59faa16782ff3cd46711
+  - uuid: 20c41b8803ae49faa16782ff3cd46711
     expression: max(/ClusterForge cluster/net.tcp.service[tcp,{$CF.DB.VIP},5432],3m)=0
     name: 'ClusterForge: DB-VIP 5432 dicht'
     priority: HIGH
@@ -2110,7 +2110,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: db33bc09a47f536b8c1d151f6ff15efd
+  - uuid: db33bc09a47f436b8c1d151f6ff15efd
     expression: max(/ClusterForge cluster/clusterforge.cluster.vip_app,3m)=0
     name: 'ClusterForge: geen enkele node draagt het app-VIP'
     priority: DISASTER
@@ -2118,7 +2118,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 15ffd4c63dac5784ab57f5fd56e81602
+  - uuid: 15ffd4c63dac4784ab57f5fd56e81602
     expression: min(/ClusterForge cluster/clusterforge.cluster.vip_app,2m)>1
     name: 'ClusterForge: app-VIP op meer dan één node'
     priority: DISASTER
@@ -2126,7 +2126,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 3527083b91c15f568766e727a6bd041e
+  - uuid: 3527083b91c14f568766e727a6bd041e
     expression: min(/ClusterForge cluster/clusterforge.cluster.vip_db,3m)<>1
     name: 'ClusterForge: DB-VIP niet op precies één node ({ITEM.LASTVALUE})'
     priority: HIGH
@@ -2134,7 +2134,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: e8ce5e5596f852009c374a9a4bfa674b
+  - uuid: e8ce5e5596f842009c374a9a4bfa674b
     expression: min(/ClusterForge cluster/clusterforge.cluster.leaders,3m)<>1 and max(/ClusterForge cluster/clusterforge.cluster.leaders,3m)<>1
     name: 'ClusterForge: niet precies één Patroni-leider ({ITEM.LASTVALUE})'
     priority: HIGH
@@ -2142,7 +2142,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 67b7891bf2985dc6b336e6d7a5c78057
+  - uuid: 67b7891bf2984dc6b336e6d7a5c78057
     expression: max(/ClusterForge cluster/clusterforge.cluster.streaming,5m)<{$CF.REPLICAS.MIN}
     name: 'ClusterForge: minder dan {$CF.REPLICAS.MIN} streamende replica''s ({ITEM.LASTVALUE})'
     priority: AVERAGE
@@ -2150,7 +2150,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 43dd7cd674fe51968180ac29f9ea08cf
+  - uuid: 43dd7cd674fe41968180ac29f9ea08cf
     expression: max(/ClusterForge cluster/clusterforge.cluster.reporting,5m)<{$CF.NODES.MIN}
     name: 'ClusterForge: minder dan {$CF.NODES.MIN} nodes leveren status ({ITEM.LASTVALUE})'
     priority: AVERAGE
@@ -2158,7 +2158,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: 69a884c944f852ec9cedf1710c7e3a94
+  - uuid: 69a884c944f842ec9cedf1710c7e3a94
     expression: max(/ClusterForge cluster/clusterforge.cluster.standby_ready,5m)<2
     name: 'ClusterForge: geen standby klaar om over te nemen'
     priority: HIGH
@@ -2166,7 +2166,7 @@ zabbix_export:
     tags:
     - tag: scope
       value: availability
-  - uuid: bf64fefcbb7b59b2b66487dfaaaa274b
+  - uuid: bf64fefcbb7b49b2b66487dfaaaa274b
     expression: last(/ClusterForge cluster/clusterforge.cluster.etcd_healthy)*2<={$CF.NODES.MIN}
     name: 'ClusterForge: etcd zonder quorum (clusterblik)'
     priority: DISASTER
