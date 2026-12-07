@@ -316,10 +316,10 @@ func jobRetryable(j store.Job) bool {
 	if j.Status != store.JobStatusFailed && j.Status != store.JobStatusCanceled {
 		return false
 	}
-	switch {
-	case j.Kind == rollout.Kind:
+	switch j.Kind {
+	case rollout.Kind:
 		return rollout.RetryCheck(j) == nil
-	case j.Kind == deploy.Kind:
+	case deploy.Kind:
 		return j.ClusterID != nil
 	}
 	return retryableKinds[j.Kind]

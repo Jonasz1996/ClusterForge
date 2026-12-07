@@ -1,0 +1,176 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Modal } from "@/components/Modal";
+import { toast } from "@/components/Toast";
+import { Alert, Badge, Button, Field, Input } from "@/components/ui";
+import { ago } from "@/components/inventory/bits";
+import { ApiError } from "@/lib/api/client";
+import { actionStatusLabel, riskTone, sourceLabel, useExecuteAiAction, useRejectAiAction, type AiAction } from "@/lib/ai";
+import { useIsAdmin } from "@/lib/inventory";
+
+// ActionCard is één voorstel van de AI: wat het doet, waarom, met welk
+// risico. Een beheerder voert het uit of weigert het; pas dan gebeurt er
+// iets, via dezelfde knop van de API als in de webinterface.
+export function ActionCard({ a, compact = false }: { a: AiAction; compact?: boolean }) {
+  const admin = useIsAdmin();
+  const [open, setOpen] = useState(false);
+  const reject = useRejectAiAction();
+  const pending = a.status === "pending";
+  const tone = a.status === "done" ? "green" : a.status === "failed" ? "red" : a.status === "pending" ? "blue" : "slate";
+  const result = a.result as { message?: string } | null;
+  return (
+    <div className="rounded-md border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{a.title}</span>
+        <Badge tone={riskTone[a.risk as keyof typeof riskTone] ?? "slate"}>risico {a.risk}</Badge>
+        <Badge tone={tone}>{actionStatusLabel[a.status] ?? a.status}</Badge>
+        {!compact && <span className="text-xs text-slate-500">{sourceLabel[a.source] ?? a.source}{a.token_name ? ` (${a.token_name})` : ""}</span>}
+      </div>
+      {a.reason && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Waarom: {a.reason}</p>}
+      <p className="mt-1 font-mono text-[11px] break-all text-slate-500">
+        {a.method} /api/v1{a.path}
+      </p>
+      {a.status === "pending" && (
+        <p className="mt-1 text-xs text-slate-500">
+          Voorgesteld {ago(a.created_at)}; vervalt op {new Date(a.expires_at).toLocaleString("nl-BE")} als niemand het uitvoert.
+        </p>
+      )}
+      {(a.status === "done" || a.status === "failed") && (
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          {a.status === "done" ? "Uitgevoerd" : "Mislukt"}
+          {a.decided_by ? ` door ${a.decided_by}` : ""}
+          {a.decided_at ? `, ${ago(a.decided_at)}` : ""}
+          {a.result_status ? ` (HTTP ${a.result_status})` : ""}
+          {a.status === "failed" && result?.message ? `: ${result.message}` : ""}
+          {a.job_id && (
+            <>
+              {" · "}
+              <Link href={`/taken/detail?id=${a.job_id}`} className="underline">
+                taak bekijken
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      {a.status === "rejected" && <p className="mt-1 text-xs text-slate-500">Geweigerd{a.decided_by ? ` door ${a.decided_by}` : ""}{result?.message ? `: ${result.message}` : ""}</p>}
+      {pending && admin && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button onClick={() => setOpen(true)} className="px-2.5 py-1 text-xs">
+            Uitvoeren…
+          </Button>
+          <Button
+            variant="secondary"
+            className="px-2.5 py-1 text-xs"
+            disabled={reject.isPending}
+            onClick={() => reject.mutate({ id: a.id }, { onSuccess: () => toast("Voorstel geweigerd.") })}
+          >
+            Weigeren
+          </Button>
+        </div>
+      )}
+      {reject.isError && <Alert>{reject.error.message}</Alert>}
+      {open && <ExecuteDialog a={a} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+// ExecuteDialog vraagt de bevestiging. Een actie met hoog risico vraagt je
+// wachtwoord of code; vraagt de knop zelf nog iets (de slug van een
+// prodcluster), dan zegt de server dat en verschijnt dat veld.
+function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
+  const exec = useExecuteAiAction();
+  const high = a.risk === "hoog";
+  const [secret, setSecret] = useState("");
+  const [slug, setSlug] = useState("");
+  const [needSecret, setNeedSecret] = useState(high);
+  const [needSlug, setNeedSlug] = useState(false);
+  const [hint, setHint] = useState(high ? "Een actie met hoog risico: bevestig met je wachtwoord of de code van je tweestapsverificatie." : "");
+  const [err, setErr] = useState("");
+  const body = a.body && Object.keys(a.body).length > 0 ? JSON.stringify(a.body, null, 2) : "";
+
+  const submit = () => {
+    setErr("");
+    exec.mutate(
+      {
+        id: a.id,
+        body: {
+          ...(secret ? (/^\d{6,8}$/.test(secret) ? { totp_code: secret } : { password: secret }) : {}),
+          ...(slug ? { confirm: slug } : {}),
+        },
+      },
+      {
+        onSuccess: (res) => {
+          toast(res.status < 300 ? "Uitgevoerd." : `Uitgevoerd, maar de knop gaf HTTP ${res.status}.`, res.status < 300 ? "success" : "error");
+          onClose();
+        },
+        onError: (e) => {
+          if (!(e instanceof ApiError)) {
+            setErr("Er ging iets mis.");
+            return;
+          }
+          switch (e.code) {
+            case "needs_confirmation":
+              if (/slug/i.test(e.message)) setNeedSlug(true);
+              else setNeedSecret(true);
+              setHint(e.message);
+              break;
+            case "totp_required":
+            case "invalid_totp":
+            case "invalid_credentials":
+              setNeedSecret(true);
+              setSecret("");
+              setHint(e.message);
+              break;
+            default:
+              setErr(e.message);
+          }
+        },
+      },
+    );
+  };
+
+  return (
+    <Modal title="Actie van de AI uitvoeren" onClose={onClose} wide>
+      <div className="space-y-4 text-sm">
+        <div>
+          <p className="font-medium">{a.title}</p>
+          {a.reason && <p className="mt-1 text-slate-600 dark:text-slate-400">Waarom: {a.reason}</p>}
+          <p className="mt-2 text-xs text-slate-500">
+            ClusterForge doet dit met jouw rechten, via dezelfde knop als in de webinterface, en zet het in het logboek en het auditlog van
+            de AI. Controleer wat er gebeurt:
+          </p>
+          <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-[11px] dark:bg-slate-800">
+            {a.method} /api/v1{a.path}
+            {body ? "\n" + body : ""}
+          </pre>
+        </div>
+        {needSlug && (
+          <Field label="Typ ter bevestiging" htmlFor="ai-exec-slug" hint="De slug van het cluster, zoals de server vraagt.">
+            <Input id="ai-exec-slug" value={slug} onChange={(e) => setSlug(e.target.value)} autoComplete="off" />
+          </Field>
+        )}
+        {needSecret && (
+          <Field label="Wachtwoord of code" htmlFor="ai-exec-secret">
+            <Input id="ai-exec-secret" type="password" autoComplete="one-time-code" value={secret} onChange={(e) => setSecret(e.target.value)} autoFocus />
+          </Field>
+        )}
+        {hint && <Alert kind="info">{hint}</Alert>}
+        {err && <Alert>{err}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Annuleren
+          </Button>
+          <Button
+            variant={high ? "danger" : "primary"}
+            onClick={submit}
+            disabled={exec.isPending || (needSecret && secret === "") || (needSlug && slug === "")}
+          >
+            {exec.isPending ? "Bezig…" : "Uitvoeren"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

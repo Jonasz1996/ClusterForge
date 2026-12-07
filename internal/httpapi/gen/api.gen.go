@@ -135,6 +135,237 @@ func (e AgentUpgradeAgentState) Valid() bool {
 	}
 }
 
+// Defines values for AiActionRisk.
+const (
+	AiActionRiskHoog   AiActionRisk = "hoog"
+	AiActionRiskLaag   AiActionRisk = "laag"
+	AiActionRiskMiddel AiActionRisk = "middel"
+)
+
+// Valid indicates whether the value is a known member of the AiActionRisk enum.
+func (e AiActionRisk) Valid() bool {
+	switch e {
+	case AiActionRiskHoog:
+		return true
+	case AiActionRiskLaag:
+		return true
+	case AiActionRiskMiddel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiActionSource.
+const (
+	AiActionSourceApi       AiActionSource = "api"
+	AiActionSourceAssistant AiActionSource = "assistant"
+	AiActionSourceScan      AiActionSource = "scan"
+)
+
+// Valid indicates whether the value is a known member of the AiActionSource enum.
+func (e AiActionSource) Valid() bool {
+	switch e {
+	case AiActionSourceApi:
+		return true
+	case AiActionSourceAssistant:
+		return true
+	case AiActionSourceScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiActionStatus.
+const (
+	AiActionStatusDone     AiActionStatus = "done"
+	AiActionStatusExpired  AiActionStatus = "expired"
+	AiActionStatusFailed   AiActionStatus = "failed"
+	AiActionStatusPending  AiActionStatus = "pending"
+	AiActionStatusRejected AiActionStatus = "rejected"
+	AiActionStatusRunning  AiActionStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the AiActionStatus enum.
+func (e AiActionStatus) Valid() bool {
+	switch e {
+	case AiActionStatusDone:
+		return true
+	case AiActionStatusExpired:
+		return true
+	case AiActionStatusFailed:
+		return true
+	case AiActionStatusPending:
+		return true
+	case AiActionStatusRejected:
+		return true
+	case AiActionStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiAuditEntryKind.
+const (
+	AiAuditEntryKindExecute AiAuditEntryKind = "execute"
+	AiAuditEntryKindModel   AiAuditEntryKind = "model"
+	AiAuditEntryKindPropose AiAuditEntryKind = "propose"
+	AiAuditEntryKindRead    AiAuditEntryKind = "read"
+	AiAuditEntryKindReject  AiAuditEntryKind = "reject"
+)
+
+// Valid indicates whether the value is a known member of the AiAuditEntryKind enum.
+func (e AiAuditEntryKind) Valid() bool {
+	switch e {
+	case AiAuditEntryKindExecute:
+		return true
+	case AiAuditEntryKindModel:
+		return true
+	case AiAuditEntryKindPropose:
+		return true
+	case AiAuditEntryKindRead:
+		return true
+	case AiAuditEntryKindReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiAuditEntrySource.
+const (
+	AiAuditEntrySourceApi       AiAuditEntrySource = "api"
+	AiAuditEntrySourceAssistant AiAuditEntrySource = "assistant"
+	AiAuditEntrySourceGui       AiAuditEntrySource = "gui"
+	AiAuditEntrySourceScan      AiAuditEntrySource = "scan"
+)
+
+// Valid indicates whether the value is a known member of the AiAuditEntrySource enum.
+func (e AiAuditEntrySource) Valid() bool {
+	switch e {
+	case AiAuditEntrySourceApi:
+		return true
+	case AiAuditEntrySourceAssistant:
+		return true
+	case AiAuditEntrySourceGui:
+		return true
+	case AiAuditEntrySourceScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiFindingSeverity.
+const (
+	AiFindingSeverityHoog    AiFindingSeverity = "hoog"
+	AiFindingSeverityKritiek AiFindingSeverity = "kritiek"
+	AiFindingSeverityLaag    AiFindingSeverity = "laag"
+	AiFindingSeverityMiddel  AiFindingSeverity = "middel"
+)
+
+// Valid indicates whether the value is a known member of the AiFindingSeverity enum.
+func (e AiFindingSeverity) Valid() bool {
+	switch e {
+	case AiFindingSeverityHoog:
+		return true
+	case AiFindingSeverityKritiek:
+		return true
+	case AiFindingSeverityLaag:
+		return true
+	case AiFindingSeverityMiddel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiJobKind.
+const (
+	AiJobKindAsk  AiJobKind = "ask"
+	AiJobKindScan AiJobKind = "scan"
+)
+
+// Valid indicates whether the value is a known member of the AiJobKind enum.
+func (e AiJobKind) Valid() bool {
+	switch e {
+	case AiJobKindAsk:
+		return true
+	case AiJobKindScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiJobStatus.
+const (
+	AiJobStatusCanceled AiJobStatus = "canceled"
+	AiJobStatusDone     AiJobStatus = "done"
+	AiJobStatusFailed   AiJobStatus = "failed"
+	AiJobStatusQueued   AiJobStatus = "queued"
+	AiJobStatusRunning  AiJobStatus = "running"
+	AiJobStatusTimeout  AiJobStatus = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the AiJobStatus enum.
+func (e AiJobStatus) Valid() bool {
+	switch e {
+	case AiJobStatusCanceled:
+		return true
+	case AiJobStatusDone:
+		return true
+	case AiJobStatusFailed:
+		return true
+	case AiJobStatusQueued:
+		return true
+	case AiJobStatusRunning:
+		return true
+	case AiJobStatusTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiMessageRole.
+const (
+	AiMessageRoleAssistant AiMessageRole = "assistant"
+	AiMessageRoleUser      AiMessageRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the AiMessageRole enum.
+func (e AiMessageRole) Valid() bool {
+	switch e {
+	case AiMessageRoleAssistant:
+		return true
+	case AiMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiToolDefKind.
+const (
+	AiToolDefKindAction AiToolDefKind = "action"
+	AiToolDefKindRead   AiToolDefKind = "read"
+)
+
+// Valid indicates whether the value is a known member of the AiToolDefKind enum.
+func (e AiToolDefKind) Valid() bool {
+	switch e {
+	case AiToolDefKindAction:
+		return true
+	case AiToolDefKindRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AivWarningLevel.
 const (
 	AivWarningLevelCritical AivWarningLevel = "critical"
@@ -173,6 +404,9 @@ func (e ApiTokenRate) Valid() bool {
 
 // Defines values for ApiTokenScopes.
 const (
+	ApiTokenScopesAiLogs    ApiTokenScopes = "ai.logs"
+	ApiTokenScopesAiPropose ApiTokenScopes = "ai.propose"
+	ApiTokenScopesAiRead    ApiTokenScopes = "ai.read"
 	ApiTokenScopesDashboard ApiTokenScopes = "dashboard"
 	ApiTokenScopesMetrics   ApiTokenScopes = "metrics"
 	ApiTokenScopesPentest   ApiTokenScopes = "pentest"
@@ -181,6 +415,12 @@ const (
 // Valid indicates whether the value is a known member of the ApiTokenScopes enum.
 func (e ApiTokenScopes) Valid() bool {
 	switch e {
+	case ApiTokenScopesAiLogs:
+		return true
+	case ApiTokenScopesAiPropose:
+		return true
+	case ApiTokenScopesAiRead:
+		return true
 	case ApiTokenScopesDashboard:
 		return true
 	case ApiTokenScopesMetrics:
@@ -212,6 +452,9 @@ func (e ApiTokenInputRate) Valid() bool {
 
 // Defines values for ApiTokenInputScopes.
 const (
+	ApiTokenInputScopesAiLogs    ApiTokenInputScopes = "ai.logs"
+	ApiTokenInputScopesAiPropose ApiTokenInputScopes = "ai.propose"
+	ApiTokenInputScopesAiRead    ApiTokenInputScopes = "ai.read"
 	ApiTokenInputScopesDashboard ApiTokenInputScopes = "dashboard"
 	ApiTokenInputScopesMetrics   ApiTokenInputScopes = "metrics"
 	ApiTokenInputScopesPentest   ApiTokenInputScopes = "pentest"
@@ -220,6 +463,12 @@ const (
 // Valid indicates whether the value is a known member of the ApiTokenInputScopes enum.
 func (e ApiTokenInputScopes) Valid() bool {
 	switch e {
+	case ApiTokenInputScopesAiLogs:
+		return true
+	case ApiTokenInputScopesAiPropose:
+		return true
+	case ApiTokenInputScopesAiRead:
+		return true
 	case ApiTokenInputScopesDashboard:
 		return true
 	case ApiTokenInputScopesMetrics:
@@ -251,6 +500,9 @@ func (e ApiTokenUpdateRate) Valid() bool {
 
 // Defines values for ApiTokenUpdateScopes.
 const (
+	ApiTokenUpdateScopesAiLogs    ApiTokenUpdateScopes = "ai.logs"
+	ApiTokenUpdateScopesAiPropose ApiTokenUpdateScopes = "ai.propose"
+	ApiTokenUpdateScopesAiRead    ApiTokenUpdateScopes = "ai.read"
 	ApiTokenUpdateScopesDashboard ApiTokenUpdateScopes = "dashboard"
 	ApiTokenUpdateScopesMetrics   ApiTokenUpdateScopes = "metrics"
 	ApiTokenUpdateScopesPentest   ApiTokenUpdateScopes = "pentest"
@@ -259,6 +511,12 @@ const (
 // Valid indicates whether the value is a known member of the ApiTokenUpdateScopes enum.
 func (e ApiTokenUpdateScopes) Valid() bool {
 	switch e {
+	case ApiTokenUpdateScopesAiLogs:
+		return true
+	case ApiTokenUpdateScopesAiPropose:
+		return true
+	case ApiTokenUpdateScopesAiRead:
+		return true
 	case ApiTokenUpdateScopesDashboard:
 		return true
 	case ApiTokenUpdateScopesMetrics:
@@ -3176,19 +3434,19 @@ func (e KubeContainerState) Valid() bool {
 
 // Defines values for KubeLessonStepKind.
 const (
-	Do   KubeLessonStepKind = "do"
-	Quiz KubeLessonStepKind = "quiz"
-	Read KubeLessonStepKind = "read"
+	KubeLessonStepKindDo   KubeLessonStepKind = "do"
+	KubeLessonStepKindQuiz KubeLessonStepKind = "quiz"
+	KubeLessonStepKindRead KubeLessonStepKind = "read"
 )
 
 // Valid indicates whether the value is a known member of the KubeLessonStepKind enum.
 func (e KubeLessonStepKind) Valid() bool {
 	switch e {
-	case Do:
+	case KubeLessonStepKindDo:
 		return true
-	case Quiz:
+	case KubeLessonStepKindQuiz:
 		return true
-	case Read:
+	case KubeLessonStepKindRead:
 		return true
 	default:
 		return false
@@ -3879,6 +4137,45 @@ func (e NotifyRulesIncidents) Valid() bool {
 	case NotifyRulesIncidentsHigh:
 		return true
 	case NotifyRulesIncidentsOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OllamaAccessSourceKind.
+const (
+	OllamaAccessSourceKindClusterforge OllamaAccessSourceKind = "clusterforge"
+	OllamaAccessSourceKindExtra        OllamaAccessSourceKind = "extra"
+	OllamaAccessSourceKindMedia        OllamaAccessSourceKind = "media"
+)
+
+// Valid indicates whether the value is a known member of the OllamaAccessSourceKind enum.
+func (e OllamaAccessSourceKind) Valid() bool {
+	switch e {
+	case OllamaAccessSourceKindClusterforge:
+		return true
+	case OllamaAccessSourceKindExtra:
+		return true
+	case OllamaAccessSourceKindMedia:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OllamaAccessTargetRulesAction.
+const (
+	OllamaAccessTargetRulesActionClose OllamaAccessTargetRulesAction = "close"
+	OllamaAccessTargetRulesActionOpen  OllamaAccessTargetRulesAction = "open"
+)
+
+// Valid indicates whether the value is a known member of the OllamaAccessTargetRulesAction enum.
+func (e OllamaAccessTargetRulesAction) Valid() bool {
+	switch e {
+	case OllamaAccessTargetRulesActionClose:
+		return true
+	case OllamaAccessTargetRulesActionOpen:
 		return true
 	default:
 		return false
@@ -5241,6 +5538,36 @@ func (e AuditPreset) Valid() bool {
 	}
 }
 
+// Defines values for ListAiActionsParamsStatus.
+const (
+	ListAiActionsParamsStatusDone     ListAiActionsParamsStatus = "done"
+	ListAiActionsParamsStatusExpired  ListAiActionsParamsStatus = "expired"
+	ListAiActionsParamsStatusFailed   ListAiActionsParamsStatus = "failed"
+	ListAiActionsParamsStatusPending  ListAiActionsParamsStatus = "pending"
+	ListAiActionsParamsStatusRejected ListAiActionsParamsStatus = "rejected"
+	ListAiActionsParamsStatusRunning  ListAiActionsParamsStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the ListAiActionsParamsStatus enum.
+func (e ListAiActionsParamsStatus) Valid() bool {
+	switch e {
+	case ListAiActionsParamsStatusDone:
+		return true
+	case ListAiActionsParamsStatusExpired:
+		return true
+	case ListAiActionsParamsStatusFailed:
+		return true
+	case ListAiActionsParamsStatusPending:
+		return true
+	case ListAiActionsParamsStatusRejected:
+		return true
+	case ListAiActionsParamsStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SnoozeAttentionJSONBodyDays.
 const (
 	SnoozeAttentionJSONBodyDaysN1 SnoozeAttentionJSONBodyDays = 1
@@ -6122,6 +6449,329 @@ type AgentUpgradeStarted struct {
 	Skipped    []string `json:"skipped"`
 }
 
+// AiAction defines model for AiAction.
+type AiAction struct {
+	Args map[string]interface{}                    `json:"args"`
+	Body nullable.Nullable[map[string]interface{}] `json:"body"`
+
+	// ConfirmFields Bevestigingen die de knop kan vragen: confirm (slug), password, totp_code
+	ConfirmFields  []string                              `json:"confirm_fields"`
+	ConversationId nullable.Nullable[openapi_types.UUID] `json:"conversation_id"`
+	CreatedAt      time.Time                             `json:"created_at"`
+	DecidedAt      nullable.Nullable[time.Time]          `json:"decided_at"`
+
+	// DecidedBy Wie bevestigde of weigerde
+	DecidedBy string             `json:"decided_by"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// JobId De taak die de actie startte
+	JobId  nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	Label  string                                `json:"label"`
+	Method string                                `json:"method"`
+
+	// Path De aanroep van de API van ClusterForge (zonder /api/v1)
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+
+	// Result Het antwoord van de API
+	Result       interface{}                           `json:"result"`
+	ResultStatus nullable.Nullable[int]                `json:"result_status"`
+	Risk         AiActionRisk                          `json:"risk"`
+	ScanId       nullable.Nullable[openapi_types.UUID] `json:"scan_id"`
+	Source       AiActionSource                        `json:"source"`
+	Status       AiActionStatus                        `json:"status"`
+	Title        string                                `json:"title"`
+
+	// TokenName Het API-token dat de actie voorstelde
+	TokenName *string `json:"token_name,omitempty"`
+	Tool      string  `json:"tool"`
+}
+
+// AiActionRisk defines model for AiAction.Risk.
+type AiActionRisk string
+
+// AiActionSource defines model for AiAction.Source.
+type AiActionSource string
+
+// AiActionStatus defines model for AiAction.Status.
+type AiActionStatus string
+
+// AiAuditEntry defines model for AiAuditEntry.
+type AiAuditEntry struct {
+	ActionId nullable.Nullable[openapi_types.UUID] `json:"action_id"`
+
+	// Args De invoer (bij model de tellers)
+	Args       interface{}                           `json:"args"`
+	At         time.Time                             `json:"at"`
+	DurationMs int                                   `json:"duration_ms"`
+	Error      string                                `json:"error"`
+	Id         int64                                 `json:"id"`
+	Ip         string                                `json:"ip"`
+	JobId      nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	Kind       AiAuditEntryKind                      `json:"kind"`
+	Ok         bool                                  `json:"ok"`
+	Source     AiAuditEntrySource                    `json:"source"`
+	Status     int                                   `json:"status"`
+	TokenName  string                                `json:"token_name"`
+	Tool       string                                `json:"tool"`
+	Username   string                                `json:"username"`
+}
+
+// AiAuditEntryKind defines model for AiAuditEntry.Kind.
+type AiAuditEntryKind string
+
+// AiAuditEntrySource defines model for AiAuditEntry.Source.
+type AiAuditEntrySource string
+
+// AiConversation defines model for AiConversation.
+type AiConversation struct {
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Title     string             `json:"title"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+// AiConversationDetail defines model for AiConversationDetail.
+type AiConversationDetail struct {
+	Actions   []AiAction               `json:"actions"`
+	CreatedAt time.Time                `json:"created_at"`
+	Id        openapi_types.UUID       `json:"id"`
+	Job       nullable.Nullable[AiJob] `json:"job"`
+	Messages  []AiMessage              `json:"messages"`
+	Title     string                   `json:"title"`
+	UpdatedAt time.Time                `json:"updated_at"`
+}
+
+// AiExecuteInput defines model for AiExecuteInput.
+type AiExecuteInput struct {
+	// Confirm De slug van een prodcluster
+	Confirm  *string `json:"confirm,omitempty"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
+// AiExecuteResult defines model for AiExecuteResult.
+type AiExecuteResult struct {
+	Action AiAction `json:"action"`
+
+	// Result Het antwoord van de API
+	Result interface{} `json:"result"`
+
+	// Status De HTTP-status van de aanroep
+	Status int `json:"status"`
+}
+
+// AiFinding defines model for AiFinding.
+type AiFinding struct {
+	Actions  []string          `json:"actions"`
+	Cause    string            `json:"cause"`
+	Fix      string            `json:"fix"`
+	Impact   string            `json:"impact"`
+	Link     string            `json:"link"`
+	Notes    []string          `json:"notes"`
+	Severity AiFindingSeverity `json:"severity"`
+	Title    string            `json:"title"`
+}
+
+// AiFindingSeverity defines model for AiFinding.Severity.
+type AiFindingSeverity string
+
+// AiGate defines model for AiGate.
+type AiGate struct {
+	CheckedAt    nullable.Nullable[time.Time] `json:"checked_at"`
+	ClosesAt     nullable.Nullable[time.Time] `json:"closes_at"`
+	Loaded       []AiLoadedModel              `json:"loaded"`
+	ModelPresent bool                         `json:"model_present"`
+	Models       []AiModel                    `json:"models"`
+	NextOpenAt   nullable.Nullable[time.Time] `json:"next_open_at"`
+
+	// NumCtx De contextgrootte voor de volgende vraag (die van het geladen model)
+	NumCtx int `json:"num_ctx"`
+
+	// Ok Een vraag kan nu: venster open, Ollama bereikbaar, model aanwezig, geen ander model in de GPU
+	Ok        bool   `json:"ok"`
+	Reachable bool   `json:"reachable"`
+	Version   string `json:"version"`
+
+	// Why Waarom niet
+	Why        string `json:"why"`
+	WindowOpen bool   `json:"window_open"`
+}
+
+// AiJob defines model for AiJob.
+type AiJob struct {
+	Attempts   int                          `json:"attempts"`
+	CreatedAt  time.Time                    `json:"created_at"`
+	Deadline   time.Time                    `json:"deadline"`
+	Error      string                       `json:"error"`
+	FinishedAt nullable.Nullable[time.Time] `json:"finished_at"`
+	Id         openapi_types.UUID           `json:"id"`
+	Kind       AiJobKind                    `json:"kind"`
+
+	// Position De plaats in de wachtrij (1 = de volgende); 0 als hij niet wacht
+	Position  int                                   `json:"position"`
+	Progress  AiProgress                            `json:"progress"`
+	ResultId  nullable.Nullable[openapi_types.UUID] `json:"result_id"`
+	StartedAt nullable.Nullable[time.Time]          `json:"started_at"`
+	Status    AiJobStatus                           `json:"status"`
+
+	// Waiting Waarop een wachtende vraag wacht
+	Waiting string `json:"waiting"`
+}
+
+// AiJobKind defines model for AiJob.Kind.
+type AiJobKind string
+
+// AiJobStatus defines model for AiJob.Status.
+type AiJobStatus string
+
+// AiLoadedModel defines model for AiLoadedModel.
+type AiLoadedModel struct {
+	ContextLength int                          `json:"context_length"`
+	ExpiresAt     nullable.Nullable[time.Time] `json:"expires_at"`
+	Name          string                       `json:"name"`
+	SizeVram      int64                        `json:"size_vram"`
+}
+
+// AiMessage defines model for AiMessage.
+type AiMessage struct {
+	Content   string        `json:"content"`
+	CreatedAt time.Time     `json:"created_at"`
+	Id        int64         `json:"id"`
+	Meta      AiMessageMeta `json:"meta"`
+	Role      AiMessageRole `json:"role"`
+}
+
+// AiMessageRole defines model for AiMessage.Role.
+type AiMessageRole string
+
+// AiMessageMeta defines model for AiMessageMeta.
+type AiMessageMeta struct {
+	// Actions De ids van de voorgestelde acties
+	Actions *[]string `json:"actions,omitempty"`
+	Model   *string   `json:"model,omitempty"`
+	Notes   *[]string `json:"notes,omitempty"`
+	Reads   *[]AiRead `json:"reads,omitempty"`
+	Rounds  *int      `json:"rounds,omitempty"`
+	Seconds *float32  `json:"seconds,omitempty"`
+}
+
+// AiModel defines model for AiModel.
+type AiModel struct {
+	Family            *string `json:"family,omitempty"`
+	Name              string  `json:"name"`
+	ParameterSize     *string `json:"parameter_size,omitempty"`
+	QuantizationLevel *string `json:"quantization_level,omitempty"`
+	Size              int64   `json:"size"`
+}
+
+// AiProgress defines model for AiProgress.
+type AiProgress struct {
+	// Phase lezen, denken of voorstellen
+	Phase   string   `json:"phase"`
+	Reading []string `json:"reading"`
+	Round   int      `json:"round"`
+}
+
+// AiRead defines model for AiRead.
+type AiRead struct {
+	Error *string                 `json:"error,omitempty"`
+	Input *map[string]interface{} `json:"input,omitempty"`
+	Ok    bool                    `json:"ok"`
+	Tool  string                  `json:"tool"`
+}
+
+// AiScan defines model for AiScan.
+type AiScan struct {
+	Actions   []AiAction `json:"actions"`
+	CreatedAt time.Time  `json:"created_at"`
+
+	// Dropped Delen die niet in de context pasten
+	Dropped  []string           `json:"dropped"`
+	Findings []AiFinding        `json:"findings"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// InputChars Hoeveel tekens van de toestand het model kreeg
+	InputChars int    `json:"input_chars"`
+	Model      string `json:"model"`
+	Summary    string `json:"summary"`
+}
+
+// AiSettings defines model for AiSettings.
+type AiSettings struct {
+	// AllowCommands De AI mag shellcommando's voorstellen (altijd met bevestiging)
+	AllowCommands  bool `json:"allow_commands"`
+	MaxWaitMinutes int  `json:"max_wait_minutes"`
+
+	// Model Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander
+	Model string `json:"model"`
+
+	// NumCtx De contextgrootte; dezelfde als de andere gebruikers van het model, anders laadt Ollama het opnieuw
+	NumCtx int `json:"num_ctx"`
+
+	// OllamaUrl Het adres van Ollama, zoals http://192.168.10.151:11434
+	OllamaUrl string `json:"ollama_url"`
+
+	// ReleaseAtEnd Het model niet langer in de GPU houden dan het venster (keep_alive tot het einde), tenzij het al langer geladen was; nooit korter dan het al had
+	ReleaseAtEnd          bool                         `json:"release_at_end"`
+	RequestTimeoutSeconds int                          `json:"request_timeout_seconds"`
+	UpdatedAt             nullable.Nullable[time.Time] `json:"updated_at"`
+
+	// ViewerAccess Viewers mogen vragen stellen (alleen lezen, zonder acties)
+	ViewerAccess bool `json:"viewer_access"`
+
+	// Windows De minuten van elk uur waarin ClusterForge de GPU mag gebruiken, zoals 00-20,35-45; leeg = altijd
+	Windows      string `json:"windows"`
+	WindowsLabel string `json:"windows_label"`
+}
+
+// AiSettingsInput defines model for AiSettingsInput.
+type AiSettingsInput struct {
+	AllowCommands         bool    `json:"allow_commands"`
+	MaxWaitMinutes        int     `json:"max_wait_minutes"`
+	Model                 string  `json:"model"`
+	NumCtx                int     `json:"num_ctx"`
+	OllamaUrl             string  `json:"ollama_url"`
+	Password              *string `json:"password,omitempty"`
+	ReleaseAtEnd          bool    `json:"release_at_end"`
+	RequestTimeoutSeconds int     `json:"request_timeout_seconds"`
+	TotpCode              *string `json:"totp_code,omitempty"`
+	ViewerAccess          bool    `json:"viewer_access"`
+	Windows               string  `json:"windows"`
+}
+
+// AiStatus defines model for AiStatus.
+type AiStatus struct {
+	// CanAct Jij mag acties bevestigen en scans starten (beheerder)
+	CanAct bool `json:"can_act"`
+
+	// CanAsk Jij mag vragen stellen
+	CanAsk         bool                      `json:"can_ask"`
+	Gate           AiGate                    `json:"gate"`
+	LastScan       nullable.Nullable[AiScan] `json:"last_scan"`
+	PendingActions int                       `json:"pending_actions"`
+	Queued         int                       `json:"queued"`
+	Running        int                       `json:"running"`
+	ScanJob        nullable.Nullable[AiJob]  `json:"scan_job"`
+	Settings       AiSettings                `json:"settings"`
+}
+
+// AiToolDef defines model for AiToolDef.
+type AiToolDef struct {
+	Description string        `json:"description"`
+	Kind        AiToolDefKind `json:"kind"`
+	Name        string        `json:"name"`
+
+	// Parameters JSON-schema van de invoer
+	Parameters map[string]interface{} `json:"parameters"`
+	Risk       *string                `json:"risk,omitempty"`
+	Scope      string                 `json:"scope"`
+}
+
+// AiToolDefKind defines model for AiToolDef.Kind.
+type AiToolDefKind string
+
 // AivExt defines model for AivExt.
 type AivExt struct {
 	// Bundled De versie die ClusterForge meebrengt
@@ -6294,7 +6944,7 @@ type ApiTokenInput struct {
 	// Rate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
 	Rate *ApiTokenInputRate `json:"rate,omitempty"`
 
-	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
+	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit
@@ -14987,6 +15637,64 @@ type OidcTestResult struct {
 	Ok                    bool    `json:"ok"`
 }
 
+// OllamaAccess defines model for OllamaAccess.
+type OllamaAccess struct {
+	Error    string `json:"error"`
+	Settings struct {
+		ExtraSources []string `json:"extra_sources"`
+
+		// OnlyAllowed De Ollama-poort dichtzetten voor alle andere adressen (standaard uit)
+		OnlyAllowed bool                         `json:"only_allowed"`
+		UpdatedAt   nullable.Nullable[time.Time] `json:"updated_at"`
+	} `json:"settings"`
+	SyncedAt nullable.Nullable[time.Time] `json:"synced_at"`
+	Targets  []OllamaAccessTarget         `json:"targets"`
+}
+
+// OllamaAccessSource defines model for OllamaAccessSource.
+type OllamaAccessSource struct {
+	Address   string                 `json:"address"`
+	ClusterId *openapi_types.UUID    `json:"cluster_id,omitempty"`
+	Kind      OllamaAccessSourceKind `json:"kind"`
+	Label     string                 `json:"label"`
+	NodeId    *openapi_types.UUID    `json:"node_id,omitempty"`
+}
+
+// OllamaAccessSourceKind defines model for OllamaAccessSource.Kind.
+type OllamaAccessSourceKind string
+
+// OllamaAccessTarget defines model for OllamaAccessTarget.
+type OllamaAccessTarget struct {
+	Applied bool `json:"applied"`
+
+	// Blocked Verkeer naar de Ollama-poort dat ufw de laatste 24 uur weggooide
+	Blocked []struct {
+		Count    int64     `json:"count"`
+		LastSeen time.Time `json:"last_seen"`
+		Source   string    `json:"source"`
+	} `json:"blocked"`
+
+	// Firewall De stand van de firewall van de AI-machine: off, preview, managed; leeg als ze geen node is
+	Firewall string                                `json:"firewall"`
+	Host     string                                `json:"host"`
+	Hostname string                                `json:"hostname"`
+	NodeId   nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	Notes    []string                              `json:"notes"`
+	Port     string                                `json:"port"`
+	Rules    []struct {
+		Action  OllamaAccessTargetRulesAction `json:"action"`
+		Comment string                        `json:"comment"`
+		Present bool                          `json:"present"`
+		Source  string                        `json:"source"`
+	} `json:"rules"`
+	Sources []OllamaAccessSource `json:"sources"`
+	Url     string               `json:"url"`
+	Users   []string             `json:"users"`
+}
+
+// OllamaAccessTargetRulesAction defines model for OllamaAccessTarget.Rules.Action.
+type OllamaAccessTargetRulesAction string
+
 // PbsOrphan defines model for PbsOrphan.
 type PbsOrphan struct {
 	BackupId   string    `json:"backup_id"`
@@ -18991,6 +19699,42 @@ type SetAgentUpgradeProdAutoJSONBody struct {
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
+// ListAiActionsParams defines parameters for ListAiActions.
+type ListAiActionsParams struct {
+	Status *ListAiActionsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAiActionsParamsStatus defines parameters for ListAiActions.
+type ListAiActionsParamsStatus string
+
+// RejectAiActionJSONBody defines parameters for RejectAiAction.
+type RejectAiActionJSONBody struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ListAiAuditParams defines parameters for ListAiAudit.
+type ListAiAuditParams struct {
+	// Before Het id van de laatste regel van de vorige pagina
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// AskAiJSONBody defines parameters for AskAi.
+type AskAiJSONBody struct {
+	ConversationId nullable.Nullable[openapi_types.UUID] `json:"conversation_id,omitempty"`
+	Question       string                                `json:"question"`
+}
+
+// TestAiJSONBody defines parameters for TestAi.
+type TestAiJSONBody struct {
+	// Model Leeg = het bewaarde model
+	Model *string `json:"model,omitempty"`
+
+	// OllamaUrl Leeg = het bewaarde adres
+	OllamaUrl *string `json:"ollama_url,omitempty"`
+}
+
 // GetAiverslagApiParams defines parameters for GetAiverslagApi.
 type GetAiverslagApiParams struct {
 	// Path Zoals /api/state
@@ -19880,6 +20624,14 @@ type UseNtfyForNotifyJSONBody struct {
 	Replace bool `json:"replace"`
 }
 
+// UpdateOllamaAccessJSONBody defines parameters for UpdateOllamaAccess.
+type UpdateOllamaAccessJSONBody struct {
+	ExtraSources []string `json:"extra_sources"`
+
+	// OnlyAllowed De Ollama-poort dichtzetten voor alle andere adressen (standaard uit: andere gebruikers van Ollama blijven erbij)
+	OnlyAllowed bool `json:"only_allowed"`
+}
+
 // GetOpenApiSpecParams defines parameters for GetOpenApiSpec.
 type GetOpenApiSpecParams struct {
 	// Download Gezet: als bijlage clusterforge-openapi.yaml
@@ -20293,6 +21045,21 @@ type ClaimAgentJSONRequestBody = ClaimRequest
 
 // EnrollAgentJSONRequestBody defines body for EnrollAgent for application/json ContentType.
 type EnrollAgentJSONRequestBody = EnrollRequest
+
+// ExecuteAiActionJSONRequestBody defines body for ExecuteAiAction for application/json ContentType.
+type ExecuteAiActionJSONRequestBody = AiExecuteInput
+
+// RejectAiActionJSONRequestBody defines body for RejectAiAction for application/json ContentType.
+type RejectAiActionJSONRequestBody RejectAiActionJSONBody
+
+// AskAiJSONRequestBody defines body for AskAi for application/json ContentType.
+type AskAiJSONRequestBody AskAiJSONBody
+
+// UpdateAiSettingsJSONRequestBody defines body for UpdateAiSettings for application/json ContentType.
+type UpdateAiSettingsJSONRequestBody = AiSettingsInput
+
+// TestAiJSONRequestBody defines body for TestAi for application/json ContentType.
+type TestAiJSONRequestBody TestAiJSONBody
 
 // CallAiverslagJSONRequestBody defines body for CallAiverslag for application/json ContentType.
 type CallAiverslagJSONRequestBody CallAiverslagJSONBody
@@ -20753,6 +21520,9 @@ type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
 // UseNtfyForNotifyJSONRequestBody defines body for UseNtfyForNotify for application/json ContentType.
 type UseNtfyForNotifyJSONRequestBody UseNtfyForNotifyJSONBody
 
+// UpdateOllamaAccessJSONRequestBody defines body for UpdateOllamaAccess for application/json ContentType.
+type UpdateOllamaAccessJSONRequestBody UpdateOllamaAccessJSONBody
+
 // DownloadOpnsenseBackupJSONRequestBody defines body for DownloadOpnsenseBackup for application/json ContentType.
 type DownloadOpnsenseBackupJSONRequestBody = PveObject
 
@@ -21079,6 +21849,63 @@ type ServerInterface interface {
 	// RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 	// (POST /agents/{agentId}/revoke)
 	RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID)
+	// ListAiActions De acties die de AI voorstelde (assistent, scan, API), nieuwste eerst (admin)
+	// (GET /ai/actions)
+	ListAiActions(w http.ResponseWriter, r *http.Request, params ListAiActionsParams)
+	// GetAiAction Een voorgestelde actie (admin)
+	// (GET /ai/actions/{actionId})
+	GetAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// ExecuteAiAction Een voorgestelde actie bevestigen en uitvoeren (admin), met jouw sessie en de controles van de gewone knop: op prod de slug overtikken, bij hoog risico je wachtwoord of code. Antwoordt 409 needs_confirmation of 403 met wat er nog nodig is; de actie blijft dan wachten.
+	// (POST /ai/actions/{actionId}/execute)
+	ExecuteAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// RejectAiAction Een voorgestelde actie weigeren (admin)
+	// (POST /ai/actions/{actionId}/reject)
+	RejectAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID)
+	// ListAiAudit Het auditlog van de AI (admin): elke tool die hij las, elke vraag aan het model, elk voorstel, elke bevestiging en weigering; 90 dagen
+	// (GET /ai/audit)
+	ListAiAudit(w http.ResponseWriter, r *http.Request, params ListAiAuditParams)
+	// ListAiConversations Je gesprekken met de AI-assistent, nieuwste eerst
+	// (GET /ai/conversations)
+	ListAiConversations(w http.ResponseWriter, r *http.Request)
+	// AskAi Een vraag stellen, in een nieuw of bestaand gesprek. De vraag wacht in de wachtrij op een GPU-venster; het antwoord komt in het gesprek
+	// (POST /ai/conversations)
+	AskAi(w http.ResponseWriter, r *http.Request)
+	// DeleteAiConversation Een gesprek wissen (de voorstellen en het auditlog blijven)
+	// (DELETE /ai/conversations/{conversationId})
+	DeleteAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID)
+	// GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
+	// (GET /ai/conversations/{conversationId})
+	GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID)
+	// GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
+	// (GET /ai/jobs/{jobId})
+	GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// CancelAiJob Een wachtende of lopende vraag of scan annuleren
+	// (POST /ai/jobs/{jobId}/cancel)
+	CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// ListAiScans De laatste AI-scans en de scan die nog wacht of loopt (admin)
+	// (GET /ai/scans)
+	ListAiScans(w http.ResponseWriter, r *http.Request)
+	// StartAiScan Een AI-scan starten (admin): de hele toestand van ClusterForge naar het model, dat bevindingen met impact en fixes geeft
+	// (POST /ai/scans)
+	StartAiScan(w http.ResponseWriter, r *http.Request)
+	// GetAiScan Een AI-scan met zijn voorgestelde acties (admin)
+	// (GET /ai/scans/{scanId})
+	GetAiScan(w http.ResponseWriter, r *http.Request, scanId openapi_types.UUID)
+	// GetAiSettings De instellingen van de AI (adres van Ollama, model, contextgrootte, GPU-vensters)
+	// (GET /ai/settings)
+	GetAiSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateAiSettings De instellingen bewaren (admin). Een ander adres van Ollama of commando's toelaten vraagt je wachtwoord of code
+	// (PUT /ai/settings)
+	UpdateAiSettings(w http.ResponseWriter, r *http.Request)
+	// GetAiStatus De stand van de AI (plugin ai, 7/12): Ollama, model, GPU-venster, wachtrij, voorstellen en de laatste scan
+	// (GET /ai/status)
+	GetAiStatus(w http.ResponseWriter, r *http.Request)
+	// TestAi Ollama nu nakijken (admin): bereikbaar, versie, modellen, wat er in de GPU staat en of het venster open is. Leest alleen; laadt geen model
+	// (POST /ai/test)
+	TestAi(w http.ResponseWriter, r *http.Request)
+	// ListAiTools Het tool-schema voor een AI-client (de AI-API, /api/ai/v1): de leestools en de acties per scope
+	// (GET /ai/tools)
+	ListAiTools(w http.ResponseWriter, r *http.Request)
 	// ListAiverslag De nodes met AI-verslag en of ClusterForge ze via de agent kan lezen (fase 38)
 	// (GET /aiverslag)
 	ListAiverslag(w http.ResponseWriter, r *http.Request)
@@ -22186,6 +23013,15 @@ type ServerInterface interface {
 	// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/use)
 	UseNtfyForNotify(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetOllamaAccess Toegang tot Ollama (plugin ollama-toegang, 7/12): wie naar Ollama op de AI-machine mag en de regels daarvoor
+	// (GET /ollama-access)
+	GetOllamaAccess(w http.ResponseWriter, r *http.Request)
+	// UpdateOllamaAccess Extra bronnen en "de rest dicht" bewaren (admin); de regels volgen meteen
+	// (PUT /ollama-access)
+	UpdateOllamaAccess(w http.ResponseWriter, r *http.Request)
+	// SyncOllamaAccess De regels nu bijwerken (admin)
+	// (POST /ollama-access/sync)
+	SyncOllamaAccess(w http.ResponseWriter, r *http.Request)
 	// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
 	// (GET /openapi.yaml)
 	GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams)
@@ -22972,6 +23808,120 @@ func (_ Unimplemented) EnrollAgent(w http.ResponseWriter, r *http.Request) {
 // RevokeAgent Agent intrekken (admin); de verbinding wordt meteen verbroken
 // (POST /agents/{agentId}/revoke)
 func (_ Unimplemented) RevokeAgent(w http.ResponseWriter, r *http.Request, agentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiActions De acties die de AI voorstelde (assistent, scan, API), nieuwste eerst (admin)
+// (GET /ai/actions)
+func (_ Unimplemented) ListAiActions(w http.ResponseWriter, r *http.Request, params ListAiActionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiAction Een voorgestelde actie (admin)
+// (GET /ai/actions/{actionId})
+func (_ Unimplemented) GetAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExecuteAiAction Een voorgestelde actie bevestigen en uitvoeren (admin), met jouw sessie en de controles van de gewone knop: op prod de slug overtikken, bij hoog risico je wachtwoord of code. Antwoordt 409 needs_confirmation of 403 met wat er nog nodig is; de actie blijft dan wachten.
+// (POST /ai/actions/{actionId}/execute)
+func (_ Unimplemented) ExecuteAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectAiAction Een voorgestelde actie weigeren (admin)
+// (POST /ai/actions/{actionId}/reject)
+func (_ Unimplemented) RejectAiAction(w http.ResponseWriter, r *http.Request, actionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiAudit Het auditlog van de AI (admin): elke tool die hij las, elke vraag aan het model, elk voorstel, elke bevestiging en weigering; 90 dagen
+// (GET /ai/audit)
+func (_ Unimplemented) ListAiAudit(w http.ResponseWriter, r *http.Request, params ListAiAuditParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiConversations Je gesprekken met de AI-assistent, nieuwste eerst
+// (GET /ai/conversations)
+func (_ Unimplemented) ListAiConversations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AskAi Een vraag stellen, in een nieuw of bestaand gesprek. De vraag wacht in de wachtrij op een GPU-venster; het antwoord komt in het gesprek
+// (POST /ai/conversations)
+func (_ Unimplemented) AskAi(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAiConversation Een gesprek wissen (de voorstellen en het auditlog blijven)
+// (DELETE /ai/conversations/{conversationId})
+func (_ Unimplemented) DeleteAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
+// (GET /ai/conversations/{conversationId})
+func (_ Unimplemented) GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
+// (GET /ai/jobs/{jobId})
+func (_ Unimplemented) GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelAiJob Een wachtende of lopende vraag of scan annuleren
+// (POST /ai/jobs/{jobId}/cancel)
+func (_ Unimplemented) CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiScans De laatste AI-scans en de scan die nog wacht of loopt (admin)
+// (GET /ai/scans)
+func (_ Unimplemented) ListAiScans(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartAiScan Een AI-scan starten (admin): de hele toestand van ClusterForge naar het model, dat bevindingen met impact en fixes geeft
+// (POST /ai/scans)
+func (_ Unimplemented) StartAiScan(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiScan Een AI-scan met zijn voorgestelde acties (admin)
+// (GET /ai/scans/{scanId})
+func (_ Unimplemented) GetAiScan(w http.ResponseWriter, r *http.Request, scanId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiSettings De instellingen van de AI (adres van Ollama, model, contextgrootte, GPU-vensters)
+// (GET /ai/settings)
+func (_ Unimplemented) GetAiSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAiSettings De instellingen bewaren (admin). Een ander adres van Ollama of commando's toelaten vraagt je wachtwoord of code
+// (PUT /ai/settings)
+func (_ Unimplemented) UpdateAiSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAiStatus De stand van de AI (plugin ai, 7/12): Ollama, model, GPU-venster, wachtrij, voorstellen en de laatste scan
+// (GET /ai/status)
+func (_ Unimplemented) GetAiStatus(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestAi Ollama nu nakijken (admin): bereikbaar, versie, modellen, wat er in de GPU staat en of het venster open is. Leest alleen; laadt geen model
+// (POST /ai/test)
+func (_ Unimplemented) TestAi(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiTools Het tool-schema voor een AI-client (de AI-API, /api/ai/v1): de leestools en de acties per scope
+// (GET /ai/tools)
+func (_ Unimplemented) ListAiTools(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25189,6 +26139,24 @@ func (_ Unimplemented) UseNtfyForNotify(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOllamaAccess Toegang tot Ollama (plugin ollama-toegang, 7/12): wie naar Ollama op de AI-machine mag en de regels daarvoor
+// (GET /ollama-access)
+func (_ Unimplemented) GetOllamaAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOllamaAccess Extra bronnen en "de rest dicht" bewaren (admin); de regels volgen meteen
+// (PUT /ollama-access)
+func (_ Unimplemented) UpdateOllamaAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SyncOllamaAccess De regels nu bijwerken (admin)
+// (POST /ollama-access/sync)
+func (_ Unimplemented) SyncOllamaAccess(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
 // (GET /openapi.yaml)
 func (_ Unimplemented) GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams) {
@@ -26791,6 +27759,432 @@ func (siw *ServerInterfaceWrapper) RevokeAgent(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeAgent(w, r, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiActions operation middleware
+func (siw *ServerInterfaceWrapper) ListAiActions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAiActionsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiActions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiAction operation middleware
+func (siw *ServerInterfaceWrapper) GetAiAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiAction(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecuteAiAction operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteAiAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteAiAction(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectAiAction operation middleware
+func (siw *ServerInterfaceWrapper) RejectAiAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "actionId" -------------
+	var actionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "actionId", chi.URLParam(r, "actionId"), &actionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectAiAction(w, r, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiAudit operation middleware
+func (siw *ServerInterfaceWrapper) ListAiAudit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAiAuditParams
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiConversations operation middleware
+func (siw *ServerInterfaceWrapper) ListAiConversations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiConversations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskAi operation middleware
+func (siw *ServerInterfaceWrapper) AskAi(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskAi(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAiConversation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAiConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "conversationId" -------------
+	var conversationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "conversationId", chi.URLParam(r, "conversationId"), &conversationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "conversationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAiConversation(w, r, conversationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiConversation operation middleware
+func (siw *ServerInterfaceWrapper) GetAiConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "conversationId" -------------
+	var conversationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "conversationId", chi.URLParam(r, "conversationId"), &conversationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "conversationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiConversation(w, r, conversationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiJob operation middleware
+func (siw *ServerInterfaceWrapper) GetAiJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelAiJob operation middleware
+func (siw *ServerInterfaceWrapper) CancelAiJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelAiJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiScans operation middleware
+func (siw *ServerInterfaceWrapper) ListAiScans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiScans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAiScan operation middleware
+func (siw *ServerInterfaceWrapper) StartAiScan(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAiScan(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiScan operation middleware
+func (siw *ServerInterfaceWrapper) GetAiScan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "scanId" -------------
+	var scanId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scanId", chi.URLParam(r, "scanId"), &scanId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scanId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiScan(w, r, scanId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAiSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAiSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAiSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAiSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAiStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestAi operation middleware
+func (siw *ServerInterfaceWrapper) TestAi(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestAi(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiTools operation middleware
+func (siw *ServerInterfaceWrapper) ListAiTools(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiTools(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37252,6 +38646,48 @@ func (siw *ServerInterfaceWrapper) UseNtfyForNotify(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetOllamaAccess operation middleware
+func (siw *ServerInterfaceWrapper) GetOllamaAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOllamaAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOllamaAccess operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOllamaAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOllamaAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncOllamaAccess operation middleware
+func (siw *ServerInterfaceWrapper) SyncOllamaAccess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncOllamaAccess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenApiSpec operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenApiSpec(w http.ResponseWriter, r *http.Request) {
 
@@ -43172,6 +44608,72 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/aiverslag/{node}/install", wrapper.InstallAiverslagExt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/status", wrapper.GetAiStatus)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/settings", wrapper.GetAiSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/ai/settings", wrapper.UpdateAiSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/test", wrapper.TestAi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/conversations", wrapper.ListAiConversations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/conversations", wrapper.AskAi)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/ai/conversations/{conversationId}", wrapper.DeleteAiConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/conversations/{conversationId}", wrapper.GetAiConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/jobs/{jobId}", wrapper.GetAiJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/jobs/{jobId}/cancel", wrapper.CancelAiJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/scans", wrapper.ListAiScans)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/scans", wrapper.StartAiScan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/scans/{scanId}", wrapper.GetAiScan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/actions", wrapper.ListAiActions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/actions/{actionId}", wrapper.GetAiAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/actions/{actionId}/execute", wrapper.ExecuteAiAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/actions/{actionId}/reject", wrapper.RejectAiAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/audit", wrapper.ListAiAudit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/tools", wrapper.ListAiTools)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ollama-access", wrapper.GetOllamaAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/ollama-access", wrapper.UpdateOllamaAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ollama-access/sync", wrapper.SyncOllamaAccess)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/runbook-steps", wrapper.ListRunbookSteps)

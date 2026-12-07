@@ -513,6 +513,76 @@ camera_koppel() {
   echo "Camera: opnemer $curl_ staat in het platform (Beheer, Plugins, Camera's); zet daar de plugin aan."
 }
 
+# --- AI-assistent (plugin assistent van het platform, 7/12) -----------------
+# Zet de plugin assistent aan of uit en vult zijn instellingen in (adres van
+# Ollama, model, pauzevensters) in de stand van de plugins (setting plugins,
+# docs/plugins.md en docs/assistent.md van het platform), rechtstreeks in de
+# database: aan of uit gaat via de parameter ai_assistent van ClusterForge.
+# De andere instellingen van de plugin blijven zoals ze zijn. Ollama zelf
+# beheert ClusterForge niet. Zonder tabel setting (een versie vóór de
+# migraties) is er niets te doen.
+AI_ENV=/etc/clusterforge/platform-ai.env
+ai_get() { sed -n "s/^$1=//p" "$AI_ENV" 2>/dev/null | tail -n 1; }
+# platform_psql [psql-argumenten]: psql op de database van het platform
+# (PLATFORM_DATABASE_URL), zonder .psqlrc, stoppen bij de eerste fout.
+platform_psql() {
+  p_url=$(env_get PLATFORM_DATABASE_URL)
+  p_rest=${p_url#*://}; p_cred=${p_rest%%@*}; p_hostdb=${p_rest#*@}
+  p_user=${p_cred%%:*}; p_pass=${p_cred#*:}
+  p_host=${p_hostdb%%/*}; p_db=${p_hostdb#*/}; p_port=${p_host##*:}; p_host=${p_host%:*}
+  [ "$p_port" = "$p_host" ] && p_port=5432
+  PGPASSWORD=$p_pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$p_host" -p "$p_port" -U "$p_user" -d "$p_db" "$@"
+}
+# De stand van de plugins als jsonb (een lege als ze geen object is).
+AI_STAND="SELECT CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END AS v FROM setting WHERE key = 'plugins'"
+ai_koppel() {
+  [ -f "$AI_ENV" ] || return 0
+  a_on=$(ai_get AI_ASSISTENT); a_url=$(ai_get OLLAMA_URL); a_model=$(ai_get OLLAMA_MODEL); a_pauze=$(ai_get AI_PAUZE)
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; de AI-assistent niet ingesteld" >&2; return 1; }
+  aq() { platform_psql -v url="$a_url" -v model="$a_model" -v pauze="$a_pauze" "$@"; }
+  have=$(aq -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "AI-assistent: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "$a_on" != aan ]; then
+    # Uit: alleen enabled op false; zonder stand staat hij al uit.
+    res=$(printf '%s\n' "SELECT coalesce(v #>> '{assistent,enabled}', 'false') <> 'true' FROM ($AI_STAND) s;" | aq 2>/dev/null) || res=""
+    if [ "${1:-}" = --check ]; then
+      [ "$res" != f ]
+      return $?
+    fi
+    [ "$res" = f ] || { echo "AI-assistent: staat uit"; return 0; }
+    printf '%s\n' \
+      "UPDATE setting SET value = jsonb_set(s.v, '{assistent}', CASE WHEN jsonb_typeof(s.v -> 'assistent') = 'object'" \
+      "  THEN s.v -> 'assistent' ELSE '{}'::jsonb END || jsonb_build_object('enabled', false), true)::json, updated_at = now()" \
+      "  FROM ($AI_STAND) s WHERE setting.key = 'plugins';" |
+      aq || { echo "de AI-assistent niet uitgezet in de database van het platform" >&2; return 1; }
+    echo "AI-assistent: uitgezet in het platform (zijn instellingen blijven)"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (v #>> '{assistent,installed}') = 'true' AND (v #>> '{assistent,enabled}') = 'true'" \
+      "  AND coalesce(v #>> '{assistent,options,url}', '') = :'url' AND coalesce(v #>> '{assistent,options,model}', '') = :'model'" \
+      "  AND coalesce(v #>> '{assistent,options,pauzevensters}', '') = :'pauze' FROM ($AI_STAND) s;" | aq 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(s.v, '{assistent}', s.r || jsonb_build_object('installed', true, 'enabled', true, 'options'," \
+    "  CASE WHEN jsonb_typeof(s.r -> 'options') = 'object' THEN s.r -> 'options' ELSE '{}'::jsonb END" \
+    "  || jsonb_build_object('url', :'url'::text, 'model', :'model'::text, 'pauzevensters', :'pauze'::text)), true)::json, updated_at = now()" \
+    "  FROM (SELECT v, CASE WHEN jsonb_typeof(v -> 'assistent') = 'object' THEN v -> 'assistent' ELSE '{}'::jsonb END AS r" \
+    "  FROM ($AI_STAND) t) s WHERE setting.key = 'plugins';" |
+    aq || { echo "de AI-assistent niet ingesteld in de database van het platform" >&2; return 1; }
+  if grep -q 'id="assistent"' "$SRC/../../api/app/plugins/catalog.py" 2>/dev/null; then
+    echo "AI-assistent: aan in het platform, Ollama $a_url${a_model:+, model $a_model}${a_pauze:+, pauze $a_pauze}"
+  else
+    echo "AI-assistent: ingesteld; deze versie van het platform heeft de plugin assistent nog niet (hij komt aan met een versie die hem heeft)"
+  fi
+}
+
 # De TURN-server van Gesprekken (7/12, turn-ctl.sh): hetzelfde geheim in de
 # plugin Gesprekken van het platform (setting 'plugins', gesprekken.options
 # turn_secret), en met TURN_ADRES ook de adressen voor de browsers (turn en
@@ -1688,6 +1758,14 @@ status() {
     chk nas "NAS-share ($(env_get NAS_DIR))" "$([ "$ns" = 0 ] && echo 1 || echo 0)" amber \
       "$(case $ns in 0) echo gemount ;; 1) echo "de map ontbreekt of antwoordt niet" ;; *) echo "geen mountpoint: de share is niet gemount" ;; esac)"
   fi
+  # De AI-assistent (plugin assistent): Ollama op de AI-machine moet vanaf
+  # elke node bereikbaar zijn, het platform kan overal draaien.
+  if [ "$(ai_get AI_ASSISTENT)" = aan ]; then
+    au=$(ai_get OLLAMA_URL); au=${au%/}
+    av=$(curl -fsS --max-time 3 "$au/api/version" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p')
+    chk ollama "Ollama voor de AI-assistent" "$([ -n "$av" ] && echo 1 || echo 0)" amber \
+      "$([ -n "$av" ] && echo "$au bereikbaar (versie $av)" || echo "$au niet bereikbaar vanaf deze node: Ollama luistert niet op het netwerk, of een firewall (ClusterForge, Firewall, Toegang tot Ollama)")"
+  fi
   sw=0; systemctl is-active --quiet cf-seaweedfs && sw=1
   chk seaweedfs "SeaweedFS (master, volume, filer)" "$sw" red "$(systemctl is-active cf-seaweedfs 2>/dev/null)"
   vb=$(du -sb /srv/seaweedfs/volume 2>/dev/null | cut -f1)
@@ -1929,6 +2007,7 @@ case "${1:-}" in
   db-backup) db_backup ;;
   camera-koppel) shift; camera_koppel "$@" ;;
   turn-koppel) shift; turn_koppel "$@" ;;
+  ai-koppel) shift; ai_koppel "$@" ;;
   status) shift; status "$@" ;;
   modellen) shift; modellen "$@" ;;
   virusscan) shift; virusscan "$@" ;;
@@ -1955,7 +2034,7 @@ case "${1:-}" in
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel" >&2
     exit 2
     ;;
 esac

@@ -2033,6 +2033,374 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /ai/status:
+    get:
+      operationId: getAiStatus
+      summary: "De stand van de AI (plugin ai, 7/12): Ollama, model, GPU-venster, wachtrij, voorstellen en de laatste scan"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+  /ai/settings:
+    get:
+      operationId: getAiSettings
+      summary: De instellingen van de AI (adres van Ollama, model, contextgrootte, GPU-vensters)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateAiSettings
+      summary: "De instellingen bewaren (admin). Een ander adres van Ollama of commando's toelaten vraagt je wachtwoord of code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiSettingsInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /ai/test:
+    post:
+      operationId: testAi
+      summary: "Ollama nu nakijken (admin): bereikbaar, versie, modellen, wat er in de GPU staat en of het venster open is. Leest alleen; laadt geen model"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ollama_url: { type: string, description: Leeg = het bewaarde adres }
+                model: { type: string, description: Leeg = het bewaarde model }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiGate" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /ai/conversations:
+    get:
+      operationId: listAiConversations
+      summary: Je gesprekken met de AI-assistent, nieuwste eerst
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiConversation" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: askAi
+      summary: "Een vraag stellen, in een nieuw of bestaand gesprek. De vraag wacht in de wachtrij op een GPU-venster; het antwoord komt in het gesprek"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, minLength: 1, maxLength: 4000 }
+                conversation_id: { type: string, format: uuid, nullable: true }
+      responses:
+        "202":
+          description: In de wachtrij
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiConversationDetail" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /ai/conversations/{conversationId}:
+    parameters:
+      - { name: conversationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAiConversation
+      summary: Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiConversationDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteAiConversation
+      summary: Een gesprek wissen (de voorstellen en het auditlog blijven)
+      responses:
+        "204": { description: Gewist }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{jobId}:
+    get:
+      operationId: getAiJob
+      summary: Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/jobs/{jobId}/cancel:
+    post:
+      operationId: cancelAiJob
+      summary: Een wachtende of lopende vraag of scan annuleren
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/scans:
+    get:
+      operationId: listAiScans
+      summary: De laatste AI-scans en de scan die nog wacht of loopt (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, job]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiScan" } }
+                  job:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/AiJob" }]
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startAiScan
+      summary: "Een AI-scan starten (admin): de hele toestand van ClusterForge naar het model, dat bevindingen met impact en fixes geeft"
+      responses:
+        "202":
+          description: In de wachtrij
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /ai/scans/{scanId}:
+    get:
+      operationId: getAiScan
+      summary: Een AI-scan met zijn voorgestelde acties (admin)
+      parameters:
+        - { name: scanId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiScan" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/actions:
+    get:
+      operationId: listAiActions
+      summary: De acties die de AI voorstelde (assistent, scan, API), nieuwste eerst (admin)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, running, done, failed, rejected, expired] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pending]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiAction" } }
+                  pending: { type: integer, description: Voorstellen die op een bevestiging wachten }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /ai/actions/{actionId}:
+    get:
+      operationId: getAiAction
+      summary: Een voorgestelde actie (admin)
+      parameters:
+        - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiAction" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ai/actions/{actionId}/execute:
+    post:
+      operationId: executeAiAction
+      summary: >-
+        Een voorgestelde actie bevestigen en uitvoeren (admin), met jouw sessie en
+        de controles van de gewone knop: op prod de slug overtikken, bij hoog
+        risico je wachtwoord of code. Antwoordt 409 needs_confirmation of 403 met
+        wat er nog nodig is; de actie blijft dan wachten.
+      parameters:
+        - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiExecuteInput" }
+      responses:
+        "200":
+          description: Uitgevoerd (of mislukt; zie status van de actie)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiExecuteResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /ai/actions/{actionId}/reject:
+    post:
+      operationId: rejectAiAction
+      summary: Een voorgestelde actie weigeren (admin)
+      parameters:
+        - { name: actionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 300 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiAction" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /ai/audit:
+    get:
+      operationId: listAiAudit
+      summary: "Het auditlog van de AI (admin): elke tool die hij las, elke vraag aan het model, elk voorstel, elke bevestiging en weigering; 90 dagen"
+      parameters:
+        - { name: before, in: query, schema: { type: integer, format: int64 }, description: Het id van de laatste regel van de vorige pagina }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiAuditEntry" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /ai/tools:
+    get:
+      operationId: listAiTools
+      summary: "Het tool-schema voor een AI-client (de AI-API, /api/ai/v1): de leestools en de acties per scope"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tools, scopes]
+                properties:
+                  tools: { type: array, items: { $ref: "#/components/schemas/AiToolDef" } }
+                  scopes:
+                    type: array
+                    items:
+                      type: object
+                      required: [scope, description]
+                      properties:
+                        scope: { type: string }
+                        description: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+  /ollama-access:
+    get:
+      operationId: getOllamaAccess
+      summary: "Toegang tot Ollama (plugin ollama-toegang, 7/12): wie naar Ollama op de AI-machine mag en de regels daarvoor"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OllamaAccess" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateOllamaAccess
+      summary: Extra bronnen en "de rest dicht" bewaren (admin); de regels volgen meteen
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [extra_sources, only_allowed]
+              properties:
+                extra_sources: { type: array, maxItems: 20, items: { type: string } }
+                only_allowed: { type: boolean, description: "De Ollama-poort dichtzetten voor alle andere adressen (standaard uit: andere gebruikers van Ollama blijven erbij)" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OllamaAccess" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /ollama-access/sync:
+    post:
+      operationId: syncOllamaAccess
+      summary: De regels nu bijwerken (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OllamaAccess" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /runbook-steps:
     get:
       operationId: listRunbookSteps
@@ -11955,6 +12323,305 @@ components:
         sub: { type: string }
         result: { type: string }
         since: { type: integer, format: int64, description: Unix-seconden }
+    AiSettings:
+      type: object
+      required: [ollama_url, model, num_ctx, windows, windows_label, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access, updated_at]
+      properties:
+        ollama_url: { type: string, description: "Het adres van Ollama, zoals http://192.168.10.151:11434" }
+        model: { type: string, description: "Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander" }
+        num_ctx: { type: integer, description: "De contextgrootte; dezelfde als de andere gebruikers van het model, anders laadt Ollama het opnieuw" }
+        windows: { type: string, description: "De minuten van elk uur waarin ClusterForge de GPU mag gebruiken, zoals 00-20,35-45; leeg = altijd" }
+        windows_label: { type: string }
+        request_timeout_seconds: { type: integer }
+        max_wait_minutes: { type: integer }
+        release_at_end: { type: boolean, description: "Het model niet langer in de GPU houden dan het venster (keep_alive tot het einde), tenzij het al langer geladen was; nooit korter dan het al had" }
+        allow_commands: { type: boolean, description: "De AI mag shellcommando's voorstellen (altijd met bevestiging)" }
+        viewer_access: { type: boolean, description: "Viewers mogen vragen stellen (alleen lezen, zonder acties)" }
+        updated_at: { type: string, format: date-time, nullable: true }
+    AiSettingsInput:
+      type: object
+      required: [ollama_url, model, num_ctx, windows, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access]
+      properties:
+        ollama_url: { type: string, maxLength: 200 }
+        model: { type: string, maxLength: 100 }
+        num_ctx: { type: integer, minimum: 2048, maximum: 262144 }
+        windows: { type: string, maxLength: 200 }
+        request_timeout_seconds: { type: integer, minimum: 10, maximum: 3600 }
+        max_wait_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        release_at_end: { type: boolean }
+        allow_commands: { type: boolean }
+        viewer_access: { type: boolean }
+        password: { type: string }
+        totp_code: { type: string }
+    AiModel:
+      type: object
+      required: [name, size]
+      properties:
+        name: { type: string }
+        size: { type: integer, format: int64 }
+        family: { type: string }
+        parameter_size: { type: string }
+        quantization_level: { type: string }
+    AiLoadedModel:
+      type: object
+      required: [name, size_vram, context_length, expires_at]
+      properties:
+        name: { type: string }
+        size_vram: { type: integer, format: int64 }
+        context_length: { type: integer }
+        expires_at: { type: string, format: date-time, nullable: true }
+    AiGate:
+      type: object
+      required: [ok, why, checked_at, reachable, version, models, model_present, loaded, num_ctx, window_open, closes_at, next_open_at]
+      properties:
+        ok: { type: boolean, description: "Een vraag kan nu: venster open, Ollama bereikbaar, model aanwezig, geen ander model in de GPU" }
+        why: { type: string, description: Waarom niet }
+        checked_at: { type: string, format: date-time, nullable: true }
+        reachable: { type: boolean }
+        version: { type: string }
+        models: { type: array, items: { $ref: "#/components/schemas/AiModel" } }
+        model_present: { type: boolean }
+        loaded: { type: array, items: { $ref: "#/components/schemas/AiLoadedModel" } }
+        num_ctx: { type: integer, description: "De contextgrootte voor de volgende vraag (die van het geladen model)" }
+        window_open: { type: boolean }
+        closes_at: { type: string, format: date-time, nullable: true }
+        next_open_at: { type: string, format: date-time, nullable: true }
+    AiProgress:
+      type: object
+      required: [phase, round, reading]
+      properties:
+        phase: { type: string, description: "lezen, denken of voorstellen" }
+        round: { type: integer }
+        reading: { type: array, items: { type: string } }
+    AiJob:
+      type: object
+      required: [id, kind, status, attempts, error, result_id, created_at, deadline, started_at, finished_at, position, waiting, progress]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [ask, scan] }
+        status: { type: string, enum: [queued, running, done, failed, timeout, canceled] }
+        attempts: { type: integer }
+        error: { type: string }
+        result_id: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        deadline: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+        position: { type: integer, description: "De plaats in de wachtrij (1 = de volgende); 0 als hij niet wacht" }
+        waiting: { type: string, description: Waarop een wachtende vraag wacht }
+        progress: { $ref: "#/components/schemas/AiProgress" }
+    AiStatus:
+      type: object
+      required: [settings, gate, queued, running, pending_actions, last_scan, scan_job, can_ask, can_act]
+      properties:
+        settings: { $ref: "#/components/schemas/AiSettings" }
+        gate: { $ref: "#/components/schemas/AiGate" }
+        queued: { type: integer }
+        running: { type: integer }
+        pending_actions: { type: integer }
+        last_scan:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AiScan" }]
+        scan_job:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AiJob" }]
+        can_ask: { type: boolean, description: Jij mag vragen stellen }
+        can_act: { type: boolean, description: "Jij mag acties bevestigen en scans starten (beheerder)" }
+    AiConversation:
+      type: object
+      required: [id, title, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AiRead:
+      type: object
+      required: [tool, ok]
+      properties:
+        tool: { type: string }
+        input: { type: object, additionalProperties: true }
+        ok: { type: boolean }
+        error: { type: string }
+    AiMessageMeta:
+      type: object
+      properties:
+        model: { type: string }
+        rounds: { type: integer }
+        reads: { type: array, items: { $ref: "#/components/schemas/AiRead" } }
+        actions: { type: array, items: { type: string }, description: De ids van de voorgestelde acties }
+        notes: { type: array, items: { type: string } }
+        seconds: { type: number }
+    AiMessage:
+      type: object
+      required: [id, role, content, meta, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        meta: { $ref: "#/components/schemas/AiMessageMeta" }
+        created_at: { type: string, format: date-time }
+    AiConversationDetail:
+      allOf:
+        - $ref: "#/components/schemas/AiConversation"
+        - type: object
+          required: [messages, actions, job]
+          properties:
+            messages: { type: array, items: { $ref: "#/components/schemas/AiMessage" } }
+            actions: { type: array, items: { $ref: "#/components/schemas/AiAction" } }
+            job:
+              nullable: true
+              allOf: [{ $ref: "#/components/schemas/AiJob" }]
+    AiAction:
+      type: object
+      required: [id, source, tool, label, title, reason, risk, args, method, path, body, confirm_fields, status, created_at, expires_at, decided_by, decided_at, result_status, result, job_id, conversation_id, scan_id]
+      properties:
+        id: { type: string, format: uuid }
+        source: { type: string, enum: [assistant, scan, api] }
+        tool: { type: string }
+        label: { type: string }
+        title: { type: string }
+        reason: { type: string }
+        risk: { type: string, enum: [laag, middel, hoog] }
+        args: { type: object, additionalProperties: true }
+        method: { type: string }
+        path: { type: string, description: "De aanroep van de API van ClusterForge (zonder /api/v1)" }
+        body: { type: object, additionalProperties: true, nullable: true }
+        confirm_fields: { type: array, items: { type: string }, description: "Bevestigingen die de knop kan vragen: confirm (slug), password, totp_code" }
+        status: { type: string, enum: [pending, running, done, failed, rejected, expired] }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        decided_by: { type: string, description: Wie bevestigde of weigerde }
+        decided_at: { type: string, format: date-time, nullable: true }
+        result_status: { type: integer, nullable: true }
+        result: { description: Het antwoord van de API }
+        job_id: { type: string, format: uuid, nullable: true, description: De taak die de actie startte }
+        conversation_id: { type: string, format: uuid, nullable: true }
+        scan_id: { type: string, format: uuid, nullable: true }
+        token_name: { type: string, description: Het API-token dat de actie voorstelde }
+    AiExecuteInput:
+      type: object
+      properties:
+        confirm: { type: string, description: De slug van een prodcluster }
+        password: { type: string }
+        totp_code: { type: string }
+    AiExecuteResult:
+      type: object
+      required: [action, status, result]
+      properties:
+        action: { $ref: "#/components/schemas/AiAction" }
+        status: { type: integer, description: De HTTP-status van de aanroep }
+        result: { description: Het antwoord van de API }
+    AiFinding:
+      type: object
+      required: [title, severity, impact, cause, fix, link, actions, notes]
+      properties:
+        title: { type: string }
+        severity: { type: string, enum: [kritiek, hoog, middel, laag] }
+        impact: { type: string }
+        cause: { type: string }
+        fix: { type: string }
+        link: { type: string }
+        actions: { type: array, items: { type: string } }
+        notes: { type: array, items: { type: string } }
+    AiScan:
+      type: object
+      required: [id, created_at, model, summary, findings, input_chars, dropped, actions]
+      properties:
+        id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        model: { type: string }
+        summary: { type: string }
+        findings: { type: array, items: { $ref: "#/components/schemas/AiFinding" } }
+        input_chars: { type: integer, description: Hoeveel tekens van de toestand het model kreeg }
+        dropped: { type: array, items: { type: string }, description: Delen die niet in de context pasten }
+        actions: { type: array, items: { $ref: "#/components/schemas/AiAction" } }
+    AiAuditEntry:
+      type: object
+      required: [id, at, source, kind, tool, args, ok, status, error, duration_ms, username, token_name, job_id, action_id, ip]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        source: { type: string, enum: [assistant, scan, api, gui] }
+        kind: { type: string, enum: [read, model, propose, execute, reject] }
+        tool: { type: string }
+        args: { description: De invoer (bij model de tellers) }
+        ok: { type: boolean }
+        status: { type: integer }
+        error: { type: string }
+        duration_ms: { type: integer }
+        username: { type: string }
+        token_name: { type: string }
+        job_id: { type: string, format: uuid, nullable: true }
+        action_id: { type: string, format: uuid, nullable: true }
+        ip: { type: string }
+    AiToolDef:
+      type: object
+      required: [name, kind, scope, description, parameters]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [read, action] }
+        scope: { type: string }
+        description: { type: string }
+        risk: { type: string }
+        parameters: { type: object, additionalProperties: true, description: JSON-schema van de invoer }
+    OllamaAccessSource:
+      type: object
+      required: [address, label, kind]
+      properties:
+        address: { type: string }
+        label: { type: string }
+        kind: { type: string, enum: [media, clusterforge, extra] }
+        cluster_id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+    OllamaAccessTarget:
+      type: object
+      required: [url, host, port, users, node_id, hostname, firewall, applied, sources, rules, blocked, notes]
+      properties:
+        url: { type: string }
+        host: { type: string }
+        port: { type: string }
+        users: { type: array, items: { type: string } }
+        node_id: { type: string, format: uuid, nullable: true }
+        hostname: { type: string }
+        firewall: { type: string, description: "De stand van de firewall van de AI-machine: off, preview, managed; leeg als ze geen node is" }
+        applied: { type: boolean }
+        sources: { type: array, items: { $ref: "#/components/schemas/OllamaAccessSource" } }
+        rules:
+          type: array
+          items:
+            type: object
+            required: [action, source, comment, present]
+            properties:
+              action: { type: string, enum: [open, close] }
+              source: { type: string }
+              comment: { type: string }
+              present: { type: boolean }
+        blocked:
+          type: array
+          description: Verkeer naar de Ollama-poort dat ufw de laatste 24 uur weggooide
+          items:
+            type: object
+            required: [source, count, last_seen]
+            properties:
+              source: { type: string }
+              count: { type: integer, format: int64 }
+              last_seen: { type: string, format: date-time }
+        notes: { type: array, items: { type: string } }
+    OllamaAccess:
+      type: object
+      required: [settings, targets, synced_at, error]
+      properties:
+        settings:
+          type: object
+          required: [extra_sources, only_allowed, updated_at]
+          properties:
+            extra_sources: { type: array, items: { type: string } }
+            only_allowed: { type: boolean, description: "De Ollama-poort dichtzetten voor alle andere adressen (standaard uit)" }
+            updated_at: { type: string, format: date-time, nullable: true }
+        targets: { type: array, items: { $ref: "#/components/schemas/OllamaAccessTarget" } }
+        synced_at: { type: string, format: date-time, nullable: true }
+        error: { type: string }
     AivInstance:
       type: object
       required: [node_id, hostname, facts, units, protocol, online]
@@ -12678,7 +13345,7 @@ components:
           items: { type: string }
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
           description: Leeg = alle lees-routes; anders alleen de genoemde capabilities
         expires_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -12774,7 +13441,7 @@ components:
           description: Leeg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
           description: Leeg = alle lees-routes
         rate: { type: string, enum: [normal, high] }
     ApiTokenInput:
@@ -12788,13 +13455,16 @@ components:
           description: Leeg of weg = alle clusters
         scopes:
           type: array
-          items: { type: string, enum: [pentest, dashboard, metrics] }
+          items: { type: string, enum: [pentest, dashboard, metrics, ai.read, ai.logs, ai.propose] }
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de
             pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de
             dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus-
             formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
+            De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen
+            (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties
+            voorstellen die een beheerder in ClusterForge bevestigt.
         ttl_days:
           type: integer
           minimum: 0

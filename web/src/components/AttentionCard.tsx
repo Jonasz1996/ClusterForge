@@ -31,10 +31,17 @@ import {
   attentionText,
 } from "@/lib/attentionGroup";
 import { copyText } from "@/lib/clipboard";
+import { usePluginOn } from "@/lib/plugins";
 
 // Zoeken en groeperen verschijnen pas vanaf zoveel regels (backlog 48).
 const toolsFrom = 6;
 const groupKey = "cf-attention-group";
+
+// aiQuestion is de vraag die Vraag de AI invult; versturen doe je zelf.
+function aiQuestion(it: AttentionItem): string {
+  const q = `Wat is hier aan de hand, wat is de impact en wat moet ik doen? "${it.title}"${it.detail ? ` (${it.detail})` : ""}, zie ${it.href}`;
+  return q.slice(0, 1500);
+}
 
 function readGroup(): "tone" | "topic" {
   try {
@@ -54,6 +61,9 @@ type Action = NonNullable<AttentionItem["actions"]>[number];
 export function AttentionCard() {
   const q = useAttention();
   const isAdmin = useMe().data?.user.role === "admin";
+  // Plugin ai (Jonas 7/12): de AI-assistent uitleg laten geven over een
+  // regel. Alleen een link: de pagina laadt niets van de AI.
+  const ai = usePluginOn("ai") && isAdmin;
   const items = q.data?.items ?? [];
   const [open, setOpen] = useState<string | null>(null);
   const [restart, setRestart] = useState<{
@@ -213,6 +223,14 @@ export function AttentionCard() {
             >
               Openen ›
             </Link>
+            {ai && (
+              <Link
+                href={`/ai?vraag=${encodeURIComponent(aiQuestion(it))}`}
+                className="rounded-md px-1.5 py-0.5 text-xs text-brand-700 hover:bg-brand-50 dark:text-sky-300 dark:hover:bg-slate-700"
+              >
+                Vraag de AI
+              </Link>
+            )}
             {isAdmin && (
               <button
                 type="button"

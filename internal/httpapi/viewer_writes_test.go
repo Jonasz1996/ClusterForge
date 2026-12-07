@@ -24,6 +24,8 @@ var viewerWrites = map[string]string{
 	"EnrollAgent": "agent met enrolltoken, geen gebruiker", "ClaimAgent": "agent die wacht op goedkeuring, geen gebruiker",
 	"AnalyzeIncident": "de assistent leest; een kijker krijgt minder context", "CreateAssistantConversation": "eigen gesprek met de assistent",
 	"DeleteAssistantConversation": "eigen gesprek", "AskAssistant": "vraag aan de assistent (leest alleen)",
+	"AskAi":                "vraag aan de AI (leest met de rechten van de kijker, geen acties; alleen als een beheerder kijkers toelaat)",
+	"DeleteAiConversation": "eigen gesprek met de AI", "CancelAiJob": "eigen vraag aan de AI annuleren",
 	"ExplainRisk": "uitleg, verandert niets", "RiskWhatIf": "berekening, verandert niets",
 	"ExplainKubeObject": "uitleg, verandert niets", "ResetKubeLesson": "eigen les", "CheckKubeLesson": "eigen les", "HintKubeLesson": "eigen les",
 	"IssueKubeAccess":  "een kijker krijgt alleen een kubeconfig die leest (view)",

@@ -295,6 +295,7 @@ while case "$1" in --*) true;; *) false;; esac; do shift; done; exec "$@"`,
 */debug/pprof/*) [ -f "$CF_TEST_DIR/pprof-up" ] || exit 7
   o=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done
   case "$o" in *goroutine-*) echo "goroutine profile: total 4321" > "$o";; *.txt) cat "$CF_TEST_DIR/pprof-heap" > "$o";; *) echo gz > "$o";; esac;;
+*/api/version*) [ -f "$CF_TEST_DIR/ollama-up" ] || exit 7; echo '{"version":"0.12.3"}';;
 */cluster/status*) if [ -s "$CF_TEST_DIR/leader" ]; then cat "$CF_TEST_DIR/leader"
   elif [ -f "$CF_TEST_DIR/leader" ]; then echo '{"IsLeader":true}'
   elif [ -f "$CF_TEST_DIR/follower" ]; then echo '{"Leader":"192.168.10.148:9333","Peers":["192.168.10.146:9333"]}'
@@ -2337,5 +2338,129 @@ func TestMediaPlatformCameraHost(t *testing.T) {
 	}
 	if counts, _ := tpl.Counts(c); counts[1] != 0 {
 		t.Fatalf("standaard geen camera-node: %v", counts)
+	}
+}
+
+// TestMediaPlatformAI (7/12): de plugin assistent van het platform volgt de
+// parameter ai_assistent. Aan: installed en enabled, met het adres van
+// Ollama, het model en de pauzevensters (de andere instellingen blijven);
+// uit: alleen enabled op false. De waarden gaan als psql-variabelen, nooit
+// in de SQL zelf. De stand toont of Ollama vanaf de node bereikbaar is.
+func TestMediaPlatformAI(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"ollama_model": "qwen3.5:9b"})
+	files, _ := npmFiles(t, tpl, c)
+	env := files["/etc/clusterforge/platform-ai.env"]
+	for _, want := range []string{"\nAI_ASSISTENT=aan\n", "\nOLLAMA_URL=http://192.168.10.151:11434\n", "\nOLLAMA_MODEL=qwen3.5:9b\n", "\nAI_PAUZE=20-35,45-60\n"} {
+		if !strings.Contains(env, want) {
+			t.Fatalf("platform-ai.env mist %q:\n%s", want, env)
+		}
+	}
+	steps, err := tpl.Steps("node", c)
+	must(t, err)
+	found := false
+	for _, st := range steps {
+		if st.Command != nil && st.Command.Run == "/usr/local/lib/clusterforge/platform-ctl.sh ai-koppel" &&
+			st.Command.Unless == "/usr/local/lib/clusterforge/platform-ctl.sh ai-koppel --check" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("geen stap ai-koppel voor de rol node")
+	}
+	if _, err := tpl.Validate(map[string]any{"vip": "192.168.10.150", "db_vip": "192.168.10.144", "platform_ref": "main",
+		"seaweedfs_image": "chrislusf/seaweedfs:3.97", "ollama_url": "http://x;reboot"}); err == nil {
+		t.Fatal("ollama_url met een puntkomma aanvaard")
+	}
+
+	n := newMPNode(t, files)
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin/psql"), []byte(`#!/bin/sh
+echo "psql $*" >> "$CF_TEST_DIR/log"
+case "$*" in *to_regclass*) [ -f "$CF_TEST_DIR/no-setting" ] && echo f || echo t; exit 0;; esac
+sql=$(cat); printf '%s\n--\n' "$sql" >> "$CF_TEST_DIR/sql"
+case "$sql" in SELECT*) cat "$CF_TEST_DIR/ai-check" 2>/dev/null;; esac
+exit 0
+`), 0o755))
+	sql := func() string {
+		b, _ := os.ReadFile(filepath.Join(n.dir, "sql"))
+		_ = os.Remove(filepath.Join(n.dir, "sql"))
+		return string(b)
+	}
+
+	// Nog geen stand: --check niet in orde, dan aanzetten met de instellingen.
+	if _, err := n.run("ai-koppel", "--check"); err == nil {
+		t.Fatal("ai-koppel --check zonder stand")
+	}
+	_ = sql()
+	out, err := n.run("ai-koppel")
+	l, q := n.log(), sql()
+	if err != nil || !strings.Contains(out, "heeft de plugin assistent nog niet") {
+		t.Fatalf("ai-koppel: %v %s", err, out)
+	}
+	for _, want := range []string{"-v url=http://192.168.10.151:11434", "-v model=qwen3.5:9b", "-v pauze=20-35,45-60", "-h 192.168.10.144", "-U platform", "-d platform"} {
+		if !strings.Contains(l, want) {
+			t.Errorf("psql mist %q:\n%s", want, l)
+		}
+	}
+	for _, want := range []string{"INSERT INTO setting", "'installed', true, 'enabled', true", "'url', :'url'::text", "'model', :'model'::text",
+		"'pauzevensters', :'pauze'::text", "WHERE setting.key = 'plugins'"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("SQL mist %q:\n%s", want, q)
+		}
+	}
+	if strings.Contains(q, "192.168.10.151") || strings.Contains(q, "qwen") {
+		t.Errorf("waarden in de SQL zelf:\n%s", q)
+	}
+	// Een versie met de plugin.
+	n.set(map[string]*string{"src/api/app/plugins/catalog.py": on(`Plugin(id="assistent")`)})
+	if out, err := n.run("ai-koppel"); err != nil || !strings.Contains(out, "aan in het platform, Ollama http://192.168.10.151:11434, model qwen3.5:9b, pauze 20-35,45-60") {
+		t.Fatalf("ai-koppel met de plugin: %v %s", err, out)
+	}
+	n.set(map[string]*string{"ai-check": on("t\n")})
+	if out, err := n.run("ai-koppel", "--check"); err != nil {
+		t.Fatalf("ai-koppel --check na het zetten: %v %s", err, out)
+	}
+
+	// De stand: Ollama bereikbaar of niet.
+	if st := n.mpStatus()["ollama"]; st == nil || st["ok"] != false || st["severity"] != "amber" || !strings.Contains(st["detail"].(string), "niet bereikbaar") {
+		t.Fatalf("stand zonder Ollama: %v", st)
+	}
+	n.set(map[string]*string{"ollama-up": on("")})
+	if st := n.mpStatus()["ollama"]; st == nil || st["ok"] != true || !strings.Contains(st["detail"].(string), "versie 0.12.3") {
+		t.Fatalf("stand met Ollama: %v", st)
+	}
+
+	// Uit: alleen enabled op false, en geen controle van Ollama meer.
+	tpl, c = mpContext(t, map[string]any{"ai_assistent": false})
+	off, _ := npmFiles(t, tpl, c)
+	must(t, os.WriteFile(filepath.Join(n.dir, "etc/platform-ai.env"), []byte(off["/etc/clusterforge/platform-ai.env"]), 0o600))
+	n.set(map[string]*string{"ai-check": on("f\n")})
+	if _, err := n.run("ai-koppel", "--check"); err == nil {
+		t.Fatal("ai-koppel --check uit terwijl hij aan staat")
+	}
+	_ = sql()
+	out, err = n.run("ai-koppel")
+	q = sql()
+	if err != nil || !strings.Contains(out, "uitgezet") || !strings.Contains(q, "jsonb_build_object('enabled', false)") || strings.Contains(q, "INSERT") ||
+		strings.Contains(q, "'installed', true") {
+		t.Fatalf("ai-koppel uit: %v %s\n%s", err, out, q)
+	}
+	n.set(map[string]*string{"ai-check": on("t\n")})
+	if out, err := n.run("ai-koppel", "--check"); err != nil {
+		t.Fatalf("ai-koppel --check uit: %v %s", err, out)
+	}
+	if out, err := n.run("ai-koppel"); err != nil || !strings.Contains(out, "staat uit") || strings.Contains(sql(), "UPDATE") {
+		t.Fatalf("ai-koppel uit, al uit: %v %s", err, out)
+	}
+	if _, ok := n.mpStatus()["ollama"]; ok {
+		t.Fatal("controle van Ollama zonder de AI-assistent")
+	}
+
+	// Een versie zonder tabel setting: niets te doen.
+	n.set(map[string]*string{"no-setting": on("")})
+	if out, err := n.run("ai-koppel"); err != nil || !strings.Contains(out, "geen tabel setting") {
+		t.Fatalf("ai-koppel zonder setting: %v %s", err, out)
+	}
+	if _, err := n.run("ai-koppel", "--check"); err != nil {
+		t.Fatal("ai-koppel --check zonder setting")
 	}
 }
