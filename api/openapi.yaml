@@ -9969,6 +9969,27 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /security/tools-off:
+    post:
+      operationId: setSecurityToolOff
+      summary: Een tool uit- of aanzetten voor een cluster of een node (admin); uit stopt ook een lopende run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tool, off]
+              properties:
+                tool: { type: string, enum: [clamav, aide, rkhunter, chkrootkit, lynis, auditd, trivy] }
+                cluster_id: { type: string, format: uuid }
+                node_id: { type: string, format: uuid }
+                off: { type: boolean }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
   /security/tools/{nodeId}/{tool}/schedule:
     parameters:
       - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }

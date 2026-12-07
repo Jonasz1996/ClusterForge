@@ -286,6 +286,22 @@ func (s *Service) dispatchTools(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Een tool die intussen uit staat (7/12): de wachtende actie vervalt.
+	offs, err := s.toolOffs(ctx)
+	if err != nil {
+		return err
+	}
+	kept := rows[:0]
+	for _, r := range rows {
+		if r.startedAt == nil && offReason(offs, r.tool, r.node, r.cluster) != "" {
+			if _, err := s.pool.Exec(ctx, `DELETE FROM tool_queue WHERE node_id = $1 AND tool = $2 AND started_at IS NULL`, r.node, r.tool); err != nil {
+				return err
+			}
+			continue
+		}
+		kept = append(kept, r)
+	}
+	rows = kept
 	start, _, done := s.planQueue(rows, running, s.Now())
 	for _, r := range done {
 		if _, err := s.pool.Exec(ctx, `DELETE FROM tool_queue WHERE node_id = $1 AND tool = $2 AND started_at IS NOT NULL`, r.node, r.tool); err != nil {

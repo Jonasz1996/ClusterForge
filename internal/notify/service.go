@@ -777,6 +777,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
 	// ZFS op de Proxmox-hosts (bugs 7/12 punt 2): het arc_prune-alarm, altijd.
 	actions = append(actions, "zfs.arc_prune_alarm")
+	// 7/12: AIDE (of een andere tool) afgebroken na de tijdslimiet, en een
+	// dienst in een crashlus, altijd.
+	actions = append(actions, "security.tool_timeout", "node.service_crashloop")
 	// Incident 6/12: een achtergebleven postmaster en replica's die niet
 	// repliceren of opnieuw opgebouwd worden, altijd.
 	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
@@ -866,6 +869,28 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"shield"}
 		if r.Link != "" {
 			m.Link = r.Link + "/crowdsec"
+		}
+		return m, true
+	}
+	if e.Action == "security.tool_timeout" {
+		host, _ := e.Payload["hostname"].(string)
+		tool, _ := e.Payload["tool"].(string)
+		m.Title = tool + " op " + host + " afgebroken na de tijdslimiet"
+		m.Body = e.Summary + ". De scan duurde te lang en hield de host bezig. Kijk de uitsluitingen na, of zet " + tool + " uit voor deze node of dit cluster bij Kwetsbaarheden → Tools."
+		m.Level, m.Tags = "warning", []string{"hourglass"}
+		if r.Link != "" {
+			m.Link = r.Link + "/kwetsbaarheden/tools"
+		}
+		return m, true
+	}
+	if e.Action == "node.service_crashloop" {
+		host, _ := e.Payload["hostname"].(string)
+		unit, _ := e.Payload["unit"].(string)
+		m.Title = unit + " op " + host + " crasht steeds opnieuw"
+		m.Body = e.Summary + ". systemd start hem telkens opnieuw; kijk in de logs van " + unit + " (Logs → journal)."
+		m.Level, m.Tags = "warning", []string{"repeat"}
+		if r.Link != "" {
+			m.Link = r.Link + "/logs"
 		}
 		return m, true
 	}

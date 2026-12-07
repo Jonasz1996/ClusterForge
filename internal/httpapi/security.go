@@ -875,3 +875,20 @@ func (s *Server) importNmap(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"run_id": run.ID, "hosts_up": run.HostsUp, "open_ports": run.OpenPorts, "findings": run.Findings,
 		"url": "/kwetsbaarheden/scans?tab=uitvoeringen&run=" + run.ID.String()})
 }
+
+// SetSecurityToolOff zet een tool uit of aan voor een cluster of node (7/12).
+func (s *Server) SetSecurityToolOff(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	var in gen.SetSecurityToolOffJSONBody
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.security.SetToolOff(r.Context(), events.User(p.User.ID), string(in.Tool), in.ClusterId, in.NodeId, in.Off); err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

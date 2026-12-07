@@ -30,7 +30,19 @@ const After = time.Hour
 // Fresh: een oudere heartbeat telt niet.
 const Fresh = 5 * time.Minute
 
+// Crashlus (7/12: crowdsec-firewall-bouncer op elitedeskmini crashte steeds
+// en had 103 min CPU-tijd, zonder melding): een unit die systemd binnen
+// LoopWindow minstens LoopRestarts keer automatisch herstartte, geeft één
+// event node.service_crashloop (de meldingen sturen het altijd); na een
+// LoopWindow zonder herstart volgt node.service_crashloop_over.
+const (
+	LoopRestarts = 5
+	LoopWindow   = time.Hour
+)
+
 type Service struct {
+	// loops zijn de units in een crashlus waarvoor al een melding ging.
+	loops    map[[2]string]bool
 	pool     *pgxpool.Pool
 	log      *slog.Logger
 	Events   *events.Writer
@@ -39,7 +51,7 @@ type Service struct {
 }
 
 func NewService(pool *pgxpool.Pool, log *slog.Logger) *Service {
-	return &Service{pool: pool, log: log, Interval: time.Minute, Now: time.Now}
+	return &Service{pool: pool, log: log, Interval: time.Minute, Now: time.Now, loops: map[[2]string]bool{}}
 }
 
 // Run kijkt elke Interval, tot ctx afloopt.
@@ -52,6 +64,9 @@ func (s *Service) Run(ctx context.Context) {
 	for {
 		if err := s.Check(ctx); err != nil && ctx.Err() == nil {
 			s.log.Warn("gefaalde diensten bekijken mislukt", "err", err)
+		}
+		if err := s.CheckLoops(ctx); err != nil && ctx.Err() == nil {
+			s.log.Warn("crashlussen bekijken mislukt", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -156,6 +171,74 @@ func (s *Service) Check(ctx context.Context) error {
 				return err
 			}
 			s.event(ctx, n, unit, "node.service_failed_long", now.Sub(r.since), s.lastError(ctx, n.ID, unit))
+		}
+	}
+	return nil
+}
+
+// CheckLoops zoekt units in een crashlus.
+func (s *Service) CheckLoops(ctx context.Context) error {
+	now := s.Now()
+	if s.loops == nil {
+		s.loops = map[[2]string]bool{}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT c.node_id, n.hostname, n.cluster_id, c.subject, count(*)
+		FROM node_changes c JOIN nodes n ON n.id = c.node_id
+		WHERE c.kind = 'service' AND c.action = 'auto_restarted' AND c.ts > $1
+			AND n.lifecycle NOT IN ('maintenance', 'draining', 'decommissioned')
+		GROUP BY c.node_id, n.hostname, n.cluster_id, c.subject`, now.Add(-LoopWindow))
+	if err != nil {
+		return err
+	}
+	type hit struct {
+		n     nodeUnits
+		unit  string
+		count int
+	}
+	var hits []hit
+	for rows.Next() {
+		var h hit
+		if err := rows.Scan(&h.n.ID, &h.n.Hostname, &h.n.ClusterID, &h.unit, &h.count); err != nil {
+			rows.Close()
+			return err
+		}
+		hits = append(hits, h)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	seen := map[[2]string]bool{}
+	for _, h := range hits {
+		k := [2]string{h.n.ID.String(), h.unit}
+		seen[k] = true
+		if h.count < LoopRestarts || s.loops[k] {
+			continue
+		}
+		s.loops[k] = true
+		if s.Events != nil {
+			p := map[string]any{"hostname": h.n.Hostname, "unit": h.unit, "restarts": h.count}
+			if r := s.lastError(ctx, h.n.ID, h.unit); r != "" {
+				p["reason"] = r
+			}
+			if err := s.Events.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: h.n.ID.String(),
+				ClusterID: h.n.ClusterID, Action: "node.service_crashloop", Payload: p}); err != nil {
+				s.log.Warn("event schrijven mislukt", "err", err)
+			}
+		}
+	}
+	for k := range s.loops {
+		if seen[k] {
+			continue
+		}
+		delete(s.loops, k)
+		id, _ := uuid.Parse(k[0])
+		var host string
+		var cluster *uuid.UUID
+		_ = s.pool.QueryRow(ctx, `SELECT hostname, cluster_id FROM nodes WHERE id = $1`, id).Scan(&host, &cluster)
+		if s.Events != nil {
+			_ = s.Events.Write(ctx, nil, events.Event{Actor: events.System(), SubjectType: "node", SubjectID: k[0], ClusterID: cluster,
+				Action: "node.service_crashloop_over", Payload: map[string]any{"hostname": host, "unit": k[1]}})
 		}
 	}
 	return nil

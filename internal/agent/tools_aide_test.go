@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,14 +54,15 @@ overlay /var/lib/docker/overlay2/abc/merged overlay rw 0 0
 		t.Fatal(err)
 	}
 	got := string(b)
-	for _, want := range []string{"!/rpool/data(/|$)", "!/rpool/data/subvol-101-disk-0(/|$)", `!/mnt/pve/nas\.1(/|$)`, "!/var/lib/lxcfs(/|$)",
+	for _, want := range []string{"!/rpool(/|$)", "!/srv(/|$)", "!/var/lib/postgresql(/|$)", "!/var/lib/mysql(/|$)", "!/var/log(/|$)",
+		"!/var/backups(/|$)", "!/tmp(/|$)", "!/var/cache/weed-mount(/|$)", `!/root/\.cache(/|$)`, "!/rpool/data/subvol-101-disk-0(/|$)", `!/mnt/pve/nas\.1(/|$)`, "!/var/lib/lxcfs(/|$)",
 		"!/etc/pve(/|$)", "!/var/lib/docker(/|$)", "!/var/lib/docker/overlay2/abc/merged(/|$)", "!/proc(/|$)", "!/run(/|$)", "!/var/lib/vz(/|$)",
 		"!/[^/]+/subvol-[0-9]+-disk-[0-9]+(/|$)"} {
 		if !strings.Contains(got, want+"\n") {
 			t.Errorf("%q ontbreekt in\n%s", want, got)
 		}
 	}
-	for _, not := range []string{"!/(/|$)", "!/rpool(/|$)", "!/tank/backup(/|$)", "share"} {
+	for _, not := range []string{"!/(/|$)", "!/tank/backup(/|$)", "share", "!/var/spool", "!/etc(", "!/usr", "!/bin"} {
 		if strings.Contains(got, not) {
 			t.Errorf("%q hoort er niet in:\n%s", not, got)
 		}
@@ -95,5 +97,40 @@ func TestToolScriptsScan(t *testing.T) {
 	}
 	if items := parseToolItems(protocol.ToolChkrootkit, "ClusterForge: netwerkmount reageert niet: /mnt/x\n"); len(items) != 0 {
 		t.Errorf("de melding van ClusterForge is geen vondst: %v", items)
+	}
+}
+
+// TestAIDEWatchStopsLongRun: 7/12 10:10. Een AIDE-run die langer dan
+// aideTimeout loopt, stopt de agent en hij telt als afgebroken (124).
+func TestAIDEWatchStopsLongRun(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{"/etc/aide", "/proc", toolsDir + "/aide"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(root, "/proc/uptime"), []byte("100000.0 1.0\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(root, toolsDir, "aide", "run.started"), []byte("2026-12-07T04:00:00Z\n"), 0o600)
+	var calls []string
+	ctx, cancel := context.WithCancel(context.Background())
+	a := &Agent{Root: root, Exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		if name == "systemctl" && len(args) > 0 && args[0] == "show" {
+			// gestart op 10 000 s, nu 100 000 s: 25 u.
+			return []byte("ActiveState=active\nActiveEnterTimestampMonotonic=10000000000\n"), nil
+		}
+		if name == "systemctl" && len(args) > 0 && args[0] == "stop" {
+			cancel()
+		}
+		return nil, nil
+	}}
+	a.aideWatch(ctx)
+	joined := strings.Join(calls, "\n")
+	if !strings.Contains(joined, "systemctl stop cf-tool-aide.service") || !strings.Contains(joined, "set-property --runtime cf-tool-aide.service") ||
+		!strings.Contains(joined, "MemoryMax=") || !strings.Contains(joined, "sh -c") {
+		t.Fatalf("%s", joined)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, toolsDir, "aide", "run.exit")); strings.TrimSpace(string(b)) != "124" {
+		t.Fatalf("exit %q", b)
 	}
 }

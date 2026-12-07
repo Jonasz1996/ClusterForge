@@ -2514,6 +2514,15 @@ type SecurityToolNode struct {
 	Error     string
 }
 
+type SecurityToolOff struct {
+	ID        int64
+	Tool      string
+	ClusterID *uuid.UUID
+	NodeID    *uuid.UUID
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type SelfLocation struct {
 	Singleton    bool
 	ConnectionID uuid.UUID

@@ -5760,6 +5760,39 @@ func (e UpdateSecurityImportTokenJSONBodyRate) Valid() bool {
 	}
 }
 
+// Defines values for SetSecurityToolOffJSONBodyTool.
+const (
+	Aide       SetSecurityToolOffJSONBodyTool = "aide"
+	Auditd     SetSecurityToolOffJSONBodyTool = "auditd"
+	Chkrootkit SetSecurityToolOffJSONBodyTool = "chkrootkit"
+	Clamav     SetSecurityToolOffJSONBodyTool = "clamav"
+	Lynis      SetSecurityToolOffJSONBodyTool = "lynis"
+	Rkhunter   SetSecurityToolOffJSONBodyTool = "rkhunter"
+	Trivy      SetSecurityToolOffJSONBodyTool = "trivy"
+)
+
+// Valid indicates whether the value is a known member of the SetSecurityToolOffJSONBodyTool enum.
+func (e SetSecurityToolOffJSONBodyTool) Valid() bool {
+	switch e {
+	case Aide:
+		return true
+	case Auditd:
+		return true
+	case Chkrootkit:
+		return true
+	case Clamav:
+		return true
+	case Lynis:
+		return true
+	case Rkhunter:
+		return true
+	case Trivy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSocParamsWindow.
 const (
 	SocWindowParam24h GetSocParamsWindow = "24h"
@@ -20037,6 +20070,17 @@ type GetSecurityReportParams struct {
 	ScopeId openapi_types.UUID `form:"scope_id" json:"scope_id"`
 }
 
+// SetSecurityToolOffJSONBody defines parameters for SetSecurityToolOff.
+type SetSecurityToolOffJSONBody struct {
+	ClusterId *openapi_types.UUID            `json:"cluster_id,omitempty"`
+	NodeId    *openapi_types.UUID            `json:"node_id,omitempty"`
+	Off       bool                           `json:"off"`
+	Tool      SetSecurityToolOffJSONBodyTool `json:"tool"`
+}
+
+// SetSecurityToolOffJSONBodyTool defines parameters for SetSecurityToolOff.
+type SetSecurityToolOffJSONBodyTool string
+
 // CheckSelfImageJSONBody defines parameters for CheckSelfImage.
 type CheckSelfImageJSONBody struct {
 	// Image Een tag zoals :916eb16, of een volledig image
@@ -20882,6 +20926,9 @@ type CreateSecurityScopeJSONRequestBody = SecurityScopeInput
 
 // UpdateSecurityScopeJSONRequestBody defines body for UpdateSecurityScope for application/json ContentType.
 type UpdateSecurityScopeJSONRequestBody = SecurityScopeInput
+
+// SetSecurityToolOffJSONRequestBody defines body for SetSecurityToolOff for application/json ContentType.
+type SetSecurityToolOffJSONRequestBody SetSecurityToolOffJSONBody
 
 // SetSecurityToolScheduleJSONRequestBody defines body for SetSecurityToolSchedule for application/json ContentType.
 type SetSecurityToolScheduleJSONRequestBody = SecurityToolSchedule
@@ -22577,6 +22624,9 @@ type ServerInterface interface {
 	// GetSecurityTools Beveiligingstools per node (fase 27 M7)
 	// (GET /security/tools)
 	GetSecurityTools(w http.ResponseWriter, r *http.Request)
+	// SetSecurityToolOff Een tool uit- of aanzetten voor een cluster of een node (admin); uit stopt ook een lopende run
+	// (POST /security/tools-off)
+	SetSecurityToolOff(w http.ResponseWriter, r *http.Request)
 	// SetSecurityToolSchedule De run van een tool plannen (admin)
 	// (PUT /security/tools/{nodeId}/{tool}/schedule)
 	SetSecurityToolSchedule(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string)
@@ -26021,6 +26071,12 @@ func (_ Unimplemented) UpdateSecurityScope(w http.ResponseWriter, r *http.Reques
 // GetSecurityTools Beveiligingstools per node (fase 27 M7)
 // (GET /security/tools)
 func (_ Unimplemented) GetSecurityTools(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSecurityToolOff Een tool uit- of aanzetten voor een cluster of een node (admin); uit stopt ook een lopende run
+// (POST /security/tools-off)
+func (_ Unimplemented) SetSecurityToolOff(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40672,6 +40728,20 @@ func (siw *ServerInterfaceWrapper) GetSecurityTools(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// SetSecurityToolOff operation middleware
+func (siw *ServerInterfaceWrapper) SetSecurityToolOff(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecurityToolOff(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetSecurityToolSchedule operation middleware
 func (siw *ServerInterfaceWrapper) SetSecurityToolSchedule(w http.ResponseWriter, r *http.Request) {
 
@@ -44375,6 +44445,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/security/tools/{nodeId}/{tool}/{action}", wrapper.SecurityToolAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/tools-off", wrapper.SetSecurityToolOff)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/security/tools/{nodeId}/{tool}/schedule", wrapper.SetSecurityToolSchedule)

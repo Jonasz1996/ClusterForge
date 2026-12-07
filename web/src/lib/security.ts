@@ -367,10 +367,13 @@ export type ToolRow = {
   hour: number;
   next_run_at: string | null;
   updated_at: string;
+  // Waarom de tool hier uit staat (7/12); leeg = aan.
+  off?: string;
 };
 export type ToolsNode = {
   node_id: string;
   hostname: string;
+  cluster_id?: string;
   cluster_name: string;
   online: boolean;
   protocol: number;
@@ -391,7 +394,8 @@ export type ToolQueueEntry = {
   host?: string;
   why?: string;
 };
-export type ToolsOverview = { protocol: number; tools: ToolInfo[]; nodes: ToolsNode[]; queue?: ToolQueueEntry[] };
+export type ToolOff = { tool: ToolID; cluster_id?: string; node_id?: string; name: string };
+export type ToolsOverview = { protocol: number; tools: ToolInfo[]; nodes: ToolsNode[]; queue?: ToolQueueEntry[]; off?: ToolOff[] };
 
 export function useSecurityTools() {
   return useQuery({
@@ -409,6 +413,16 @@ export function useToolAction() {
   return useMutation({
     mutationFn: async ({ node, tool, action }: { node: string; tool: ToolID; action: ToolAction }) =>
       unwrap(await api.POST("/security/tools/{nodeId}/{tool}/{action}", { params: { path: { nodeId: node, tool, action } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: [...key, "tools"] }),
+  });
+}
+
+// Een tool uit- of aanzetten voor een cluster of node (7/12).
+export function useToolOff() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { tool: ToolID; cluster_id?: string; node_id?: string; off: boolean }) =>
+      unwrap(await api.POST("/security/tools-off", { body })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [...key, "tools"] }),
   });
 }

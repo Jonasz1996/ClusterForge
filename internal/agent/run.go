@@ -327,6 +327,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	linux := hostOS != "freebsd"
 	if linux {
 		a.ensureAptLockWait()
+		go a.aideWatch(ctx)
 		a.firewallResume(ctx)
 		a.firewallMonitor(ctx)
 		a.releaseHolds(ctx)
