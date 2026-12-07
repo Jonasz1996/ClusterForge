@@ -775,6 +775,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
 	// rolinstelling, altijd.
 	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
+	// ZFS op de Proxmox-hosts (bugs 7/12 punt 2): het arc_prune-alarm, altijd.
+	actions = append(actions, "zfs.arc_prune_alarm")
 	// Incident 6/12: een achtergebleven postmaster en replica's die niet
 	// repliceren of opnieuw opgebouwd worden, altijd.
 	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
@@ -863,6 +865,17 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"shield"}
 		if r.Link != "" {
 			m.Link = r.Link + "/crowdsec"
+		}
+		return m, true
+	}
+	if e.Action == "zfs.arc_prune_alarm" {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		m.Title = "ZFS op " + host + ": arc_prune eet de CPU op"
+		m.Body = reason + ". De dnode-cache van de ARC zit aan zijn limiet. Zet de limiet hoger (aangeraden 30%) bij Proxmox → Opslag → ZFS."
+		m.Level, m.Tags = "critical", []string{"rotating_light"}
+		if r.Link != "" {
+			m.Link = r.Link + "/proxmox/zfs"
 		}
 		return m, true
 	}

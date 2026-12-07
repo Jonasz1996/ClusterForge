@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -47,6 +48,129 @@ const auditdRules = `## Beheerd door ClusterForge (Kwetsbaarheden → Tools).
 -a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_cmd
 `
 
+// Bugs 7/12 punt 1: op elitedeskmini liep aideinit 4,5 dag. AIDE las alle
+// rootfs van de CT's (ZFS-subvols), /mnt/pve (NFS) en /var/lib/vz; de
+// dnode-cache van ZFS liep vol en arc_prune draaide op 70-90 % CPU. In CT's
+// met Docker (vaultx3, Docker-trippel3) draaide de dagelijkse aide --update
+// van het pakket op ~90 % CPU, op alle nodes tegelijk.
+//
+// Daarom, vóór elke AIDE-actie:
+//   - aideConfFile sluit gasten, back-ups, netwerk- en FUSE-mounts,
+//     Docker en /run, /proc, ... uit (statisch, plus wat /proc/mounts nu
+//     als NFS/CIFS/FUSE/overlay of ZFS-gastvolume toont);
+//   - de dagelijkse timer van het pakket (dailyaidecheck) gaat uit:
+//     ClusterForge plant de runs zelf, via de wachtrij gespreid (één node
+//     per cluster, één AIDE per Proxmox-host, basislijn 's nachts);
+//   - AIDE zelf draait met nice 19, ionice idle en een harde tijdslimiet
+//     (aideTimeout; systemd stopt de unit na aideRuntimeMax).
+const (
+	aideConfFile   = "/etc/aide/aide.conf.d/10_aide_clusterforge"
+	aideTimeout    = "6h"
+	aideRuntimeMax = "7h"
+	// Scan 7/12: op I9 nam dailyaidecheck 11,8G geheugen en 6,7G swap.
+	aideMemoryMax = "3G"
+	aideCPUQuota  = "50%"
+	aideDropIn    = "/etc/systemd/system/dailyaidecheck.service.d/90-clusterforge.conf"
+)
+
+// aideLimits zijn de systemd-grenzen van een AIDE-run (ook in de drop-in
+// van dailyaidecheck, mocht iemand die timer weer aanzetten).
+var aideLimits = []string{"Nice=19", "IOSchedulingClass=idle", "CPUWeight=10", "IOWeight=10",
+	"MemoryMax=" + aideMemoryMax, "MemorySwapMax=0", "CPUQuota=" + aideCPUQuota, "RuntimeMaxSec=" + aideRuntimeMax}
+
+// aideExcludes zijn de vaste uitsluitingen (AIDE-regex, verankerd aan het
+// begin van het pad).
+var aideExcludes = []string{
+	"/proc", "/sys", "/dev", "/run", "/var/run", "/var/lock", "/tmp/systemd-private-[^/]+",
+	// Proxmox: gasten, ISO's en back-ups, opslag van PVE.
+	"/rpool/data", "/var/lib/vz", "/mnt/pve", "/etc/pve", "/var/lib/lxcfs", "/var/lib/pve-cluster",
+	"/[^/]+/subvol-[0-9]+-disk-[0-9]+", "/[^/]+/basevol-[0-9]+-disk-[0-9]+",
+	"/[^/]+/data/subvol-[0-9]+-disk-[0-9]+",
+	// Docker en containerd (lagen en overlay).
+	"/var/lib/docker", "/var/lib/containerd", "/var/lib/containers",
+	// ClusterForge zelf (logboeken van tools en runs).
+	"/var/lib/clusterforge",
+}
+
+// aideSetup schrijft aideConfFile en zet de dagelijkse timer van het
+// pakket uit. Mounts van netwerk-, FUSE- en overlay-bestandssystemen en de
+// ZFS-volumes van gasten komen erbij zoals ze nu op de node staan.
+var aideSetup = func() string {
+	var b strings.Builder
+	b.WriteString("if [ -d /etc/aide/aide.conf.d ]; then\n{\n")
+	b.WriteString("echo '# Beheerd door ClusterForge (Kwetsbaarheden -> Tools): gasten, netwerkmounts, Docker en /run, /proc, ... niet scannen.'\n")
+	for _, e := range aideExcludes {
+		b.WriteString("echo '!" + e + "(/|$)'\n")
+	}
+	b.WriteString(`awk '$3 ~ /^(nfs|nfs4|cifs|smb3|smbfs|fuse|fuseblk|fuse\..*|overlay|9p|ceph|glusterfs|davfs|sshfs|zfs)$/ {print $3, $1, $2}' /proc/mounts | ` +
+		`while read -r t dev m; do
+  case "$m" in /|*\\*) continue ;; esac
+  if [ "$t" = zfs ]; then case "$dev" in */subvol-*|*/basevol-*|*/vm-*|*/data|*/data/*) ;; *) continue ;; esac; fi
+  printf '!%s(/|$)\n' "$(printf %s "$m" | sed 's/[]$*.^+?(){}|[\\]/\\&/g')"
+done | sort -u
+} > ` + aideConfFile + `.tmp && mv ` + aideConfFile + `.tmp ` + aideConfFile + `
+fi
+mkdir -p ` + path.Dir(aideDropIn) + ` && printf '%s\n' '# Beheerd door ClusterForge: AIDE laag in prioriteit en begrensd.' '[Service]' ` + "'" + strings.Join(aideLimits, "' '") + "'" + ` > ` + aideDropIn + ` && systemctl daemon-reload >/dev/null 2>&1
+systemctl disable --now dailyaidecheck.timer >/dev/null 2>&1; systemctl stop dailyaidecheck.service >/dev/null 2>&1; systemctl mask dailyaidecheck.timer >/dev/null 2>&1
+[ -f /etc/default/aide ] && sed -i 's/^CRON_DAILY_RUN=.*/CRON_DAILY_RUN=no/' /etc/default/aide
+true`)
+	return b.String()
+}()
+
+// aideLimited draait een AIDE-commando laag in prioriteit en met een harde
+// tijdslimiet; na de limiet zegt de uitvoer dat het afgebroken is.
+func aideLimited(cmd string) string {
+	return "timeout -k 10m " + aideTimeout + " nice -n 19 ionice -c3 -t " + cmd + "\n" +
+		"rc=$?\n" +
+		"[ $rc -eq 124 ] && echo \"ClusterForge: AIDE afgebroken na de tijdslimiet van " + aideTimeout + "; kijk de uitsluitingen in " + aideConfFile + " na\"\n" +
+		"exit $rc"
+}
+
+// Scan 7/12 punt 2: clamav-freshclam-once.service faalde op 50 van de 62
+// nodes ("Failed to lock the log file"), omdat de freshclam-daemon al
+// draaide. ClusterForge houdt de daemon (clamav-freshclam.service) en zet
+// de once-timer uit; de run draait freshclam alleen zelf als de daemon er
+// niet is. Een gefaalde daemon start opnieuw.
+const freshclamSetup = `systemctl disable --now clamav-freshclam-once.timer >/dev/null 2>&1
+systemctl stop clamav-freshclam-once.service >/dev/null 2>&1
+systemctl mask clamav-freshclam-once.timer clamav-freshclam-once.service >/dev/null 2>&1
+systemctl reset-failed clamav-freshclam-once.service clamav-freshclam.service >/dev/null 2>&1
+if systemctl cat clamav-freshclam.service >/dev/null 2>&1; then
+  systemctl is-active -q clamav-freshclam.service || systemctl enable --now clamav-freshclam.service >/dev/null 2>&1 || echo "ClusterForge: clamav-freshclam start niet: $(systemctl is-active clamav-freshclam.service)"
+fi
+true`
+
+// Scan 7/12 punt 3: chkrootkit en rkhunter hingen 4 dagen in D-state op
+// elitedeskmini (ifpromisc, lsof -K i) door dode NFS-mounts. Vooraf test
+// netfsCheck elke netwerkmount (stat in de achtergrond, 5 s); hangt er
+// een, dan slaat de run over met een duidelijke melding. De run zelf heeft
+// een timeout en systemd stopt de unit na rootkitRuntimeMax.
+const (
+	rootkitTimeout    = "2h"
+	rootkitRuntimeMax = "3h"
+)
+
+const netfsCheck = `dead=""
+for m in $(awk '$3 ~ /^(nfs|nfs4|cifs|smb3|smbfs|fuse\.sshfs|davfs|ceph|glusterfs|9p)$/ && $2 !~ /\\/ {print $2}' /proc/mounts); do
+  ( stat -f "$m" >/dev/null 2>&1 ) &
+  p=$!; i=0
+  while kill -0 $p 2>/dev/null && [ $i -lt 5 ]; do sleep 1; i=$((i+1)); done
+  kill -0 $p 2>/dev/null && dead="$dead $m"
+done
+if [ -n "$dead" ]; then
+  echo "ClusterForge: netwerkmount reageert niet:$dead. Overgeslagen: lsof en ifpromisc zouden blijven hangen (D-state). Herstel de NAS of ontkoppel de mount (umount -f -l)."
+  exit 3
+fi`
+
+// rootkitLimited draait chkrootkit of rkhunter laag in prioriteit en met
+// een tijdslimiet.
+func rootkitLimited(cmd string) string {
+	return "timeout -k 5m " + rootkitTimeout + " nice -n 19 ionice -c3 -t " + cmd + "\n" +
+		"rc=$?\n" +
+		"[ $rc -eq 124 ] && echo \"ClusterForge: afgebroken na de tijdslimiet van " + rootkitTimeout + "\"\n" +
+		"exit $rc"
+}
+
 type toolDef struct {
 	pkg     string // pakket voor de stand (dpkg)
 	install string
@@ -58,25 +182,27 @@ type toolDef struct {
 
 var toolDefs = map[string]toolDef{
 	protocol.ToolClamAV: {pkg: "clamav",
-		install: toolApt + " update && " + toolApt + " install clamav clamav-freshclam",
-		run: "freshclam --quiet || true\n" +
+		install: toolApt + " update && " + toolApt + " install clamav clamav-freshclam\n" + freshclamSetup,
+		run: freshclamSetup + "\n" +
+			"systemctl is-active -q clamav-freshclam.service 2>/dev/null || freshclam --quiet || true\n" +
 			"clamscan -r -i --no-summary --max-filesize=100M --max-scansize=300M " +
 			"--exclude-dir='^/proc' --exclude-dir='^/sys' --exclude-dir='^/dev' --exclude-dir='^/run' " +
 			"--exclude-dir='^/var/lib/docker/overlay2' --exclude-dir='^/var/lib/clusterforge' /",
 		remove: toolApt + " remove clamav clamav-freshclam"},
 	protocol.ToolAIDE: {pkg: "aide",
-		install:  toolApt + " update && " + toolApt + " install aide && aideinit -y -f",
-		run:      "aide --config=/etc/aide/aide.conf --check",
-		baseline: "aideinit -y -f",
-		remove:   toolApt + " remove aide"},
+		install:  toolApt + " update && " + toolApt + " install aide && " + aideSetup + "\n" + aideLimited("aideinit -y -f"),
+		run:      aideSetup + "\n" + aideLimited("aide --config=/etc/aide/aide.conf --check"),
+		baseline: aideSetup + "\n" + aideLimited("aideinit -y -f"),
+		remove: "rm -f " + aideConfFile + " " + aideDropIn + "; systemctl unmask dailyaidecheck.timer >/dev/null 2>&1; " +
+			toolApt + " remove aide"},
 	protocol.ToolRkhunter: {pkg: "rkhunter",
 		install:  toolApt + " update && " + toolApt + " install rkhunter && rkhunter --propupd --nocolors",
-		run:      "rkhunter --check --sk --rwo --nocolors",
-		baseline: "rkhunter --propupd --nocolors",
+		run:      netfsCheck + "\n" + rootkitLimited("rkhunter --check --sk --rwo --nocolors"),
+		baseline: netfsCheck + "\n" + rootkitLimited("rkhunter --propupd --nocolors"),
 		remove:   toolApt + " remove rkhunter"},
 	protocol.ToolChkrootkit: {pkg: "chkrootkit",
 		install: toolApt + " update && " + toolApt + " install chkrootkit",
-		run:     "chkrootkit -q",
+		run:     netfsCheck + "\n" + rootkitLimited("chkrootkit -q"),
 		remove:  toolApt + " remove chkrootkit"},
 	protocol.ToolLynis: {pkg: "lynis",
 		install: toolApt + " update && " + toolApt + " install lynis",
@@ -175,9 +301,20 @@ func (a *Agent) toolStart(ctx context.Context, tool, action string) error {
 	}
 	// Laag in prioriteit, zodat de diensten op de node voorgaan (HA 6/12,
 	// punt 6: nice 19, IO idle, laagste CPU- en IO-gewicht).
-	if out, err := a.exec(ctx, "systemd-run", "--unit="+toolUnit(tool), "--collect", "--property=Nice=19", "--property=IOSchedulingClass=idle",
-		"--property=CPUWeight=10", "--property=IOWeight=10",
-		"--description=ClusterForge: "+tool+" "+action, "/bin/sh", toolsDir+"/"+tool+"/"+action+".sh"); err != nil {
+	args := []string{"--unit=" + toolUnit(tool), "--collect", "--property=Nice=19", "--property=IOSchedulingClass=idle",
+		"--property=CPUWeight=10", "--property=IOWeight=10"}
+	if tool == protocol.ToolAIDE && action != protocol.ToolRemove {
+		// Vangnet boven de timeout in het script, en grenzen aan geheugen
+		// en CPU (bugs 7/12 punt 1, scan 7/12).
+		for _, l := range aideLimits[4:] {
+			args = append(args, "--property="+l)
+		}
+	}
+	if (tool == protocol.ToolChkrootkit || tool == protocol.ToolRkhunter) && action != protocol.ToolRemove {
+		args = append(args, "--property=RuntimeMaxSec="+rootkitRuntimeMax)
+	}
+	args = append(args, "--description=ClusterForge: "+tool+" "+action, "/bin/sh", toolsDir+"/"+tool+"/"+action+".sh")
+	if out, err := a.exec(ctx, "systemd-run", args...); err != nil {
 		return fmt.Errorf("%s starten mislukt: %s", tool, dpkgError(out, err))
 	}
 	return nil
@@ -271,7 +408,7 @@ func toolTail(s string, lines, max int) string {
 func parseToolItems(tool, log string) []string {
 	items := []string{}
 	add := func(s string) {
-		if s = strings.TrimSpace(s); s != "" && len(items) < protocol.MaxToolItems {
+		if s = strings.TrimSpace(s); s != "" && !strings.HasPrefix(s, "ClusterForge:") && len(items) < protocol.MaxToolItems {
 			items = append(items, s)
 		}
 	}

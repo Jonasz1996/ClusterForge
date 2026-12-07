@@ -119,6 +119,8 @@ type Node struct {
 	ClusterName string
 	ClusterSlug string
 	ClusterEnv  string
+	// Appliance is "opnsense" of "truenas" (alleen bij OverviewWithAppliances).
+	Appliance string
 	Online      bool
 	Protocol    int
 	// Supported: de agent kent runs (protocol 25).
@@ -143,6 +145,17 @@ func (n Node) Prod() bool { return n.ClusterEnv == string(store.EnvironmentProd)
 // Overview geeft elke node met een agent, behalve appliances (OPNsense,
 // TrueNAS).
 func (s *Service) Overview(ctx context.Context) ([]Node, error) {
+	return s.overview(ctx, false)
+}
+
+// OverviewWithAppliances is Overview mét OPNsense en TrueNAS (Appliance
+// gezet): voor eigen commando's, die daar ook draaien (bugs 7/12, scan
+// punt 5: "niet elke gevraagde node heeft een agent" op OPNsense).
+func (s *Service) OverviewWithAppliances(ctx context.Context) ([]Node, error) {
+	return s.overview(ctx, true)
+}
+
+func (s *Service) overview(ctx context.Context, appliances bool) ([]Node, error) {
 	rows, err := s.q.ListUpdateNodes(ctx)
 	if err != nil {
 		return nil, err
@@ -161,11 +174,14 @@ func (s *Service) Overview(ctx context.Context) ([]Node, error) {
 		if len(r.Facts) > 0 {
 			var f protocol.Facts
 			if json.Unmarshal(r.Facts, &f) == nil {
-				if f.Appliance() != "" {
+				if a := f.Appliance(); a != "" {
 					// OPNsense en TrueNAS werken zichzelf bij; apt en het
 					// automatische beleid horen daar niet (die zouden elke
 					// keer opnieuw mislukken).
-					continue
+					if !appliances {
+						continue
+					}
+					n.Appliance = a
 				}
 				n.Upgrades, n.RebootRequired, n.AptUpdatedAt, n.Docker = f.Upgrades, f.RebootRequired, f.AptUpdatedAt, f.Docker
 				n.PVEHost = f.Proxmox != nil && f.Proxmox.Node != ""

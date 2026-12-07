@@ -35,6 +35,10 @@ type Param struct {
 	// node, rollend (testlijst 3, N8: de versie van de homepage schreef
 	// alleen homepage-ctl.sh en bouwde niets).
 	Rebuild bool `yaml:"rebuild"`
+	// MaxLength is de langste tekst van een string (standaard
+	// DefaultMaxLength, hoogstens MaxMaxLength). Bugs 7/12 punt 5:
+	// mynetworks van postfix-relay met 15 VLAN's paste niet in 200 tekens.
+	MaxLength int `yaml:"max_length"`
 
 	re *regexp.Regexp
 }
@@ -43,6 +47,12 @@ var (
 	paramNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,40}$`)
 	secretRe    = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 	sizeRe      = regexp.MustCompile(`(?i)^(\d+)\s*([KMGT])(i?B)?$`)
+)
+
+// DefaultMaxLength en MaxMaxLength begrenzen een string-parameter.
+const (
+	DefaultMaxLength = 200
+	MaxMaxLength     = 4000
 )
 
 var paramTypes = map[string]bool{"string": true, "int": true, "bool": true, "ipv4": true, "cidr": true, "size": true, "secret": true}
@@ -56,6 +66,9 @@ func (p *Param) check() error {
 	}
 	if p.Label == "" {
 		return fmt.Errorf("label ontbreekt")
+	}
+	if p.MaxLength != 0 && (p.Type != "string" || p.MaxLength < 1 || p.MaxLength > MaxMaxLength) {
+		return fmt.Errorf("max_length kan alleen bij een string, van 1 tot %d", MaxMaxLength)
 	}
 	if p.Pattern != "" {
 		re, err := regexp.Compile("^(?:" + p.Pattern + ")$")
@@ -278,8 +291,12 @@ func (p *Param) normalize(v any, bounds bool) (any, error) {
 			return nil, fmt.Errorf("moet tekst zijn")
 		}
 		s = strings.TrimSpace(s)
-		if len(s) > 200 || strings.ContainsAny(s, "\n\r") {
-			return nil, fmt.Errorf("hoogstens 200 tekens op één regel")
+		limit := p.MaxLength
+		if limit == 0 {
+			limit = DefaultMaxLength
+		}
+		if len(s) > limit || strings.ContainsAny(s, "\n\r") {
+			return nil, fmt.Errorf("hoogstens %d tekens op één regel", limit)
 		}
 		if bounds && p.re != nil && !p.re.MatchString(s) {
 			return nil, fmt.Errorf("heeft niet de juiste vorm")

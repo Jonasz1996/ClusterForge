@@ -107,7 +107,7 @@ func (a *Agent) applyPackage(ctx context.Context, p *protocol.PackageStep) (bool
 	case len(todo) == 0:
 		return false, []string{list + ": al geïnstalleerd"}, nil
 	case p.State == "absent":
-		out, err := a.execTimeout(ctx, 10*time.Minute, "env", append([]string{"DEBIAN_FRONTEND=noninteractive", "apt-get", "remove", "-y", "-q"}, todo...)...)
+		out, err := a.aptLocked(ctx, 20*time.Minute, append([]string{"DEBIAN_FRONTEND=noninteractive", "apt-get", "remove", "-y", "-q", "-o", aptLockOpt}, todo...)...)
 		if err != nil {
 			return false, tail(out), aptError("apt-get remove", out, err)
 		}
@@ -121,9 +121,9 @@ func (a *Agent) applyPackage(ctx context.Context, p *protocol.PackageStep) (bool
 	}
 	args := []string{
 		"DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "-y", "-q", "--no-install-recommends",
-		"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",
+		"-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "-o", aptLockOpt,
 	}
-	out, err := a.execTimeout(ctx, 10*time.Minute, "env", append(args, todo...)...)
+	out, err := a.aptLocked(ctx, 20*time.Minute, append(args, todo...)...)
 	if err != nil && strings.Contains(string(out), "dpkg was interrupted") {
 		// Een eerdere installatie brak af (bijvoorbeeld een mislukte
 		// postinst). apt weigert dan alles tot dpkg --configure -a draait;
@@ -134,7 +134,7 @@ func (a *Agent) applyPackage(ctx context.Context, p *protocol.PackageStep) (bool
 		if cerr != nil {
 			return false, append(lines, tail(cout)...), fmt.Errorf("dpkg --configure -a: %w", cerr)
 		}
-		out, err = a.execTimeout(ctx, 10*time.Minute, "env", append(args, todo...)...)
+		out, err = a.aptLocked(ctx, 20*time.Minute, append(args, todo...)...)
 	}
 	lines = append(lines, tail(out)...)
 	if err != nil {
@@ -158,7 +158,7 @@ func (a *Agent) applyPackage(ctx context.Context, p *protocol.PackageStep) (bool
 // van pkgs aanbiedt, of een andere fout (een slot, een volle schijf) blijft
 // een fout: dan zou apt een oude of verkeerde versie kunnen kiezen.
 func (a *Agent) aptUpdate(ctx context.Context, pkgs []string) ([]string, error) {
-	out, err := a.execTimeout(ctx, 5*time.Minute, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update", "-q")
+	out, err := a.aptLocked(ctx, 15*time.Minute, "DEBIAN_FRONTEND=noninteractive", "apt-get", "update", "-q", "-o", aptLockOpt)
 	if err == nil {
 		return nil, nil
 	}
@@ -231,6 +231,72 @@ func brokenSources(out []byte) (srcs []aptSource, ok bool) {
 
 // aptError noemt de laatste foutregel van apt (E: ...), die meestal zegt
 // wat er misging.
+// Bugs 7/12 punt 4: een verse CT draait bij de eerste start apt-daily en
+// unattended-upgrades; de uitrol van postfix-relay (relay-03) faalde toen op
+// "Unable to acquire the dpkg frontend lock". De pakketstappen van een
+// uitrol wachten nu op dat slot: apt zelf wacht op het dpkg-slot
+// (DPkg::Lock::Timeout), en voor het slot van de pakketlijsten (apt-get
+// update kent geen timeout) probeert de agent het opnieuw tot aptLockMax.
+const aptLockOpt = "DPkg::Lock::Timeout=600"
+
+var (
+	// aptLockMax is hoe lang de agent op een apt-slot wacht.
+	aptLockMax = 10 * time.Minute
+	// aptLockPoll is hoe vaak hij het dan opnieuw probeert.
+	aptLockPoll = 10 * time.Second
+)
+
+// aptLockConf laat elke apt-get op de node (ook in de scripts van templates,
+// commando's en tools) op het dpkg-slot wachten in plaats van meteen te
+// falen.
+const (
+	aptLockConfPath = "/etc/apt/apt.conf.d/90clusterforge-lock"
+	aptLockConf     = "// Beheerd door ClusterForge: wacht op apt-daily/unattended-upgrades in plaats van te falen.\nDPkg::Lock::Timeout \"600\";\n"
+)
+
+// ensureAptLockWait zet aptLockConf op een node met apt.
+func (a *Agent) ensureAptLockWait() {
+	dir, err := a.path("/etc/apt/apt.conf.d")
+	if err != nil {
+		return
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		return
+	}
+	p := filepath.Join(dir, filepath.Base(aptLockConfPath))
+	if b, err := os.ReadFile(p); err == nil && string(b) == aptLockConf {
+		return
+	}
+	if err := os.WriteFile(p, []byte(aptLockConf), 0o644); err != nil && a.Log != nil {
+		a.Log.Warn("apt-slotwachttijd instellen mislukt", "err", err)
+	}
+}
+
+// aptLockBusy herkent de fout van een apt- of dpkg-slot dat een ander
+// proces (apt-daily, unattended-upgrades) vasthoudt.
+func aptLockBusy(out []byte) bool {
+	s := string(out)
+	return strings.Contains(s, "Could not get lock") || strings.Contains(s, "Unable to acquire the dpkg frontend lock") ||
+		strings.Contains(s, "Unable to lock directory") || strings.Contains(s, "is another process using it")
+}
+
+// aptLocked draait env args (apt-get ...) en probeert opnieuw zolang een
+// ander apt-proces het slot heeft, tot aptLockMax.
+func (a *Agent) aptLocked(ctx context.Context, timeout time.Duration, args ...string) ([]byte, error) {
+	deadline := time.Now().Add(aptLockMax)
+	for {
+		out, err := a.execTimeout(ctx, timeout, "env", args...)
+		if err == nil || !aptLockBusy(out) || time.Now().After(deadline) {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+			return out, err
+		case <-time.After(aptLockPoll):
+		}
+	}
+}
+
 func aptError(what string, out []byte, err error) error {
 	lines := outputLines(out)
 	for i := len(lines) - 1; i >= 0; i-- {

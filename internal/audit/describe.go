@@ -510,6 +510,22 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s + colon(str(p, "reason"))
+	case "zfs.arc_prune_alarm":
+		return fmt.Sprintf("Alarm: ZFS op %s", str(p, "hostname")) + colon(str(p, "reason"))
+	case "zfs.arc_prune_resolved":
+		return fmt.Sprintf("ZFS op %s: arc_prune weer normaal", str(p, "hostname"))
+	case "zfs.dnode_limit_applied":
+		return fmt.Sprintf("ZFS op %s: zfs_arc_dnode_limit_percent van %s naar %s%%", str(p, "hostname"), num(p["before"]), num(p["percent"]))
+	case "zfs.dnode_limit_failed":
+		return fmt.Sprintf("ZFS op %s: dnode-limiet %s%% toepassen mislukt", str(p, "hostname"), num(p["percent"])) + colon(str(p, "error"))
+	case "zfs.dnode_limit_set":
+		switch str(p, "mode") {
+		case "off":
+			return fmt.Sprintf("ZFS op %s: dnode-limiet alleen meten", str(p, "hostname"))
+		case "auto":
+			return fmt.Sprintf("ZFS op %s: dnode-limiet automatisch", str(p, "hostname"))
+		}
+		return fmt.Sprintf("ZFS op %s: dnode-limiet %s%% gekozen", str(p, "hostname"), num(p["percent"]))
 	case "cluster.database_conns_alarm":
 		return fmt.Sprintf("Alarm: PostgreSQL op %s heeft bijna geen verbindingen meer", str(p, "hostname")) + colon(str(p, "reason"))
 	case "cluster.database_orphan_stopped":

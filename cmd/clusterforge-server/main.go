@@ -104,6 +104,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixpacks"
+	"github.com/Jonasz1996/clusterforge/internal/zfstune"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -411,6 +412,8 @@ func serve() error {
 	// Testlijst 3, N30: de Postfix-relays volgen en testmails sturen.
 	mrl := mailrelay.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})
 	mrl.Specs, mrl.Notify = dep, ntf
+	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
+	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)
 	opnSvc.Box = box
 	dep.Hosts = pvh
 	// Een database als onderdeel van een cluster: MariaDB Galera op de
@@ -638,6 +641,7 @@ func serve() error {
 	loop("truenas", tnSvc.Watch)
 	loop("aiverslag", aivSvc.Watch)
 	loop("mailrelay", mrl.Watch)
+	loop("zfstune", zfs.Watch)
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
 	loop("diskwear", pvh.DiskWearLoop)
 	// Backlog 43: de datastores van de Proxmox Backup Servers.
@@ -674,7 +678,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, ZFS: zfs, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

@@ -31,6 +31,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"gameMode", s.gameModeAttention},
 		{"backupOverlap", s.backupOverlapAttention},
 		{"diskWear", s.diskWearAttention},
+		{"zfs", s.zfsAttention},
 		{"updateSnapshot", s.updateSnapshotAttention},
 		{"capacity", s.capacityAttention},
 		{"loginBlock", s.loginBlockAttention},

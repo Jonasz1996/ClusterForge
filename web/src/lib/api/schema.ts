@@ -1442,6 +1442,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/zfs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ZFS-instellingen en arc_prune per Proxmox-host (plugin zfs) */
+        get: operations["getZfsTuning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zfs/hosts/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs) */
+        put: operations["setZfsHostTuning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ntfy/{clusterId}": {
         parameters: {
             query?: never;
@@ -20480,6 +20514,55 @@ export interface components {
                 cores?: number;
             }[];
         };
+        ZfsView: {
+            hosts: components["schemas"]["ZfsHost"][];
+            /** @description Voorgestelde dnode-limiet (%) */
+            recommended: number;
+            min: number;
+            max: number;
+            /** @description CPU van arc_prune vanaf wanneer het een alarm is */
+            prune_alarm_pct: number;
+            /** @description Om de hoeveel minuten ClusterForge meet */
+            every_minutes: number;
+        };
+        /**
+         * @description auto: minstens de aangeraden limiet, nooit lager dan wat er staat; manual: dnode_limit_percent; off: alleen meten
+         * @enum {string}
+         */
+        ZfsMode: "auto" | "manual" | "off";
+        ZfsHost: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            online: boolean;
+            /** @description De host heeft ZFS */
+            zfs: boolean;
+            /** @description zfs_arc_dnode_limit_percent nu */
+            current: number;
+            /** @description De waarde in /etc/modprobe.d (leeg = standaard 10 na een herstart) */
+            configured: number | null;
+            /** Format: int64 */
+            arc_size: number;
+            /** Format: int64 */
+            dnode_size: number;
+            /** Format: int64 */
+            dnode_limit: number;
+            /** @description CPU van de arc_prune-threads (% van één kern) */
+            prune_cpu: number;
+            /** Format: int64 */
+            prune_count: number;
+            mode: components["schemas"]["ZfsMode"];
+            /** @description De limiet die ClusterForge nastreeft */
+            desired?: number;
+            /** @description De host wijkt nog af van de gekozen limiet */
+            pending: boolean;
+            alarm?: string;
+            /** Format: date-time */
+            measured_at?: string;
+            /** Format: date-time */
+            applied_at?: string;
+            error?: string;
+        };
         DiskWear: {
             /** @description Vanaf zoveel procent verbruikt een waarschuwing */
             warn: number;
@@ -23712,6 +23795,61 @@ export interface operations {
                         /** Format: uuid */
                         job_id: string;
                     };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getZfsTuning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZfsView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setZfsHostTuning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mode: components["schemas"]["ZfsMode"];
+                    /** @description zfs_arc_dnode_limit_percent bij manual */
+                    dnode_limit_percent?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Opgeslagen; toepassen loopt op de achtergrond */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZfsHost"];
                 };
             };
             400: components["responses"]["Error"];
