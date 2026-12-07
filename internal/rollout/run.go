@@ -284,7 +284,7 @@ func (s *Service) apply(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan,
 		if err := s.vipLoss(ctx, st, p, n, steps); err != nil {
 			return err
 		}
-		if err := s.loadGate(ctx, st, n); err != nil {
+		if err := s.loadGate(ctx, j, st, n); err != nil {
 			return err
 		}
 	}

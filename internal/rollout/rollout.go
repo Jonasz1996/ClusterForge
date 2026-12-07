@@ -109,8 +109,11 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 		Gate: health.NewGate(pool), ReadyTimeout: 2 * time.Minute, SettleTimeout: time.Minute,
 		Fresh: status.HeartbeatLate, Retry: 5 * time.Second, KubeReadyTimeout: 5 * time.Minute,
 	}
-	// Niet Retryable: opnieuw proberen is een nieuw herstel vanuit wat nu
-	// op de nodes staat.
+	// Een herstel kan niet opnieuw: dat is een nieuw herstel vanuit wat nu
+	// op de nodes staat. Een wijziging (Toepassen) wel: de nodes die al
+	// lukten, slaat de taak over (bug 7/12: homepage half bijgewerkt, alleen
+	// homepage2 op b6eec42).
+	runner.RetryableIf(Kind, RetryCheck)
 	runner.Register(Kind, s.run)
 	runner.OnFinished(Kind, s.finished)
 	return s
@@ -134,6 +137,19 @@ func (s *Service) finished(ctx context.Context, j store.Job) {
 	if s.Changed != nil {
 		s.Changed()
 	}
+}
+
+// ErrRemediateRetry: een herstel gaat niet opnieuw vanaf de mislukte stap.
+var ErrRemediateRetry = errors.New("een herstel kan niet opnieuw vanaf de mislukte stap; vraag een nieuw herstel aan vanuit de drift van nu")
+
+// RetryCheck zegt of een cluster.apply opnieuw kan vanaf de mislukte stap:
+// alleen een wijziging (Toepassen), geen herstel.
+func RetryCheck(j store.Job) error {
+	var p Plan
+	if err := json.Unmarshal(j.Params, &p); err != nil || p.Mode != ModeChange {
+		return ErrRemediateRetry
+	}
+	return nil
 }
 
 // Choice is wat een beheerder op één node koos om te herstellen.

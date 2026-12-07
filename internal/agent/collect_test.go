@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 func writeFile(t *testing.T, root, p, content string) {
@@ -167,5 +168,34 @@ func TestCgroupCPUPressure(t *testing.T) {
 	}
 	if p := parseCPUPressure("rommel"); p != nil {
 		t.Fatalf("rommel: %v", *p)
+	}
+}
+
+// Bug 7/12 (homepage b6eec42): een container zonder cpu.pressure stuurt het
+// deel van de tijd dat zijn cgroup afgeknepen werd, nooit de druk of load
+// van de host; zonder /run/systemd/container herkent de agent een
+// container aan container= in de omgeving van PID 1.
+func TestContainerCPUPressureFallback(t *testing.T) {
+	root := t.TempDir()
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	c := &Collector{Root: root, now: func() time.Time { return now }}
+	writeFile(t, root, "proc/pressure/cpu", "some avg10=90.00 avg60=2.00 avg300=1.00 total=9\n")
+	writeFile(t, root, "proc/1/environ", "PATH=/usr/bin\x00container=lxc\x00")
+	writeFile(t, root, "sys/fs/cgroup/cpu.stat", "usage_usec 100\nnr_throttled 0\nthrottled_usec 1000000\n")
+	if p := c.cgroupCPUPressure(); p != nil {
+		t.Fatalf("eerste meting: %v (niet de 90 %% van de host)", *p)
+	}
+	now = now.Add(10 * time.Second)
+	writeFile(t, root, "sys/fs/cgroup/cpu.stat", "usage_usec 100\nnr_throttled 3\nthrottled_usec 3500000\n")
+	if p := c.cgroupCPUPressure(); p == nil || *p != 25 {
+		t.Fatalf("2,5 s van 10 s afgeknepen: %v", p)
+	}
+	now = now.Add(10 * time.Second)
+	if p := c.cgroupCPUPressure(); p == nil || *p != 0 {
+		t.Fatalf("niets afgeknepen: %v", p)
+	}
+	writeFile(t, root, "sys/fs/cgroup/cpu.pressure", "some avg10=4.00 avg60=3.00 avg300=1.00 total=123\n")
+	if p := c.cgroupCPUPressure(); p == nil || *p != 4 {
+		t.Fatalf("met cpu.pressure: %v", p)
 	}
 }

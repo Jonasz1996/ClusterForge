@@ -14,7 +14,7 @@ import { QueryState } from "@/components/inventory/bits";
 import { Alert, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin, useNode } from "@/lib/inventory";
 import { useRetryJob } from "@/lib/deploy";
-import { jobActive, useCancelJob, useJob } from "@/lib/proxmox";
+import { jobActive, useCancelJob, useJob, useSkipJobGates } from "@/lib/proxmox";
 
 export default function JobDetailPage() {
   return (
@@ -34,6 +34,7 @@ function JobDetailInner() {
   const isAdmin = useIsAdmin();
   const cancel = useCancelJob();
   const retry = useRetryJob();
+  const skipGates = useSkipJobGates();
   if (id === "") return <Alert>Geen taak opgegeven.</Alert>;
 
   return (
@@ -86,6 +87,43 @@ function JobDetailInner() {
             }
           />
           {job.data.status === "failed" && job.data.error && <Alert>{job.data.error}</Alert>}
+          {isAdmin && job.data.can_skip_gates && (
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  Wacht deze taak op de load-gate, of stopte ze daarop? Met Toch doorgaan slaat de gate de rest van deze
+                  taak over{jobActive(job.data.status) ? "" : " en gaat de taak verder bij de stap die misliep"}. Dit komt
+                  in het logboek.
+                </p>
+                <Button
+                  variant="secondary"
+                  disabled={skipGates.isPending}
+                  onClick={async () => {
+                    if (
+                      await askConfirm(
+                        "De load-gate wacht tot een node rustig is, zodat een update niet bovenop hoge belasting komt. Toch doorgaan laat elke node van deze taak meteen door.",
+                        {
+                          title: "Toch doorgaan",
+                          confirmLabel: "Toch doorgaan",
+                          cancelLabel: "Laten wachten",
+                          undo: "Nee; in het logboek blijft staan wie dit koos.",
+                        },
+                      )
+                    )
+                      skipGates.mutate(job.data!.id);
+                  }}
+                >
+                  Toch doorgaan
+                </Button>
+              </div>
+            </Card>
+          )}
+          {job.data.gates_skipped_at && (
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Toch doorgaan gekozen op {fmt.format(new Date(job.data.gates_skipped_at))}: de load-gate laat deze taak door.
+            </p>
+          )}
+          {skipGates.error && <Alert>{skipGates.error.message}</Alert>}
           {applyUnhealthy(job.data) && <ApplyUnhealthy job={job.data} />}
           {job.data.retryable && (
             <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -115,7 +153,7 @@ function JobDetailInner() {
               {job.data.attempts > 1 && (
                 <>
                   <dt className={dtClass}>Pogingen</dt>
-                  <dd>{job.data.attempts} (hervat na een herstart van de server)</dd>
+                  <dd>{job.data.attempts} (hervat na een herstart van de server; dat telt niet als onderbreking)</dd>
                 </>
               )}
             </dl>

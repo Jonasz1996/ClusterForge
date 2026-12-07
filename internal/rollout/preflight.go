@@ -108,15 +108,17 @@ func (s *Service) vipLoss(ctx context.Context, st *jobs.Step, p Plan, n *PlanNod
 		"er is niets toegepast", n.Hostname, strings.Join(hard, ", "), templates.KeepalivedConfDir)
 }
 
-// loadGate wacht tot de load van de node onder LoadPerCPU per CPU zakt. In
-// een container (LXC) is de load die van de Proxmox-host (bug 7/12:
-// relay-02 wachtte op "load 24.1 op 1 CPU's", de load van Z2mini), en
-// loadavg telt threads in D-state mee (Z2mini: load 23 bij 83 % idle door
-// een hangende thermal-zone). Daarom telt overal de CPU-druk (PSI,
-// CPUPressureMax) als de agent die meestuurt; zonder die meting (oudere
-// agent) slaat de gate in een container over en kijkt hij op een host of
-// VM nog naar de load.
-func (s *Service) loadGate(ctx context.Context, st *jobs.Step, n *PlanNode) error {
+// loadGate wacht tot de node rustig genoeg is. Alleen de CPU-druk (PSI,
+// CPUPressureMax) telt als de agent die meestuurt: in een container (LXC)
+// is /proc/loadavg die van de Proxmox-host (bug 7/12: relay-02 "load 24.1
+// op 1 CPU's"; homepage b6eec42 "jbogaerthomepage3 heeft load 12.6 op 2
+// CPU's" terwijl de host 40-80 % idle was), en loadavg telt threads in
+// D-state mee (Z2mini: load 23 bij 83 % idle). Zonder die meting kijkt de
+// gate nog naar de load, maar alleen op een node die zeker geen container
+// is (systemd-detect-virt: none of een VM); is dat onbekend, dan slaat hij
+// over. Een beheerder kan met Toch doorgaan de gate voor de rest van de
+// taak overslaan (jobs.SkipGates, auditlog job.gates_skipped).
+func (s *Service) loadGate(ctx context.Context, j *jobs.Job, st *jobs.Step, n *PlanNode) error {
 	wait := s.LoadWait
 	if wait <= 0 {
 		wait = LoadWait
@@ -130,15 +132,15 @@ func (s *Service) loadGate(ctx context.Context, st *jobs.Step, n *PlanNode) erro
 		every = s.Gate.Poll
 	}
 	err := health.Poll(ctx, every, func(ctx context.Context) (bool, error) {
-		var virt string
 		var pressure *float32
-		err := s.pool.QueryRow(ctx, `SELECT coalesce(s.load1, 0), coalesce((f.facts ->> 'cpus')::int, 1), coalesce(f.facts ->> 'virtualization', ''), s.cpu_pressure
+		err := s.pool.QueryRow(ctx, `SELECT coalesce(s.load1, 0), coalesce((f.facts ->> 'cpus')::int, 1), coalesce(f.facts ->> 'virtualization', ''), s.cpu_pressure,
+			       coalesce(j.gates_skipped_at IS NOT NULL, false)
 			FROM nodes n LEFT JOIN node_status s ON s.node_id = n.id LEFT JOIN node_facts f ON f.node_id = n.id
-			WHERE n.id = $1`, n.NodeID).Scan(&g.load, &g.cpus, &virt, &pressure)
+			LEFT JOIN jobs j ON j.id = $2
+			WHERE n.id = $1`, n.NodeID, j.ID).Scan(&g.load, &g.cpus, &g.virt, &pressure, &g.skipped)
 		if err != nil {
 			return false, err
 		}
-		g.container = containerVirt[virt]
 		g.pressure = nil
 		if pressure != nil {
 			p := float64(*pressure)
@@ -153,7 +155,7 @@ func (s *Service) loadGate(ctx context.Context, st *jobs.Step, n *PlanNode) erro
 		return ok, nil
 	})
 	if errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("%s had na %s nog %s; er is niets toegepast, probeer later opnieuw", n.Hostname, wait, g.what())
+		return fmt.Errorf("%s had na %s nog %s; er is niets toegepast. Probeer later opnieuw, of kies Toch doorgaan bij de taak", n.Hostname, wait, g.what())
 	}
 	return err
 }
@@ -167,20 +169,33 @@ const CPUPressureMax = 50.0
 // daar is /proc/loadavg die van de host.
 var containerVirt = map[string]bool{
 	"lxc": true, "lxc-libvirt": true, "openvz": true, "systemd-nspawn": true, "docker": true, "podman": true,
-	"rkt": true, "proot": true, "pouch": true, "container-other": true,
+	"rkt": true, "proot": true, "pouch": true, "container-other": true, "wsl": true,
+}
+
+// ownLoadVirt zijn de waarden van systemd-detect-virt (en kern.vm_guest op
+// FreeBSD) waarbij /proc/loadavg van de node zelf is: geen virtualisatie of
+// een VM met een eigen kernel.
+var ownLoadVirt = map[string]bool{
+	"none": true, "kvm": true, "qemu": true, "vmware": true, "microsoft": true, "oracle": true, "xen": true, "bochs": true,
+	"uml": true, "parallels": true, "bhyve": true, "zvm": true, "amazon": true, "acrn": true, "powervm": true,
+	"apple": true, "sre": true, "google": true, "hyperv": true, "vbox": true,
 }
 
 // gateLoad is wat de load-gate van een node weet.
 type gateLoad struct {
-	load      float64
-	cpus      int
-	container bool
-	pressure  *float64
+	load     float64
+	cpus     int
+	virt     string
+	pressure *float64
+	// skipped: een beheerder koos Toch doorgaan.
+	skipped bool
 }
+
+func (g gateLoad) container() bool { return containerVirt[g.virt] }
 
 func (g gateLoad) what() string {
 	if g.pressure != nil {
-		if g.container {
+		if g.container() {
 			return fmt.Sprintf("CPU-druk %.0f %% in de eigen cgroup", *g.pressure)
 		}
 		return fmt.Sprintf("CPU-druk %.0f %%", *g.pressure)
@@ -191,14 +206,22 @@ func (g gateLoad) what() string {
 // verdict zegt of de node aangepakt mag worden, en wat er in het logboek
 // van de stap komt.
 func (g gateLoad) verdict(host string) (bool, string) {
+	if g.skipped {
+		return true, "een beheerder koos Toch doorgaan: de load-gate laat " + host + " door"
+	}
 	if g.pressure != nil {
 		if *g.pressure <= CPUPressureMax {
 			return true, ""
 		}
 		return false, fmt.Sprintf("%s heeft %s; wachten tot die zakt", host, g.what())
 	}
-	if g.container {
+	switch {
+	case g.container():
 		return true, host + " is een container: de load is die van de host, dus de load-gate slaat over (werk de agent bij voor de CPU-druk van de container)"
+	case !ownLoadVirt[g.virt]:
+		// Onbekend (oude of ontbrekende facts): de load kan die van een host
+		// zijn, dus nooit tegen de eigen CPU's leggen.
+		return true, host + ": niet zeker dat dit geen container is en geen CPU-druk gemeld, dus de load-gate slaat over (werk de agent bij)"
 	}
 	if g.load <= LoadPerCPU*float64(max(g.cpus, 1)) {
 		return true, ""

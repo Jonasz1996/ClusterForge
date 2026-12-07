@@ -12856,16 +12856,22 @@ type IncidentTopCauseLevel string
 
 // Job defines model for Job.
 type Job struct {
-	Attempts        int                                   `json:"attempts"`
+	Attempts int `json:"attempts"`
+
+	// CanSkipGates Toch doorgaan kan: de taak heeft een load-gate (Toepassen) en loopt nog of kan opnieuw
+	CanSkipGates    bool                                  `json:"can_skip_gates"`
 	CancelRequested bool                                  `json:"cancel_requested"`
 	ClusterId       nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
 	CreatedAt       time.Time                             `json:"created_at"`
 	Error           string                                `json:"error"`
 	FinishedAt      nullable.Nullable[time.Time]          `json:"finished_at"`
-	Id              openapi_types.UUID                    `json:"id"`
-	Kind            string                                `json:"kind"`
-	NodeId          nullable.Nullable[openapi_types.UUID] `json:"node_id"`
-	ProxmoxId       nullable.Nullable[openapi_types.UUID] `json:"proxmox_id"`
+
+	// GatesSkippedAt Wanneer een beheerder Toch doorgaan koos
+	GatesSkippedAt nullable.Nullable[time.Time]          `json:"gates_skipped_at"`
+	Id             openapi_types.UUID                    `json:"id"`
+	Kind           string                                `json:"kind"`
+	NodeId         nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	ProxmoxId      nullable.Nullable[openapi_types.UUID] `json:"proxmox_id"`
 
 	// RequestedBy Gebruikersnaam van wie de taak vroeg
 	RequestedBy nullable.Nullable[string] `json:"requested_by"`
@@ -12879,16 +12885,22 @@ type Job struct {
 
 // JobDetail defines model for JobDetail.
 type JobDetail struct {
-	Attempts        int                                   `json:"attempts"`
+	Attempts int `json:"attempts"`
+
+	// CanSkipGates Toch doorgaan kan: de taak heeft een load-gate (Toepassen) en loopt nog of kan opnieuw
+	CanSkipGates    bool                                  `json:"can_skip_gates"`
 	CancelRequested bool                                  `json:"cancel_requested"`
 	ClusterId       nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
 	CreatedAt       time.Time                             `json:"created_at"`
 	Error           string                                `json:"error"`
 	FinishedAt      nullable.Nullable[time.Time]          `json:"finished_at"`
-	Id              openapi_types.UUID                    `json:"id"`
-	Kind            string                                `json:"kind"`
-	NodeId          nullable.Nullable[openapi_types.UUID] `json:"node_id"`
-	ProxmoxId       nullable.Nullable[openapi_types.UUID] `json:"proxmox_id"`
+
+	// GatesSkippedAt Wanneer een beheerder Toch doorgaan koos
+	GatesSkippedAt nullable.Nullable[time.Time]          `json:"gates_skipped_at"`
+	Id             openapi_types.UUID                    `json:"id"`
+	Kind           string                                `json:"kind"`
+	NodeId         nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	ProxmoxId      nullable.Nullable[openapi_types.UUID] `json:"proxmox_id"`
 
 	// RequestedBy Gebruikersnaam van wie de taak vroeg
 	RequestedBy nullable.Nullable[string] `json:"requested_by"`
@@ -21949,6 +21961,9 @@ type ServerInterface interface {
 	// RetryJob Een mislukte uitrol opnieuw proberen vanaf de mislukte stap (admin)
 	// (POST /jobs/{jobId}/retry)
 	RetryJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// SkipJobGates Toch doorgaan (admin): de load-gate laat de rest van deze taak door; een mislukte taak gaat verder bij de stap die misliep. Komt in het auditlog.
+	// (POST /jobs/{jobId}/skip-gates)
+	SkipJobGates(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// ListKubeClusters De Kubernetes-clusters met hun laatste samenvatting
 	// (GET /kubernetes/clusters)
 	ListKubeClusters(w http.ResponseWriter, r *http.Request)
@@ -24721,6 +24736,12 @@ func (_ Unimplemented) CancelJob(w http.ResponseWriter, r *http.Request, jobId o
 // RetryJob Een mislukte uitrol opnieuw proberen vanaf de mislukte stap (admin)
 // (POST /jobs/{jobId}/retry)
 func (_ Unimplemented) RetryJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SkipJobGates Toch doorgaan (admin): de load-gate laat de rest van deze taak door; een mislukte taak gaat verder bij de stap die misliep. Komt in het auditlog.
+// (POST /jobs/{jobId}/skip-gates)
+func (_ Unimplemented) SkipJobGates(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34691,6 +34712,32 @@ func (siw *ServerInterfaceWrapper) RetryJob(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// SkipJobGates operation middleware
+func (siw *ServerInterfaceWrapper) SkipJobGates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SkipJobGates(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListKubeClusters operation middleware
 func (siw *ServerInterfaceWrapper) ListKubeClusters(w http.ResponseWriter, r *http.Request) {
 
@@ -43515,6 +43562,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/jobs/{jobId}/cancel", wrapper.CancelJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/jobs/{jobId}/skip-gates", wrapper.SkipJobGates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/jobs/{jobId}/retry", wrapper.RetryJob)

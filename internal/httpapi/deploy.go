@@ -20,6 +20,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
+	"github.com/Jonasz1996/clusterforge/internal/rollout"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
 
@@ -242,7 +243,7 @@ func (s *Server) RetryJob(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 	switch {
 	case errors.Is(err, jobs.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "taak niet gevonden")
-	case errors.Is(err, jobs.ErrNotRetryable), errors.Is(err, jobs.ErrNotFailed), errors.As(err, new(jobs.BusyError)):
+	case errors.Is(err, jobs.ErrNotRetryable), errors.Is(err, jobs.ErrNotFailed), errors.Is(err, rollout.ErrRemediateRetry), errors.As(err, new(jobs.BusyError)):
 		writeError(w, http.StatusConflict, "conflict", err.Error())
 	case err != nil:
 		s.internalError(w, r, err)

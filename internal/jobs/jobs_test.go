@@ -562,3 +562,146 @@ func TestLostJobNotFinished(t *testing.T) {
 		}
 	}
 }
+
+// Bug 7/12 (homepage b6eec42): een taak die wachtte (load-gate) terwijl de
+// server vier keer netjes herstartte, brak af met "de taak werd te vaak
+// onderbroken". Nette hervattingen tellen niet meer mee; een gecrashte
+// server (heartbeat staat stil) wel.
+func TestGracefulRestartsAreNoInterruptions(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.DB(t)
+	q := store.New(pool)
+	blocked := make(chan struct{}, 1)
+	var finish atomic.Bool
+	handler := func(ctx context.Context, j *Job) error {
+		return j.Step(ctx, "wachten op de load-gate", func(ctx context.Context, s *Step) error {
+			if finish.Load() {
+				return nil
+			}
+			blocked <- struct{}{}
+			<-ctx.Done()
+			return ctx.Err()
+		})
+	}
+	var j store.Job
+	for i := range 5 {
+		r := newRunner(pool)
+		r.Register("test.gate", handler)
+		stop := start(r)
+		if i == 0 {
+			j, _ = r.Enqueue(ctx, Spec{Kind: "test.gate", Title: "Wacht", Actor: events.System()})
+		}
+		<-blocked
+		stop()
+		waitStatus(t, q, j.ID, store.JobStatusQueued)
+	}
+	finish.Store(true)
+	r := newRunner(pool)
+	r.Register("test.gate", handler)
+	stop := start(r)
+	defer stop()
+	done := waitStatus(t, q, j.ID, store.JobStatusSucceeded)
+	if done.Attempts != 6 || done.Resumes != 5 {
+		t.Errorf("attempts %d, resumes %d", done.Attempts, done.Resumes)
+	}
+
+	// Vier keer gecrasht: te vaak onderbroken, zoals vroeger.
+	c, err := q.CreateJob(ctx, store.CreateJobParams{Kind: "test.gate", Title: "Crash", Params: []byte("{}")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE jobs SET status = 'running', attempts = 3, resumes = 0, heartbeat_at = now() - interval '1 hour' WHERE id = $1", c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f := waitStatus(t, q, c.ID, store.JobStatusFailed); f.Error != "de taak werd te vaak onderbroken" {
+		t.Errorf("crash: %q", f.Error)
+	}
+}
+
+// Toch doorgaan: een lopende taak krijgt gates_skipped_at en een event in
+// het auditlog; een mislukte taak gaat meteen opnieuw in de wachtrij.
+func TestSkipGates(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.DB(t)
+	q := store.New(pool)
+	var user uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO users (username, password_hash) VALUES ('jonas', 'x') RETURNING id`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	gate := make(chan struct{})
+	r := newRunner(pool)
+	r.RetryableIf("test.gate", func(j store.Job) error {
+		if j.Title == "Herstel" {
+			return ErrNotRetryable
+		}
+		return nil
+	})
+	var failOnce atomic.Bool
+	failOnce.Store(true)
+	r.Register("test.gate", func(ctx context.Context, j *Job) error {
+		return j.Step(ctx, "gate", func(ctx context.Context, s *Step) error {
+			if j.Title == "Faalt" && failOnce.Swap(false) {
+				return errors.New("had na 5m0s nog load 12.6 op 2 CPU's")
+			}
+			for {
+				ok, err := r.GatesSkipped(ctx, j.ID)
+				if err != nil || ok {
+					return err
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-gate:
+				case <-time.After(20 * time.Millisecond):
+				}
+			}
+		})
+	})
+	stop := start(r)
+	defer stop()
+
+	running, _ := r.Enqueue(ctx, Spec{Kind: "test.gate", Title: "Wacht", Actor: events.System()})
+	waitStatus(t, q, running.ID, store.JobStatusRunning)
+	if _, err := r.SkipGates(ctx, running.ID, user, events.User(user)); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, q, running.ID, store.JobStatusSucceeded)
+	if got := actionsAfter(t, pool, running.ID, 3); !containsAction(got, "job.gates_skipped") {
+		t.Errorf("events %v", got)
+	}
+	if _, err := r.SkipGates(ctx, running.ID, user, events.User(user)); !errors.Is(err, ErrFinished) {
+		t.Errorf("klaar: %v", err)
+	}
+
+	failed, _ := r.Enqueue(ctx, Spec{Kind: "test.gate", Title: "Faalt", Actor: events.System()})
+	waitStatus(t, q, failed.ID, store.JobStatusFailed)
+	if j, err := r.SkipGates(ctx, failed.ID, user, events.User(user)); err != nil || j.Status != store.JobStatusQueued {
+		t.Fatalf("mislukt: %v %s", err, j.Status)
+	}
+	if done := waitStatus(t, q, failed.ID, store.JobStatusSucceeded); done.GatesSkippedBy == nil || *done.GatesSkippedBy != user {
+		t.Errorf("gates_skipped_by %v", done.GatesSkippedBy)
+	}
+
+	// Een taak die niet opnieuw kan: geen Toch doorgaan na de fout.
+	var other store.Job
+	if err := pool.QueryRow(ctx, `INSERT INTO jobs (kind, title, params, status, finished_at)
+		VALUES ('test.gate', 'Herstel', '{}', 'failed', now()) RETURNING id`).Scan(&other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.SkipGates(ctx, other.ID, user, events.User(user)); !errors.Is(err, ErrNotRetryable) {
+		t.Errorf("niet opnieuw: %v", err)
+	}
+	if _, err := r.Retry(ctx, other.ID, events.User(user)); !errors.Is(err, ErrNotRetryable) {
+		t.Errorf("retry niet opnieuw: %v", err)
+	}
+	close(gate)
+}
+
+func containsAction(list []string, a string) bool {
+	for _, x := range list {
+		if x == a {
+			return true
+		}
+	}
+	return false
+}

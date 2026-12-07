@@ -268,9 +268,9 @@ func (q *Queries) MarkSpecApplied(ctx context.Context, id uuid.UUID) error {
 
 const retryJob = `-- name: RetryJob :one
 UPDATE jobs
-SET status = 'queued', error = '', cancel_requested = false, attempts = 0, finished_at = NULL, heartbeat_at = NULL
+SET status = 'queued', error = '', cancel_requested = false, attempts = 0, resumes = 0, finished_at = NULL, heartbeat_at = NULL
 WHERE id = $1 AND status IN ('failed', 'canceled') AND kind = ANY($2::text[])
-RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters
+RETURNING id, kind, title, status, params, cluster_id, node_id, proxmox_id, requested_by, error, cancel_requested, attempts, created_at, started_at, finished_at, heartbeat_at, cluster_slot, slot_clusters, resumes, gates_skipped_by, gates_skipped_at
 `
 
 type RetryJobParams struct {
@@ -300,6 +300,9 @@ func (q *Queries) RetryJob(ctx context.Context, arg RetryJobParams) (Job, error)
 		&i.HeartbeatAt,
 		&i.ClusterSlot,
 		&i.SlotClusters,
+		&i.Resumes,
+		&i.GatesSkippedBy,
+		&i.GatesSkippedAt,
 	)
 	return i, err
 }

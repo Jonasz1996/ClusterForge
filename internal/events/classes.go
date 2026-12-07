@@ -98,7 +98,7 @@ var classes = map[string]Class{
 	"node.lifecycle_changed": ClassChange,
 
 	"job.queued": ClassChange, "job.succeeded": ClassChange, "job.failed": ClassChange, "job.canceled": ClassInfo,
-	"job.cancel_requested": ClassInfo, "job.retried": ClassChange,
+	"job.cancel_requested": ClassInfo, "job.retried": ClassChange, "job.gates_skipped": ClassChange,
 
 	"agent.enrolled": ClassChange, "agent.enroll_failed": ClassInfo, "agent.command": ClassChange,
 	"node.agent_upgraded": ClassChange, "node.agent_upgrade_failed": ClassInfo,

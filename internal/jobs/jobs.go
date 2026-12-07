@@ -103,7 +103,9 @@ type Runner struct {
 	Paused func() bool
 
 	retryable []string
-	finished  map[string][]FinishedFunc
+	// retryIf zegt per soort of één taak opnieuw kan (RetryableIf).
+	retryIf  map[string]func(store.Job) error
+	finished map[string][]FinishedFunc
 
 	kick    chan struct{}
 	mu      sync.Mutex
@@ -281,8 +283,78 @@ func lockSlots(ctx context.Context, q *store.Queries, clusters []uuid.UUID, self
 // hervatbaar is.
 func (r *Runner) Retryable(kind string) { r.retryable = append(r.retryable, kind) }
 
+// RetryableIf is Retryable voor een soort waarvan niet elke taak opnieuw
+// kan: ok zegt waarom een taak niet (nil = kan wel).
+func (r *Runner) RetryableIf(kind string, ok func(store.Job) error) {
+	r.Retryable(kind)
+	if r.retryIf == nil {
+		r.retryIf = map[string]func(store.Job) error{}
+	}
+	r.retryIf[kind] = ok
+}
+
 // CanRetry is true als een taak van deze soort opnieuw kan.
 func (r *Runner) CanRetry(kind string) bool { return slices.Contains(r.retryable, kind) }
+
+// CanRetryJob is true als deze taak (mislukt of geannuleerd) opnieuw kan.
+func (r *Runner) CanRetryJob(j store.Job) bool {
+	if !r.CanRetry(j.Kind) || (j.Status != store.JobStatusFailed && j.Status != store.JobStatusCanceled) {
+		return false
+	}
+	ok := r.retryIf[j.Kind]
+	return ok == nil || ok(j) == nil
+}
+
+// ErrGatesSkipped: de gates van de taak waren al overgeslagen.
+var ErrGatesSkipped = errors.New("voor deze taak koos iemand al Toch doorgaan")
+
+// SkipGates is "Toch doorgaan" van een beheerder: de load-gate laat de rest
+// van de taak door. Het auditlog krijgt job.gates_skipped. Een mislukte of
+// geannuleerde taak die opnieuw kan, gaat meteen weer in de wachtrij en
+// verder bij de stap die misliep.
+func (r *Runner) SkipGates(ctx context.Context, id, userID uuid.UUID, actor events.Actor) (store.Job, error) {
+	cur, err := r.q.GetJob(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return store.Job{}, ErrNotFound
+	}
+	if err != nil {
+		return store.Job{}, err
+	}
+	switch cur.Job.Status {
+	case store.JobStatusSucceeded:
+		return store.Job{}, ErrFinished
+	case store.JobStatusFailed, store.JobStatusCanceled:
+		if !r.CanRetryJob(cur.Job) {
+			return store.Job{}, ErrNotRetryable
+		}
+	}
+	j, err := r.q.SkipJobGates(ctx, store.SkipJobGatesParams{ID: id, UserID: &userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		if cur.Job.GatesSkippedAt == nil {
+			return store.Job{}, ErrFinished
+		}
+		if cur.Job.Status != store.JobStatusFailed && cur.Job.Status != store.JobStatusCanceled {
+			return store.Job{}, ErrGatesSkipped
+		}
+		j = cur.Job
+	} else if err != nil {
+		return store.Job{}, err
+	} else {
+		_ = r.ev.Write(ctx, nil, events.Event{
+			Actor: actor, SubjectType: "job", SubjectID: id.String(), ClusterID: j.ClusterID,
+			Action: "job.gates_skipped", Payload: map[string]any{"kind": j.Kind, "title": j.Title, "status": string(cur.Job.Status)},
+		})
+	}
+	if j.Status == store.JobStatusFailed || j.Status == store.JobStatusCanceled {
+		return r.Retry(ctx, id, actor)
+	}
+	return j, nil
+}
+
+// GatesSkipped is true als een beheerder voor deze taak Toch doorgaan koos.
+func (r *Runner) GatesSkipped(ctx context.Context, id uuid.UUID) (bool, error) {
+	return r.q.JobGatesSkipped(ctx, id)
+}
 
 // Retry zet een mislukte of geannuleerde taak opnieuw in de wachtrij. Stappen
 // die lukten, worden overgeslagen. Een taak die het slot van zijn cluster
@@ -297,7 +369,13 @@ func (r *Runner) Retry(ctx context.Context, id uuid.UUID, actor events.Actor) (s
 			return ErrNotFound
 		case err != nil:
 			return err
-		case cur.Job.ClusterSlot:
+		}
+		if ok := r.retryIf[cur.Job.Kind]; ok != nil {
+			if err := ok(cur.Job); err != nil {
+				return err
+			}
+		}
+		if cur.Job.ClusterSlot {
 			if err := lockSlots(ctx, q, slotClusters(cur.Job.ClusterID, cur.Job.SlotClusters), id); err != nil {
 				return err
 			}
@@ -455,7 +533,7 @@ func (r *Runner) execute(ctx context.Context, j store.Job) {
 	case j.CancelRequested:
 		r.finish(j, store.JobStatusCanceled, "")
 		return
-	case j.Attempts > r.MaxAttempts:
+	case interrupted(j) > r.MaxAttempts:
 		r.finish(j, store.JobStatusFailed, "de taak werd te vaak onderbroken")
 		return
 	}
@@ -506,6 +584,21 @@ func (r *Runner) execute(ctx context.Context, j store.Job) {
 		log.Warn("taak mislukt", "err", err)
 		r.finish(j, store.JobStatusFailed, err.Error())
 	}
+}
+
+// maxResumes begrenst de nette hervattingen: een server die blijft
+// herstarten, mag een taak niet eindeloos laten hervatten.
+const maxResumes = 50
+
+// interrupted is hoe vaak de taak echt onderbroken werd: pogingen min de
+// nette hervattingen na een gewone stop van de server (bug 7/12: de
+// homepage-update wachtte op de load-gate terwijl ClusterForge zelf een paar
+// keer bijgewerkt werd, en brak af met "te vaak onderbroken").
+func interrupted(j store.Job) int32 {
+	if j.Resumes > maxResumes {
+		return j.Attempts
+	}
+	return j.Attempts - j.Resumes
 }
 
 func safeRun(ctx context.Context, h HandlerFunc, j *Job) (err error) {
