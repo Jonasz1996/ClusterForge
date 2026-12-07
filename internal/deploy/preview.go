@@ -176,6 +176,21 @@ func (s *Service) PlanGrowth(ctx context.Context, spec Spec, tpl *templates.Temp
 			g.States[n.NodeID] = st
 		}
 	}
+	// Een cluster dat van bestaande machines overgenomen is, heeft geen
+	// Proxmox-koppeling: nieuwe nodes (meer nodes, of een rol die een nieuwe
+	// templateversie erbij zet) kan ClusterForge daar niet maken. Zeg dat in
+	// het plan, niet pas halverwege de taak.
+	if len(g.Nodes) > 0 && spec.Target.ProxmoxID == uuid.Nil {
+		n := g.Nodes[0]
+		field := "params"
+		if p := tpl.CountParam(n.Role); p != "" {
+			field += "." + p
+		}
+		return g, invalid(field, "%s %s vraagt %d nieuwe node(s) (zoals %s in rol %s), maar dit cluster heeft geen Proxmox-koppeling "+
+			"in zijn gewenste staat (overgenomen van bestaande machines), dus ClusterForge kan geen VM of CT maken. "+
+			"Zet het aantal van die rol op het huidige aantal of 0, of maak de machine zelf, installeer er de agent op en voeg ze toe aan het cluster",
+			tpl.Name, tpl.Version, len(g.Nodes), n.Hostname, n.Role)
+	}
 	if len(g.Nodes) > 0 {
 		warn, err := s.capacity(ctx, spec.Target, g.Nodes)
 		if err != nil {
