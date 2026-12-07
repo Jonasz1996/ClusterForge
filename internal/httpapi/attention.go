@@ -259,7 +259,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	// die root op de host geven.
 	if s.docker != nil {
 		if hosts, err := s.docker.Hosts(ctx); err == nil {
-			var bad, risky []string
+			var bad, risky, dubbel, los []string
 			nBad, nRisky := 0, 0
 			for _, h := range hosts {
 				if h.Summary == nil || !h.Online {
@@ -268,6 +268,13 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 				for _, pr := range h.Summary.Problems {
 					nBad++
 					bad = append(bad, pr.Name+" op "+h.Hostname+" ("+pr.Reason+")")
+				}
+				for _, st := range h.Summary.Strays {
+					if st.Duplicate != "" {
+						dubbel = append(dubbel, st.Name+" op "+h.Hostname+" naast "+st.Duplicate)
+					} else {
+						los = append(los, st.Name+" op "+h.Hostname+" ("+st.State+")")
+					}
 				}
 				seen := map[string]bool{}
 				for _, f := range h.Summary.Findings {
@@ -281,6 +288,11 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 			add("docker-problems", red, plural(nBad, "container draait", "containers draaien")+" niet gezond", names(bad), "/docker/containers?filter=problem", nBad)
 			add("docker-root", amber, plural(nRisky, "container kan", "containers kunnen")+" root worden op de host (privileged of de Docker-socket)",
 				names(risky), "/docker", nRisky)
+			// Losse containers naast ClusterForge (7/12).
+			add("docker-dubbel", amber, plural(len(dubbel), "container draait", "containers draaien")+" dubbel naast ClusterForge (oude stack)",
+				names(dubbel), "/docker/los", len(dubbel))
+			add("docker-los", amber, plural(len(los), "losse container staat", "losse containers staan")+" naast ClusterForge",
+				names(los), "/docker/los", len(los))
 		}
 	}
 

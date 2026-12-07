@@ -196,6 +196,98 @@ params:
       invullen. Alleen de RTX 3060 Ti mag (jbogaertmedia2). Leeg = uit.
     default: "3060 Ti"
     pattern: '[A-Za-z0-9 ._-]{0,40}'
+  - name: upscaler
+    type: bool
+    label: AI-upscaler (GPU)
+    help: >-
+      De upscaler (infra/upscaler, compose-project cf-upscaler) op de node met
+      de kaart uit "Kaart voor de GPU-helpers". Uit stopt hem en wist niets.
+    default: true
+  - name: ondertitelaar
+    type: bool
+    label: Ondertitels met Whisper (GPU)
+    help: >-
+      De ondertitelaar (infra/ondertitelaar, compose-project cf-ondertitelaar)
+      op de node met de kaart. Uit stopt hem en wist niets (het model blijft).
+    default: true
+  - name: lidarr
+    type: bool
+    label: Lidarr (muziek)
+    help: Alleen met Mediabeheer aan en een versie die Lidarr heeft. Uit laat qBittorrent en Prowlarr draaien.
+    default: true
+  - name: qbit_image
+    type: string
+    label: Image van qBittorrent
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/qbittorrent:latest). Met een dubbele punt voor de versie.
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: prowlarr_image
+    type: string
+    label: Image van Prowlarr
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/prowlarr:latest).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: lidarr_image
+    type: string
+    label: Image van Lidarr
+    help: Leeg = wat de versie van het platform kiest (lscr.io/linuxserver/lidarr:latest).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: office_image
+    type: string
+    label: Image van office (OnlyOffice)
+    help: Leeg = wat de versie van het platform kiest (onlyoffice/documentserver, vaste versie).
+    default: ""
+    pattern: '([a-z0-9]+([._-][a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?'
+  - name: camera_nodes
+    type: int
+    label: Camera-node (opnemer)
+    help: >-
+      1 maakt een node met de rol camera: alleen de opnemer van de
+      camera-plugin van het platform (infra/camera, compose-project
+      cf-camera), geen platform, database of SeaweedFS en geen VIP. Kies bij
+      de plaatsing de Proxmox-host met de camera's (bv. de Domotica-PI, arm64:
+      de agent kiest daar zelf een arm64-template en Docker bouwt de opnemer
+      op de node zelf). De opnames gaan naar de opslagmap hieronder.
+    default: 0
+    min: 0
+    max: 1
+  - name: camera_host
+    type: string
+    label: Proxmox-host van de camera-node
+    help: >-
+      De naam van de Proxmox-host (zoals in Proxmox) waar de camera-node komt,
+      bv. de Domotica-PI. Leeg = ClusterForge kiest. Die host heeft een agent
+      nodig, en zijn bridge moet het netwerk (VLAN) van het cluster dragen.
+    default: ""
+    pattern: '([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})?'
+  - name: camera_opslag
+    type: string
+    label: Opslagmap van de camera (in de CT)
+    help: >-
+      De map in de camera-CT waar de SSD op staat (een mountpoint van de
+      Proxmox-host, bv. de 1 TB M.2: pct set <id> -mp0 /mnt/camera,mp=/srv/camera).
+      De uitrol stopt met uitleg zolang dat geen mountpoint is.
+    default: /srv/camera
+    pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]'
+  - name: camera_cpu
+    type: int
+    label: vCPU van de camera-node
+    default: 2
+    min: 1
+    max: 8
+  - name: camera_memory
+    type: size
+    label: Geheugen van de camera-node
+    default: 2G
+    min: 512M
+    max: 16G
+  - name: camera_disk
+    type: size
+    label: Schijf van de camera-node (zonder de opslagmap)
+    default: 16G
+    min: 8G
+    max: 256G
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -433,6 +525,49 @@ roles:
             sleep 5; done; echo "de master van SeaweedFS antwoordt niet (journalctl -u cf-seaweedfs)" >&2; exit 1
           unless: curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:9333/cluster/status
 
+  # De camera-node (7/12): alleen de opnemer van de camera-plugin van het
+  # platform, met de opnames op een eigen SSD. Geen platform, database,
+  # SeaweedFS of VIP; de opnemer praat met de app via het VIP. Werkt op
+  # arm64 (Raspberry Pi met Proxmox): de agent kiest de template van de host
+  # en Docker bouwt het image op de node zelf. De syncs van het cluster gaan
+  # alleen naar nodes met dezelfde rol, dus niet hierheen.
+  - name: camera
+    count: "{{ .params.camera_nodes }}"
+    min: 0
+    vm:
+      cpu: "{{ .params.camera_cpu }}"
+      memory: "{{ .params.camera_memory }}"
+      disk: "{{ .params.camera_disk }}"
+      host: "{{ .params.camera_host }}"
+    steps:
+      - package: { names: [git, curl, ca-certificates] }
+      - command:
+          title: Docker
+          run: DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose && systemctl enable --now docker
+          unless: command -v docker && docker compose version && systemctl is-active --quiet docker
+      - directory: { path: /usr/local/lib/clusterforge, mode: "0755" }
+      - directory: { path: /etc/clusterforge, mode: "0755" }
+      - file:
+          path: /etc/clusterforge/camera.env
+          template: camera.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/camera-ctl.sh
+          template: camera-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: opslagmap van de camera (SSD)
+          run: /usr/local/lib/clusterforge/camera-ctl.sh opslag
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh opslag --check
+      - command:
+          title: code van het platform (alleen de opnemer)
+          run: /usr/local/lib/clusterforge/camera-ctl.sh src
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh src --check
+      - command:
+          title: opnemer van de camera's
+          run: /usr/local/lib/clusterforge/camera-ctl.sh up
+          unless: /usr/local/lib/clusterforge/camera-ctl.sh up --check
+
 # De sleutels per eigenaar van gezichten (buiten de gedeelde data, zoals op
 # de single) van de VIP-node naar de andere nodes, en de back-ups van de
 # database. De sleutels met wissen: een sleutel die op de VIP-node weg is
@@ -512,6 +647,7 @@ runbook:
     - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
+    - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }
   alarms:
     - alarm: "Bestanden niet gemount (/srv/platform-data)"
       do: >-

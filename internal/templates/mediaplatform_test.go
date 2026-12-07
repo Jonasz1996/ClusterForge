@@ -2169,3 +2169,162 @@ func envValue(env, key string) string {
 	}
 	return ""
 }
+
+// TestMediaPlatformGpuAanUit (7/12): upscaler en ondertitelaar elk apart aan
+// of uit; een helper die uit staat, wordt gestopt en niet gestart.
+func TestMediaPlatformGpuAanUit(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"upscaler": false})
+	files, _ := npmFiles(t, tpl, c)
+	env := files["/etc/clusterforge/platform.env"]
+	if !strings.Contains(env, "\nUPSCALER=uit\n") || !strings.Contains(env, "\nONDERTITELAAR=aan\n") {
+		t.Fatalf("platform.env: %s", env)
+	}
+	n := newMPNode(t, files)
+	n.set(map[string]*string{"src/infra/upscaler/compose.yaml": on("services: {}\n"), "src/infra/ondertitelaar/compose.yaml": on("services: {}\n"),
+		"gpu-running": on("")})
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin/nvidia-smi"), []byte("#!/bin/sh\necho '0, NVIDIA GeForce RTX 3060 Ti'\n"), 0o755))
+	// De upscaler draait nog (oude stand): check faalt.
+	if _, err := n.run("gpu", "--check"); err == nil {
+		t.Fatal("gpu --check met een draaiende helper die uit staat")
+	}
+	n.set(map[string]*string{"gpu-running": nil})
+	out, err := n.run("gpu")
+	l := n.log()
+	if err != nil || strings.Contains(l, "-p cf-upscaler") || !strings.Contains(l, "docker compose -p cf-ondertitelaar") ||
+		!strings.Contains(out, "upscaler: uit in ClusterForge") {
+		t.Fatalf("gpu: %v %s\n%s", err, out, l)
+	}
+}
+
+// TestMediaPlatformCamera (7/12): de rol camera draait alleen de opnemer,
+// telt niet mee in SeaweedFS of het platform, en de opnemer start pas met de
+// SSD als mountpoint.
+func TestMediaPlatformCamera(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"camera_nodes": 1})
+	c.Nodes = append(c.Nodes, NodeInfo{Hostname: "media-camera-01", Role: "camera", Index: 1, Address: "192.168.30.60", Prefix: 24, Interface: "eth0"})
+	c.Node = &c.Nodes[1]
+	files, _ := npmFiles(t, tpl, c)
+	peers := "192.168.10.146:9333,192.168.10.147:9333,192.168.10.148:9333"
+	if sw := files["/etc/clusterforge/seaweedfs.yaml"]; !strings.Contains(sw, "-peers="+peers+"\n") || strings.Contains(sw, "192.168.30.60") {
+		t.Fatalf("seaweedfs.yaml met de camera-node:\n%s", sw)
+	}
+	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "PLATFORM_CLUSTER_NODES=media-01=192.168.10.146,media-02=192.168.10.147,media-03=192.168.10.148\n") ||
+		!strings.Contains(env, "CAMERA_WORKER_KEY="+sha256hex("camera mediasleutel1")+"\n") {
+		t.Fatalf("platform.env:\n%s", env)
+	}
+	if kc := files["/etc/keepalived/keepalived.conf"]; strings.Contains(kc, "192.168.30.60") {
+		t.Fatal("keepalived met de camera-node")
+	}
+
+	c.Node = &c.Nodes[3]
+	steps, err := tpl.Steps("camera", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cam := map[string]string{}
+	var cmds []string
+	for _, s := range steps {
+		if s.File != nil {
+			cam[s.File.Path] = s.File.Content
+		}
+		if s.Command != nil {
+			cmds = append(cmds, s.Command.Run)
+		}
+		if s.Service != nil {
+			t.Errorf("camera-node met service %s", s.Service.Name)
+		}
+	}
+	for _, f := range []string{"/etc/clusterforge/platform.env", "/etc/clusterforge/seaweedfs.yaml", "/etc/keepalived/keepalived.conf"} {
+		if _, ok := cam[f]; ok {
+			t.Errorf("camera-node krijgt %s", f)
+		}
+	}
+	env := cam["/etc/clusterforge/camera.env"]
+	if !strings.Contains(env, "PLATFORM_URL=http://192.168.10.150\n") || !strings.Contains(env, "CAMERA_TOKEN="+sha256hex("camera mediasleutel1")+"\n") ||
+		!strings.Contains(env, "CAMERA_OPSLAG=/srv/camera\n") || !strings.Contains(env, "CAMERA_NODE=media-camera-01\n") {
+		t.Fatalf("camera.env:\n%s", env)
+	}
+	if !strings.Contains(strings.Join(cmds, "\n"), "camera-ctl.sh up") {
+		t.Fatalf("stappen: %v", cmds)
+	}
+	script := cam["/usr/local/lib/clusterforge/camera-ctl.sh"]
+	cmd := exec.Command("sh", "-n")
+	cmd.Stdin = strings.NewReader(script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("sh -n camera-ctl.sh: %v %s", err, out)
+	}
+	if _, err := exec.LookPath("shellcheck"); err == nil {
+		p := filepath.Join(t.TempDir(), "camera-ctl.sh")
+		must(t, os.WriteFile(p, []byte(script), 0o755))
+		if out, err := exec.Command("shellcheck", "-s", "sh", "-S", "warning", p).CombinedOutput(); err != nil {
+			t.Errorf("shellcheck camera-ctl.sh:\n%s", out)
+		}
+	}
+
+	// Uitvoeren met nep-docker en nep-mountpoint.
+	dir := t.TempDir()
+	r := strings.NewReplacer("/opt/cf-platform/src", dir+"/src", "/etc/clusterforge/camera.env", dir+"/camera.env",
+		"/var/lib/cf-platform/camera", dir+"/stand", "'/srv/camera'", "'"+dir+"/ssd'")
+	must(t, os.WriteFile(filepath.Join(dir, "camera-ctl.sh"), []byte(r.Replace(script)), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "camera.env"), []byte(env), 0o600))
+	must(t, os.MkdirAll(filepath.Join(dir, "bin"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(dir, "src/infra/camera"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/docker"), []byte("#!/bin/sh\necho \"docker $*\" >> \"$D/log\"\ncase \"$1\" in ps) [ -f \"$D/up\" ] && echo cam1;; compose) : > \"$D/up\";; esac\nexit 0\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/mountpoint"), []byte("#!/bin/sh\n[ -f \"$D/ssd-mounted\" ]\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/git"), []byte("#!/bin/sh\necho 0123456789abcdef0123456789abcdef01234567\n"), 0o755))
+	run := func(args ...string) (string, error) {
+		cmd := exec.Command(filepath.Join(dir, "camera-ctl.sh"), args...)
+		cmd.Env = append(os.Environ(), "D="+dir, "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	// Een versie zonder opnemer: niets te doen, geen fout.
+	if out, err := run("up"); err != nil || !strings.Contains(out, "nog geen camera-opnemer") {
+		t.Fatalf("up zonder compose: %v %s", err, out)
+	}
+	if _, err := run("up", "--check"); err != nil {
+		t.Fatal("up --check zonder compose")
+	}
+	must(t, os.WriteFile(filepath.Join(dir, "src/infra/camera/compose.yaml"), []byte("services: {}\n"), 0o644))
+	// Zonder SSD: niet starten, met uitleg.
+	if out, err := run("up"); err == nil || !strings.Contains(out, "geen mountpoint") || !strings.Contains(out, "pct set") {
+		t.Fatalf("up zonder SSD: %v %s", err, out)
+	}
+	must(t, os.WriteFile(filepath.Join(dir, "ssd-mounted"), nil, 0o644))
+	if _, err := run("up", "--check"); err == nil {
+		t.Fatal("up --check voor de start")
+	}
+	if out, err := run("up"); err != nil || !strings.Contains(out, "Opnemer draait") {
+		t.Fatalf("up: %v %s", err, out)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "log")); !strings.Contains(string(b), "compose -p cf-camera") || !strings.Contains(string(b), "up -d --build") {
+		t.Fatalf("docker: %s", b)
+	}
+	if out, err := run("up", "--check"); err != nil {
+		t.Fatalf("up --check na de start: %s", out)
+	}
+}
+
+// TestMediaPlatformCameraHost (7/12): de rol camera vraagt zijn Proxmox-host
+// (vm.host); leeg laat ClusterForge kiezen, en de rol node vraagt er geen.
+func TestMediaPlatformCameraHost(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"camera_nodes": 1, "camera_host": "DomoticaPI"})
+	vm, err := tpl.VM("camera", c)
+	if err != nil || vm.Host != "DomoticaPI" || vm.CPU != 2 || vm.MemoryMiB != 2048 || vm.DiskGiB != 16 {
+		t.Fatalf("camera: %+v %v", vm, err)
+	}
+	if vm, err := tpl.VM("node", c); err != nil || vm.Host != "" {
+		t.Fatalf("node: %+v %v", vm, err)
+	}
+	counts, err := tpl.Counts(c)
+	if err != nil || len(counts) != 2 || counts[0] != 3 || counts[1] != 1 {
+		t.Fatalf("aantallen %v %v", counts, err)
+	}
+	_, c = mpContext(t, nil)
+	if vm, err := tpl.VM("camera", c); err != nil || vm.Host != "" {
+		t.Fatalf("camera zonder host: %+v %v", vm, err)
+	}
+	if counts, _ := tpl.Counts(c); counts[1] != 0 {
+		t.Fatalf("standaard geen camera-node: %v", counts)
+	}
+}

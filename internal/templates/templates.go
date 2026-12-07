@@ -236,6 +236,10 @@ type Role struct {
 		CPU    string `yaml:"cpu"`
 		Memory string `yaml:"memory"`
 		Disk   string `yaml:"disk"`
+		// Host is de Proxmox-host waar een nieuwe node van deze rol komt
+		// als de plaatsing niets kiest (7/12: de camera-node op de
+		// Domotica-PI); leeg laat ClusterForge kiezen.
+		Host string `yaml:"host"`
 	} `yaml:"vm"`
 	Steps []any `yaml:"steps"`
 }
@@ -592,7 +596,11 @@ type VMShape struct {
 	CPU       int `json:"cpu"`
 	MemoryMiB int `json:"memory_mib"`
 	DiskGiB   int `json:"disk_gib"`
+	// Host is de Proxmox-host die de rol vraagt (vm.host); leeg is vrij.
+	Host string `json:"host,omitempty"`
 }
+
+var vmHostRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]{0,62}$`)
 
 // VM geeft de vorm van de VM's van een rol.
 func (t *Template) VM(role string, c Context) (VMShape, error) {
@@ -627,6 +635,18 @@ func (t *Template) VM(role string, c Context) (VMShape, error) {
 		return vm, fmt.Errorf("rol %s: schijf %q moet een geheel aantal GB zijn", role, disk)
 	}
 	vm.DiskGiB = int(db >> 30)
+	if r.VM.Host != "" {
+		h, err := expandString(r.VM.Host, data)
+		if err != nil && !strings.Contains(err.Error(), "leeg") {
+			return vm, err
+		}
+		if h = strings.TrimSpace(h); err == nil && h != "" {
+			if !vmHostRe.MatchString(h) {
+				return vm, fmt.Errorf("rol %s: ongeldige Proxmox-host %q", role, h)
+			}
+			vm.Host = h
+		}
+	}
 	return vm, nil
 }
 

@@ -348,6 +348,7 @@ func serve() error {
 	pvh := pvehost.NewService(pool, ev, log, runner, bus, agents.NewService(pool, ev, bus))
 	// Docker zoals Portainer (fase 28): lezen en wijzigen via de agent.
 	dkr := dockerhost.NewService(pool, ev, log, runner, bus)
+	dkr.StraysOn = func() bool { return plg.Enabled("losse-containers") }
 	upd.Containers = dkr.Running
 	pvh.Sync = pve
 	pvh.AgentSHA256 = func() map[string]string { return upg.Offer().SHA256 }
