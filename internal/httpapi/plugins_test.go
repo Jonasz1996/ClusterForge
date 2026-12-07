@@ -118,3 +118,16 @@ func TestPluginKwetsbaarhedenKeepsCoreSecurity(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginPublicatie(t *testing.T) {
+	_, c := adminClient(t)
+	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 200 {
+		t.Fatalf("aan: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("uitzetten: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 404 {
+		t.Fatalf("uit: %d", s)
+	}
+}

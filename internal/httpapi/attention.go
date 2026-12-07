@@ -425,7 +425,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("opnsense")
 	// Publicatie (fase 35): NPM of Authentik onbereikbaar, drift, hosts
 	// met een fout of zonder VIP.
-	if s.publish != nil {
+	if s.publish != nil && s.plugins.Enabled("publicatie") {
 		if ns, err := s.publish.Notices(ctx); err == nil {
 			for _, n := range ns {
 				tone, detail := amber, n.Detail
