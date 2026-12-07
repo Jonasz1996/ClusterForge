@@ -222,7 +222,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("agents, taken, git")
 	// Het beveiligingsoverzicht (fase 25): vanaf verhoogd een regel met de
 	// reden. Het overzicht is gecachet, dus dit kost bijna niets.
-	if s.soc != nil {
+	if s.soc != nil && s.plugins.Enabled("soc") {
 		o, err := s.soc.Overview(ctx, soc.Window24h)
 		if err != nil {
 			return nil, err
@@ -239,7 +239,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 
 	t.mark("soc")
 	// Kwetsbaarheden (fase 27): actief misbruikt en kritieke netwerkbevindingen.
-	if s.security != nil {
+	if s.security != nil && s.plugins.Enabled("kwetsbaarheden") {
 		sm, err := s.security.Summary(ctx)
 		if err != nil {
 			return nil, err
@@ -257,7 +257,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("kwetsbaarheden")
 	// Docker (fase 28): containers die niet gezond draaien en containers
 	// die root op de host geven.
-	if s.docker != nil {
+	if s.docker != nil && s.plugins.Enabled("docker") {
 		if hosts, err := s.docker.Hosts(ctx); err == nil {
 			var bad, risky, dubbel, los []string
 			nBad, nRisky := 0, 0
@@ -343,19 +343,19 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("apps")
 	// Proxmox Backup Server (fase 32): de waarschuwingen van elke PBS en de
 	// back-ups van de clusternodes, uit de laatste achtergrondronde.
-	if s.pbs != nil {
+	if s.pbs != nil && s.plugins.Enabled("pbs") {
 		s.pbsAttention(add)
 	}
 
 	// TrueNAS (fase 37): pools, schijven, mislukte taken en updates, uit
 	// de laatste achtergrondronde.
-	if s.truenas != nil {
+	if s.truenas != nil && s.plugins.Enabled("truenas") {
 		s.trueNASAttention(add)
 	}
 
 	// AI-verslag (fase 38): dreigingsniveau, ongeziene alarmen, diensten,
 	// oude analyse en schijf, uit de laatste achtergrondronde.
-	if s.aiverslag != nil {
+	if s.aiverslag != nil && s.plugins.Enabled("aiverslag") {
 		s.aivAttention(add)
 	}
 
@@ -368,7 +368,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("certificaten en remmen")
 	// Zabbix-monitoring (fase 33): API, proxy, HA, problemen die niemand
 	// bevestigt en nodes die Zabbix niet ziet.
-	if s.zabbixMon != nil {
+	if s.zabbixMon != nil && s.plugins.Enabled("zabbix") {
 		for _, n := range s.zabbixMon.Notices() {
 			tone, detail := amber, n.Detail
 			if n.Red {
@@ -405,7 +405,7 @@ func (s *Server) attentionBase(ctx context.Context) ([]gen.AttentionItem, error)
 	t.mark("firewall")
 	// OPNsense (fase 34): problemen per firewallcluster, onderhoudsmodus en
 	// oude back-ups.
-	if s.opnsense != nil {
+	if s.opnsense != nil && s.plugins.Enabled("opnsense") {
 		if ns, err := s.opnsense.Notices(ctx); err == nil {
 			for _, n := range ns {
 				tone, detail := amber, n.Detail
