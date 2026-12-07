@@ -357,3 +357,25 @@ func heartbeatWindowed(t *testing.T, y string) []string {
 	}
 	return bad
 }
+
+func TestUUIDsV4(t *testing.T) {
+	for _, p := range Builtin() {
+		for _, m := range uuidLineRe.FindAllStringSubmatch(p.TemplateYAML, -1) {
+			if !ValidUUIDv4(m[2]) {
+				t.Errorf("%s: uuid %s is geen UUIDv4 (Zabbix weigert de import)", p.Key, m[2])
+			}
+		}
+		if FixUUIDs(p.TemplateYAML) != p.TemplateYAML {
+			t.Errorf("%s: FixUUIDs wijzigt een geldige template", p.Key)
+		}
+	}
+	src := "  - uuid: B96A486CA92B58DF8AB361D596272C36\n    name: x\n  - uuid: '0123456789ab0def0123456789abcdef'\n"
+	got := FixUUIDs(src)
+	want := "  - uuid: b96a486ca92b48df8ab361d596272c36\n    name: x\n  - uuid: '0123456789ab4def8123456789abcdef'\n"
+	if got != want {
+		t.Fatalf("FixUUIDs:\n%s\nwant\n%s", got, want)
+	}
+	if FixUUIDs(got) != got {
+		t.Fatal("FixUUIDs is niet vast")
+	}
+}

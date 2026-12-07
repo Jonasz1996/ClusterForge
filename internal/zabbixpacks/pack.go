@@ -172,6 +172,38 @@ const (
 	MaxFiles = 30
 )
 
+var uuidLineRe = regexp.MustCompile(`(?m)^(\s*-?\s*uuid:\s*['"]?)([0-9A-Fa-f]{32})(['"]?\s*)$`)
+
+// ValidUUIDv4 zegt of s een uuid is zoals Zabbix (7.0+) ze bij import
+// eist: 32 hex-tekens, versie 4 en variant 8/9/a/b.
+func ValidUUIDv4(s string) bool {
+	if len(s) != 32 {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return s[12] == '4' && strings.ContainsRune("89ab", rune(s[16]))
+}
+
+// FixUUIDs maakt van elke uuid in een export een geldige UUIDv4 (kleine
+// letters, versie-nibble 4, variant 8-b). Een geldige blijft ongewijzigd en
+// de omzetting is vast, zodat een volgende import dezelfde uuid geeft en
+// Zabbix de template bijwerkt in plaats van een tweede aan te maken.
+func FixUUIDs(src string) string {
+	return uuidLineRe.ReplaceAllStringFunc(src, func(line string) string {
+		m := uuidLineRe.FindStringSubmatch(line)
+		u := strings.ToLower(m[2])
+		if ValidUUIDv4(u) {
+			return m[1] + u + m[3]
+		}
+		v := "89ab"[strings.IndexByte("0123456789abcdef", u[16])%4]
+		return m[1] + u[:12] + "4" + u[13:16] + string(v) + u[17:] + m[3]
+	})
+}
+
 // ParseTemplates leest de namen van de templates uit een export van Zabbix.
 func ParseTemplates(src string) ([]string, error) {
 	var doc struct {
