@@ -85,11 +85,13 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
       <p className="text-sm text-slate-600 dark:text-slate-400">Gebruikt door: {t.users.join(", ")}.</p>
       {t.node_id && t.firewall !== "managed" && (
         <Alert kind="info">
-          De regels gelden pas als de firewall van {t.hostname || t.host} in ClusterForge op beheerd staat.{" "}
+          ClusterForge laat de firewall van {t.hostname || t.host} ongemoeid: die staat hier niet op beheerd. Staat ufw daar uit, dan is er
+          niets nodig. Staat ufw aan, laat dan TCP {t.port} toe vanaf de bronnen hieronder (
+          <code>ufw allow from &lt;bron&gt; to any port {t.port} proto tcp</code>). Op beheerd zetten (
           <Link href="/firewall?tab=nodes" className="underline">
-            Naar Firewall → Nodes
+            Firewall → Nodes
           </Link>
-          . Tot dan laat ClusterForge de firewall van die machine ongemoeid.
+          ) kan ook, maar dan beheert ClusterForge alle regels van die machine.
         </Alert>
       )}
       {!t.node_id && (

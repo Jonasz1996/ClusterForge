@@ -283,7 +283,11 @@ mediaclusters naar dezelfde machine en poort geven één set regels.
 
 - **Alleen met beheerde firewall.** De regels gelden alleen als de firewall
   van de AI-machine in ClusterForge op beheerd staat. ClusterForge zet die
-  stand niet zelf; de pagina Firewall → Ollama zegt wat er ontbreekt.
+  stand niet zelf: de machine wordt elders beheerd. Staat ufw daar uit, dan
+  is er niets nodig; staat ufw aan, dan toont Firewall → Ollama welke
+  bronnen TCP 11434 nodig hebben (`ufw allow from <bron> to any port 11434
+  proto tcp`). Op beheerd zetten kan, maar dan beheert ClusterForge alle
+  regels van die machine.
 - **Alleen de toegelaten bronnen** (standaard uit): dan gaat de poort dicht
   voor alle andere adressen. Uit, omdat de machine elders beheerd wordt en
   een andere gebruiker van Ollama niet plots dicht mag staan.
