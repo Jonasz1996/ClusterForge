@@ -115,7 +115,17 @@ type OPNsenseInterface struct {
 	Up      bool   `json:"up"`
 	// Addresses zijn de adressen op het apparaat, zonder VIP's.
 	Addresses []string `json:"addresses,omitempty"`
+	// VLAN is de echte 802.1Q-tag uit Interfaces → Devices → VLAN
+	// (config.xml <vlans>), en VLANParent het fysieke apparaat. Leeg bij een
+	// interface zonder VLAN of een agent ouder dan OPNsenseVLANSince. De
+	// devicenaam (vlan042, vlan0.10) zegt niets over de tag (7/12).
+	VLAN       *int   `json:"vlan,omitempty"`
+	VLANParent string `json:"vlan_parent,omitempty"`
 }
+
+// OPNsenseVLANSince is de eerste protocolversie die de VLAN-tag van een
+// OPNsense-interface meldt.
+const OPNsenseVLANSince = 63
 
 // OPNsenseConfig beschrijft config.xml.
 type OPNsenseConfig struct {

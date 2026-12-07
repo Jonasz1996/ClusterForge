@@ -47,13 +47,29 @@ func TestNetworkHint(t *testing.T) {
 	if h.Gateway != "10.0.30.1" || h.Source["gateway"] != "regel" || h.VLAN != nil || h.WAN != "" {
 		t.Fatalf("regel: %+v", h)
 	}
-	for dev, want := range map[string]int{"vlan0.40": 40, "vtnet1_vlan30": 30, "vlan12": 12, "igb0.7": 7} {
+	for dev, want := range map[string]int{"vlan0.40": 40, "vtnet1_vlan30": 30, "igb0.7": 7} {
 		if v, ok := vlanOf(dev); !ok || v != want {
 			t.Errorf("%s: %d %v", dev, v, ok)
 		}
 	}
-	if _, ok := vlanOf("vtnet1"); ok {
-		t.Error("vtnet1 is geen VLAN")
+	for _, dev := range []string{"vtnet1", "vlan042", "vlan12"} {
+		if _, ok := vlanOf(dev); ok {
+			t.Errorf("%s geeft geen tag", dev)
+		}
+	}
+	// 7/12: de echte tag van de firewall wint van de devicenaam.
+	fw = []protocol.OPNsenseFacts{{Interfaces: []protocol.OPNsenseInterface{
+		{Name: "opt9", Descr: "PROX109plex", Device: "vlan042", VLAN: ptr(109), VLANParent: "lagg1", Addresses: []string{"192.168.109.2/24"}},
+	}}}
+	h = networkHint("192.168.109.10", fw, nil, map[string]bool{}, 1)
+	if h.VLAN == nil || *h.VLAN != 109 || h.Source["vlan"] != "firewall" || h.Interface != "PROX109plex" {
+		t.Fatalf("echte tag: %+v", h)
+	}
+	// Een oude agent zonder tag: geen gok op basis van vlan042.
+	fw[0].Interfaces[0].VLAN = nil
+	h = networkHint("192.168.109.10", fw, nil, map[string]bool{}, 1)
+	if h.VLAN != nil {
+		t.Fatalf("vlan042 gaf toch een tag: %+v", h)
 	}
 }
 

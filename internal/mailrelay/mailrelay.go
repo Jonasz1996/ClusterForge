@@ -58,13 +58,13 @@ type NodeStatus struct {
 	Relay     string `json:"relay"`
 	QueueWarn int    `json:"queue_warn"`
 	// Growing: de wachtrij groeide de laatste drie metingen.
-	Growing bool      `json:"growing"`
+	Growing bool `json:"growing"`
 	// Ntfy (template 1.1.0): "" zonder ntfy-ctl.sh (1.0.0), "off", "ok" of
 	// "down".
 	Ntfy        string    `json:"ntfy"`
 	NtfyVersion string    `json:"ntfy_version,omitempty"`
 	At          time.Time `json:"at"`
-	Error   string    `json:"error,omitempty"`
+	Error       string    `json:"error,omitempty"`
 }
 
 // Notice is een melding voor "Wat moet ik doen".

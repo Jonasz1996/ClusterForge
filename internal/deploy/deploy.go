@@ -866,6 +866,9 @@ func (s *Service) planNodes(ctx context.Context, tpl *templates.Template, p *par
 			p.Nodes = append(p.Nodes, node)
 		}
 	}
+	if err := unknownPlacement(p.Target.Placement, p.Nodes); err != nil {
+		return err
+	}
 	if err := s.planVMIDs(ctx, p); err != nil {
 		return err
 	}

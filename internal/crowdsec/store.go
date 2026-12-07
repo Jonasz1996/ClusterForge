@@ -94,6 +94,20 @@ type Node struct {
 // Pending: het plan is nog niet toegepast.
 func (n Node) Pending() bool { return n.PlanHash != "" && n.PlanHash != n.AppliedHash }
 
+// BouncerBroken: ClusterForge beheert de bouncer, maar die draait niet
+// (crasht of start steeds opnieuw). Opnieuw toepassen zet de api_url en de
+// sleutel goed (7/12: elitedeskmini bleef met api_url :8080 degraded).
+func (n Node) BouncerBroken() bool {
+	if !n.Bouncer || n.Status == nil || !n.Status.Installed {
+		return false
+	}
+	switch n.Status.Bouncer {
+	case "failed", "activating", "deactivating":
+		return true
+	}
+	return false
+}
+
 // Signals is wat de node over zijn software zegt.
 func (n Node) Signals() Signals {
 	s := Signals{Units: map[string]bool{}, Template: n.Template}

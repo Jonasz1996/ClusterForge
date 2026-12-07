@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
+	"github.com/Jonasz1996/clusterforge/internal/pvehost"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
@@ -67,6 +69,59 @@ func checkPlacement(t *Target) error {
 	return nil
 }
 
+// unknownPlacement weigert een keuze per node voor een rol of volgnummer
+// die de template niet maakt (7/12: rol "node" in plaats van "relay" werd
+// stil genegeerd, en ClusterForge koos dan zelf hosts en VIP-plaatsing).
+func unknownPlacement(list []Placement, nodes []plannedNode) error {
+	have := map[string]bool{}
+	roles := map[string]int{}
+	var order []string
+	for _, n := range nodes {
+		have[placementKey(n.Role, n.Index)] = true
+		if _, ok := roles[n.Role]; !ok {
+			order = append(order, n.Role)
+		}
+		roles[n.Role] = max(roles[n.Role], n.Index)
+	}
+	for _, pl := range list {
+		if have[placementKey(pl.Role, pl.Index)] {
+			continue
+		}
+		var known []string
+		for _, r := range order {
+			known = append(known, fmt.Sprintf("%s (1-%d)", r, roles[r]))
+		}
+		if _, ok := roles[pl.Role]; ok {
+			return invalid("target.placement", "%s/%d: de rol %s heeft maar %d node(s)", pl.Role, pl.Index, pl.Role, roles[pl.Role])
+		}
+		return invalid("target.placement", "%s/%d: de template kent de rol %q niet; kies uit %s", pl.Role, pl.Index, pl.Role, strings.Join(known, ", "))
+	}
+	return nil
+}
+
+// hostUnusable zegt waarom een gekozen Proxmox-host niet kan (7/12: een
+// host die alleen degraded was door een crashende bouncer kreeg "offline of
+// heeft geen agent", wat de echte reden verborg).
+func hostUnusable(name string, hosts []proxmox.HostInfo, agents map[string]pvehost.Host, newCT bool) string {
+	i := slices.IndexFunc(hosts, func(h proxmox.HostInfo) bool { return h.Name == name })
+	switch {
+	case i < 0:
+		return fmt.Sprintf("Proxmox-host %s bestaat niet in deze Proxmox-koppeling", name)
+	case !hosts[i].Online:
+		return fmt.Sprintf("Proxmox meldt host %s als offline", name)
+	case !newCT:
+		return fmt.Sprintf("Proxmox-host %s is niet bruikbaar", name)
+	}
+	h, ok := agents[name]
+	if !ok {
+		return fmt.Sprintf("Proxmox-host %s heeft geen agent die bij deze koppeling hoort (Nodes → Agent installeren)", name)
+	}
+	if why := h.Ready(); why != "" {
+		return why
+	}
+	return fmt.Sprintf("Proxmox-host %s is niet bruikbaar", name)
+}
+
 // placeNodes kiest per VM of CT de Proxmox-host en de storage. Wat in
 // Target.Placement gekozen is, blijft; de rest verdeelt ClusterForge over
 // de online hosts, zodat twee nodes van een cluster niet op dezelfde host
@@ -83,14 +138,19 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 	}
 	var img store.ProxmoxResource
 	agentHosts := map[string]bool{}
+	var allAgents map[string]pvehost.Host
 	if p.Target.NewCT() {
 		// Nieuwe CT's kunnen alleen op een host met een agent.
-		ready, err := s.readyHosts(ctx, p.Target.ProxmoxID)
-		if err != nil {
+		if s.Hosts == nil {
+			return invalid("target.create", "deze server kan geen CT's maken via een Proxmox-host")
+		}
+		if allAgents, err = s.Hosts.ForConnection(ctx, p.Target.ProxmoxID); err != nil {
 			return err
 		}
-		for name := range ready {
-			agentHosts[name] = true
+		for name, h := range allAgents {
+			if h.Ready() == "" {
+				agentHosts[name] = true
+			}
 		}
 	} else {
 		var err error
@@ -171,10 +231,7 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 			continue
 		}
 		if _, ok := online[pl.Host]; !ok {
-			if p.Target.NewCT() {
-				return invalid("target.placement", "%s: Proxmox-host %s is offline of heeft geen agent (Nodes → Agent installeren)", n.Hostname, pl.Host)
-			}
-			return invalid("target.placement", "%s: Proxmox-host %s bestaat niet of is offline", n.Hostname, pl.Host)
+			return invalid("target.placement", "%s: %s", n.Hostname, hostUnusable(pl.Host, hosts, allAgents, p.Target.NewCT()))
 		}
 		if why := fits(n, pl.Host); why != "" {
 			return invalid("target.placement", "%s: %s", n.Hostname, why)

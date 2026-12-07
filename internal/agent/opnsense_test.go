@@ -31,7 +31,11 @@ const testOPNConfig = `<?xml version="1.0"?>
     <wan><if>vtnet0</if><descr>WAN</descr><enable>1</enable></wan>
     <lan><if>vtnet1</if><enable>1</enable></lan>
     <opt1><if>vtnet2</if><descr>PFSYNC</descr></opt1>
+    <opt2><if>vlan042</if><descr>PROX109plex</descr><enable>1</enable></opt2>
   </interfaces>
+  <vlans>
+    <vlan><if>lagg1</if><tag>109</tag><pcp>0</pcp><descr>plex</descr><vlanif>vlan042</vlanif></vlan>
+  </vlans>
   <virtualip>
     <vip><mode>carp</mode><interface>lan</interface><vhid>1</vhid><advbase>1</advbase><advskew>0</advskew><subnet>192.168.10.1</subnet><subnet_bits>24</subnet_bits><descr>LAN-gateway</descr><password>geheimcarp</password></vip>
     <vip><mode>carp</mode><interface>wan</interface><vhid>2</vhid><advbase>1</advbase><advskew>0</advskew><subnet>203.0.113.10</subnet><subnet_bits>29</subnet_bits></vip>
@@ -119,7 +123,11 @@ func TestOPNsenseFacts(t *testing.T) {
 	if f.HA.PfsyncInterface != "opt1" || f.HA.SyncTo != "10.99.0.2" || !f.HA.PfsyncUp || !slices.Equal(f.HA.SyncItems, []string{"aliases", "rules", "nat"}) {
 		t.Fatalf("ha %+v", f.HA)
 	}
-	if len(f.Interfaces) != 3 || f.Interfaces[1].Name != "lan" || !f.Interfaces[1].Up || !slices.Equal(f.Interfaces[1].Addresses, []string{"192.168.10.2/24"}) {
+	// 7/12: de tag komt uit <vlans>, niet uit de devicenaam vlan042.
+	if len(f.Interfaces) != 4 || f.Interfaces[3].VLAN == nil || *f.Interfaces[3].VLAN != 109 || f.Interfaces[3].VLANParent != "lagg1" || f.Interfaces[1].VLAN != nil {
+		t.Fatalf("vlan %+v", f.Interfaces)
+	}
+	if f.Interfaces[1].Name != "lan" || !f.Interfaces[1].Up || !slices.Equal(f.Interfaces[1].Addresses, []string{"192.168.10.2/24"}) {
 		t.Fatalf("interfaces %+v", f.Interfaces)
 	}
 	if f.Interfaces[2].Enabled || f.Interfaces[2].Up {

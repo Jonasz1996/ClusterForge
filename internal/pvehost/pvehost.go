@@ -112,8 +112,12 @@ type Host struct {
 // Ready zegt waarom de host geen acties kan doen; leeg als het kan.
 func (h Host) Ready() string {
 	switch {
+	case h.Protocol == 0:
+		return fmt.Sprintf("op %s is geen actieve agent (ingetrokken of nooit aangemeld); installeer hem via Nodes → Agent installeren", h.PVENode)
+	case !h.Online && h.HeartbeatAt == nil:
+		return fmt.Sprintf("de agent op %s heeft nog nooit een hartslag gestuurd", h.PVENode)
 	case !h.Online:
-		return fmt.Sprintf("de agent op %s is offline", h.PVENode)
+		return fmt.Sprintf("de agent op %s is offline: laatste hartslag %s geleden", h.PVENode, time.Since(*h.HeartbeatAt).Round(time.Second))
 	case !h.Supported:
 		return fmt.Sprintf("de agent op %s is te oud (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken", h.PVENode, h.Protocol, protocol.PVESince)
 	}

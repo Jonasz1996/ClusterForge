@@ -40,9 +40,11 @@ type NetHint struct {
 	WAN string `json:"wan,omitempty"`
 }
 
-// vlanRe haalt de tag uit een VLAN-apparaat: vlan0.40, vtnet1_vlan40,
-// vlan40, igb0.40.
-var vlanRe = regexp.MustCompile(`(?:^vlan\d*\.|_vlan|^vlan|^[a-z]+\d+\.)(\d{1,4})$`)
+// vlanRe haalt de tag uit een VLAN-apparaat voor een agent die de echte
+// tag nog niet meldt: vlan0.40, vtnet1_vlan40, igb0.40. Een naam als vlan042
+// is in OPNsense een volgnummer, geen tag (7/12: PROX109plex op vlan042 gaf
+// VLAN 42 i.p.v. 109); die geeft geen hint.
+var vlanRe = regexp.MustCompile(`(?:^vlan\d*\.|_vlan|^[a-z]+\d+\.)(\d{1,4})$`)
 
 func vlanOf(device string) (int, bool) {
 	m := vlanRe.FindStringSubmatch(device)
@@ -132,7 +134,10 @@ func networkHint(ip string, firewalls []protocol.OPNsenseFacts, past []pastTarge
 				}
 				if h.Interface == "" {
 					h.Interface = cmpOr(i.Descr, i.Name)
-					if v, ok := vlanOf(i.Device); ok {
+					if i.VLAN != nil {
+						v := *i.VLAN
+						h.VLAN, h.Source["vlan"] = &v, "firewall"
+					} else if v, ok := vlanOf(i.Device); ok {
 						h.VLAN, h.Source["vlan"] = &v, "firewall"
 					}
 				}
