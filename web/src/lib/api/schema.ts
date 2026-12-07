@@ -6126,6 +6126,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/zabbix-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zabbix-templates per app (plugin zabbixtemplates)
+         * @description Alle pakketten (ingebouwd en eigen) met hun stand in Zabbix, per node en per cluster. Ook voor viewers.
+         */
+        get: operations["getZabbixTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zabbix-templates/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Een pakket bewaren (admin)
+         * @description Maakt of wijzigt een eigen pakket. Bij een ingebouwd pakket tellen alleen enabled en conf. De volgende ronde
+         *     importeert de template, zet de bestanden op de nodes en koppelt de template.
+         */
+        put: operations["saveZabbixTemplate"];
+        post?: never;
+        /**
+         * Een eigen pakket verwijderen (admin)
+         * @description Haalt het pakket eerst van de nodes en ontkoppelt de template; daarna verdwijnt het uit de lijst.
+         */
+        delete: operations["deleteZabbixTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/zabbix-templates/{key}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Een pakket meteen toepassen (admin)
+         * @description Importeert de template opnieuw en zet het pakket op al zijn nodes, ook op productie.
+         */
+        post: operations["applyZabbixTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zabbix/overview": {
         parameters: {
             query?: never;
@@ -17971,6 +18040,8 @@ export interface components {
             cluster_id?: string;
             /** @description Ook op de volgende nodes draaien als het op een node mislukt */
             continue_on_error?: boolean;
+            /** @description Script stoppen bij de eerste fout (set -e en pipefail); standaard uit, het script draait zoals het geschreven is */
+            stop_on_error?: boolean;
             /** @description Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando */
             timeout_seconds?: number;
             /** @description De slug van het prodcluster */
@@ -17988,6 +18059,8 @@ export interface components {
             /** Format: uuid */
             cluster_id?: string;
             continue_on_error?: boolean;
+            /** @description Script stoppen bij de eerste fout (set -e en pipefail); standaard uit */
+            stop_on_error?: boolean;
             /** @description De slug van het prodcluster */
             confirm?: string;
         };
@@ -18869,6 +18942,86 @@ export interface components {
             available: boolean;
             /** Format: date-time */
             updated_at: string;
+        };
+        ZabbixTemplateFile: {
+            name: string;
+            /**
+             * @description scripts = /etc/zabbix/scripts/<pakket>/ op de nodes; externalscripts en alertscripts = /usr/lib/zabbix/... op de Zabbix-server
+             * @enum {string}
+             */
+            target: "scripts" | "externalscripts" | "alertscripts";
+            content: string;
+        };
+        ZabbixTemplateInput: {
+            name: string;
+            description: string;
+            enabled: boolean;
+            template_yaml: string;
+            cluster_templates: string[];
+            userparams: string;
+            files: components["schemas"]["ZabbixTemplateFile"][];
+            collector: string;
+            collect_every: number;
+            conf: string;
+            match_all: boolean;
+            match_templates: string[];
+            match_clusters: string[];
+            host_group: string;
+        };
+        ZabbixTemplatePack: components["schemas"]["ZabbixTemplateInput"] & {
+            key: string;
+            builtin: boolean;
+            templates: string[];
+        };
+        ZabbixTemplateNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            cluster_name: string;
+            agent: boolean;
+            /** Format: date-time */
+            applied_at: string | null;
+            server_files: string[];
+            templates: string[];
+            /** Format: uuid */
+            job_id: string | null;
+            running: boolean;
+            error: string;
+            /** Format: date-time */
+            failed_at: string | null;
+            /** @description De node hoort bij het pakket; false = wordt weggehaald */
+            wanted: boolean;
+            pending: boolean;
+        };
+        ZabbixTemplateHost: {
+            /** Format: uuid */
+            cluster_id: string;
+            cluster_name: string;
+            host: string;
+            host_id: string;
+            error: string;
+        };
+        ZabbixTemplateEntry: components["schemas"]["ZabbixTemplatePack"] & {
+            imported: boolean;
+            /** Format: date-time */
+            imported_at: string | null;
+            import_error: string;
+            /** Format: date-time */
+            updated_at: string | null;
+            nodes: components["schemas"]["ZabbixTemplateNode"][];
+            hosts: components["schemas"]["ZabbixTemplateHost"][];
+        };
+        ZabbixTemplatesOverview: {
+            packs: components["schemas"]["ZabbixTemplateEntry"][];
+            /** @description Adres en token van de Zabbix-API staan ingesteld (Zabbix-agents) */
+            ready: boolean;
+            /** @description Ook automatisch op productie (instelling van Zabbix-agents) */
+            auto_prod: boolean;
+        };
+        ZabbixTemplateApplyResult: {
+            ok: boolean;
+            /** @description Wat er misliep bij importeren of starten; leeg als alles lukte */
+            error: string;
         };
         ZabbixAgentSettingsInput: {
             auto_apply: boolean;
@@ -31054,6 +31207,106 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getZabbixTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZabbixTemplatesOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    saveZabbixTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZabbixTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZabbixTemplatePack"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteZabbixTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verwijderd */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    applyZabbixTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZabbixTemplateApplyResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getZabbixOverview: {

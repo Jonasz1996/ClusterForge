@@ -432,7 +432,7 @@ func (s *Server) RunCommand(w http.ResponseWriter, r *http.Request, id uuid.UUID
 		s.updateError(w, r, err)
 		return
 	}
-	req := commands.RunRequest{ClusterID: in.ClusterId, ContinueOnError: in.ContinueOnError != nil && *in.ContinueOnError}
+	req := commands.RunRequest{ClusterID: in.ClusterId, ContinueOnError: in.ContinueOnError != nil && *in.ContinueOnError, StopOnError: in.StopOnError != nil && *in.StopOnError}
 	if in.NodeIds != nil {
 		req.NodeIDs = *in.NodeIds
 	}
@@ -474,7 +474,7 @@ func (s *Server) RunCommandOnce(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	req := commands.RunRequest{ClusterID: in.ClusterId, ContinueOnError: in.ContinueOnError != nil && *in.ContinueOnError}
+	req := commands.RunRequest{ClusterID: in.ClusterId, ContinueOnError: in.ContinueOnError != nil && *in.ContinueOnError, StopOnError: in.StopOnError != nil && *in.StopOnError}
 	if in.NodeIds != nil {
 		req.NodeIDs = *in.NodeIds
 	}

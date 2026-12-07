@@ -212,6 +212,10 @@ type RunRequest struct {
 	NodeIDs         []uuid.UUID
 	ClusterID       *uuid.UUID
 	ContinueOnError bool
+	// StopOnError zet set -e (en pipefail waar de shell het kent) voor het
+	// script. Standaard uit: het script draait zoals het geschreven is
+	// (7/12; tussen 22/11 en 7/12 stond dit altijd aan).
+	StopOnError bool
 	// TimeoutSeconds is de tijdslimiet per node voor deze keer; 0 is die
 	// van het commando.
 	TimeoutSeconds int
@@ -278,6 +282,7 @@ type params struct {
 	RunAs           string    `json:"run_as"`
 	TimeoutSeconds  int       `json:"timeout_seconds"`
 	ContinueOnError bool      `json:"continue_on_error,omitempty"`
+	StopOnError     bool      `json:"stop_on_error,omitempty"`
 	// Once: een eenmalig commando, zonder eigen commando erachter.
 	Once  bool   `json:"once,omitempty"`
 	Nodes []node `json:"nodes"`
@@ -305,6 +310,7 @@ func (s *Service) Start(ctx context.Context, actor events.Actor, id uuid.UUID, r
 	p := params{
 		CommandID: c.ID, Name: c.Name, Revision: int(c.Revision), Script: c.Script, RunAs: c.RunAs,
 		TimeoutSeconds: int(c.TimeoutSeconds), ContinueOnError: req.ContinueOnError,
+		StopOnError: req.StopOnError,
 	}
 	if req.TimeoutSeconds != 0 {
 		if req.TimeoutSeconds < 60 || req.TimeoutSeconds > 86400 {
@@ -337,7 +343,7 @@ func (s *Service) StartOnce(ctx context.Context, actor events.Actor, o Once, req
 	}
 	p := params{
 		Name: in.Name, Script: in.Script, RunAs: in.RunAs, TimeoutSeconds: in.TimeoutSeconds,
-		ContinueOnError: req.ContinueOnError, Once: true,
+		ContinueOnError: req.ContinueOnError, StopOnError: req.StopOnError, Once: true,
 	}
 	return s.enqueue(ctx, actor, p, t)
 }
@@ -441,10 +447,13 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if heavy {
 			script = WrapHeavy(script)
 		}
+		if p.StopOnError {
+			script = Strict(script)
+		}
 		spec := protocol.RunSpec{
 			ID: fmt.Sprintf("%s-%d-%d-cmd", j.ID, j.Attempts, i), Kind: protocol.RunScript,
 			Title:  title,
-			Script: Strict(script), User: p.RunAs, TimeoutSeconds: timeout,
+			Script: script, User: p.RunAs, TimeoutSeconds: timeout,
 		}
 		err := j.Step(ctx, name, func(ctx context.Context, st *jobs.Step) error {
 			// De agent bewaakt de tijdslimiet zelf; dit vangt een node die
@@ -519,10 +528,12 @@ func clipScript(s string) string {
 // shellShebang herkent een #!-regel van sh, bash of dash.
 var shellShebang = regexp.MustCompile(`^#!\s*(/usr)?/bin/(env\s+)?(ba|da)?sh(\s|$)`)
 
-// Strict zet set -e voor een shellscript, zodat een commando dat faalt het
-// script stopt en de taak mislukt (en niet "Gelukt" toont omdat de laatste
-// regel lukte). Wie fouten wil negeren, zet zelf set +e in het script. Een
-// script met een andere interpreter (python, ...) blijft zoals het is.
+// Strict zet set -e (en pipefail) voor een shellscript, zodat een commando
+// dat faalt het script stopt en de taak mislukt. Alleen als de run daarom
+// vraagt (StopOnError): ClusterForge legt dat niet op aan bestaande scripts,
+// want die (zoals platform-bijwerken.sh van media, met "ip ... | grep -q")
+// gedragen zich dan anders. Een script met een andere interpreter (python,
+// ...) blijft zoals het is.
 func Strict(script string) string {
 	if !strings.HasPrefix(script, "#!") {
 		return strictPrelude + script
