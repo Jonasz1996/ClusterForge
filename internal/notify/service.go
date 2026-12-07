@@ -780,7 +780,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// Incident 6/12: een achtergebleven postmaster en replica's die niet
 	// repliceren of opnieuw opgebouwd worden, altijd.
 	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
-		"cluster.database_replica_alarm", "cluster.database_replica_reinit")
+		"cluster.database_replica_alarm", "cluster.database_replica_reinit",
+		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -919,7 +920,19 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		case "cluster.database_replica_reinit":
 			m.Title = "Replica " + host + " opnieuw opgebouwd"
 			m.Body = reason + ". Patroni kopieert de data opnieuw van de leader."
+			if b, _ := e.Payload["backup"].(bool); b {
+				m.Title = "Replica " + host + " wordt opnieuw opgebouwd"
+				m.Body = reason + ". Eerst een back-up van elke database op de primary, dan kopieert Patroni de data opnieuw van de leader."
+			}
 			m.Tags = []string{"arrows_counterclockwise"}
+		case "cluster.database_replica_healed":
+			m.Title = "Replica " + host + " vanzelf hersteld"
+			m.Body = reason + ". ClusterForge maakte een back-up op de primary en bouwde de replica opnieuw op; ze repliceert weer."
+			m.Tags = []string{"white_check_mark"}
+		case "cluster.database_replica_reinit_failed":
+			m.Title = "Replica " + host + " vanzelf herstellen mislukt"
+			m.Body = reason + "."
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
 		}
 		if failed != "" {
 			m.Body += " Mislukt: " + failed

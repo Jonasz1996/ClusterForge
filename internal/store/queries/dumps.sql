@@ -51,9 +51,11 @@ SELECT hostname FROM db_dumps WHERE component_id = $1 AND status = 'ok' ORDER BY
 DELETE FROM db_dumps WHERE id = $1;
 
 -- name: ActiveDumpJob :one
--- Een dump of terugzetten van een onderdeel dat wacht of loopt.
+-- Een dump of terugzetten van een onderdeel dat wacht of loopt, ook een
+-- automatische heropbouw van een replica (die dumpt eerst).
 SELECT id, kind, title FROM jobs
-WHERE kind IN ('component.dump', 'component.restore') AND status IN ('queued', 'running')
+WHERE (kind IN ('component.dump', 'component.restore') OR (kind = 'component.manage' AND params ->> 'auto' = 'true'))
+  AND status IN ('queued', 'running')
   AND params ->> 'component_id' = sqlc.arg('component_id')::uuid::text
 ORDER BY created_at
 LIMIT 1;

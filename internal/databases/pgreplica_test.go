@@ -75,6 +75,80 @@ func TestPGReplicaStep(t *testing.T) {
 	}
 }
 
+// 7/12: authentik-extern-3 en jbogaerthomepage2 bleven "running" zonder
+// ooit "streaming" te worden; de andere replica streamde wel.
+func TestPGReplicaRunningNotStreaming(t *testing.T) {
+	lag := func(n int64) *int64 { return &n }
+	t0 := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
+	leader := pgMember{NodeID: uuid.New(), Hostname: "authentik-extern-1", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "primary", State: "running", Timeline: 3}}
+	ok := pgMember{NodeID: uuid.New(), Hostname: "authentik-extern-2", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "replica", State: "streaming", Timeline: 3, LagBytes: lag(0)}}
+	bad := pgMember{NodeID: uuid.New(), Hostname: "authentik-extern-3", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "replica", State: "running", Timeline: 3}}
+	var st pgReplicaState
+	var got []string
+	for _, d := range []time.Duration{0, 5 * time.Minute, 10 * time.Minute, 11 * time.Minute} {
+		for _, a := range st.step("k", []pgMember{leader, ok, bad}, t0.Add(d)) {
+			got = append(got, a.Kind+":"+a.Member.Hostname)
+			if a.Kind == "reinit" && a.key != "k" {
+				t.Errorf("key %q", a.key)
+			}
+		}
+	}
+	if len(got) != 2 || got[0] != "alarm:authentik-extern-3" || got[1] != "reinit:authentik-extern-3" {
+		t.Fatalf("running zonder streaming: %v", got)
+	}
+	// Zonder een replica die "streaming" zegt (oudere Patroni) is running
+	// gewoon gezond.
+	var st2 pgReplicaState
+	old := ok
+	old.Patroni.State = "running"
+	for _, d := range []time.Duration{0, 20 * time.Minute} {
+		if acts := st2.step("k", []pgMember{leader, old, bad}, t0.Add(d)); len(acts) != 0 {
+			t.Fatalf("oudere Patroni: %v", acts)
+		}
+	}
+	// Kon de heropbouw niet beginnen (er loopt iets), dan de volgende ronde
+	// opnieuw.
+	st.retry("k", bad.NodeID)
+	if acts := st.step("k", []pgMember{leader, ok, bad}, t0.Add(12*time.Minute)); len(acts) != 1 || acts[0].Kind != "reinit" {
+		t.Fatalf("na retry: %v", acts)
+	}
+}
+
+// Achterlopen zonder in te lopen (jbogaerthomepage2, 2,3 GB) wordt na
+// PGReplicaReinitAfter ook opnieuw opgebouwd; inlopen niet.
+func TestPGReplicaLagNotShrinking(t *testing.T) {
+	lag := func(n int64) *int64 { return &n }
+	t0 := time.Date(2026, 12, 7, 4, 0, 0, 0, time.UTC)
+	leader := pgMember{NodeID: uuid.New(), Hostname: "jbogaerthomepage1", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "primary", State: "running", Timeline: 1}}
+	r := pgMember{NodeID: uuid.New(), Hostname: "jbogaerthomepage2", Mode: SelfHealAuto, Fresh: true,
+		Patroni: protocol.DBPatroni{Role: "replica", State: "running", Timeline: 1, LagBytes: lag(2300 << 20)}}
+	var st pgReplicaState
+	var kinds []string
+	for i, d := range []time.Duration{0, 5 * time.Minute, 10 * time.Minute} {
+		r.Patroni.LagBytes = lag(2300<<20 + int64(i)<<20)
+		for _, a := range st.step("k", []pgMember{leader, r}, t0.Add(d)) {
+			kinds = append(kinds, a.Kind)
+		}
+	}
+	if len(kinds) != 2 || kinds[0] != "alarm" || kinds[1] != "reinit" {
+		t.Fatalf("achterstand groeit: %v", kinds)
+	}
+	// Loopt ze in, dan geen heropbouw.
+	var st2 pgReplicaState
+	for i, d := range []time.Duration{0, 5 * time.Minute, 10 * time.Minute, 20 * time.Minute} {
+		r.Patroni.LagBytes = lag(int64(4-i) << 30)
+		for _, a := range st2.step("k", []pgMember{leader, r}, t0.Add(d)) {
+			if a.Kind == "reinit" {
+				t.Fatal("heropbouw terwijl de replica inloopt")
+			}
+		}
+	}
+}
+
 func TestPGOrphanStep(t *testing.T) {
 	t0 := time.Date(2026, 12, 6, 23, 50, 0, 0, time.UTC)
 	o := pgOrphanObs{Mode: SelfHealAuto, Res: &protocol.DBPGOrphanResult{Orphan: true, PostmasterPID: 500, PatroniPID: 900}}

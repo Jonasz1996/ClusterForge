@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/Jonasz1996/clusterforge/internal/galera"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 )
@@ -303,6 +305,39 @@ func TestDatabaseManagePatroni(t *testing.T) {
 	}
 	if log := stepLogOf(j, "nc3: opnieuw opbouwen"); !strings.Contains(log, "Patroni: reinitialize started") || !strings.Contains(log, "nc3: replica, running, streaming") {
 		t.Errorf("log:\n%s", log)
+	}
+
+	// Vanzelf opnieuw opbouwen (opdracht 7/12): eerst een back-up op de
+	// primary, dan reinitialize, dan een melding. Nooit de primary.
+	autoJob := func(host string) job {
+		t.Helper()
+		id, err := e.cmps.AutoReinit(ctx, uuid.MustParse(nc.ID), uuid.MustParse(ids[host]), "test: repliceert niet")
+		if err != nil {
+			t.Fatalf("AutoReinit %s: %v", host, err)
+		}
+		return waitJobLong(t, c, id.String())
+	}
+	j = autoJob("nc3")
+	names := stepNamesOf(j)
+	if j.Status != "succeeded" || len(names) < 4 || names[0] != "Vooraf controleren" || names[1] != "Node kiezen" ||
+		names[len(names)-3] != "Oude dumps opruimen" || names[len(names)-2] != "nc3: opnieuw opbouwen" || names[len(names)-1] != "Controleren" {
+		t.Fatalf("vanzelf opnieuw opbouwen: %s %s %v", j.Status, j.Error, names)
+	}
+	if log := stepLogOf(j, "Node kiezen"); !strings.Contains(log, "nc2 is de primary") {
+		t.Errorf("back-up niet op de primary:\n%s", log)
+	}
+	if ev := clusterEvents(t, e, nc.ID, "cluster.database_replica_healed"); len(ev) != 1 || !strings.Contains(ev[0], "test: repliceert niet") {
+		t.Errorf("events: %v", ev)
+	}
+	j = autoJob("nc2")
+	if j.Status != "failed" || !strings.Contains(j.Error, "nc2 is de primary") {
+		t.Fatalf("primary opnieuw opbouwen: %s %s", j.Status, j.Error)
+	}
+	if ev := clusterEvents(t, e, nc.ID, "cluster.database_replica_reinit_failed"); len(ev) != 1 {
+		t.Errorf("events: %v", ev)
+	}
+	if slices.ContainsFunc(g.hosts["nc2"].Calls(), func(c string) bool { return strings.Contains(c, "/reinitialize") }) {
+		t.Errorf("reinitialize op de primary: %v", g.hosts["nc2"].Calls())
 	}
 
 	// Onderhoud van nc2, de primary: eerst overschakelen naar nc1, daarna

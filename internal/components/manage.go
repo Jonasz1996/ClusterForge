@@ -344,6 +344,11 @@ type manageParams struct {
 	ComponentID uuid.UUID `json:"component_id"`
 	Action      string    `json:"action"`
 	NodeID      uuid.UUID `json:"node_id"`
+	// Auto: ClusterForge begon het zelf (replica die niet repliceert,
+	// AutoReinit), met eerst een back-up op de primary en daarna een
+	// melding; Reason zegt waarom.
+	Auto   bool   `json:"auto,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // ManageAct zet een actie uit Beheer in de wachtrij, als het overzicht nog
@@ -437,7 +442,15 @@ func (s *Service) runManage(ctx context.Context, j *jobs.Job) error {
 	case ManageSwitchover:
 		return s.runSwitchover(ctx, j, actor, comp, spec, n)
 	case ManageReinit:
-		return s.runReinit(ctx, j, actor, comp, spec, n)
+		if !p.Auto {
+			return s.runReinit(ctx, j, actor, comp, spec, n, false)
+		}
+		err := s.runReinit(ctx, j, actor, comp, spec, n, true)
+		if err != nil && (jobs.Interrupted(ctx) || jobs.Canceled(ctx)) {
+			return err
+		}
+		s.autoReinitEvent(ctx, j, comp, spec, n, p.Reason, err)
+		return err
 	}
 	return fmt.Errorf("onbekende actie %q", p.Action)
 }
@@ -700,8 +713,29 @@ func (s *Service) checkPrimary(ctx context.Context, st *jobs.Step, spec Spec, wa
 
 // runReinit bouwt een replica van Patroni opnieuw op en wacht tot hij weer
 // bijhoudt.
-func (s *Service) runReinit(ctx context.Context, j *jobs.Job, actor events.Actor, comp store.ClusterComponent, spec Spec, n Node) error {
+func (s *Service) runReinit(ctx context.Context, j *jobs.Job, actor events.Actor, comp store.ClusterComponent, spec Spec, n Node, backup bool) error {
 	slug := spec.Cluster.Slug
+	if backup {
+		// Eerst nog eens kijken: is n intussen de primary, of is er geen
+		// primary, dan niets weggooien en ook geen dump.
+		if err := j.Step(ctx, "Vooraf controleren", func(ctx context.Context, st *jobs.Step) error {
+			if err := s.reinitCheck(ctx, comp.ClusterID, spec, n); err != nil {
+				return err
+			}
+			st.Logf("%s is een replica en er is een primary; eerst een back-up op de primary.", n.Hostname)
+			return nil
+		}); err != nil {
+			return err
+		}
+		// De back-up vooraf: elke database op de primary, zoals de
+		// nachtelijke dump (Back-ups). Lukt die niet, dan geen heropbouw.
+		if err := s.dumpAll(ctx, j, comp, spec, nil, TriggerReinit); err != nil {
+			if jobs.Interrupted(ctx) || jobs.Canceled(ctx) {
+				return err
+			}
+			return fmt.Errorf("de back-up vooraf mislukte, dus %s is niet opnieuw opgebouwd: %w", n.Hostname, err)
+		}
+	}
 	if err := j.Step(ctx, n.Hostname+": opnieuw opbouwen", func(ctx context.Context, st *jobs.Step) error {
 		var sent manageSent
 		if !st.State(&sent) || !sent.Sent {
@@ -801,4 +835,79 @@ func (s *Service) manageDone(ctx context.Context, actor events.Actor, j *jobs.Jo
 		s.Changed()
 	}
 	return nil
+}
+
+// AutoReinit zet een automatische heropbouw van een replica van Patroni in
+// de wachtrij (opdracht Jonas 7/12): eerst een back-up van elke database op
+// de primary, dan reinitialize op die replica, wachten tot ze weer
+// repliceert, en daarna een melding. Nooit de primary (reinitCheck), en
+// nooit twee tegelijk: zolang er een taak op het cluster loopt, geeft het
+// een ConflictError en probeert ClusterForge het later opnieuw.
+func (s *Service) AutoReinit(ctx context.Context, clusterID, nodeID uuid.UUID, reason string) (uuid.UUID, error) {
+	rows, err := s.q.ListClusterComponents(ctx, clusterID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	var comp *store.ClusterComponent
+	for _, r := range rows {
+		if r.ClusterComponent.Engine == protocol.DBPostgreSQL && r.ClusterComponent.AppliedRevision != nil {
+			comp = &r.ClusterComponent
+			break
+		}
+	}
+	if comp == nil {
+		return uuid.Nil, &ConflictError{"het cluster heeft geen uitgerolde PostgreSQL met Patroni"}
+	}
+	spec, err := parseSpec(comp.Spec)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	i := slices.IndexFunc(spec.Nodes, func(n Node) bool { return n.NodeID == nodeID && n.Role == RoleData })
+	if i < 0 {
+		return uuid.Nil, &ConflictError{"die node is geen datanode van de database"}
+	}
+	n := spec.Nodes[i]
+	if a, err := s.q.ActiveDumpJob(ctx, comp.ID); err == nil {
+		return uuid.Nil, &ConflictError{"er loopt al een taak met de dumps van deze database (" + a.Title + ")"}
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, err
+	}
+	params := manageParams{ComponentID: comp.ID, Action: ManageReinit, NodeID: nodeID, Auto: true, Reason: reason}
+	var job store.Job
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if _, err := s.get(ctx, q, clusterID, comp.ID, true); err != nil {
+			return err
+		}
+		job, err = s.jobs.EnqueueForClusterTx(ctx, q, jobs.Spec{
+			Kind: ManageKind, Title: fmt.Sprintf("Vanzelf opnieuw opbouwen: %s in %s op %s", n.Hostname, title(spec), spec.Cluster.Name),
+			Params: params, ClusterID: &clusterID, Actor: events.System(),
+		})
+		return err
+	})
+	var busy jobs.BusyError
+	if errors.As(err, &busy) {
+		return uuid.Nil, &ConflictError{busy.Error()}
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	s.jobs.Kick()
+	return job.ID, nil
+}
+
+// autoReinitEvent meldt hoe een automatische heropbouw afliep; de melding
+// (ntfy) gaat altijd.
+func (s *Service) autoReinitEvent(ctx context.Context, j *jobs.Job, comp store.ClusterComponent, spec Spec, n Node, reason string, runErr error) {
+	action := "cluster.database_replica_healed"
+	p := map[string]any{"hostname": n.Hostname, "name": spec.Cluster.Name, "reason": reason, "job_id": j.ID}
+	if runErr != nil {
+		action = "cluster.database_replica_reinit_failed"
+		p["error"] = runErr.Error()
+	}
+	if err := s.ev.Write(ctx, s.q, events.Event{
+		Actor: events.System(), SubjectType: "node", SubjectID: n.NodeID.String(), ClusterID: &comp.ClusterID, Action: action, Payload: p,
+	}); err != nil {
+		s.log.Warn("event schrijven mislukt", "action", action, "err", err)
+	}
 }

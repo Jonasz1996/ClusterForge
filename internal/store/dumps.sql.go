@@ -14,7 +14,8 @@ import (
 
 const activeDumpJob = `-- name: ActiveDumpJob :one
 SELECT id, kind, title FROM jobs
-WHERE kind IN ('component.dump', 'component.restore') AND status IN ('queued', 'running')
+WHERE (kind IN ('component.dump', 'component.restore') OR (kind = 'component.manage' AND params ->> 'auto' = 'true'))
+  AND status IN ('queued', 'running')
   AND params ->> 'component_id' = $1::uuid::text
 ORDER BY created_at
 LIMIT 1
@@ -26,7 +27,8 @@ type ActiveDumpJobRow struct {
 	Title string
 }
 
-// Een dump of terugzetten van een onderdeel dat wacht of loopt.
+// Een dump of terugzetten van een onderdeel dat wacht of loopt, ook een
+// automatische heropbouw van een replica (die dumpt eerst).
 func (q *Queries) ActiveDumpJob(ctx context.Context, componentID uuid.UUID) (ActiveDumpJobRow, error) {
 	row := q.db.QueryRow(ctx, activeDumpJob, componentID)
 	var i ActiveDumpJobRow

@@ -18,6 +18,19 @@ package databases
 //
 // De gegevens komen uit db_servers (de status die de agents elke minuut
 // sturen), dus er is geen nieuwere agent voor nodig.
+//
+// Aanvulling 7/12 (Jonas): authentik-extern-3 (6,4 GB achter, slot
+// inactief) en jbogaerthomepage2 (2,3 GB) bleven "running" zonder ooit
+// "streaming" te worden, terwijl de primary de WAL voor hun slot vasthield.
+//   - Een replica die "running" zegt terwijl een andere replica van dezelfde
+//     Patroni "streaming" zegt (of die zelf een replication_state heeft
+//     anders dan streaming), streamt niet.
+//   - Een replica die niet streaming zegt, meer dan PGReplicaLagBytes
+//     achterloopt en na PGReplicaReinitAfter niet ingelopen is, wordt ook
+//     opnieuw opgebouwd.
+//   - Met Reinit (de server zet het op components.AutoReinit) maakt
+//     ClusterForge eerst een back-up van elke database op de primary, en
+//     meldt het daarna hoe het afliep.
 
 import (
 	"context"
@@ -55,6 +68,9 @@ type pgReplicaTrack struct {
 	badSince   time.Time
 	alarmed    bool
 	lastReinit time.Time
+	// lagStart is de achterstand toen het probleem begon; loopt ze niet in,
+	// dan helpt wachten niet.
+	lagStart *int64
 }
 
 type pgReinit struct {
@@ -77,17 +93,29 @@ type pgReplicaAction struct {
 	Kind   string // alarm, resolved, reinit
 	Member pgMember
 	Reason string
+	key    string
+}
+
+// streams zegt of een replica volgens Patroni van de leader streamt.
+func streams(p protocol.DBPatroni) bool {
+	return p.State == "streaming" || p.Replication == "streaming"
 }
 
 // replicaProblem zegt wat er mis is met een replica, "" als niets; stuck is
 // true als ze niet meer repliceert (en niet alleen achterloopt).
-func replicaProblem(m, leader pgMember) (reason string, stuck bool) {
+//
+// knowsStreaming: deze Patroni zegt "streaming" bij een replica die
+// streamt (een andere replica van hetzelfde cluster doet het), dus
+// "running" zonder streaming betekent dat ze niet repliceert.
+func replicaProblem(m, leader pgMember, knowsStreaming bool) (reason string, stuck bool) {
 	p := m.Patroni
 	switch {
 	case p.State != "running" && p.State != "streaming":
 		return fmt.Sprintf("Patroni zegt %q in plaats van running", orDash(p.State)), true
 	case p.Replication != "" && p.Replication != "streaming":
 		return fmt.Sprintf("repliceert niet (%s)", p.Replication), true
+	case knowsStreaming && !streams(p):
+		return fmt.Sprintf("Patroni zegt %q en niet streaming: de replica haalt geen WAL van %s", p.State, leader.Hostname), true
 	case leader.Patroni.Timeline > 0 && p.Timeline > 0 && p.Timeline < leader.Patroni.Timeline:
 		return fmt.Sprintf("staat op tijdlijn %d, de leader %s op %d", p.Timeline, leader.Hostname, leader.Patroni.Timeline), true
 	case p.LagBytes != nil && *p.LagBytes > PGReplicaLagBytes:
@@ -116,6 +144,12 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 		return nil
 	}
 	leader := leaders[0]
+	knowsStreaming := false
+	for _, m := range members {
+		if m.NodeID != leader.NodeID && m.Fresh && streams(m.Patroni) {
+			knowsStreaming = true
+		}
+	}
 	var acts []pgReplicaAction
 	busy := false
 	if r, ok := st.reinits[key]; ok && now.Sub(r.at) < PGReplicaBusy {
@@ -130,7 +164,7 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 			t = &pgReplicaTrack{}
 			st.nodes[m.NodeID] = t
 		}
-		reason, stuck := replicaProblem(m, leader)
+		reason, stuck := replicaProblem(m, leader, knowsStreaming)
 		if reason == "" {
 			if t.alarmed {
 				acts = append(acts, pgReplicaAction{Kind: "resolved", Member: m, Reason: "repliceert weer van " + leader.Hostname})
@@ -139,13 +173,22 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 				delete(st.reinits, key)
 				busy = false
 			}
-			t.badSince, t.alarmed = time.Time{}, false
+			t.badSince, t.alarmed, t.lagStart = time.Time{}, false, nil
 			continue
 		}
 		if t.badSince.IsZero() {
 			t.badSince = now
+			t.lagStart = m.Patroni.LagBytes
 		}
 		bad := now.Sub(t.badSince)
+		// Alleen achterlopen, zonder dat Patroni streaming zegt: na
+		// PGReplicaReinitAfter zonder in te lopen telt het als vast (de WAL
+		// is er misschien al niet meer). Een replica die streamt, haalt nog
+		// WAL en blijft staan.
+		if !stuck && !streams(m.Patroni) && bad >= PGReplicaReinitAfter && m.Patroni.LagBytes != nil && t.lagStart != nil && *m.Patroni.LagBytes >= *t.lagStart {
+			stuck = true
+			reason += fmt.Sprintf(" en liep in %s niet in", bad.Truncate(time.Minute))
+		}
 		if bad >= PGReplicaAlarmAfter && !t.alarmed {
 			t.alarmed = true
 			acts = append(acts, pgReplicaAction{Kind: "alarm", Member: m, Reason: reason})
@@ -154,7 +197,7 @@ func (st *pgReplicaState) step(key string, members []pgMember, now time.Time) []
 			t.lastReinit = now
 			st.reinits[key] = pgReinit{node: m.NodeID, at: now}
 			busy = true
-			acts = append(acts, pgReplicaAction{Kind: "reinit", Member: m,
+			acts = append(acts, pgReplicaAction{Kind: "reinit", Member: m, key: key,
 				Reason: reason + fmt.Sprintf("; al %s, opnieuw opbouwen vanaf %s", bad.Truncate(time.Minute), leader.Hostname)})
 		}
 	}
@@ -223,6 +266,22 @@ func (s *Service) pgReplicaDo(ctx context.Context, a pgReplicaAction) {
 	case "resolved":
 		s.writeNodeEvent(ctx, m.NodeID, m.ClusterID, "cluster.database_replica_resolved", p)
 	case "reinit":
+		if s.Reinit != nil && m.ClusterID != nil {
+			id, err := s.Reinit(ctx, *m.ClusterID, m.NodeID, a.Reason)
+			if err != nil {
+				// Er loopt al iets op het cluster (of geen onderdeel):
+				// volgende ronde opnieuw, zonder wachttijd te verbruiken.
+				s.log.Info("replica nog niet opnieuw opgebouwd", "node", m.Hostname, "reason", err)
+				s.pgr.mu.Lock()
+				s.pgr.retry(a.key, m.NodeID)
+				s.pgr.mu.Unlock()
+				return
+			}
+			p["job_id"] = id
+			p["backup"] = true
+			s.writeNodeEvent(ctx, m.NodeID, m.ClusterID, "cluster.database_replica_reinit", p)
+			return
+		}
 		timeout := protocol.DBPatroniTimeout + s.Timeout
 		cctx, cancel := context.WithTimeout(ctx, timeout)
 		res, err := s.bus.DB(cctx, m.NodeID, protocol.DBRequest{ID: uuid.NewString(), Op: protocol.DBPatroniOp, Engine: protocol.DBPostgreSQL,
@@ -235,5 +294,16 @@ func (s *Service) pgReplicaDo(ctx context.Context, a pgReplicaAction) {
 			p["error"] = res.Error
 		}
 		s.writeNodeEvent(ctx, m.NodeID, m.ClusterID, "cluster.database_replica_reinit", p)
+	}
+}
+
+// retry maakt een heropbouw die niet kon beginnen ongedaan, zodat de
+// volgende ronde het opnieuw probeert.
+func (st *pgReplicaState) retry(key string, node uuid.UUID) {
+	if r, ok := st.reinits[key]; ok && r.node == node {
+		delete(st.reinits, key)
+	}
+	if t := st.nodes[node]; t != nil {
+		t.lastReinit = time.Time{}
 	}
 }

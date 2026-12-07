@@ -176,6 +176,7 @@ func (c *Collector) Heartbeat(ctx context.Context, version string) protocol.Hear
 			hb.Load[i], _ = strconv.ParseFloat(f[i], 64)
 		}
 	}
+	hb.CPUPressure = c.cgroupCPUPressure()
 	units := c.units(ctx)
 	for _, u := range units {
 		hb.Services[u.Name] = heartbeatState(u)
@@ -610,4 +611,32 @@ func heartbeatState(u UnitInfo) string {
 		return "auto-restart"
 	}
 	return u.Active
+}
+
+// cgroupCPUPressure is in een container (systemd zet /run/systemd/container,
+// zoals "lxc") de "some avg10" uit cpu.pressure van de eigen cgroup; nil
+// buiten een container of als de kernel geen PSI heeft.
+func (c *Collector) cgroupCPUPressure() *float64 {
+	if c.read("/run/systemd/container") == "" {
+		return nil
+	}
+	return parseCPUPressure(c.read("/sys/fs/cgroup/cpu.pressure"))
+}
+
+// parseCPUPressure leest avg10 uit de regel "some avg10=1.23 avg60=... ".
+func parseCPUPressure(s string) *float64 {
+	for line := range strings.SplitSeq(s, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 || f[0] != "some" {
+			continue
+		}
+		for _, kv := range f[1:] {
+			if v, ok := strings.CutPrefix(kv, "avg10="); ok {
+				if x, err := strconv.ParseFloat(v, 64); err == nil && x >= 0 {
+					return &x
+				}
+			}
+		}
+	}
+	return nil
 }

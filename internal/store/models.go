@@ -1749,6 +1749,7 @@ type NodeStatus struct {
 	DiskUsedRatio float64
 	DiskUsedMount string
 	ClockOffsetMs int32
+	CpuPressure   pgtype.Float4
 }
 
 type NotifyDelivery struct {

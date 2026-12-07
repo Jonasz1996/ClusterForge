@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/nats-io/nats.go"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
@@ -129,7 +130,7 @@ func (b *Bus) handleHeartbeat(ctx context.Context, nodeID uuid.UUID, hb protocol
 		if err := q.UpsertNodeStatus(ctx, store.UpsertNodeStatusParams{
 			NodeID: nodeID, UptimeSeconds: hb.UptimeSeconds,
 			Load1: hb.Load[0], Load5: hb.Load[1], Load15: hb.Load[2],
-			Addresses: addrs, Services: services, ClockOffsetMs: offset,
+			Addresses: addrs, Services: services, ClockOffsetMs: offset, CpuPressure: cpuPressure(hb.CPUPressure),
 		}); err != nil {
 			return err
 		}
@@ -293,4 +294,13 @@ func limit(s string, n int) string {
 		return s[:n]
 	}
 	return s
+}
+
+// cpuPressure is de CPU-druk van de cgroup van een container (0-100), of
+// NULL.
+func cpuPressure(p *float64) pgtype.Float4 {
+	if p == nil || *p < 0 || *p > 100 {
+		return pgtype.Float4{}
+	}
+	return pgtype.Float4{Float32: float32(*p), Valid: true}
 }

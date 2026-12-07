@@ -15,6 +15,14 @@ restapi:
   authentication:
     username: clusterforge
 
+# patronictl op de node (als root): zonder wachtwoord hier gaf het
+# "KeyError: 'password'" (7/12). Daarom staat dit bestand op 0640, alleen
+# voor root en de groep postgres.
+ctl:
+  authentication:
+    username: clusterforge
+    password: "{{ .params.rest_password }}"
+
 etcd3:
   hosts:{{ range .nodes }}
     - {{ .address }}:2379{{ end }}
@@ -78,6 +86,12 @@ postgresql:
     - local all all peer
     - host all all 127.0.0.1/32 scram-sha-256
     - host all all ::1/128 scram-sha-256
+    # Patroni leest op een replica zijn eigen tijdlijn en LSN via een
+    # replicatieverbinding naar localhost; zonder deze regels faalde dat
+    # ("no pg_hba.conf entry for replication connection from host ::1",
+    # 7/12) en bleef de replica op running zonder te streamen.
+    - host replication cf_replicatie 127.0.0.1/32 scram-sha-256
+    - host replication cf_replicatie ::1/128 scram-sha-256
 {{- range .nodes }}{{ if eq .role "data" }}
     - host replication cf_replicatie {{ .address }}/32 scram-sha-256
 {{- end }}{{ end }}

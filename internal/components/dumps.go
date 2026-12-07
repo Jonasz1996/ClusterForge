@@ -50,6 +50,9 @@ const (
 	// Wie een dump begon.
 	TriggerSchedule = "schedule"
 	TriggerManual   = "manual"
+	// TriggerReinit: de back-up vooraf als ClusterForge een replica van
+	// Patroni vanzelf opnieuw opbouwt (opdracht Jonas 7/12).
+	TriggerReinit = "reinit"
 	// DumpStaleAfter: zonder goede dump van de laatste 26 uur staat een
 	// database bij Back-ups als te oud; een nacht plus marge.
 	DumpStaleAfter = 26 * time.Hour
@@ -586,6 +589,13 @@ func (s *Service) runDump(ctx context.Context, j *jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	return s.dumpAll(ctx, j, comp, spec, p.Databases, p.Trigger)
+}
+
+// dumpAll maakt in taak j de dumps van dbs (leeg: alle databases) op de
+// node die dumpNode kiest, en ruimt daarna oude dumps op. Ook Opnieuw
+// opbouwen gebruikt het, als back-up vooraf.
+func (s *Service) dumpAll(ctx context.Context, j *jobs.Job, comp store.ClusterComponent, spec Spec, dbs []string, trigger string) error {
 	var pick dumpPick
 	if err := j.Step(ctx, stepPick, func(ctx context.Context, st *jobs.Step) error {
 		if st.State(&pick) {
@@ -600,7 +610,7 @@ func (s *Service) runDump(ctx context.Context, j *jobs.Job) error {
 			st.Logf("%s", why)
 		}
 		st.Logf("De dumps komen op %s, in %s.", n.Hostname, protocol.DBDumpDir)
-		pick.Databases = p.Databases
+		pick.Databases = dbs
 		if len(pick.Databases) == 0 {
 			res, err := s.dbRequest(ctx, dbTarget{node: n}, protocol.DBRequest{Op: protocol.DBStatus})
 			if err != nil {
@@ -629,7 +639,7 @@ func (s *Service) runDump(ctx context.Context, j *jobs.Job) error {
 	var failed []error
 	for _, db := range pick.Databases {
 		err := j.Step(ctx, db+": dump op "+pick.Node.Hostname, func(ctx context.Context, st *jobs.Step) error {
-			return s.dumpOne(ctx, j, st, comp, pick.Node, db, p.Trigger)
+			return s.dumpOne(ctx, j, st, comp, pick.Node, db, trigger)
 		})
 		if err != nil {
 			if jobs.Interrupted(ctx) || jobs.Canceled(ctx) {
