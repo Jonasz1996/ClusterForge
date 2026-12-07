@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/agent/agenttest"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -211,6 +212,10 @@ const aptPolicyDebian = `mariadb-server:
 `
 
 func TestApplyPackageBrokenSource(t *testing.T) {
+	// Een slot dat blijft: niet tien minuten opnieuw proberen.
+	oldMax, oldPoll := aptLockMax, aptLockPoll
+	aptLockMax, aptLockPoll = 0, time.Millisecond
+	t.Cleanup(func() { aptLockMax, aptLockPoll = oldMax, oldPoll })
 	for name, tc := range map[string]struct {
 		update, policy string
 		ok             bool

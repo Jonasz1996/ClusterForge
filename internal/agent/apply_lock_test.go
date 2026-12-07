@@ -1,9 +1,12 @@
 package agent
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestAptLockBusy: bugs 7/12 punt 4 (relay-03 op een verse CT).
@@ -47,5 +50,23 @@ func TestOPNOptionalServices(t *testing.T) {
 		if want[s.Name] != s.Enabled {
 			t.Errorf("%s: %s", s.Name, s.Enabled)
 		}
+	}
+}
+
+// TestAptLockedRetries: een slot dat vrijkomt, wacht de agent af.
+func TestAptLockedRetries(t *testing.T) {
+	oldPoll := aptLockPoll
+	aptLockPoll = time.Millisecond
+	t.Cleanup(func() { aptLockPoll = oldPoll })
+	n := 0
+	a := &Agent{Exec: func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		n++
+		if n < 3 {
+			return []byte("E: Could not get lock /var/lib/dpkg/lock-frontend\n"), errors.New("exit status 100")
+		}
+		return []byte("ok\n"), nil
+	}}
+	if out, err := a.aptLocked(context.Background(), time.Minute, "apt-get", "update"); err != nil || n != 3 {
+		t.Fatalf("%v %d %s", err, n, out)
 	}
 }
