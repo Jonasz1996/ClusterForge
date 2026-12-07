@@ -20,7 +20,7 @@ services:
     <<: *weed
     command: >-
       master -ip={{ .node.address }} -ip.bind=0.0.0.0 -port=9333 -mdir=/data
-      -peers={{ range $i, $n := .nodes }}{{ if $i }},{{ end }}{{ $n.address }}:9333{{ end }}
+      -peers={{ $f := true }}{{ range .nodes }}{{ if eq .role "node" }}{{ if not $f }},{{ end }}{{ .address }}:9333{{ $f = false }}{{ end }}{{ end }}
       -defaultReplication={{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }} -volumeSizeLimitMB=1024
     volumes:
       - /srv/seaweedfs/master:/data
@@ -30,7 +30,7 @@ services:
     depends_on: [master]
     command: >-
       volume -ip={{ .node.address }} -ip.bind=0.0.0.0 -port=8081 -dir=/data -max=0
-      -mserver={{ range $i, $n := .nodes }}{{ if $i }},{{ end }}{{ $n.address }}:9333{{ end }}
+      -mserver={{ $f := true }}{{ range .nodes }}{{ if eq .role "node" }}{{ if not $f }},{{ end }}{{ .address }}:9333{{ $f = false }}{{ end }}{{ end }}
       -dataCenter=dc1 -rack=rack1
     volumes:
       - /srv/seaweedfs/volume:/data
@@ -40,7 +40,7 @@ services:
     depends_on: [master]
     command: >-
       filer -ip={{ .node.address }} -ip.bind=0.0.0.0 -port=8888
-      -master={{ range $i, $n := .nodes }}{{ if $i }},{{ end }}{{ $n.address }}:9333{{ end }}
+      -master={{ $f := true }}{{ range .nodes }}{{ if eq .role "node" }}{{ if not $f }},{{ end }}{{ .address }}:9333{{ $f = false }}{{ end }}{{ end }}
       -defaultReplicaPlacement={{ if eq .params.replication "002" }}001{{ else }}{{ .params.replication }}{{ end }}
     volumes:
       - /etc/seaweedfs/filer.toml:/etc/seaweedfs/filer.toml:ro

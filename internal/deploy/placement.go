@@ -228,6 +228,10 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 		n.Storage = or(pl.Storage, p.Target.Storage)
 		n.Host = ""
 		if pl.Host == "" {
+			// De template vraagt een host voor deze rol (vm.host, 7/12).
+			pl.Host = n.VM.Host
+		}
+		if pl.Host == "" {
 			continue
 		}
 		if _, ok := online[pl.Host]; !ok {

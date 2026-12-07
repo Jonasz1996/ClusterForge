@@ -1,7 +1,7 @@
 -- name: ListCronCandidateNodes :many
 -- Elke node met een agent die niet ingetrokken is.
 SELECT n.id, n.hostname, n.cluster_id, n.primary_ip, a.protocol_version AS agent_protocol, s.heartbeat_at,
-       (r.node_id IS NOT NULL)::boolean AS read_before
+       (r.node_id IS NOT NULL)::boolean AS read_before, n.role
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id

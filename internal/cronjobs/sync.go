@@ -151,16 +151,35 @@ func syncTargetCluster(j store.ListCronJobsRow) uuid.UUID {
 	return j.ClusterID
 }
 
-// syncTargets zijn de doelen van een sync vanaf bron src.
+// syncTargets zijn de doelen van een sync vanaf bron src. Binnen het eigen
+// cluster gaat een sync alleen naar nodes met dezelfde rol als de bron
+// (7/12: de camera-node van het mediacluster krijgt geen sleutels of
+// back-ups); een node zonder rol telt als elke rol.
 func (w world) syncTargets(j store.ListCronJobsRow, src uuid.UUID) []store.ListCronCandidateNodesRow {
 	to := syncTargetCluster(j)
-	var out []store.ListCronCandidateNodesRow
+	srcRole := ""
 	for _, n := range w.nodes {
-		if n.ID != src && n.ClusterID != nil && *n.ClusterID == to {
-			out = append(out, n)
+		if n.ID == src {
+			srcRole = n.Role
 		}
 	}
+	var out []store.ListCronCandidateNodesRow
+	for _, n := range w.nodes {
+		if n.ID == src || n.ClusterID == nil || *n.ClusterID != to {
+			continue
+		}
+		if to == j.ClusterID && srcRole != "" && n.Role != "" && n.Role != srcRole {
+			continue
+		}
+		out = append(out, n)
+	}
 	return out
+}
+
+// sameRole zegt of een sync van bron src naar doel n mag volgens de rollen:
+// binnen het eigen cluster alleen tussen dezelfde rol (zie syncTargets).
+func sameRole(j store.ListCronJobsRow, src, n store.ListCronCandidateNodesRow) bool {
+	return syncTargetCluster(j) != j.ClusterID || src.Role == "" || n.Role == "" || src.Role == n.Role
 }
 
 // syncSpec is de sync van job j zoals bron n hem draait.
@@ -200,6 +219,9 @@ func (w world) receives(n store.ListCronCandidateNodesRow) []protocol.SyncReceiv
 		for _, src := range w.nodes {
 			key := w.syncNodes[src.ID].PublicKey
 			if src.ID == n.ID || !onNode(j, src) || src.PrimaryIp == nil || key == "" {
+				continue
+			}
+			if !sameRole(j, src, n) {
 				continue
 			}
 			addrs := []string{src.PrimaryIp.String()}

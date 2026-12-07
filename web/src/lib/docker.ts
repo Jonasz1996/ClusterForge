@@ -43,6 +43,19 @@ export type DockerSummary = {
   disk?: DockerDisk;
   findings?: DockerFinding[];
   warnings?: string[];
+  // Containers naast ClusterForge (plugin losse-containers, 7/12).
+  strays?: DockerStray[];
+};
+
+export type DockerStray = {
+  id: string;
+  name: string;
+  project?: string;
+  image: string;
+  state: string;
+  status: string;
+  // het project van ClusterForge dat hetzelfde doet en nu draait
+  duplicate?: string;
 };
 
 export type DockerHost = {
@@ -61,6 +74,8 @@ export type DockerHost = {
   summary?: DockerSummary;
   // stacks die ClusterForge in het cluster beheert (fase 21).
   stacks?: { id: string; name: string }[];
+  // template van het cluster (leeg zonder)
+  template?: string;
   check_error?: string;
   checked_at?: string;
 };

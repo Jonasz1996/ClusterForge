@@ -122,7 +122,7 @@ func (q *Queries) InsertNodeCron(ctx context.Context, arg InsertNodeCronParams) 
 
 const listCronCandidateNodes = `-- name: ListCronCandidateNodes :many
 SELECT n.id, n.hostname, n.cluster_id, n.primary_ip, a.protocol_version AS agent_protocol, s.heartbeat_at,
-       (r.node_id IS NOT NULL)::boolean AS read_before
+       (r.node_id IS NOT NULL)::boolean AS read_before, n.role
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN node_status s ON s.node_id = n.id
@@ -138,6 +138,7 @@ type ListCronCandidateNodesRow struct {
 	AgentProtocol int32
 	HeartbeatAt   *time.Time
 	ReadBefore    bool
+	Role          string
 }
 
 // Elke node met een agent die niet ingetrokken is.
@@ -158,6 +159,7 @@ func (q *Queries) ListCronCandidateNodes(ctx context.Context) ([]ListCronCandida
 			&i.AgentProtocol,
 			&i.HeartbeatAt,
 			&i.ReadBefore,
+			&i.Role,
 		); err != nil {
 			return nil, err
 		}

@@ -729,6 +729,11 @@ export const navPlatforms: NavPlatform[] = [
             keywords: "docker events crash oom die gestopt",
           },
           {
+            href: "/docker/los",
+            label: "Losse containers",
+            keywords: "docker oude stack dubbel naast clusterforge opruimen",
+          },
+          {
             href: "/docker/cleanup",
             label: "Opruimen",
             adminOnly: true,

@@ -22,6 +22,8 @@ var attentionHelp = []struct{ prefix, help string }{
 	{"security-malware", "Een virusscanner vond iets verdachts. Open de bevinding en controleer het bestand. Is het echt, haal de node dan van het netwerk en herinstalleer hem."},
 	{"security-ssh-waiting", "Je wijzigde de SSH-instellingen. Kun je nog inloggen, bevestig dan; anders zet de node vanzelf de oude instellingen terug zodat je niet buitengesloten raakt."},
 	{"docker-problems", "Een container (een app in Docker) draait niet of is ongezond. Open Containers: bij de container zie je de logboeken; herstarten lost het vaak op."},
+	{"docker-dubbel", "Een container van een oude opzet draait naast dezelfde dienst van ClusterForge (zoals upscaler naast cf-upscaler) en doet dubbel werk, bijv. op dezelfde GPU. Open Losse containers en ruim de oude op (met bevestiging)."},
+	{"docker-los", "Op een node van een cluster uit een template staan containers die niet van ClusterForge zijn, vaak resten van vóór het cluster. Open Losse containers: kijk wat ze zijn en ruim ze op als ze weg mogen."},
 	{"docker-root", "Deze containers kunnen de hele server overnemen als ze gehackt worden. Haal 'privileged' of de Docker-socket weg als de app die niet echt nodig heeft."},
 	{"apps-", "De applicatie op dit cluster meldt een probleem. Open het cluster bij Applicatie: daar staat wat er mis is en welke knop het oplost."},
 	{"pbs-", "Iets aan de back-upserver (Proxmox Backup Server) vraagt aandacht. Zonder werkende back-ups kun je niets terugzetten na een fout. Open Backup Server voor de details."},

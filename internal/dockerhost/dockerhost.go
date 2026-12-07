@@ -54,6 +54,9 @@ const (
 )
 
 type Service struct {
+	// StraysOn zegt of de plugin losse-containers aan staat; nil is aan.
+	StraysOn func() bool
+
 	pool *pgxpool.Pool
 	q    *store.Queries
 	ev   *events.Writer
@@ -110,9 +113,12 @@ type Host struct {
 	Summary   *Summary `json:"summary,omitempty"`
 	// Stacks zijn de stacks die ClusterForge in het cluster van deze node
 	// beheert (fase 21); hun containers stop of verwijder je via de stack.
-	Stacks     []ManagedStack `json:"stacks,omitempty"`
-	CheckError string         `json:"check_error,omitempty"`
-	CheckedAt  *time.Time     `json:"checked_at,omitempty"`
+	Stacks []ManagedStack `json:"stacks,omitempty"`
+	// Template is de template van het cluster van deze node (leeg zonder);
+	// bij een template uit StrayTemplates zijn andere containers los (Strays).
+	Template   string     `json:"template,omitempty"`
+	CheckError string     `json:"check_error,omitempty"`
+	CheckedAt  *time.Time `json:"checked_at,omitempty"`
 }
 
 // Ready zegt waarom de node geen Docker-verzoek kan doen; leeg als het kan.
@@ -158,6 +164,10 @@ type Summary struct {
 	Findings []Finding `json:"findings,omitempty"`
 	// Warnings zijn de waarschuwingen van docker info.
 	Warnings []string `json:"warnings,omitempty"`
+	// Strays zijn containers naast ClusterForge (plugin losse-containers,
+	// 7/12): op een node van een cluster uit een template van
+	// StrayTemplates, niet van een project cf-… of een beheerde stack.
+	Strays []Stray `json:"strays,omitempty"`
 }
 
 // Problem is een container die aandacht vraagt.
@@ -233,6 +243,7 @@ func (s *Service) Hosts(ctx context.Context) ([]Host, error) {
 		if r.CheckError != nil {
 			h.CheckError = *r.CheckError
 		}
+		h.Template = r.TemplateName
 		for _, st := range stacks {
 			if r.ClusterID != nil && st.ClusterID == *r.ClusterID {
 				h.Stacks = append(h.Stacks, ManagedStack{ID: st.ID, Name: st.Name})
@@ -527,6 +538,9 @@ func (s *Service) summarize(ctx context.Context, h Host) (Summary, error) {
 		return sum, fmt.Errorf("containerlijst lezen: %w", err)
 	}
 	count(&sum, list)
+	if StrayTemplates[h.Template] && (s.StraysOn == nil || s.StraysOn()) {
+		sum.Strays = Strays(list, h.Stacks)
+	}
 	s.mu.Lock()
 	last := s.diskAt[h.NodeID]
 	s.mu.Unlock()

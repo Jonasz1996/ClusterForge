@@ -155,7 +155,8 @@ QBIT_LOG=/var/log/cf-platform-qbit.log
 arr_on() { [ "$(env_get ARR)" = aan ] && [ -f "$SRC/compose.arr.yaml" ]; }
 # Lidarr (fixlijst 26-11, punt 8): mee met mediabeheer, als deze versie hem
 # in compose.arr.yaml heeft.
-lidarr_on() { arr_on && grep -q '^  lidarr:' "$SRC/compose.arr.yaml"; }
+# LIDARR=uit (7/12) laat hem weg; een oude platform.env zonder LIDARR is aan.
+lidarr_on() { arr_on && [ "$(env_get LIDARR)" != uit ] && grep -q '^  lidarr:' "$SRC/compose.arr.yaml"; }
 # De diensten van mediabeheer, die pas na arr-koppel starten.
 arr_svcs() { if lidarr_on; then echo qbittorrent prowlarr lidarr; else echo qbittorrent prowlarr; fi; }
 # De YouTube-module (fixlijst 26-11, punt 7): met YOUTUBE=aan en een versie
@@ -1271,6 +1272,15 @@ GPU_ENV=/etc/clusterforge/platform-gpu.env
 GPU_HASH=/var/lib/cf-platform/gpu/stand
 GPU_WORK=/var/lib/cf-platform/gpu
 GPU_HELPERS="upscaler ondertitelaar"
+# Elke helper apart aan of uit (7/12: UPSCALER en ONDERTITELAAR in
+# platform.env); een oude platform.env zonder die regels is aan.
+gpu_aan() {
+  case "$1" in
+  upscaler) [ "$(env_get UPSCALER)" != uit ] ;;
+  ondertitelaar) [ "$(env_get ONDERTITELAAR)" != uit ] ;;
+  *) return 1 ;;
+  esac
+}
 # gpu_index: het nummer van de kaart (nvidia-smi), of niets.
 gpu_index() {
   n=$(env_get GPU_NAAM)
@@ -1295,6 +1305,15 @@ gpu_env() {
     "UPSCALER_ENV_FILE=$GPU_ENV" "WHISPER_ENV_FILE=$GPU_ENV"
 }
 gpu() {
+  # Een helper die uit staat, draait nergens.
+  for h in $GPU_HELPERS; do
+    gpu_aan "$h" && continue
+    ids=$(gpu_ids "$h")
+    [ -n "$ids" ] || continue
+    [ "${1:-}" = --check ] && return 1
+    # shellcheck disable=SC2086
+    docker stop $ids >/dev/null && echo "GPU-helper $h gestopt (uit in ClusterForge)"
+  done
   idx=$(gpu_index)
   if [ -z "$idx" ]; then
     # Geen (toegelaten) kaart hier: niets mag draaien.
@@ -1309,10 +1328,11 @@ gpu() {
     return 0
   fi
   rev=$(git -C "$SRC/../.." rev-parse HEAD 2>/dev/null)
-  stand=$( { gpu_env "$idx"; echo "$rev"; } | sha256sum | cut -d' ' -f1)
+  stand=$( { gpu_env "$idx"; echo "$rev"; for h in $GPU_HELPERS; do gpu_aan "$h" && echo "$h"; done; } | sha256sum | cut -d' ' -f1)
   if [ "${1:-}" = --check ]; then
     [ "$(cat "$GPU_HASH" 2>/dev/null)" = "$stand" ] || return 1
     for h in $GPU_HELPERS; do
+      gpu_aan "$h" || continue
       [ -f "$SRC/../$h/compose.yaml" ] || continue
       [ -n "$(gpu_ids "$h")" ] || return 1
     done
@@ -1324,6 +1344,7 @@ gpu() {
   umask "$old"
   rc=0
   for h in $GPU_HELPERS; do
+    gpu_aan "$h" || { echo "GPU-helper $h: uit in ClusterForge"; continue; }
     [ -f "$SRC/../$h/compose.yaml" ] || { echo "GPU-helper $h: deze versie van het platform heeft hem niet"; continue; }
     if gpu_compose "$h" up -d --build --remove-orphans </dev/null; then
       echo "GPU-helper $h draait op kaart $idx ($(env_get GPU_NAAM)), naar http://$VIP"
