@@ -55,6 +55,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
@@ -133,6 +134,7 @@ type Server struct {
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
 	zfs          *zfstune.Service
+	netreqs      *netreqs.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
@@ -278,6 +280,8 @@ type Deps struct {
 	MailRelay *mailrelay.Service
 	// ZFS: de ZFS-instellingen van de Proxmox-hosts (bugs 7/12 punt 2).
 	ZFS *zfstune.Service
+	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
+	NetReqs *netreqs.Service
 	// Updates en Commands werken de nodes bij en draaien eigen commando's
 	// (fase 10).
 	Updates  *updates.Service
@@ -382,6 +386,7 @@ func New(d Deps) *Server {
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
 		zfs:          d.ZFS,
+		netreqs:      d.NetReqs,
 		updates:      d.Updates,
 		commands:     d.Commands,
 		crowdsec:     d.CrowdSec,

@@ -119,6 +119,11 @@ params:
 
 roles:
   - name: node
+    network:
+      egress_fqdn: [api.met.no, alerts.home-assistant.io, version.home-assistant.io, data-v2.hacs.xyz, all.api.radio-browser.info, de1.api.radio-browser.info, nl1.api.radio-browser.info]
+      egress_ports:
+        - {proto: any, to: 192.168.30.0/24, note: Home Assistant naar Domotica (VLAN 30)}
+      publish_npm: [{port: "{{ .params.port }}"}]
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

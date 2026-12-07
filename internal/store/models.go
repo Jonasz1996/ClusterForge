@@ -1639,6 +1639,29 @@ type LoginGuard struct {
 	UpdatedAt    time.Time
 }
 
+type NetreqsCluster struct {
+	ClusterID uuid.UUID
+	Extra     string
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
+type NetreqsSetting struct {
+	ID        bool
+	Settings  []byte
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
+type NetreqsStatus struct {
+	FirewallKey string
+	Firewall    string
+	CheckedAt   time.Time
+	Pending     int32
+	PerCluster  []byte
+	Error       string
+}
+
 type Node struct {
 	ID           uuid.UUID
 	ClusterID    *uuid.UUID

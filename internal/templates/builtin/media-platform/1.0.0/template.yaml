@@ -364,6 +364,16 @@ params:
 
 roles:
   - name: node
+    network:
+      egress_ports:
+        - {proto: tcp, port: 80, to: any, note: Prowlarr-indexers en updates}
+        - {proto: tcp, port: 443, to: any, note: Prowlarr-indexers en updates}
+        - {proto: tcp/udp, port: 1024-65535, to: any, when: "{{ .params.arr }}", note: torrentverkeer qBittorrent}
+        - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-box)}
+      wan_forward:
+        - {proto: tcp/udp, port: 6881, when: "{{ .params.arr }}", note: qBittorrent}
+        - {proto: tcp/udp, port: 3478, note: Gesprekken TURN}
+        - {proto: udp, port: 49160-49200, note: Gesprekken TURN-relay (TURN_relay_poorten)}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

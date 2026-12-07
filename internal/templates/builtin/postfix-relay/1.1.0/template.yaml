@@ -182,6 +182,14 @@ params:
 
 roles:
   - name: relay
+    network:
+      egress_fqdn: [ntfy.sh, fcm.googleapis.com, oauth2.googleapis.com]
+      egress_ports:
+        - {proto: tcp, port: 587, to: smtp-relay.brevo.com, note: Smarthost Brevo}
+      ingress_lan:
+        - {proto: tcp, port: 25, note: SMTP-relay}
+        - {proto: tcp, port: 80, note: ntfy}
+        - {proto: tcp, port: 443, note: ntfy}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

@@ -1,0 +1,82 @@
+package templates
+
+import (
+	"strings"
+	"testing"
+)
+
+// TestNetworkBuiltin: elk network-blok in de ingebouwde templates rendert
+// met de standaardwaarden, en de bekende vereisten van 7/12 staan erin.
+func TestNetworkBuiltin(t *testing.T) {
+	r := BuiltinRegistry()
+	seen := 0
+	for _, tpl := range r.All() {
+		params := map[string]any{}
+		for _, p := range tpl.Params {
+			if p.Default != nil {
+				params[p.Name] = p.Default
+			}
+		}
+		for _, role := range tpl.Roles {
+			if role.Network == nil {
+				continue
+			}
+			seen++
+			if _, err := role.Network.Render(params); err != nil {
+				t.Errorf("%s %s rol %s: %v", tpl.Name, tpl.Version, role.Name, err)
+			}
+		}
+	}
+	if seen < 7 {
+		t.Fatalf("maar %d rollen met network:", seen)
+	}
+	media := r.NetworkFor("media-platform", "1.0.0", "node")
+	if media == nil {
+		t.Fatal("media zonder network")
+	}
+	n, err := media.Render(map[string]any{"arr": false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fw []string
+	for _, w := range n.WANForward {
+		fw = append(fw, w.Proto+":"+string(w.Port))
+	}
+	if got := strings.Join(fw, ","); got != "tcp/udp:3478,udp:49160-49200" {
+		t.Fatalf("media wan_forward zonder arr = %s", got)
+	}
+	rd := r.NetworkFor("rustdesk", "1.0.0", "node") // oudere versie leest het blok van 1.1.0
+	if rd == nil {
+		t.Fatal("rustdesk 1.0.0 vindt het blok van 1.1.0 niet")
+	}
+	n, err = rd.Render(map[string]any{"moonlight": true, "moonlight_port": 8080.0, "moonlight_udp_min": 40000.0, "moonlight_udp_max": 40100.0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(n.IngressLAN) != 2 || n.IngressLAN[1].Port != "40000-40100" || n.IngressLAN[0].Port != "8080" {
+		t.Fatalf("moonlight: %+v", n.IngressLAN)
+	}
+}
+
+func TestNetworkCheck(t *testing.T) {
+	bad := []string{
+		"node: {egress_fqdn: [Niet_Geldig]}",
+		"node: {egress_nets: [10.0.0.0/33]}",
+		"node: {wan_forward: [{proto: any}]}",
+		"node: {wan_forward: [{proto: tcp, port: 70000}]}",
+		"node: {wan_forward: [{proto: tcp, port: 80, target: nodes}]}",
+		"node: {ingress_lan: [{proto: tcp, port: 80, to: x.be}]}",
+		"node: {egress_ports: [{proto: tcp, port: 587}]}",
+		"node: {onbekend: 1}",
+		"Rol: {}",
+	}
+	for _, b := range bad {
+		if _, err := ParseNetwork([]byte(b)); err == nil {
+			t.Errorf("%s: geen fout", b)
+		}
+	}
+	got, err := ParseNetwork([]byte("\"*\": {egress_fqdn: [example.org], egress_nets: [1.2.3.0/24]}\nnode: {ingress_lan: [{proto: udp, port: 40000-40100, from: Prive_netten}]}"))
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+}

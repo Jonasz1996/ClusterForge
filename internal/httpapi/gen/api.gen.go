@@ -20645,6 +20645,18 @@ type UpdateFailoverTestJSONRequestBody = FailoverTestInput
 // StartFailoverTestJSONRequestBody defines body for StartFailoverTest for application/json ContentType.
 type StartFailoverTestJSONRequestBody = FailoverStartInput
 
+// SetClusterFirewallRequirementsJSONRequestBody defines body for SetClusterFirewallRequirements for application/json ContentType.
+type SetClusterFirewallRequirementsJSONRequestBody = PveObject
+
+// ApplyFirewallRequirementsJSONRequestBody defines body for ApplyFirewallRequirements for application/json ContentType.
+type ApplyFirewallRequirementsJSONRequestBody = PveObject
+
+// IgnoreFirewallRequirementJSONRequestBody defines body for IgnoreFirewallRequirement for application/json ContentType.
+type IgnoreFirewallRequirementJSONRequestBody = PveObject
+
+// SetFirewallRequirementsSettingsJSONRequestBody defines body for SetFirewallRequirementsSettings for application/json ContentType.
+type SetFirewallRequirementsSettingsJSONRequestBody = PveObject
+
 // SetFirewallNodesJSONRequestBody defines body for SetFirewallNodes for application/json ContentType.
 type SetFirewallNodesJSONRequestBody = FirewallNodesInput
 
@@ -21841,6 +21853,27 @@ type ServerInterface interface {
 	// GetFirewall Firewall op alle nodes (fase 16)
 	// (GET /firewall)
 	GetFirewall(w http.ResponseWriter, r *http.Request)
+	// GetClusterFirewallRequirements De firewall-vereisten van een cluster per rol (template + extra) en de open punten per firewall
+	// (GET /firewall-requirements/clusters/{clusterId})
+	GetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// SetClusterFirewallRequirements Extra firewall-vereisten van een cluster bewaren (admin; YAML rol -> network-blok)
+	// (PUT /firewall-requirements/clusters/{clusterId})
+	SetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetFirewallRequirements Vereisten tegenover deze OPNsense - voorbeeld (verschil) en checklist
+	// (GET /firewall-requirements/firewalls/{nodeId})
+	GetFirewallRequirements(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ApplyFirewallRequirements Gekozen vereisten toepassen als taak opnsense.change (admin; naam van het cluster overtikken, op prod code of wachtwoord)
+	// (POST /firewall-requirements/firewalls/{nodeId}/apply)
+	ApplyFirewallRequirements(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// IgnoreFirewallRequirement Een firewall-vereiste negeren of weer tonen (admin)
+	// (POST /firewall-requirements/ignore)
+	IgnoreFirewallRequirement(w http.ResponseWriter, r *http.Request)
+	// GetFirewallRequirementsSettings Instellingen van de firewall-vereisten (plugin firewallvereisten)
+	// (GET /firewall-requirements/settings)
+	GetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request)
+	// SetFirewallRequirementsSettings Instellingen van de firewall-vereisten bewaren (admin) - LAN-bron, beschermde netten, nooit doorsturen, basis, meldingen
+	// (PUT /firewall-requirements/settings)
+	SetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request)
 	// SetFirewallNodes Stand van nodes zetten (admin)
 	// (POST /firewall/nodes)
 	SetFirewallNodes(w http.ResponseWriter, r *http.Request)
@@ -24496,6 +24529,48 @@ func (_ Unimplemented) StartFailoverTest(w http.ResponseWriter, r *http.Request,
 // GetFirewall Firewall op alle nodes (fase 16)
 // (GET /firewall)
 func (_ Unimplemented) GetFirewall(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetClusterFirewallRequirements De firewall-vereisten van een cluster per rol (template + extra) en de open punten per firewall
+// (GET /firewall-requirements/clusters/{clusterId})
+func (_ Unimplemented) GetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetClusterFirewallRequirements Extra firewall-vereisten van een cluster bewaren (admin; YAML rol -> network-blok)
+// (PUT /firewall-requirements/clusters/{clusterId})
+func (_ Unimplemented) SetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFirewallRequirements Vereisten tegenover deze OPNsense - voorbeeld (verschil) en checklist
+// (GET /firewall-requirements/firewalls/{nodeId})
+func (_ Unimplemented) GetFirewallRequirements(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApplyFirewallRequirements Gekozen vereisten toepassen als taak opnsense.change (admin; naam van het cluster overtikken, op prod code of wachtwoord)
+// (POST /firewall-requirements/firewalls/{nodeId}/apply)
+func (_ Unimplemented) ApplyFirewallRequirements(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IgnoreFirewallRequirement Een firewall-vereiste negeren of weer tonen (admin)
+// (POST /firewall-requirements/ignore)
+func (_ Unimplemented) IgnoreFirewallRequirement(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFirewallRequirementsSettings Instellingen van de firewall-vereisten (plugin firewallvereisten)
+// (GET /firewall-requirements/settings)
+func (_ Unimplemented) GetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetFirewallRequirementsSettings Instellingen van de firewall-vereisten bewaren (admin) - LAN-bron, beschermde netten, nooit doorsturen, basis, meldingen
+// (PUT /firewall-requirements/settings)
+func (_ Unimplemented) SetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33583,6 +33658,152 @@ func (siw *ServerInterfaceWrapper) GetFirewall(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClusterFirewallRequirements operation middleware
+func (siw *ServerInterfaceWrapper) GetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClusterFirewallRequirements(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetClusterFirewallRequirements operation middleware
+func (siw *ServerInterfaceWrapper) SetClusterFirewallRequirements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetClusterFirewallRequirements(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallRequirements operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallRequirements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallRequirements(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyFirewallRequirements operation middleware
+func (siw *ServerInterfaceWrapper) ApplyFirewallRequirements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyFirewallRequirements(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IgnoreFirewallRequirement operation middleware
+func (siw *ServerInterfaceWrapper) IgnoreFirewallRequirement(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IgnoreFirewallRequirement(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFirewallRequirementsSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFirewallRequirementsSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetFirewallRequirementsSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetFirewallRequirementsSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFirewallRequirementsSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43121,6 +43342,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/firewall-requirements/settings", wrapper.GetFirewallRequirementsSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/firewall-requirements/settings", wrapper.SetFirewallRequirementsSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/firewall-requirements/ignore", wrapper.IgnoreFirewallRequirement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/firewall-requirements/clusters/{clusterId}", wrapper.GetClusterFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/firewall-requirements/clusters/{clusterId}", wrapper.SetClusterFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}", wrapper.GetFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)

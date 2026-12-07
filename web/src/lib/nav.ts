@@ -657,6 +657,11 @@ export const navPlatforms: NavPlatform[] = [
             keywords: "opnsense regels advies voorstellen dubbel overschaduwd ongebruikt geblokkeerd toelaten opruimen vlan ongebruikt verkeer arp loggen",
           },
           {
+            href: "/opnsense/vereisten",
+            label: "Vereisten per app",
+            keywords: "opnsense firewall vereisten network egress ingress port forward wan nat npm publiceren alias checklist uitrol turn moonlight",
+          },
+          {
             href: "/opnsense/automatisch",
             label: "Automatisch",
             keywords: "opnsense automatisch aliassen dns overrides unbound dhcp reservaties kea dnsmasq beheerd",

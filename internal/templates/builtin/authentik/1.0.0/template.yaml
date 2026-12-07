@@ -119,6 +119,11 @@ params:
 
 roles:
   - name: node
+    network:
+      egress_fqdn: [goauthentik.io, version.goauthentik.io]
+      ingress_lan:
+        - {proto: tcp, port: 3389, from: 192.168.10.0/24, note: LDAP-outpost}
+        - {proto: tcp, port: 6636, from: 192.168.10.0/24, note: LDAPS-outpost}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"
