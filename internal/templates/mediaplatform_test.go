@@ -2212,6 +2212,10 @@ func TestMediaPlatformCamera(t *testing.T) {
 		!strings.Contains(env, "CAMERA_WORKER_KEY="+sha256hex("camera mediasleutel1")+"\n") {
 		t.Fatalf("platform.env:\n%s", env)
 	}
+	if pc := files["/etc/clusterforge/platform-camera.env"]; !strings.Contains(pc, "\nCAMERA_URL=http://192.168.30.60:8640\n") ||
+		!strings.Contains(pc, "\nCAMERA_TOKEN="+sha256hex("camera mediasleutel1")+"\n") {
+		t.Fatalf("platform-camera.env:\n%s", pc)
+	}
 	if kc := files["/etc/keepalived/keepalived.conf"]; strings.Contains(kc, "192.168.30.60") {
 		t.Fatal("keepalived met de camera-node")
 	}
@@ -2240,8 +2244,8 @@ func TestMediaPlatformCamera(t *testing.T) {
 		}
 	}
 	env := cam["/etc/clusterforge/camera.env"]
-	if !strings.Contains(env, "PLATFORM_URL=http://192.168.10.150\n") || !strings.Contains(env, "CAMERA_TOKEN="+sha256hex("camera mediasleutel1")+"\n") ||
-		!strings.Contains(env, "CAMERA_OPSLAG=/srv/camera\n") || !strings.Contains(env, "CAMERA_NODE=media-camera-01\n") {
+	if !strings.Contains(env, "\nCAMERA_TOKEN="+sha256hex("camera mediasleutel1")+"\n") || !strings.Contains(env, "\nCAMERA_PORT=8640\n") ||
+		!strings.Contains(env, "\nCAMERA_DATA_DIR=/srv/camera\n") || !strings.Contains(env, "\nCAMERA_ENV_FILE=/etc/clusterforge/camera.env\n") {
 		t.Fatalf("camera.env:\n%s", env)
 	}
 	if !strings.Contains(strings.Join(cmds, "\n"), "camera-ctl.sh up") {
@@ -2272,6 +2276,10 @@ func TestMediaPlatformCamera(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(dir, "bin/docker"), []byte("#!/bin/sh\necho \"docker $*\" >> \"$D/log\"\ncase \"$1\" in ps) [ -f \"$D/up\" ] && echo cam1;; compose) : > \"$D/up\";; esac\nexit 0\n"), 0o755))
 	must(t, os.WriteFile(filepath.Join(dir, "bin/mountpoint"), []byte("#!/bin/sh\n[ -f \"$D/ssd-mounted\" ]\n"), 0o755))
 	must(t, os.WriteFile(filepath.Join(dir, "bin/git"), []byte("#!/bin/sh\necho 0123456789abcdef0123456789abcdef01234567\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/stat"), []byte("#!/bin/sh\n[ -f \"$D/owned\" ] && echo 10001 || echo 0\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/chown"), []byte("#!/bin/sh\n[ \"$1\" = 10001:10001 ] && : > \"$D/owned\"\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/curl"), []byte("#!/bin/sh\n[ -f \"$D/up\" ]\n"), 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, "bin/sleep"), []byte("#!/bin/sh\nexit 0\n"), 0o755))
 	run := func(args ...string) (string, error) {
 		cmd := exec.Command(filepath.Join(dir, "camera-ctl.sh"), args...)
 		cmd.Env = append(os.Environ(), "D="+dir, "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
@@ -2294,8 +2302,11 @@ func TestMediaPlatformCamera(t *testing.T) {
 	if _, err := run("up", "--check"); err == nil {
 		t.Fatal("up --check voor de start")
 	}
-	if out, err := run("up"); err != nil || !strings.Contains(out, "Opnemer draait") {
+	if out, err := run("up"); err != nil || !strings.Contains(out, "Opnemer draait") || !strings.Contains(out, "poort 8640") {
 		t.Fatalf("up: %v %s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "owned")); err != nil {
+		t.Fatal("opslag niet van uid 10001 gemaakt")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "log")); !strings.Contains(string(b), "compose -p cf-camera") || !strings.Contains(string(b), "up -d --build") {
 		t.Fatalf("docker: %s", b)

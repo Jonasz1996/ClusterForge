@@ -470,6 +470,44 @@ db_backup() {
   ls -1t "$BACKUPS"/platform-*.dump 2>/dev/null | tail -n +6 | while read -r f; do rm -f "$f"; done
 }
 
+# --- camera-opnemer (rol camera, 7/12) ---------------------------------------
+# Zet het adres en het token van de opnemer op de camera-node in het platform
+# (setting plugins, camera.options: recorder_url en token; docs/camera.md),
+# rechtstreeks in de database. De plugin aan- of uitzetten blijft aan de
+# beheerder. Zonder camera-node (CAMERA_URL leeg) of zonder tabel setting
+# (een versie vóór de migraties) is er niets te doen.
+CAMERA_ENV=/etc/clusterforge/platform-camera.env
+camera_koppel() {
+  curl_=$(sed -n 's/^CAMERA_URL=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  tok=$(sed -n 's/^CAMERA_TOKEN=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  [ -n "$curl_" ] && [ -n "$tok" ] || return 0
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; adres en token van de opnemer niet gezet" >&2; return 1; }
+  url=$(env_get PLATFORM_DATABASE_URL)
+  rest=${url#*://}; cred=${rest%%@*}; hostdb=${rest#*@}
+  user=${cred%%:*}; pass=${cred#*:}
+  host=${hostdb%%/*}; db=${hostdb#*/}; port=${host##*:}; host=${host%:*}
+  [ "$port" = "$host" ] && port=5432
+  q() { PGPASSWORD=$pass timeout 30 psql -X -q -t -A -v ON_ERROR_STOP=1 -h "$host" -p "$port" -U "$user" -d "$db" -v url="$curl_" -v tok="$tok" "$@"; }
+  have=$(q -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "Camera: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (value::jsonb #>> '{camera,options,recorder_url}') = :'url' AND (value::jsonb #>> '{camera,options,token}') = :'tok' FROM setting WHERE key = 'plugins';" | q 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{camera}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'camera' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{camera,options}' END, '{}'::jsonb)" \
+    "  || jsonb_build_object('recorder_url', :'url'::text, 'token', :'tok'::text)), true)::json, updated_at = now() WHERE key = 'plugins';" |
+    q || { echo "adres en token van de opnemer niet gezet in de database van het platform" >&2; return 1; }
+  echo "Camera: opnemer $curl_ staat in het platform (Beheer, Plugins, Camera's); zet daar de plugin aan."
+}
+
 # --- controle van een gedownload bestand ------------------------------------
 # ok <pad> <bytes> <sha256>: een gewoon bestand (geen symlink) met precies die
 # grootte en die sha256.
@@ -1825,6 +1863,7 @@ case "${1:-}" in
     systemctl restart cf-platform
     ;;
   db-backup) db_backup ;;
+  camera-koppel) shift; camera_koppel "$@" ;;
   status) shift; status "$@" ;;
   modellen) shift; modellen "$@" ;;
   virusscan) shift; virusscan "$@" ;;

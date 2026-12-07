@@ -245,7 +245,9 @@ params:
     help: >-
       1 maakt een node met de rol camera: alleen de opnemer van de
       camera-plugin van het platform (infra/camera, compose-project
-      cf-camera), geen platform, database of SeaweedFS en geen VIP. Kies bij
+      cf-camera, poort 8640 met token), geen platform, database of
+      SeaweedFS en geen VIP. ClusterForge zet het adres en het token van de
+      opnemer in het platform; zet daar zelf de plugin Camera's aan. Kies bij
       de plaatsing de Proxmox-host met de camera's (bv. de Domotica-PI, arm64:
       de agent kiest daar zelf een arm64-template en Docker bouwt de opnemer
       op de node zelf). De opnames gaan naar de opslagmap hieronder.
@@ -266,10 +268,18 @@ params:
     label: Opslagmap van de camera (in de CT)
     help: >-
       De map in de camera-CT waar de SSD op staat (een mountpoint van de
-      Proxmox-host, bv. de 1 TB M.2: pct set <id> -mp0 /mnt/camera,mp=/srv/camera).
-      De uitrol stopt met uitleg zolang dat geen mountpoint is.
+      Proxmox-host, bv. de 1 TB M.2: pct set <id> -mp0 /mnt/camera,mp=/srv/camera),
+      van uid 10001 (ClusterForge zet dat). De uitrol stopt met uitleg zolang
+      dat geen mountpoint is. De opnames gaan niet in SeaweedFS.
     default: /srv/camera
     pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]'
+  - name: camera_port
+    type: int
+    label: Poort van de camera-opnemer
+    help: Het platform praat met de opnemer op deze poort (TCP, alleen het eigen netwerk; standaard 8640).
+    default: 8640
+    min: 1024
+    max: 65535
   - name: camera_cpu
     type: int
     label: vCPU van de camera-node
@@ -470,6 +480,16 @@ roles:
           title: modellen van gezichten en zoeken op beeld
           run: /usr/local/lib/clusterforge/platform-ctl.sh modellen
           unless: /usr/local/lib/clusterforge/platform-ctl.sh modellen --check
+      # De camera-opnemer (rol camera): adres en token in het platform
+      # (Beheer, Plugins, Camera's). Zonder camera-node niets.
+      - file:
+          path: /etc/clusterforge/platform-camera.env
+          template: platform-camera.env.tmpl
+          mode: "0600"
+      - command:
+          title: camera-opnemer in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh camera-koppel --check
       - file:
           path: /etc/systemd/system/cf-platform.service
           template: cf-platform.service.tmpl

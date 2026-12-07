@@ -168,7 +168,10 @@ var Templates = map[string][]portSpec{
 		// standaard uit): de app publiceert de poorten altijd, maar er luistert
 		// pas iets als de plugin aan staat. Alleen het eigen netwerk.
 		lbl("SFTP (plugin)", tcp(ClassLAN, "2222")), lbl("FTP en FTPS (plugin)", tcp(ClassLAN, "2121", "30000:30009")),
-		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445"))),
+		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445")),
+		// De camera-opnemer op de camera-node (rol camera, 7/12): alleen het
+		// platform (een clusterlid) praat met hem.
+		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }
