@@ -56,3 +56,10 @@ export function usePluginOff(): (href: string) => boolean {
   const plugins = usePlugins().data;
   return useCallback((href: string) => pluginOffFor(plugins, href), [plugins]);
 }
+
+// usePluginOn zegt of een plugin aan staat. Zolang de lijst laadt: nee, zodat
+// een knop van een plugin die uit staat nooit even verschijnt.
+export function usePluginOn(key: string): boolean {
+  const plugins = usePlugins().data;
+  return !!plugins?.find((p) => p.key === key)?.enabled;
+}

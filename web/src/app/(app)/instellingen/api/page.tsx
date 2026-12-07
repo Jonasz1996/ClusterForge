@@ -94,7 +94,43 @@ defer res.Body.Close()
 var clusters []map[string]any
 _ = json.NewDecoder(res.Body).Decode(&clusters)`,
   };
-  return { importNmap, importRun, dashboard };
+  const ai = `${origin}/api/ai/v1`;
+  const aiApi: Example = {
+    curl: `# De tools in het formaat van je model (openai, ollama, anthropic of clusterforge)
+curl -fsS -H "Authorization: Bearer $CF_AI_TOKEN" "${ai}/tools?format=ollama"
+# Een leestool: wat moet ik doen
+curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: application/json" \\
+  -d '{}' "${ai}/tools/aandacht"
+# Een actie voorstellen (scope ai.propose); een beheerder bevestigt ze in ClusterForge
+curl -fsS -X POST -H "Authorization: Bearer $CF_AI_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"cluster":"media","reden":"drift na de update"}' "${ai}/tools/drift_controleren"`,
+    python: `import os, requests
+
+h = {"Authorization": f"Bearer {os.environ['CF_AI_TOKEN']}"}  # cfa_… met ai.read
+tools = requests.get("${ai}/tools", params={"format": "ollama"}, headers=h, timeout=15).json()
+# Geef tools["tools"] aan je model; voer elke tool-call zo uit:
+r = requests.post("${ai}/tools/aandacht", json={}, headers=h, timeout=60)
+print(r.json()["result"])
+# De hele toestand als tekst voor de context:
+print(requests.get("${ai}/state", params={"format": "text", "max": 60000}, headers=h, timeout=60).text[:500])`,
+    powershell: `$h = @{ Authorization = "Bearer $env:CF_AI_TOKEN" }  # cfa_… met ai.read
+Invoke-RestMethod -Uri "${ai}/tools?format=openai" -Headers $h
+Invoke-RestMethod -Method Post -Uri "${ai}/tools/aandacht" -Headers $h -ContentType "application/json" -Body "{}"`,
+    go: `req, _ := http.NewRequest("POST", "${ai}/tools/aandacht", strings.NewReader("{}"))
+req.Header.Set("Authorization", "Bearer "+os.Getenv("CF_AI_TOKEN"))
+req.Header.Set("Content-Type", "application/json")
+res, err := http.DefaultClient.Do(req)
+if err != nil {
+	log.Fatal(err)
+}
+defer res.Body.Close()
+var out struct {
+	Tool   string          \`json:"tool"\`
+	Result json.RawMessage \`json:"result"\`
+}
+_ = json.NewDecoder(res.Body).Decode(&out)`,
+  };
+  return { importNmap, importRun, dashboard, aiApi };
 }
 
 // dataSetGuide zijn de tabellen van /api/v1/data (Jonas 1/12, punt 1). Een
@@ -295,7 +331,7 @@ export default function ApiGuidePage() {
     <div className="space-y-6">
       <PageHeader
         title="API-handleiding"
-        description="API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, de dashboard-API (token cfa_) om de stand alleen te lezen, en metrics voor een scraper. Elke sleutel doet maar één ding en is apart in te trekken."
+        description="API's voor andere systemen: de import-API (sleutel cfi_) om scanrapporten en bevindingen in te lezen, de dashboard-API (token cfa_) om de stand alleen te lezen, metrics voor een scraper, en de AI-API voor een AI-programma. Elke sleutel doet maar één ding en is apart in te trekken."
       />
       <div
         className="flex flex-wrap items-center gap-2 text-sm print:hidden"
@@ -553,6 +589,62 @@ export default function ApiGuidePage() {
           </div>
         </div>
       </Card>
+
+      <div id="ai" className="scroll-mt-20">
+        <Card title="AI-API (cfa_ met ai-scopes)">
+          <div className="space-y-4 text-sm">
+            <p className="text-slate-600 dark:text-slate-300">
+              Voor een AI-programma, zoals een eigen agent met Ollama (plugin
+              AI). Een token met <code>ai.read</code> leest alles wat een viewer
+              ziet, zonder geheimen; <code>ai.logs</code> geeft er de logs bij;
+              met <code>ai.propose</code> stelt het acties voor. Een voorstel
+              doet niets tot een beheerder het bevestigt in{" "}
+              <Link href="/ai/acties" className={linkClass}>
+                AI-assistent → Voorstellen
+              </Link>
+              , met dezelfde controles als de gewone knop. Elke aanroep komt in
+              het{" "}
+              <Link href="/ai/auditlog" className={linkClass}>
+                auditlog van de AI
+              </Link>
+              . Een AI-token geldt voor alle clusters; maak het bij Instellingen
+              → API-tokens (Waarvoor: AI-API). Staat de plugin uit, dan
+              antwoordt alles 404.
+            </p>
+            <Endpoints
+              rows={[
+                ["GET", "/api/ai/v1/", "Wat dit token mag, de scopes, de endpoints en de regels."],
+                [
+                  "GET",
+                  "/api/ai/v1/tools?format=openai",
+                  "Het tool-schema: elke leestool en elke actie met een JSON-schema van de invoer. Formaten: openai, ollama, anthropic, clusterforge.",
+                ],
+                [
+                  "POST",
+                  "/api/ai/v1/tools/{naam}",
+                  "Een tool uitvoeren: een leestool antwoordt meteen; een actie wordt een voorstel (202).",
+                ],
+                [
+                  "GET",
+                  "/api/ai/v1/state?format=text",
+                  "De hele toestand (clusters, agents, alarmen, versies, met ai.logs ook logs) als tekst of JSON, ingekort tot max tekens.",
+                ],
+                [
+                  "GET",
+                  "/api/ai/v1/read/{pad}",
+                  "Elke GET van /api/v1 als viewer, zonder geheimen (bv. /api/ai/v1/read/clusters). Aanmelden, gebruikers, tokens en consoles niet.",
+                ],
+                ["GET", "/api/ai/v1/actions", "De voorstellen van dit token en hun uitkomst; DELETE …/actions/{id} trekt een wachtend voorstel in."],
+                ["GET", "/api/ai/v1/audit", "Het auditlog van dit token."],
+              ]}
+            />
+            <div>
+              <h3 className="mb-1 font-medium">Tools ophalen en uitvoeren</h3>
+              <Code ex={ex.aiApi} lang={lang} />
+            </div>
+          </div>
+        </Card>
+      </div>
 
       <Card title="Gezondheid">
         <div className="space-y-4 text-sm">

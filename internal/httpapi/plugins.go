@@ -60,6 +60,11 @@ func (s *Server) SetPlugin(w http.ResponseWriter, r *http.Request, key string) {
 	case err != nil:
 		s.internalError(w, r, err)
 	default:
+		// Met de plugin ai mag ClusterForge zelf naar Ollama: de regels
+		// meteen bijwerken, niet pas bij de volgende ronde.
+		if key == "ai" && s.ollamaAccess != nil {
+			s.ollamaAccess.Trigger()
+		}
 		writeJSON(w, http.StatusOK, pluginOut(st))
 	}
 }
