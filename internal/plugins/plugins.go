@@ -80,6 +80,8 @@ var Catalog = []Plugin{
 		Web:        []string{"/kwetsbaarheden"},
 		Events:     []string{"security.import_token", "security.scope", "security.finding", "security.kev", "security.scan"},
 		Containers: []string{"scanner (compose-profiel scanner)"}},
+	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
+		Default: true, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
 	{Key: "kubernetes", Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
 		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
 	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
