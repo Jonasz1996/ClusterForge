@@ -224,7 +224,8 @@ afdwingen), en de API weigert zo'n token.
 OIDC, exports en archieven van het logboek, downloads, de logins van de
 publicatie, de assistenten zelf en de live stream; ook geen pad met een deel
 als `console`, `download`, `key(s)`, `token(s)`, `password(s)`, `secret(s)`,
-`kubeconfig` of `reveal`. Velden met een geheim (wachtwoord, sleutel, token,
+`kubeconfig` of `reveal`. Een pad met logs (`logs`, `log-sources`) vraagt
+ook `ai.logs`. Velden met een geheim (wachtwoord, sleutel, token,
 privésleutel, herstelcodes, …) laat elk JSON-antwoord weg. Een antwoord mag hoogstens 8 MiB
 zijn en 30 s duren. JSON, `text/plain`, `text/csv` en `application/yaml`
 gaan door; een bestand (zoals een PDF of een archief) geeft 415.

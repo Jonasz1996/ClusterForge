@@ -901,6 +901,17 @@ func TestAIAPI(t *testing.T) {
 			t.Fatalf("/read/%s: %d %+v", p, s, ae)
 		}
 	}
+	// Logs (ook via /read) alleen met ai.logs, zoals de tools logs en
+	// kube_logs.
+	for _, p := range []string{"kubernetes/clusters/" + id + "/logs", "logs/nodes", "nodes/" + id + "/log-sources"} {
+		if s, _ := aiCall(t, c, "GET", "/api/ai/v1/read/"+p, read, nil, &ae); s != http.StatusForbidden || !strings.Contains(ae.Message, "ai.logs") {
+			t.Fatalf("/read/%s zonder ai.logs: %d %+v", p, s, ae)
+		}
+		ae = apiErr{}
+		if s, _ := aiCall(t, c, "GET", "/api/ai/v1/read/"+p, all, nil, &ae); strings.Contains(ae.Message, "ai.logs") {
+			t.Fatalf("/read/%s met ai.logs: %d %+v", p, s, ae)
+		}
+	}
 	for _, p := range []string{"/api/ai/v1/read/", "/api/ai/v1/read/clusters/../users", "/api/ai/v1/read/clusters/./x"} {
 		if s, _ := aiCall(t, c, "GET", p, read, nil, nil); s != http.StatusBadRequest {
 			t.Fatalf("%s: %d", p, s)

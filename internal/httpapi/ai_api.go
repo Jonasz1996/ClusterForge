@@ -149,7 +149,7 @@ var aiEndpoints = []aiEndpoint{
 	{"GET", aiAPIBase + "/tools", "elke AI-scope", "De tools die dit token mag gebruiken, met hun JSON-schema. ?format=openai (ook voor Ollama), anthropic of clusterforge (standaard)."},
 	{"POST", aiAPIBase + "/tools/{naam}", "ai.read, ai.logs of ai.propose", "Een tool uitvoeren; de body is het JSON-object met de parameters. Een leestool geeft meteen het resultaat; een actie wordt een voorstel (202) dat een beheerder in ClusterForge bevestigt."},
 	{"GET", aiAPIBase + "/state", "ai.read", "De toestand van ClusterForge in delen, zoals de AI-scan ze leest. ?format=text&max=60000 geeft tekst; de logs alleen met ai.logs."},
-	{"GET", aiAPIBase + "/read/{pad}", "ai.read", "Elke GET van de API (/api/v1/{pad}, met de query) als alleen-lezen gebruiker, zonder geheimen. De beschrijving van de API: /read/openapi.yaml. Niet: gebruikers, logins, sleutels, wachtwoorden en tokens, consoles, exports en downloads, de assistenten."},
+	{"GET", aiAPIBase + "/read/{pad}", "ai.read", "Elke GET van de API (/api/v1/{pad}, met de query) als alleen-lezen gebruiker, zonder geheimen. De beschrijving van de API: /read/openapi.yaml. Niet: gebruikers, logins, sleutels, wachtwoorden en tokens, consoles, exports en downloads, de assistenten. Paden met logs alleen met ai.logs."},
 	{"GET", aiAPIBase + "/actions", "ai.propose", "De voorstellen van dit token, nieuwste eerst; ?status=pending|done|failed|rejected|expired."},
 	{"GET", aiAPIBase + "/actions/{id}", "ai.propose", "Eén voorstel van dit token, met het resultaat zodra het uitgevoerd is."},
 	{"DELETE", aiAPIBase + "/actions/{id}", "ai.propose", "Een wachtend voorstel van dit token intrekken."},
@@ -319,6 +319,19 @@ func aiReadDenied(p string) bool {
 	return false
 }
 
+// aiReadLogs: een pad met logs (zoals /kubernetes/clusters/{id}/logs of
+// /logs/nodes) vraagt ook de scope ai.logs, zoals de tools logs en
+// kube_logs.
+func aiReadLogs(p string) bool {
+	for _, seg := range strings.Split(p, "/") {
+		switch strings.ToLower(seg) {
+		case "logs", "log-sources":
+			return true
+		}
+	}
+	return false
+}
+
 // aiAPIRead geeft een GET van de API door, als alleen-lezen gebruiker en
 // zonder geheime velden.
 func (s *Server) aiAPIRead(w http.ResponseWriter, r *http.Request) {
@@ -340,6 +353,12 @@ func (s *Server) aiAPIRead(w http.ResponseWriter, r *http.Request) {
 		s.ai.Audit(r.Context(), aiops.AuditEntry{Source: src.Kind, Kind: "read", Tool: "GET /api/v1" + p, Args: args, Status: http.StatusForbidden,
 			Error: "niet beschikbaar voor de AI", TokenID: src.TokenID, TokenName: src.TokenName, IP: src.IP})
 		writeError(w, http.StatusForbidden, "forbidden", "dit deel van de API is niet beschikbaar voor de AI (gebruikers, logins, sleutels, wachtwoorden en tokens, consoles, exports en downloads)")
+		return
+	}
+	if aiReadLogs(p) && !slices.Contains(t.Scopes, aiops.ScopeLogs) {
+		s.ai.Audit(r.Context(), aiops.AuditEntry{Source: src.Kind, Kind: "read", Tool: "GET /api/v1" + p, Args: args, Status: http.StatusForbidden,
+			Error: "logs vragen de scope ai.logs", TokenID: src.TokenID, TokenName: src.TokenName, IP: src.IP})
+		writeError(w, http.StatusForbidden, "forbidden", "logs lezen vraagt de scope ai.logs")
 		return
 	}
 	target := p
