@@ -298,6 +298,37 @@ params:
     default: 16G
     min: 8G
     max: 256G
+  - name: turn
+    type: bool
+    label: TURN-server voor Gesprekken (bellen van buiten)
+    help: >-
+      De TURN-server van het platform (infra/turn, compose-project cf-turn,
+      network_mode host) op elke node klaar, maar alleen actief op de node met
+      het VIP: stuur op de router 3478 UDP+TCP en 49160-49200 UDP door naar
+      het VIP, dan blijft bellen van buiten werken na een failover. Het geheim
+      maakt ClusterForge zelf (afgeleid van de sleutel van media) en zet het in
+      Beheer, Plugins, Gesprekken. Een handmatige /opt/cf-turn neemt
+      Toepassen over (gestopt en opzij gezet). Uit stopt hem en wist niets.
+    default: false
+  - name: turn_extern_ip
+    type: string
+    label: Publiek IP voor TURN
+    help: >-
+      Het publieke IP achter de router (wat de browsers als relay-adres
+      krijgen, TURN_EXTERNAL_IP). Leeg = alleen het VIP (bellen enkel in het
+      eigen netwerk).
+    default: ""
+    pattern: '((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])|'
+  - name: turn_adres
+    type: string
+    label: Publieke naam voor TURN (in het platform)
+    help: >-
+      De naam of het IP waarmee de toestellen de TURN-server van buiten
+      bereiken, bv. media.voorbeeld.be. ClusterForge zet dan turn: en stun:
+      op poort 3478 in Beheer, Plugins, Gesprekken. Leeg = alleen het geheim
+      zetten; de adressen blijven zoals ze daar staan.
+    default: ""
+    pattern: '([A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*)?'
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -493,6 +524,34 @@ roles:
       - file:
           path: /etc/systemd/system/cf-platform.service
           template: cf-platform.service.tmpl
+      # De TURN-server van Gesprekken (7/12): op elke node klaar, alleen
+      # actief op de node met het VIP (turn-ctl.sh volg via keepalived notify
+      # en de timer cf-turn-volg; ExecCondition in cf-turn).
+      - file:
+          path: /etc/clusterforge/turn.env
+          template: turn.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/turn-ctl.sh
+          template: turn-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-turn.service
+          template: cf-turn.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-turn-volg.service
+          template: cf-turn-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-turn-volg.timer
+          template: cf-turn-volg.timer.tmpl
+      - command:
+          title: TURN-server (Gesprekken, alleen op de node met het VIP)
+          run: /usr/local/lib/clusterforge/turn-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/turn-ctl.sh klaar --check
+      - command:
+          title: geheim van de TURN-server in het platform
+          run: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel --check
       # Veranderde er iets aan code, image of instellingen terwijl het
       # platform hier draait: opnieuw starten (alleen hier, nooit elders).
       - command:
@@ -667,6 +726,7 @@ runbook:
     - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
+    - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
     - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }
   alarms:
     - alarm: "Bestanden niet gemount (/srv/platform-data)"

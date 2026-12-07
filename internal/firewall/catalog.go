@@ -177,7 +177,11 @@ var Templates = map[string][]portSpec{
 		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445")),
 		// De camera-opnemer op de camera-node (rol camera, 7/12): alleen het
 		// platform (een clusterlid) praat met hem.
-		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640"))),
+		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640")),
+		// De TURN-server van Gesprekken (parameter turn, 7/12): van buiten
+		// (de router stuurt door naar het VIP), alleen actief op de node met
+		// het VIP; elders luistert er niets.
+		lbl("TURN (Gesprekken, van buiten)", tcp(ClassAny, "3478")), lbl("TURN (Gesprekken, van buiten)", udp(ClassAny, "3478", "49160:49200"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }
