@@ -236,12 +236,44 @@ function EditDialog({
         },
       },
     );
+  const matchFields = (
+    <fieldset>
+      <legend className="mb-1 font-medium">Op welke nodes</legend>
+      <label className="mb-2 flex items-center gap-1.5">
+        <input type="checkbox" checked={f.match_all} onChange={(e) => set("match_all", e.target.checked)} />
+        Alle nodes met een Zabbix-agent
+      </label>
+      {!f.match_all && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Clusters van deze templates</p>
+            {(templates.data ?? []).map((t) => (
+              <label key={t.name} className="flex items-center gap-1.5">
+                <input type="checkbox" checked={f.match_templates.includes(t.name)} onChange={() => set("match_templates", toggle(f.match_templates, t.name))} />
+                {t.title} <span className="font-mono text-xs text-slate-500">{t.name}</span>
+              </label>
+            ))}
+          </div>
+          <div>
+            <p className="mb-1 text-xs text-slate-500">Of deze clusters</p>
+            {(clusters.data ?? []).map((c) => (
+              <label key={c.id} className="flex items-center gap-1.5">
+                <input type="checkbox" checked={f.match_clusters.includes(c.id)} onChange={() => set("match_clusters", toggle(f.match_clusters, c.id))} />
+                {c.name}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-1 text-xs text-slate-500">Bestanden voor externalscripts en alertscripts gaan altijd naar de nodes van het Zabbix-cluster.</p>
+    </fieldset>
+  );
   return (
     <Modal title={builtin ? `${f.name} instellen` : isNew ? "Nieuw pakket" : `${f.name} bewerken`} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {builtin ? (
           <p className="text-slate-600 dark:text-slate-400">
-            Een ingebouwd pakket komt met ClusterForge mee. Je kiest hier alleen of het aan staat en de extra variabelen (zoals CERT_HOST=clusterforge.jbogaert.be voor de certificaatcontrole).
+            Een ingebouwd pakket komt met ClusterForge mee. Je kiest hier of het aan staat, op welke nodes het komt (alles leeg = de standaard) en de extra variabelen (zoals CERT_HOST=clusterforge.jbogaert.be voor de certificaatcontrole).
           </p>
         ) : (
           <>
@@ -332,41 +364,13 @@ function EditDialog({
                 <Input id="zt-every" type="number" min={10} max={3600} value={f.collect_every} onChange={(e) => set("collect_every", Number(e.target.value))} />
               </Field>
             </div>
-            <fieldset>
-              <legend className="mb-1 font-medium">Op welke nodes</legend>
-              <label className="mb-2 flex items-center gap-1.5">
-                <input type="checkbox" checked={f.match_all} onChange={(e) => set("match_all", e.target.checked)} />
-                Alle nodes met een Zabbix-agent
-              </label>
-              {!f.match_all && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-1 text-xs text-slate-500">Clusters van deze templates</p>
-                    {(templates.data ?? []).map((t) => (
-                      <label key={t.name} className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={f.match_templates.includes(t.name)} onChange={() => set("match_templates", toggle(f.match_templates, t.name))} />
-                        {t.title} <span className="font-mono text-xs text-slate-500">{t.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <div>
-                    <p className="mb-1 text-xs text-slate-500">Of deze clusters</p>
-                    {(clusters.data ?? []).map((c) => (
-                      <label key={c.id} className="flex items-center gap-1.5">
-                        <input type="checkbox" checked={f.match_clusters.includes(c.id)} onChange={() => set("match_clusters", toggle(f.match_clusters, c.id))} />
-                        {c.name}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <p className="mt-1 text-xs text-slate-500">Bestanden voor externalscripts en alertscripts gaan altijd naar de nodes van het Zabbix-cluster.</p>
-            </fieldset>
+            {matchFields}
             <Field label="Extra hostgroep" htmlFor="zt-group" hint="De hosts van de nodes komen er ook in (handig voor tellingen over het cluster).">
               <Input id="zt-group" value={f.host_group} onChange={(e) => set("host_group", e.target.value)} />
             </Field>
           </>
         )}
+        {builtin && matchFields}
         <Field
           label="Variabelen"
           htmlFor="zt-conf"

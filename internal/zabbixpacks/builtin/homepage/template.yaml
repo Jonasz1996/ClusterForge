@@ -338,6 +338,71 @@ zabbix_export:
         tags:
         - tag: scope
           value: availability
+    - uuid: f73082e90024491aa7554eab2d21d242
+      name: 'Homepage: leeftijd nieuwste back-up op deze node'
+      type: DEPENDENT
+      key: homepage.backup.age
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_age_s
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      units: s
+    - uuid: 03be113fd52f459d8e6003c504b6a073
+      name: 'Homepage: grootte nieuwste back-up'
+      type: DEPENDENT
+      key: homepage.backup.size
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_size
+        error_handler: DISCARD_VALUE
+      - type: DISCARD_UNCHANGED_HEARTBEAT
+        parameters:
+        - 1d
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      units: B
+    - uuid: 7ab590228d134a2e9062620ae2696a01
+      name: 'Homepage: laatste back-uprun mislukt'
+      type: DEPENDENT
+      key: homepage.backup.failed
+      delay: '0'
+      value_type: UNSIGNED
+      preprocessing:
+      - type: JSONPATH
+        parameters:
+        - $.backup_failed
+        error_handler: DISCARD_VALUE
+      master_item:
+        key: homepage.status
+      tags:
+      - tag: component
+        value: backup
+      valuemap:
+        name: HP ja/nee
+      triggers:
+      - uuid: f28d0a9921194880b9652b5e3bd25200
+        expression: min(/Homepage node by Zabbix agent/homepage.backup.failed,5m)=1
+        name: 'Homepage-node: back-uprun mislukt'
+        priority: HIGH
+        description: cf-homepage-backup.service eindigde niet met success. journalctl -u cf-homepage-backup.
+        dependencies: *id002
+        tags:
+        - tag: scope
+          value: availability
     - uuid: f5837de5e6a84b1d8f35dacdc3543645
       name: 'Homepage: database via DB-VIP bereikbaar'
       type: DEPENDENT
@@ -1118,6 +1183,25 @@ zabbix_export:
       tags:
       - tag: component
         value: cluster
+    - uuid: 48d9bf64d385401581f40cd92b324e50
+      name: 'Cluster: leeftijd nieuwste back-up (alle nodes)'
+      type: CALCULATED
+      key: homepage.cluster.backupage
+      delay: 1m
+      value_type: FLOAT
+      params: min(last_foreach(/*/homepage.backup.age?[group="Homepage"]))
+      tags:
+      - tag: component
+        value: cluster
+      triggers:
+      - uuid: cd5b0e6b38124b06bfefaf62a4050cbc
+        expression: min(/Homepage cluster/homepage.cluster.backupage,30m)>{$HP.BACKUP.MAXAGE}
+        name: 'Homepage: geen back-up jonger dan {$HP.BACKUP.MAXAGE}'
+        priority: HIGH
+        tags:
+        - tag: scope
+          value: availability
+        description: Geen enkele node heeft een recente dump in /var/backups/cf-homepage. De back-up draait alleen op de node met de DB-VIP en (homepage-ctl.sh backup).
     - uuid: 89c205b9ecbc442e8b7e003f4b8910c9
       name: 'Cluster: nodes met verse status'
       type: CALCULATED
@@ -1153,6 +1237,9 @@ zabbix_export:
     - macro: '{$HP.PG.REPLICAS.MIN}'
       value: '2'
       description: Minimaal aantal streamende replica's
+    - macro: '{$HP.BACKUP.MAXAGE}'
+      value: '93600'
+      description: Max. leeftijd nieuwste back-up (s, 26 u)
     - macro: '{$HP.NODES.MIN}'
       value: '3'
       description: Minimaal aantal nodes met verse status

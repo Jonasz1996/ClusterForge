@@ -17,7 +17,7 @@ CONF = {
     "API_UNIT": "cf-cssthema-api",
     "WORKER_UNIT": "cf-cssthema-worker",
     "BACKUP_UNIT": "cf-cssthema-backup",
-    "BACKUP_DIR": "",           # leeg = zoek in /var/backups/cssthema* en /var/backups/cf-cssthema*
+    "BACKUP_DIR": "/var/backups/cf-cssthema",   # cssthema-ctl.sh BACKUPS; oude map /var/backups/cssthema telt niet
     "COMMIT_FILE": "/var/lib/cssthema/geinstalleerde-commit",
     "PATRONI_UNIT": "patroni",
     "PATRONI_CONFIG": "/etc/patroni/clusterforge.yml",
@@ -147,7 +147,7 @@ def oom_kills():
 
 def main():
     load_conf()
-    s = {"ts": int(time.time()), "collector": "1.1", "host": socket.gethostname()}
+    s = {"ts": int(time.time()), "collector": "1.0", "host": socket.gethostname()}
 
     s["vip_app"] = has_ip(CONF["APP_VIP"])
     s["vip_db"] = has_ip(CONF["DB_VIP"])
@@ -181,17 +181,18 @@ def main():
     s["backup_failed"] = 1 if s["backup_result"] not in ("", "success") else 0
     newest, size = 0, 0
     import glob
-    dirs = [CONF["BACKUP_DIR"]] if CONF["BACKUP_DIR"] else \
-        glob.glob("/var/backups/cssthema*") + glob.glob("/var/backups/cf-cssthema*")
+    dirs = [d for d in CONF["BACKUP_DIR"].split(",") if d.strip()]
     for dr in dirs:
-        for root, _, files in os.walk(dr):
-            for fn in files:
-                try:
-                    st = os.stat(os.path.join(root, fn))
-                except Exception:
-                    continue
-                if st.st_mtime > newest:
-                    newest, size = st.st_mtime, st.st_size
+        # cf-<app>-ctl.sh backup: submap per back-up met database.dump; anders: losse dumpbestanden
+        cands = glob.glob(os.path.join(dr.strip(), "*", "database.dump")) or \
+            [os.path.join(dr.strip(), f) for f in (os.listdir(dr.strip()) if os.path.isdir(dr.strip()) else [])]
+        for p in cands:
+            try:
+                st = os.stat(p)
+            except Exception:
+                continue
+            if os.path.isfile(p) and st.st_mtime > newest:
+                newest, size = st.st_mtime, st.st_size
     s["backup_age_s"] = int(time.time() - newest) if newest else 999999999
     s["backup_size"] = size
 

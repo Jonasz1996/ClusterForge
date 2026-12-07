@@ -92,6 +92,9 @@ func (s *Service) load(ctx context.Context) ([]Entry, error) {
 		e := Entry{Pack: b}
 		if r, ok := db[b.Key]; ok {
 			e.Enabled, e.Conf, e.State = r.Enabled, r.Conf, r.State
+			if r.hasMatch() {
+				e.MatchAll, e.MatchTemplates, e.MatchClusters = r.MatchAll, r.MatchTemplates, r.MatchClusters
+			}
 			delete(db, b.Key)
 		}
 		if err := e.Normalize(); err != nil {
@@ -224,10 +227,16 @@ func specIPs(spec []byte) map[string]string {
 // Save bewaart een eigen pakket of de stand van een ingebouwd.
 func (s *Service) save(ctx context.Context, p Pack, userID *uuid.UUID) error {
 	if p.Builtin {
-		_, err := s.pool.Exec(ctx, `INSERT INTO zabbix_packs (key, builtin, enabled, conf, updated_by, updated_at)
-			VALUES ($1, true, $2, $3, $4, now())
-			ON CONFLICT (key) DO UPDATE SET enabled = $2, conf = $3, deleted = false, updated_by = $4, updated_at = now()`,
-			p.Key, p.Enabled, p.Conf, userID)
+		// Gekozen nodes alleen bewaren als ze van de standaard afwijken.
+		all, tpls, cls := false, []string{}, []uuid.UUID{}
+		if p.matchOverride {
+			all, tpls, cls = p.MatchAll, p.MatchTemplates, p.MatchClusters
+		}
+		_, err := s.pool.Exec(ctx, `INSERT INTO zabbix_packs (key, builtin, enabled, conf, match_all, match_templates, match_clusters,
+			updated_by, updated_at) VALUES ($1, true, $2, $3, $4, $5, $6, $7, now())
+			ON CONFLICT (key) DO UPDATE SET enabled = $2, conf = $3, match_all = $4, match_templates = $5, match_clusters = $6,
+			deleted = false, updated_by = $7, updated_at = now()`,
+			p.Key, p.Enabled, p.Conf, all, tpls, cls, userID)
 		return err
 	}
 	files, err := json.Marshal(p.Files)

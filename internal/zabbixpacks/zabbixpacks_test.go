@@ -54,7 +54,7 @@ func TestBuiltinAll(t *testing.T) {
 			if err := p.Normalize(); err != nil {
 				t.Fatal(err)
 			}
-			if len(p.NodeTemplates()) != 1 || len(p.ClusterTemplates) != 1 {
+			if len(p.NodeTemplates()) != 1 || len(p.ClusterTemplates) > 1 {
 				t.Fatalf("templates %v cluster %v", p.Templates, p.ClusterTemplates)
 			}
 			if !strings.Contains(p.Files[0].Content, "CF_ZBX_CONF") {
@@ -68,7 +68,7 @@ func TestBuiltinAll(t *testing.T) {
 					t.Errorf("macro %s bestaat niet in de template", m)
 				}
 			}
-			if p.HostGroup == "" || (p.Key != "clusterforge" && !strings.Contains(p.TemplateYAML, `group="`+p.HostGroup+`"`)) {
+			if len(p.ClusterTemplates) == 1 && (p.HostGroup == "" || p.Key != "clusterforge" && !strings.Contains(p.TemplateYAML, `group="`+p.HostGroup+`"`)) {
 				t.Errorf("hostgroep %q niet gebruikt in de berekende items", p.HostGroup)
 			}
 			for _, k := range heartbeatWindowed(t, p.TemplateYAML) {

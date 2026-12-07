@@ -256,11 +256,16 @@ func sameSet(a, b []string) bool {
 	return true
 }
 
-// Save bewaart een pakket. Een ingebouwd pakket: alleen aan/uit en de
-// variabelen.
+// Save bewaart een pakket. Een ingebouwd pakket: alleen aan/uit, op welke
+// nodes (niets gekozen = de standaard) en de variabelen.
 func (s *Service) Save(ctx context.Context, actor events.Actor, userID *uuid.UUID, p Pack) (Pack, error) {
 	if b, ok := builtinPack(p.Key); ok {
 		b.Enabled, b.Conf = p.Enabled, p.Conf
+		if p.hasMatch() && (p.MatchAll != b.MatchAll || !slices.Equal(p.MatchTemplates, b.MatchTemplates) ||
+			!slices.Equal(p.MatchClusters, b.MatchClusters)) {
+			b.MatchAll, b.MatchTemplates, b.MatchClusters = p.MatchAll, p.MatchTemplates, p.MatchClusters
+			b.matchOverride = true
+		}
 		p = b
 	}
 	if err := p.Normalize(); err != nil {

@@ -136,6 +136,19 @@ func TestFlow(t *testing.T) {
 			t.Errorf("scripts missen %q", want)
 		}
 	}
+	// Ingebouwd pakket: nodes kiezen bewaart, niets kiezen houdt de standaard.
+	if _, err := s.Save(ctx, events.System(), nil, Pack{Key: "aiverslag", Enabled: false, MatchAll: true}); err != nil {
+		t.Fatal(err)
+	}
+	es, _, err := s.Overview(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range es {
+		if e.Key == "aiverslag" && !e.MatchAll {
+			t.Fatal("aiverslag: gekozen nodes niet bewaard")
+		}
+	}
 	// Uitzetten: van de node, template eraf.
 	if _, err := s.Save(ctx, events.System(), nil, Pack{Key: "clusterforge", Enabled: false}); err != nil {
 		t.Fatal(err)

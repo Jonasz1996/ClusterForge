@@ -16,6 +16,8 @@ CONF = {
     "HEALTH_URL": "http://127.0.0.1/api/healthz",
     "API_UNIT": "cf-homepage-api",
     "WORKER_UNIT": "cf-homepage-worker",
+    "BACKUP_UNIT": "cf-homepage-backup",
+    "BACKUP_DIR": "/var/backups/cf-homepage",
     "PATRONI_UNIT": "patroni",
     "PATRONI_CONFIG": "/etc/patroni/clusterforge.yml",
     "PATRONI_URL": "",          # leeg = afleiden uit restapi.listen in PATRONI_CONFIG
@@ -144,7 +146,7 @@ def oom_kills():
 
 def main():
     load_conf()
-    s = {"ts": int(time.time()), "collector": "1.1", "host": socket.gethostname()}
+    s = {"ts": int(time.time()), "collector": "1.0", "host": socket.gethostname()}
 
     s["vip_app"] = has_ip(CONF["APP_VIP"])
     s["vip_db"] = has_ip(CONF["DB_VIP"])
@@ -164,6 +166,26 @@ def main():
     b = body if isinstance(body, dict) else {}
     s["health_ok"] = 1 if code == 200 and b.get("ok") is True else 0
     s["health_restart"] = 1 if b.get("herstart") is True else 0
+
+    # back-up: draait alleen op de node met de DB-VIP; leeftijd nieuwste dump
+    s["backup_service"], s["backup_result"], _ = unit_state(CONF["BACKUP_UNIT"])
+    s["backup_failed"] = 1 if s["backup_result"] not in ("", "success") else 0
+    newest, size = 0, 0
+    import glob
+    dirs = [d for d in CONF["BACKUP_DIR"].split(",") if d.strip()]
+    for dr in dirs:
+        # cf-<app>-ctl.sh backup: submap per back-up met database.dump; anders: losse dumpbestanden
+        cands = glob.glob(os.path.join(dr.strip(), "*", "database.dump")) or \
+            [os.path.join(dr.strip(), f) for f in (os.listdir(dr.strip()) if os.path.isdir(dr.strip()) else [])]
+        for p in cands:
+            try:
+                st = os.stat(p)
+            except Exception:
+                continue
+            if os.path.isfile(p) and st.st_mtime > newest:
+                newest, size = st.st_mtime, st.st_size
+    s["backup_age_s"] = int(time.time() - newest) if newest else 999999999
+    s["backup_size"] = size
 
     # database via DB-VIP (zoals de API hem gebruikt)
     rc, _ = run(["pg_isready", "-q", "-h", CONF["DB_VIP"], "-p", CONF["PG_PORT"], "-t", "5"])

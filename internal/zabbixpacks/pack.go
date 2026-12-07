@@ -98,6 +98,9 @@ type Pack struct {
 	// legacyUnits zijn systemd-units van een handmatige installatie die het
 	// pakket vervangt (alleen ingebouwd).
 	legacyUnits []string
+	// matchOverride: bij een ingebouwd pakket wijken de gekozen nodes af
+	// van de standaard (alleen dan worden ze bewaard).
+	matchOverride bool
 	// macros: extra macro's op de hulphost; {param} wordt de waarde van een
 	// parameter van het cluster, {nodes} het aantal nodes. Een macro met een
 	// ontbrekende parameter wordt overgeslagen.
@@ -357,7 +360,26 @@ func Builtin() []Pack {
 	ct := appPack("cssthema", "cssthema", "CT", "cssthema",
 		"Bewaking van het cssthema-cluster: API, /readyz (DB, Redis), worker, back-up, VIP's, keepalived, "+
 			"Patroni/PostgreSQL en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
-	return []Pack{cf, hp, vx, ct}
+	av := Pack{
+		Key: "aiverslag", Name: "aiverslag", Builtin: true, Enabled: true,
+		Description: "Bewaking van aiverslag (CT 151): web, meldwachter, Ollama, periodieke taken, GPU, schijf en geheugen. " +
+			"Geen cluster: kies onder Instellen de cluster van die node.",
+		TemplateYAML: mustRead("builtin/aiverslag/template.yaml"),
+		UserParams:   mustRead("builtin/aiverslag/userparameter_aiverslag.conf"),
+		Files: []File{{Name: "aiverslag-zbx-collect.py", Target: TargetScripts,
+			Content: mustRead("builtin/aiverslag/aiverslag-zbx-collect.py")}},
+		Collector: "aiverslag-zbx-collect.py", CollectEvery: 30,
+		legacyUnits: []string{"aiverslag-zbx.timer", "aiverslag-zbx.service"},
+	}
+	md := appPack("media", "Media platform", "MD", "Media",
+		"Bewaking van het mediaplatform: SeaweedFS, platform-stack, weed mount, etcd, ClamAV, qBittorrent, GPU-containers, "+
+			"back-up, VIP's, keepalived, Patroni/PostgreSQL en een hulphost met de clusterblik. Collector in Python (elke 30 s).")
+	md.MatchTemplates = []string{"media-platform"}
+	// Het platform dumpt de database alleen voor een herstart of een nieuwe
+	// versie (platform-ctl.sh db-backup), niet elke nacht: 26 u zou altijd
+	// alarm geven. 8 dagen tot er een nachtelijke dump is.
+	md.macros["{$MD.BACKUP.MAXAGE}"] = "691200"
+	return []Pack{cf, hp, vx, ct, av, md}
 }
 
 // appPack bouwt een ingebouwd pakket voor een app-cluster met de vaste
@@ -384,6 +406,11 @@ func appPack(key, name, prefix, group, desc string) Pack {
 		},
 		confAlias: map[string]string{"APP_VIP": "vip", "DB_VIP": "db_vip"},
 	}
+}
+
+// hasMatch: er is gekozen op welke nodes het pakket komt.
+func (p Pack) hasMatch() bool {
+	return p.MatchAll || len(p.MatchTemplates) > 0 || len(p.MatchClusters) > 0
 }
 
 // builtinPack geeft het ingebouwde pakket met key.
