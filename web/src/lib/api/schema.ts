@@ -1442,6 +1442,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ntfy/{clusterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy) */
+        get: operations["getNtfyInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ntfy/{clusterId}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy) */
+        post: operations["useNtfyForNotify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nodes/{nodeId}/pentest": {
         parameters: {
             query?: never;
@@ -10747,9 +10781,25 @@ export interface components {
             queue_warn: number;
             /** @description De wachtrij groeide de laatste drie metingen */
             growing: boolean;
+            /** @description ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down */
+            ntfy?: string;
+            ntfy_version?: string;
             /** Format: date-time */
             at: string;
             error?: string;
+        };
+        NtfyInfo: {
+            /** @description De template van het cluster kent ntfy (postfix-relay 1.1.0 of later) */
+            available: boolean;
+            /** @description De parameter ntfy staat aan */
+            on: boolean;
+            /** @description Waar de app ntfy opent */
+            url: string;
+            /** @description Waar ClusterForge naartoe stuurt (het VIP) */
+            internal: string;
+            topic: string;
+            /** @description De ntfy-gebruiker voor de app */
+            user: string;
         };
         FailedDeployNode: {
             /** Format: uuid */
@@ -23508,6 +23558,67 @@ export interface operations {
                     "application/json": {
                         /** Format: uuid */
                         job_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getNtfyInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtfyInfo"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    useNtfyForNotify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description true: elk bestaand ntfy-kanaal wijst voortaan hierheen; false: een kanaal erbij */
+                    replace: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Gezet; per kanaal de fout van de testmelding (leeg is gelukt) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: {
+                            [key: string]: string;
+                        };
                     };
                 };
             };

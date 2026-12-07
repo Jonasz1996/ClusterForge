@@ -5,10 +5,13 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/Jonasz1996/clusterforge/internal/deploy"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
+	"github.com/Jonasz1996/clusterforge/internal/notify"
 )
 
 // Testlijst 3, N30: de Postfix-relay op de pagina van het cluster.
@@ -66,4 +69,49 @@ func (s *Server) SendMailRelayTestMail(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"job_id": j.ID})
+}
+
+// ntfy op de Postfix-relay (plugin ntfy; de middleware geeft 404 als hij
+// uit staat).
+
+func (s *Server) GetNtfyInfo(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if !s.mailrelayAvailable(w) {
+		return
+	}
+	info, err := s.mailrelay.NtfyInfo(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, deploy.ErrNoSpec) {
+		err = mailrelay.ErrNotFound
+	}
+	if err != nil {
+		s.mailrelayError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (s *Server) UseNtfyForNotify(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if !s.mailrelayAvailable(w) {
+		return
+	}
+	var in gen.UseNtfyForNotifyJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	res, err := s.mailrelay.UseNtfy(r.Context(), events.User(p.User.ID), &p.User.ID, id, in.Replace)
+	var fe *notify.FieldError
+	switch {
+	case errors.Is(err, pgx.ErrNoRows) || errors.Is(err, deploy.ErrNoSpec):
+		err = mailrelay.ErrNotFound
+	case errors.As(err, &fe):
+		err = &mailrelay.FieldError{Msg: fe.Msg}
+	}
+	if err != nil {
+		s.mailrelayError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": res})
 }

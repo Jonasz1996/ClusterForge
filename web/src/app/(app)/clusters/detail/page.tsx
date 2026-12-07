@@ -25,6 +25,7 @@ import { FailoverBanner, FailoverCard } from "@/components/failover/Failover";
 import { GitCard } from "@/components/gitops/GitCard";
 import { JobList } from "@/components/jobs/JobList";
 import { MailRelayCard } from "@/components/mailrelay/MailRelayCard";
+import { NtfyCard } from "@/components/mailrelay/NtfyCard";
 import {
   AgentBadge,
   Empty,
@@ -211,6 +212,11 @@ function ClusterDetailInner() {
             {cluster.data.template_name === "postfix-relay" && (
               <Tile wide>
                 <MailRelayCard clusterId={id} isAdmin={isAdmin} />
+              </Tile>
+            )}
+            {cluster.data.template_name === "postfix-relay" && (
+              <Tile wide>
+                <NtfyCard clusterId={id} isAdmin={isAdmin} />
               </Tile>
             )}
             {cluster.data.template_name?.startsWith("eigen-") && (

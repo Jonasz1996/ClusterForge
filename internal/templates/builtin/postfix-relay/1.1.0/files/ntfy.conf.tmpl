@@ -1,0 +1,11 @@
+# Beheerd door ClusterForge (cluster {{ .cluster.slug }}). Wijzigingen hier
+# worden bij de volgende uitrol overschreven. Rechten 0600 (root): de
+# geheimen voor ntfy-ctl.sh, die ze in /etc/cf-ntfy/ntfy.env zet.
+NTFY_ON='{{ .params.ntfy }}'
+VIP='{{ .params.vip }}'
+ADMIN_USER='{{ .params.ntfy_user }}'
+ADMIN_PASSWORD='{{ .params.ntfy_password }}'
+# Het token van ClusterForge: tk_ en 29 tekens, afgeleid van ntfy_token
+# (ClusterForge rekent hetzelfde uit).
+CF_TOKEN='tk_{{ slice (sha256 (printf "cf-ntfy:%s" .params.ntfy_token)) 0 29 }}'
+TOPIC='{{ .params.ntfy_topic }}'

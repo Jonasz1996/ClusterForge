@@ -1031,3 +1031,11 @@ func (t *Template) selfTest() error {
 	_, err = t.RenderServices(params)
 	return err
 }
+
+// NtfyToken is het ntfy-token (tk_ en 29 tekens) dat ClusterForge van het
+// geheim cf_token van een ntfy-cluster afleidt; de template ntfy rekent in
+// ntfy.conf hetzelfde uit.
+func NtfyToken(secret string) string {
+	h := sha256.Sum256([]byte("cf-ntfy:" + secret))
+	return "tk_" + hex.EncodeToString(h[:])[:29]
+}

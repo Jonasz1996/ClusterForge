@@ -59,3 +59,22 @@ Wat moet ik doen meldt ook een soort die meer dan 50 keer per dag kwam: los de o
 
 - **Prometheus** (`/metrics`): kanaalstatus, uitkomsten van 24 uur, wat gedempt is en tot wanneer. Voorbeeldalarmen in Instellingen → API, groep Meldingen. Zie [Prometheus koppelen](prometheus.md).
 - **Power BI en Grafana** (`/api/v1/data`): `notify_daily`, `notify_titles`, `notify_channels` en `muted`. Zie [Power BI](powerbi.md) en [Grafana](grafana.md).
+
+## Eigen ntfy-server op de Postfix-relay
+
+Sinds template **postfix-relay 1.1.0** kan de Postfix-relay ook een ntfy-server
+draaien (plugin **ntfy**, Instellingen → Plugins).
+
+1. Open het relaycluster → **Parameters wijzigen**, kies versie **1.1.0** en zet
+   **ntfy-server erbij** aan (optioneel: publieke URL, gebruiker, topic). Kies
+   **Toepassen**. ntfy luistert op poort 80 van het VIP; het VIP volgt alleen
+   Postfix, dus een haperende ntfy neemt de mail nooit mee.
+2. Op de clusterpagina verschijnt de kaart **ntfy** met server, gebruiker en
+   topic. Het wachtwoord toon je bij de parameters.
+3. **Meldingen van ClusterForge hierheen** zet elk bestaand ntfy-kanaal (of een
+   nieuw kanaal) op `http://VIP/<topic>` met een eigen token dat alleen mag
+   sturen, en stuurt meteen een testmelding.
+
+Gebruikers en het token staan op elke node hetzelfde. De bewaarde berichten
+(voor een gsm die even offline was) houdt elke node zelf bij: na een failover
+komen nieuwe berichten meteen, oudere van de vorige node niet.

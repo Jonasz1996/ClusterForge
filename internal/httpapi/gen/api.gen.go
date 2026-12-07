@@ -13974,12 +13974,16 @@ type MailRelayNode struct {
 	Error     *string            `json:"error,omitempty"`
 
 	// Growing De wachtrij groeide de laatste drie metingen
-	Growing   bool               `json:"growing"`
-	Hostname  string             `json:"hostname"`
-	NodeId    openapi_types.UUID `json:"node_id"`
-	Online    bool               `json:"online"`
-	Queue     int                `json:"queue"`
-	QueueWarn int                `json:"queue_warn"`
+	Growing  bool               `json:"growing"`
+	Hostname string             `json:"hostname"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+
+	// Ntfy ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down
+	Ntfy        *string `json:"ntfy,omitempty"`
+	NtfyVersion *string `json:"ntfy_version,omitempty"`
+	Online      bool    `json:"online"`
+	Queue       int     `json:"queue"`
+	QueueWarn   int     `json:"queue_warn"`
 
 	// Relay closed is goed; error: de test lukte niet
 	Relay MailRelayNodeRelay `json:"relay"`
@@ -14754,6 +14758,25 @@ type NotifySettings struct {
 	FailureActions []string    `json:"failure_actions"`
 	Rules          NotifyRules `json:"rules"`
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
+}
+
+// NtfyInfo defines model for NtfyInfo.
+type NtfyInfo struct {
+	// Available De template van het cluster kent ntfy (postfix-relay 1.1.0 of later)
+	Available bool `json:"available"`
+
+	// Internal Waar ClusterForge naartoe stuurt (het VIP)
+	Internal string `json:"internal"`
+
+	// On De parameter ntfy staat aan
+	On    bool   `json:"on"`
+	Topic string `json:"topic"`
+
+	// Url Waar de app ntfy opent
+	Url string `json:"url"`
+
+	// User De ntfy-gebruiker voor de app
+	User string `json:"user"`
 }
 
 // OidcAccount defines model for OidcAccount.
@@ -19578,6 +19601,12 @@ type TestNotifyParams struct {
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 
+// UseNtfyForNotifyJSONBody defines parameters for UseNtfyForNotify.
+type UseNtfyForNotifyJSONBody struct {
+	// Replace true: elk bestaand ntfy-kanaal wijst voortaan hierheen; false: een kanaal erbij
+	Replace bool `json:"replace"`
+}
+
 // GetOpenApiSpecParams defines parameters for GetOpenApiSpec.
 type GetOpenApiSpecParams struct {
 	// Download Gezet: als bijlage clusterforge-openapi.yaml
@@ -20427,6 +20456,9 @@ type MuteNotifyJSONRequestBody MuteNotifyJSONBody
 
 // SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
 type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
+// UseNtfyForNotifyJSONRequestBody defines body for UseNtfyForNotify for application/json ContentType.
+type UseNtfyForNotifyJSONRequestBody UseNtfyForNotifyJSONBody
 
 // DownloadOpnsenseBackupJSONRequestBody defines body for DownloadOpnsenseBackup for application/json ContentType.
 type DownloadOpnsenseBackupJSONRequestBody = PveObject
@@ -21843,6 +21875,12 @@ type ServerInterface interface {
 	// TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 	// (POST /notify/test)
 	TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams)
+	// GetNtfyInfo ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy)
+	// (GET /ntfy/{clusterId})
+	GetNtfyInfo(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
+	// (POST /ntfy/{clusterId}/use)
+	UseNtfyForNotify(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// GetOpenApiSpec Deze beschrijving zelf, van de draaiende versie (backlog 66)
 	// (GET /openapi.yaml)
 	GetOpenApiSpec(w http.ResponseWriter, r *http.Request, params GetOpenApiSpecParams)
@@ -24804,6 +24842,18 @@ func (_ Unimplemented) SendNotifyNow(w http.ResponseWriter, r *http.Request) {
 // TestNotify Testmelding naar alle kanalen, of met channel naar één (admin)
 // (POST /notify/test)
 func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params TestNotifyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNtfyInfo ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy)
+// (GET /ntfy/{clusterId})
+func (_ Unimplemented) GetNtfyInfo(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
+// (POST /ntfy/{clusterId}/use)
+func (_ Unimplemented) UseNtfyForNotify(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -36750,6 +36800,58 @@ func (siw *ServerInterfaceWrapper) TestNotify(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetNtfyInfo operation middleware
+func (siw *ServerInterfaceWrapper) GetNtfyInfo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNtfyInfo(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseNtfyForNotify operation middleware
+func (siw *ServerInterfaceWrapper) UseNtfyForNotify(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseNtfyForNotify(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpenApiSpec operation middleware
 func (siw *ServerInterfaceWrapper) GetOpenApiSpec(w http.ResponseWriter, r *http.Request) {
 
@@ -42473,6 +42575,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ntfy/{clusterId}", wrapper.GetNtfyInfo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ntfy/{clusterId}/use", wrapper.UseNtfyForNotify)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.GetNodePentest)

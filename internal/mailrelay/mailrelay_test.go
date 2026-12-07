@@ -52,3 +52,25 @@ func TestShellQuote(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestParseNtfy(t *testing.T) {
+	for _, c := range []struct {
+		line, want string
+	}{
+		{`CFNT {"on":true,"active":true,"healthy":true,"version":"2.38.3"}`, "ok"},
+		{`CFNT {"on":true,"active":false,"healthy":false,"version":"2.38.3"}`, "down"},
+		{`CFNT {"on":false,"active":false,"healthy":false,"version":""}`, "off"},
+		{"", ""},
+	} {
+		st, ok := Parse([]string{`CFPF {"queue":1,"active":true,"vip":false,"relay":"closed","queue_warn":5}`, c.line})
+		if !ok || st.Ntfy != c.want || st.Queue != 1 {
+			t.Errorf("%q: %+v", c.line, st)
+		}
+	}
+	m := map[uuid.UUID]NodeStatus{uuid.New(): {Hostname: "relay-01", Cluster: "Mail", Active: true, Relay: "closed", Ntfy: "down"}}
+	s := &Service{status: m}
+	n := s.Notices()
+	if len(n) != 1 || n[0].Kind != "ntfy" {
+		t.Fatalf("%+v", n)
+	}
+}

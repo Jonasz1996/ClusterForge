@@ -59,12 +59,18 @@ type NodeStatus struct {
 	QueueWarn int    `json:"queue_warn"`
 	// Growing: de wachtrij groeide de laatste drie metingen.
 	Growing bool      `json:"growing"`
-	At      time.Time `json:"at"`
+	// Ntfy (template 1.1.0): "" zonder ntfy-ctl.sh (1.0.0), "off", "ok" of
+	// "down".
+	Ntfy        string    `json:"ntfy"`
+	NtfyVersion string    `json:"ntfy_version,omitempty"`
+	At          time.Time `json:"at"`
 	Error   string    `json:"error,omitempty"`
 }
 
 // Notice is een melding voor "Wat moet ik doen".
 type Notice struct {
+	// Kind is "ntfy" voor een melding over ntfy, anders leeg.
+	Kind  string
 	Level string
 	Text  string
 	Href  string
@@ -82,6 +88,9 @@ type Service struct {
 	log  *slog.Logger
 	jobs *jobs.Runner
 	Run  Runner
+	// Specs en Notify zijn er voor ntfy (plugin ntfy); nil zonder.
+	Specs  Specs
+	Notify Notifier
 	// Every is hoe vaak de lus meet.
 	Every time.Duration
 
@@ -153,15 +162,39 @@ func (m *memState) SetState(_ context.Context, v any) error {
 	return err
 }
 
-// Parse leest de regel CFPF {...} uit de uitvoer van status-json.
+// Parse leest de regel CFPF {...} uit de uitvoer van status-json, en de
+// regel CFNT {...} van ntfy-ctl.sh als die er is.
 func Parse(lines []string) (NodeStatus, bool) {
 	var st NodeStatus
+	for _, l := range lines {
+		if i := strings.Index(l, "CFNT "); i >= 0 {
+			var nt struct {
+				On      bool   `json:"on"`
+				Active  bool   `json:"active"`
+				Healthy bool   `json:"healthy"`
+				Version string `json:"version"`
+			}
+			if json.Unmarshal([]byte(l[i+5:]), &nt) == nil {
+				st.NtfyVersion = nt.Version
+				switch {
+				case !nt.On:
+					st.Ntfy = "off"
+				case nt.Active && nt.Healthy:
+					st.Ntfy = "ok"
+				default:
+					st.Ntfy = "down"
+				}
+			}
+		}
+	}
 	for _, l := range lines {
 		i := strings.Index(l, "CFPF ")
 		if i < 0 {
 			continue
 		}
+		ntfy, ver := st.Ntfy, st.NtfyVersion
 		if json.Unmarshal([]byte(l[i+5:]), &st) == nil {
+			st.Ntfy, st.NtfyVersion = ntfy, ver
 			return st, true
 		}
 	}
@@ -176,7 +209,7 @@ func (s *Service) measure(ctx context.Context, n node) NodeStatus {
 	}
 	c := &capture{}
 	spec := protocol.RunSpec{ID: "cf-postfix-" + uuid.NewString(), Kind: protocol.RunScript, Title: "postfix-status",
-		Script: ctl + " status-json", TimeoutSeconds: 60}
+		Script: ctl + " status-json\n[ -x " + NtfyCtl + " ] && " + NtfyCtl + " status-json\nexit 0", TimeoutSeconds: 60}
 	res, err := s.Run.DoWith(ctx, c, &memState{}, n.id, spec)
 	switch {
 	case err != nil:
@@ -292,6 +325,9 @@ func (s *Service) Notices() []Notice {
 				Text: fmt.Sprintf("Postfix-relay %s op %s is een open relay: kijk mynetworks na", st.Cluster, st.Hostname)})
 		case st.Error != "":
 			continue
+		}
+		if st.Ntfy == "down" {
+			out = append(out, Notice{Kind: "ntfy", Level: "warn", Href: href, Text: fmt.Sprintf("ntfy draait niet op %s (%s)", st.Hostname, st.Cluster)})
 		}
 		if !st.Active {
 			out = append(out, Notice{Level: "crit", Href: href, Text: fmt.Sprintf("Postfix draait niet op %s (%s)", st.Hostname, st.Cluster)})

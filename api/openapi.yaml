@@ -1669,6 +1669,49 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}:
+    get:
+      operationId: getNtfyInfo
+      summary: ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NtfyInfo" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}/use:
+    post:
+      operationId: useNtfyForNotify
+      summary: De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [replace]
+              properties:
+                replace: { type: boolean, description: "true: elk bestaand ntfy-kanaal wijst voortaan hierheen; false: een kanaal erbij" }
+      responses:
+        "200":
+          description: Gezet; per kanaal de fout van de testmelding (leeg is gelukt)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: object, additionalProperties: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /nodes/{nodeId}/pentest:
     parameters:
       - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -11986,8 +12029,20 @@ components:
         relay: { type: string, enum: [closed, open, error], description: "closed is goed; error: de test lukte niet" }
         queue_warn: { type: integer }
         growing: { type: boolean, description: De wachtrij groeide de laatste drie metingen }
+        ntfy: { type: string, description: "ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down" }
+        ntfy_version: { type: string }
         at: { type: string, format: date-time }
         error: { type: string }
+    NtfyInfo:
+      type: object
+      required: [available, "on", url, internal, topic, user]
+      properties:
+        available: { type: boolean, description: De template van het cluster kent ntfy (postfix-relay 1.1.0 of later) }
+        "on": { type: boolean, description: De parameter ntfy staat aan }
+        url: { type: string, description: Waar de app ntfy opent }
+        internal: { type: string, description: Waar ClusterForge naartoe stuurt (het VIP) }
+        topic: { type: string }
+        user: { type: string, description: De ntfy-gebruiker voor de app }
     FailedDeployNode:
       type: object
       required: [id, hostname, role, lifecycle, existing, gone]
