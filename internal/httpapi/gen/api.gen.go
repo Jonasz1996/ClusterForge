@@ -7560,6 +7560,9 @@ type CommandOnceInput struct {
 	RunAs  *string `json:"run_as,omitempty"`
 	Script string  `json:"script"`
 
+	// StopOnError Script stoppen bij de eerste fout (set -e en pipefail); standaard uit
+	StopOnError *bool `json:"stop_on_error,omitempty"`
+
 	// TimeoutSeconds Nul is 30 minuten
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
@@ -7574,6 +7577,9 @@ type CommandRunInput struct {
 	// ContinueOnError Ook op de volgende nodes draaien als het op een node mislukt
 	ContinueOnError *bool                 `json:"continue_on_error,omitempty"`
 	NodeIds         *[]openapi_types.UUID `json:"node_ids,omitempty"`
+
+	// StopOnError Script stoppen bij de eerste fout (set -e en pipefail); standaard uit, het script draait zoals het geschreven is
+	StopOnError *bool `json:"stop_on_error,omitempty"`
 
 	// TimeoutSeconds Tijdslimiet per node voor deze keer (60 tot 86400); leeg of nul is die van het commando
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`

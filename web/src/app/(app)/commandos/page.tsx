@@ -211,7 +211,7 @@ function Commands() {
               placeholder={"#!/bin/sh\nset -e\n…"}
             />
             <p className="mt-1 text-xs text-slate-500">
-              Een diagnose die je maar één keer nodig hebt? Gebruik Eenmalig uitvoeren: dan komt ze niet in de lijst. Zonder #!-regel draait het met /bin/sh. Wachtwoorden zoals PASSWORD=… of -p… worden in de uitvoer gemaskeerd; zet ze liever niet in het script.
+              Een diagnose die je maar één keer nodig hebt? Gebruik Eenmalig uitvoeren: dan komt ze niet in de lijst. Zonder #!-regel draait het met /bin/sh. ClusterForge voegt niets toe aan het script: wil je dat het stopt bij een fout, zet dan zelf set -e erin. Wachtwoorden zoals PASSWORD=… of -p… worden in de uitvoer gemaskeerd; zet ze liever niet in het script.
             </p>
             {save.error && (
               <div className="mt-2">
@@ -316,6 +316,8 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
   // Standaard verder op de andere nodes: één node met een fout houdt de
   // rest niet meer tegen (bevindingen 23/11).
   const [cont, setCont] = useState(true);
+  // Opt-in (7/12): standaard draait het script zoals het geschreven is.
+  const [stopOnError, setStopOnError] = useState(false);
   const [limit, setLimit] = useState("");
   const [confirm, setConfirm] = useState("");
   const nodes = updates.data?.nodes ?? [];
@@ -338,6 +340,7 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
   const body = {
     ...(mode === "cluster" ? { cluster_id: clusterId } : { node_ids: picked }),
     continue_on_error: cont,
+    ...(stopOnError ? { stop_on_error: true } : {}),
     ...(override > 0 && !once ? { timeout_seconds: override } : {}),
     ...(prodSlug ? { confirm } : {}),
   };
@@ -408,6 +411,9 @@ function RunDialog({ detail, once, onClose }: { detail?: CommandDetail; once?: O
           )}
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={cont} onChange={(e) => setCont(e.target.checked)} /> Verder op de volgende nodes als het op een node mislukt
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={stopOnError} onChange={(e) => setStopOnError(e.target.checked)} /> Script stoppen bij de eerste fout (set -e en pipefail; standaard uit, of zet het zelf in het script)
           </label>
           <label className="flex flex-wrap items-center gap-2">
             Limiet per node voor deze keer (min)

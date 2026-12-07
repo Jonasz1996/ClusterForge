@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"os/exec"
 	"strings"
 	"testing"
@@ -42,6 +43,27 @@ func TestStrictPipe(t *testing.T) {
 			t.Errorf("%s: het script hoort te falen", sh)
 		}
 		if out, err := exec.Command(path, "-c", Strict("true | cat\necho ok\n")).CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "ok" {
+			t.Errorf("%s: %v %s", sh, err, out)
+		}
+	}
+}
+
+// TestRunDefaultNotStrict: zonder stop_on_error krijgt het script niets
+// ervoor (7/12): een pijp met grep -q zoals has_ip in platform-bijwerken.sh
+// en een fout midden in het script gedragen zich zoals geschreven.
+func TestRunDefaultNotStrict(t *testing.T) {
+	var p params
+	if err := json.Unmarshal([]byte(`{"script":"x"}`), &p); err != nil || p.StopOnError {
+		t.Fatalf("oude taak zonder veld hoort niet strikt te zijn: %+v %v", p, err)
+	}
+	script := "#!/bin/sh\nset -u\nhas() { yes | grep -q y; }\nhas && echo ja\nfalse\necho verder\n"
+	for _, sh := range []string{"bash", "sh"} {
+		path, err := exec.LookPath(sh)
+		if err != nil {
+			continue
+		}
+		out, err := exec.Command(path, "-c", script).CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "ja") || !strings.Contains(string(out), "verder") {
 			t.Errorf("%s: %v %s", sh, err, out)
 		}
 	}
