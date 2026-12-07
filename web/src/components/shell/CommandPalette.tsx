@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cx } from "@/components/ui";
 import { useClusters, useNodes } from "@/lib/inventory";
 import { allNavItems } from "@/lib/nav";
+import { usePluginOff } from "@/lib/plugins";
 
 type Hit = { key: string; label: string; sub: string; href: string; kind: "Pagina" | "Cluster" | "Node" | "Actie" };
 
@@ -55,6 +56,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
   const listRef = useRef<HTMLUListElement>(null);
   const clusters = useClusters();
   const nodes = useNodes();
+  const pluginOff = usePluginOff();
 
   // De palette wordt pas getekend als ze opent, dus begint ze altijd leeg.
   useEffect(() => {
@@ -65,7 +67,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
   const hits = useMemo(() => {
     const nq = norm(q.trim());
     const all: (Hit & { hay: string })[] = [
-      ...allNavItems(isAdmin).map((i) => ({
+      ...allNavItems(isAdmin).filter((i) => !pluginOff(i.href)).map((i) => ({
         key: "p" + i.href,
         label: i.label,
         sub: i.group || "Start",
@@ -108,7 +110,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
       hits.push({ key: `aiv-${ip}`, label: `Adres ${ip} in AI-verslag`, sub: "Toestel, risico, land en dreigingslijsten", href: `/aiverslag?ip=${encodeURIComponent(ip)}`, kind: "Actie", hay: ip });
     }
     return hits;
-  }, [q, isAdmin, clusters.data, nodes.data]);
+  }, [q, isAdmin, clusters.data, nodes.data, pluginOff]);
 
   useEffect(() => {
     listRef.current?.querySelector<HTMLElement>(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });

@@ -315,6 +315,9 @@ type Service struct {
 	Down func(ctx context.Context) ([]DownAlert, error)
 	// Every is hoe vaak de lus kijkt.
 	Every time.Duration
+	// Muted zegt of een actie bij een uitgezette plugin hoort: daar gaat
+	// geen melding voor uit (regel Jonas 6/12). nil: alles meldt.
+	Muted func(action string) bool
 
 	// daily geeft de inhoud van het dagoverzicht; zie SetDaily.
 	dailyMu sync.Mutex
@@ -789,6 +792,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	for i := len(items) - 1; i >= 0; i-- {
 		e := items[i]
 		if e.ID <= st.cursor {
+			continue
+		}
+		if s.Muted != nil && s.Muted(e.Action) {
 			continue
 		}
 		if strings.HasPrefix(e.Action, "zabbix.") {

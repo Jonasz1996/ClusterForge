@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Tabs } from "@/components/Tabs";
 import { inUse, navPlatforms, platformOf, sectionTabs } from "@/lib/nav";
 import { useNavUsage } from "@/lib/navUsage";
+import { usePluginOff } from "@/lib/plugins";
 
 // SectionTabs zet de tabbladen van een menu-item bovenaan de pagina, zoals
 // Gasten | Per host onder Proxmox. De tabbladen komen uit lib/nav, zodat het
@@ -13,9 +14,10 @@ import { useNavUsage } from "@/lib/navUsage";
 export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: boolean }) {
   const router = useRouter();
   const usage = useNavUsage().data;
+  const pluginOff = usePluginOff();
   const s = sectionTabs(pathname, isAdmin);
   const pf = platformOf(pathname);
-  const platforms = pf ? navPlatforms.filter((p) => p === pf.platform || inUse(p, usage)) : [];
+  const platforms = pf ? navPlatforms.filter((p) => p === pf.platform || (inUse(p, usage) && !pluginOff(p.items[0].href))) : [];
   return (
     <>
       {pf && (
@@ -39,7 +41,7 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
       {s && s.tabs.length >= 2 && (
         <Tabs
           className="mb-6 print:hidden"
-          tabs={s.tabs.map((t) => ({ key: t.href, label: t.label }))}
+          tabs={s.tabs.filter((t) => t.href === s.active || !pluginOff(t.href)).map((t) => ({ key: t.href, label: t.label }))}
           value={s.active}
           onChange={(k) => router.push(k)}
           label={`Onderdelen van ${s.item.label}`}

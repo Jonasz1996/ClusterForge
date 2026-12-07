@@ -58,6 +58,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
+	"github.com/Jonasz1996/clusterforge/internal/plugins"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
@@ -136,6 +137,7 @@ type Server struct {
 	seal         *eventseal.Service
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
+	plugins      *plugins.Service
 	zabbixAgents *zabbixagent.Service
 	zabbixMon    *zabbixmon.Service
 	soc          *soc.Service
@@ -286,6 +288,8 @@ type Deps struct {
 	Disk *diskwatch.Service
 	// Upkeep: automatisch onderhoud door de agents (fase 46).
 	Upkeep *upkeep.Service
+	// Plugins: nil laat alles aan (tests).
+	Plugins *plugins.Service
 	// ZabbixAgents zet zabbix-agent2 met een eigen PSK op de nodes.
 	ZabbixAgents *zabbixagent.Service
 	// ZabbixMon leest de Zabbix-API voor de dashboards (fase 33).
@@ -377,6 +381,7 @@ func New(d Deps) *Server {
 		seal:         d.Seal,
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
+		plugins:      d.Plugins,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixMon:    d.ZabbixMon,
 		soc:          d.SOC,
@@ -458,6 +463,9 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		if s.plugins != nil {
+			api.Use(s.plugins.Middleware("/api/v1"))
+		}
 		api.Use(s.clearAttentionOnWrite)
 		// De console (fase 26 M7) is een websocket, buiten de OpenAPI.
 		// Homepage-apps (fase 36), buiten de OpenAPI.

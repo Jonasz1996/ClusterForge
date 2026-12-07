@@ -1,0 +1,436 @@
+// Package plugins houdt bij welke functies van ClusterForge aan staan
+// (regel Jonas 6/12). Een plugin is een functie die niet tot de kern hoort:
+// staat hij uit, dan draaien zijn achtergrondlussen niet, geeft zijn API
+// 404 plugin_off en verdwijnt hij uit het menu. Zijn gegevens blijven in de
+// database, zodat weer aanzetten verdergaat waar hij stopte.
+//
+// Een plugin zegt in de catalogus:
+//   - Requires: andere plugins die eerst aan moeten;
+//   - Loops: de namen van zijn achtergrondlussen (main start ze via Go);
+//   - API: de padprefixen onder /api/v1 die bij hem horen;
+//   - Web: de paden in de webinterface (het menu verbergt ze, en de
+//     aandachtspunten die ernaar wijzen vallen weg);
+//   - Events: prefixen van zijn acties in het logboek (geen meldingen als
+//     hij uit staat);
+//   - Containers: compose-profielen of containers die hij nodig heeft, als
+//     uitleg in de webinterface.
+//
+// De kern (nodes, agents, clusters, templates, taken, logboek, meldingen,
+// instellingen, gebruikers) is geen plugin en staat altijd aan.
+package plugins
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/store"
+)
+
+// Plugin is één functie die aan of uit kan.
+type Plugin struct {
+	Key         string
+	Name        string
+	Description string
+	// Default is de stand zonder rij in de tabel plugins.
+	Default    bool
+	Requires   []string
+	Loops      []string
+	API        []string
+	Web        []string
+	Events     []string
+	Containers []string
+}
+
+// Catalog zijn alle plugins. Een functie komt erbij zodra ze is
+// opgesplitst; wat hier niet staat, hoort (nog) bij de kern.
+var Catalog = []Plugin{
+	{Key: "opnsense", Name: "OPNsense", Description: "Firewallregels, flows en automatische blokkades op OPNsense.",
+		Default: true, Loops: []string{"opnsense", "opnflows", "opnauto"}, API: []string{"/opnsense"}, Web: []string{"/opnsense"}, Events: []string{"opnsense."}},
+	{Key: "truenas", Name: "TrueNAS", Description: "Pools, shares en snapshots van TrueNAS bewaken.",
+		Default: true, Loops: []string{"truenas"}, API: []string{"/truenas"}, Web: []string{"/truenas"}, Events: []string{"truenas."}},
+	{Key: "pbs", Name: "Proxmox Backup Server", Description: "Datastores, back-ups en wezen op PBS.",
+		Default: true, Loops: []string{"pbs"}, API: []string{"/pbs", "/pbs-orphans"}, Web: []string{"/pbs"}, Events: []string{"pbs."}},
+	{Key: "aiverslag", Name: "AI-verslag", Description: "Verslagen van het AI-verslagproject koppelen.",
+		Default: true, Loops: []string{"aiverslag"}, API: []string{"/aiverslag"}, Web: []string{"/aiverslag"}, Events: []string{"aiverslag."}},
+	{Key: "zabbix", Name: "Zabbix", Description: "Zabbix-problemen, dashboards en de Zabbix-agent op de nodes.",
+		Default: true, Loops: []string{"zabbixmon", "zabbixagent"}, API: []string{"/zabbix", "/zabbix-agents", "/zabbix-problem"}, Web: []string{"/zabbix"}, Events: []string{"zabbix.", "zabbixagent."}},
+	{Key: "crowdsec", Name: "CrowdSec", Description: "CrowdSec op de nodes: collecties, bouncer, gedeelde bans.",
+		Default: true, Loops: []string{"crowdsec"}, API: []string{"/crowdsec"}, Web: []string{"/crowdsec"}, Events: []string{"crowdsec."}},
+	{Key: "soc", Name: "SOC", Description: "Beveiligingsmeldingen samenvoegen en beoordelen.",
+		Default: true, Loops: []string{"soc"}, API: []string{"/soc"}, Web: []string{"/soc"}},
+	{Key: "kubernetes", Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
+		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
+	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
+		Default: true, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}, Events: []string{"gitops."}},
+	{Key: "docker", Name: "Docker", Description: "Containers en stacks op de nodes.",
+		Default: true, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}, Events: []string{"docker."}},
+	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
+		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
+}
+
+// LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.
+func LoopOwner(loop string) string {
+	for _, p := range Catalog {
+		if slices.Contains(p.Loops, loop) {
+			return p.Key
+		}
+	}
+	return ""
+}
+
+// WebOwner geeft de plugin waartoe een pagina (href, met of zonder query)
+// hoort, of "" voor de kern.
+func WebOwner(href string) string {
+	path, _, _ := strings.Cut(href, "?")
+	path, _, _ = strings.Cut(path, "#")
+	return longest(path, func(p Plugin) []string { return p.Web })
+}
+
+// EventOwner geeft de plugin waartoe een actie in het logboek hoort.
+func EventOwner(action string) string {
+	for _, p := range Catalog {
+		for _, prefix := range p.Events {
+			if strings.HasPrefix(action, prefix) {
+				return p.Key
+			}
+		}
+	}
+	return ""
+}
+
+// Off zegt of key een plugin is die uit staat; de kern ("") nooit.
+func (s *Service) Off(key string) bool {
+	return key != "" && !s.Enabled(key)
+}
+
+// Find geeft de plugin met key.
+func Find(key string) (Plugin, bool) {
+	i := slices.IndexFunc(Catalog, func(p Plugin) bool { return p.Key == key })
+	if i < 0 {
+		return Plugin{}, false
+	}
+	return Catalog[i], true
+}
+
+// ErrUnknown: geen plugin met die sleutel.
+var ErrUnknown = errors.New("onbekende plugin")
+
+// ConflictError: aan- of uitzetten kan niet door een afhankelijkheid.
+type ConflictError struct{ Msg string }
+
+func (e *ConflictError) Error() string { return e.Msg }
+
+// State is een plugin met zijn stand.
+type State struct {
+	Plugin
+	Enabled   bool
+	UpdatedAt *time.Time
+}
+
+// Service leest en zet de stand. Enabled leest uit een cache die bij elke
+// wijziging en om de Refresh ververst wordt, zodat de middleware en de
+// lussen de database niet bij elke aanvraag lezen.
+type Service struct {
+	pool *pgxpool.Pool
+	ev   *events.Writer
+	log  *slog.Logger
+	// Refresh: hoe vaak de stand opnieuw gelezen wordt (een andere server
+	// kan hem gewijzigd hebben).
+	Refresh time.Duration
+
+	mu      sync.RWMutex
+	state   map[string]bool
+	changed chan struct{}
+}
+
+func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
+	return &Service{pool: pool, ev: ev, log: log, Refresh: 15 * time.Second, changed: make(chan struct{})}
+}
+
+// Load leest de stand uit de database.
+func (s *Service) Load(ctx context.Context) error {
+	st := map[string]bool{}
+	for _, p := range Catalog {
+		st[p.Key] = p.Default
+	}
+	if s.pool != nil {
+		rows, err := s.pool.Query(ctx, `SELECT key, enabled FROM plugins`)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var k string
+			var on bool
+			if err := rows.Scan(&k, &on); err != nil {
+				rows.Close()
+				return err
+			}
+			if _, ok := st[k]; ok {
+				st[k] = on
+			}
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	old := s.state
+	s.state = st
+	diff := old == nil || !mapsEqual(old, st)
+	if diff {
+		close(s.changed)
+		s.changed = make(chan struct{})
+	}
+	s.mu.Unlock()
+	return nil
+}
+
+func mapsEqual(a, b map[string]bool) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
+// Enabled zegt of de plugin aan staat. Een onbekende sleutel is de kern:
+// altijd aan.
+func (s *Service) Enabled(key string) bool {
+	if s == nil {
+		return true
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.state == nil {
+		p, ok := Find(key)
+		return !ok || p.Default
+	}
+	on, ok := s.state[key]
+	return !ok || on
+}
+
+// watch geeft een kanaal dat sluit bij de volgende wijziging.
+func (s *Service) watch() <-chan struct{} {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.changed
+}
+
+// Run ververst de stand om de Refresh.
+func (s *Service) Run(ctx context.Context) {
+	t := time.NewTicker(s.Refresh)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := s.Load(ctx); err != nil && ctx.Err() == nil {
+				s.log.Debug("plugins lezen mislukt", "err", err)
+			}
+		}
+	}
+}
+
+// List geeft de catalogus met de stand.
+func (s *Service) List(ctx context.Context) ([]State, error) {
+	at := map[string]time.Time{}
+	if s.pool != nil {
+		rows, err := s.pool.Query(ctx, `SELECT key, updated_at FROM plugins`)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var k string
+			var t time.Time
+			if err := rows.Scan(&k, &t); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			at[k] = t
+		}
+		rows.Close()
+	}
+	out := make([]State, 0, len(Catalog))
+	for _, p := range Catalog {
+		st := State{Plugin: p, Enabled: s.Enabled(p.Key)}
+		if t, ok := at[p.Key]; ok {
+			st.UpdatedAt = &t
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
+
+// Set zet een plugin aan of uit. Aanzetten kan alleen als wat hij nodig
+// heeft aan staat; uitzetten alleen als geen andere plugin die aan staat
+// hem nodig heeft.
+func (s *Service) Set(ctx context.Context, actor events.Actor, key string, on bool) (State, error) {
+	p, ok := Find(key)
+	if !ok {
+		return State{}, ErrUnknown
+	}
+	if err := s.check(p, on); err != nil {
+		return State{}, err
+	}
+	var by *uuid.UUID
+	if id, err := uuid.Parse(actor.ID); err == nil && actor.Type == store.ActorTypeUser {
+		by = &id
+	}
+	old := s.Enabled(key)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO plugins (key, enabled, updated_by) VALUES ($1, $2, $3)
+			ON CONFLICT (key) DO UPDATE SET enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()`, key, on, by); err != nil {
+			return err
+		}
+		if old == on || s.ev == nil {
+			return nil
+		}
+		action := "plugin.disabled"
+		if on {
+			action = "plugin.enabled"
+		}
+		return s.ev.Write(ctx, store.New(tx), events.Event{Actor: actor, SubjectType: "plugin", SubjectID: key, Action: action,
+			Payload: map[string]any{"key": key, "name": p.Name}})
+	})
+	if err != nil {
+		return State{}, err
+	}
+	if err := s.Load(ctx); err != nil {
+		return State{}, err
+	}
+	return State{Plugin: p, Enabled: on}, nil
+}
+
+func (s *Service) check(p Plugin, on bool) error {
+	if on {
+		var off []string
+		for _, r := range p.Requires {
+			if !s.Enabled(r) {
+				off = append(off, name(r))
+			}
+		}
+		if len(off) > 0 {
+			return &ConflictError{fmt.Sprintf("%s heeft %s nodig; zet die eerst aan", p.Name, strings.Join(off, " en "))}
+		}
+		return nil
+	}
+	var need []string
+	for _, q := range Catalog {
+		if slices.Contains(q.Requires, p.Key) && s.Enabled(q.Key) {
+			need = append(need, q.Name)
+		}
+	}
+	if len(need) > 0 {
+		return &ConflictError{fmt.Sprintf("%s nodig voor %s; zet die eerst uit", p.Name, strings.Join(need, " en "))}
+	}
+	return nil
+}
+
+func name(key string) string {
+	if p, ok := Find(key); ok {
+		return p.Name
+	}
+	return key
+}
+
+// Owner geeft de plugin waartoe een API-pad (zonder /api/v1) hoort, of ""
+// voor de kern.
+func Owner(path string) string {
+	return longest(path, func(p Plugin) []string { return p.API })
+}
+
+func longest(path string, prefixes func(Plugin) []string) string {
+	best, bestLen := "", 0
+	for _, p := range Catalog {
+		for _, prefix := range prefixes(p) {
+			if (path == prefix || strings.HasPrefix(path, strings.TrimSuffix(prefix, "/")+"/")) && len(prefix) > bestLen {
+				best, bestLen = p.Key, len(prefix)
+			}
+		}
+	}
+	return best
+}
+
+// Middleware geeft 404 plugin_off voor de API van een plugin die uit staat.
+// base is het prefix van de API, zoals /api/v1.
+func (s *Service) Middleware(base string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			path := strings.TrimPrefix(r.URL.Path, base)
+			if key := Owner(path); key != "" && !s.Enabled(key) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = fmt.Fprintf(w, `{"error":"plugin_off","message":%q}`, fmt.Sprintf("de plugin %s staat uit (Instellingen → Plugins)", name(key)))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// Go start de lus run van plugin key zolang die aan staat: uitzetten
+// stopt hij (zijn context wordt afgebroken), aanzetten start hem opnieuw.
+// start is de manier waarop main een lus draait (met panic-herstel); een
+// lege key is de kern: altijd.
+func (s *Service) Go(ctx context.Context, key, loop string, start func(ctx context.Context, name string, run func(context.Context)), run func(context.Context)) {
+	if key == "" || s == nil {
+		start(ctx, loop, run)
+		return
+	}
+	go func() {
+		for ctx.Err() == nil {
+			ch := s.watch()
+			if !s.Enabled(key) {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ch:
+				}
+				continue
+			}
+			lctx, cancel := context.WithCancel(ctx)
+			done := make(chan struct{})
+			start(lctx, loop, func(c context.Context) {
+				defer func() {
+					select {
+					case <-done:
+					default:
+						close(done)
+					}
+				}()
+				run(c)
+			})
+			// Wachten tot de plugin uit gaat of de server stopt.
+			for ctx.Err() == nil && s.Enabled(key) {
+				select {
+				case <-ctx.Done():
+				case <-s.watch():
+				}
+			}
+			cancel()
+			select {
+			case <-done:
+			case <-time.After(30 * time.Second):
+				s.log.Warn("lus van plugin stopt niet binnen 30 s", "plugin", key, "loop", loop)
+			}
+		}
+	}()
+}

@@ -994,6 +994,10 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += ", vanzelf"
 		}
 		return s
+	case "plugin.enabled":
+		return "Plugin " + or(str(p, "name"), str(p, "key")) + " aangezet"
+	case "plugin.disabled":
+		return "Plugin " + or(str(p, "name"), str(p, "key")) + " uitgezet"
 	case "settings.agent_upgrade_auto":
 		if p["enabled"] == true {
 			return "Agents vanzelf bijwerken aangezet"

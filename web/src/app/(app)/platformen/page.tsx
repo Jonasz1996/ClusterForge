@@ -6,6 +6,7 @@ import { useMe } from "@/lib/auth";
 import { useAttentionBadges } from "@/lib/attention";
 import { inUse, itemHrefs, navPlatforms, type NavPlatform } from "@/lib/nav";
 import { useNavUsage } from "@/lib/navUsage";
+import { usePluginOff } from "@/lib/plugins";
 
 const about: Record<string, string> = {
   proxmox: "De hypervisor: VM's en containers, opslag, HA, netwerk en de updates van de hosts.",
@@ -22,8 +23,11 @@ export default function PlatformsPage() {
   const isAdmin = useMe().data?.user.role === "admin";
   const usage = useNavUsage();
   const badges = useAttentionBadges(true);
-  const used = navPlatforms.filter((p) => inUse(p, usage.data));
-  const unused = navPlatforms.filter((p) => !inUse(p, usage.data));
+  const pluginOff = usePluginOff();
+  // Een platform waarvan de plugin uit staat, verdwijnt hier helemaal.
+  const shown = navPlatforms.filter((p) => !pluginOff(p.items[0].href));
+  const used = shown.filter((p) => inUse(p, usage.data));
+  const unused = shown.filter((p) => !inUse(p, usage.data));
   const count = (p: NavPlatform) =>
     p.items.flatMap(itemHrefs).reduce((n, h) => n + (badges?.[h]?.count ?? 0), 0);
   const card = (p: NavPlatform, on: boolean) => (

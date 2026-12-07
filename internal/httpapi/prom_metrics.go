@@ -55,7 +55,7 @@ func (s *Server) promMetrics(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	items := slices.Clone(base)
+	items := s.withoutOffPlugins(slices.Clone(base))
 	if snoozed, err := s.snoozes(ctx); err == nil {
 		items = withoutSnoozed(items, snoozed)
 	}

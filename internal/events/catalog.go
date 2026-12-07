@@ -182,6 +182,8 @@ var Known = map[string]Spec{
 	"node.software_update_failed": {CategoryLifecycle, "Bijwerken van pakketten of Docker mislukt"},
 	"settings.update_policy":      {CategoryLifecycle, "Beleid voor automatisch bijwerken van omgeving gewijzigd"},
 	"settings.upkeep_policy":      {CategoryLifecycle, "Beleid voor automatisch onderhoud gewijzigd"},
+	"plugin.enabled":              {CategoryLifecycle, "Plugin aangezet"},
+	"plugin.disabled":             {CategoryLifecycle, "Plugin uitgezet"},
 	"node.upkeep_done":            {CategoryLifecycle, "Onderhoud op node gedaan"},
 	"node.upkeep_failed":          {CategoryLifecycle, "Onderhoud op node deels mislukt"},
 	"cluster.update_policy":       {CategoryLifecycle, "Beleid voor automatisch bijwerken van cluster gewijzigd"},

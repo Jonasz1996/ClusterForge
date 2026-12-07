@@ -26,6 +26,7 @@ import { SlowRoutesCard } from "@/components/settings/SlowRoutesCard";
 import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
 import { AccountsCard } from "@/components/settings/AccountsCard";
+import { PluginsCard } from "@/components/settings/PluginsCard";
 
 const sections: { id: string; label: string }[] = [
   { id: "tweestap", label: "Tweestapsverificatie" },
@@ -38,6 +39,7 @@ const sections: { id: string; label: string }[] = [
   { id: "weergave", label: "Weergave" },
   { id: "assistent", label: "Assistent" },
   { id: "documentatie-github", label: "Documentatie naar GitHub" },
+  { id: "plugins", label: "Plugins" },
   { id: "clusterforge-zelf", label: "ClusterForge zelf (bijwerken, cluster)" },
   { id: "locatie", label: "Locatie van ClusterForge" },
   { id: "agents-bijwerken", label: "Agents bijwerken" },
@@ -122,6 +124,11 @@ export default function SettingsPage() {
         <Tile>
           <div id="documentatie-github" className="scroll-mt-20">
             <DocsTargetCard isAdmin={isAdmin} />
+          </div>
+        </Tile>
+        <Tile wide>
+          <div id="plugins" className="scroll-mt-20">
+            <PluginsCard isAdmin={isAdmin} />
           </div>
         </Tile>
         <Tile wide>

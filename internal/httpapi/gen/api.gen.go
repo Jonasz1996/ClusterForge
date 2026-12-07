@@ -14954,6 +14954,26 @@ type PentestNode struct {
 // PentestNodeNodeType unknown telt als productie; een node in een prodcluster is altijd production
 type PentestNodeNodeType string
 
+// Plugin defines model for Plugin.
+type Plugin struct {
+	// Containers Containers of compose-profielen die hij nodig heeft
+	Containers []string `json:"containers"`
+
+	// Default De stand als niemand hem ooit aan- of uitzette
+	Default     bool   `json:"default"`
+	Description string `json:"description"`
+	Enabled     bool   `json:"enabled"`
+	Key         string `json:"key"`
+	Name        string `json:"name"`
+
+	// Requires Plugins die eerst aan moeten
+	Requires  []string   `json:"requires"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// Web Paden in de webinterface die bij hem horen
+	Web []string `json:"web"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -19610,6 +19630,11 @@ type GetPbsApiParams struct {
 	Params *string `form:"params,omitempty" json:"params,omitempty"`
 }
 
+// SetPluginJSONBody defines parameters for SetPlugin.
+type SetPluginJSONBody struct {
+	Enabled bool `json:"enabled"`
+}
+
 // ProbeProxmoxJSONBody defines parameters for ProbeProxmox.
 type ProbeProxmoxJSONBody struct {
 	ApiUrl string `json:"api_url"`
@@ -20435,6 +20460,9 @@ type LinkPbsJSONRequestBody = PveObject
 
 // CreatePbsTokenJSONRequestBody defines body for CreatePbsToken for application/json ContentType.
 type CreatePbsTokenJSONRequestBody = PveObject
+
+// SetPluginJSONRequestBody defines body for SetPlugin for application/json ContentType.
+type SetPluginJSONRequestBody SetPluginJSONBody
 
 // CreateProxmoxJSONRequestBody defines body for CreateProxmox for application/json ContentType.
 type CreateProxmoxJSONRequestBody = ProxmoxInput
@@ -21902,6 +21930,12 @@ type ServerInterface interface {
 	// CreatePbsToken Een API-token op de PBS maken of vernieuwen (admin); de waarde komt één keer terug en wordt nergens bewaard
 	// (POST /pbs/servers/{nodeId}/tokens)
 	CreatePbsToken(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ListPlugins De plugins van ClusterForge en of ze aan staan
+	// (GET /plugins)
+	ListPlugins(w http.ResponseWriter, r *http.Request)
+	// SetPlugin Een plugin aan- of uitzetten (admin)
+	// (PUT /plugins/{key})
+	SetPlugin(w http.ResponseWriter, r *http.Request, key string)
 	// ListProxmox Gekoppelde Proxmox-omgevingen
 	// (GET /proxmox)
 	ListProxmox(w http.ResponseWriter, r *http.Request)
@@ -24950,6 +24984,18 @@ func (_ Unimplemented) GetPbsOverview(w http.ResponseWriter, r *http.Request, no
 // CreatePbsToken Een API-token op de PBS maken of vernieuwen (admin); de waarde komt één keer terug en wordt nergens bewaard
 // (POST /pbs/servers/{nodeId}/tokens)
 func (_ Unimplemented) CreatePbsToken(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPlugins De plugins van ClusterForge en of ze aan staan
+// (GET /plugins)
+func (_ Unimplemented) ListPlugins(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetPlugin Een plugin aan- of uitzetten (admin)
+// (PUT /plugins/{key})
+func (_ Unimplemented) SetPlugin(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37654,6 +37700,46 @@ func (siw *ServerInterfaceWrapper) CreatePbsToken(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListPlugins operation middleware
+func (siw *ServerInterfaceWrapper) ListPlugins(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPlugins(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPlugin operation middleware
+func (siw *ServerInterfaceWrapper) SetPlugin(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPlugin(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProxmox operation middleware
 func (siw *ServerInterfaceWrapper) ListProxmox(w http.ResponseWriter, r *http.Request) {
 
@@ -42301,6 +42387,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/replacements/{id}/cleanup", wrapper.CleanupReplacement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/plugins", wrapper.ListPlugins)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/plugins/{key}", wrapper.SetPlugin)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/upkeep", wrapper.GetUpkeep)

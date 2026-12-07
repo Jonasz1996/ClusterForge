@@ -19,6 +19,8 @@ import { titleFor } from "@/lib/nav";
 import { useTheme, type Theme } from "@/lib/theme";
 import { useReadOnly, useReloadOnStaleChunks, useServerUpdated } from "@/lib/version";
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
+import { PluginOffNotice } from "@/components/settings/PluginsCard";
+import { offPluginFor, usePlugins } from "@/lib/plugins";
 
 const themeNext: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
 const themeLabel: Record<Theme, string> = { system: "Thema: zoals het systeem", light: "Thema: licht", dark: "Thema: donker" };
@@ -32,6 +34,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   useAgentEndpoints(ready);
   const logout = useLogout();
   const pathname = usePathname();
+  // Een pagina van een uitgezette plugin toont alleen waar je hem aanzet.
+  const offPlugin = offPluginFor(usePlugins(ready).data, pathname);
   useLiveUpdates(ready);
   const isAdmin = me.data?.user.role === "admin";
   // Het menu op mobiel hoort bij de pagina waar het openging: na een
@@ -240,7 +244,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         >
           <SectionTabs pathname={pathname} isAdmin={isAdmin} />
           <PageHelpBox pathname={pathname} />
-          {children}
+          {offPlugin ? <PluginOffNotice name={offPlugin.name} /> : children}
         </main>
       </div>
       {searchOpen && <CommandPalette onClose={() => setSearchOpen(false)} isAdmin={isAdmin} />}

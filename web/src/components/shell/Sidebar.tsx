@@ -6,6 +6,7 @@ import { GroupIcon } from "@/components/shell/icons";
 import { cx } from "@/components/ui";
 import { activeHref, groupOf, inUse, itemHrefs, navGroups, navPlatforms, type NavItem } from "@/lib/nav";
 import { useNavUsage, useShowAll } from "@/lib/navUsage";
+import { usePluginOff } from "@/lib/plugins";
 
 // Welke hoofditems je zelf openklapte; de groep van de pagina waar je bent
 // staat altijd open, de rest is standaard dicht (fase 47).
@@ -64,6 +65,7 @@ export function Sidebar({
   const active = activeHref(pathname);
   const activeGroup = groupOf(active);
   const usage = useNavUsage().data;
+  const pluginOff = usePluginOff();
   const [showAll, setShowAll] = useShowAll();
   const opened = useSyncExternalStore(
     (l) => {
@@ -103,10 +105,12 @@ export function Sidebar({
     );
 
   // Platformen staat er alleen als er minstens één platform in gebruik is.
-  const platformsUsed = navPlatforms.some((p) => inUse(p, usage));
+  const platformsUsed = navPlatforms.some((p) => inUse(p, usage) && !pluginOff(p.items[0].href));
   let hidden = 0;
   const visible = (i: NavItem) => {
     if (i.adminOnly && !isAdmin) return false;
+    // Een uitgezette plugin staat nooit in het menu, ook niet met "Alles tonen".
+    if (pluginOff(i.href)) return false;
     const used = i.href === "/platformen" ? platformsUsed : inUse(i, usage);
     // Wat je nu open hebt, staat er altijd.
     if (!used && !showAll && active !== i.href) {
