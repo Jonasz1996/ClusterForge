@@ -86,6 +86,9 @@ params:
 
 roles:
   - name: node
+    network:
+      # Let's Encrypt (ACME en OCSP); de backends komen uit publish_npm van de apps.
+      egress_fqdn: [acme-v02.api.letsencrypt.org, r10.o.lencr.org, r11.o.lencr.org]
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

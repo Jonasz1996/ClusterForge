@@ -242,6 +242,8 @@ type Role struct {
 		Host string `yaml:"host"`
 	} `yaml:"vm"`
 	Steps []any `yaml:"steps"`
+	// Network zijn de firewall-vereisten van de rol (network.go).
+	Network *Network `yaml:"network"`
 }
 
 var (
@@ -297,6 +299,11 @@ func Parse(fsys fs.FS) (*Template, error) {
 			return nil, fmt.Errorf("ongeldige of dubbele rol %q (kleine letters, cijfers en streepjes, hoogstens 16 tekens)", r.Name)
 		}
 		roles[r.Name] = true
+		if r.Network != nil {
+			if err := r.Network.Check(true); err != nil {
+				return nil, fmt.Errorf("rol %s: network: %w", r.Name, err)
+			}
+		}
 		if r.Min != nil && (*r.Min < 0 || *r.Min > 1) {
 			return nil, fmt.Errorf("rol %s: min is 0 of 1", r.Name)
 		}

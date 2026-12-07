@@ -341,6 +341,10 @@ var Known = map[string]Spec{
 	"publish.cssthema_failed":             {CategoryInventory, "Een pagina naar cssthema sturen mislukt"},
 	"publish.cssthema_recovered":          {CategoryInventory, "Een pagina naar cssthema sturen lukt weer"},
 	// Via een eigen s.event(...)-helper; de catalogustest zag die eerst niet.
+	"netreqs.applied":             {CategorySecurity, "Firewall-vereisten toegepast op OPNsense"},
+	"netreqs.ignored":             {CategorySecurity, "Firewall-vereiste genegeerd of weer getoond"},
+	"netreqs.settings_changed":    {CategorySecurity, "Instellingen van de firewall-vereisten gewijzigd"},
+	"netreqs.extra_changed":       {CategorySecurity, "Extra firewall-vereisten van een cluster gewijzigd"},
 	"opnsense.advice_applied":     {CategorySecurity, "Advies voor OPNsense toegepast"},
 	"opnsense.advice_ignored":     {CategorySecurity, "Advies voor OPNsense genegeerd of weer getoond"},
 	"opnsense.auto_applied":       {CategorySecurity, "Automatische regels op OPNsense toegepast"},

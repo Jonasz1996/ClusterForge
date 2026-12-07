@@ -26,6 +26,7 @@ import { GitCard } from "@/components/gitops/GitCard";
 import { JobList } from "@/components/jobs/JobList";
 import { MailRelayCard } from "@/components/mailrelay/MailRelayCard";
 import { NtfyCard } from "@/components/mailrelay/NtfyCard";
+import { ClusterNetReqsCard } from "@/components/netreqs/ClusterNetReqs";
 import {
   AgentBadge,
   Empty,
@@ -224,6 +225,9 @@ function ClusterDetailInner() {
                 <ConnectionCard clusterId={id} isAdmin={isAdmin} />
               </Tile>
             )}
+            <Tile wide>
+              <ClusterNetReqsCard clusterId={id} isAdmin={isAdmin} />
+            </Tile>
             <Tile>
               <ClusterDepsCard clusterId={id} isAdmin={isAdmin} />
             </Tile>

@@ -231,6 +231,15 @@ params:
 
 roles:
   - name: node
+    network:
+      egress_fqdn: [api.rustdesk.com]
+      wan_forward:
+        - {proto: tcp, port: 21115-21117, note: RustDesk hbbs/hbbr}
+        - {proto: udp, port: 21116, note: RustDesk hbbs (ID)}
+        - {proto: tcp, port: 21118-21119, note: RustDesk websocket (webclient)}
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.moonlight_port }}", when: "{{ .params.moonlight }}", note: Moonlight Web (alleen LAN)}
+        - {proto: udp, port: "{{ .params.moonlight_udp_min }}-{{ .params.moonlight_udp_max }}", when: "{{ .params.moonlight }}", note: Moonlight WebRTC (alleen LAN)}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"
