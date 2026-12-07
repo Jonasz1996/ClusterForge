@@ -32,6 +32,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
+	"github.com/Jonasz1996/clusterforge/internal/aiops"
 	"github.com/Jonasz1996/clusterforge/internal/aiverslag"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/audit"
@@ -76,6 +77,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
+	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
@@ -361,6 +363,26 @@ func serve() error {
 	tnSvc := truenas.NewService(pool, ev, log, runner, bus)
 	aivSvc := aiverslag.NewService(pool, ev, log, runner, bus)
 	aivSvc.Version = version
+	// Plugin ai (Jonas 7/12): de AI-assistent en de AI-scan met het lokale
+	// model op de AI-machine, standaard uit. ClusterForge hangt er nooit
+	// van af: zonder de plugin draait er niets van.
+	aiSvc := aiops.NewService(pool, ev, log)
+	// Plugin ollama-toegang: de media-nodes (en met de plugin ai
+	// ClusterForge zelf) mogen naar de Ollama-poort, de rest niet. Ollama
+	// zelf beheert ClusterForge niet.
+	oac := ollamaaccess.NewService(pool, fw, ev, log)
+	oac.AIOn = func() bool { return plg.Enabled("ai") }
+	oac.AIURL = func(ctx context.Context) string {
+		st, err := aiSvc.Settings(ctx)
+		if err != nil {
+			return ""
+		}
+		return st.OllamaURL
+	}
+	oac.Self = func(ctx context.Context) []string {
+		return ollamaaccess.SelfAddrs(ctx, pool, cfg.NATSAdvertise, os.Getenv("CF_SELF_CLUSTER"))
+	}
+	oac.Enabled = func() bool { return plg.Enabled("ollama-toegang") }
 	pub := publish.NewService(pool, ev, log, runner, bus, box)
 	// Meldingen van ClusterForge zelf: incidenten, mislukte acties en
 	// certificaten naar ntfy, Discord, Slack, Telegram of een webhook.
@@ -650,6 +672,11 @@ func serve() error {
 	loop("mailrelay", mrl.Watch)
 	loop("zfstune", zfs.Watch)
 	loop("netreqs", nrq.Loop)
+	loop("aiqueue", aiSvc.Loop)
+	loop("ollamatoegang", oac.Loop)
+	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
+	// dan kunnen er nog regels van hem staan.
+	go oac.CleanupIfOff()
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
 	loop("diskwear", pvh.DiskWearLoop)
 	// Backlog 43: de datastores van de Proxmox Backup Servers.
@@ -686,7 +713,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, ZFS: zfs, NetReqs: nrq, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, ZFS: zfs, NetReqs: nrq, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

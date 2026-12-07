@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
+	"github.com/Jonasz1996/clusterforge/internal/aiops"
 	"github.com/Jonasz1996/clusterforge/internal/aiverslag"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/audit"
@@ -57,6 +59,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
+	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/plugins"
@@ -206,6 +209,17 @@ type Server struct {
 	box *secrets.Box
 	// oidc praat met Authentik voor inloggen via OIDC.
 	oidc oidcState
+	// ai is de plugin ai (7/12): de AI-assistent en de AI-scan met het
+	// lokale model; nil zet de /ai-endpoints en de AI-API uit.
+	ai *aiops.Service
+	// ollamaAccess opent de Ollama-poort voor de media-nodes en
+	// ClusterForge (plugin ollama-toegang, 7/12); nil zet het uit.
+	ollamaAccess *ollamaaccess.Service
+	// inner is de router waarmee een bevestigde AI-actie en de AI-API de
+	// gewone API aanroepen, met dezelfde controles maar zonder cookie;
+	// innerOnce bouwt hem één keer.
+	inner     http.Handler
+	innerOnce sync.Once
 }
 
 var _ gen.ServerInterface = (*Server)(nil)
@@ -335,6 +349,12 @@ type Deps struct {
 	Publish *publish.Service
 	// Docker is Docker zoals Portainer (fase 28).
 	Docker *dockerhost.Service
+	// AI: de AI-assistent en AI-scan met het lokale model (plugin ai,
+	// 7/12); nil zet ze uit.
+	AI *aiops.Service
+	// OllamaAccess: de firewallregels naar Ollama (plugin ollama-toegang);
+	// nil zet ze uit.
+	OllamaAccess *ollamaaccess.Service
 	// Box versleutelt geheimen in de database (CF_MASTER_KEY); mag nil zijn.
 	Box     *secrets.Box
 	Version string
@@ -443,6 +463,8 @@ func New(d Deps) *Server {
 		heal:            d.Heal,
 		components:      d.Components,
 		kubeNodes:       d.KubeNodes,
+		ai:              d.AI,
+		ollamaAccess:    d.OllamaAccess,
 	}
 	s.resources = resources.NewService(d.Pool, ev)
 	s.resources.Metrics = s.metrics
@@ -453,6 +475,19 @@ func New(d Deps) *Server {
 		s.resources.Docker = d.Docker
 	}
 	s.assistant.Tools = slices.Concat(s.assistantTools(), s.kubeTools(), s.databaseTools(), s.cronTools(), s.healTools())
+	// Plugin ai (7/12): het lokale model leest met dezelfde tools en de
+	// toestand van de server, en voert pas iets uit na bevestiging.
+	if s.ai != nil {
+		s.ai.Tools = s.aiTools()
+		s.ai.Resolver = aiResolver{s}
+		s.ai.Snapshot = s.aiSnapshot
+		s.ai.Brief = s.aiBrief
+		s.ai.CallerOf = s.aiCallerOf
+		s.ai.RouteOff = s.aiRouteOff
+	}
+	if s.ollamaAccess != nil && s.ollamaAccess.Kick == nil && s.firewall != nil {
+		s.ollamaAccess.Kick = s.kickFirewall
+	}
 	s.lessons = kubelessons.New(s.kube, s.q)
 	// Backlog 19: het dagoverzicht van de meldingen leest Wat moet ik doen.
 	if d.Notify != nil {
@@ -529,6 +564,12 @@ func (s *Server) Handler() http.Handler {
 	r.Route(dashboardBase, func(api chi.Router) {
 		api.Use(middleware.NoCache)
 		s.dashboardRoutes(api)
+	})
+	// De AI-API (7/12): lezen, tools en voorstellen voor een AI buiten
+	// ClusterForge, met een API-token met de scopes ai.*.
+	r.Route(aiAPIBase, func(api chi.Router) {
+		api.Use(middleware.NoCache)
+		s.aiAPIRoutes(api)
 	})
 	// Zonder middleware.NoCache: die wist If-None-Match, en de homepage
 	// vraagt de indeling met een ETag. Cache-Control: no-store zet

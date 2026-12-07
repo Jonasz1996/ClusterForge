@@ -98,6 +98,12 @@ var Catalog = []Plugin{
 		Default: true, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
+	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).
+	// Standaard uit; ClusterForge werkt volledig zonder.
+	{Key: "ai", Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
+		Default: false, Loops: []string{"aiqueue"}, API: []string{"/ai"}, Web: []string{"/ai"}, Events: []string{"ai."}},
+	{Key: "ollama-toegang", Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
+		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.

@@ -30,6 +30,7 @@ import {
   type DashboardCluster,
 } from "@/lib/apitokens";
 import { useClusters } from "@/lib/inventory";
+import { usePluginOn } from "@/lib/plugins";
 
 const title = "Dashboard-API (homepage)";
 const defaultBase = "/api/dashboard/v1";
@@ -341,7 +342,74 @@ function TokenList({ items }: { items: ApiToken[] }) {
   );
 }
 
-type Scope = "" | "dashboard" | "pentest" | "metrics";
+// AI-API (plugin ai, Jonas 7/12): drie niveaus, elk een vaste set scopes.
+// Een AI-token geldt altijd voor alle clusters (de AI leest het geheel).
+const aiPresets = {
+  "ai-read": ["ai.read"],
+  "ai-logs": ["ai.read", "ai.logs"],
+  "ai-propose": ["ai.read", "ai.logs", "ai.propose"],
+} as const;
+type AiPreset = keyof typeof aiPresets;
+type Scope = "" | "dashboard" | "pentest" | "metrics" | AiPreset;
+type ScopeName = NonNullable<Parameters<ReturnType<typeof useCreateApiToken>["mutateAsync"]>[0]["scopes"]>[number];
+
+function isAiScope(s: Scope): s is AiPreset {
+  return s in aiPresets;
+}
+
+// scopeOf leest de keuze terug uit de scopes van een token.
+function scopeOf(scopes: string[]): Scope {
+  if (scopes.includes("ai.propose")) return "ai-propose";
+  if (scopes.includes("ai.logs")) return "ai-logs";
+  if (scopes.includes("ai.read")) return "ai-read";
+  return (scopes[0] ?? "") as Scope;
+}
+
+function scopesFor(s: Scope): ScopeName[] {
+  if (s === "") return [];
+  if (isAiScope(s)) return [...aiPresets[s]];
+  return [s];
+}
+
+// allClusters: metrics en de AI-API gelden voor alle clusters.
+function allClusters(s: Scope): boolean {
+  return s === "metrics" || isAiScope(s);
+}
+
+function ScopeOptions({ ai }: { ai: boolean }) {
+  return (
+    <>
+      <option value="">Dashboard-API (zoals voorheen)</option>
+      <option value="dashboard">Alleen de dashboard-API</option>
+      <option value="pentest">Alleen de pentest-inventaris</option>
+      <option value="metrics">Metrics en data (Prometheus, Power BI)</option>
+      {ai && (
+        <>
+          <option value="ai-read">AI-API: lezen (ai.read)</option>
+          <option value="ai-logs">AI-API: lezen en logs (ai.read, ai.logs)</option>
+          <option value="ai-propose">AI-API: lezen, logs en acties voorstellen (+ ai.propose)</option>
+        </>
+      )}
+    </>
+  );
+}
+
+const aiHint =
+  "De AI-API (/api/ai/v1) voor een AI-programma: het tool-schema, lezen met de rechten van een viewer zonder geheimen, en acties die alleen voorstellen worden tot een beheerder ze bevestigt. Alles komt in het auditlog van de AI. Geldt altijd voor alle clusters.";
+
+// aiSnippet laat zien hoe een programma de AI-API gebruikt.
+function aiSnippet(origin: string, token: string): string {
+  const h = `-H "Authorization: Bearer ${token}"`;
+  return [
+    "# Wat het token mag, en de tools in het formaat van je model (openai, ollama, anthropic):",
+    `curl -s ${h} ${origin}/api/ai/v1/`,
+    `curl -s ${h} "${origin}/api/ai/v1/tools?format=openai"`,
+    "# Een tool aanroepen (lezen):",
+    `curl -s -X POST ${h} -H "Content-Type: application/json" -d '{}' ${origin}/api/ai/v1/tools/aandacht`,
+    "# De hele toestand als tekst voor de context van het model:",
+    `curl -s ${h} "${origin}/api/ai/v1/state?format=text"`,
+  ].join("\n");
+}
 
 // EditToken wijzigt naam, scope, clusters en rem; het geheim blijft, dus
 // het dashboard of de scraper merkt niets (backlog 91).
@@ -355,7 +423,8 @@ function EditToken({
   const clusters = useClusters();
   const update = useUpdateApiToken();
   const [name, setName] = useState(token.name);
-  const [scope, setScope] = useState<Scope>(token.scopes[0] ?? "");
+  const [scope, setScope] = useState<Scope>(scopeOf(token.scopes));
+  const aiOn = usePluginOn("ai");
   const [picked, setPicked] = useState<string[]>(token.cluster_ids);
   const [rate, setRate] = useState<"normal" | "high">(token.rate ?? "normal");
   const [error, setError] = useState<string | null>(null);
@@ -368,8 +437,8 @@ function EditToken({
         id: token.id,
         body: {
           name,
-          scopes: scope ? [scope] : [],
-          cluster_ids: scope === "metrics" ? [] : picked,
+          scopes: scopesFor(scope),
+          cluster_ids: allClusters(scope) ? [] : picked,
           rate,
         },
       });
@@ -396,21 +465,16 @@ function EditToken({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Waarvoor" htmlFor="api-token-edit-scope">
+        <Field label="Waarvoor" htmlFor="api-token-edit-scope" hint={isAiScope(scope) ? aiHint : undefined}>
           <Select
             id="api-token-edit-scope"
             value={scope}
             onChange={(e) => setScope(e.target.value as Scope)}
           >
-            <option value="">Dashboard-API (zoals voorheen)</option>
-            <option value="dashboard">Alleen de dashboard-API</option>
-            <option value="pentest">Alleen de pentest-inventaris</option>
-            <option value="metrics">
-              Metrics en data (Prometheus, Power BI)
-            </option>
+            <ScopeOptions ai={aiOn || isAiScope(scope)} />
           </Select>
         </Field>
-        {scope !== "metrics" && (
+        {!allClusters(scope) && (
           <div>
             <span className="mb-1 block text-sm font-medium">Clusters</span>
             <p className="mb-2 text-xs text-slate-500">
@@ -462,7 +526,7 @@ function EditToken({
 // Testlijst 3, N22: een nieuw token blijft staan (ook na een andere pagina,
 // in dezelfde tab) tot je "Ik heb het gekopieerd" aanklikt.
 const pendingKey = "cf-api-token-pending";
-type Pending = { token: string; picked: string[]; metrics?: boolean };
+type Pending = { token: string; picked: string[]; metrics?: boolean; ai?: boolean };
 
 function readPending(): Pending | null {
   try {
@@ -506,9 +570,10 @@ function CreateToken({
   const [rate, setRate] = useState<"normal" | "high">("normal");
   // Backlog 45: waarvoor het token dient. Leeg = alle lees-routes behalve
   // pentest en metrics, die een eigen scope vragen.
-  const [scope, setScope] = useState<"" | "dashboard" | "pentest" | "metrics">(
-    pending?.metrics ? "metrics" : "",
+  const [scope, setScope] = useState<Scope>(
+    pending?.metrics ? "metrics" : pending?.ai ? "ai-read" : "",
   );
+  const aiOn = usePluginOn("ai");
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(pending?.token ?? null);
 
@@ -518,13 +583,13 @@ function CreateToken({
     try {
       const res = await create.mutateAsync({
         name,
-        cluster_ids: scope === "metrics" ? [] : picked,
+        cluster_ids: allClusters(scope) ? [] : picked,
         ttl_days: Number(ttl),
         rate,
-        scopes: scope ? [scope] : [],
+        scopes: scopesFor(scope),
       });
       setToken(res.token);
-      writePending({ token: res.token, picked, metrics: scope === "metrics" });
+      writePending({ token: res.token, picked, metrics: scope === "metrics", ai: isAiScope(scope) });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Er ging iets mis.");
     }
@@ -548,6 +613,13 @@ function CreateToken({
               Voor VictoriaMetrics of Prometheus (scrape_configs):
             </p>
             <CopyBlock text={scrapeYaml(origin, token)} />
+          </>
+        ) : isAiScope(scope) ? (
+          <>
+            <p className="text-slate-600 dark:text-slate-400">
+              Voor een AI-programma (meer in de API-handleiding):
+            </p>
+            <CopyBlock text={aiSnippet(origin, token)} />
           </>
         ) : (
           <>
@@ -605,23 +677,20 @@ function CreateToken({
         hint={
           scope === "metrics"
             ? `Alleen ${origin}/api/v1/metrics in het Prometheus-formaat, voor een scraper. Geldt altijd voor alle clusters.`
-            : "Least-privilege: een token voor één doel kan niets anders lezen."
+            : isAiScope(scope)
+              ? aiHint
+              : "Least-privilege: een token voor één doel kan niets anders lezen."
         }
       >
         <Select
           id="api-token-scope"
           value={scope}
-          onChange={(e) => setScope(e.target.value as typeof scope)}
+          onChange={(e) => setScope(e.target.value as Scope)}
         >
-          <option value="">Dashboard-API (zoals voorheen)</option>
-          <option value="dashboard">Alleen de dashboard-API</option>
-          <option value="pentest">Alleen de pentest-inventaris</option>
-          <option value="metrics">
-            Metrics en data (Prometheus, Power BI)
-          </option>
+          <ScopeOptions ai={aiOn} />
         </Select>
       </Field>
-      {scope !== "metrics" && (
+      {!allClusters(scope) && (
         <div>
           <span className="mb-1 block text-sm font-medium">Clusters</span>
           <p className="mb-2 text-xs text-slate-500">

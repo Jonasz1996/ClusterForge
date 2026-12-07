@@ -23,6 +23,7 @@ Wat waar staat. De [README](../README.md) bovenaan de repo legt uit wat ClusterF
 | Prometheus | [prometheus.md](prometheus.md) | `/api/v1/metrics`, token, scrape-job en voorbeeldalarmen |
 | Power BI en Excel | [powerbi.md](powerbi.md) | `/api/v1/data`: alle tabellen met hun kolommen |
 | Grafana | [grafana.md](grafana.md) | dezelfde tabellen via Infinity, met een klaar dashboard: [grafana-dashboard.json](grafana-dashboard.json) |
+| Een AI buiten ClusterForge | [design/ai-ollama.md](design/ai-ollama.md#de-ai-api-apiaiv1) | `/api/ai/v1`: lezen zonder geheimen, tools met JSON-schema, acties als voorstel |
 
 In ClusterForge zelf staat alles ook onder **Instellingen → API**: de metrieken, de tabellen, de alarmen per groep en de tokens.
 
@@ -71,6 +72,7 @@ Per fase het technisch ontwerp zoals het gebouwd werd. Wat sindsdien veranderde,
 - [Fase 45: ClusterForge zelf bijwerken en clusteren](design/fase45-clusterforge-zelf.md)
 - [Fase 47: CrowdSec zonder cloud](design/fase47-blocklists.md)
 - [Fase 49: Scannen, uitzonderingen en eigenaarschap (publicatie)](design/fase49-scannen.md)
+- [AI-assistent en AI-scan met het lokale model, de AI-API en Toegang tot Ollama](design/ai-ollama.md)
 - [Agents werken zichzelf bij](design/agent-zelfupdate.md)
 - [Pagina's van de apps naar cssthema](design/cssthema-paginas.md)
 - [Ontwerp fase 4: Kubernetes](design/kubernetes.md)

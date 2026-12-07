@@ -84,6 +84,10 @@ func (s *Server) UpdateApiToken(w http.ResponseWriter, r *http.Request, id uuid.
 			}
 			upd.Scopes = scopes
 		}
+		if hasAIScopes(upd.Scopes) && len(upd.ClusterIds) > 0 {
+			bad = aiScopeClusterMsg
+			return nil
+		}
 		if in.Rate != nil {
 			if !in.Rate.Valid() {
 				bad = "rem moet normal of high zijn"

@@ -27,6 +27,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
+	"github.com/Jonasz1996/clusterforge/internal/aiops"
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/audit"
 	"github.com/Jonasz1996/clusterforge/internal/auth"
@@ -61,6 +62,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
+	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
@@ -124,6 +126,8 @@ type testEnv struct {
 	upg       *agentupgrade.Service
 	cmps      *components.Service
 	ingest    *metrics.Ingester
+	ai        *aiops.Service
+	oac       *ollamaaccess.Service
 
 	// De runner heeft een eigen context, zodat een test hem kan herstarten.
 	runCtx     context.Context
@@ -309,6 +313,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	arch := eventarchive.NewService(pool, ev, log)
 	ntf.Box = box
 	fw := firewall.NewService(pool, ev, runner, bus, log)
+	// De AI (plugin ai) praat met een nagespeelde Ollama die een test zelf
+	// zet; de wachtrij en de Ollama-toegang lopen niet vanzelf (een test
+	// roept Tick en Sync aan).
+	aiSvc := aiops.NewService(pool, ev, log)
+	aiSvc.Poll, aiSvc.MinRun = 20*time.Millisecond, time.Second
+	oac := ollamaaccess.NewService(pool, fw, ev, log)
 	csec.Run.Poll = 20 * time.Millisecond
 	dsk := diskwatch.NewService(pool, ev, runner, bus, log)
 	dsk.Run.Poll = 20 * time.Millisecond
@@ -337,12 +347,12 @@ func newTestEnv(t *testing.T) *testEnv {
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), Publish: pub, Box: box, Version: "test",
-		Plugins: plugins.NewService(pool, ev, log),
+		Plugins: plugins.NewService(pool, ev, log), AI: aiSvc, OllamaAccess: oac,
 	})
 	srv := httptest.NewServer(api.Handler())
 	t.Cleanup(srv.Close)
 	e := &testEnv{t: t, srv: srv, auth: a, pool: pool, api: api, bus: bus, eval: eval, vm: vm, pve: pve, jobs: runner, life: life, deploy: dep,
-		backups: bk, drift: drf, fo: fo, dis: dis, evalClock: evalClock, deps: dps, ro: ro, git: git, det: det, ana: ana, conns: conns, asst: asst, risk: rsk, topo: tp, docs: dcs, reports: rep, kube: kub, dbs: dbs, crons: crons, heal: hl, cmps: cmps, upg: upg, upd: upd, pvh: pvh, ingest: ingest, runCtx: runCtx}
+		backups: bk, drift: drf, fo: fo, dis: dis, evalClock: evalClock, deps: dps, ro: ro, git: git, det: det, ana: ana, conns: conns, asst: asst, risk: rsk, topo: tp, docs: dcs, reports: rep, kube: kub, dbs: dbs, crons: crons, heal: hl, cmps: cmps, upg: upg, upd: upd, pvh: pvh, ingest: ingest, ai: aiSvc, oac: oac, runCtx: runCtx}
 	e.startRunner()
 	t.Cleanup(func() {
 		stop()

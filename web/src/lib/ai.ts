@@ -1,0 +1,255 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, unwrap } from "./api/client";
+import type { components } from "./api/schema";
+
+// De AI met het lokale model (plugin ai, Jonas 7/12): de assistent bij Wat
+// moet ik doen, de AI-scan, de voorstellen en het auditlog. ClusterForge
+// werkt zonder: staat de plugin uit, dan bestaat dit allemaal niet.
+export type AiStatus = components["schemas"]["AiStatus"];
+export type AiSettings = components["schemas"]["AiSettings"];
+export type AiSettingsInput = components["schemas"]["AiSettingsInput"];
+export type AiGate = components["schemas"]["AiGate"];
+export type AiJob = components["schemas"]["AiJob"];
+export type AiConversation = components["schemas"]["AiConversation"];
+export type AiConversationDetail = components["schemas"]["AiConversationDetail"];
+export type AiMessage = components["schemas"]["AiMessage"];
+export type AiAction = components["schemas"]["AiAction"];
+export type AiExecuteInput = components["schemas"]["AiExecuteInput"];
+export type AiScan = components["schemas"]["AiScan"];
+export type AiFinding = components["schemas"]["AiFinding"];
+export type AiAuditEntry = components["schemas"]["AiAuditEntry"];
+export type OllamaAccess = components["schemas"]["OllamaAccess"];
+export type OllamaAccessTarget = components["schemas"]["OllamaAccessTarget"];
+
+// live: een vraag of scan loopt of wacht; dan vaker kijken.
+export function jobLive(j: AiJob | null | undefined): boolean {
+  return !!j && (j.status === "queued" || j.status === "running");
+}
+
+export function useAiStatus(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "status"],
+    queryFn: async () => unwrap(await api.GET("/ai/status")),
+    refetchInterval: (q) => (jobLive(q.state.data?.scan_job) || (q.state.data?.queued ?? 0) > 0 ? 5_000 : 30_000),
+    enabled,
+  });
+}
+
+export function useAiSettings(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "settings"],
+    queryFn: async () => unwrap(await api.GET("/ai/settings")),
+    enabled,
+  });
+}
+
+export function useSaveAiSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: AiSettingsInput & { password?: string; totp_code?: string }) =>
+      unwrap(await api.PUT("/ai/settings", { body })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useTestAi() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { ollama_url?: string; model?: string }) => unwrap(await api.POST("/ai/test", { body })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai", "status"] }),
+  });
+}
+
+export function useAiConversations(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "conversations"],
+    queryFn: async () => unwrap(await api.GET("/ai/conversations")).items,
+    enabled,
+  });
+}
+
+export function useAiConversation(id: string) {
+  return useQuery({
+    queryKey: ["ai", "conversation", id],
+    queryFn: async () => unwrap(await api.GET("/ai/conversations/{conversationId}", { params: { path: { conversationId: id } } })),
+    enabled: id !== "",
+    refetchInterval: (q) => (jobLive(q.state.data?.job) ? 2_000 : false),
+  });
+}
+
+export function useAskAi() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (b: { question: string; conversation_id?: string }) =>
+      unwrap(await api.POST("/ai/conversations", { body: { question: b.question, conversation_id: b.conversation_id ?? null } })),
+    onSuccess: (data) => {
+      qc.setQueryData(["ai", "conversation", data.id], data);
+      void qc.invalidateQueries({ queryKey: ["ai", "conversations"] });
+      void qc.invalidateQueries({ queryKey: ["ai", "status"] });
+    },
+  });
+}
+
+export function useDeleteAiConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) =>
+      unwrap(await api.DELETE("/ai/conversations/{conversationId}", { params: { path: { conversationId: id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai", "conversations"] }),
+  });
+}
+
+export function useCancelAiJob() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => unwrap(await api.POST("/ai/jobs/{jobId}/cancel", { params: { path: { jobId: id } } })),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useAiScans(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "scans"],
+    queryFn: async () => unwrap(await api.GET("/ai/scans")),
+    refetchInterval: (q) => (jobLive(q.state.data?.job) ? 3_000 : false),
+    enabled,
+  });
+}
+
+export function useStartAiScan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/ai/scans")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useAiActions(status: string, enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "actions", status],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/ai/actions", {
+          params: { query: status ? { status: status as "pending" | "running" | "done" | "failed" | "rejected" | "expired", limit: 200 } : { limit: 200 } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+export function useExecuteAiAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (b: { id: string; body: AiExecuteInput }) =>
+      unwrap(await api.POST("/ai/actions/{actionId}/execute", { params: { path: { actionId: b.id } }, body: b.body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useRejectAiAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (b: { id: string; reason?: string }) =>
+      unwrap(await api.POST("/ai/actions/{actionId}/reject", { params: { path: { actionId: b.id } }, body: { reason: b.reason ?? "" } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useAiAudit(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "audit"],
+    queryFn: async () => unwrap(await api.GET("/ai/audit", { params: { query: { limit: 200 } } })).items,
+    enabled,
+  });
+}
+
+export function useAiTools(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "tools"],
+    queryFn: async () => unwrap(await api.GET("/ai/tools")),
+    enabled,
+    staleTime: 300_000,
+  });
+}
+
+export function useOllamaAccess(enabled = true) {
+  return useQuery({
+    queryKey: ["ollama-access"],
+    queryFn: async () => unwrap(await api.GET("/ollama-access")),
+    enabled,
+  });
+}
+
+export function useSaveOllamaAccess() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { extra_sources: string[]; only_allowed: boolean }) => unwrap(await api.PUT("/ollama-access", { body })),
+    onSuccess: (data) => {
+      qc.setQueryData(["ollama-access"], data);
+      void qc.invalidateQueries({ queryKey: ["firewall"] });
+    },
+  });
+}
+
+export function useSyncOllamaAccess() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/ollama-access/sync")),
+    onSuccess: (data) => {
+      qc.setQueryData(["ollama-access"], data);
+      void qc.invalidateQueries({ queryKey: ["firewall"] });
+    },
+  });
+}
+
+export const riskTone = { laag: "green", middel: "amber", hoog: "red" } as const;
+
+export const severityTone = { kritiek: "red", hoog: "red", middel: "amber", laag: "slate" } as const;
+
+export const actionStatusLabel: Record<string, string> = {
+  pending: "wacht op bevestiging",
+  running: "loopt",
+  done: "uitgevoerd",
+  failed: "mislukt",
+  rejected: "geweigerd",
+  expired: "verlopen",
+};
+
+export const jobStatusLabel: Record<string, string> = {
+  queued: "in de wachtrij",
+  running: "bezig",
+  done: "klaar",
+  failed: "mislukt",
+  timeout: "te lang gewacht",
+  canceled: "geannuleerd",
+};
+
+export const sourceLabel: Record<string, string> = {
+  assistant: "AI-assistent",
+  scan: "AI-scan",
+  api: "AI-API",
+  gui: "webinterface",
+};
+
+export const auditKindLabel: Record<string, string> = {
+  read: "gelezen",
+  model: "model gevraagd",
+  propose: "voorgesteld",
+  execute: "uitgevoerd",
+  reject: "geweigerd",
+};
+
+// bytes schrijft een grootte als GB of MB.
+export function bytes(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  if (n >= 1e6) return `${Math.round(n / 1e6)} MB`;
+  return `${n} B`;
+}
+
+// clock is een tijd als 14:35.
+export function clock(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+}

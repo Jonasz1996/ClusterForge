@@ -410,6 +410,112 @@ type AgentUpgradeSetting struct {
 	NightOnly bool
 }
 
+type AiAction struct {
+	ID             uuid.UUID
+	Source         string
+	Tool           string
+	Title          string
+	Reason         string
+	Risk           string
+	Args           []byte
+	Method         string
+	Path           string
+	Body           []byte
+	UserID         *uuid.UUID
+	TokenID        *uuid.UUID
+	ConversationID *uuid.UUID
+	ScanID         *uuid.UUID
+	Status         string
+	DecidedBy      *uuid.UUID
+	DecidedAt      *time.Time
+	ResultStatus   *int32
+	Result         []byte
+	JobID          *uuid.UUID
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+}
+
+type AiAudit struct {
+	ID         int64
+	At         time.Time
+	Source     string
+	Kind       string
+	Tool       string
+	Args       []byte
+	Ok         bool
+	Status     int32
+	Error      string
+	DurationMs int32
+	UserID     *uuid.UUID
+	TokenID    *uuid.UUID
+	TokenName  string
+	JobID      *uuid.UUID
+	ActionID   *uuid.UUID
+	Ip         string
+}
+
+type AiConversation struct {
+	ID        uuid.UUID
+	UserID    *uuid.UUID
+	Title     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type AiJob struct {
+	ID             uuid.UUID
+	Kind           string
+	Status         string
+	UserID         *uuid.UUID
+	ConversationID *uuid.UUID
+	Input          string
+	State          []byte
+	Attempts       int32
+	Error          string
+	ResultID       *uuid.UUID
+	CreatedAt      time.Time
+	Deadline       time.Time
+	StartedAt      *time.Time
+	HeartbeatAt    *time.Time
+	FinishedAt     *time.Time
+}
+
+type AiMessage struct {
+	ID             int64
+	ConversationID uuid.UUID
+	Role           string
+	Content        string
+	Meta           []byte
+	CreatedAt      time.Time
+}
+
+type AiScan struct {
+	ID         uuid.UUID
+	JobID      *uuid.UUID
+	UserID     *uuid.UUID
+	Model      string
+	Summary    string
+	Findings   []byte
+	InputChars int32
+	Dropped    []string
+	CreatedAt  time.Time
+}
+
+type AiSetting struct {
+	ID              bool
+	OllamaUrl       string
+	Model           string
+	NumCtx          int32
+	Windows         string
+	RequestTimeoutS int32
+	MaxWaitMin      int32
+	ReleaseAtEnd    bool
+	AllowCommands   bool
+	ViewerAccess    bool
+	UpdatedAt       time.Time
+	UpdatedBy       *uuid.UUID
+}
+
 type ApiToken struct {
 	ID         uuid.UUID
 	Name       string
@@ -1868,6 +1974,14 @@ type OidcSetting struct {
 	UpdatedAt        *time.Time
 	UpdatedBy        *uuid.UUID
 	LogoutAtProvider bool
+}
+
+type OllamaAccessSetting struct {
+	ID           bool
+	ExtraSources []string
+	OnlyAllowed  bool
+	UpdatedAt    time.Time
+	UpdatedBy    *uuid.UUID
 }
 
 type OpnsenseAuto struct {
