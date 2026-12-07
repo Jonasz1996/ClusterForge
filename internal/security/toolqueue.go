@@ -118,7 +118,10 @@ type QueueEntry struct {
 const queueSQL = `
 SELECT q.node_id, n.hostname, q.tool, q.action, q.queued_at, q.started_at, n.cluster_id, coalesce(c.slug, ''),
        coalesce((SELECT r.pve_node FROM proxmox_resources r WHERE r.connection_id = n.proxmox_id AND r.vmid = n.pve_vmid
-                 AND r.type IN ('qemu', 'lxc') LIMIT 1), ''),
+                 AND r.type IN ('qemu', 'lxc') LIMIT 1),
+                -- De Proxmox-host zelf (bugs 7/12: AIDE op de host en in zijn CT's tegelijk).
+                (SELECT f.facts -> 'proxmox' ->> 'node' FROM node_facts f WHERE f.node_id = n.id AND jsonb_typeof(f.facts -> 'proxmox') = 'object'),
+                ''),
        EXISTS (SELECT 1 FROM vips v WHERE v.owner_node_id = n.id),
        s.heartbeat_at
 FROM tool_queue q

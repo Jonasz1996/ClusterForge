@@ -443,6 +443,11 @@ export const navPlatforms: NavPlatform[] = [
             label: "Slijtage",
             keywords: "ssd slijtage wearout smart levensduur tbw vervangen trend schijf",
           },
+          {
+            href: "/proxmox/zfs",
+            label: "ZFS",
+            keywords: "zfs arc dnode arc_prune zfs_arc_dnode_limit_percent modprobe cpu limiet",
+          },
         ],
       },
       {

@@ -326,6 +326,7 @@ func (a *Agent) Run(ctx context.Context) error {
 	// er niet; die lussen zouden alleen fouten loggen.
 	linux := hostOS != "freebsd"
 	if linux {
+		a.ensureAptLockWait()
 		a.firewallResume(ctx)
 		a.firewallMonitor(ctx)
 		a.releaseHolds(ctx)

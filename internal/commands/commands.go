@@ -236,7 +236,7 @@ func (s *Service) Select(ctx context.Context, req RunRequest) (Target, error) {
 	if (len(req.NodeIDs) > 0) == (req.ClusterID != nil) {
 		return Target{}, &FieldError{"node_ids", "kies nodes of een cluster"}
 	}
-	all, err := s.updates.Overview(ctx)
+	all, err := s.updates.OverviewWithAppliances(ctx)
 	if err != nil {
 		return Target{}, err
 	}
@@ -534,6 +534,13 @@ var shellShebang = regexp.MustCompile(`^#!\s*(/usr)?/bin/(env\s+)?(ba|da)?sh(\s|
 // want die (zoals platform-bijwerken.sh van media, met "ip ... | grep -q")
 // gedragen zich dan anders. Een script met een andere interpreter (python,
 // ...) blijft zoals het is.
+//
+// Bugs 7/12 punt 3: stopte zo'n script, dan stond er alleen "exitcode 1".
+// Nu zegt de uitvoer waar het stopte: in bash de regel en het commando (een
+// ERR-trap, ook in functies), in sh (dash kent geen ERR-trap en geen
+// regelnummer in een trap) de exitcode. De prelude staat op dezelfde regel
+// als de eerste regel van het script, zodat de regelnummers kloppen met wat
+// je in de editor ziet.
 func Strict(script string) string {
 	if !strings.HasPrefix(script, "#!") {
 		return strictPrelude + script
@@ -545,7 +552,14 @@ func Strict(script string) string {
 	return first + "\n" + strictPrelude + rest
 }
 
+// StrictStopMarker begint de regel die zegt waar een strikt script stopte.
+const StrictStopMarker = "ClusterForge: script gestopt"
+
 // strictPrelude is set -e, en pipefail waar de shell het kent (bash, dash
 // vanaf 0.5.11): zonder pipefail telt bij "apt-get upgrade | tail" alleen
-// tail, en stond er Gelukt terwijl apt faalde.
-const strictPrelude = "set -e\n(set -o pipefail) 2>/dev/null && set -o pipefail\n"
+// tail, en stond er Gelukt terwijl apt faalde. Eén regel zonder newline.
+const strictPrelude = `set -e; (set -o pipefail) 2>/dev/null && set -o pipefail; ` +
+	`if [ -n "${BASH_VERSION:-}" ]; then set -E; ` +
+	`trap 'cf_rc=$?; echo "` + StrictStopMarker + ` op regel $LINENO (exitcode $cf_rc): $BASH_COMMAND" >&2' ERR; ` +
+	`else trap 'cf_rc=$?; [ "$cf_rc" -eq 0 ] || echo "` + StrictStopMarker + ` (exitcode $cf_rc) door \"Script stoppen bij de eerste fout\"; ` +
+	`het laatste commando hierboven faalde (gebruik #!/bin/bash voor het regelnummer)" >&2' EXIT; fi; `

@@ -206,9 +206,10 @@ func (c *Collector) bsdServices(ctx context.Context) []protocol.Service {
 // eventueel id, en status ("... is running as pid 123.").
 func parseOPNServices(out []byte) []protocol.Service {
 	var list []struct {
-		Name   string `json:"name"`
-		ID     any    `json:"id"`
-		Status string `json:"status"`
+		Name    string `json:"name"`
+		ID      any    `json:"id"`
+		Status  string `json:"status"`
+		NoCheck any    `json:"nocheck"`
 	}
 	if json.Unmarshal(out, &list) != nil {
 		return nil
@@ -224,14 +225,40 @@ func parseOPNServices(out []byte) []protocol.Service {
 				name += "/" + id
 			}
 		}
-		active := "inactive"
+		active, enabled := "inactive", "enabled"
 		if strings.Contains(s.Status, "is running") {
 			active = "active"
 		}
-		res = append(res, protocol.Service{Name: name, Active: active, Enabled: "enabled"})
+		// Bugs 7/12 (scan punt 5): een dienst van een plugin die je niet
+		// gebruikt (Zenarmor/Sensei: eastpect) of die OPNsense zelf niet
+		// controleert (nocheck), staat stil zonder dat er iets mis is.
+		if active == "inactive" && (opnOptionalService(s.Name) || truthy(s.NoCheck)) {
+			enabled = "disabled"
+		}
+		res = append(res, protocol.Service{Name: name, Active: active, Enabled: enabled})
 	}
 	slices.SortFunc(res, func(a, b protocol.Service) int { return strings.Compare(a.Name, b.Name) })
 	return res
+}
+
+// opnOptionalService: diensten van plugins die alleen draaien als je ze
+// instelt (Zenarmor, vroeger Sensei).
+func opnOptionalService(name string) bool {
+	n := strings.ToLower(name)
+	return n == "eastpect" || strings.HasPrefix(n, "sensei") || strings.HasPrefix(n, "zenarmor")
+}
+
+// truthy: true, 1 of "1" in JSON.
+func truthy(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return x
+	case float64:
+		return x != 0
+	case string:
+		return x == "1" || strings.EqualFold(x, "true")
+	}
+	return false
 }
 
 // jsonScalar maakt van een JSON-getal of -tekst een string.

@@ -5181,6 +5181,27 @@ func (e ZabbixTemplateFileTarget) Valid() bool {
 	}
 }
 
+// Defines values for ZfsMode.
+const (
+	ZfsModeAuto   ZfsMode = "auto"
+	ZfsModeManual ZfsMode = "manual"
+	ZfsModeOff    ZfsMode = "off"
+)
+
+// Valid indicates whether the value is a known member of the ZfsMode enum.
+func (e ZfsMode) Valid() bool {
+	switch e {
+	case ZfsModeAuto:
+		return true
+	case ZfsModeManual:
+		return true
+	case ZfsModeOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditActorType.
 const (
 	AuditActorTypeAgent  AuditActorType = "agent"
@@ -18739,6 +18760,60 @@ type ZabbixUnwatched struct {
 	NodeId      openapi_types.UUID                    `json:"node_id"`
 }
 
+// ZfsHost defines model for ZfsHost.
+type ZfsHost struct {
+	Alarm     *string    `json:"alarm,omitempty"`
+	AppliedAt *time.Time `json:"applied_at,omitempty"`
+	ArcSize   int64      `json:"arc_size"`
+
+	// Configured De waarde in /etc/modprobe.d (leeg = standaard 10 na een herstart)
+	Configured nullable.Nullable[int] `json:"configured"`
+
+	// Current zfs_arc_dnode_limit_percent nu
+	Current int `json:"current"`
+
+	// Desired De limiet die ClusterForge nastreeft
+	Desired    *int       `json:"desired,omitempty"`
+	DnodeLimit int64      `json:"dnode_limit"`
+	DnodeSize  int64      `json:"dnode_size"`
+	Error      *string    `json:"error,omitempty"`
+	Hostname   string     `json:"hostname"`
+	MeasuredAt *time.Time `json:"measured_at,omitempty"`
+
+	// Mode auto: minstens de aangeraden limiet, nooit lager dan wat er staat; manual: dnode_limit_percent; off: alleen meten
+	Mode   ZfsMode            `json:"mode"`
+	NodeId openapi_types.UUID `json:"node_id"`
+	Online bool               `json:"online"`
+
+	// Pending De host wijkt nog af van de gekozen limiet
+	Pending    bool  `json:"pending"`
+	PruneCount int64 `json:"prune_count"`
+
+	// PruneCpu CPU van de arc_prune-threads (% van één kern)
+	PruneCpu float32 `json:"prune_cpu"`
+
+	// Zfs De host heeft ZFS
+	Zfs bool `json:"zfs"`
+}
+
+// ZfsMode auto: minstens de aangeraden limiet, nooit lager dan wat er staat; manual: dnode_limit_percent; off: alleen meten
+type ZfsMode string
+
+// ZfsView defines model for ZfsView.
+type ZfsView struct {
+	// EveryMinutes Om de hoeveel minuten ClusterForge meet
+	EveryMinutes int       `json:"every_minutes"`
+	Hosts        []ZfsHost `json:"hosts"`
+	Max          int       `json:"max"`
+	Min          int       `json:"min"`
+
+	// PruneAlarmPct CPU van arc_prune vanaf wanneer het een alarm is
+	PruneAlarmPct float32 `json:"prune_alarm_pct"`
+
+	// Recommended Voorgestelde dnode-limiet (%)
+	Recommended int `json:"recommended"`
+}
+
 // AuditActorType defines model for AuditActorType.
 type AuditActorType string
 
@@ -20127,6 +20202,15 @@ type GetZabbixOverviewParams struct {
 // GetZabbixOverviewParamsWindow defines parameters for GetZabbixOverview.
 type GetZabbixOverviewParamsWindow string
 
+// SetZfsHostTuningJSONBody defines parameters for SetZfsHostTuning.
+type SetZfsHostTuningJSONBody struct {
+	// DnodeLimitPercent zfs_arc_dnode_limit_percent bij manual
+	DnodeLimitPercent *int `json:"dnode_limit_percent,omitempty"`
+
+	// Mode auto: minstens de aangeraden limiet, nooit lager dan wat er staat; manual: dnode_limit_percent; off: alleen meten
+	Mode ZfsMode `json:"mode"`
+}
+
 // SetAgentEndpointsJSONRequestBody defines body for SetAgentEndpoints for application/json ContentType.
 type SetAgentEndpointsJSONRequestBody SetAgentEndpointsJSONBody
 
@@ -20891,6 +20975,9 @@ type SetZabbixMaintenanceJSONRequestBody = ZabbixMaintenanceInput
 
 // AcknowledgeZabbixProblemJSONRequestBody defines body for AcknowledgeZabbixProblem for application/json ContentType.
 type AcknowledgeZabbixProblemJSONRequestBody = ZabbixAckInput
+
+// SetZfsHostTuningJSONRequestBody defines body for SetZfsHostTuning for application/json ContentType.
+type SetZfsHostTuningJSONRequestBody SetZfsHostTuningJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -22736,6 +22823,12 @@ type ServerInterface interface {
 	// RefreshZabbix Meteen een verzamelronde draaien
 	// (POST /zabbix/refresh)
 	RefreshZabbix(w http.ResponseWriter, r *http.Request)
+	// GetZfsTuning ZFS-instellingen en arc_prune per Proxmox-host (plugin zfs)
+	// (GET /zfs)
+	GetZfsTuning(w http.ResponseWriter, r *http.Request)
+	// SetZfsHostTuning De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs)
+	// (PUT /zfs/hosts/{nodeId})
+	SetZfsHostTuning(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -26423,6 +26516,18 @@ func (_ Unimplemented) AcknowledgeZabbixProblem(w http.ResponseWriter, r *http.R
 // RefreshZabbix Meteen een verzamelronde draaien
 // (POST /zabbix/refresh)
 func (_ Unimplemented) RefreshZabbix(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetZfsTuning ZFS-instellingen en arc_prune per Proxmox-host (plugin zfs)
+// (GET /zfs)
+func (_ Unimplemented) GetZfsTuning(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetZfsHostTuning De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs)
+// (PUT /zfs/hosts/{nodeId})
+func (_ Unimplemented) SetZfsHostTuning(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42489,6 +42594,46 @@ func (siw *ServerInterfaceWrapper) RefreshZabbix(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetZfsTuning operation middleware
+func (siw *ServerInterfaceWrapper) GetZfsTuning(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetZfsTuning(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetZfsHostTuning operation middleware
+func (siw *ServerInterfaceWrapper) SetZfsHostTuning(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetZfsHostTuning(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -42856,6 +43001,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/clusters/{clusterId}/mailrelay/testmail", wrapper.SendMailRelayTestMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/zfs/hosts/{nodeId}", wrapper.SetZfsHostTuning)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ntfy/{clusterId}", wrapper.GetNtfyInfo)

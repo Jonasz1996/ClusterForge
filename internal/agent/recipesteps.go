@@ -162,7 +162,7 @@ func (a *Agent) applyRepo(ctx context.Context, r *protocol.RepoStep) (bool, []st
 	if !kc && !sc {
 		return false, lines, nil
 	}
-	out, err := a.execTimeout(ctx, 5*time.Minute, "env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "update", "-q")
+	out, err := a.aptLocked(ctx, 15*time.Minute, "DEBIAN_FRONTEND=noninteractive", "apt-get", "update", "-q", "-o", aptLockOpt)
 	if err != nil {
 		return true, append(lines, tail(out)...), aptError("apt-get update", out, err)
 	}

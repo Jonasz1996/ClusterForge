@@ -1669,6 +1669,43 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /zfs:
+    get:
+      operationId: getZfsTuning
+      summary: ZFS-instellingen en arc_prune per Proxmox-host (plugin zfs)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZfsView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /zfs/hosts/{nodeId}:
+    put:
+      operationId: setZfsHostTuning
+      summary: De dnode-limiet van een Proxmox-host automatisch, met een eigen waarde of alleen meten (admin, plugin zfs)
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { $ref: "#/components/schemas/ZfsMode" }
+                dnode_limit_percent: { type: integer, description: zfs_arc_dnode_limit_percent bij manual }
+      responses:
+        "200":
+          description: Opgeslagen; toepassen loopt op de achtergrond
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZfsHost" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /ntfy/{clusterId}:
     get:
       operationId: getNtfyInfo
@@ -21620,6 +21657,42 @@ components:
                     size_bytes: { type: integer, format: int64 }
               vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
               cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    ZfsView:
+      type: object
+      required: [hosts, recommended, min, max, prune_alarm_pct, every_minutes]
+      properties:
+        hosts: { type: array, items: { $ref: "#/components/schemas/ZfsHost" } }
+        recommended: { type: integer, description: Voorgestelde dnode-limiet (%) }
+        min: { type: integer }
+        max: { type: integer }
+        prune_alarm_pct: { type: number, description: CPU van arc_prune vanaf wanneer het een alarm is }
+        every_minutes: { type: integer, description: Om de hoeveel minuten ClusterForge meet }
+    ZfsMode:
+      type: string
+      enum: [auto, manual, off]
+      description: "auto: minstens de aangeraden limiet, nooit lager dan wat er staat; manual: dnode_limit_percent; off: alleen meten"
+    ZfsHost:
+      type: object
+      required: [node_id, hostname, online, zfs, current, configured, arc_size, dnode_size, dnode_limit, prune_cpu, prune_count, mode, pending]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        online: { type: boolean }
+        zfs: { type: boolean, description: De host heeft ZFS }
+        current: { type: integer, description: zfs_arc_dnode_limit_percent nu }
+        configured: { type: integer, nullable: true, description: De waarde in /etc/modprobe.d (leeg = standaard 10 na een herstart) }
+        arc_size: { type: integer, format: int64 }
+        dnode_size: { type: integer, format: int64 }
+        dnode_limit: { type: integer, format: int64 }
+        prune_cpu: { type: number, description: CPU van de arc_prune-threads (% van één kern) }
+        prune_count: { type: integer, format: int64 }
+        mode: { $ref: "#/components/schemas/ZfsMode" }
+        desired: { type: integer, description: De limiet die ClusterForge nastreeft }
+        pending: { type: boolean, description: De host wijkt nog af van de gekozen limiet }
+        alarm: { type: string }
+        measured_at: { type: string, format: date-time }
+        applied_at: { type: string, format: date-time }
+        error: { type: string }
     DiskWear:
       type: object
       required: [items, warn, every_hours]

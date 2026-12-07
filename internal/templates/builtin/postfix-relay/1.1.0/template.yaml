@@ -76,8 +76,10 @@ params:
     help: >-
       Komma-gescheiden CIDR's van je interne VLAN's, zoals
       192.168.10.0/24,192.168.113.0/24. Nooit 0.0.0.0/0: alleen deze netwerken
-      mogen mail via de relay sturen. Ruimer dan /8 kan niet.
-    pattern: '[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])(,[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2]))*'
+      mogen mail via de relay sturen. Ruimer dan /8 kan niet. Tot 2000 tekens
+      (zo'n 100 netwerken); een spatie na de komma mag.
+    max_length: 2000
+    pattern: '[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])( ?, ?[0-9]{1,3}(\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2]))*'
   - name: test_to
     type: string
     label: Ontvanger van de testmail

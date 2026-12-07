@@ -2869,3 +2869,11 @@ type ZabbixSnapshot struct {
 	Nvps         pgtype.Float8
 	Queue        *int32
 }
+
+type ZfsHostTuning struct {
+	NodeID            uuid.UUID
+	Managed           bool
+	DnodeLimitPercent int32
+	UpdatedBy         *uuid.UUID
+	UpdatedAt         time.Time
+}
