@@ -96,6 +96,9 @@ var Catalog = []Plugin{
 		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",
 		Default: true, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
+	// Jonas 8/12: config-back-up van hosts en OPNsense.
+	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
+		Default: true, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).

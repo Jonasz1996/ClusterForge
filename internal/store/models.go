@@ -776,6 +776,55 @@ type CommandRevision struct {
 	CreatedBy *uuid.UUID
 }
 
+type ConfigbackupNode struct {
+	NodeID     uuid.UUID
+	Enabled    bool
+	ExtraPaths []string
+	SkipPaths  []string
+	TriedAt    *time.Time
+	Error      string
+	Failures   int32
+}
+
+type ConfigbackupOpnsense struct {
+	ID        uuid.UUID
+	Name      string
+	Url       string
+	VerifyTls bool
+	Enabled   bool
+	KeyID     string
+	Secret    []byte
+	CreatedAt time.Time
+	TriedAt   *time.Time
+	Error     string
+	Failures  int32
+}
+
+type ConfigbackupSetting struct {
+	ID        bool
+	Settings  []byte
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
+type ConfigbackupVersion struct {
+	ID          uuid.UUID
+	NodeID      *uuid.UUID
+	OpnsenseID  *uuid.UUID
+	TakenAt     time.Time
+	SeenAt      time.Time
+	Reason      string
+	Format      string
+	Fingerprint string
+	Size        int32
+	Files       int32
+	Manifest    []byte
+	Pinned      bool
+	Note        string
+	KeyID       string
+	Data        []byte
+}
+
 type CronJob struct {
 	ID             uuid.UUID
 	ClusterID      uuid.UUID

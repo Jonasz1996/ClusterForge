@@ -28,6 +28,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
+	"github.com/Jonasz1996/clusterforge/internal/configbackup"
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
@@ -138,6 +139,7 @@ type Server struct {
 	mailrelay    *mailrelay.Service
 	zfs          *zfstune.Service
 	netreqs      *netreqs.Service
+	configBackup *configbackup.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
 	notify       *notify.Service
@@ -296,6 +298,8 @@ type Deps struct {
 	ZFS *zfstune.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
+	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
+	ConfigBackup *configbackup.Service
 	// Updates en Commands werken de nodes bij en draaien eigen commando's
 	// (fase 10).
 	Updates  *updates.Service
@@ -407,6 +411,7 @@ func New(d Deps) *Server {
 		mailrelay:    d.MailRelay,
 		zfs:          d.ZFS,
 		netreqs:      d.NetReqs,
+		configBackup: d.ConfigBackup,
 		updates:      d.Updates,
 		commands:     d.Commands,
 		crowdsec:     d.CrowdSec,
