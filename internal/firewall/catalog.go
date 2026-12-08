@@ -178,6 +178,9 @@ var Templates = map[string][]portSpec{
 		// De camera-opnemer op de camera-node (rol camera, 7/12): alleen het
 		// platform (een clusterlid) praat met hem.
 		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640")),
+		// De browser-container (parameter browser, 8/12) op de browser-node:
+		// alleen het platform op de VIP-node praat ermee.
+		lbl("Browser (Chromium), van het platform", tcp(ClassCluster, "3000")),
 		// De TURN-server van Gesprekken (parameter turn, 7/12): van buiten
 		// (de router stuurt door naar het VIP), alleen actief op de node met
 		// het VIP; elders luistert er niets.
