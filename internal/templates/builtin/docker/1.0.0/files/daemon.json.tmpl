@@ -4,5 +4,8 @@
     "max-size": "{{ .params.log_max_size }}",
     "max-file": "{{ .params.log_max_files }}"
   },
-  "live-restore": true
+  "live-restore": true,
+  "default-address-pools": [
+    { "base": "10.200.0.0/15", "size": 24 }
+  ]
 }

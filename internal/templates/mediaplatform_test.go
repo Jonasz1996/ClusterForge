@@ -309,6 +309,7 @@ while [ $# -gt 0 ]; do [ "$1" = -f ] && echo dump > "$2"; shift; done`,
 w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep + ` 0.025; i=$((i + 1)); done; }
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
+network) case "$2" in inspect) eval "n=\${$#}"; cat "$CF_TEST_DIR/net-$n" 2>/dev/null || exit 1;; rm) rm -f "$CF_TEST_DIR/net-$3";; esac;;
 inspect) cat "$CF_TEST_DIR/app-state" 2>/dev/null;;
 ps) case "$*" in *project=cf-upscaler*|*project=cf-ondertitelaar*) [ -f "$CF_TEST_DIR/gpu-running" ] && echo gpu1; exit 0;; esac
   [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
@@ -2148,10 +2149,35 @@ func TestMediaPlatformGpu(t *testing.T) {
 		!strings.Contains(g, "UPSCALER_TOKEN="+envValue(env, "UPSCALE_WORKER_KEY")+"\n") {
 		t.Fatalf("platform-gpu.env:\n%s", g)
 	}
-	n.set(map[string]*string{"gpu-running": on("")})
+	// Bug 8/12: elke helper een vast subnet buiten 192.168.
+	for h, sub := range map[string]string{"ondertitelaar": "10.203.16.0/24", "upscaler": "10.203.17.0/24"} {
+		b, _ := os.ReadFile(filepath.Join(n.dir, "etc/platform-gpu-net-"+h+".yaml"))
+		if !strings.Contains(string(b), "        - subnet: "+sub+"\n") || !strings.Contains(l, "-f "+filepath.Join(n.dir, "etc/platform-gpu-net-"+h+".yaml")) {
+			t.Fatalf("vast subnet %s: %s\n%s", h, b, l)
+		}
+	}
+	n.set(map[string]*string{"gpu-running": on(""), "net-cf-ondertitelaar_default": on("10.203.16.0/24 |cf-ondertitelaar"),
+		"net-cf-upscaler_default": on("10.203.17.0/24 |cf-upscaler")})
 	if out, err := n.run("gpu", "--check"); err != nil {
 		t.Fatalf("gpu --check na de start: %v %s", err, out)
 	}
+	// Het netwerk kreeg van Docker 192.168.16.0/20 (jbogaertmedia 8/12):
+	// check faalt, gpu zet de helper neer en maakt het netwerk opnieuw.
+	n.set(map[string]*string{"net-cf-ondertitelaar_default": on("192.168.16.0/20 |cf-ondertitelaar")})
+	if _, err := n.run("gpu", "--check"); err == nil {
+		t.Fatal("gpu --check met het netwerk in 192.168")
+	}
+	_ = os.Remove(filepath.Join(n.dir, "log"))
+	if out, err := n.run("gpu"); err != nil || !strings.Contains(n.log(), "-p cf-ondertitelaar") || !strings.Contains(n.log(), " down\n") ||
+		!strings.Contains(n.log(), "docker network rm cf-ondertitelaar_default") || strings.Contains(n.log(), "network rm cf-upscaler_default") {
+		t.Fatalf("netwerk opnieuw: %v %s\n%s", err, out, n.log())
+	}
+	// Met de hand gemaakt (geen compose-label): ook opnieuw.
+	n.set(map[string]*string{"net-cf-ondertitelaar_default": on("10.203.16.0/24 |")})
+	if _, err := n.run("gpu", "--check"); err == nil {
+		t.Fatal("gpu --check met een netwerk zonder compose-label")
+	}
+	n.set(map[string]*string{"net-cf-ondertitelaar_default": on("10.203.16.0/24 |cf-ondertitelaar")})
 	// De kaart weg (of GPU_NAAM leeg): stoppen.
 	must(t, os.Remove(smi))
 	if _, err := n.run("gpu", "--check"); err == nil {

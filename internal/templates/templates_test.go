@@ -257,11 +257,17 @@ func TestRenderDocker(t *testing.T) {
 		LogDriver   string            `json:"log-driver"`
 		LogOpts     map[string]string `json:"log-opts"`
 		LiveRestore bool              `json:"live-restore"`
+		Pools       []struct {
+			Base string `json:"base"`
+			Size int    `json:"size"`
+		} `json:"default-address-pools"`
 	}
 	if err := json.Unmarshal([]byte(steps[1].File.Content), &daemon); err != nil {
 		t.Fatalf("daemon.json: %v\n%s", err, steps[1].File.Content)
 	}
-	if daemon.LogDriver != "json-file" || daemon.LogOpts["max-size"] != "100M" || daemon.LogOpts["max-file"] != "3" || !daemon.LiveRestore {
+	// Bug 8/12: nooit een subnet in 192.168 (zoals internal/dockernet).
+	if daemon.LogDriver != "json-file" || daemon.LogOpts["max-size"] != "100M" || daemon.LogOpts["max-file"] != "3" || !daemon.LiveRestore ||
+		len(daemon.Pools) != 1 || daemon.Pools[0].Base != "10.200.0.0/15" || daemon.Pools[0].Size != 24 {
 		t.Fatalf("daemon.json: %+v", daemon)
 	}
 	if d := steps[2].Command; d == nil || !strings.Contains(d.Run, "systemctl restart docker") || !strings.Contains(d.Unless, "/etc/clusterforge/docker-door-clusterforge") {

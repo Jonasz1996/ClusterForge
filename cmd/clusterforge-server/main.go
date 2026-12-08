@@ -53,6 +53,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/disaster"
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
+	"github.com/Jonasz1996/clusterforge/internal/dockernet"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
@@ -439,6 +440,11 @@ func serve() error {
 	mrl.Specs, mrl.Notify = dep, ntf
 	// Bugs 7/12 punt 2: ZFS-instellingen van de Proxmox-hosts (plugin zfs).
 	zfs := zfstune.NewService(pool, ev, log, &noderun.Runner{Bus: bus}, pvh)
+	// Bug 8/12: Docker-subnetten buiten 192.168 (plugin docker-subnetten);
+	// Docker herstart buiten het updatevenster alleen als het veilig is.
+	dnet := dockernet.NewService(ev, log, &noderun.Runner{Bus: bus}, dkr, func(ctx context.Context, h dockerhost.Host) planner.Window {
+		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
+	})
 	// Firewall-vereisten per rol op OPNsense (plugin firewallvereisten, 7/12).
 	nrq := netreqs.NewService(pool, ev, opnSvc, nil, log)
 	// Config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -675,6 +681,7 @@ func serve() error {
 	loop("mailrelay", mrl.Watch)
 	loop("ntfyenv", mrl.WatchEnv)
 	loop("zfstune", zfs.Watch)
+	loop("dockernet", dnet.Watch)
 	loop("netreqs", nrq.Loop)
 	loop("configbackup", cfb.Loop)
 	loop("aiqueue", aiSvc.Loop)
@@ -718,7 +725,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, ZFS: zfs, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, ZFS: zfs, DockerNet: dnet, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

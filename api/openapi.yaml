@@ -2094,6 +2094,39 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /docker-subnets:
+    get:
+      operationId: getDockerSubnets
+      summary: Docker-subnetten per node, buiten 192.168 (plugin docker-subnetten)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DockerSubnetsView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /docker-subnets/check:
+    post:
+      operationId: checkDockerSubnets
+      summary: Alle nodes (of één) meteen nakijken en herstellen wat veilig kan (admin, plugin docker-subnetten)
+      parameters:
+        - { name: node, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "202": { description: Loopt op de achtergrond }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /docker-subnets/nodes/{nodeId}/restart:
+    post:
+      operationId: restartDockerForSubnets
+      summary: Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten)
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202": { description: Loopt op de achtergrond }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /zfs:
     get:
       operationId: getZfsTuning
@@ -22857,6 +22890,49 @@ components:
                     size_bytes: { type: integer, format: int64 }
               vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
               cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    DockerSubnetsView:
+      type: object
+      required: [nodes, lan, pool, pool_size, reserved, every_minutes]
+      properties:
+        nodes: { type: array, items: { $ref: "#/components/schemas/DockerSubnetsNode" } }
+        lan: { type: string, description: Wat Docker nooit mag gebruiken (192.168.0.0/16) }
+        pool: { type: string, description: De default-address-pool die ClusterForge zet }
+        pool_size: { type: integer }
+        reserved: { type: string, description: Voor vaste subnetten (GPU-helpers), buiten de pool }
+        every_minutes: { type: integer }
+    DockerSubnetsNetwork:
+      type: object
+      required: [name, id, subnets, running, all]
+      properties:
+        name: { type: string }
+        id: { type: string }
+        subnets: { type: array, items: { type: string } }
+        running: { type: integer }
+        all: { type: integer, description: Ook gestopte containers }
+        project: { type: string }
+    DockerSubnetsNode:
+      type: object
+      required: [node_id, hostname, online, docker, active, live_restore, running, pools_ok, pools, restart_needed, conflicts, networks, actions]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        cluster: { type: string }
+        online: { type: boolean }
+        docker: { type: boolean }
+        active: { type: boolean }
+        live_restore: { type: boolean }
+        running: { type: integer, description: Draaiende containers }
+        pools_ok: { type: boolean, description: daemon.json heeft default-address-pools buiten 192.168 }
+        pools: { type: array, items: { type: string } }
+        restart_needed: { type: boolean, description: daemon.json gewijzigd na de start van Docker }
+        restart_at: { type: string, format: date-time, description: Volgende updatevenster waarin ClusterForge herstart }
+        window: { type: string }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/DockerSubnetsNetwork" } }
+        networks: { type: integer }
+        alarm: { type: string }
+        actions: { type: array, items: { type: string }, description: Laatste herstellingen }
+        measured_at: { type: string, format: date-time }
+        error: { type: string }
     ZfsView:
       type: object
       required: [hosts, recommended, min, max, prune_alarm_pct, every_minutes]
