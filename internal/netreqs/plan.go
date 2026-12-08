@@ -547,10 +547,37 @@ func (p *planner) ingress(app *App, r *Role, base string, e templates.NetRule) {
 	if len(tg) > 0 {
 		dstIf = p.ifaceOf(net.ParseIP(tg[0]))
 	}
+	// role:<rol>: de nodes van een andere rol van dit cluster, op hun eigen
+	// interfaces (camera-opnemer: de medianodes naar de API).
+	var srcIfs []*Iface
+	if rn, ok := strings.CutPrefix(from, "role:"); ok {
+		var ips []string
+		for _, rr := range app.Roles {
+			if rr.Name != rn {
+				continue
+			}
+			for _, h := range rr.Hosts {
+				if ip := net.ParseIP(h.IP); ip != nil {
+					if i := p.ifaceOf(ip); i != nil && !slices.Contains(srcIfs, i) {
+						srcIfs = append(srcIfs, i)
+					}
+					ips = append(ips, h.IP)
+				}
+			}
+		}
+		if len(ips) == 0 {
+			p.skip(app, r.Name, key, "filter", text, "de rol "+rn+" heeft geen nodes achter deze firewall")
+			return
+		}
+		from = p.alias(app.Name, aliasName(app.Slug, rn), "host", "nodes van "+app.Name+" rol "+rn, append(ips, app.VIPs...))
+	}
 	var ifs []*Iface
 	for i := range p.in.Ifaces {
 		x := &p.in.Ifaces[i]
 		if x == p.wan || x == dstIf || len(x.Nets) == 0 || p.ifaceProtected(x) {
+			continue
+		}
+		if srcIfs != nil && !slices.Contains(srcIfs, x) {
 			continue
 		}
 		if fromIP, fromNet, err := net.ParseCIDR(from); err == nil {

@@ -26,7 +26,7 @@ Vraag van Jonas: "laat je firewall-aanpassingen ook aan ClusterForge weten zodat
 
 - Alias `cfr_<cluster>_<rol>` (host): nodes + VIP's. Bron van uitgaande regels.
 - Uitgaand: alias `cfr_<cluster>_<rol>_ext` (namen) en `…_ext_net` (vaste reeksen), elk een pass-regel TCP 80/443 op de interface van de nodes. `egress_ports` naar een FQDN krijgt alias `cfr_f_<naam>`. Doel in hetzelfde net als de nodes: geen regel nodig.
-- `ingress_lan`: pass van de LAN-bron naar het VIP (of de nodes) op alle interfaces behalve WAN, de beschermde en die van het doel zelf.
+- `ingress_lan`: `from` is een net, een alias of `role:<rol>` (de nodes van een andere rol van hetzelfde cluster, regel alleen op hun interface). Anders pass van de LAN-bron naar het VIP (of de nodes) op alle interfaces behalve WAN, de beschermde en die van het doel zelf.
 - `wan_forward`: port forward op WAN (`wanip` → VIP, lokale poort = beginpoort) plus een pass-regel op WAN naar het VIP.
 - `publish_npm`: pass van `cfr_npm` (nodes + VIP van het NPM-cluster) naar het VIP op de interface van NPM; zonder NPM-cluster in ClusterForge een checklistpunt voor `Nginx_backend_hosts`/`Nginx_backend_poorten`.
 - Poortbereiken altijd via een poortalias `cfr_p_<lo>_<hi>` (`lo:hi`), want het bereikformaat in de MVC-velden verschilt per versie.
@@ -43,6 +43,7 @@ Vraag van Jonas: "laat je firewall-aanpassingen ook aan ClusterForge weten zodat
 | Template / rol | Vereisten |
 |---|---|
 | media-platform / node | uitgaand TCP 80/443 any, TCP/UDP 1024-65535 any (met Mediabeheer), TCP 11434 → 192.168.10.151 (zelfde net: geen regel); WAN 6881 tcp/udp (met Mediabeheer), TURN 3478 tcp/udp + 49160-49200 udp → VIP (met parameter turn); LAN TCP 22000 → VIP (Syncthing); NPM → VIP:80 (Browser; TCP 3000 blijft lokaal) |
+| media-platform / camera | medianodes (`from: role:node`) → opnemer TCP 8640 (`camera_port`, target nodes); uitgaand TCP 80/443 naar alias CT_domotica_extern; RTSP/ONVIF binnen VLAN 30 en DNS/NTP via de gateway: geen eigen regel |
 | rustdesk 1.1.0 (Remote & Gaming) / node | api.rustdesk.com; WAN 21115-21117/tcp, 21116/udp, 21118-21119/tcp; LAN Moonlight Web tcp 8080 + udp 40000-40100 (params, alleen met Moonlight) |
 | homepage / node | TCP 443 naar api.open-meteo.com, geocoding-api.open-meteo.com, html.duckduckgo.com, lite.duckduckgo.com, www.bing.com, www.mojeek.com |
 | postfix-relay / relay | ntfy.sh, fcm/oauth2.googleapis.com; TCP 587 → smtp-relay.brevo.com; LAN tcp 25/80/443 → VIP |
