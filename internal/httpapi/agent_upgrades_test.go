@@ -60,9 +60,11 @@ type upgradeNode struct {
 	cfg      *agent.Config
 	mu       sync.Mutex
 	rollback bool
-	broken   bool
-	stop     func()
-	done     chan struct{}
+	// once: alleen de eerstvolgende update wordt teruggezet (bug 8/12, I9).
+	once   bool
+	broken bool
+	stop   func()
+	done   chan struct{}
 }
 
 func (n *upgradeNode) exec(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -112,7 +114,8 @@ func (n *upgradeNode) halt() {
 func (n *upgradeNode) restart() {
 	n.halt()
 	n.mu.Lock()
-	rb := n.rollback
+	rb := n.rollback || n.once
+	n.once = false
 	n.mu.Unlock()
 	if rb {
 		state := filepath.Join(n.root, "var/lib/clusterforge/agent-state.json")
@@ -319,6 +322,62 @@ func TestAgentUpgrades(t *testing.T) {
 	if seen["node.agent_upgraded"] != 5 || seen["node.agent_upgrade_failed"] != 2 || seen["cluster.agent_upgrade_auto"] != 2 ||
 		seen["settings.agent_upgrade_auto"] != 1 {
 		t.Fatalf("events: %v", seen)
+	}
+}
+
+// Bug 8/12: een update die één keer teruggezet wordt, probeert de taak zelf
+// opnieuw (I9); nodes zonder cluster gaan door na een mislukte node.
+func TestAgentUpgradeRetryAndLoose(t *testing.T) {
+	e, c := adminClient(t)
+	offerAgent(t, e, "nieuwe agent")
+	var a, b node
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "docker"}, &a)
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "i9"}, &b)
+	na := startUpgradeNode(t, e, c, a.ID, strings.Repeat("4", 32))
+	nb := startUpgradeNode(t, e, c, b.ID, strings.Repeat("5", 32))
+	var v upgradeView
+	eventually(t, "twee verouderde agents", func() bool {
+		c.do("GET", "/api/v1/agent-upgrades", nil, &v)
+		return v.states() == "docker=outdated* i9=outdated*"
+	})
+	na.mu.Lock()
+	na.broken = true
+	na.mu.Unlock()
+	nb.mu.Lock()
+	nb.once = true
+	nb.mu.Unlock()
+	var started struct {
+		Jobs []job `json:"jobs"`
+	}
+	if s := c.do("POST", "/api/v1/agent-upgrades", map[string]any{"all": true}, &started); s != http.StatusAccepted || len(started.Jobs) != 1 {
+		t.Fatalf("bijwerken: %d %+v", s, started)
+	}
+	j := waitJob(t, c, started.Jobs[0].ID)
+	if j.Status != "failed" || !strings.Contains(j.Error, "1 van 2 agents niet bijgewerkt") || !strings.Contains(j.Error, "docker:") {
+		t.Fatalf("taak: %+v", j)
+	}
+	if log := strings.Join(j.Steps[1].Log, "\n"); !strings.Contains(log, "eerste poging mislukt") || !strings.Contains(log, "terug na") {
+		t.Fatalf("log i9: %s", log)
+	}
+	c.do("GET", "/api/v1/agent-upgrades", nil, &v)
+	if got := v.states(); got != "docker=failed i9=current" {
+		t.Fatalf("na bijwerken: %s", got)
+	}
+	var evs struct {
+		Items []struct {
+			Action  string         `json:"action"`
+			Payload map[string]any `json:"payload"`
+		} `json:"items"`
+	}
+	c.do("GET", "/api/v1/events?limit=100", nil, &evs)
+	failed := map[string]int{}
+	for _, ev := range evs.Items {
+		if ev.Action == "node.agent_upgrade_failed" {
+			failed[ev.Payload["hostname"].(string)]++
+		}
+	}
+	if failed["docker"] != 1 || failed["i9"] != 0 {
+		t.Fatalf("meldingen: %v", failed)
 	}
 }
 

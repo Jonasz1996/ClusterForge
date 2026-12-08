@@ -299,6 +299,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	// Tests werken agents op elk uur vanzelf bij, niet alleen 's nachts.
 	upg.InWindow = func(time.Time) bool { return true }
 	upg.Interval, upg.Poll, upg.Back, upg.RollbackAfter = 0, 20*time.Millisecond, 5*time.Second, time.Second
+	upg.RetryPause = 10 * time.Millisecond
 	upg.Changed = eval.Kick
 	acf := agentconf.NewService(pool, ev, log, runner, bus)
 	acf.NATSPort, acf.Poll, acf.Back, acf.RollbackAfter = bus.Port(), 20*time.Millisecond, 8*time.Second, time.Second

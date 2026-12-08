@@ -113,7 +113,8 @@ type WebChecker interface {
 // Service doet het bijwerken en verhuizen.
 type Service struct {
 	standby     standbyWatch
-	standbyHook func(action string) // tests
+	standbyHook func(action string)      // tests
+	alignHook   func(host, image string) // tests
 	// Web: nil slaat de poortcontrole per agent over.
 	Web    WebChecker
 	pool   *pgxpool.Pool

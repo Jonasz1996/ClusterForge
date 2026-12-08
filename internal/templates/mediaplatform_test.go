@@ -2542,3 +2542,52 @@ func TestMediaPlatformCameraEigenNetwerk(t *testing.T) {
 		t.Fatal("adres zonder prefix aanvaard")
 	}
 }
+
+// Bug 8/12 (punt 4): CAMERA_URL en het token stonden in platform-camera.env,
+// maar niemand riep camera-koppel aan. De timer cf-platform-status doet het
+// nu vanzelf op de node met het VIP, één keer per inhoud van het bestand.
+func TestMediaPlatformCameraZelf(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"camera_nodes": 1})
+	c.Nodes = append(c.Nodes, NodeInfo{Hostname: "media-camera-01", Role: "camera", Index: 1, Address: "192.168.30.60", Prefix: 24, Interface: "eth0"})
+	c.Node = &c.Nodes[0]
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	must(t, os.WriteFile(filepath.Join(n.dir, "bin/psql"), []byte(`#!/bin/sh
+case "$*" in *to_regclass*) echo t; exit 0;; esac
+sql=$(cat); printf '%s\n--\n' "$sql" >> "$CF_TEST_DIR/sql"
+case "$sql" in *recorder_url*=*) cat "$CF_TEST_DIR/cam-check" 2>/dev/null;; esac
+exit 0
+`), 0o755))
+	sql := func() string {
+		b, _ := os.ReadFile(filepath.Join(n.dir, "sql"))
+		_ = os.Remove(filepath.Join(n.dir, "sql"))
+		return string(b)
+	}
+	// Zonder VIP: niets.
+	n.set(map[string]*string{"vip": nil})
+	n.mpStatus()
+	if strings.Contains(sql(), "recorder_url") {
+		t.Fatal("camera gekoppeld zonder VIP")
+	}
+	n.set(map[string]*string{"vip": on("")})
+	n.mpStatus()
+	if q := sql(); !strings.Contains(q, "UPDATE setting") || !strings.Contains(q, "'recorder_url', :'url'::text") {
+		t.Fatalf("niet gekoppeld:\n%s", q)
+	}
+	if b, err := os.ReadFile(filepath.Join(n.dir, "varlib/platform-camera.koppel")); err != nil || len(strings.TrimSpace(string(b))) != 64 {
+		t.Fatalf("geen vingerafdruk: %v %q", err, b)
+	}
+	// Zelfde bestand: niet opnieuw.
+	n.mpStatus()
+	if strings.Contains(sql(), "recorder_url") {
+		t.Fatal("opnieuw gekoppeld zonder wijziging")
+	}
+	// Ander adres: opnieuw.
+	pc := filepath.Join(n.dir, "etc/platform-camera.env")
+	b, _ := os.ReadFile(pc)
+	must(t, os.WriteFile(pc, []byte(strings.ReplaceAll(string(b), "192.168.30.60", "192.168.30.204")), 0o600))
+	n.mpStatus()
+	if q := sql(); !strings.Contains(q, "UPDATE setting") {
+		t.Fatalf("na een nieuw adres niet gekoppeld:\n%s", q)
+	}
+}

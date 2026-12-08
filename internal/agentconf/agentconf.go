@@ -660,3 +660,78 @@ func seconds(d time.Duration) string {
 	}
 	return fmt.Sprintf("%d min %d s", s/60, s%60)
 }
+
+// EnsureServerURL zet het serveradres van één agent om naar het interne
+// adres (Instellingen of CF_NATS_ADVERTISE) als hij nog een ander adres
+// gebruikt, bijvoorbeeld de publieke naam achter NPM. Bug 8/12 (punt 2): de
+// agent van "Docker" haalde de nieuwe agent via clusterforge.jbogaert.be en
+// kreeg een time-out. Alleen het serveradres verandert; NATS blijft. De
+// agent test het nieuwe adres eerst en houdt het oude als het niet werkt.
+// Een mislukking is geen fout: de update probeert het dan met het oude adres.
+func (s *Service) EnsureServerURL(ctx context.Context, logf func(string, ...any), node uuid.UUID, reason string) {
+	e, err := s.Endpoints(ctx, "")
+	if err != nil || e.ServerURL == "" || e.ServerSource == SourceRequest {
+		return
+	}
+	cur, err := s.q.GetReconfigureAgent(ctx, node)
+	if err != nil || cur.ServerUrl == "" || cur.ServerUrl == e.ServerURL {
+		return
+	}
+	var proto int32
+	var host string
+	if err := s.pool.QueryRow(ctx, `SELECT a.protocol_version, n.hostname FROM agents a JOIN nodes n ON n.id = a.node_id
+		WHERE a.node_id = $1 AND a.revoked_at IS NULL`, node).Scan(&proto, &host); err != nil || int(proto) < protocol.ReconfigureSince {
+		return
+	}
+	logf("de agent haalt bestanden van %s; eerst omzetten naar het interne adres %s", cur.ServerUrl, e.ServerURL)
+	sent := s.Now()
+	cmd := protocol.Command{
+		ID: "reconfigure-server-" + uuid.NewString(), Action: protocol.CmdAgentReconfigure,
+		Deadline: sent.Add(protocol.ReconfigureTimeout), Reason: reason,
+		Reconfigure: &protocol.AgentReconfigure{ServerURL: e.ServerURL},
+	}
+	cctx, cancel := context.WithTimeout(ctx, protocol.ReconfigureTimeout+30*time.Second)
+	res, err := s.bus.Command(cctx, node, cmd)
+	cancel()
+	for _, l := range res.Output {
+		logf("%s", l)
+	}
+	switch {
+	case err != nil:
+		logf("omzetten lukte niet (%v); verder met %s", err, cur.ServerUrl)
+		return
+	case !res.OK:
+		logf("omzetten lukte niet (%s); verder met %s", res.Error, cur.ServerUrl)
+		return
+	case res.Repeat:
+		return
+	}
+	wctx, cancel := context.WithTimeout(ctx, s.Back)
+	defer cancel()
+	err = pollEvery(wctx, s.Poll, func(ctx context.Context) (bool, error) {
+		c, err := s.q.GetReconfigureAgent(ctx, node)
+		if err != nil || c.HeartbeatAt == nil || !c.HeartbeatAt.After(sent) {
+			return false, nil
+		}
+		if c.ServerUrl == e.ServerURL {
+			return true, nil
+		}
+		// Teruggezet: de agent praat weer met het oude adres.
+		return !c.HeartbeatAt.Before(sent.Add(s.RollbackAfter)), nil
+	})
+	after, _ := s.q.GetReconfigureAgent(context.WithoutCancel(ctx), node)
+	if err != nil || after.ServerUrl != e.ServerURL {
+		logf("de agent bleef op %s; de update gebruikt dat adres", or(after.ServerUrl, cur.ServerUrl))
+		return
+	}
+	logf("de agent gebruikt nu %s", e.ServerURL)
+	if s.Changed != nil {
+		s.Changed()
+	}
+	if s.ev != nil {
+		_ = s.ev.Write(context.WithoutCancel(ctx), nil, events.Event{
+			Actor: events.System(), SubjectType: "node", SubjectID: node.String(), Action: "node.agent_reconfigured",
+			Payload: map[string]any{"hostname": host, "server_url": e.ServerURL, "from_server_url": cur.ServerUrl, "reason": reason},
+		})
+	}
+}

@@ -513,6 +513,31 @@ camera_koppel() {
   echo "Camera: opnemer $curl_ staat in het platform (Beheer, Plugins, Camera's); zet daar de plugin aan."
 }
 
+# camera_zelf (bug 8/12): CAMERA_URL en het token stonden in
+# platform-camera.env, maar niets zette ze in het platform tot iemand
+# camera-koppel met de hand draaide. De timer cf-platform-status roept dit
+# elke minuut aan op de node met het VIP: verandert het bestand, of klopt de
+# stand in de database niet, dan koppelt het opnieuw. Een vingerafdruk van
+# het bestand houdt het goedkoop; pas na een gelukte koppeling (met tabel
+# setting) wordt die bewaard.
+CAMERA_STAMP=/var/lib/clusterforge/platform-camera.koppel
+camera_zelf() {
+  [ -f "$CAMERA_ENV" ] || return 0
+  sum=$(sha256sum "$CAMERA_ENV" 2>/dev/null | cut -d' ' -f1)
+  [ -n "$sum" ] && [ "$(cat "$CAMERA_STAMP" 2>/dev/null)" = "$sum" ] && return 0
+  c_url=$(sed -n 's/^CAMERA_URL=//p' "$CAMERA_ENV" 2>/dev/null | tail -n 1)
+  if [ -z "$c_url" ]; then
+    echo "$sum" > "$CAMERA_STAMP"
+    return 0
+  fi
+  command -v psql >/dev/null || return 0
+  [ "$(platform_psql -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null)" = t ] || return 0
+  if camera_koppel --check >/dev/null 2>&1 || camera_koppel >/dev/null 2>&1; then
+    mkdir -p "${CAMERA_STAMP%/*}" && echo "$sum" > "$CAMERA_STAMP"
+    logger -t cf-platform "camera-opnemer $c_url staat in het platform" 2>/dev/null || true
+  fi
+}
+
 # --- AI-assistent (plugin assistent van het platform, 7/12) -----------------
 # Zet de plugin assistent aan of uit en vult zijn instellingen in (adres van
 # Ollama, model, pauzevensters) in de stand van de plugins (setting plugins,
@@ -1768,6 +1793,7 @@ val() { # val <id> <label> <tekst> [bytes]
 human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "$1 B"; }
 status() {
   STIL=""; [ "${1:-}" = --stil ] && STIL=1
+  if [ -n "$STIL" ] && has_vip; then camera_zelf; fi
   rev=$(cat /var/lib/clusterforge/platform-image.rev 2>/dev/null)
   role="stand-by"; has_vip && role=actief
   overgestapt || role=voor-overstap

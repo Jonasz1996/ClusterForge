@@ -539,3 +539,25 @@ func TestPVESnapshotLXC(t *testing.T) {
 		t.Fatalf("gelukt: stand %s (%s), calls %v", st.State, st.Error, h.calls)
 	}
 }
+
+// Bug 8/12 (media3): delsnapshot van een half afgebroken snapshot gaf 255;
+// de agent probeert het dan met --force.
+func TestPVEDelSnapshotForce(t *testing.T) {
+	root := pveRoot(t)
+	run := protocol.PVERun{Action: protocol.PVEDelSnapshot, Type: "lxc", VMID: 148, Snapshot: "cfupd20261207T0040"}
+	h := &fakeHost{reply: func(cmd string) (string, int) {
+		if cmd == "pct delsnapshot 148 cfupd20261207T0040" {
+			return "zfs error: could not find any snapshots to destroy", 255
+		}
+		return "", 0
+	}}
+	_, st := pveRun(t, root, h, nil, run)
+	if st.State != protocol.RunOK || len(h.called("pct delsnapshot 148 cfupd20261207T0040 --force")) != 1 {
+		t.Fatalf("stand %s (%s), calls %v", st.State, st.Error, h.calls)
+	}
+	h = &fakeHost{reply: func(string) (string, int) { return "", 0 }}
+	_, st = pveRun(t, root, h, nil, run)
+	if st.State != protocol.RunOK || len(h.called("--force")) != 0 {
+		t.Fatalf("gelukt: stand %s, calls %v", st.State, h.calls)
+	}
+}

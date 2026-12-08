@@ -721,7 +721,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed",
+	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready", "clusterforge.standby_image_failed", "crowdsec.parser_silent", "configbackup.failed",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}

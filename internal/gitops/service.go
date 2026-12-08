@@ -68,6 +68,10 @@ type Service struct {
 	// er op geen node iets verandert; nil voor niemand. De database-
 	// instructies van een samengesteld cluster lopen dan nog (fase 9).
 	Applied func(ctx context.Context, clusterID uuid.UUID)
+	// DefaultServerURL geeft het adres voor agents (Instellingen of het
+	// interne adres); nil of leeg = geen. Nieuwe nodes melden zich daar
+	// aan als de aanvraag en de Git-koppeling geen adres geven (bug 8/12).
+	DefaultServerURL func(ctx context.Context) string
 
 	// Interval is de tijd tussen twee polls; 0 laat Run niet pollen, alleen
 	// op Kick reageren.
@@ -507,3 +511,12 @@ func HeadCommit(r store.GitRepo) *Commit {
 }
 
 func (c Commit) String() string { return fmt.Sprintf("%s %q", short(c.SHA), c.Title()) }
+
+// serverURLOr geeft url, anders het adres voor agents.
+func (s *Service) serverURLOr(ctx context.Context, url string) string {
+	url = strings.TrimSpace(url)
+	if url == "" && s.DefaultServerURL != nil {
+		url = strings.TrimSpace(s.DefaultServerURL(ctx))
+	}
+	return url
+}
