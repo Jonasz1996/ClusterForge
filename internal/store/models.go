@@ -1933,6 +1933,13 @@ type NodeStatus struct {
 	CpuPressure   pgtype.Float4
 }
 
+type NotifyCentral struct {
+	ID        bool
+	Settings  []byte
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
 type NotifyDelivery struct {
 	ID        int64
 	Ts        time.Time
@@ -1953,6 +1960,24 @@ type NotifyLog struct {
 	Key      string
 	Outcome  string
 	Channels int32
+}
+
+type NotifyProblem struct {
+	Key        string
+	ID         string
+	Topic      string
+	Title      string
+	Body       string
+	Event      string
+	Priority   int32
+	Resolvable bool
+	ClusterID  *uuid.UUID
+	OpenedAt   time.Time
+	LastAt     time.Time
+	SentAt     time.Time
+	Count      int32
+	ResolvedAt *time.Time
+	MailedAt   *time.Time
 }
 
 type NotifySetting struct {

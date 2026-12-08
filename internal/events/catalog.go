@@ -357,6 +357,7 @@ var Known = map[string]Spec{
 	"dockernet.conflict_resolved":   {CategoryInventory, "Botsing van Docker-subnet opgelost"},
 	"configfile.written":            {CategorySecurity, "Configbestand geschreven op een node"},
 	"configbackup.settings_changed": {CategorySecurity, "Instellingen van de config-back-up gewijzigd"},
+	"meldcentrum.settings_changed":  {CategorySecurity, "Instellingen van de centrale meldingen gewijzigd"},
 	"configbackup.node_changed":     {CategorySecurity, "Config-back-up van een node aangepast"},
 	"configbackup.taken":            {CategorySecurity, "Nieuwe versie van een config-back-up"},
 	"configbackup.failed":           {CategorySecurity, "Config-back-up mislukt"},

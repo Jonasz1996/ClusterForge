@@ -52,6 +52,8 @@ var standalone = map[string]bool{"daily": true, "weekly": true, "remind": true, 
 var eventLabels = map[string]string{
 	"service.down": "Dienst plat", "service.up": "Dienst werkt weer", "daily": "Dagoverzicht", "weekly": "Weekrapport",
 	"remind": "Herinnering Wat moet ik doen", "certificates": "Certificaten die verlopen", "bundle": "Gebundelde meldingen",
+	// Centrale meldingen (8/12).
+	"central.ntfy_down": "ntfy plat", "central.ntfy_refused": "ntfy weigert de meldingen", "test.problem": "Testprobleem",
 }
 
 // EventLabel geeft de naam van een soort melding voor mensen.
@@ -66,6 +68,15 @@ func msgKey(m Message) string { return m.Event + "|" + m.Title }
 
 // deliver beslist per melding wat ermee gebeurt en stuurt ze.
 func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secret, msgs []Message) {
+	// Plugin centrale-meldingen: kanaal per app, prioriteit en probleem-ID;
+	// een herhaling van een open probleem gaat niet opnieuw (wel geteld).
+	if c := s.centralHook(); c != nil {
+		keep, rep := c.Prepare(ctx, msgs)
+		for _, m := range rep {
+			s.logOutcome(ctx, m, OutcomeRepeat, 0)
+		}
+		msgs = keep
+	}
 	// Backlog 201: tijdens de stille uren gaat wat niet kritiek is alleen
 	// naar de kanalen die de stille uren niet volgen.
 	all := st
@@ -87,7 +98,7 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 			s.logOutcome(ctx, m, OutcomeQuiet, 0)
 		case st.Rules.MutedAt(m.Event, s.Now()) || st.Rules.MutedAt(k, s.Now()) || m.Cluster != "" && st.Rules.MutedAt(ClusterMuteKey(m.Cluster), s.Now()):
 			s.logOutcome(ctx, m, OutcomeMuted, 0)
-		case !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
+		case m.Seq == "" && !standalone[m.Event] && (seen[k] || s.sentRecently(ctx, k)):
 			s.logOutcome(ctx, m, OutcomeRepeat, 0)
 		default:
 			seen[k] = true
@@ -101,7 +112,9 @@ func (s *Service) deliver(ctx context.Context, st Settings, sec map[string]Secre
 	bundle := st.Rules.Bundle != "off"
 	var loose, bundled []Message
 	for _, m := range rest {
-		if bundle && !standalone[m.Event] {
+		// Een probleem met een ID gaat altijd los: Opgelost moet het kunnen
+		// vervangen.
+		if bundle && !standalone[m.Event] && m.Seq == "" {
 			bundled = append(bundled, m)
 		} else {
 			loose = append(loose, m)
@@ -166,8 +179,12 @@ func (s *Service) sendAll(ctx context.Context, st Settings, sec map[string]Secre
 }
 
 func (s *Service) sendTo(ctx context.Context, c Channel, sec map[string]Secret, m Message) {
-	if err := s.send(ctx, c, sec[c.ID], m, false); err != nil {
+	err := s.send(ctx, c, sec[c.ID], m, false)
+	if err != nil {
 		s.log.Warn("melding sturen mislukt", "channel", c.Name, "err", err)
+	}
+	if h := s.centralHook(); h != nil && m.Seq != "" {
+		h.Sent(ctx, c, m, err)
 	}
 }
 

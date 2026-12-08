@@ -42,6 +42,28 @@ type Message struct {
 	// Cluster is het id van het cluster waar de melding over gaat, als er
 	// één is (backlog 236: per cluster dempen). Gaat niet mee naar buiten.
 	Cluster string
+	// Node is het id van de node, als de melding over één node gaat; de
+	// centrale meldingen zoeken er het cluster bij. Gaat niet mee naar buiten.
+	Node string
+
+	// Velden van de centrale meldingen (plugin centrale-meldingen, 8/12).
+	// Zonder de plugin blijven ze leeg en verandert er niets.
+
+	// Key is vast voor hetzelfde probleem (bv. cluster:<id>, zabbix:<eventid>).
+	Key string
+	// Resolvable: ClusterForge meldt zelf als dit probleem voorbij is.
+	Resolvable bool
+	// Resolve: dit bericht sluit het probleem met dezelfde Key.
+	Resolve bool
+	// Priority is de ntfy-prioriteit 1-5 volgens de vaste tabel; 0 volgt
+	// Level (info 3, waarschuwing 4, kritiek 5).
+	Priority int
+	// Topic vervangt het topic van een ntfy-kanaal op server TopicHost
+	// (host[:poort]); andere kanalen houden hun eigen topic.
+	Topic, TopicHost string
+	// Seq is de probleem-ID als ntfy-sequence-ID: een volgend bericht met
+	// dezelfde Seq (zoals Opgelost) vervangt de melding op de gsm (ntfy 2.16+).
+	Seq string
 }
 
 // FieldError is een fout in wat de gebruiker invulde.
@@ -113,6 +135,9 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 			return err
 		}
 		topic := strings.Trim(pu.Path, "/")
+		if m.Topic != "" && m.TopicHost != "" && strings.EqualFold(pu.Host, m.TopicHost) {
+			topic = m.Topic
+		}
 		pu.Path = "/"
 		u = pu.String()
 		prio := 3
@@ -122,7 +147,13 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		case "critical":
 			prio = 5
 		}
+		if m.Priority >= 1 && m.Priority <= 5 {
+			prio = m.Priority
+		}
 		p := map[string]any{"topic": topic, "title": m.Title, "message": body, "priority": prio}
+		if m.Seq != "" {
+			p["sequence_id"] = m.Seq
+		}
 		if len(m.Tags) > 0 {
 			p["tags"] = m.Tags
 		}

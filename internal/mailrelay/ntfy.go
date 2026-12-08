@@ -355,3 +355,56 @@ func (s *Service) WatchEnv(ctx context.Context) {
 		t.Reset(15 * time.Minute)
 	}
 }
+
+// Central is de ntfy van de eerste Postfix-relay met ntfy aan, voor de
+// centrale meldingen (plugin centrale-meldingen, 8/12): waar ClusterForge
+// naartoe stuurt, de nodes (om ntfy en Postfix ook zonder VIP te bereiken)
+// en de afzender en ontvanger van het mailvangnet.
+type Central struct {
+	Cluster uuid.UUID
+	Name    string
+	// Internal is http://VIP; Host is het VIP (zoals in de kanaal-URL).
+	Internal, Host string
+	// Nodes zijn de adressen van de nodes (zonder VIP).
+	Nodes []string
+	// Topic is het topic van ClusterForge.
+	Topic string
+	// Sender en TestTo komen uit de parameters van de relay.
+	Sender, TestTo string
+}
+
+// CentralNtfy geeft de ntfy voor de centrale meldingen; ok is false zonder
+// Postfix-relay met ntfy aan.
+func (s *Service) CentralNtfy(ctx context.Context) (Central, bool, error) {
+	if s.Specs == nil {
+		return Central{}, false, nil
+	}
+	rs, err := s.relays(ctx)
+	if err != nil || len(rs) == 0 {
+		return Central{}, false, err
+	}
+	r := rs[0]
+	c := Central{Cluster: r.cluster, Name: r.name, Internal: r.info.Internal, Topic: r.info.Topic}
+	c.Host = strings.TrimPrefix(r.info.Internal, "http://")
+	if d, err := s.Specs.Desired(ctx, r.cluster); err == nil {
+		str := func(k string) string {
+			if v, ok := d.Spec.Params[k]; ok && v != nil {
+				return fmt.Sprint(v)
+			}
+			return ""
+		}
+		c.Sender, c.TestTo = str("sender"), str("test_to")
+	}
+	rows, err := s.pool.Query(ctx, `SELECT coalesce(host(primary_ip), '') FROM nodes WHERE cluster_id = $1 ORDER BY lower(hostname)`, r.cluster)
+	if err != nil {
+		return c, true, nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		if rows.Scan(&ip) == nil && ip != "" {
+			c.Nodes = append(c.Nodes, ip)
+		}
+	}
+	return c, true, rows.Err()
+}

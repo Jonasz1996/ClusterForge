@@ -145,6 +145,7 @@ var classes = map[string]Class{
 	"dockernet.conflict_resolved":         ClassInfo,
 	"configfile.written":                  ClassChange,
 	"configbackup.settings_changed":       ClassChange,
+	"meldcentrum.settings_changed":        ClassChange,
 	"configbackup.node_changed":           ClassChange,
 	"configbackup.taken":                  ClassInfo,
 	"configbackup.failed":                 ClassInfo,
