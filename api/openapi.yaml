@@ -2233,6 +2233,47 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /seaweed-check:
+    get:
+      operationId: getSeaweedCheck
+      summary: SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedCheckView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /seaweed-check/clusters/{clusterId}/fsck:
+    post:
+      operationId: runSeaweedFsck
+      summary: De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202":
+          description: Loopt op de achtergrond
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedFsckStarted" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /seaweed-check/runs/{runId}:
+    get:
+      operationId: getSeaweedFsckRun
+      summary: Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedFsckRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /zfs:
     get:
       operationId: getZfsTuning
@@ -23148,6 +23189,106 @@ components:
                     size_bytes: { type: integer, format: int64 }
               vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
               cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    SeaweedCheckView:
+      type: object
+      required: [clusters, weekday, hour, storm_lines, storm_window_min]
+      properties:
+        clusters: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckCluster" } }
+        weekday: { type: integer, description: Dag van de wekelijkse controle (0 zondag) }
+        hour: { type: integer }
+        storm_lines: { type: integer, description: Zoveel 404-regels in het venster is een storm }
+        storm_window_min: { type: integer }
+    SeaweedCheckCluster:
+      type: object
+      required: [cluster_id, name, fsck_node, next_run, running, runs, nodes, versions, notices]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        fsck_node: { type: string, description: Node waarop volume.fsck loopt (de leider van de masters als het kan) }
+        next_run: { type: string, format: date-time }
+        running: { type: boolean }
+        last: { $ref: "#/components/schemas/SeaweedFsckRun" }
+        runs: { type: array, items: { $ref: "#/components/schemas/SeaweedFsckRun" } }
+        nodes: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckNode" } }
+        versions: { type: array, items: { type: string } }
+        notices: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckNotice" } }
+    SeaweedCheckNotice:
+      type: object
+      required: [level, text]
+      properties:
+        level: { type: string, enum: [crit, warn] }
+        text: { type: string }
+    SeaweedCheckNode:
+      type: object
+      required: [node_id, hostname, online, version, roles, leader]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        online: { type: boolean }
+        version: { type: string }
+        roles: { type: array, items: { type: string } }
+        leader: { type: boolean }
+        mount: { $ref: "#/components/schemas/SeaweedCheckMount" }
+    SeaweedCheckMount:
+      type: object
+      required: [unit, storm]
+      properties:
+        unit: { type: string }
+        measured_at: { type: string, format: date-time }
+        measure: { $ref: "#/components/schemas/SeaweedMountMeasure" }
+        storm: { type: boolean }
+        error: { type: string }
+        last_unclean: { type: string, format: date-time }
+    SeaweedMountMeasure:
+      type: object
+      required: [lines, fids, top, samples, restarts, result, started, active]
+      properties:
+        lines: { type: integer, description: Regels over een niet gevonden chunk in het venster }
+        fids: { type: integer }
+        top:
+          type: array
+          items:
+            type: object
+            required: [fid, count]
+            properties:
+              fid: { type: string }
+              count: { type: integer }
+        samples: { type: array, items: { type: string } }
+        restarts: { type: integer, description: NRestarts van systemd (herstarts na crash, OOM of kill) }
+        result: { type: string }
+        started: { type: string }
+        active: { type: string }
+    SeaweedFsckStarted:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    SeaweedFsckRun:
+      type: object
+      required: [id, cluster_id, hostname, trigger, state, started_at, lost, partial, files, error]
+      properties:
+        id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        trigger: { type: string, enum: [schedule, manual, mount_restart] }
+        state: { type: string, enum: [running, clean, missing, failed] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        lost: { type: integer, description: Bestanden met chunks die op alle kopieën ontbreken }
+        partial: { type: integer, description: Bestanden met chunks die op een deel van de kopieën ontbreken }
+        files: { type: array, items: { $ref: "#/components/schemas/SeaweedFsckFile" } }
+        error: { type: string }
+        output: { type: string }
+    SeaweedFsckFile:
+      type: object
+      required: [path, volumes, nodes, all_copies]
+      properties:
+        path: { type: string }
+        volumes: { type: array, items: { type: integer } }
+        nodes: { type: array, items: { type: string } }
+        all_copies: { type: boolean }
+        volume_gone: { type: boolean }
     DockerSubnetsView:
       type: object
       required: [nodes, lan, pool, pool_size, reserved, every_minutes]

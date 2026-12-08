@@ -115,9 +115,16 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "replica:" + cluster + ":" + str("hostname"), true, e.Action == "cluster.database_replica_healed"
 	case "cluster.database_start_alarm", "cluster.database_start_fixed":
 		return "dbstart:" + cluster + ":" + str("hostname"), true, e.Action == "cluster.database_start_fixed"
+	case "seaweed.fsck_lost", "seaweed.fsck_lost_resolved":
+		return "seaweedlost:" + cluster, true, e.Action == "seaweed.fsck_lost_resolved"
+	case "seaweed.fsck_partial", "seaweed.fsck_partial_resolved":
+		return "seaweedpartial:" + cluster, true, e.Action == "seaweed.fsck_partial_resolved"
+	case "seaweed.mount_404_storm", "seaweed.mount_404_ok":
+		return "seaweed404:" + node + ":" + str("unit"), true, e.Action == "seaweed.mount_404_ok"
 	case "cluster.database_stuck_alarm", "cluster.database_orphan_alarm", "cluster.database_conns_alarm",
 		"zfs.arc_prune_alarm", "node.service_crashloop", "vip.flapping", "disk.smart_failed", "disk.wear_high",
-		"clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed", "security.tool_timeout":
+		"clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed", "security.tool_timeout",
+		"seaweed.fsck_failed", "seaweed.mount_restarted":
 		// Een alarm zonder eigen "voorbij"-event: één probleem per plek.
 		where := node
 		if where == "" {

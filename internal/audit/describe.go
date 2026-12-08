@@ -518,6 +518,26 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "seaweed.fsck_lost":
+		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op alle kopieën (volume.fsck op %s)", str(p, "name"), num(p["lost"]), str(p, "hostname"))
+	case "seaweed.fsck_lost_resolved":
+		return fmt.Sprintf("SeaweedFS van %s: geen bestanden meer met verloren chunks (waren er %s)", str(p, "name"), num(p["was"]))
+	case "seaweed.fsck_partial":
+		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op een deel van de kopieën", str(p, "name"), num(p["partial"]))
+	case "seaweed.fsck_partial_resolved":
+		return fmt.Sprintf("SeaweedFS van %s: geen gedeeltelijk ontbrekende chunks meer", str(p, "name"))
+	case "seaweed.fsck_failed":
+		return fmt.Sprintf("SeaweedFS-controle van %s mislukt", str(p, "name")) + colon(str(p, "error"))
+	case "seaweed.fsck_clean":
+		return fmt.Sprintf("SeaweedFS-controle van %s: geen ontbrekende chunks", str(p, "name"))
+	case "seaweed.fsck_requested":
+		return fmt.Sprintf("SeaweedFS-controle van %s gevraagd", str(p, "name"))
+	case "seaweed.mount_404_storm":
+		return fmt.Sprintf("weed mount (%s) op %s: %s keer een chunk niet gevonden in %s min", str(p, "unit"), str(p, "hostname"), num(p["lines"]), num(p["minutes"]))
+	case "seaweed.mount_404_ok":
+		return fmt.Sprintf("weed mount (%s) op %s: 404-storm voorbij", str(p, "unit"), str(p, "hostname"))
+	case "seaweed.mount_restarted":
+		return fmt.Sprintf("weed mount (%s) op %s hard herstart (%s)", str(p, "unit"), str(p, "hostname"), str(p, "result"))
 	case "crowdsec.parser_silent":
 		return fmt.Sprintf("CrowdSec op %s: bron %s las %s regels en herkende er geen enkele (verkeerd type of parser?)", str(p, "hostname"), str(p, "source"), num(p["read"]))
 	case "crowdsec.parser_ok":

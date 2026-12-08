@@ -4500,6 +4500,69 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for SeaweedCheckNoticeLevel.
+const (
+	SeaweedCheckNoticeLevelCrit SeaweedCheckNoticeLevel = "crit"
+	SeaweedCheckNoticeLevelWarn SeaweedCheckNoticeLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedCheckNoticeLevel enum.
+func (e SeaweedCheckNoticeLevel) Valid() bool {
+	switch e {
+	case SeaweedCheckNoticeLevelCrit:
+		return true
+	case SeaweedCheckNoticeLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeaweedFsckRunState.
+const (
+	SeaweedFsckRunStateClean   SeaweedFsckRunState = "clean"
+	SeaweedFsckRunStateFailed  SeaweedFsckRunState = "failed"
+	SeaweedFsckRunStateMissing SeaweedFsckRunState = "missing"
+	SeaweedFsckRunStateRunning SeaweedFsckRunState = "running"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedFsckRunState enum.
+func (e SeaweedFsckRunState) Valid() bool {
+	switch e {
+	case SeaweedFsckRunStateClean:
+		return true
+	case SeaweedFsckRunStateFailed:
+		return true
+	case SeaweedFsckRunStateMissing:
+		return true
+	case SeaweedFsckRunStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeaweedFsckRunTrigger.
+const (
+	SeaweedFsckRunTriggerManual       SeaweedFsckRunTrigger = "manual"
+	SeaweedFsckRunTriggerMountRestart SeaweedFsckRunTrigger = "mount_restart"
+	SeaweedFsckRunTriggerSchedule     SeaweedFsckRunTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedFsckRunTrigger enum.
+func (e SeaweedFsckRunTrigger) Valid() bool {
+	switch e {
+	case SeaweedFsckRunTriggerManual:
+		return true
+	case SeaweedFsckRunTriggerMountRestart:
+		return true
+	case SeaweedFsckRunTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityScanInputProfile.
 const (
 	Snel      SecurityScanInputProfile = "snel"
@@ -17160,6 +17223,65 @@ type RunbookSteps struct {
 	} `json:"steps"`
 }
 
+// SeaweedCheckCluster defines model for SeaweedCheckCluster.
+type SeaweedCheckCluster struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+
+	// FsckNode Node waarop volume.fsck loopt (de leider van de masters als het kan)
+	FsckNode string               `json:"fsck_node"`
+	Last     *SeaweedFsckRun      `json:"last,omitempty"`
+	Name     string               `json:"name"`
+	NextRun  time.Time            `json:"next_run"`
+	Nodes    []SeaweedCheckNode   `json:"nodes"`
+	Notices  []SeaweedCheckNotice `json:"notices"`
+	Running  bool                 `json:"running"`
+	Runs     []SeaweedFsckRun     `json:"runs"`
+	Versions []string             `json:"versions"`
+}
+
+// SeaweedCheckMount defines model for SeaweedCheckMount.
+type SeaweedCheckMount struct {
+	Error       *string              `json:"error,omitempty"`
+	LastUnclean *time.Time           `json:"last_unclean,omitempty"`
+	Measure     *SeaweedMountMeasure `json:"measure,omitempty"`
+	MeasuredAt  *time.Time           `json:"measured_at,omitempty"`
+	Storm       bool                 `json:"storm"`
+	Unit        string               `json:"unit"`
+}
+
+// SeaweedCheckNode defines model for SeaweedCheckNode.
+type SeaweedCheckNode struct {
+	Hostname string             `json:"hostname"`
+	Leader   bool               `json:"leader"`
+	Mount    *SeaweedCheckMount `json:"mount,omitempty"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+	Online   bool               `json:"online"`
+	Roles    []string           `json:"roles"`
+	Version  string             `json:"version"`
+}
+
+// SeaweedCheckNotice defines model for SeaweedCheckNotice.
+type SeaweedCheckNotice struct {
+	Level SeaweedCheckNoticeLevel `json:"level"`
+	Text  string                  `json:"text"`
+}
+
+// SeaweedCheckNoticeLevel defines model for SeaweedCheckNotice.Level.
+type SeaweedCheckNoticeLevel string
+
+// SeaweedCheckView defines model for SeaweedCheckView.
+type SeaweedCheckView struct {
+	Clusters []SeaweedCheckCluster `json:"clusters"`
+	Hour     int                   `json:"hour"`
+
+	// StormLines Zoveel 404-regels in het venster is een storm
+	StormLines     int `json:"storm_lines"`
+	StormWindowMin int `json:"storm_window_min"`
+
+	// Weekday Dag van de wekelijkse controle (0 zondag)
+	Weekday int `json:"weekday"`
+}
+
 // SeaweedFacts SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
 type SeaweedFacts struct {
 	Configs *[]struct {
@@ -17220,6 +17342,66 @@ type SeaweedFacts struct {
 		Replications *map[string]int `json:"replications,omitempty"`
 		Volumes      int             `json:"volumes"`
 	} `json:"volume,omitempty"`
+}
+
+// SeaweedFsckFile defines model for SeaweedFsckFile.
+type SeaweedFsckFile struct {
+	AllCopies  bool     `json:"all_copies"`
+	Nodes      []string `json:"nodes"`
+	Path       string   `json:"path"`
+	VolumeGone *bool    `json:"volume_gone,omitempty"`
+	Volumes    []int    `json:"volumes"`
+}
+
+// SeaweedFsckRun defines model for SeaweedFsckRun.
+type SeaweedFsckRun struct {
+	ClusterId  openapi_types.UUID `json:"cluster_id"`
+	Error      string             `json:"error"`
+	Files      []SeaweedFsckFile  `json:"files"`
+	FinishedAt *time.Time         `json:"finished_at,omitempty"`
+	Hostname   string             `json:"hostname"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Lost Bestanden met chunks die op alle kopieën ontbreken
+	Lost   int                 `json:"lost"`
+	NodeId *openapi_types.UUID `json:"node_id,omitempty"`
+	Output *string             `json:"output,omitempty"`
+
+	// Partial Bestanden met chunks die op een deel van de kopieën ontbreken
+	Partial   int                   `json:"partial"`
+	StartedAt time.Time             `json:"started_at"`
+	State     SeaweedFsckRunState   `json:"state"`
+	Trigger   SeaweedFsckRunTrigger `json:"trigger"`
+}
+
+// SeaweedFsckRunState defines model for SeaweedFsckRun.State.
+type SeaweedFsckRunState string
+
+// SeaweedFsckRunTrigger defines model for SeaweedFsckRun.Trigger.
+type SeaweedFsckRunTrigger string
+
+// SeaweedFsckStarted defines model for SeaweedFsckStarted.
+type SeaweedFsckStarted struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// SeaweedMountMeasure defines model for SeaweedMountMeasure.
+type SeaweedMountMeasure struct {
+	Active string `json:"active"`
+	Fids   int    `json:"fids"`
+
+	// Lines Regels over een niet gevonden chunk in het venster
+	Lines int `json:"lines"`
+
+	// Restarts NRestarts van systemd (herstarts na crash
+	Restarts int      `json:"restarts"`
+	Result   string   `json:"result"`
+	Samples  []string `json:"samples"`
+	Started  string   `json:"started"`
+	Top      []struct {
+		Count int    `json:"count"`
+		Fid   string `json:"fid"`
+	} `json:"top"`
 }
 
 // SecurityAcceptInput defines model for SecurityAcceptInput.
@@ -23923,6 +24105,15 @@ type ServerInterface interface {
 	// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
 	// (GET /runbook-steps)
 	ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams)
+	// GetSeaweedCheck SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+	// (GET /seaweed-check)
+	GetSeaweedCheck(w http.ResponseWriter, r *http.Request)
+	// RunSeaweedFsck De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+	// (POST /seaweed-check/clusters/{clusterId}/fsck)
+	RunSeaweedFsck(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetSeaweedFsckRun Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+	// (GET /seaweed-check/runs/{runId})
+	GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
@@ -27655,6 +27846,24 @@ func (_ Unimplemented) RiskWhatIf(w http.ResponseWriter, r *http.Request) {
 // ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
 // (GET /runbook-steps)
 func (_ Unimplemented) ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSeaweedCheck SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+// (GET /seaweed-check)
+func (_ Unimplemented) GetSeaweedCheck(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunSeaweedFsck De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+// (POST /seaweed-check/clusters/{clusterId}/fsck)
+func (_ Unimplemented) RunSeaweedFsck(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSeaweedFsckRun Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+// (GET /seaweed-check/runs/{runId})
+func (_ Unimplemented) GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -43379,6 +43588,72 @@ func (siw *ServerInterfaceWrapper) ListRunbookSteps(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetSeaweedCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetSeaweedCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSeaweedCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunSeaweedFsck operation middleware
+func (siw *ServerInterfaceWrapper) RunSeaweedFsck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunSeaweedFsck(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSeaweedFsckRun operation middleware
+func (siw *ServerInterfaceWrapper) GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSeaweedFsckRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSecurity operation middleware
 func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
 
@@ -46549,6 +46824,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/docker-subnets/nodes/{nodeId}/restart", wrapper.RestartDockerForSubnets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/seaweed-check", wrapper.GetSeaweedCheck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/seaweed-check/clusters/{clusterId}/fsck", wrapper.RunSeaweedFsck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/seaweed-check/runs/{runId}", wrapper.GetSeaweedFsckRun)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)

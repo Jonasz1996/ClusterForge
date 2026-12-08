@@ -76,6 +76,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/resources"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
+	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
@@ -143,6 +144,7 @@ type Server struct {
 	meldcentrum  *meldcentrum.Service
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
+	seaweedCheck *seaweedcheck.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
@@ -306,6 +308,8 @@ type Deps struct {
 	ZFS *zfstune.Service
 	// DockerNet: Docker-subnetten buiten 192.168 (plugin docker-subnetten, 8/12).
 	DockerNet *dockernet.Service
+	// SeaweedCheck: kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12).
+	SeaweedCheck *seaweedcheck.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -425,6 +429,7 @@ func New(d Deps) *Server {
 		meldcentrum:  d.MeldCentrum,
 		zfs:          d.ZFS,
 		dockerNet:    d.DockerNet,
+		seaweedCheck: d.SeaweedCheck,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,
