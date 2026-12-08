@@ -478,6 +478,11 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 				if k == "http2_support" {
 					continue
 				}
+				// SSL afdwingen en websockets aan in NPM is nooit drift
+				// (8/12, media host 106): ClusterForge zet ze nooit uit.
+				if onlyUp[k] && h.fields()[k] == true {
+					continue
+				}
 				// Testlijst 3: de gewenste naam met een tikfout (proxmox50.bogaert.be)
 				// is geen drift als NPM de rechtgezette naam heeft.
 				if k == "domain_names" && typoOnly(val, h.DomainNames, st.Domain) {
@@ -535,7 +540,7 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			}
 		} else {
 			var cur *Probe
-			if p, ok := probes[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)]; ok {
+			if p, ok := probes[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)]; ok && p.Conclusive() {
 				cur = &p
 				v.TargetProbe = &p
 				v.TargetAlive = p.Alive()
@@ -739,6 +744,11 @@ func otherApps(out []HostView, probes Probes) {
 		}
 	}
 }
+
+// onlyUp zijn velden die ClusterForge alleen aanzet, nooit uit: staan ze aan
+// in NPM, dan is dat de gewenste staat (8/12: media heeft websockets nodig
+// voor Gesprekken en meldingen, en SSL afdwingen staat er bewust aan).
+var onlyUp = map[string]bool{"ssl_forced": true, "allow_websocket_upgrade": true, "http2_support": true}
 
 // wantHTTP2 legt HTTP/2 vast in de gewenste waarden van een beheerde host
 // met een certificaat (8/12, media.jbogaert.be host 106): Terugzetten zet

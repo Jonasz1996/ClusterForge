@@ -419,6 +419,9 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 		data, err := s.readNPM(ctx, st)
 		s.saveRead(ctx, "npm", data, err)
 		failed = failed || err != nil
+		if err == nil {
+			s.raiseDesired(ctx, data)
+		}
 		// Testlijst 3: de doelen zelf bekijken, in de achtergrond.
 		if s.probing.CompareAndSwap(false, true) {
 			go func() {

@@ -3,6 +3,8 @@ package publish
 import (
 	"testing"
 	"time"
+
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 func TestOtherApps(t *testing.T) {
@@ -40,5 +42,63 @@ func TestWrongPage(t *testing.T) {
 	}, "http://192.168.103.240:9000")
 	if hosts[0].OtherApp != "Jellyfin" || len(hosts[0].Problems) != 1 || hosts[1].OtherApp != "" || hosts[2].OtherApp != "" || hosts[3].OtherApp != "" {
 		t.Fatalf("%q %q %q %q %+v", hosts[0].OtherApp, hosts[1].OtherApp, hosts[2].OtherApp, hosts[3].OtherApp, hosts[0].Problems)
+	}
+}
+
+// 8/12, media host 106: een IP-doel gaat als de naam van de host met Connect
+// naar het IP, want de agent weigert een IP in het adres.
+func TestProbeCheckIP(t *testing.T) {
+	c := probeCheck("http://192.168.10.145:80/", "media.jbogaert.be")
+	if c.URL != "http://media.jbogaert.be:80/" || c.Connect != "192.168.10.145" {
+		t.Errorf("IP-doel: %+v", c)
+	}
+	if err := (&protocol.WebRequest{Op: protocol.WebOpCheckURL, Check: c}).Validate(); err != nil {
+		t.Errorf("de agent weigert: %v", err)
+	}
+	c = probeCheck("https://[fd00::5]:8443/", "Media.jbogaert.be")
+	if c.URL != "https://media.jbogaert.be:8443/" || c.Connect != "fd00::5" {
+		t.Errorf("IPv6: %+v", c)
+	}
+	if c := probeCheck("http://app.lan.jbogaert.be:80/", "media.jbogaert.be"); c.URL != "http://app.lan.jbogaert.be:80/" || c.Connect != "" {
+		t.Errorf("naam als doel: %+v", c)
+	}
+	if c := probeCheck("http://192.168.10.145:80/", ""); c.Connect != "" {
+		t.Errorf("zonder naam: %+v", c)
+	}
+}
+
+// Een geweigerde probe (ongeldig adres) zegt niets over het doel.
+func TestProbeConclusive(t *testing.T) {
+	if (Probe{Error: `nginx-extern-failover: ongeldig adres "http://192.168.10.145:80/"`}).Conclusive() {
+		t.Error("oude ongeldig-adres-probe telt")
+	}
+	if (Probe{Error: "x", Refused: true}).Conclusive() {
+		t.Error("geweigerd telt")
+	}
+	if !(Probe{Error: "dial tcp 192.168.10.145:80: connect: connection refused"}).Conclusive() {
+		t.Error("echte fout telt niet")
+	}
+}
+
+// 8/12, media host 106: SSL afdwingen en websockets aan in NPM zijn geen
+// drift, en een geweigerde probe geeft geen doel_weg, doel_dood of opruimen.
+func TestBuildHostsMedia106(t *testing.T) {
+	st := Settings{Domain: "jbogaert.be", Defaults: DefaultDefaults()}
+	npm := NPMRead{Hosts: []NPMHost{{ID: 106, DomainNames: []string{"media.jbogaert.be"}, ForwardScheme: "http", ForwardHost: "192.168.10.145",
+		ForwardPort: 80, SSLForced: true, AllowWebsocketUpgrade: true, HTTP2Support: true}}}
+	desired := npm.Hosts[0].fields()
+	desired["ssl_forced"], desired["allow_websocket_upgrade"], desired["http2_support"] = false, false, false
+	managed := map[int]managedHost{106: {NPMHostID: 106, Desired: desired}}
+	probes := Probes{"http://192.168.10.145:80/": {Error: `nginx-extern-failover: ongeldig adres "http://192.168.10.145:80/"`, At: time.Now()}}
+	hosts := buildHosts(st, nil, nil, nil, npm, AKRead{}, false, managed, time.Now(), "", probes)
+	if len(hosts) != 1 {
+		t.Fatalf("hosts: %d", len(hosts))
+	}
+	h := hosts[0]
+	if len(h.Drift) > 0 {
+		t.Errorf("drift: %v", h.Drift)
+	}
+	if h.Cleanup || hasProblem(h, "doel_weg", "doel_dood") {
+		t.Errorf("valse probe telt: cleanup=%v problemen=%+v", h.Cleanup, h.Problems)
 	}
 }

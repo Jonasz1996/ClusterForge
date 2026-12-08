@@ -391,7 +391,15 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 			if !isManaged {
 				return Plan{}, invalid("ClusterForge beheert deze host niet; neem hem eerst over")
 			}
-			want = m.Desired
+			want = map[string]any{}
+			for k, v := range m.Desired {
+				// Nooit uitzetten wat aan staat (8/12): SSL afdwingen,
+				// websockets, HTTP/2.
+				if onlyUp[k] && have[k] == true && v != true {
+					continue
+				}
+				want[k] = v
+			}
 			p.Title = "Terugzetten zoals ClusterForge hem wil: " + h.DomainNames[0]
 		default:
 			if a.ForwardHost != "" {
@@ -1636,6 +1644,38 @@ func (s *Service) Adopt(ctx context.Context, actor events.Actor, userID *uuid.UU
 		s.event(ctx, actor, "publish.adopted", map[string]any{"count": n, "domains": names})
 	}
 	return n, nil
+}
+
+// raiseDesired legt bij beheerde hosts vast wat in NPM aan staat van de
+// velden die ClusterForge alleen aanzet (SSL afdwingen, websockets, HTTP/2):
+// de gewenste staat volgt, zodat Terugzetten ze later weer aanzet (8/12).
+func (s *Service) raiseDesired(ctx context.Context, npm *NPMRead) {
+	if npm == nil {
+		return
+	}
+	managed, err := s.managed(ctx)
+	if err != nil {
+		return
+	}
+	for _, h := range npm.Hosts {
+		m, ok := managed[h.ID]
+		if !ok || m.Desired == nil {
+			continue
+		}
+		have, changed := h.fields(), false
+		for k := range onlyUp {
+			if have[k] == true && m.Desired[k] != true {
+				m.Desired[k], changed = true, true
+			}
+		}
+		if !changed {
+			continue
+		}
+		desired, _ := json.Marshal(m.Desired)
+		if _, err := s.pool.Exec(ctx, `UPDATE publish_hosts SET desired = $2, updated_at = now() WHERE npm_host_id = $1`, h.ID, desired); err != nil {
+			s.log.Warn("publicatie: gewenste staat bijwerken", "host", h.ID, "err", err)
+		}
+	}
 }
 
 // Accept neemt de waarden van nu in NPM over als gewenst (drift aanvaarden).
