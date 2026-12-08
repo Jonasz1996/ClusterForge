@@ -1784,6 +1784,94 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /config-files:
+    get:
+      operationId: getConfigFiles
+      summary: Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+  /config-files/compare:
+    get:
+      operationId: compareConfigFile
+      summary: Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+        - { name: a, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: b, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConfigFile
+      summary: Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}/diff:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: diffConfigFile
+      summary: Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string } }
+        - { name: to, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}/write:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: writeConfigFile
+      summary: Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "202":
+          description: Taak aangemaakt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /config-backups:
     get:
       operationId: getConfigBackups

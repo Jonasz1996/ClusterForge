@@ -12,6 +12,8 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/configbackup"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/jobs"
+	"github.com/Jonasz1996/clusterforge/internal/store"
 )
 
 // Config-back-up (plugin configbackup, 8/12); de pagina is
@@ -369,4 +371,91 @@ func (s *Server) RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// --- configbestanden beheren (plugin configbestanden, 8/12) -------------
+
+func (s *Server) GetConfigFiles(w http.ResponseWriter, r *http.Request) {
+	if s.cbOff(w) {
+		return
+	}
+	cs, err := s.configBackup.FilesOverview(r.Context())
+	if err != nil {
+		s.cbError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"clusters": cs})
+}
+
+func (s *Server) GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId uuid.UUID, params gen.GetConfigFileParams) {
+	if s.cbOff(w) {
+		return
+	}
+	p, _ := principalFrom(r.Context())
+	d, err := s.configBackup.FileDetail(r.Context(), nodeId, params.Path, p.User.Role == store.UserRoleAdmin)
+	if err != nil {
+		s.cbError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId uuid.UUID, params gen.DiffConfigFileParams) {
+	if s.cbOff(w) {
+		return
+	}
+	from, to := "", "live"
+	if params.From != nil {
+		from = *params.From
+	}
+	if params.To != nil {
+		to = *params.To
+	}
+	d, err := s.configBackup.FileDiff(r.Context(), nodeId, params.Path, from, to)
+	if err != nil {
+		s.cbError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) CompareConfigFile(w http.ResponseWriter, r *http.Request, params gen.CompareConfigFileParams) {
+	if s.cbOff(w) {
+		return
+	}
+	d, err := s.configBackup.CompareNodes(r.Context(), params.Path, params.A, params.B)
+	if err != nil {
+		s.cbError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (s *Server) WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok || s.cbOff(w) {
+		return
+	}
+	var in struct {
+		configbackup.WriteInput
+		opnConfirmInput
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
+	if !decode(w, r, &in) {
+		return
+	}
+	if !s.cbConfirm(w, r, p, in.Password, in.TotpCode, "configfile_write") {
+		return
+	}
+	j, err := s.configBackup.StartWrite(r.Context(), events.User(p.User.ID), nodeId, in.WriteInput)
+	if err != nil {
+		var be jobs.BusyError
+		if errors.As(err, &be) {
+			writeError(w, http.StatusConflict, "busy", be.Error())
+			return
+		}
+		s.cbError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, toAPIJob(j, &p.User.Username))
 }

@@ -103,6 +103,9 @@ var Catalog = []Plugin{
 	// Jonas 8/12: config-back-up van hosts en OPNsense.
 	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
 		Default: true, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
+	// Jonas 8/12: de configbestanden van de clusters beheren.
+	{Key: "configbestanden", Name: "Configbestanden beheren", Description: "Per cluster en node de configbestanden uit de config-back-up: welke tussen de nodes verschillen, live bekijken, geschiedenis, vergelijken (versies, nu, tussen nodes) en bewerken of een oude inhoud terugzetten als taak, met kopie vooraf, controle (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen; bij een fout staat de vorige inhoud terug.",
+		Default: true, Requires: []string{"configbackup"}, API: []string{"/config-files"}, Web: []string{"/configbestanden"}, Events: []string{"configfile."}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).

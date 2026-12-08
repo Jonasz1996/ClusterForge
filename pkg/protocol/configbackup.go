@@ -36,7 +36,97 @@ const (
 	ConfigBackupOpCollect = "collect"
 	// ConfigBackupOpRestore schrijft Files terug.
 	ConfigBackupOpRestore = "restore"
+	// ConfigOpRead leest één bestand (Paths[0]) zoals het nu is (vanaf
+	// ConfigEditSince).
+	ConfigOpRead = "read"
+	// ConfigOpWrite schrijft één bestand (Files[0]) als het nu nog Expect
+	// is, valideert met Validate en herlaadt met Reload; faalt de
+	// validatie of het herladen, dan zet de agent de vorige inhoud terug.
+	ConfigOpWrite = "write"
 )
+
+// ConfigEditSince is de eerste protocolversie met read en write
+// (configbestanden beheren, 8/12).
+const ConfigEditSince = 65
+
+// ConfigValidators zijn de controles die de agent na het schrijven draait.
+var ConfigValidators = map[string][]string{
+	"nginx":      {"nginx", "-t"},
+	"keepalived": {"keepalived", "-t"},
+	"haproxy":    {"haproxy", "-c", "-f", "/etc/haproxy/haproxy.cfg"},
+	"sshd":       {"sshd", "-t"},
+	"postfix":    {"postfix", "check"},
+	"apache":     {"apache2ctl", "configtest"},
+	"unbound":    {"unbound-checkconf"},
+	"sudoers":    {"visudo", "-c"},
+	"interfaces": {"ifup", "-a", "--no-act"},
+	"systemd":    {"systemd-analyze", "verify"},
+}
+
+// ConfigReloads herladen de dienst na een geslaagde validatie.
+var ConfigReloads = map[string][]string{
+	"nginx":      {"systemctl", "reload", "nginx"},
+	"keepalived": {"systemctl", "reload", "keepalived"},
+	"haproxy":    {"systemctl", "reload", "haproxy"},
+	"sshd":       {"systemctl", "reload", "ssh"},
+	"postfix":    {"systemctl", "reload", "postfix"},
+	"apache":     {"systemctl", "reload", "apache2"},
+	"unbound":    {"systemctl", "reload", "unbound"},
+	"systemd":    {"systemctl", "daemon-reload"},
+}
+
+// ConfigValidatorFor geeft de controle voor een pad, of "".
+func ConfigValidatorFor(p string) string {
+	switch {
+	case p == "/etc/nginx" || strings.HasPrefix(p, "/etc/nginx/"):
+		return "nginx"
+	case strings.HasPrefix(p, "/etc/keepalived/"):
+		return "keepalived"
+	case p == "/etc/haproxy/haproxy.cfg":
+		return "haproxy"
+	case p == "/etc/ssh/sshd_config" || strings.HasPrefix(p, "/etc/ssh/sshd_config.d/"):
+		return "sshd"
+	case p == "/etc/postfix/main.cf" || p == "/etc/postfix/master.cf":
+		return "postfix"
+	case strings.HasPrefix(p, "/etc/apache2/"):
+		return "apache"
+	case strings.HasPrefix(p, "/etc/unbound/"):
+		return "unbound"
+	case p == "/etc/sudoers" || strings.HasPrefix(p, "/etc/sudoers.d/"):
+		return "sudoers"
+	case p == "/etc/network/interfaces" || strings.HasPrefix(p, "/etc/network/interfaces.d/"):
+		return "interfaces"
+	case strings.HasPrefix(p, "/etc/systemd/system/") && (strings.HasSuffix(p, ".service") || strings.HasSuffix(p, ".timer") || strings.HasSuffix(p, ".conf")):
+		return "systemd"
+	}
+	return ""
+}
+
+// ConfigValidatorArgs geeft het commando van een controle voor path.
+func ConfigValidatorArgs(key, p string) []string {
+	argv := slices.Clone(ConfigValidators[key])
+	if key == "systemd" {
+		// Een drop-in (.conf) heeft geen losse controle.
+		if !strings.HasSuffix(p, ".service") && !strings.HasSuffix(p, ".timer") {
+			return nil
+		}
+		argv = append(argv, p)
+	}
+	return argv
+}
+
+// ConfigFileState is een bestand zoals het nu op de node staat.
+type ConfigFileState struct {
+	Path   string `json:"path"`
+	Exists bool   `json:"exists"`
+	Mode   uint32 `json:"mode,omitempty"`
+	UID    int    `json:"uid"`
+	GID    int    `json:"gid"`
+	Link   string `json:"link,omitempty"`
+	Data   []byte `json:"data,omitempty"`
+	// SHA256 van Data ("" als het bestand niet bestaat).
+	SHA256 string `json:"sha256,omitempty"`
+}
 
 const (
 	// ConfigBackupTimeout is hoe lang een verzoek mag duren.
@@ -120,8 +210,15 @@ type ConfigBackupRequest struct {
 	Deadline time.Time `json:"deadline"`
 	// Paths bij collect: bestanden of mappen (die gaan helemaal mee).
 	Paths []string `json:"paths,omitempty"`
-	// Files bij restore.
+	// Files bij restore en write.
 	Files []ConfigFile `json:"files,omitempty"`
+	// Expect bij write: de SHA256 van het bestand zoals de beheerder het
+	// las; "none" = het mag nog niet bestaan. Anders weigert de agent.
+	Expect string `json:"expect,omitempty"`
+	// Validate en Reload bij write: sleutels uit ConfigValidators en
+	// ConfigReloads.
+	Validate string `json:"validate,omitempty"`
+	Reload   string `json:"reload,omitempty"`
 }
 
 // ConfigFile is één bestand om terug te zetten.
@@ -159,6 +256,14 @@ type ConfigBackupResponse struct {
 	Files   int             `json:"files,omitempty"`
 	Missing []string        `json:"missing,omitempty"`
 	Skipped []ConfigSkipped `json:"skipped,omitempty"`
-	// Restored per bestand (restore).
+	// Restored per bestand (restore, write).
 	Restored []ConfigRestored `json:"restored,omitempty"`
+	// File bij read.
+	File *ConfigFileState `json:"file,omitempty"`
+	// Output van de controle en het herladen (write), geheimen gemaskeerd.
+	Output string `json:"output,omitempty"`
+	// RolledBack: de controle of het herladen faalde en de vorige inhoud
+	// staat terug.
+	RolledBack bool `json:"rolled_back,omitempty"`
+	Reloaded   bool `json:"reloaded,omitempty"`
 }

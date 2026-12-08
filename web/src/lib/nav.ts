@@ -306,6 +306,12 @@ export const navGroups: NavGroup[] = [
           },
         ],
       },
+      {
+        href: "/configbestanden",
+        label: "Configbestanden",
+        adminOnly: false,
+        keywords: "config configbestanden bewerken nginx keepalived haproxy sshd interfaces etc pve verschil tussen nodes geschiedenis terugzetten",
+      },
       { href: "/cronjobs", label: "Cronjobs", keywords: "cron rsync planning" },
       {
         href: "/commandos",

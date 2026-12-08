@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiFetch, getCsrfToken, unwrap } from "./api/client";
 import { authBody } from "./opnsense";
+import type { Job } from "./proxmox";
 
 export type CbSettings = {
   every_hours: number;
@@ -274,3 +275,99 @@ export const kindLabel: Record<CbNode["kind"], string> = {
   opnsense: "OPNsense (agent)",
   truenas: "TrueNAS",
 };
+
+// --- Configbestanden beheren (plugin configbestanden, 8/12) ---------------
+
+export type CfFilesNode = { id: string; hostname: string; kind: CbNode["kind"]; online: boolean; editable: boolean; last_at?: string; why?: string };
+export type CfFilesPath = { path: string; secret?: boolean; validator?: string; per_node: Record<string, string>; differs: boolean };
+export type CfFilesCluster = { name: string; nodes: CfFilesNode[]; paths: CfFilesPath[] };
+
+export type CfHistory = { version_id: string; taken_at: string; reason: string; size: number; gone?: boolean };
+export type CfFileDetail = {
+  node_id: string;
+  hostname: string;
+  path: string;
+  validator?: string;
+  reload?: string;
+  secret: boolean;
+  editable: boolean;
+  why?: string;
+  live: boolean;
+  live_error?: string;
+  exists: boolean;
+  mode?: number;
+  uid: number;
+  gid: number;
+  link?: string;
+  content?: string;
+  sha256?: string;
+  changed: boolean;
+  history: CfHistory[];
+};
+export type CfPathDiff = { from: string; to: string; diff: string; changed: number; note?: string };
+
+export function useConfigFiles() {
+  return useQuery({
+    queryKey: ["configfiles"],
+    queryFn: async () => (unwrap(await api.GET("/config-files")) as unknown as { clusters: CfFilesCluster[] }).clusters,
+    refetchInterval: 120_000,
+  });
+}
+
+export function useConfigFile(node: string | null, path: string | null) {
+  return useQuery({
+    queryKey: ["configfiles", "file", node, path],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/config-files/nodes/{nodeId}", { params: { path: { nodeId: node! }, query: { path: path! } } }),
+      ) as unknown as CfFileDetail,
+    enabled: !!node && !!path,
+  });
+}
+
+export function useConfigFileDiff(node: string, path: string, from: string | null, to = "live") {
+  return useQuery({
+    queryKey: ["configfiles", "diff", node, path, from, to],
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/config-files/nodes/{nodeId}/diff", { params: { path: { nodeId: node }, query: { path, from: from!, to } } }),
+      ) as unknown as CfPathDiff,
+    enabled: !!from,
+  });
+}
+
+export function useConfigFileCompare(path: string, a: string, b: string | null) {
+  return useQuery({
+    queryKey: ["configfiles", "compare", path, a, b],
+    queryFn: async () =>
+      unwrap(await api.GET("/config-files/compare", { params: { query: { path, a, b: b! } } })) as unknown as CfPathDiff,
+    enabled: !!b,
+  });
+}
+
+export function useConfigFileWrite() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      node,
+      code,
+      ...b
+    }: {
+      node: string;
+      code: string;
+      path: string;
+      content?: string;
+      version_id?: string;
+      expect_sha256: string;
+      reload: boolean;
+    }) =>
+      unwrap(
+        await api.POST("/config-files/nodes/{nodeId}/write", { params: { path: { nodeId: node } }, body: { ...b, ...authBody(code) } }),
+      ) as unknown as Job,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+      const again = () => qc.invalidateQueries({ queryKey: ["configfiles"] });
+      for (const ms of [5_000, 15_000, 40_000]) setTimeout(again, ms);
+    },
+  });
+}
