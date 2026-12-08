@@ -85,7 +85,10 @@ func TestMediaPlatformBrowser(t *testing.T) {
 		return string(out), err
 	}
 	exists := func(p string) bool { _, err := os.Stat(filepath.Join(dir, p)); return err == nil }
-	ups := func() int { b, _ := os.ReadFile(filepath.Join(dir, "log")); return strings.Count(string(b), "up -d --force-recreate") }
+	ups := func() int {
+		b, _ := os.ReadFile(filepath.Join(dir, "log"))
+		return strings.Count(string(b), "up -d --force-recreate")
+	}
 
 	// Een versie zonder infra/browser: niets, de handmatige blijft.
 	if out, err := run("klaar"); err != nil || !strings.Contains(out, "geen infra/browser") || exists("cfb/.clusterforge") {
