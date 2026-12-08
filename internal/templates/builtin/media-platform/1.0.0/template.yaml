@@ -493,6 +493,51 @@ params:
     help: native = de resolutie van het scherm van de browser (4K op een 4K-scherm). Moonlight Web zelf begint op 1920x1080.
     default: native
     pattern: 'native|4k|1440p|1080p|720p'
+  - name: browser
+    type: bool
+    label: Browser (Chromium) in het platform
+    help: >-
+      De browser-container van het platform (infra/browser,
+      linuxserver/chromium, compose-project cf-browser) op één node, met
+      compose en init-script vast op de gekozen versie en een wachtwoord dat
+      ClusterForge zelf maakt en in Beheer, Plugins, Browser (Chromium) zet.
+      Een andere versie of instelling maakt de container opnieuw aan (het
+      profiel in /opt/cf-browser/config blijft). Een handmatige
+      /opt/cf-browser neemt Toepassen over. Uit stopt hem en wist niets.
+    default: false
+  - name: browser_node
+    type: string
+    label: Node van de browser
+    help: >-
+      De hostname van de node waar de browser draait (één sessie, één node).
+      Leeg = de laatste node. Een andere node start hem daar met een nieuw,
+      leeg profiel: verhuis /opt/cf-browser/config zelf mee.
+    default: ""
+    pattern: '([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})?'
+  - name: browser_origin
+    type: string
+    label: Eigen adres van de browser
+    help: >-
+      Het eigen adres met https://, zoals in Nginx Proxy Manager (naar het
+      platform, met Websockets aan), bv. https://browser.jbogaert.be. Nodig met
+      Browser aan.
+    default: ""
+    pattern: '(https://[A-Za-z0-9.-]+(:[0-9]{1,5})?)?'
+  - name: browser_nas
+    type: string
+    label: NAS-bladwijzers in de browser
+    help: >-
+      Adressen voor Thunar, gescheiden door spaties, bv.
+      smb://192.168.10.203/media. Nooit een gebruiker of wachtwoord in het
+      adres: Thunar vraagt het. Leeg = geen.
+    default: ""
+    max_length: 1000
+    pattern: '((smb|sftp|ftp|davs?|nfs)://[A-Za-z0-9._~%/:+-]+( (smb|sftp|ftp|davs?|nfs)://[A-Za-z0-9._~%/:+-]+)*)?'
+  - name: browser_desktop
+    type: bool
+    label: Bureaublad rond de browser
+    help: Taakbalk, startmenu en bestandsbeheer (Thunar). Uit = Chromium alleen, over het hele venster.
+    default: true
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -575,9 +620,13 @@ roles:
         - {proto: udp, port: 40000-40100, target: nodes, when: "{{ .params.gaming }}", note: "Gaming: Moonlight WebRTC (alleen LAN, client-VLAN's)"}
         - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
         - {proto: udp, port: 21027, note: "Synchroniseren: lokale ontdekking (Syncthing), alleen LAN"}
-      # Browser: TCP 3000 blijft lokaal op de node; browser.<domein> gaat via NPM naar VIP:80.
+      # Browser: TCP 3000 alleen tussen de medianodes (zelfde VLAN, ufw: klasse
+      # cluster); browser.<domein> gaat via NPM naar VIP:80.
+      # Egress 80/443 (hierboven) dekt de Debian-bronnen voor Thunar bij een nieuwe container.
       publish_npm:
         - {port: 80}
+        # Gaming: NPM (gaming.<domein>, Websockets aan, alleen LAN) naar VIP:gaming_poort.
+        - {port: "{{ .params.gaming_poort }}", when: "{{ .params.gaming }}", note: "Gaming: Moonlight Web via NPM"}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"
@@ -769,6 +818,24 @@ roles:
           title: Moonlight Web (Gaming, alleen op de node met het VIP)
           run: /usr/local/lib/clusterforge/gaming-ctl.sh klaar
           unless: /usr/local/lib/clusterforge/gaming-ctl.sh klaar --check
+      # De browser (8/12): één container op de browser-node, vast op de
+      # versie, opnieuw aangemaakt bij elke wijziging (browser-ctl.sh).
+      - file:
+          path: /etc/clusterforge/browser.env
+          template: browser.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/browser-ctl.sh
+          template: browser-ctl.sh.tmpl
+          mode: "0755"
+      - command:
+          title: browser (Chromium, alleen op de browser-node)
+          run: /usr/local/lib/clusterforge/browser-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/browser-ctl.sh klaar --check
+      - command:
+          title: browser in het platform (adres en login)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh browser-koppel
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh browser-koppel --check
       # Veranderde er iets aan code, image of instellingen terwijl het
       # platform hier draait: opnieuw starten (alleen hier, nooit elders).
       - command:
@@ -966,6 +1033,7 @@ runbook:
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
     - { title: "Stand van Moonlight Web (Gaming)", run: "if [ -x /usr/local/lib/clusterforge/gaming-ctl.sh ]; then /usr/local/lib/clusterforge/gaming-ctl.sh status; else echo geen Gaming; fi", on: all }
+    - { title: "Stand van de browser (Chromium)", run: "if [ -x /usr/local/lib/clusterforge/browser-ctl.sh ]; then /usr/local/lib/clusterforge/browser-ctl.sh status; else echo geen browser; fi", on: all }
     - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
     - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }
   alarms:

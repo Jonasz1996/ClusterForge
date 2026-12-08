@@ -56,6 +56,9 @@ func TestNetworkBuiltin(t *testing.T) {
 		n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "40000-40100" || n.IngressLAN[1].Target != "nodes" {
 		t.Fatalf("media gaming: %+v", n.IngressLAN)
 	}
+	if len(n.PublishNPM) != 2 || n.PublishNPM[1].Port != "8080" {
+		t.Fatalf("media gaming via NPM: %+v", n.PublishNPM)
+	}
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
 		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
 	}
