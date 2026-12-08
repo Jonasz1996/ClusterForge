@@ -44,10 +44,12 @@ type Item struct {
 	Detail string
 	Href   string
 	// Lab: hoort bij een labcluster.
-	Lab   bool
-	Since *time.Time
-	Guest *Guest
-	Mount *Mount
+	Lab bool
+	// Cluster en Node: de id's, als bekend (centrale meldingen: kanaal per app).
+	Cluster, Node string
+	Since         *time.Time
+	Guest         *Guest
+	Mount         *Mount
 }
 
 // Mount is een FUSE-mount die niet meer antwoordt (testronde 30/11, punt
@@ -90,7 +92,7 @@ func List(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) 
 		default:
 			continue
 		}
-		out = append(out, Item{Key: "cluster:" + cl.ID.String(), Kind: KindCluster, Title: title,
+		out = append(out, Item{Key: "cluster:" + cl.ID.String(), Kind: KindCluster, Title: title, Cluster: cl.ID.String(),
 			Href: "/clusters/detail?id=" + cl.ID.String(), Lab: cl.Environment == store.EnvironmentLab})
 	}
 	guests, err := q.ListStoppedOnbootGuests(ctx, now.Add(-GuestGrace))
@@ -122,6 +124,12 @@ func List(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) 
 		if g.ClusterName != nil && *g.ClusterName != "" {
 			it.Detail += ", cluster " + *g.ClusterName
 		}
+		if g.ClusterID != nil {
+			it.Cluster = g.ClusterID.String()
+		}
+		if g.NodeID != nil {
+			it.Node = g.NodeID.String()
+		}
 		out = append(out, it)
 	}
 	stuck, err := q.ListStuckNodes(ctx, now.Add(-StuckFresh))
@@ -146,6 +154,7 @@ func List(ctx context.Context, q *store.Queries, now time.Time) ([]Item, error) 
 				Title: fmt.Sprintf("Mount %s op %s antwoordt niet", m.Path, n.Hostname),
 				Href:  "/nodes/detail?id=" + n.ID.String(), Since: &since,
 				Lab:   n.ClusterEnv.Valid && n.ClusterEnv.Environment == store.EnvironmentLab,
+				Node:  n.ID.String(),
 				Mount: &Mount{NodeID: n.ID, Hostname: n.Hostname, Path: m.Path, Unit: m.Unit, Container: m.Container, Waiting: waiting},
 			}
 			it.Detail = fmt.Sprintf("%s hangt sinds %s", m.FSType, since.Local().Format("02/01 15:04"))

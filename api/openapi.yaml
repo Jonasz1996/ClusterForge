@@ -8684,6 +8684,84 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+  /notify-central:
+    get:
+      operationId: getNotifyCentral
+      summary: Centrale meldingen - kanalen per app, open problemen, prioriteitentabel, ntfy en vangnet (plugin centrale-meldingen)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifyCentralStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateNotifyCentral
+      summary: Instellingen van de centrale meldingen bewaren (admin, plugin centrale-meldingen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotifyCentralSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotifyCentralStatus" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /notify-central/test-mail:
+    post:
+      operationId: testNotifyCentralMail
+      summary: Een testmail langs het vangnet (de relay) sturen (admin, plugin centrale-meldingen)
+      responses:
+        "204": { description: Verstuurd }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /notify-central/test-problem:
+    post:
+      operationId: testNotifyCentralProblem
+      summary: Een testprobleem (prioriteit 3) naar het kanaal van een cluster sturen; sluiten geeft Opgelost met dezelfde ID (admin, plugin centrale-meldingen)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cluster_id: { type: string, format: uuid, description: "Het cluster; leeg is het kanaal voor de rest" }
+      responses:
+        "200":
+          description: Verstuurd
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, description: De probleem-ID }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /notify-central/problems/{problemId}/resolve:
+    post:
+      operationId: resolveNotifyCentralProblem
+      summary: Een open probleem met de hand sluiten; er gaat een Opgelost-bericht uit (admin, plugin centrale-meldingen)
+      parameters:
+        - { name: problemId, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Gesloten }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /notify:
     get:
       operationId: getNotify
@@ -23078,6 +23156,98 @@ components:
         actions: { type: array, items: { type: string }, description: Laatste herstellingen }
         measured_at: { type: string, format: date-time }
         error: { type: string }
+    NotifyCentralSettings:
+      type: object
+      required: [topics, fallback, mail_to, mail_app, mail_critical, zabbix, zabbix_from, watch_ntfy]
+      properties:
+        topics: { type: object, additionalProperties: { type: string }, description: "Eigen kanaal (ntfy-topic) per cluster-id; ontbreekt het, dan de app van het cluster" }
+        fallback: { type: string, description: "Kanaal voor wat bij geen app hoort; leeg is het topic van het kanaal zelf (clusterforge)" }
+        mail_to: { type: string, description: "Ontvangers van het vangnet, komma-gescheiden; leeg is de testmail-ontvanger van de relay" }
+        mail_app: { type: string, description: "Kanaal van de app waarop de meldingen bekeken worden (media): prioriteit 5 daar gaat ook via mail" }
+        mail_critical: { type: boolean, description: Elke prioriteit 5 ook via mail }
+        zabbix: { type: boolean, description: "Zabbix-problemen die ClusterForge zelf niet ziet, doorsturen" }
+        zabbix_from: { type: integer, minimum: 1, maximum: 5, description: Vanaf deze Zabbix-ernst }
+        watch_ntfy: { type: boolean, description: Elke minuut controleren of ntfy antwoordt }
+    NotifyCentralProblem:
+      type: object
+      required: [id, key, topic, title, body, event, priority, resolvable, cluster_id, opened_at, last_at, sent_at, count, resolved_at, mailed_at]
+      properties:
+        id: { type: string, description: "Vaste probleem-ID (ntfy-sequence-ID)" }
+        key: { type: string }
+        topic: { type: string }
+        title: { type: string }
+        body: { type: string }
+        event: { type: string }
+        priority: { type: integer }
+        resolvable: { type: boolean, description: ClusterForge meldt zelf als het voorbij is }
+        cluster_id: { type: string, format: uuid, nullable: true }
+        opened_at: { type: string, format: date-time }
+        last_at: { type: string, format: date-time }
+        sent_at: { type: string, format: date-time }
+        count: { type: integer }
+        resolved_at: { type: string, format: date-time, nullable: true }
+        mailed_at: { type: string, format: date-time, nullable: true }
+    NotifyCentralStatus:
+      type: object
+      required: [settings, ntfy, mail, routes, open, recent, table, zabbix, zabbix_actions]
+      properties:
+        settings: { $ref: "#/components/schemas/NotifyCentralSettings" }
+        ntfy:
+          type: object
+          required: [found, fails]
+          properties:
+            found: { type: boolean, description: Er is een Postfix-relay met ntfy aan }
+            cluster: { type: string }
+            name: { type: string }
+            url: { type: string }
+            topic: { type: string }
+            healthy: { type: boolean }
+            fails: { type: integer }
+            error: { type: string }
+            checked_at: { type: string, format: date-time }
+        mail:
+          type: object
+          required: [to, sender]
+          properties:
+            to: { type: array, items: { type: string } }
+            sender: { type: string }
+            last_at: { type: string, format: date-time }
+            error: { type: string }
+        routes:
+          type: array
+          items:
+            type: object
+            required: [cluster_id, name, template, app, override, topic]
+            properties:
+              cluster_id: { type: string }
+              name: { type: string }
+              template: { type: string }
+              app: { type: string }
+              override: { type: string }
+              topic: { type: string, description: "Waar het nu naartoe gaat; leeg is het topic van het kanaal zelf" }
+        open: { type: array, items: { $ref: "#/components/schemas/NotifyCentralProblem" } }
+        recent: { type: array, items: { $ref: "#/components/schemas/NotifyCentralProblem" }, description: Opgelost in de laatste 24 uur }
+        table:
+          type: array
+          items:
+            type: object
+            required: [priority, meaning, examples]
+            properties:
+              priority: { type: integer }
+              meaning: { type: string }
+              examples: { type: array, items: { type: string } }
+        zabbix:
+          type: object
+          required: [forwarded, covered, covered_samples, below]
+          properties:
+            at: { type: string, format: date-time, nullable: true }
+            forwarded: { type: integer, description: Open Zabbix-problemen die doorgaan }
+            covered: { type: integer, description: "Open problemen die ClusterForge zelf al meldt (niet doorgestuurd)" }
+            covered_samples: { type: array, items: { type: string } }
+            below: { type: integer, description: Onder de gekozen ernst }
+            error: { type: string }
+        zabbix_actions: { type: array, items: { type: string }, description: "Zabbix-acties die zelf berichten sturen (dubbel)" }
+        zabbix_actions_error: { type: string }
     ZfsView:
       type: object
       required: [hosts, recommended, min, max, prune_alarm_pct, every_minutes]

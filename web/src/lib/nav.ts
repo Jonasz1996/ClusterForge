@@ -384,6 +384,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/instellingen", label: "Instellingen" },
           {
+            href: "/instellingen/meldingen",
+            label: "Centrale meldingen",
+            keywords: "ntfy meldingen kanaal topic per app probleem-id opgelost prioriteit vangnet mail zabbix brandjes",
+          },
+          {
             href: "/proxmox",
             label: "Proxmox-koppeling",
             keywords: "pve proxmox token api koppeling",
