@@ -30,6 +30,7 @@ export type NetSettings = {
   no_forward: number[];
   base_on: boolean;
   base: NetBlock;
+  base_from: string;
   notify: boolean;
   ignored: string[];
 };

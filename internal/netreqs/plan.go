@@ -54,6 +54,12 @@ type Settings struct {
 	// BaseOn: de basis geldt voor elke rol (CT_basis_extern bij Jonas).
 	BaseOn bool              `json:"base_on"`
 	Base   templates.Network `json:"base"`
+	// BaseFrom is een bestaande alias op de firewall (bij Jonas
+	// CT_basis_extern) waarvan ClusterForge bij elke controle de adressen,
+	// netten en namen overneemt in de basis: wie daar roterende IP's
+	// bijzet (Docker Hub op AWS, CrowdSec, GitHub), hoeft dat niet ook in
+	// ClusterForge te doen. Leeg = niets overnemen.
+	BaseFrom string `json:"base_from"`
 	// Notify: ontbrekende vereisten in Aandacht nodig.
 	Notify  bool     `json:"notify"`
 	Ignored []string `json:"ignored"`
@@ -66,13 +72,14 @@ func DefaultSettings() Settings {
 		Protected: []string{"192.168.90.0/24"},
 		NoForward: []int{22, 53, 80, 443, 4222, 8006, 8007, 8080, 8443, 10050, 10051},
 		BaseOn:    true,
+		BaseFrom:  "CT_basis_extern",
 		Base: templates.Network{
 			EgressFQDN: []string{
 				"api.crowdsec.net", "hub-data.crowdsec.net", "version.crowdsec.net", "blocklists.api.crowdsec.net",
 				"database.clamav.net",
 				"github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com", "raw.githubusercontent.com", "release-assets.githubusercontent.com",
 				"ghcr.io", "pkg-containers.githubusercontent.com",
-				"registry-1.docker.io", "auth.docker.io", "production.cloudflare.docker.com",
+				"registry-1.docker.io", "index.docker.io", "auth.docker.io", "production.cloudflare.docker.com",
 				"lscr.io", "quay.io", "cdn01.quay.io", "cdn02.quay.io", "cdn03.quay.io",
 				"pypi.org", "files.pythonhosted.org", "registry.npmjs.org",
 			},
@@ -411,12 +418,55 @@ func Build(in Input) Plan {
 			p.npm = &in.Apps[i]
 		}
 	}
+	if in.Settings.BaseOn && in.Settings.BaseFrom != "" {
+		p.in.Settings.Base, p.notes = mirrorBase(in.Settings.Base, in.Settings.BaseFrom, in.Have.Aliases, p.notes)
+	}
 	apps := slices.Clone(in.Apps)
 	sort.Slice(apps, func(i, j int) bool { return apps[i].Name < apps[j].Name })
 	for i := range apps {
 		p.app(&apps[i])
 	}
 	return p.finish()
+}
+
+// mirrorBase neemt de inhoud van een bestaande alias over in de basis:
+// adressen en netten bij de vaste reeksen, namen bij de namen, en geneste
+// aliassen (zoals GitHub_netten) als naam in de netwerkalias.
+func mirrorBase(base templates.Network, from string, aliases []Obj, notes []string) (templates.Network, []string) {
+	byName := map[string]Obj{}
+	for _, a := range aliases {
+		byName[a.F["name"]] = a
+	}
+	src, ok := byName[from]
+	if !ok {
+		return base, append(notes, "De alias "+from+" (basis overnemen) bestaat niet op deze firewall; alleen de basis uit de instellingen geldt.")
+	}
+	base.EgressFQDN = slices.Clone(base.EgressFQDN)
+	base.EgressNets = slices.Clone(base.EgressNets)
+	n := 0
+	for _, v := range splitList(src.F["content"]) {
+		switch {
+		case templates.ValidNet(v):
+			if !slices.Contains(base.EgressNets, v) {
+				base.EgressNets = append(base.EgressNets, v)
+				n++
+			}
+		case templates.ValidFQDN(strings.ToLower(v)):
+			if !slices.Contains(base.EgressFQDN, strings.ToLower(v)) {
+				base.EgressFQDN = append(base.EgressFQDN, strings.ToLower(v))
+				n++
+			}
+		default:
+			if _, exists := byName[v]; exists && !strings.HasPrefix(v, AliasPrefix) && !slices.Contains(base.EgressNets, v) {
+				base.EgressNets = append(base.EgressNets, v)
+				n++
+			}
+		}
+	}
+	if n > 0 {
+		notes = append(notes, fmt.Sprintf("De basis neemt %d adressen, netten en namen over uit de alias %s.", n, from))
+	}
+	return base, notes
 }
 
 func (p *planner) app(app *App) {
