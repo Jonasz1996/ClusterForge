@@ -40,13 +40,19 @@ var Table = []Level{
 // eventPriority zijn de soorten met een vaste plek in de tabel; de rest
 // volgt het niveau (kritiek 5, waarschuwing 3, info 2).
 var eventPriority = map[string]int{
-	"service.down":                           PrioDown,
-	"node.service_failed_long":               PrioDown,
-	"cluster.database_stuck_alarm":           PrioDown,
-	"cluster.database_start_alarm":           PrioDown,
-	"cluster.database_orphan_alarm":          PrioDown,
-	"cluster.database_conns_alarm":           PrioDown,
-	"disk.smart_failed":                      PrioDown,
+	"service.down":                  PrioDown,
+	"node.service_failed_long":      PrioDown,
+	"cluster.database_stuck_alarm":  PrioDown,
+	"cluster.database_start_alarm":  PrioDown,
+	"cluster.database_orphan_alarm": PrioDown,
+	"cluster.database_conns_alarm":  PrioDown,
+	"disk.smart_failed":             PrioDown,
+	"seaweed.fsck_lost":             PrioDown,
+	"seaweed.mount_404_storm":       PrioDegraded,
+	"seaweed.mount_restarted":       PrioWarning,
+	"seaweed.fsck_partial":          PrioWarning,
+	"seaweed.fsck_failed":           PrioWarning,
+
 	"auth.break_glass_login":                 PrioDown,
 	"zabbix.problem_escalated":               PrioDown,
 	EventNtfyDown:                            PrioDown,

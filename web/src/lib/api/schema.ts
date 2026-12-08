@@ -2012,6 +2012,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/seaweed-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle) */
+        get: operations["getSeaweedCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seaweed-check/clusters/{clusterId}/fsck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle) */
+        post: operations["runSeaweedFsck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seaweed-check/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle) */
+        get: operations["getSeaweedFsckRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zfs": {
         parameters: {
             query?: never;
@@ -21953,6 +22004,105 @@ export interface components {
                 cores?: number;
             }[];
         };
+        SeaweedCheckView: {
+            clusters: components["schemas"]["SeaweedCheckCluster"][];
+            /** @description Dag van de wekelijkse controle (0 zondag) */
+            weekday: number;
+            hour: number;
+            /** @description Zoveel 404-regels in het venster is een storm */
+            storm_lines: number;
+            storm_window_min: number;
+        };
+        SeaweedCheckCluster: {
+            /** Format: uuid */
+            cluster_id: string;
+            name: string;
+            /** @description Node waarop volume.fsck loopt (de leider van de masters als het kan) */
+            fsck_node: string;
+            /** Format: date-time */
+            next_run: string;
+            running: boolean;
+            last?: components["schemas"]["SeaweedFsckRun"];
+            runs: components["schemas"]["SeaweedFsckRun"][];
+            nodes: components["schemas"]["SeaweedCheckNode"][];
+            versions: string[];
+            notices: components["schemas"]["SeaweedCheckNotice"][];
+        };
+        SeaweedCheckNotice: {
+            /** @enum {string} */
+            level: "crit" | "warn";
+            text: string;
+        };
+        SeaweedCheckNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            online: boolean;
+            version: string;
+            roles: string[];
+            leader: boolean;
+            mount?: components["schemas"]["SeaweedCheckMount"];
+        };
+        SeaweedCheckMount: {
+            unit: string;
+            /** Format: date-time */
+            measured_at?: string;
+            measure?: components["schemas"]["SeaweedMountMeasure"];
+            storm: boolean;
+            error?: string;
+            /** Format: date-time */
+            last_unclean?: string;
+        };
+        SeaweedMountMeasure: {
+            /** @description Regels over een niet gevonden chunk in het venster */
+            lines: number;
+            fids: number;
+            top: {
+                fid: string;
+                count: number;
+            }[];
+            samples: string[];
+            /** @description NRestarts van systemd (herstarts na crash */
+            restarts: number;
+            result: string;
+            started: string;
+            active: string;
+        };
+        SeaweedFsckStarted: {
+            /** Format: uuid */
+            id: string;
+        };
+        SeaweedFsckRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cluster_id: string;
+            /** Format: uuid */
+            node_id?: string;
+            hostname: string;
+            /** @enum {string} */
+            trigger: "schedule" | "manual" | "mount_restart";
+            /** @enum {string} */
+            state: "running" | "clean" | "missing" | "failed";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** @description Bestanden met chunks die op alle kopieën ontbreken */
+            lost: number;
+            /** @description Bestanden met chunks die op een deel van de kopieën ontbreken */
+            partial: number;
+            files: components["schemas"]["SeaweedFsckFile"][];
+            error: string;
+            output?: string;
+        };
+        SeaweedFsckFile: {
+            path: string;
+            volumes: number[];
+            nodes: string[];
+            all_copies: boolean;
+            volume_gone?: boolean;
+        };
         DockerSubnetsView: {
             nodes: components["schemas"]["DockerSubnetsNode"][];
             /** @description Wat Docker nooit mag gebruiken (192.168.0.0/16) */
@@ -26291,6 +26441,77 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getSeaweedCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedCheckView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    runSeaweedFsck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Loopt op de achtergrond */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedFsckStarted"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSeaweedFsckRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedFsckRun"];
+                };
+            };
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

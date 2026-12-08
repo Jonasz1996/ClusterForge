@@ -84,8 +84,12 @@ params:
   - name: seaweedfs_image
     type: string
     label: Image van SeaweedFS
-    help: Met een dubbele punt voor de versie, zoals chrislusf/seaweedfs:3.97. Dezelfde weed komt op de node voor de mount.
-    default: chrislusf/seaweedfs:latest
+    help: >-
+      Met een dubbele punt voor een vaste versie, zoals chrislusf/seaweedfs:4.57. Dezelfde weed komt op de node
+      voor de mount. Geen latest: elke node houdt dan de versie van het moment waarop hij het image haalde, zodat
+      mount, filer en volumes uiteenlopen (kapotte bestanden 8/12). Vanaf 4.57 schrijft weed mount bij het stoppen
+      nog weg wat open staat.
+    default: chrislusf/seaweedfs:4.57
     pattern: '[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
   - name: platform_repo
     type: string

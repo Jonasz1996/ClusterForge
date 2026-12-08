@@ -294,6 +294,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/back-ups", label: "Controle" },
           {
+            href: "/back-ups/seaweed",
+            label: "SeaweedFS",
+            keywords: "seaweedfs fsck volume.fsck chunks ontbreken kapot eio 404 weed mount bestanden integriteit",
+          },
+          {
             href: "/config-backup",
             label: "Configuratie",
             keywords: "config back-up configuratie etc pve network interfaces opnsense config.xml versies verschil diff terugzetten restore",

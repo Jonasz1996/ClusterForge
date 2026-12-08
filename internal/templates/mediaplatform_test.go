@@ -232,6 +232,7 @@ func newMPNode(t *testing.T, files map[string]string) *mpNode {
 		"/var/lib/clusterforge", dir+"/varlib",
 		"/var/lib/cf-platform", dir+"/cfp",
 		"/usr/local/bin/weed", "weed",
+		"/var/cache/weed-mount", dir+"/weedcache",
 	)
 	n := &mpNode{t: t, dir: dir, script: filepath.Join(dir, "platform-ctl.sh")}
 	must(t, os.MkdirAll(filepath.Join(dir, "bin"), 0o755))
@@ -1712,11 +1713,26 @@ func TestMediaPlatformMountHangt(t *testing.T) {
 	if _, err := os.Stat(hangt); err != nil {
 		t.Fatal("geen begin van het hangen")
 	}
-	// 2 min later nog altijd: doden.
+	// 2 min later nog altijd: eerst SIGTERM (kapotte bestanden 8/12: dan
+	// schrijft weed mount nog weg wat open staat), nog geen KILL.
 	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
 	out, err := n.run("check")
-	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s KILL cf-platform-mount\n") || !strings.Contains(out, "antwoordt al") {
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s TERM cf-platform-mount\n") ||
+		strings.Contains(n.log(), "-s KILL") || !strings.Contains(out, "antwoordt al") {
 		t.Fatalf("na 2 min: %v %s\n%s", err, out, n.log())
+	}
+	// Meteen daarna: nog wachten op de TERM.
+	if _, _ = n.run("check"); strings.Contains(n.log(), "-s KILL") {
+		t.Fatalf("KILL voor de wachttijd na TERM:\n%s", n.log())
+	}
+	// 40 s na de TERM nog altijd: doden.
+	n.set(map[string]*string{"run-mount.term": on(fmt.Sprintf("%d\n", time.Now().Unix()-40))})
+	out, err = n.run("check")
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s KILL cf-platform-mount\n") {
+		t.Fatalf("40 s na TERM: %v %s\n%s", err, out, n.log())
+	}
+	if _, err := os.Stat(filepath.Join(n.dir, "run-mount.term")); err == nil {
+		t.Error("de TERM-klok bleef staan na KILL")
 	}
 	// Meteen weer: niet nog eens doden.
 	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
@@ -1730,6 +1746,45 @@ func TestMediaPlatformMountHangt(t *testing.T) {
 	}
 	if _, err := os.Stat(hangt); err == nil {
 		t.Error("de klok van het hangen bleef staan")
+	}
+}
+
+// TestMediaPlatformVerfrisWachtOpSchrijven: staat er nog geschreven data in
+// het wisselbestand van weed mount (een grote import), dan wacht verfris,
+// behalve dicht bij MemoryMax of na 30 min (kapotte bestanden 8/12).
+func TestMediaPlatformVerfrisWachtOpSchrijven(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newMPNode(t, files)
+	cg := "cg/system.slice/cf-platform-mount.service/"
+	n.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "vip": on(""), "active-cf-platform": on(""),
+		"data/.cf-platform-active": on("x\n"), "platform-start": on("500\n"), "mount-start": on("400\n"),
+		"mount-cg":         on("/system.slice/cf-platform-mount.service\n"),
+		cg + "memory.stat": on("anon 1073741824\nfile 0\n"), cg + "memory.swap.current": on("681574400\n"),
+		"weedcache/write/swap-1": on("data die nog weg moet"),
+	})
+	out, err := n.run("check")
+	if err != nil || strings.Contains(n.log(), "cf-platform-verfris") || !strings.Contains(out, "verfris uitgesteld") {
+		t.Fatalf("verfris tijdens het wegschrijven: %v %s\n%s", err, out, n.log())
+	}
+	// Na 30 min uitstel toch.
+	old := time.Now().Add(-31 * time.Minute)
+	must(t, os.Chtimes(filepath.Join(n.dir, "run-verfris-uitgesteld"), old, old))
+	if out, err := n.run("check"); err != nil || !strings.Contains(n.log(), "systemd-run --no-block --unit=cf-platform-verfris") {
+		t.Fatalf("verfris na 30 min uitstel: %v %s\n%s", err, out, n.log())
+	}
+	// Dicht bij MemoryMax: meteen, ook al schrijft hij nog.
+	n2 := newMPNode(t, files)
+	n2.set(map[string]*string{
+		"active-cf-platform-mount": on(""), "mounted": on(""), "vip": on(""), "active-cf-platform": on(""),
+		"data/.cf-platform-active": on("x\n"), "platform-start": on("500\n"), "mount-start": on("400\n"),
+		"mount-cg":         on("/system.slice/cf-platform-mount.service\n"),
+		cg + "memory.stat": on("anon 1073741824\nfile 0\n"), cg + "memory.swap.current": on("1073741824\n"),
+		"weedcache/write/swap-1": on("data die nog weg moet"),
+	})
+	if out, err := n2.run("check"); err != nil || !strings.Contains(n2.log(), "systemd-run --no-block --unit=cf-platform-verfris") {
+		t.Fatalf("verfris dicht bij MemoryMax: %v %s\n%s", err, out, n2.log())
 	}
 }
 

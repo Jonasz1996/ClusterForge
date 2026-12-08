@@ -795,6 +795,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
 		"cluster.database_replica_alarm", "cluster.database_replica_reinit",
 		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12): altijd.
+	actions = append(actions, SeaweedActions...)
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -881,6 +883,16 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 			m.Link = r.Link + "/logboek?category=security"
 		}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "seaweed.") {
+		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
+		if mm, ok := seaweedMessage(e); ok {
+			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+			if r.Link != "" {
+				mm.Link = r.Link + "/back-ups/seaweed"
+			}
+			return mm, true
+		}
 	}
 	if e.Action == "configbackup.failed" {
 		name, _ := e.Payload["name"].(string)

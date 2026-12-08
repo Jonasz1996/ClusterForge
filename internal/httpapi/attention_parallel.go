@@ -33,6 +33,7 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		{"diskWear", s.diskWearAttention},
 		{"zfs", s.zfsAttention},
 		{"dockerNet", s.dockerNetAttention},
+		{"seaweedCheck", s.seaweedCheckAttention},
 		{"netreqs", s.netreqsAttention},
 		{"updateSnapshot", s.updateSnapshotAttention},
 		{"capacity", s.capacityAttention},

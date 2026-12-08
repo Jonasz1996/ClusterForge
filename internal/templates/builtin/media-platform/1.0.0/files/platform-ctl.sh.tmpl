@@ -87,6 +87,13 @@ GEZOND_WACHT=60
 # eens per 30 min. Ruim onder MemoryMax (2G) van cf-platform-mount.
 VERFRIS=/run/cf-platform-verfris
 VERFRIS_MB=1536
+# Kapotte bestanden 8/12: staat er nog geschreven data in het wisselbestand
+# van de mount (een grote import), dan wacht verfris tot het leeg is, behalve
+# boven VERFRIS_HARD_MB (dicht bij MemoryMax, waar de kernel hem anders hard
+# doodt) of na VERFRIS_UITSTEL_MIN min.
+VERFRIS_HARD_MB=1843
+VERFRIS_UITSTEL=/run/cf-platform-verfris-uitgesteld
+VERFRIS_UITSTEL_MIN=30
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
 # De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
@@ -107,6 +114,11 @@ GEO_LOG=/var/lib/cf-platform/geo-controle.log
 HANGT=/run/cf-platform-mount.hangt
 HANG_KILL=/run/cf-platform-mount.gedood
 HANG_WACHT=60
+# Eerst SIGTERM, pas HANG_TERM_WACHT s later SIGKILL (kapotte bestanden 8/12):
+# weed mount (4.57+) schrijft bij SIGTERM wat open staat nog weg (hoogstens
+# 30 s). Meteen KILL liet wat de kernel al bevestigd had verloren gaan.
+HANG_TERM=/run/cf-platform-mount.term
+HANG_TERM_WACHT=35
 # Stilstaand log van de app (testronde media 8/12): de container draaide en
 # was gezond, maar zijn log (docker logs, ook de pagina Logs van
 # ClusterForge) stond stil. De healthcheck van het image vraagt elke 30 s
@@ -334,15 +346,28 @@ mount_probe() {
   [ "$rc" -ge 124 ] && return "$rc"
   return 0
 }
-# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount doden.
+# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount stoppen: eerst
+# SIGTERM (hij schrijft dan nog weg wat open staat), en antwoordt hij
+# HANG_TERM_WACHT s later nog niet, SIGKILL. check (keepalived) wacht er nooit
+# op: elke stap gebeurt bij een volgende aanroep.
 mount_hangt() {
   nu=$(date +%s)
   sinds=$(cat "$HANGT" 2>/dev/null)
   case "$sinds" in '' | *[!0-9]*) echo "$nu" >"$HANGT"; return 0 ;; esac
   [ $((nu - sinds)) -ge "$HANG_WACHT" ] || return 0
-  [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+  term=$(cat "$HANG_TERM" 2>/dev/null)
+  case "$term" in
+    '' | *[!0-9]*)
+      [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+      echo "$nu" >"$HANG_TERM"
+      echo "weed mount antwoordt al $((nu - sinds)) s niet: SIGTERM (wegschrijven wat open staat), SIGKILL na ${HANG_TERM_WACHT} s" >&2
+      systemctl kill -s TERM cf-platform-mount
+      return 0 ;;
+  esac
+  [ $((nu - term)) -ge "$HANG_TERM_WACHT" ] || return 0
   : >"$HANG_KILL"
-  echo "weed mount antwoordt al $((nu - sinds)) s niet: weed mount doden (systemd start hem opnieuw)" >&2
+  rm -f "$HANG_TERM"
+  echo "weed mount stopte niet na SIGTERM: doden (systemd start hem opnieuw)" >&2
   systemctl kill -s KILL cf-platform-mount
   rm -f "$HANGT"
 }
@@ -1045,12 +1070,23 @@ mount_anon() {
 # geen verfris: dan nu (op de achtergrond, check wacht er niet op).
 verfris_nodig() {
   m=$(mount_anon)
-  [ -n "$m" ] && [ "$m" -gt $((VERFRIS_MB * 1024 * 1024)) ] || return 1
+  [ -n "$m" ] && [ "$m" -gt $((VERFRIS_MB * 1024 * 1024)) ] || { rm -f "$VERFRIS_UITSTEL"; return 1; }
   [ -n "$(find "$VERFRIS" -mmin -30 2>/dev/null)" ] && return 1
+  if schrijft_nog && [ "$m" -le $((VERFRIS_HARD_MB * 1024 * 1024)) ]; then
+    [ -f "$VERFRIS_UITSTEL" ] || { : >"$VERFRIS_UITSTEL"; echo "weed mount gebruikt $(human "$m"), maar schrijft nog weg: verfris uitgesteld (hoogstens ${VERFRIS_UITSTEL_MIN} min)" >&2; }
+    [ -n "$(find "$VERFRIS_UITSTEL" -mmin "+$VERFRIS_UITSTEL_MIN" 2>/dev/null)" ] || return 1
+  fi
+  rm -f "$VERFRIS_UITSTEL"
   echo "weed mount gebruikt $(human "$m") (grens voor verfris ${VERFRIS_MB} MiB): mount en platform herstarten" >&2
   : >"$VERFRIS"
   systemd-run --no-block --unit=cf-platform-verfris --collect "$0" verfris >/dev/null 2>&1 || "$0" verfris &
   return 0
+}
+# schrijft_nog: staat er nog data in het wisselbestand van de mount (wat
+# geschreven is maar nog niet naar de volumes)? Alleen lokale schijf, nooit
+# de FUSE-mount.
+schrijft_nog() {
+  [ -n "$(find "$MOUNT_CACHE/write" -type f -size +0 2>/dev/null | head -n 1)" ]
 }
 # verfris: het platform hier stoppen (als het draait), weed mount herstarten
 # (en zo zijn geheugen terug), wachten tot hij weer antwoordt en het platform
@@ -2127,7 +2163,7 @@ case "${1:-}" in
       [ "$rc" -ge 124 ] && mount_hangt
       exit 1
     fi
-    rm -f "$HANGT"
+    rm -f "$HANGT" "$HANG_TERM"
     # Gebruikt weed mount te veel geheugen: netjes herstarten (verfris).
     verfris_nodig && exit 0
     overgestapt || exit 0
