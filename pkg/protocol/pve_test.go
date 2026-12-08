@@ -46,3 +46,25 @@ func TestPVERunValidate(t *testing.T) {
 		}
 	}
 }
+
+// TestPVECreateMounts (8/12): koppelingen zijn twee absolute, schone mappen.
+func TestPVECreateMounts(t *testing.T) {
+	c := PVECreate{Hostname: "cam-01", OSTemplate: "local:vztmpl/debian-13-standard_13.6-1_arm64.tar.xz", Cores: 2, MemoryMiB: 2048,
+		Storage: "local", DiskGiB: 16, Bridge: "vmbr0", Mounts: []PVEMount{{Host: "/mnt/camera", Path: "/srv/camera", UID: 10001, Mode: "750"}}}
+	if err := c.validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []PVEMount{
+		{Host: "/", Path: "/srv/camera", UID: -1},
+		{Host: "/mnt/../etc", Path: "/srv/camera", UID: -1},
+		{Host: "/mnt/camera", Path: "srv", UID: -1},
+		{Host: "/mnt/camera", Path: "/srv/camera", UID: -2},
+		{Host: "/mnt/camera", Path: "/srv/camera", UID: 1, Mode: "rwx"},
+		{Host: "/mnt/camera,mp=/x", Path: "/srv/camera", UID: 1},
+	} {
+		c.Mounts = []PVEMount{m}
+		if err := c.validate(); err == nil {
+			t.Errorf("%+v aanvaard", m)
+		}
+	}
+}

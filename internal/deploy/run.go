@@ -72,8 +72,12 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		r.docker = r.p.Target.NewCT() && usesDocker(tpl, &r.p)
 		for i := range r.p.Nodes {
 			n := &r.p.Nodes[i]
-			if err := j.Step(ctx, r.kind()+" "+n.Hostname+" maken", func(ctx context.Context, st *jobs.Step) error {
-				if r.p.Target.NewCT() {
+			kind := r.kind()
+			if n.VM.Own != nil {
+				kind = "CT"
+			}
+			if err := j.Step(ctx, kind+" "+n.Hostname+" maken", func(ctx context.Context, st *jobs.Step) error {
+				if r.p.Target.NewCT() || n.VM.Own != nil {
 					return r.createCT(ctx, st, n)
 				}
 				return r.createVM(ctx, st, n)
@@ -511,7 +515,7 @@ func (r *runCtx) enroll(ctx context.Context, n *plannedNode, logf func(string, .
 	if row.Node.PveVmid == nil {
 		return fmt.Errorf("%s heeft nog geen %s", n.Hostname, r.kind())
 	}
-	if r.p.Target.NewCT() {
+	if r.p.Target.NewCT() || n.VM.Own != nil {
 		// De agent op de host zette cf-agent met een aanmeldbestand in de CT
 		// (createCT); hier alleen wachten tot hij zich meldt.
 		logf("%s: wachten tot cf-agent in de CT zich aanmeldt", n.Hostname)

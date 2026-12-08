@@ -154,7 +154,27 @@ func (s *Service) PlanGrowth(ctx context.Context, spec Spec, tpl *templates.Temp
 			}
 			n := SpecNode{NodeID: PlannedID(host), Hostname: host, Role: r.Name, Index: idx, VM: vm}
 			st := NodeState{}
-			if static {
+			if vm.Own != nil {
+				// Eigen netwerk van de rol (8/12), los van dat van het cluster.
+				a, bits := vm.Own.Addr()
+				if used[a] {
+					return g, invalid("params", "%s (rol %s) is al in gebruik bij een node of VIP", a, r.Name)
+				}
+				used[a] = true
+				n.Address, n.Prefix = a, bits
+				st.PrimaryIP = a
+				if iface != "" {
+					st.Facts = &protocol.Facts{PrimaryAddress: a, Interfaces: []protocol.Interface{
+						{Name: iface, Addresses: []string{vm.Own.Address}},
+					}}
+				}
+				vlan := "zonder VLAN-tag"
+				if vm.Own.VLAN > 0 {
+					vlan = fmt.Sprintf("VLAN %d", vm.Own.VLAN)
+				}
+				g.Warnings = append(g.Warnings, fmt.Sprintf("%s bestaat nog niet; hij komt als eigen CT op Proxmox-host %s met adres %s (gateway %s, bridge %s, %s).",
+					host, vm.Host, vm.Own.Address, vm.Own.Gateway, vm.Own.Bridge, vlan))
+			} else if static {
 				a, err := growthAddress(first, spec.Target.Gateway, idx, len(tpl.Roles) > 1, used)
 				if err != nil {
 					return g, invalid("params."+tpl.CountParam(r.Name), "%s", err.Error())
@@ -180,8 +200,14 @@ func (s *Service) PlanGrowth(ctx context.Context, spec Spec, tpl *templates.Temp
 	// Proxmox-koppeling: nieuwe nodes (meer nodes, of een rol die een nieuwe
 	// templateversie erbij zet) kan ClusterForge daar niet maken. Zeg dat in
 	// het plan, niet pas halverwege de taak.
-	if len(g.Nodes) > 0 && spec.Target.ProxmoxID == uuid.Nil {
-		n := g.Nodes[0]
+	var pveNodes []SpecNode
+	for _, n := range g.Nodes {
+		if n.VM.Own == nil {
+			pveNodes = append(pveNodes, n)
+		}
+	}
+	if len(pveNodes) > 0 && spec.Target.ProxmoxID == uuid.Nil {
+		n := pveNodes[0]
 		field := "params"
 		if p := tpl.CountParam(n.Role); p != "" {
 			field += "." + p
@@ -189,7 +215,7 @@ func (s *Service) PlanGrowth(ctx context.Context, spec Spec, tpl *templates.Temp
 		return g, invalid(field, "%s %s vraagt %d nieuwe node(s) (zoals %s in rol %s), maar dit cluster heeft geen Proxmox-koppeling "+
 			"in zijn gewenste staat (overgenomen van bestaande machines), dus ClusterForge kan geen VM of CT maken. "+
 			"Zet het aantal van die rol op het huidige aantal of 0, of maak de machine zelf, installeer er de agent op en voeg ze toe aan het cluster",
-			tpl.Name, tpl.Version, len(g.Nodes), n.Hostname, n.Role)
+			tpl.Name, tpl.Version, len(pveNodes), n.Hostname, n.Role)
 	}
 	if len(g.Nodes) > 0 {
 		warn, err := s.capacity(ctx, spec.Target, g.Nodes)
@@ -232,7 +258,25 @@ func growthAddress(first netip.Prefix, gateway string, idx int, multiRole bool, 
 // capacity controleert of de nieuwe VM's op de online hosts passen, zoals
 // een uitrol dat doet. Is Proxmox niet te bereiken, dan is dat een
 // waarschuwing: het plan kan dan niet alles controleren.
-func (s *Service) capacity(ctx context.Context, t Target, nodes []SpecNode) ([]string, error) {
+func (s *Service) capacity(ctx context.Context, t Target, all []SpecNode) ([]string, error) {
+	// Eigen CT's (vm.net, 8/12): alleen of hun host er is met een agent.
+	var nodes []SpecNode
+	own := &params{Target: t}
+	for _, n := range all {
+		if n.VM.Own == nil {
+			nodes = append(nodes, n)
+			continue
+		}
+		own.Nodes = append(own.Nodes, plannedNode{Hostname: n.Hostname, Role: n.Role, Index: n.Index, VM: n.VM})
+	}
+	if len(own.Nodes) > 0 {
+		if err := s.placeNodes(ctx, own); err != nil {
+			return nil, err
+		}
+	}
+	if len(nodes) == 0 {
+		return nil, nil
+	}
 	if s.pve == nil || t.ProxmoxID == uuid.Nil {
 		return []string{"De capaciteit in Proxmox is niet gecontroleerd: de spec noemt geen Proxmox-koppeling."}, nil
 	}
