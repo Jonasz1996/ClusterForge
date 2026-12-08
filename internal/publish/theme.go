@@ -345,7 +345,59 @@ func (t Theme) themedAdvanced(cur string, hostID int, name string, protect bool,
 		// sjabloon: het sjabloon neemt die plaats in.
 		replaced, own = own, ""
 	}
-	return joinBlocks(own, t.render(protect, name, css, outpost)), replaced, true
+	return joinBlocks(own, allowEmbed(t.render(protect, name, css, outpost), embedOrigins(cur))), replaced, true
+}
+
+// Inbedden (8/12, NPM host 42 homeassistant.jbogaert.be): Jonas haalde
+// X-Frame-Options weg en zette frame-ancestors 'self' https://media.jbogaert.be,
+// zodat het mediaplatform Home Assistant in een iframe kan tonen. Het
+// sjabloon draaide dat terug. Staat er op een host een frame-ancestors met
+// meer dan 'self' en geen X-Frame-Options, dan houdt het sjabloon die
+// keuze: geen X-Frame-Options, en die frame-ancestors.
+
+var (
+	frameAncestorsRe = regexp.MustCompile(`(?i)frame-ancestors\s+([^;"]*)`)
+	xFrameLineRe     = regexp.MustCompile(`(?im)^[ \t]*add_header[ \t]+X-Frame-Options\b[^\n]*\n?`)
+	cspLineRe        = regexp.MustCompile(`(?im)^([ \t]*)add_header[ \t]+Content-Security-Policy[ \t]+"[^"\n]*frame-ancestors[^"\n]*"[^\n]*$`)
+)
+
+// embedOrigins geeft de extra bronnen uit frame-ancestors in de huidige
+// Advanced (zonder 'self'), als die geen X-Frame-Options meer heeft; anders
+// leeg.
+func embedOrigins(cur string) string {
+	if xFrameLineRe.MatchString(cur) {
+		return ""
+	}
+	m := frameAncestorsRe.FindStringSubmatch(cur)
+	if m == nil {
+		return ""
+	}
+	var extra []string
+	for _, f := range strings.Fields(m[1]) {
+		if !strings.EqualFold(f, "'self'") && !slices.Contains(extra, f) {
+			extra = append(extra, f)
+		}
+	}
+	return strings.Join(extra, " ")
+}
+
+// allowEmbed haalt X-Frame-Options uit een blok en zet frame-ancestors op
+// 'self' plus origins; zonder origins blijft het blok zoals het is.
+func allowEmbed(block, origins string) string {
+	if origins == "" {
+		return block
+	}
+	block = xFrameLineRe.ReplaceAllString(block, "")
+	csp := `add_header Content-Security-Policy "frame-ancestors 'self' ` + origins + `" always;`
+	if cspLineRe.MatchString(block) {
+		return cspLineRe.ReplaceAllString(block, "${1}"+strings.ReplaceAll(csp, "$", "$$"))
+	}
+	// Geen CSP in het sjabloon: na de eerste regel van location / zetten.
+	if i := strings.Index(block, "location / {\n"); i >= 0 {
+		j := i + len("location / {\n")
+		return block[:j] + "    " + csp + "\n" + block[j:]
+	}
+	return block
 }
 
 // planThemeMany zet het sjabloon op de gekozen hosts, of haalt het weg
