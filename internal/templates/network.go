@@ -58,8 +58,9 @@ type NetRule struct {
 	// To is bij egress_ports het doel: any, een adres, een net, een FQDN of
 	// de naam van een bestaande alias.
 	To string `yaml:"to" json:"to,omitempty"`
-	// From is bij ingress_lan de bron: een net of een alias; leeg is de
-	// LAN-bron uit de instellingen.
+	// From is bij ingress_lan de bron: een net, een alias of role:<rol> (de
+	// nodes van een andere rol van hetzelfde cluster); leeg is de LAN-bron
+	// uit de instellingen.
 	From string `yaml:"from" json:"from,omitempty"`
 	// Target is vip (standaard als het cluster een VIP heeft) of nodes.
 	Target string `yaml:"target" json:"target,omitempty"`
@@ -203,8 +204,9 @@ func (r NetRule) check(kind string, loose bool) error {
 		if kind != "ingress_lan" {
 			return errors.New("from hoort alleen bij ingress_lan")
 		}
-		if !skip(r.From) && !ValidNet(r.From) && !ValidAliasName(r.From) {
-			return fmt.Errorf("from %q: een net of een alias", r.From)
+		role, isRole := strings.CutPrefix(r.From, "role:")
+		if !skip(r.From) && !ValidNet(r.From) && !ValidAliasName(r.From) && (!isRole || !roleRe.MatchString(role)) {
+			return fmt.Errorf("from %q: een net, een alias of role:<rol> (de nodes van een andere rol van hetzelfde cluster)", r.From)
 		}
 	}
 	if r.Target != "" && !skip(r.Target) && r.Target != "vip" && r.Target != "nodes" {

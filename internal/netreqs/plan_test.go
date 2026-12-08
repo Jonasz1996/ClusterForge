@@ -210,3 +210,31 @@ func TestAliasName(t *testing.T) {
 		t.Error("botsing")
 	}
 }
+
+// TestCameraRole (8/12): de camera-opnemer in VLAN 30; de medianodes
+// (role:node) mogen naar zijn API, alleen op hun eigen interface.
+func TestCameraRole(t *testing.T) {
+	st := DefaultSettings()
+	st.BaseOn = false
+	ifs := append(testIfaces(), Iface{Name: "opt5", Descr: "VLAN30", Nets: []*net.IPNet{cidr("192.168.30.1/24")}})
+	app := media()
+	app.Roles[0].Net = templates.Network{}
+	app.Roles = append(app.Roles, Role{Name: "camera", Hosts: []Host{{"cam1", "192.168.30.204"}}, Net: templates.Network{
+		IngressLAN:  []templates.NetRule{{Proto: "tcp", Port: "8640", From: "role:node", Target: "nodes"}},
+		EgressPorts: []templates.NetRule{{Proto: "tcp", Port: "443", To: "CT_domotica_extern"}},
+	}})
+	p := Build(Input{Apps: []App{app}, Ifaces: ifs, Settings: st, Have: Have{FilterOK: true, DNATOK: true}})
+	m := byKey(p)
+	it := m["in:media/camera/tcp-8640"]
+	if it.Op != "add" {
+		t.Fatalf("camera-API: %+v", it)
+	}
+	r := it.call.Body["rule"].(map[string]any)
+	if r["interface"] != "opt1" || r["source_net"] != "cfr_media_node" || r["destination_net"] != "192.168.30.204" || r["destination_port"] != "8640" {
+		t.Errorf("regel: %+v", r)
+	}
+	out := m["out:media/camera/tcp-443-CT_domotica_extern"].call.Body["rule"].(map[string]any)
+	if out["interface"] != "opt5" || out["destination_net"] != "CT_domotica_extern" || out["source_net"] != "cfr_media_camera" {
+		t.Errorf("egress: %+v", out)
+	}
+}

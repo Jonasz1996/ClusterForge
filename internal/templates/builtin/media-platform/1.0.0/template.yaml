@@ -745,6 +745,15 @@ roles:
   # en Docker bouwt het image op de node zelf. De syncs van het cluster gaan
   # alleen naar nodes met dezelfde rol, dus niet hierheen.
   - name: camera
+    # De opnemer (bv. CT op de Domotica-PI, 192.168.30.204 in VLAN 30).
+    # RTSP 554 en ONVIF 80/8000 naar de camera's blijven binnen VLAN 30 (geen
+    # firewallregel); DNS en NTP via de gateway (basisregels per VLAN).
+    network:
+      ingress_lan:
+        - {proto: tcp, port: "{{ .params.camera_port }}", from: "role:node", target: nodes, note: medianodes naar de camera-API}
+      egress_ports:
+        - {proto: tcp, port: 80, to: CT_domotica_extern, note: updates (alias CT_domotica_extern)}
+        - {proto: tcp, port: 443, to: CT_domotica_extern, note: updates (alias CT_domotica_extern)}
     count: "{{ .params.camera_nodes }}"
     min: 0
     vm:
