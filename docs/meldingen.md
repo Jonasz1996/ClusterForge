@@ -102,6 +102,10 @@ failover). Een app van ClusterForge die lezer is krijgt het als
 `NTFY_READ_TOKEN` in `/etc/clusterforge/ntfy.env` (media: het Meldingscentrum);
 **Token tonen…** onder Lezers op de kaart ntfy toont het.
 
+Het wachtwoord van de ntfy-beheerder (`ntfy_user`, standaard beheer) toont
+**Wachtwoord tonen…** op de kaart ntfy, ook na je code of wachtwoord en met een
+regel in het logboek (`ntfy.password_revealed`).
+
 ## Centrale meldingen (plugin centrale-meldingen)
 
 Plan van 8/12: één centraal meldingsysteem (ntfy op de Postfix-relay) waarop

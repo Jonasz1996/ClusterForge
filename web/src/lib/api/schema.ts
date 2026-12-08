@@ -2097,6 +2097,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ntfy/{clusterId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
+        post: operations["revealNtfyAdminPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ntfy/{clusterId}/token": {
         parameters: {
             query?: never;
@@ -12247,6 +12264,11 @@ export interface components {
             user: string;
             token: string;
             topic: string;
+            url: string;
+        };
+        NtfyAdminPassword: {
+            user: string;
+            password: string;
             url: string;
         };
         NtfyEnvResult: {
@@ -26408,6 +26430,39 @@ export interface operations {
                     "application/json": {
                         results: components["schemas"]["NtfyEnvResult"][];
                     };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    revealNtfyAdminPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtfyAdminPassword"];
                 };
             };
             400: components["responses"]["Error"];

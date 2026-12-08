@@ -174,6 +174,33 @@ func (s *Service) NtfyAppToken(ctx context.Context, cluster uuid.UUID, app strin
 	return AppToken{App: app, User: "app-" + app, Token: templates.NtfyAppToken(sec["ntfy_token"], app), Topic: app, URL: info.Internal}, nil
 }
 
+// AdminPassword is het wachtwoord van de ntfy-beheerder (ntfy_user); de API
+// vraagt eerst een bevestiging en zet het in het logboek.
+type AdminPassword struct {
+	User     string `json:"user"`
+	Password string `json:"password"`
+	URL      string `json:"url"`
+}
+
+// NtfyAdminPassword geeft het wachtwoord van de ntfy-beheerder.
+func (s *Service) NtfyAdminPassword(ctx context.Context, cluster uuid.UUID) (AdminPassword, error) {
+	info, _, err := s.ntfyParams(ctx, cluster)
+	if err != nil {
+		return AdminPassword{}, err
+	}
+	if !info.On {
+		return AdminPassword{}, &FieldError{"ntfy staat uit op dit cluster"}
+	}
+	sec, err := s.Specs.OpenSecrets(ctx, cluster, []string{"ntfy_password"})
+	if err != nil {
+		return AdminPassword{}, err
+	}
+	if sec["ntfy_password"] == "" {
+		return AdminPassword{}, &FieldError{"nog geen wachtwoord: kies eerst Toepassen"}
+	}
+	return AdminPassword{User: info.User, Password: sec["ntfy_password"], URL: info.URL}, nil
+}
+
 // AppTemplates zijn de templates van ClusterForge waarvan de nodes
 // NTFY_URL, NTFY_TOKEN en NTFY_TOPIC krijgen: de app-naam in ntfy_apps en
 // de units die /etc/clusterforge/ntfy.env lezen (via een drop-in).

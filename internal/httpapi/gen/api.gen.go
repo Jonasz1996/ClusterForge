@@ -15718,6 +15718,13 @@ type NotifySettings struct {
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
 }
 
+// NtfyAdminPassword defines model for NtfyAdminPassword.
+type NtfyAdminPassword struct {
+	Password string `json:"password"`
+	Url      string `json:"url"`
+	User     string `json:"user"`
+}
+
 // NtfyAppToken defines model for NtfyAppToken.
 type NtfyAppToken struct {
 	App   string `json:"app"`
@@ -20966,6 +20973,12 @@ type TestNotifyParams struct {
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 
+// RevealNtfyAdminPasswordJSONBody defines parameters for RevealNtfyAdminPassword.
+type RevealNtfyAdminPasswordJSONBody struct {
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // RevealNtfyAppTokenJSONBody defines parameters for RevealNtfyAppToken.
 type RevealNtfyAppTokenJSONBody struct {
 	App      string  `json:"app"`
@@ -21924,6 +21937,9 @@ type MuteNotifyJSONRequestBody MuteNotifyJSONBody
 
 // SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
 type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
+// RevealNtfyAdminPasswordJSONRequestBody defines body for RevealNtfyAdminPassword for application/json ContentType.
+type RevealNtfyAdminPasswordJSONRequestBody RevealNtfyAdminPasswordJSONBody
 
 // RevealNtfyAppTokenJSONRequestBody defines body for RevealNtfyAppToken for application/json ContentType.
 type RevealNtfyAppTokenJSONRequestBody RevealNtfyAppTokenJSONBody
@@ -23538,6 +23554,9 @@ type ServerInterface interface {
 	// DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/env)
 	DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// RevealNtfyAdminPassword Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+	// (POST /ntfy/{clusterId}/password)
+	RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// RevealNtfyAppToken Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/token)
 	RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -26898,6 +26917,12 @@ func (_ Unimplemented) GetNtfyInfo(w http.ResponseWriter, r *http.Request, clust
 // DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
 // (POST /ntfy/{clusterId}/env)
 func (_ Unimplemented) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealNtfyAdminPassword Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+// (POST /ntfy/{clusterId}/password)
+func (_ Unimplemented) RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40400,6 +40425,32 @@ func (siw *ServerInterfaceWrapper) DistributeNtfyEnv(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RevealNtfyAdminPassword operation middleware
+func (siw *ServerInterfaceWrapper) RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealNtfyAdminPassword(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RevealNtfyAppToken operation middleware
 func (siw *ServerInterfaceWrapper) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request) {
 
@@ -46513,6 +46564,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ntfy/{clusterId}/env", wrapper.DistributeNtfyEnv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ntfy/{clusterId}/password", wrapper.RevealNtfyAdminPassword)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ntfy/{clusterId}/token", wrapper.RevealNtfyAppToken)
