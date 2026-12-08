@@ -28,6 +28,9 @@ type Edit struct {
 	Version string
 	// Params zijn de parameters die veranderen; de andere houden hun waarde.
 	Params map[string]any
+	// PreSnapshot en PreDump zijn de vinkjes "Snapshot vooraf" en "Dump
+	// vooraf" (plugin veiligheidskopie); nil volgt het advies.
+	PreSnapshot, PreDump *bool
 }
 
 // EditForm is wat de webinterface toont om de spec te wijzigen.
@@ -215,6 +218,14 @@ func (s *Service) ApplyEdit(ctx context.Context, actor events.Actor, clusterID u
 	rp, err := s.rolloutPlan(ctx, c, *pd.plan, pd, nil, "", serverURL)
 	if err != nil {
 		return Applied{}, err
+	}
+	if rp != nil && s.PreCopy != nil {
+		if e.PreSnapshot != nil {
+			rp.PreSnapshot = e.PreSnapshot
+		}
+		if e.PreDump != nil {
+			rp.PreDump = *e.PreDump
+		}
 	}
 	var by *uuid.UUID
 	if uid, err := uuid.Parse(actor.ID); err == nil && actor.Type == store.ActorTypeUser {

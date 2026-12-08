@@ -103,6 +103,9 @@ var Catalog = []Plugin{
 	// Jonas 8/12: config-back-up van hosts en OPNsense.
 	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
 		Default: true, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
+	// Jonas 7/12 (groen licht 8/12): veiligheidskopie vóór updates.
+	{Key: "veiligheidskopie", Name: "Veiligheidskopie vóór updates", Description: "Bij Bijwerken de vinkjes Snapshot vooraf en Dump vooraf. Bij een update die de database kan migreren (nieuwe versie, cluster met database) staan ze standaard aan: een dump (pg_dump of mariadb-dump) onder 5 GB, daarboven alleen de Proxmox-snapshot. Ook updates uit Git krijgen dan vanzelf een kopie. Dumps volgen de bewaardagen van de database; snapshots van ClusterForge ouder dan 7 dagen ruimt de plugin op.",
+		Default: true, Loops: []string{"precopy"}, API: []string{"/precopies"}},
 	{Key: "assistant", Name: "Assistent", Description: "De assistent die vragen over de omgeving beantwoordt.",
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).

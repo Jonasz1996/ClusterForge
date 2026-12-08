@@ -189,7 +189,7 @@ function DumpRow({ x, isAdmin, busy, onRestore }: { x: ComponentDump; isAdmin: b
     <tr>
       <td className={tdClass + " whitespace-nowrap"}>
         {backupTimeFmt.format(new Date(x.started_at))}
-        <span className="block text-xs text-slate-500">{x.trigger === "manual" ? "met Dump nu" : x.trigger === "reinit" ? "vóór heropbouw replica" : "nachtelijk"}</span>
+        <span className="block text-xs text-slate-500">{x.trigger === "manual" ? "met Dump nu" : x.trigger === "reinit" ? "vóór heropbouw replica" : x.trigger === "preupdate" ? "vóór een update" : "nachtelijk"}</span>
       </td>
       <td className={tdClass}>{x.database}</td>
       <td className={tdClass}>{x.node}</td>

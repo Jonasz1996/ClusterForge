@@ -1082,15 +1082,18 @@ func (e ComponentDumpStatus) Valid() bool {
 
 // Defines values for ComponentDumpTrigger.
 const (
-	ComponentDumpTriggerManual   ComponentDumpTrigger = "manual"
-	ComponentDumpTriggerReinit   ComponentDumpTrigger = "reinit"
-	ComponentDumpTriggerSchedule ComponentDumpTrigger = "schedule"
+	ComponentDumpTriggerManual    ComponentDumpTrigger = "manual"
+	ComponentDumpTriggerPreupdate ComponentDumpTrigger = "preupdate"
+	ComponentDumpTriggerReinit    ComponentDumpTrigger = "reinit"
+	ComponentDumpTriggerSchedule  ComponentDumpTrigger = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the ComponentDumpTrigger enum.
 func (e ComponentDumpTrigger) Valid() bool {
 	switch e {
 	case ComponentDumpTriggerManual:
+		return true
+	case ComponentDumpTriggerPreupdate:
 		return true
 	case ComponentDumpTriggerReinit:
 		return true
@@ -4218,6 +4221,24 @@ func (e PentestNodeNodeType) Valid() bool {
 	case PentestNodeNodeTypeTemplateClone:
 		return true
 	case PentestNodeNodeTypeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreCopyKind.
+const (
+	PreCopyKindDump     PreCopyKind = "dump"
+	PreCopyKindSnapshot PreCopyKind = "snapshot"
+)
+
+// Valid indicates whether the value is a known member of the PreCopyKind enum.
+func (e PreCopyKind) Valid() bool {
+	switch e {
+	case PreCopyKindDump:
+		return true
+	case PreCopyKindSnapshot:
 		return true
 	default:
 		return false
@@ -15905,6 +15926,65 @@ type Plugin struct {
 	Web []string `json:"web"`
 }
 
+// PreCopy defines model for PreCopy.
+type PreCopy struct {
+	At    time.Time `json:"at"`
+	Bytes int64     `json:"bytes"`
+
+	// ExpiresAt Wanneer ClusterForge hem opruimt
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Href Waar je hem terugzet
+	Href  string              `json:"href"`
+	Id    openapi_types.UUID  `json:"id"`
+	JobId *openapi_types.UUID `json:"job_id,omitempty"`
+	Kind  PreCopyKind         `json:"kind"`
+
+	// Name Naam van de snapshot of het dumpbestand
+	Name string `json:"name"`
+
+	// Restore Hoe je terugzet
+	Restore string `json:"restore"`
+
+	// RolledBack De gast is al eens naar deze snapshot teruggezet
+	RolledBack bool `json:"rolled_back"`
+
+	// Status ok, suspect, failed of running
+	Status string `json:"status"`
+
+	// What De node (snapshot) of de database (dump)
+	What string `json:"what"`
+}
+
+// PreCopyKind defines model for PreCopy.Kind.
+type PreCopyKind string
+
+// PreCopyAdvice Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
+type PreCopyAdvice struct {
+	Databases []struct {
+		// Big Groter dan 5 GB
+		Big bool `json:"big"`
+
+		// Bytes SQL van de nieuwste goede dump; 0 onbekend
+		Bytes  int64  `json:"bytes"`
+		Engine string `json:"engine"`
+
+		// Name Leeg als er nog geen dump is
+		Name string `json:"name"`
+	} `json:"databases"`
+
+	// Dump Standaardstand van Dump vooraf
+	Dump bool `json:"dump"`
+
+	// Migration De update kan de database migreren (nieuwe versie en het cluster heeft een database)
+	Migration bool     `json:"migration"`
+	Notes     []string `json:"notes"`
+	Reason    string   `json:"reason"`
+
+	// Snapshot Standaardstand van Snapshot vooraf
+	Snapshot bool `json:"snapshot"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -17477,6 +17557,12 @@ type SpecApplyInput struct {
 	// Params De parameters die veranderen; de andere houden hun waarde
 	Params map[string]interface{} `json:"params"`
 
+	// PreDump Vinkje Dump vooraf (plugin veiligheidskopie); weg volgt het advies
+	PreDump *bool `json:"pre_dump,omitempty"`
+
+	// PreSnapshot Vinkje Snapshot vooraf (plugin veiligheidskopie); weg volgt het advies
+	PreSnapshot *bool `json:"pre_snapshot,omitempty"`
+
 	// ServerUrl Het adres van ClusterForge waar nieuwe nodes zich aanmelden; nodig als er nodes bijkomen
 	ServerUrl *string `json:"server_url,omitempty"`
 
@@ -17542,6 +17628,9 @@ type SpecEditPlan struct {
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
 	NeedsConfirmation bool    `json:"needs_confirmation"`
 	Plan              GitPlan `json:"plan"`
+
+	// Precopy Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
+	Precopy *PreCopyAdvice `json:"precopy,omitempty"`
 
 	// Snapshot Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot)
 	Snapshot *bool `json:"snapshot,omitempty"`
@@ -20821,6 +20910,11 @@ type SetPluginJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// ListPreCopiesParams defines parameters for ListPreCopies.
+type ListPreCopiesParams struct {
+	ClusterId openapi_types.UUID `form:"cluster_id" json:"cluster_id"`
+}
+
 // ProbeProxmoxJSONBody defines parameters for ProbeProxmox.
 type ProbeProxmoxJSONBody struct {
 	ApiUrl string `json:"api_url"`
@@ -23382,6 +23476,9 @@ type ServerInterface interface {
 	// SetPlugin Een plugin aan- of uitzetten (admin)
 	// (PUT /plugins/{key})
 	SetPlugin(w http.ResponseWriter, r *http.Request, key string)
+	// ListPreCopies Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten
+	// (GET /precopies)
+	ListPreCopies(w http.ResponseWriter, r *http.Request, params ListPreCopiesParams)
 	// ListProxmox Gekoppelde Proxmox-omgevingen
 	// (GET /proxmox)
 	ListProxmox(w http.ResponseWriter, r *http.Request)
@@ -26799,6 +26896,12 @@ func (_ Unimplemented) ListPlugins(w http.ResponseWriter, r *http.Request) {
 // SetPlugin Een plugin aan- of uitzetten (admin)
 // (PUT /plugins/{key})
 func (_ Unimplemented) SetPlugin(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPreCopies Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten
+// (GET /precopies)
+func (_ Unimplemented) ListPreCopies(w http.ResponseWriter, r *http.Request, params ListPreCopiesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40880,6 +40983,39 @@ func (siw *ServerInterfaceWrapper) SetPlugin(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListPreCopies operation middleware
+func (siw *ServerInterfaceWrapper) ListPreCopies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPreCopiesParams
+
+	// ------------- Required query parameter "cluster_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster_id", r.URL.Query(), &params.ClusterId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPreCopies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProxmox operation middleware
 func (siw *ServerInterfaceWrapper) ListProxmox(w http.ResponseWriter, r *http.Request) {
 
@@ -45748,6 +45884,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/precopies", wrapper.ListPreCopies)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/config-backups", wrapper.GetConfigBackups)

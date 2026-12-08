@@ -65,6 +65,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/plugins"
+	"github.com/Jonasz1996/clusterforge/internal/precopy"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
@@ -150,6 +151,7 @@ type Server struct {
 	disk         *diskwatch.Service
 	upkeep       *upkeep.Service
 	plugins      *plugins.Service
+	precopy      *precopy.Service
 	zabbixAgents *zabbixagent.Service
 	zabbixPacks  *zabbixpacks.Service
 	zabbixMon    *zabbixmon.Service
@@ -322,6 +324,9 @@ type Deps struct {
 	Upkeep *upkeep.Service
 	// Plugins: nil laat alles aan (tests).
 	Plugins *plugins.Service
+	// PreCopy: de veiligheidskopie vóór updates (plugin veiligheidskopie);
+	// nil laat de vinkjes weg.
+	PreCopy *precopy.Service
 	// ZabbixAgents zet zabbix-agent2 met een eigen PSK op de nodes.
 	ZabbixAgents *zabbixagent.Service
 	// ZabbixPacks rolt Zabbix-templates per app uit (plugin zabbixtemplates).
@@ -426,6 +431,7 @@ func New(d Deps) *Server {
 		disk:         d.Disk,
 		upkeep:       d.Upkeep,
 		plugins:      d.Plugins,
+		precopy:      d.PreCopy,
 		zabbixAgents: d.ZabbixAgents,
 		zabbixPacks:  d.ZabbixPacks,
 		zabbixMon:    d.ZabbixMon,

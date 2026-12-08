@@ -68,6 +68,10 @@ type Service struct {
 	// er op geen node iets verandert; nil voor niemand. De database-
 	// instructies van een samengesteld cluster lopen dan nog (fase 9).
 	Applied func(ctx context.Context, clusterID uuid.UUID)
+	// PreCopy kiest de veiligheidskopie vóór een wijziging (plugin
+	// veiligheidskopie): snapshot nil volgt het cluster. Nil of plugin uit:
+	// zoals vroeger. Vinkjes uit de webinterface gaan voor.
+	PreCopy func(ctx context.Context, clusterID uuid.UUID, plan Plan, tpl *templates.Template) (snapshot *bool, dump bool)
 
 	// Interval is de tijd tussen twee polls; 0 laat Run niet pollen, alleen
 	// op Kick reageren.
