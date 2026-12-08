@@ -66,14 +66,15 @@ params:
     help: Adressen of netwerken van je reverse proxy (zoals het VIP van Nginx Proxy Manager), gescheiden door spaties. Leeg zonder proxy.
     default: ""
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?( +[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
-  - name: use_x_frame_options
+  - name: x_frame_options
     type: bool
     label: X-Frame-Options sturen
     help: >-
-      Uit (false) laat andere sites Home Assistant in een iframe tonen, zoals
-      het mediaplatform (http: use_x_frame_options: false). Aan is de
-      standaard van Home Assistant.
-    default: true
+      Uit (standaard) laat het mediaplatform Home Assistant in een iframe
+      tonen. Home Assistant 2026.11+ leest http niet meer uit YAML maar uit
+      /config/.storage/http; ClusterForge zet daar use_x_frame_options, de
+      poort en de proxy's, telkens vlak voor Home Assistant start.
+    default: false
   - name: keep_days
     type: int
     label: Geschiedenis bewaren (dagen)
@@ -139,7 +140,7 @@ roles:
       disk: "{{ .params.disk }}"
     steps:
       # sqlite3 voor de kopie, rsync en sshd voor de sync van ClusterForge.
-      - package: { names: [keepalived, sqlite3, rsync, openssh-server, curl, iputils-arping, iputils-ping] }
+      - package: { names: [keepalived, sqlite3, rsync, openssh-server, curl, iputils-arping, iputils-ping, jq] }
       - command:
           title: Docker
           run: DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose && systemctl enable --now docker
@@ -161,6 +162,12 @@ roles:
           path: /etc/cf-homeassistant/http.yaml
           template: http.yaml.tmpl
           mode: "0644"
+      # Home Assistant 2026.11+: http staat in /config/.storage/http (8/12);
+      # ha-ctl.sh zet deze waarden daar vóór elke start.
+      - file:
+          path: /etc/cf-homeassistant/http.json
+          template: http.json.tmpl
+          mode: "0644"
       - file:
           path: /etc/cf-homeassistant/db.cnf
           template: db.cnf.tmpl
@@ -181,7 +188,8 @@ roles:
       - file:
           path: /etc/systemd/system/cf-homeassistant.service
           template: cf-homeassistant.service.tmpl
-      # Veranderde image, compose.yaml, recorder of http terwijl Home
+      # Veranderde image, compose.yaml, recorder of http (ook .storage/http)
+      # terwijl Home
       # Assistant hier draait: opnieuw starten (alleen hier, nooit elders).
       - command:
           title: Home Assistant herstarten na een wijziging
