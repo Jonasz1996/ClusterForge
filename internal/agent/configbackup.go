@@ -4,6 +4,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -54,6 +58,13 @@ func (a *Agent) handleConfigBackup(data []byte) protocol.ConfigBackupResponse {
 		return a.collectConfig(req.Paths)
 	case protocol.ConfigBackupOpRestore:
 		return a.restoreConfig(req.Files)
+	case protocol.ConfigOpRead:
+		if len(req.Paths) != 1 {
+			return protocol.ConfigBackupResponse{Error: "één pad"}
+		}
+		return a.readConfigFile(req.Paths[0])
+	case protocol.ConfigOpWrite:
+		return a.writeConfigFile(req)
 	}
 	return protocol.ConfigBackupResponse{Error: "onbekend verzoek " + req.Op}
 }
@@ -328,4 +339,146 @@ func (a *Agent) restoreOne(f protocol.ConfigFile, saveRoot string) (bool, error)
 		_ = os.Remove(target) // rename zou de koppeling volgen noch vervangen
 	}
 	return saved, os.Rename(tmp.Name(), target)
+}
+
+// readConfigFile leest één bestand zoals het nu is.
+func (a *Agent) readConfigFile(p string) protocol.ConfigBackupResponse {
+	if msg := protocol.ValidConfigPath(p); msg != "" {
+		return protocol.ConfigBackupResponse{Error: msg}
+	}
+	st, err := a.configState(p)
+	if err != nil {
+		return protocol.ConfigBackupResponse{Error: err.Error()}
+	}
+	return protocol.ConfigBackupResponse{File: &st}
+}
+
+func (a *Agent) configState(p string) (protocol.ConfigFileState, error) {
+	st := protocol.ConfigFileState{Path: p}
+	real, err := a.path(p)
+	if err != nil {
+		return st, err
+	}
+	fi, err := os.Lstat(real)
+	if errors.Is(err, fs.ErrNotExist) {
+		return st, nil
+	}
+	if err != nil {
+		return st, err
+	}
+	st.Exists = true
+	st.Mode = uint32(fi.Mode().Perm())
+	if sys, ok := fi.Sys().(*syscall.Stat_t); ok {
+		st.UID, st.GID = int(sys.Uid), int(sys.Gid)
+	}
+	switch {
+	case fi.Mode()&fs.ModeSymlink != 0:
+		st.Link, _ = os.Readlink(real)
+		return st, nil
+	case fi.IsDir():
+		return st, errors.New(p + " is een map")
+	case !fi.Mode().IsRegular():
+		return st, errors.New(p + " is geen gewoon bestand")
+	case fi.Size() > protocol.MaxConfigFile:
+		return st, fmt.Errorf("%s is groter dan %d KiB", p, protocol.MaxConfigFile>>10)
+	}
+	st.Data, err = os.ReadFile(real)
+	if err != nil {
+		return st, err
+	}
+	sum := sha256.Sum256(st.Data)
+	st.SHA256 = hex.EncodeToString(sum[:])
+	return st, nil
+}
+
+// writeConfigFile schrijft één bestand met een kopie vooraf, controleert
+// het en herlaadt de dienst; faalt de controle of het herladen, dan staat
+// de vorige inhoud terug.
+func (a *Agent) writeConfigFile(req protocol.ConfigBackupRequest) protocol.ConfigBackupResponse {
+	if len(req.Files) != 1 {
+		return protocol.ConfigBackupResponse{Error: "één bestand"}
+	}
+	f := req.Files[0]
+	if msg := protocol.ValidConfigPath(f.Path); msg != "" {
+		return protocol.ConfigBackupResponse{Error: msg}
+	}
+	if len(f.Data) > protocol.MaxConfigFile || f.Link != "" {
+		return protocol.ConfigBackupResponse{Error: "alleen gewone bestanden tot 1 MiB"}
+	}
+	if req.Validate != "" && protocol.ConfigValidators[req.Validate] == nil {
+		return protocol.ConfigBackupResponse{Error: "onbekende controle " + req.Validate}
+	}
+	if req.Reload != "" && protocol.ConfigReloads[req.Reload] == nil {
+		return protocol.ConfigBackupResponse{Error: "onbekend herladen " + req.Reload}
+	}
+	cur, err := a.configState(f.Path)
+	if err != nil {
+		return protocol.ConfigBackupResponse{Error: err.Error()}
+	}
+	switch {
+	case req.Expect == "":
+		return protocol.ConfigBackupResponse{Error: "geen verwachte inhoud meegegeven"}
+	case req.Expect == "none" && cur.Exists:
+		return protocol.ConfigBackupResponse{Error: f.Path + " bestaat intussen; lees het opnieuw"}
+	case req.Expect != "none" && req.Expect != cur.SHA256:
+		return protocol.ConfigBackupResponse{Error: f.Path + " is intussen veranderd op de node; lees het opnieuw"}
+	}
+	if f.Mode == 0 && cur.Exists {
+		f.Mode, f.UID, f.GID = cur.Mode, cur.UID, cur.GID
+	}
+	saveRoot, err := a.path(path.Join(protocol.ConfigBackupRestoreDir, time.Now().UTC().Format("20060102-150405.000")))
+	if err != nil {
+		return protocol.ConfigBackupResponse{Error: err.Error()}
+	}
+	res := protocol.ConfigBackupResponse{}
+	saved, err := a.restoreOne(f, saveRoot)
+	r := protocol.ConfigRestored{Path: f.Path}
+	if saved {
+		r.Saved = strings.TrimPrefix(filepath.Join(saveRoot, f.Path), a.Root)
+	}
+	if err != nil {
+		r.Error = err.Error()
+		res.Restored = []protocol.ConfigRestored{r}
+		res.Error = "schrijven mislukt: " + err.Error()
+		return res
+	}
+	res.Restored = []protocol.ConfigRestored{r}
+	undo := func(why string, out []byte) protocol.ConfigBackupResponse {
+		res.Output = protocol.MaskSecrets(strings.TrimSpace(string(out)))
+		var uerr error
+		if cur.Exists {
+			_, uerr = a.restoreOne(protocol.ConfigFile{Path: f.Path, Mode: cur.Mode, UID: cur.UID, GID: cur.GID, Link: cur.Link, Data: cur.Data}, saveRoot+".terug")
+		} else if real, err := a.path(f.Path); err == nil {
+			uerr = os.Remove(real)
+		}
+		res.RolledBack = uerr == nil
+		res.Error = why + "; de vorige inhoud staat terug"
+		if uerr != nil {
+			res.Error = why + "; terugzetten mislukte ook: " + uerr.Error() + " (kopie in " + r.Saved + ")"
+		}
+		return res
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), protocol.ConfigBackupTimeout-10*time.Second)
+	defer cancel()
+	var outs []string
+	if argv := protocol.ConfigValidatorArgs(req.Validate, f.Path); len(argv) > 0 {
+		out, err := a.exec(ctx, argv[0], argv[1:]...)
+		if err != nil {
+			return undo("controle "+strings.Join(argv, " ")+" faalde: "+err.Error(), out)
+		}
+		outs = append(outs, "$ "+strings.Join(argv, " ")+"\n"+strings.TrimSpace(string(out)))
+	}
+	if argv := protocol.ConfigReloads[req.Reload]; len(argv) > 0 {
+		out, err := a.exec(ctx, argv[0], argv[1:]...)
+		if err != nil {
+			// Ook de oude inhoud opnieuw laden.
+			res2 := undo(strings.Join(argv, " ")+" faalde: "+err.Error(), out)
+			_, _ = a.exec(ctx, argv[0], argv[1:]...)
+			return res2
+		}
+		outs = append(outs, "$ "+strings.Join(argv, " ")+"\n"+strings.TrimSpace(string(out)))
+		res.Reloaded = true
+	}
+	res.Output = protocol.MaskSecrets(strings.TrimSpace(strings.Join(outs, "\n")))
+	return res
 }

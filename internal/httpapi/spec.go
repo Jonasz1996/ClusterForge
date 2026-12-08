@@ -10,7 +10,9 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/gitops"
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
+	"github.com/Jonasz1996/clusterforge/internal/precopy"
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
 
 // De spec van een cluster uit een template wijzigen in de webinterface, met
@@ -66,10 +68,23 @@ func (s *Server) PlanClusterSpec(w http.ResponseWriter, r *http.Request, id uuid
 		s.internalError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, gen.SpecEditPlan{
+	out := gen.SpecEditPlan{
 		Plan: plan, Hash: ep.Hash, NeedsConfirmation: ep.Prod, FullApply: ep.All, Blocked: ep.Blocked, BlockedCode: ep.BlockedCode,
 		Snapshot: &snap,
-	})
+	}
+	if s.precopyOn() {
+		var tpl *templates.Template
+		if s.deploy != nil && s.deploy.Templates != nil {
+			tpl, _ = s.deploy.Templates.Get(ep.Plan.Template.Name, ep.Plan.Template.To)
+		}
+		a, err := s.precopy.Assess(r.Context(), id, precopy.ChangeOf(ep.Plan, tpl))
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		out.Precopy = toAPIPreCopyAdvice(a)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // SetClusterApplySnapshot zet de snapshot vóór Toepassen aan of uit
@@ -116,7 +131,11 @@ func (s *Server) ApplyClusterSpec(w http.ResponseWriter, r *http.Request, id uui
 	if !s.confirmProd(w, r, p, c.Environment == store.EnvironmentProd, c.Slug, in.Confirm, "de specificatie wijzigen") {
 		return
 	}
-	a, err := s.git.ApplyEdit(ctx, events.User(p.User.ID), id, gitops.Edit{Version: deref(in.Version), Params: in.Params}, in.Hash, deref(in.ServerUrl))
+	e := gitops.Edit{Version: deref(in.Version), Params: in.Params}
+	if s.precopyOn() {
+		e.PreSnapshot, e.PreDump = in.PreSnapshot, in.PreDump
+	}
+	a, err := s.git.ApplyEdit(ctx, events.User(p.User.ID), id, e, in.Hash, deref(in.ServerUrl))
 	if err != nil {
 		s.gitError(w, r, err)
 		return

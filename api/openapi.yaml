@@ -1784,6 +1784,112 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /config-files:
+    get:
+      operationId: getConfigFiles
+      summary: Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+  /config-files/compare:
+    get:
+      operationId: compareConfigFile
+      summary: Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+        - { name: a, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: b, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConfigFile
+      summary: Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}/diff:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: diffConfigFile
+      summary: Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+      parameters:
+        - { name: path, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, required: false, schema: { type: string } }
+        - { name: to, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /config-files/nodes/{nodeId}/write:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: writeConfigFile
+      summary: Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "202":
+          description: Taak aangemaakt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /precopies:
+    get:
+      operationId: listPreCopies
+      summary: Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten
+      parameters:
+        - { name: cluster_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/PreCopy" } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /config-backups:
     get:
       operationId: getConfigBackups
@@ -14477,7 +14583,7 @@ components:
         database: { type: string }
         node: { type: string, description: De node waarop de dump staat }
         file: { type: string, description: "De naam in /var/backups/clusterforge-db/<database>/" }
-        trigger: { type: string, enum: [schedule, manual, reinit] }
+        trigger: { type: string, enum: [schedule, manual, reinit, preupdate] }
         status:
           type: string
           enum: [running, ok, suspect, failed]
@@ -21355,6 +21461,7 @@ components:
         needs_confirmation: { type: boolean, description: "Het cluster is prod: toepassen vraagt de slug" }
         full_apply: { type: boolean, description: Een eerdere revisie is niet op alle nodes toegepast, dus de taak past alle stappen opnieuw toe }
         snapshot: { type: boolean, description: "Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot)" }
+        precopy: { $ref: "#/components/schemas/PreCopyAdvice" }
         blocked: { type: string, description: "Waarom toepassen nu niet kan; leeg als het kan" }
         blocked_code:
           type: string
@@ -21368,6 +21475,44 @@ components:
             hash: { type: string, description: De hash van het plan dat je bekeek }
             server_url: { type: string, description: "Het adres van ClusterForge waar nieuwe nodes zich aanmelden; nodig als er nodes bijkomen" }
             confirm: { type: string, description: Op prod de slug van het cluster }
+            pre_snapshot: { type: boolean, description: "Vinkje Snapshot vooraf (plugin veiligheidskopie); weg volgt het advies" }
+            pre_dump: { type: boolean, description: "Vinkje Dump vooraf (plugin veiligheidskopie); weg volgt het advies" }
+    PreCopyAdvice:
+      type: object
+      description: Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
+      required: [migration, reason, databases, snapshot, dump, notes]
+      properties:
+        migration: { type: boolean, description: De update kan de database migreren (nieuwe versie en het cluster heeft een database) }
+        reason: { type: string }
+        databases:
+          type: array
+          items:
+            type: object
+            required: [engine, name, bytes, big]
+            properties:
+              engine: { type: string }
+              name: { type: string, description: Leeg als er nog geen dump is }
+              bytes: { type: integer, format: int64, description: SQL van de nieuwste goede dump; 0 onbekend }
+              big: { type: boolean, description: Groter dan 5 GB }
+        snapshot: { type: boolean, description: Standaardstand van Snapshot vooraf }
+        dump: { type: boolean, description: Standaardstand van Dump vooraf }
+        notes: { type: array, items: { type: string } }
+    PreCopy:
+      type: object
+      required: [kind, id, what, name, at, status, bytes, href, restore, rolled_back]
+      properties:
+        kind: { type: string, enum: [snapshot, dump] }
+        id: { type: string, format: uuid }
+        what: { type: string, description: De node (snapshot) of de database (dump) }
+        name: { type: string, description: Naam van de snapshot of het dumpbestand }
+        at: { type: string, format: date-time }
+        status: { type: string, description: "ok, suspect, failed of running" }
+        bytes: { type: integer, format: int64 }
+        job_id: { type: string, format: uuid }
+        expires_at: { type: string, format: date-time, description: Wanneer ClusterForge hem opruimt }
+        href: { type: string, description: Waar je hem terugzet }
+        restore: { type: string, description: Hoe je terugzet, in een zin }
+        rolled_back: { type: boolean, description: De gast is al eens naar deze snapshot teruggezet }
     SpecApplied:
       type: object
       required: [revision, job]

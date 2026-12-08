@@ -66,6 +66,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
 	"github.com/Jonasz1996/clusterforge/internal/opnsense"
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
+	"github.com/Jonasz1996/clusterforge/internal/precopy"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
@@ -345,8 +346,14 @@ func newTestEnv(t *testing.T) *testEnv {
 		SecureCookies: false, SessionTTL: time.Hour, AgentDir: agentDir, VictoriaMetricsURL: vm.srv.URL,
 		GrafanaNodeURL: "https://grafana.example/d/node?var-node={hostname}",
 	}
+	// Plugin veiligheidskopie zoals in main.
+	pcs := precopy.NewService(pool, log)
+	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot
+	ro.Dumps = cmps
+	git.PreCopy = pcs.ForApply(nil)
 	api := New(Deps{
-		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
+		PreCopy: pcs,
+		Config:  cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
 		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
 		Plugins: plugins.NewService(pool, ev, log), AI: aiSvc, OllamaAccess: oac,

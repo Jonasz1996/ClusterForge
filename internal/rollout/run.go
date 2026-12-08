@@ -52,6 +52,12 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	if err != nil {
 		return err
 	}
+	// Dump vooraf (plugin veiligheidskopie): vóór er iets verandert.
+	if p.Mode == ModeChange && p.PreDump && s.Dumps != nil {
+		if err := s.Dumps.DumpBeforeUpdate(ctx, j, p.ClusterID); err != nil {
+			return err
+		}
+	}
 	// Omhoog schalen: eerst de nieuwe VM's met hun agents, zodat de
 	// bestaande nodes ze met hun adres en netwerkkaart kunnen renderen.
 	if len(p.NewNodes) > 0 {
@@ -81,7 +87,7 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 			name += " (VIP-eigenaar)"
 		}
 		if p.Mode == ModeChange {
-			if err := s.snapshotBefore(ctx, j, p.ClusterID, n, d.Template); err != nil {
+			if err := s.snapshotBefore(ctx, j, p.ClusterID, n, d.Template, p.PreSnapshot); err != nil {
 				return err
 			}
 		}

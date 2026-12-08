@@ -26,6 +26,15 @@ Lus `configbackup` (elke 5 min, advisory lock): elke node/firewall waarvan de la
 
 Downloaden en terugzetten altijd met code of wachtwoord. Diff en bekijken maskeren wachtwoorden; sleutels en wachtwoordbestanden (`/etc/pve/priv`, `*.key`, `PRIVATE KEY`) nooit getoond. Geen inhoud of geheim in logs of events.
 
+## Configbestanden beheren (plugin configbestanden, 8/12)
+
+Plugin `configbestanden` (vereist `configbackup`), API `/config-files`, pagina `/configbestanden`. Agentprotocol 65 (ops `read` en `write` op subject `cfgbackup`), geen migratie.
+
+- Overzicht per cluster: elk pad uit de laatste back-up van elke node, met een korte HMAC per node en "verschilt" als de nodes niet gelijk zijn. OPNsense en TrueNAS staan hier niet in (eigen beheer).
+- Bestand: live gelezen via de agent, geschiedenis (alleen versies waarin het bestand veranderde), verschil met nu, vergelijken met een andere node. Inhoud alleen voor beheerders en nooit voor geheime bestanden.
+- Bewerken en terugzetten: taak `configfile.write`. Inhoud versleuteld in de taakparameters (AAD `configfile-write:<node>:<pad>`). Stappen: vastgezette back-up vooraf, schrijven op de agent (stopt als het bestand intussen anders is: `expect_sha256`, of `none` voor een nieuw bestand), controle (nginx -t, keepalived -t, haproxy -c, sshd -t, postfix check, apache2ctl configtest, unbound-checkconf, visudo -c, ifup --no-act, systemd-analyze verify), daarna eventueel herladen. Faalt controle of herladen, dan zet de agent het oude bestand terug. Tot slot een nieuwe back-up "na bewerking" en event `configfile.written`.
+- Altijd code of wachtwoord; uitvoer van controle en herladen gemaskeerd.
+
 ## Later
 
 - Versleutelde kopie naar Vault-X (optioneel).

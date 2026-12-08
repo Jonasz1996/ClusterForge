@@ -84,6 +84,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/pbs"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
 	"github.com/Jonasz1996/clusterforge/internal/plugins"
+	"github.com/Jonasz1996/clusterforge/internal/precopy"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/publish"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
@@ -452,6 +453,7 @@ func serve() error {
 	nrq := netreqs.NewService(pool, ev, opnSvc, nil, log)
 	// Config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
 	cfb := configbackup.NewService(pool, ev, bus, box, log)
+	cfb.UseJobs(runner)
 	opnSvc.Box = box
 	dep.Hosts = pvh
 	// Een database als onderdeel van een cluster: MariaDB Galera op de
@@ -563,6 +565,11 @@ func serve() error {
 	ro.Changed = eval.Kick
 	ro.PVE = pvh
 	ro.Snaps = pvehost.UpdateSnapshots{S: pvh}
+	// Plugin veiligheidskopie (Jonas 7/12): Dump vooraf maakt de dumps van
+	// de databases van het cluster.
+	ro.Dumps = cmps
+	pcs := precopy.NewService(pool, log)
+	pcs.DeleteSnapshot = pvh.DeleteUpdateSnapshot
 	// Syncs die de template vraagt (fase 11, zoals Nginx Proxy Manager):
 	// na een gelukte uitrol of wijziging als beheerde cronjob.
 	templateSyncs := func(ctx context.Context, j store.Job) {
@@ -620,6 +627,7 @@ func serve() error {
 	// GitOps leest de gekoppelde repository elke minuut; na een uitrol of
 	// toepassing kijkt het meteen of een plan verouderd is.
 	git := gitops.NewService(pool, ev, log, box, dep, ro)
+	git.PreCopy = pcs.ForApply(func() bool { return plg.Enabled(precopy.Plugin) })
 	// Een nieuwe versie van een samengesteld cluster met alleen een extra
 	// DATABASE verandert op geen node iets; de instructies lopen dan toch.
 	git.Applied = cmps.RecipeDatabaseFor
@@ -694,6 +702,7 @@ func serve() error {
 	loop("dockernet", dnet.Watch)
 	loop("netreqs", nrq.Loop)
 	loop("configbackup", cfb.Loop)
+	loop("precopy", pcs.Loop)
 	loop("aiqueue", aiSvc.Loop)
 	loop("ollamatoegang", oac.Loop)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
@@ -730,6 +739,7 @@ func serve() error {
 
 	api := httpapi.New(httpapi.Deps{
 		Plugins:        plg,
+		PreCopy:        pcs,
 		ReadOnly:       roMon,
 		AttentionCache: 15 * time.Second,
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,

@@ -72,6 +72,10 @@ type Service struct {
 	// interne adres); nil of leeg = geen. Nieuwe nodes melden zich daar
 	// aan als de aanvraag en de Git-koppeling geen adres geven (bug 8/12).
 	DefaultServerURL func(ctx context.Context) string
+	// PreCopy kiest de veiligheidskopie vóór een wijziging (plugin
+	// veiligheidskopie): snapshot nil volgt het cluster. Nil of plugin uit:
+	// zoals vroeger. Vinkjes uit de webinterface gaan voor.
+	PreCopy func(ctx context.Context, clusterID uuid.UUID, plan Plan, tpl *templates.Template) (snapshot *bool, dump bool)
 
 	// Interval is de tijd tussen twee polls; 0 laat Run niet pollen, alleen
 	// op Kick reageren.

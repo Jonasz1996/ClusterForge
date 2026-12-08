@@ -1082,15 +1082,18 @@ func (e ComponentDumpStatus) Valid() bool {
 
 // Defines values for ComponentDumpTrigger.
 const (
-	ComponentDumpTriggerManual   ComponentDumpTrigger = "manual"
-	ComponentDumpTriggerReinit   ComponentDumpTrigger = "reinit"
-	ComponentDumpTriggerSchedule ComponentDumpTrigger = "schedule"
+	ComponentDumpTriggerManual    ComponentDumpTrigger = "manual"
+	ComponentDumpTriggerPreupdate ComponentDumpTrigger = "preupdate"
+	ComponentDumpTriggerReinit    ComponentDumpTrigger = "reinit"
+	ComponentDumpTriggerSchedule  ComponentDumpTrigger = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the ComponentDumpTrigger enum.
 func (e ComponentDumpTrigger) Valid() bool {
 	switch e {
 	case ComponentDumpTriggerManual:
+		return true
+	case ComponentDumpTriggerPreupdate:
 		return true
 	case ComponentDumpTriggerReinit:
 		return true
@@ -4218,6 +4221,24 @@ func (e PentestNodeNodeType) Valid() bool {
 	case PentestNodeNodeTypeTemplateClone:
 		return true
 	case PentestNodeNodeTypeUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreCopyKind.
+const (
+	PreCopyKindDump     PreCopyKind = "dump"
+	PreCopyKindSnapshot PreCopyKind = "snapshot"
+)
+
+// Valid indicates whether the value is a known member of the PreCopyKind enum.
+func (e PreCopyKind) Valid() bool {
+	switch e {
+	case PreCopyKindDump:
+		return true
+	case PreCopyKindSnapshot:
 		return true
 	default:
 		return false
@@ -15905,6 +15926,65 @@ type Plugin struct {
 	Web []string `json:"web"`
 }
 
+// PreCopy defines model for PreCopy.
+type PreCopy struct {
+	At    time.Time `json:"at"`
+	Bytes int64     `json:"bytes"`
+
+	// ExpiresAt Wanneer ClusterForge hem opruimt
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Href Waar je hem terugzet
+	Href  string              `json:"href"`
+	Id    openapi_types.UUID  `json:"id"`
+	JobId *openapi_types.UUID `json:"job_id,omitempty"`
+	Kind  PreCopyKind         `json:"kind"`
+
+	// Name Naam van de snapshot of het dumpbestand
+	Name string `json:"name"`
+
+	// Restore Hoe je terugzet
+	Restore string `json:"restore"`
+
+	// RolledBack De gast is al eens naar deze snapshot teruggezet
+	RolledBack bool `json:"rolled_back"`
+
+	// Status ok, suspect, failed of running
+	Status string `json:"status"`
+
+	// What De node (snapshot) of de database (dump)
+	What string `json:"what"`
+}
+
+// PreCopyKind defines model for PreCopy.Kind.
+type PreCopyKind string
+
+// PreCopyAdvice Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
+type PreCopyAdvice struct {
+	Databases []struct {
+		// Big Groter dan 5 GB
+		Big bool `json:"big"`
+
+		// Bytes SQL van de nieuwste goede dump; 0 onbekend
+		Bytes  int64  `json:"bytes"`
+		Engine string `json:"engine"`
+
+		// Name Leeg als er nog geen dump is
+		Name string `json:"name"`
+	} `json:"databases"`
+
+	// Dump Standaardstand van Dump vooraf
+	Dump bool `json:"dump"`
+
+	// Migration De update kan de database migreren (nieuwe versie en het cluster heeft een database)
+	Migration bool     `json:"migration"`
+	Notes     []string `json:"notes"`
+	Reason    string   `json:"reason"`
+
+	// Snapshot Standaardstand van Snapshot vooraf
+	Snapshot bool `json:"snapshot"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// KubeLearning De leermodus in het dashboard Kubernetes: uitleg en kubectl-commando's
@@ -17477,6 +17557,12 @@ type SpecApplyInput struct {
 	// Params De parameters die veranderen; de andere houden hun waarde
 	Params map[string]interface{} `json:"params"`
 
+	// PreDump Vinkje Dump vooraf (plugin veiligheidskopie); weg volgt het advies
+	PreDump *bool `json:"pre_dump,omitempty"`
+
+	// PreSnapshot Vinkje Snapshot vooraf (plugin veiligheidskopie); weg volgt het advies
+	PreSnapshot *bool `json:"pre_snapshot,omitempty"`
+
 	// ServerUrl Het adres van ClusterForge waar nieuwe nodes zich aanmelden; nodig als er nodes bijkomen
 	ServerUrl *string `json:"server_url,omitempty"`
 
@@ -17542,6 +17628,9 @@ type SpecEditPlan struct {
 	// NeedsConfirmation Het cluster is prod: toepassen vraagt de slug
 	NeedsConfirmation bool    `json:"needs_confirmation"`
 	Plan              GitPlan `json:"plan"`
+
+	// Precopy Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat
+	Precopy *PreCopyAdvice `json:"precopy,omitempty"`
 
 	// Snapshot Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot)
 	Snapshot *bool `json:"snapshot,omitempty"`
@@ -20192,6 +20281,25 @@ type GetConfigBackupFileParams struct {
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
+// CompareConfigFileParams defines parameters for CompareConfigFile.
+type CompareConfigFileParams struct {
+	Path string             `form:"path" json:"path"`
+	A    openapi_types.UUID `form:"a" json:"a"`
+	B    openapi_types.UUID `form:"b" json:"b"`
+}
+
+// GetConfigFileParams defines parameters for GetConfigFile.
+type GetConfigFileParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// DiffConfigFileParams defines parameters for DiffConfigFile.
+type DiffConfigFileParams struct {
+	Path string  `form:"path" json:"path"`
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	To   *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // CheckCronScheduleParams defines parameters for CheckCronSchedule.
 type CheckCronScheduleParams struct {
 	Schedule string `form:"schedule" json:"schedule"`
@@ -20821,6 +20929,11 @@ type SetPluginJSONBody struct {
 	Enabled bool `json:"enabled"`
 }
 
+// ListPreCopiesParams defines parameters for ListPreCopies.
+type ListPreCopiesParams struct {
+	ClusterId openapi_types.UUID `form:"cluster_id" json:"cluster_id"`
+}
+
 // ProbeProxmoxJSONBody defines parameters for ProbeProxmox.
 type ProbeProxmoxJSONBody struct {
 	ApiUrl string `json:"api_url"`
@@ -21438,6 +21551,9 @@ type PinConfigBackupVersionJSONRequestBody = PveObject
 
 // RestoreConfigBackupVersionJSONRequestBody defines body for RestoreConfigBackupVersion for application/json ContentType.
 type RestoreConfigBackupVersionJSONRequestBody = PveObject
+
+// WriteConfigFileJSONRequestBody defines body for WriteConfigFile for application/json ContentType.
+type WriteConfigFileJSONRequestBody = PveObject
 
 // CreateCronJobJSONRequestBody defines body for CreateCronJob for application/json ContentType.
 type CreateCronJobJSONRequestBody = ManagedCronJobCreate
@@ -22605,6 +22721,21 @@ type ServerInterface interface {
 	// RestoreConfigBackupVersion Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
 	// (POST /config-backups/versions/{versionId}/restore)
 	RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+	// GetConfigFiles Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+	// (GET /config-files)
+	GetConfigFiles(w http.ResponseWriter, r *http.Request)
+	// CompareConfigFile Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+	// (GET /config-files/compare)
+	CompareConfigFile(w http.ResponseWriter, r *http.Request, params CompareConfigFileParams)
+	// GetConfigFile Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+	// (GET /config-files/nodes/{nodeId})
+	GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams)
+	// DiffConfigFile Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+	// (GET /config-files/nodes/{nodeId}/diff)
+	DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params DiffConfigFileParams)
+	// WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+	// (POST /config-files/nodes/{nodeId}/write)
+	WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// ListCronJobs De beheerde cronjobs, met de laatste run per node
 	// (GET /cron-jobs)
 	ListCronJobs(w http.ResponseWriter, r *http.Request)
@@ -23382,6 +23513,9 @@ type ServerInterface interface {
 	// SetPlugin Een plugin aan- of uitzetten (admin)
 	// (PUT /plugins/{key})
 	SetPlugin(w http.ResponseWriter, r *http.Request, key string)
+	// ListPreCopies Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten
+	// (GET /precopies)
+	ListPreCopies(w http.ResponseWriter, r *http.Request, params ListPreCopiesParams)
 	// ListProxmox Gekoppelde Proxmox-omgevingen
 	// (GET /proxmox)
 	ListProxmox(w http.ResponseWriter, r *http.Request)
@@ -25248,6 +25382,36 @@ func (_ Unimplemented) RestoreConfigBackupVersion(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetConfigFiles Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+// (GET /config-files)
+func (_ Unimplemented) GetConfigFiles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompareConfigFile Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+// (GET /config-files/compare)
+func (_ Unimplemented) CompareConfigFile(w http.ResponseWriter, r *http.Request, params CompareConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigFile Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+// (GET /config-files/nodes/{nodeId})
+func (_ Unimplemented) GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DiffConfigFile Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+// (GET /config-files/nodes/{nodeId}/diff)
+func (_ Unimplemented) DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params DiffConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+// (POST /config-files/nodes/{nodeId}/write)
+func (_ Unimplemented) WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCronJobs De beheerde cronjobs, met de laatste run per node
 // (GET /cron-jobs)
 func (_ Unimplemented) ListCronJobs(w http.ResponseWriter, r *http.Request) {
@@ -26799,6 +26963,12 @@ func (_ Unimplemented) ListPlugins(w http.ResponseWriter, r *http.Request) {
 // SetPlugin Een plugin aan- of uitzetten (admin)
 // (PUT /plugins/{key})
 func (_ Unimplemented) SetPlugin(w http.ResponseWriter, r *http.Request, key string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPreCopies Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten
+// (GET /precopies)
+func (_ Unimplemented) ListPreCopies(w http.ResponseWriter, r *http.Request, params ListPreCopiesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33444,6 +33614,215 @@ func (siw *ServerInterfaceWrapper) RestoreConfigBackupVersion(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreConfigBackupVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigFiles operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigFiles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigFiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompareConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) CompareConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompareConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "a" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "a", r.URL.Query(), &params.A, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "a"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "a", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "b" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "b", r.URL.Query(), &params.B, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "b"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "b", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompareConfigFile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigFile(w, r, nodeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiffConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) DiffConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiffConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiffConfigFile(w, r, nodeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) WriteConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteConfigFile(w, r, nodeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40880,6 +41259,39 @@ func (siw *ServerInterfaceWrapper) SetPlugin(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListPreCopies operation middleware
+func (siw *ServerInterfaceWrapper) ListPreCopies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPreCopiesParams
+
+	// ------------- Required query parameter "cluster_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "cluster_id", r.URL.Query(), &params.ClusterId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cluster_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cluster_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPreCopies(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProxmox operation middleware
 func (siw *ServerInterfaceWrapper) ListProxmox(w http.ResponseWriter, r *http.Request) {
 
@@ -45748,6 +46160,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files", wrapper.GetConfigFiles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/compare", wrapper.CompareConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/nodes/{nodeId}", wrapper.GetConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/nodes/{nodeId}/diff", wrapper.DiffConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-files/nodes/{nodeId}/write", wrapper.WriteConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/precopies", wrapper.ListPreCopies)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/config-backups", wrapper.GetConfigBackups)

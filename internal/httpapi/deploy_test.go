@@ -118,6 +118,8 @@ func (f *fleet) start(name string, enroll func(root, addr string) (*agent.Config
 		Config: cfg, Version: "test", Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Collector: col,
 		HeartbeatInterval: 100 * time.Millisecond, MetricsInterval: time.Hour, FactsInterval: time.Hour,
 		StatePath: filepath.Join(root, "var/lib/clusterforge/agent-state.json"), Exec: h.Exec, ExecStdin: h.ExecStdin, Root: root,
+		// Dumps (zoals Dump vooraf van de plugin veiligheidskopie).
+		Stream: h.Stream, DumpDir: filepath.Join(root, "var/backups/clusterforge-db"),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

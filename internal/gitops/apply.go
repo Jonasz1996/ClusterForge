@@ -310,6 +310,9 @@ func (s *Service) rolloutPlan(ctx context.Context, c store.Cluster, plan Plan, p
 	if err := rolloutError(err); err != nil {
 		return nil, err
 	}
+	if s.PreCopy != nil {
+		p.PreSnapshot, p.PreDump = s.PreCopy(ctx, c.ID, plan, pd.newTpl)
+	}
 	return &p, nil
 }
 

@@ -4,11 +4,14 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,5 +143,59 @@ func TestConfigBackupRestore(t *testing.T) {
 	res = a.handleConfigBackup(cfgRequest(t, protocol.ConfigBackupRequest{Op: protocol.ConfigBackupOpRestore, Files: []protocol.ConfigFile{{Path: "/etc/shadow", Data: []byte("x")}}}))
 	if res.Error == "" {
 		t.Fatal("shadow terugzetten niet geweigerd")
+	}
+}
+
+func TestConfigFileReadWrite(t *testing.T) {
+	root := t.TempDir()
+	cfgWrite(t, root, "etc/nginx/nginx.conf", "events {}\n")
+	var ran []string
+	fail := false
+	a := &Agent{Root: root, Exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
+		ran = append(ran, name+" "+strings.Join(args, " "))
+		if fail && name == "nginx" {
+			return []byte("nginx: [emerg] unknown directive password=geheim"), errors.New("exit status 1")
+		}
+		return []byte("ok"), nil
+	}}
+	res := a.handleConfigBackup(cfgRequest(t, protocol.ConfigBackupRequest{Op: protocol.ConfigOpRead, Paths: []string{"/etc/nginx/nginx.conf"}}))
+	if res.Error != "" || res.File == nil || !res.File.Exists || string(res.File.Data) != "events {}\n" || res.File.SHA256 == "" {
+		t.Fatalf("lezen: %+v", res)
+	}
+	sha := res.File.SHA256
+	write := func(expect, data string) protocol.ConfigBackupResponse {
+		return a.handleConfigBackup(cfgRequest(t, protocol.ConfigBackupRequest{Op: protocol.ConfigOpWrite, Expect: expect, Validate: "nginx", Reload: "nginx",
+			Files: []protocol.ConfigFile{{Path: "/etc/nginx/nginx.conf", Data: []byte(data)}}}))
+	}
+	if r := write("verkeerd", "x"); r.Error == "" || !strings.Contains(r.Error, "intussen veranderd") {
+		t.Fatalf("verwachte inhoud niet gecontroleerd: %+v", r)
+	}
+	// Controle faalt: de oude inhoud staat terug, geen herladen.
+	fail = true
+	r := write(sha, "kapot\n")
+	b, _ := os.ReadFile(filepath.Join(root, "etc/nginx/nginx.conf"))
+	if !r.RolledBack || string(b) != "events {}\n" || r.Reloaded || strings.Contains(r.Output, "geheim") {
+		t.Fatalf("terugdraaien: %+v %q", r, b)
+	}
+	// Geslaagd: geschreven, gecontroleerd en herladen.
+	fail = false
+	ran = nil
+	r = write(sha, "events { worker_connections 512; }\n")
+	b, _ = os.ReadFile(filepath.Join(root, "etc/nginx/nginx.conf"))
+	if r.Error != "" || !r.Reloaded || string(b) != "events { worker_connections 512; }\n" || len(ran) != 2 || ran[0] != "nginx -t" || ran[1] != "systemctl reload nginx" {
+		t.Fatalf("schrijven: %+v %q %v", r, b, ran)
+	}
+	if r.Restored[0].Saved == "" {
+		t.Fatal("geen kopie vooraf")
+	}
+	old, _ := os.ReadFile(filepath.Join(root, r.Restored[0].Saved))
+	if string(old) != "events {}\n" {
+		t.Fatalf("kopie %q", old)
+	}
+	// Nieuw bestand: expect none.
+	r = a.handleConfigBackup(cfgRequest(t, protocol.ConfigBackupRequest{Op: protocol.ConfigOpWrite, Expect: "none",
+		Files: []protocol.ConfigFile{{Path: "/etc/motd", Data: []byte("hallo\n")}}}))
+	if r.Error != "" {
+		t.Fatal(r.Error)
 	}
 }
