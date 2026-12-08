@@ -36,8 +36,9 @@ func TestPGOrphanInspectAndStop(t *testing.T) {
 	write("/proc/501/comm", "postgres\n")
 	write("/proc/501/cmdline", "postgres: clusterforge: checkpointer \x00")
 	write("/proc/501/stat", "501 (postgres) S 500 500 500 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 500100 0 0\n")
+	patroni := `{"state":"starting","role":"replica"}`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"state":"starting","role":"replica"}`)
+		_, _ = io.WriteString(w, patroni)
 	}))
 	defer srv.Close()
 	a := &Agent{Root: root, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), PatroniURL: srv.URL}
@@ -79,6 +80,24 @@ func TestPGOrphanInspectAndStop(t *testing.T) {
 	if res.Error != "" || len(sent) != 1 || sent[0] != 500 || res.PGOrphan.Done == "" || res.PGOrphan.Orphan {
 		t.Fatalf("stop: %+v %+v %v", res, res.PGOrphan, sent)
 	}
+
+	// Bug 8/12: Patroni nam de draaiende postmaster over na een herstart
+	// (KillMode=process): ouder PID 1, maar Patroni meldt running als
+	// primary. Geen wees, en stoppen weigert.
+	write("/proc/500/comm", "postgres\n")
+	write("/proc/500/stat", "500 (postgres) S 1 500 500 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 500000 0 0\n")
+	sent = nil
+	for _, body := range []string{`{"state":"running","role":"primary"}`, `{"state":"running","role":"replica"}`, `not json`} {
+		patroni = body
+		res = a.dbPGOrphan(context.Background(), &protocol.DBPGOrphanRequest{Action: protocol.PGOrphanInspect})
+		if res.PGOrphan.Orphan {
+			t.Fatalf("%s: overgenomen postmaster als wees gezien: %+v", body, res.PGOrphan)
+		}
+		if res := a.dbPGOrphan(context.Background(), &protocol.DBPGOrphanRequest{Action: protocol.PGOrphanStop, PID: 500}); res.Error == "" || len(sent) != 0 {
+			t.Fatalf("%s: stop van de postmaster van Patroni lukte: %+v %v", body, res, sent)
+		}
+	}
+	patroni = `{"state":"starting","role":"replica"}`
 
 	// Patroni is zelf de ouder: geen wees.
 	write("/proc/500/comm", "postgres\n")
