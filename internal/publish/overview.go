@@ -379,7 +379,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		if h.Authentik == AKProtected {
 			ov.Counts.Protected++
 		}
-		if len(h.Problems) > 0 || len(h.Drift) > 0 {
+		if realProblems(h.Problems) || len(h.Drift) > 0 {
 			ov.Counts.Problems++
 		}
 	}
@@ -424,9 +424,14 @@ func targetIndex(nodes []nodeRow, services []ServiceRow) (map[string]int, map[st
 func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []ServiceRow, npm NPMRead, ak AKRead, akRead bool,
 	managed map[int]managedHost, now time.Time, outpost string, probes Probes) []HostView {
 	idx, known := targetIndex(nodes, services)
+	// vipOf: VIP van een ClusterForge-cluster → naam van dat cluster. Een
+	// VIP is een bekend doel, ook als de ontdekking op die poort geen dienst
+	// zag (8/12: media .145:80, cf-platform achter keepalived).
+	vipOf := map[string]string{}
 	for _, c := range clusters {
 		for _, v := range c.VIPs {
 			known[v.Address] = true
+			vipOf[strings.ToLower(v.Address)] = c.Name
 		}
 	}
 	certByID := map[int]NPMCert{}
@@ -545,7 +550,23 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 				v.TargetProbe = &p
 				v.TargetAlive = p.Alive()
 			}
-			if v.TargetAlive {
+			if cl, isVIP := vipOf[fh]; isVIP && !(cur != nil && !v.TargetAlive) {
+				// Het VIP van een cluster: bekend doel. Alleen een probe die
+				// echt geen antwoord kreeg is een storing; opruimen nooit.
+				if v.ClusterName == "" {
+					v.ClusterName = cl
+				}
+				what := "nog niet bekeken"
+				if cur != nil {
+					what = fmt.Sprintf("HTTP %d", cur.Status)
+				}
+				add("doel_vip", "info", "wijst naar het VIP van cluster %s (%s:%d, %s)", cl, h.ForwardHost, h.ForwardPort, what)
+			} else if cl, isVIP := vipOf[fh]; isVIP && v.Enabled {
+				if v.ClusterName == "" {
+					v.ClusterName = cl
+				}
+				add("doel_weg", "crit", "op het VIP van cluster %s (%s:%d) antwoordt niets (%s): dienst gestopt?", cl, h.ForwardHost, h.ForwardPort, trimText(cur.Error, 80))
+			} else if v.TargetAlive {
 				// Er antwoordt iets dat de ontdekking niet zag: geen alarm en
 				// geen voorstel (testlijst 3: authentik op .103.244:9000).
 				what := fmt.Sprintf("HTTP %d", cur.Status)
@@ -634,7 +655,13 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			continue
 		}
 		if others := sameTarget(npm.Hosts, v.ID, v.ForwardHost, v.ForwardPort); len(others) > 0 {
-			out[i].Problems = append(out[i].Problems, Problem{Code: "zelfde_doel", Level: "warn",
+			// Naar het VIP van een cluster is meestal bewust (8/12: media en
+			// browser op .145:80): alleen info.
+			level := "warn"
+			if _, isVIP := vipOf[strings.ToLower(v.ForwardHost)]; isVIP {
+				level = "info"
+			}
+			out[i].Problems = append(out[i].Problems, Problem{Code: "zelfde_doel", Level: level,
 				Text: fmt.Sprintf("wijst naar hetzelfde doel %s:%d als %s; kijk na of dat de juiste app is", v.ForwardHost, v.ForwardPort, strings.Join(others, ", "))})
 		}
 	}
@@ -813,6 +840,16 @@ func buildApps(npm NPMRead, ak AKRead) []AKAppView {
 	return out
 }
 
+// realProblems: minstens één probleem dat geen info is.
+func realProblems(ps []Problem) bool {
+	for _, p := range ps {
+		if p.Level != "info" {
+			return true
+		}
+	}
+	return false
+}
+
 // notices maakt de meldingen voor Aandacht nodig.
 func notices(ov *Overview) []Notice {
 	var out []Notice
@@ -833,7 +870,7 @@ func notices(ov *Overview) []Notice {
 				continue
 			}
 			for _, p := range h.Problems {
-				if p.Code == code && len(h.Domains) > 0 {
+				if p.Code == code && p.Level != "info" && len(h.Domains) > 0 {
 					names = append(names, h.Domains[0])
 				}
 			}
