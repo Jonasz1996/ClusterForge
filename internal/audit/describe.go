@@ -494,6 +494,12 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return s
 	case "cluster.database_node_out":
 		return fmt.Sprintf("%s doet niet mee in %s van cluster %s", str(p, "hostname"), str(p, "component"), name) + colon(str(p, "reason"))
+	case "configfile.written":
+		s := fmt.Sprintf("%s op %s geschreven (%s)", str(p, "path"), str(p, "hostname"), str(p, "source"))
+		if e := str(p, "error"); e != "" {
+			s = fmt.Sprintf("%s op %s schrijven mislukt: %s", str(p, "path"), str(p, "hostname"), e)
+		}
+		return s
 	case "configbackup.failed":
 		return fmt.Sprintf("Config-back-up van %s mislukt", str(p, "name")) + colon(str(p, "error"))
 	case "configbackup.taken":

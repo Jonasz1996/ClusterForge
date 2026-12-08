@@ -20281,6 +20281,25 @@ type GetConfigBackupFileParams struct {
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
+// CompareConfigFileParams defines parameters for CompareConfigFile.
+type CompareConfigFileParams struct {
+	Path string             `form:"path" json:"path"`
+	A    openapi_types.UUID `form:"a" json:"a"`
+	B    openapi_types.UUID `form:"b" json:"b"`
+}
+
+// GetConfigFileParams defines parameters for GetConfigFile.
+type GetConfigFileParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// DiffConfigFileParams defines parameters for DiffConfigFile.
+type DiffConfigFileParams struct {
+	Path string  `form:"path" json:"path"`
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+	To   *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // CheckCronScheduleParams defines parameters for CheckCronSchedule.
 type CheckCronScheduleParams struct {
 	Schedule string `form:"schedule" json:"schedule"`
@@ -21533,6 +21552,9 @@ type PinConfigBackupVersionJSONRequestBody = PveObject
 // RestoreConfigBackupVersionJSONRequestBody defines body for RestoreConfigBackupVersion for application/json ContentType.
 type RestoreConfigBackupVersionJSONRequestBody = PveObject
 
+// WriteConfigFileJSONRequestBody defines body for WriteConfigFile for application/json ContentType.
+type WriteConfigFileJSONRequestBody = PveObject
+
 // CreateCronJobJSONRequestBody defines body for CreateCronJob for application/json ContentType.
 type CreateCronJobJSONRequestBody = ManagedCronJobCreate
 
@@ -22699,6 +22721,21 @@ type ServerInterface interface {
 	// RestoreConfigBackupVersion Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
 	// (POST /config-backups/versions/{versionId}/restore)
 	RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+	// GetConfigFiles Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+	// (GET /config-files)
+	GetConfigFiles(w http.ResponseWriter, r *http.Request)
+	// CompareConfigFile Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+	// (GET /config-files/compare)
+	CompareConfigFile(w http.ResponseWriter, r *http.Request, params CompareConfigFileParams)
+	// GetConfigFile Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+	// (GET /config-files/nodes/{nodeId})
+	GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams)
+	// DiffConfigFile Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+	// (GET /config-files/nodes/{nodeId}/diff)
+	DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params DiffConfigFileParams)
+	// WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+	// (POST /config-files/nodes/{nodeId}/write)
+	WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// ListCronJobs De beheerde cronjobs, met de laatste run per node
 	// (GET /cron-jobs)
 	ListCronJobs(w http.ResponseWriter, r *http.Request)
@@ -25342,6 +25379,36 @@ func (_ Unimplemented) PinConfigBackupVersion(w http.ResponseWriter, r *http.Req
 // RestoreConfigBackupVersion Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
 // (POST /config-backups/versions/{versionId}/restore)
 func (_ Unimplemented) RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigFiles Configbestanden per cluster en node uit de laatste config-back-up, met welke tussen de nodes verschillen (plugin configbestanden)
+// (GET /config-files)
+func (_ Unimplemented) GetConfigFiles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompareConfigFile Een configbestand live vergelijken tussen twee nodes (wachtwoorden gemaskeerd)
+// (GET /config-files/compare)
+func (_ Unimplemented) CompareConfigFile(w http.ResponseWriter, r *http.Request, params CompareConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigFile Een configbestand live gelezen, met zijn geschiedenis over de versies; de inhoud alleen voor een beheerder en nooit van een geheim bestand
+// (GET /config-files/nodes/{nodeId})
+func (_ Unimplemented) GetConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params GetConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DiffConfigFile Verschil van een configbestand tussen twee versies of met nu (from/to = versie-id of live)
+// (GET /config-files/nodes/{nodeId}/diff)
+func (_ Unimplemented) DiffConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, params DiffConfigFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WriteConfigFile Een configbestand schrijven als taak (admin, altijd met code of wachtwoord) - nieuwe inhoud of die uit een versie; kopie vooraf, controle, herladen, bij fout terug
+// (POST /config-files/nodes/{nodeId}/write)
+func (_ Unimplemented) WriteConfigFile(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33547,6 +33614,215 @@ func (siw *ServerInterfaceWrapper) RestoreConfigBackupVersion(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreConfigBackupVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigFiles operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigFiles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigFiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompareConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) CompareConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompareConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "a" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "a", r.URL.Query(), &params.A, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "a"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "a", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "b" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "b", r.URL.Query(), &params.B, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "b"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "b", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompareConfigFile(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigFile(w, r, nodeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiffConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) DiffConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiffConfigFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiffConfigFile(w, r, nodeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteConfigFile operation middleware
+func (siw *ServerInterfaceWrapper) WriteConfigFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteConfigFile(w, r, nodeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45884,6 +46160,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files", wrapper.GetConfigFiles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/compare", wrapper.CompareConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/nodes/{nodeId}", wrapper.GetConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-files/nodes/{nodeId}/diff", wrapper.DiffConfigFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-files/nodes/{nodeId}/write", wrapper.WriteConfigFile)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/precopies", wrapper.ListPreCopies)

@@ -53,6 +53,23 @@ func TestConfigBackupAPI(t *testing.T) {
 	if s := c.do("POST", "/api/v1/config-backups/versions/00000000-0000-0000-0000-000000000001/restore", map[string]any{"paths": []string{"/etc/hosts"}}, nil); s < 400 || s == 404 {
 		t.Fatalf("terugzetten zonder code: %d", s)
 	}
+	// Configbestanden: overzicht leeg, schrijven zonder code geweigerd.
+	if s := c.do("GET", "/api/v1/config-files", nil, nil); s != 200 {
+		t.Fatalf("configbestanden: %d", s)
+	}
+	if s := c.do("POST", "/api/v1/config-files/nodes/"+id+"/write", map[string]any{"path": "/etc/hosts", "content": "x", "expect_sha256": "none"}, nil); s < 400 || s == 404 {
+		t.Fatalf("schrijven zonder code: %d", s)
+	}
+	// configbackup uit kan niet zolang configbestanden aan staat.
+	if s := c.do("PUT", "/api/v1/plugins/configbackup", map[string]any{"enabled": false}, nil); s != 409 {
+		t.Fatalf("configbackup uit met configbestanden aan: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/configbestanden", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("configbestanden uit: %d", s)
+	}
+	if s := c.do("GET", "/api/v1/config-files", nil, nil); s != 404 {
+		t.Fatalf("configbestanden uit: %d", s)
+	}
 	// Plugin uit: 404 plugin_off.
 	if s := c.do("PUT", "/api/v1/plugins/configbackup", map[string]any{"enabled": false}, nil); s != 200 {
 		t.Fatalf("plugin uit: %d", s)

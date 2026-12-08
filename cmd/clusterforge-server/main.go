@@ -450,6 +450,7 @@ func serve() error {
 	nrq := netreqs.NewService(pool, ev, opnSvc, nil, log)
 	// Config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
 	cfb := configbackup.NewService(pool, ev, bus, box, log)
+	cfb.UseJobs(runner)
 	opnSvc.Box = box
 	dep.Hosts = pvh
 	// Een database als onderdeel van een cluster: MariaDB Galera op de

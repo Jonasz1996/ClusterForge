@@ -118,7 +118,7 @@ func secretFile(p string, data []byte) bool {
 
 var (
 	// sleutel = waarde in configbestanden (ini, yaml, shell).
-	confSecret = regexp.MustCompile(`(?im)^(\s*[\w.-]*(?:password|passwd|passphrase|secret|token|psk|api[_-]?key|auth[_-]?key|private[_-]?key|community)[\w.-]*\s*[:= ]\s*)(\S.*)$`)
+	confSecret = regexp.MustCompile(`(?im)^(\s*[\w.-]*(?:password|passwd|passphrase|secret|token|psk|api[_-]?key|auth[_-]?key|auth_pass|requirepass|masterauth|private[_-]?key|community)[\w.-]*\s*[:= ]\s*)(\S.*)$`)
 	// <password>...</password> en dergelijke in config.xml.
 	xmlSecret = regexp.MustCompile(`(?i)(<([\w:-]*(?:password|passwd|secret|psk|prv|privkey|private|token|apikey|api_key|authkey|key)[\w:-]*)(?:\s[^>]*)?>)([^<]+)(</)`)
 )

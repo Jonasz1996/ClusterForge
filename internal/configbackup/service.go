@@ -26,6 +26,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
 	"github.com/Jonasz1996/clusterforge/internal/status"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
@@ -125,6 +126,7 @@ type Service struct {
 	ev   *events.Writer
 	bus  Bus
 	box  *secrets.Box
+	jobs *jobs.Runner
 	log  *slog.Logger
 	Now  func() time.Time
 	// NewOPN maakt een client; tests vervangen hem.
