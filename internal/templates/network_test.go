@@ -45,7 +45,7 @@ func TestNetworkBuiltin(t *testing.T) {
 	if got := strings.Join(fw, ","); got != "tcp/udp:3478,udp:49160-49200" {
 		t.Fatalf("media wan_forward zonder arr = %s", got)
 	}
-	if len(n.IngressLAN) != 1 || n.IngressLAN[0].Port != "22000" || len(n.PublishNPM) != 1 || n.PublishNPM[0].Port != "80" {
+	if len(n.IngressLAN) != 2 || n.IngressLAN[0].Port != "22000" || n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "21027" || len(n.PublishNPM) != 1 || n.PublishNPM[0].Port != "80" {
 		t.Fatalf("media Syncthing/Browser: %+v %+v", n.IngressLAN, n.PublishNPM)
 	}
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {

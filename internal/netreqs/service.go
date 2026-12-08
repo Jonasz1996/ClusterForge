@@ -100,6 +100,10 @@ func (st *Settings) validate() error {
 	if err := st.Base.Check(false); err != nil {
 		return &FieldError{"basis: " + err.Error()}
 	}
+	st.BaseFrom = strings.TrimSpace(st.BaseFrom)
+	if st.BaseFrom != "" && !templates.ValidAliasName(st.BaseFrom) {
+		return &FieldError{"basis overnemen uit: de naam van een alias, of leeg"}
+	}
 	if st.Ignored == nil {
 		st.Ignored = []string{}
 	}
@@ -126,7 +130,7 @@ func (s *Service) SetSettings(ctx context.Context, actor events.Actor, user *uui
 		return in, err
 	}
 	s.event(ctx, actor, "plugin", "firewallvereisten", "netreqs.settings_changed", map[string]any{
-		"lan_source": in.LANSource, "protected": in.Protected, "no_forward": in.NoForward, "base_on": in.BaseOn, "notify": in.Notify,
+		"lan_source": in.LANSource, "protected": in.Protected, "no_forward": in.NoForward, "base_on": in.BaseOn, "base_from": in.BaseFrom, "notify": in.Notify,
 	})
 	return in, nil
 }

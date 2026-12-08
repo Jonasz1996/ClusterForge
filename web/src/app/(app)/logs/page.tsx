@@ -84,10 +84,29 @@ function fmtTime(iso: string | undefined, withDate: boolean) {
   return `${d.toLocaleDateString("nl-BE", { day: "2-digit", month: "2-digit" })} ${t}.${ms}`;
 }
 
+// aroundOf: het midden van een eigen tijdvak, voor het veld Rond tijdstip.
+function aroundOf(from: string, to: string) {
+  const a = new Date(from).getTime();
+  const b = new Date(to).getTime();
+  if (Number.isNaN(a) || Number.isNaN(b)) return "";
+  return toLocalInput(Math.round((a + b) / 2));
+}
+
 function toLocalInput(ms: number) {
   const d = new Date(ms);
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+// oldestMs is het tijdstip van de oudste regel met een tijd, of null.
+function oldestMs(entries: { ts?: string }[]): number | null {
+  let min: number | null = null;
+  for (const e of entries) {
+    if (!e.ts) continue;
+    const t = Date.parse(e.ts);
+    if (!Number.isNaN(t) && (min === null || t < min)) min = t;
+  }
+  return min;
 }
 
 // highlighter maakt van de zoekterm een expressie om treffers te markeren.
@@ -203,6 +222,17 @@ function Logs() {
     setLive(false);
   };
 
+  // Oudere regels (testronde media 8/12: 500 regels waren bij het platform
+  // maar 2 minuten): hetzelfde filter, met als eind de oudste getoonde regel.
+  const older = (oldestMs: number) => {
+    const r = ranges.find((x) => x.id === applied.range);
+    let from: string | undefined;
+    if (applied.range === "custom") from = applied.from;
+    else if (r && r.ms > 0) from = toLocalInput(Date.now() - r.ms);
+    apply({ ...applied, range: "custom", from, to: toLocalInput(oldestMs) });
+    setLive(false);
+  };
+
   const currentView = viewsQ.data?.find((v) => v.id === viewId);
 
   return (
@@ -266,6 +296,7 @@ function Logs() {
           focus={focus}
           setFocus={setFocus}
           onZoom={zoom}
+          onOlder={older}
           onRefresh={() => void result.refetch()}
           onPattern={(p) => apply({ ...draft, pattern: p, regex: false })}
         />
@@ -681,6 +712,20 @@ function FilterBar({
               ))}
             </Select>
           </div>
+          <div>
+            <Label htmlFor="f-at">Rond tijdstip</Label>
+            <Input
+              id="f-at"
+              type="datetime-local"
+              step={1}
+              value={draft.range === "custom" && draft.from && draft.to ? aroundOf(draft.from, draft.to) : ""}
+              onChange={(e) => {
+                const t = new Date(e.target.value).getTime();
+                if (!Number.isNaN(t)) set({ range: "custom", from: toLocalInput(t - 5 * 60_000), to: toLocalInput(t + 5 * 60_000) });
+              }}
+            />
+            <p className="mt-1 text-xs text-slate-500">5 min ervoor en erna</p>
+          </div>
           {draft.range === "custom" && (
             <>
               <div>
@@ -776,6 +821,7 @@ function Results({
   focus,
   setFocus,
   onZoom,
+  onOlder,
   onRefresh,
   onPattern,
 }: {
@@ -790,6 +836,7 @@ function Results({
   focus: string;
   setFocus: (p: string) => void;
   onZoom: (from: number, to: number) => void;
+  onOlder: (oldestMs: number) => void;
   onRefresh: () => void;
   onPattern: (p: string) => void;
 }) {
@@ -801,6 +848,7 @@ function Results({
     const s = srcs[i];
     return colorOf(s ? (colorIdx.get(`${s.node_id}|${s.kind}|${s.name}`) ?? i) : i);
   };
+  const oldest = useMemo(() => oldestMs(result?.entries ?? []), [result]);
   const entries = useMemo(() => {
     const all = result?.entries ?? [];
     return focus ? all.filter((e) => patternOf(e.msg) === focus) : all;
@@ -837,8 +885,13 @@ function Results({
                 )}
                 {result.truncated && (
                   <span className="text-xs text-amber-700 dark:text-amber-300">
-                    Er zijn meer regels dan getoond: verklein het tijdvak of verhoog het aantal per bron.
+                    Er zijn meer regels dan getoond: laad oudere regels, kies een tijdstip of verhoog het aantal per bron.
                   </span>
+                )}
+                {result.truncated && oldest !== null && (
+                  <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => onOlder(oldest)}>
+                    Oudere regels laden
+                  </Button>
                 )}
                 {loading && <span className="text-xs text-slate-500">vernieuwen…</span>}
               </div>
