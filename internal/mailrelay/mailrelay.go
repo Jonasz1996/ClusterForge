@@ -97,11 +97,13 @@ type Service struct {
 	mu     sync.Mutex
 	status map[uuid.UUID]NodeStatus
 	hist   map[uuid.UUID][]int
+	// measuring: clusters waarvan een meting op de achtergrond loopt.
+	measuring map[uuid.UUID]bool
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, run Runner) *Service {
 	s := &Service{pool: pool, ev: ev, log: log, jobs: runner, Run: run, Every: 5 * time.Minute,
-		status: map[uuid.UUID]NodeStatus{}, hist: map[uuid.UUID][]int{}}
+		status: map[uuid.UUID]NodeStatus{}, hist: map[uuid.UUID][]int{}, measuring: map[uuid.UUID]bool{}}
 	if runner != nil {
 		runner.Register(KindTestMail, s.testMail)
 	}
@@ -234,9 +236,21 @@ func (s *Service) Refresh(ctx context.Context, cluster *uuid.UUID) ([]NodeStatus
 	if err != nil {
 		return nil, err
 	}
+	// Alle nodes tegelijk: een trage node (de relaytest wacht op Postfix)
+	// mag de andere niet ophouden.
+	got := make([]NodeStatus, len(ns))
+	var wg sync.WaitGroup
+	for i, n := range ns {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got[i] = s.measure(ctx, n)
+		}()
+	}
+	wg.Wait()
 	out := make([]NodeStatus, 0, len(ns))
-	for _, n := range ns {
-		st := s.measure(ctx, n)
+	for i, n := range ns {
+		st := got[i]
 		s.mu.Lock()
 		if st.Error == "" {
 			h := append(s.hist[n.id], st.Queue)
@@ -266,7 +280,10 @@ func Growing(h []int) bool {
 	return true
 }
 
-// Status geeft de laatste meting van een cluster; zonder meting meet het.
+// Status geeft de laatste meting van een cluster. Met fresh meet het nu;
+// zonder meting start het er een op de achtergrond en geeft het meteen
+// antwoord, zodat de clusterpagina nooit op een node blijft wachten (bug
+// Mailrelay-pagina bleef laden, 8/12).
 func (s *Service) Status(ctx context.Context, cluster uuid.UUID, fresh bool) ([]NodeStatus, error) {
 	ns, err := s.nodes(ctx, &cluster)
 	if err != nil {
@@ -287,8 +304,50 @@ func (s *Service) Status(ctx context.Context, cluster uuid.UUID, fresh bool) ([]
 		if len(out) == len(ns) {
 			return out, nil
 		}
+		s.measureLater(cluster)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		out = out[:0]
+		for _, n := range ns {
+			if st, ok := s.status[n.id]; ok {
+				out = append(out, st)
+				continue
+			}
+			out = append(out, NodeStatus{NodeID: n.id, Hostname: n.hostname, ClusterID: n.clusterID, Cluster: n.cluster, Online: n.online,
+				At: time.Now(), Error: "wordt nu gemeten; even geduld"})
+		}
+		return out, nil
 	}
+	// Nu meten, maar nooit langer dan de browser wacht.
+	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
+	defer cancel()
 	return s.Refresh(ctx, &cluster)
+}
+
+// measureLater meet een cluster op de achtergrond, één keer tegelijk.
+func (s *Service) measureLater(cluster uuid.UUID) {
+	s.mu.Lock()
+	if s.measuring[cluster] {
+		s.mu.Unlock()
+		return
+	}
+	if s.measuring == nil {
+		s.measuring = map[uuid.UUID]bool{}
+	}
+	s.measuring[cluster] = true
+	s.mu.Unlock()
+	go func() {
+		defer func() {
+			s.mu.Lock()
+			delete(s.measuring, cluster)
+			s.mu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		if _, err := s.Refresh(ctx, &cluster); err != nil {
+			s.log.Warn("postfix-relay meten", "cluster", cluster, "err", err)
+		}
+	}()
 }
 
 // Watch meet alle relays om de zoveel minuten.
