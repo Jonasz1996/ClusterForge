@@ -2490,3 +2490,55 @@ exit 0
 		t.Fatal("ai-koppel --check zonder setting")
 	}
 }
+
+// TestMediaPlatformCameraEigenNetwerk (8/12): met camera_ip krijgt de
+// camera-node een eigen netwerk (VLAN 30 van de Pi, bridge zonder
+// VLAN-awareness = geen tag) en de SSD als koppeling.
+func TestMediaPlatformCameraEigenNetwerk(t *testing.T) {
+	tpl, c := mpContext(t, map[string]any{"camera_nodes": 1, "camera_host": "DomoticaPI", "camera_ip": "192.168.30.204/24"})
+	vm, err := tpl.VM("camera", c)
+	if err != nil || vm.Own == nil {
+		t.Fatalf("camera: %+v %v", vm, err)
+	}
+	o := vm.Own
+	if o.Address != "192.168.30.204/24" || o.Gateway != "192.168.30.1" || o.Bridge != "vmbr0" || o.VLAN != 0 ||
+		len(o.DNS) != 1 || o.DNS[0] != "192.168.30.1" || o.OSTemplate != "" || o.Storage != "" {
+		t.Fatalf("eigen netwerk: %+v", o)
+	}
+	if len(o.Mounts) != 1 || o.Mounts[0] != (protocol.PVEMount{Host: "/mnt/camera", Path: "/srv/camera", UID: 10001, Mode: "750"}) {
+		t.Fatalf("koppeling: %+v", o.Mounts)
+	}
+	if a, bits := o.Addr(); a != "192.168.30.204" || bits != 24 {
+		t.Fatalf("adres %s/%d", a, bits)
+	}
+	// De rol node houdt het netwerk van het cluster.
+	if vm, err := tpl.VM("node", c); err != nil || vm.Own != nil {
+		t.Fatalf("node: %+v %v", vm, err)
+	}
+
+	_, c = mpContext(t, map[string]any{"camera_nodes": 1, "camera_host": "DomoticaPI", "camera_ip": "192.168.30.204/24",
+		"camera_gw": "192.168.30.254", "camera_dns": "192.168.30.1, 1.1.1.1", "camera_vlan": 30, "camera_bridge": "vmbr1",
+		"camera_storage": "local", "camera_ostemplate": "local:vztmpl/debian-13-standard_13.6-1_arm64.tar.zst", "camera_hostmap": "geen"})
+	vm, err = tpl.VM("camera", c)
+	if err != nil || vm.Own == nil {
+		t.Fatalf("camera: %+v %v", vm, err)
+	}
+	o = vm.Own
+	if o.Gateway != "192.168.30.254" || o.VLAN != 30 || o.Bridge != "vmbr1" || len(o.DNS) != 2 || o.DNS[1] != "1.1.1.1" ||
+		o.Storage != "local" || o.OSTemplate != "local:vztmpl/debian-13-standard_13.6-1_arm64.tar.zst" || len(o.Mounts) != 0 {
+		t.Fatalf("eigen netwerk met keuzes: %+v", o)
+	}
+
+	// Een eigen adres zonder host kan niet; een gateway buiten het net ook niet.
+	_, c = mpContext(t, map[string]any{"camera_nodes": 1, "camera_ip": "192.168.30.204/24"})
+	if _, err := tpl.VM("camera", c); err == nil || !strings.Contains(err.Error(), "Proxmox-host") {
+		t.Fatalf("zonder host: %v", err)
+	}
+	_, c = mpContext(t, map[string]any{"camera_nodes": 1, "camera_host": "pi", "camera_ip": "192.168.30.204/24", "camera_gw": "192.168.10.1"})
+	if _, err := tpl.VM("camera", c); err == nil || !strings.Contains(err.Error(), "gateway") {
+		t.Fatalf("gateway buiten het net: %v", err)
+	}
+	if _, err := tpl.Validate(map[string]any{"camera_ip": "192.168.30.204"}); err == nil {
+		t.Fatal("adres zonder prefix aanvaard")
+	}
+}

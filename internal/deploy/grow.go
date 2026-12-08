@@ -12,6 +12,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
+	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/store"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
 )
@@ -70,12 +71,20 @@ type Grow struct {
 // staat met de nieuwe nodes erin; serverURL is het adres waarmee hun agents
 // zich aanmelden.
 func (s *Service) Grow(ctx context.Context, j *jobs.Job, clusterID uuid.UUID, spec Spec, serverURL string, nodes []NewNode) (*Grow, error) {
-	if spec.Target.ProxmoxID == uuid.Nil {
-		return nil, errors.New("de gewenste staat noemt geen Proxmox-koppeling, dus ClusterForge weet niet waar de nieuwe VM's moeten komen")
+	// Eigen CT's (vm.net, 8/12) komen op hun eigen host, ook zonder
+	// Proxmox-koppeling in de gewenste staat.
+	allOwn := true
+	for _, n := range nodes {
+		allOwn = allOwn && n.VM.Own != nil
 	}
-	api, err := s.pve.API(ctx, spec.Target.ProxmoxID)
-	if err != nil {
-		return nil, err
+	var api proxmox.API
+	if spec.Target.ProxmoxID != uuid.Nil {
+		var err error
+		if api, err = s.pve.API(ctx, spec.Target.ProxmoxID); err != nil && !allOwn {
+			return nil, err
+		}
+	} else if !allOwn {
+		return nil, errors.New("de gewenste staat noemt geen Proxmox-koppeling, dus ClusterForge weet niet waar de nieuwe VM's moeten komen")
 	}
 	r := &runCtx{s: s, j: j, api: api, actor: events.System(), p: params{
 		Template: spec.Template.Name, Version: spec.Template.Version, ClusterID: clusterID, Cluster: spec.Cluster,
@@ -105,7 +114,11 @@ func (g *Grow) placeAll(ctx context.Context) error {
 	g.once.Do(func() {
 		r := g.r
 		p := &params{Target: r.p.Target, ImageShared: true}
-		if !r.p.Target.NewCT() {
+		own := true
+		for _, n := range r.p.Nodes {
+			own = own && n.VM.Own != nil
+		}
+		if !r.p.Target.NewCT() && !own {
 			img, err := r.s.pve.Image(ctx, r.p.Target.ProxmoxID, r.p.Target.ImageVMID)
 			if err != nil {
 				g.place = fmt.Errorf("de golden image (VM %d): %w", r.p.Target.ImageVMID, err)
@@ -156,7 +169,7 @@ func (g *Grow) CreateVM(ctx context.Context, st *jobs.Step, i int) error {
 	if err := g.placeAll(ctx); err != nil {
 		return err
 	}
-	if g.r.p.Target.NewCT() {
+	if g.r.p.Target.NewCT() || n.VM.Own != nil {
 		return g.r.createCT(ctx, st, n)
 	}
 	return g.r.createVM(ctx, st, n)
@@ -192,5 +205,7 @@ func (g *Grow) Enroll(ctx context.Context, st *jobs.Step) error {
 func (g *Grow) Close(ctx context.Context) {
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	_ = g.r.s.pve.Sync(sctx, g.r.p.Target.ProxmoxID)
+	if g.r.p.Target.ProxmoxID != uuid.Nil {
+		_ = g.r.s.pve.Sync(sctx, g.r.p.Target.ProxmoxID)
+	}
 }

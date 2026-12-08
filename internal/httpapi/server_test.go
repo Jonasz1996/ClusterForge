@@ -36,6 +36,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
+	"github.com/Jonasz1996/clusterforge/internal/configbackup"
 	"github.com/Jonasz1996/clusterforge/internal/cronjobs"
 	"github.com/Jonasz1996/clusterforge/internal/crowdsec"
 	"github.com/Jonasz1996/clusterforge/internal/databases"
@@ -346,7 +347,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	api := New(Deps{
 		Config: cfg, Log: log, Pool: pool, Auth: a, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner, Lifecycle: life,
 		Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro, GitOps: git, Assistant: asst,
-		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), Publish: pub, Box: box, Version: "test",
+		Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl, Components: cmps, Upgrades: upg, AgentConf: acf, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Disk: dsk, SOC: soc.NewService(pool, log), Security: security.NewService(pool, ev, bus, log), Stacks: stk, Logs: logs.NewService(pool, ev, bus, log), Firewall: fw, PVEHosts: pvh, Capacity: capacity.NewService(pool, log), Syslog: syslogfwd.NewService(pool, audit.NewService(q), ev, log), PBS: pbsSvc, OPNsense: opnSvc, NetReqs: netreqs.NewService(pool, ev, opnSvc, nil, log), ConfigBackup: configbackup.NewService(pool, ev, bus, box, log), Publish: pub, Box: box, Version: "test",
 		Plugins: plugins.NewService(pool, ev, log), AI: aiSvc, OllamaAccess: oac,
 	})
 	srv := httptest.NewServer(api.Handler())

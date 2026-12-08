@@ -721,7 +721,7 @@ var FailureActions = []string{
 	"node.software_update_failed", "node.upkeep_failed", "backup.db_dump_failed", "gitops.change_failed",
 	"cluster.heal_failed", "node.heal_failed", "firewall.apply_failed", "crowdsec.apply_failed",
 	"auto.stopped", "game_mode.reminder", "disk.wear_high", "disk.smart_failed", "auth.login_blocked",
-	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready", "crowdsec.parser_silent",
+	"vip.flapping", "auth.login_new_ip", "clusterforge.standby_not_ready", "crowdsec.parser_silent", "configbackup.failed",
 }
 
 var incidentActions = []string{"incident.opened", "incident.escalated", "incident.resolved"}
@@ -858,6 +858,17 @@ func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[
 		m.Tags = []string{"key"}
 		if r.Link != "" {
 			m.Link = r.Link + "/logboek?category=security"
+		}
+		return m, true
+	}
+	if e.Action == "configbackup.failed" {
+		name, _ := e.Payload["name"].(string)
+		msg, _ := e.Payload["error"].(string)
+		m.Title = "Config-back-up van " + name + " mislukt"
+		m.Body = msg + ". ClusterForge probeert het elk uur opnieuw; je krijgt pas weer een melding na een geslaagde back-up en een nieuwe fout."
+		m.Tags = []string{"floppy_disk"}
+		if r.Link != "" {
+			m.Link = r.Link + "/config-backup"
 		}
 		return m, true
 	}

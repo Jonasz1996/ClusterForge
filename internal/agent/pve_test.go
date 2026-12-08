@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -289,6 +290,42 @@ func TestPVECreateCT(t *testing.T) {
 	_, st = pveRun(t, root, h, nil, protocol.PVERun{Action: protocol.PVECreateCT, Type: "lxc", VMID: 101, Create: &again})
 	if st.State != protocol.RunOK || st.PVE == nil || !st.PVE.Existed || len(h.called("pct create")) != 0 {
 		t.Fatalf("stand %s (%s) %+v", st.State, st.Error, st.PVE)
+	}
+}
+
+// TestPVECreateCTMount (8/12): een koppeling maakt de map op de host met
+// eigenaar en rechten, en zet ze als mp0 in pct create.
+func TestPVECreateCTMount(t *testing.T) {
+	root := pveRoot(t)
+	hostDir := filepath.Join(t.TempDir(), "mnt", "camera")
+	uid := -1
+	if os.Geteuid() == 0 {
+		uid = 10001
+	}
+	create := &protocol.PVECreate{
+		Hostname: "media-camera-01", OSTemplate: "local:vztmpl/debian-13-standard_13.6-1_arm64.tar.xz",
+		Cores: 2, MemoryMiB: 2048, SwapMiB: 512, Storage: "local", DiskGiB: 16, Bridge: "vmbr0",
+		Address: "192.168.30.204/24", Gateway: "192.168.30.1", DNS: []string{"192.168.30.1"}, Nesting: true, Keyctl: true,
+		Mounts: []protocol.PVEMount{{Host: hostDir, Path: "/srv/camera", UID: uid, Mode: "750"}},
+	}
+	h := &fakeHost{}
+	_, st := pveRun(t, root, h, nil, protocol.PVERun{Action: protocol.PVECreateCT, Type: "lxc", VMID: 129, Create: create})
+	if st.State != protocol.RunOK {
+		t.Fatalf("stand %s (%s)", st.State, st.Error)
+	}
+	got := h.called("pct create")
+	if len(got) != 1 || !strings.Contains(got[0], "--net0 name=eth0,bridge=vmbr0,ip=192.168.30.204/24,gw=192.168.30.1 ") ||
+		!strings.Contains(got[0], " --mp0 "+hostDir+",mp=/srv/camera") {
+		t.Fatalf("calls %v", h.calls)
+	}
+	fi, err := os.Stat(hostDir)
+	if err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o750 {
+		t.Fatalf("map op de host: %v %v", fi, err)
+	}
+	if uid >= 0 {
+		if sys, ok := fi.Sys().(*syscall.Stat_t); !ok || sys.Uid != 110001 || sys.Gid != 110001 {
+			t.Fatalf("eigenaar %+v", fi.Sys())
+		}
 	}
 }
 

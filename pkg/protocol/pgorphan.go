@@ -43,7 +43,10 @@ type DBPGOrphanResult struct {
 	PatroniActive bool   `json:"patroni_active"`
 	PatroniPID    int    `json:"patroni_pid,omitempty"`
 	PatroniState  string `json:"patroni_state,omitempty"`
-	DataDir       string `json:"data_dir,omitempty"`
+	// PatroniRole is de rol volgens de REST-API van Patroni (primary,
+	// replica, ...), leeg bij een oudere agent of zonder antwoord.
+	PatroniRole string `json:"patroni_role,omitempty"`
+	DataDir     string `json:"data_dir,omitempty"`
 	// PostmasterPID uit postmaster.pid, als dat proces nog draait; PPID is
 	// zijn ouder.
 	PostmasterPID  int `json:"postmaster_pid,omitempty"`
@@ -57,4 +60,29 @@ type DBPGOrphanResult struct {
 	// "postgres: clusterforge: checkpointer".
 	Processes []string `json:"processes,omitempty"`
 	Done      string   `json:"done,omitempty"`
+}
+
+// PatroniStuck zegt of Patroni zijn PostgreSQL niet beheert: hij antwoordt
+// op de REST-API en meldt een toestand die niet "running" is, en hij is geen
+// primary. Zonder antwoord van Patroni weten we het niet en geldt het niet.
+//
+// Bug 8/12 (500's op CF-HA): met KillMode=process laat een herstart van
+// Patroni de postmaster draaien; de nieuwe Patroni neemt hem over (toestand
+// running, primary), maar zijn ouder is dan PID 1. Alleen op de ouder letten
+// stopte zo de gezonde primary.
+func PatroniStuck(state, role string) bool {
+	if state == "" || state == "running" {
+		return false
+	}
+	switch role {
+	case "primary", "master", "standby_leader":
+		return false
+	}
+	return true
+}
+
+// Stuck zegt of de agent een achtergebleven postmaster zag die ClusterForge
+// mag stoppen: wees volgens de ouder, en Patroni beheert hem niet.
+func (r *DBPGOrphanResult) Stuck() bool {
+	return r != nil && r.Orphan && r.PostmasterPID > 1 && PatroniStuck(r.PatroniState, r.PatroniRole)
 }

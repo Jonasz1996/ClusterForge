@@ -258,19 +258,91 @@ params:
     type: string
     label: Proxmox-host van de camera-node
     help: >-
-      De naam van de Proxmox-host (zoals in Proxmox) waar de camera-node komt,
-      bv. de Domotica-PI. Leeg = ClusterForge kiest. Die host heeft een agent
-      nodig, en zijn bridge moet het netwerk (VLAN) van het cluster dragen.
+      De naam van de Proxmox-host (zoals in Proxmox, of de hostname van zijn
+      agent) waar de camera-node komt, bv. de Domotica-PI. Die host heeft een
+      agent nodig. Met een eigen adres hieronder mag hij in een andere
+      Proxmox-koppeling zitten of in geen enkele. Leeg = ClusterForge kiest in
+      de koppeling van het cluster, met het netwerk van het cluster.
     default: ""
     pattern: '([a-zA-Z0-9][a-zA-Z0-9.-]{0,62})?'
+  - name: camera_ip
+    type: string
+    label: Eigen adres van de camera-node
+    help: >-
+      Adres met prefix, zoals 192.168.30.204/24: de camera-node krijgt dan
+      een eigen netwerk (bv. VLAN 30 van de Pi) in plaats van dat van het
+      cluster, en komt als nieuwe CT op de Proxmox-host hierboven (verplicht),
+      los van het image en de koppeling van het cluster. Leeg = het netwerk
+      van het cluster. Geldt bij het maken van de node; een bestaande node
+      verandert niet.
+    default: ""
+    pattern: '((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])/([89]|[12][0-9]|30)|'
+  - name: camera_gw
+    type: string
+    label: Gateway van de camera-node
+    help: Bij een eigen adres; leeg = het eerste adres van dat netwerk (zoals 192.168.30.1).
+    default: ""
+    pattern: '(((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9]))?'
+  - name: camera_dns
+    type: string
+    label: DNS van de camera-node
+    help: Bij een eigen adres; één of meer adressen gescheiden door een komma. Leeg = de gateway.
+    default: ""
+    pattern: '[0-9.,: a-fA-F]*'
+  - name: camera_bridge
+    type: string
+    label: Bridge op de Proxmox-host van de camera
+    help: Bij een eigen adres; de bridge op die host, standaard vmbr0.
+    default: vmbr0
+    pattern: '[a-zA-Z][a-zA-Z0-9._-]{0,15}'
+  - name: camera_vlan
+    type: int
+    label: VLAN-tag van de camera-node
+    help: >-
+      Bij een eigen adres. 0 = geen tag: voor een bridge zonder
+      VLAN-awareness die zelf al in het juiste VLAN zit (zoals vmbr0 op de
+      Domotica-PI in VLAN 30). Anders de tag op net0 (1-4094); op een bridge
+      zonder VLAN-awareness maakt Proxmox daar zelf vmbr0v<tag> voor.
+    default: 0
+    min: 0
+    max: 4094
+  - name: camera_storage
+    type: string
+    label: Storage voor de camera-CT
+    help: >-
+      Bij een eigen adres; leeg = de actieve storage met de meeste vrije ruimte
+      waar containers op mogen (zoals local met Container aan, of local-lvm).
+    default: ""
+    pattern: '([a-zA-Z][a-zA-Z0-9._-]{0,63})?'
+  - name: camera_ostemplate
+    type: string
+    label: Containertemplate van de camera-CT
+    help: >-
+      Bij een eigen adres; leeg = de nieuwste debian-13-standard voor de
+      architectuur van de host (arm64 op de Pi), al gedownload of via pveam.
+      Of een volid zoals local:vztmpl/debian-13-standard_13.6-1_arm64.tar.zst.
+    default: ""
+    pattern: '([a-zA-Z][a-zA-Z0-9._-]*:vztmpl/[A-Za-z0-9._+-]+)?'
+  - name: camera_hostmap
+    type: string
+    label: Map op de Proxmox-host voor de opnames
+    help: >-
+      Bij een eigen adres: deze map op de Proxmox-host (bv. de 1 TB SSD,
+      /mnt/camera) komt als mp0 op de opslagmap in de CT. ClusterForge maakt
+      ze als ze ontbreekt en zet eigenaar 110001 (uid 10001 van de opnemer in
+      een onbevoegde CT) en rechten 750. "geen" = geen koppeling (zelf zetten
+      met pct set).
+    default: /mnt/camera
+    pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]|geen'
   - name: camera_opslag
     type: string
     label: Opslagmap van de camera (in de CT)
     help: >-
-      De map in de camera-CT waar de SSD op staat (een mountpoint van de
-      Proxmox-host, bv. de 1 TB M.2: pct set <id> -mp0 /mnt/camera,mp=/srv/camera),
-      van uid 10001 (ClusterForge zet dat). De uitrol stopt met uitleg zolang
-      dat geen mountpoint is. De opnames gaan niet in SeaweedFS.
+      De map in de camera-CT waar de SSD op staat: een mountpoint van de
+      Proxmox-host, van uid 10001. Met een eigen adres zet ClusterForge die
+      koppeling zelf (zie Map op de Proxmox-host); anders zelf met pct set <id>
+      -mp0 /mnt/camera,mp=/srv/camera. De uitrol stopt met uitleg zolang dat
+      geen mountpoint is. De opnames gaan niet in SeaweedFS.
     default: /srv/camera
     pattern: '/[A-Za-z0-9._/-]*[A-Za-z0-9._-]'
   - name: camera_port
@@ -689,6 +761,19 @@ roles:
       memory: "{{ .params.camera_memory }}"
       disk: "{{ .params.camera_disk }}"
       host: "{{ .params.camera_host }}"
+      # Eigen netwerk (8/12): de camera-node zit in VLAN 30 van de Pi, niet
+      # in dat van het cluster. Met een adres wordt het een eigen CT op
+      # camera_host, met de SSD als mp0.
+      net:
+        address: "{{ .params.camera_ip }}"
+        gateway: "{{ .params.camera_gw }}"
+        dns: "{{ .params.camera_dns }}"
+        bridge: "{{ .params.camera_bridge }}"
+        vlan: "{{ .params.camera_vlan }}"
+      storage: "{{ .params.camera_storage }}"
+      ostemplate: "{{ .params.camera_ostemplate }}"
+      mounts:
+        - { host: "{{ .params.camera_hostmap }}", path: "{{ .params.camera_opslag }}", uid: "10001", mode: "750" }
     steps:
       - package: { names: [git, curl, ca-certificates] }
       - command:

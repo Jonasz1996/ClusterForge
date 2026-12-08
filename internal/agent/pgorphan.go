@@ -44,7 +44,7 @@ func (a *Agent) dbPGOrphan(ctx context.Context, req *protocol.DBPGOrphanRequest)
 	case protocol.PGOrphanInspect:
 		return res
 	case protocol.PGOrphanStop:
-		if !st.Orphan || st.PostmasterPID != req.PID || req.PID <= 1 {
+		if !st.Stuck() || st.PostmasterPID != req.PID || req.PID <= 1 {
 			res.Error = fmt.Sprintf("postmaster %d is niet (meer) achtergebleven; niets gestopt", req.PID)
 			return res
 		}
@@ -106,7 +106,7 @@ func (a *Agent) pgOrphanInspect(ctx context.Context) (*protocol.DBPGOrphanResult
 	if code, body, err := a.patroniGet(ctx, "/patroni", 3*time.Second); err == nil && code > 0 {
 		var v patroniState
 		if json.Unmarshal(body, &v) == nil {
-			st.PatroniState = v.State
+			st.PatroniState, st.PatroniRole = v.State, v.Role
 		}
 	}
 	p, err := a.path(filepath.Join(c.dataDir, "postmaster.pid"))
@@ -136,7 +136,11 @@ func (a *Agent) pgOrphanInspect(ctx context.Context) (*protocol.DBPGOrphanResult
 		}
 	}
 	st.Processes = a.procChildren(pid)
-	st.Orphan = st.PatroniActive && st.PatroniPID > 0 && ppid != st.PatroniPID
+	// Wees: Patroni draait, is niet de ouder, en beheert de postmaster niet
+	// (bug 8/12). Een Patroni die na een herstart de draaiende postmaster
+	// overnam, meldt running: dat is geen wees, ook al is PID 1 de ouder.
+	st.Orphan = st.PatroniActive && st.PatroniPID > 0 && ppid != st.PatroniPID &&
+		protocol.PatroniStuck(st.PatroniState, st.PatroniRole)
 	return st, nil
 }
 

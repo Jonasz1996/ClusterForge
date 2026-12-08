@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -294,6 +295,27 @@ type PVECreate struct {
 	Description string   `json:"description,omitempty"`
 	// Start start de CT na het maken.
 	Start bool `json:"start,omitempty"`
+	// Mounts zijn mappen van de host in de CT (mp0, mp1, …), vanaf
+	// protocol PVEMountsSince; een oudere agent negeert ze.
+	Mounts []PVEMount `json:"mounts,omitempty"`
+}
+
+// PVEMountsSince is het protocol waarmee de agent op een Proxmox-host
+// koppelingen (PVECreate.Mounts) maakt.
+const PVEMountsSince = 64
+
+// PVEMount is een map van de host in een CT, zoals de SSD van de
+// camera-opnemer (8/12): /mnt/camera op de host als /srv/camera.
+type PVEMount struct {
+	// Host is de map op de host; de agent maakt ze als ze ontbreekt.
+	Host string `json:"host"`
+	// Path is de map in de CT.
+	Path string `json:"path"`
+	// UID is de eigenaar in de CT (bij een onbevoegde CT +100000 op de
+	// host); -1 laat de eigenaar zoals hij is.
+	UID int `json:"uid"`
+	// Mode zijn de rechten van de map op de host, zoals 750; leeg laat ze.
+	Mode string `json:"mode,omitempty"`
 }
 
 // PVETemplateSpec zegt welke containertemplate er moet staan. Met File
@@ -585,7 +607,35 @@ func (c *PVECreate) validate() error {
 			return fmt.Errorf("ongeldige tag %q", t)
 		}
 	}
+	if len(c.Mounts) > 9 {
+		return fmt.Errorf("hoogstens 9 koppelingen")
+	}
+	for _, m := range c.Mounts {
+		if err := m.validate(); err != nil {
+			return err
+		}
+	}
 	return validText(c.Description, 8192)
+}
+
+var (
+	pveMountPath = regexp.MustCompile(`^/[A-Za-z0-9._/-]{1,200}$`)
+	pveMountMode = regexp.MustCompile(`^[0-7]{3,4}$`)
+)
+
+func (m PVEMount) validate() error {
+	for _, p := range []string{m.Host, m.Path} {
+		if !pveMountPath.MatchString(p) || path.Clean(p) != p || p == "/" || strings.Contains(p, "..") {
+			return fmt.Errorf("ongeldige map %q voor een koppeling", p)
+		}
+	}
+	switch {
+	case m.UID < -1 || m.UID > 65535:
+		return fmt.Errorf("koppeling %s: ongeldige uid %d", m.Host, m.UID)
+	case m.Mode != "" && !pveMountMode.MatchString(m.Mode):
+		return fmt.Errorf("koppeling %s: ongeldige rechten %q", m.Host, m.Mode)
+	}
+	return nil
 }
 
 // PVETimeout is de tijdslimiet van een run pve.

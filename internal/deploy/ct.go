@@ -29,6 +29,7 @@ import (
 // HostAgents zijn de agents op de Proxmox-hosts; pvehost.Service.
 type HostAgents interface {
 	ForConnection(ctx context.Context, connID uuid.UUID) (map[string]pvehost.Host, error)
+	Find(ctx context.Context, name string) (pvehost.Host, error)
 	Inventory(ctx context.Context, nodeID uuid.UUID) (protocol.PVEInventory, error)
 	Do(ctx context.Context, log noderun.Log, ss noderun.StepState, nodeID uuid.UUID, op protocol.PVERun, title string) (protocol.RunStatus, error)
 	BootstrapSpec(ctx context.Context, actor events.Actor, serverURL, ctName, ip string, nodeID *uuid.UUID) (*protocol.PVEBootstrapSpec, error)
@@ -240,6 +241,56 @@ func (r *runCtx) hostAgent(ctx context.Context, host string) (pvehost.Host, erro
 	return h, nil
 }
 
+// hostFor is de host-agent die de CT van n maakt: bij een eigen CT (vm.net,
+// 8/12) de host met die naam in elke koppeling, anders een host van de
+// koppeling van het cluster.
+func (r *runCtx) hostFor(ctx context.Context, n *plannedNode) (pvehost.Host, error) {
+	if n.VM.Own == nil {
+		return r.hostAgent(ctx, n.Host)
+	}
+	if r.s.Hosts == nil {
+		return pvehost.Host{}, errors.New("deze server kan geen CT's maken via een Proxmox-host")
+	}
+	h, err := r.s.Hosts.Find(ctx, n.Host)
+	if err != nil {
+		return pvehost.Host{}, err
+	}
+	if why := h.Ready(); why != "" {
+		return pvehost.Host{}, errors.New(why)
+	}
+	return h, nil
+}
+
+// ownStorage kiest de storage voor de rootfs van een eigen CT: de gekozen,
+// of de actieve met de meeste vrije ruimte waar containers op mogen.
+func ownStorage(inv protocol.PVEInventory, chosen string) (string, error) {
+	if chosen != "" {
+		for _, st := range inv.Storages {
+			if st.Name != chosen {
+				continue
+			}
+			switch {
+			case !st.Active:
+				return "", fmt.Errorf("storage %s is niet actief op %s", chosen, inv.Node)
+			case !st.Holds("rootdir"):
+				return "", fmt.Errorf("op storage %s van %s mogen geen containers; zet bij de storage Container aan (pvesm set %s --content %s,rootdir) of kies een andere", chosen, inv.Node, chosen, or(st.Content, "vztmpl"))
+			}
+			return chosen, nil
+		}
+		return "", fmt.Errorf("storage %s bestaat niet op %s", chosen, inv.Node)
+	}
+	best, free := "", int64(-1)
+	for _, st := range inv.Storages {
+		if st.Active && st.Holds("rootdir") && st.Avail > free {
+			best, free = st.Name, st.Avail
+		}
+	}
+	if best == "" {
+		return "", fmt.Errorf("op %s is geen actieve storage waar containers op mogen; zet bij een storage Container aan, zoals pvesm set local --content vztmpl,iso,backup,rootdir", inv.Node)
+	}
+	return best, nil
+}
+
 // pveDo voert een actie uit op de host en maakt van een mislukte run een
 // fout.
 func (r *runCtx) pveDo(ctx context.Context, st *jobs.Step, vs *vmState, host pvehost.Host, op protocol.PVERun) (protocol.RunStatus, error) {
@@ -265,18 +316,26 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		vs.Phase, vs.Run = phase, nil
 		return r.saveVM(ctx, st, vs)
 	}
-	host, err := r.hostAgent(ctx, n.Host)
+	host, err := r.hostFor(ctx, n)
 	if err != nil {
 		return err
 	}
 	t := r.p.Target
+	own := n.VM.Own
 
 	if vs.Phase == "template" {
 		spec := &protocol.PVETemplateSpec{Storage: t.TemplateStorage, Match: protocol.PVEDefaultTemplate}
-		if spec.Storage == "" {
+		if spec.Storage == "" || own != nil {
 			spec.Storage = "local"
 		}
-		if t.OSTemplate != "" {
+		switch {
+		case own != nil && own.OSTemplate != "":
+			storage, file, _ := strings.Cut(own.OSTemplate, ":vztmpl/")
+			spec = &protocol.PVETemplateSpec{Storage: storage, File: path.Base(file)}
+		case own != nil:
+			// De nieuwste Debian 13 voor de architectuur van die host
+			// (arm64 op de Domotica-PI), niet het bestand van het cluster.
+		case t.OSTemplate != "":
 			storage, file, _ := strings.Cut(t.OSTemplate, ":vztmpl/")
 			spec = &protocol.PVETemplateSpec{Storage: storage, File: path.Base(file)}
 		}
@@ -310,6 +369,22 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 			}
 		}
 		storage := n.Storage
+		var inv protocol.PVEInventory
+		if own != nil {
+			if inv, err = r.s.Hosts.Inventory(ctx, host.NodeID); err != nil {
+				return err
+			}
+			if storage, err = ownStorage(inv, or(n.Storage, own.Storage)); err != nil {
+				return err
+			}
+			if len(inv.Bridges) > 0 && !slices.Contains(inv.Bridges, own.Bridge) {
+				return fmt.Errorf("bridge %s bestaat niet op %s (wel: %s)", own.Bridge, host.PVENode, strings.Join(inv.Bridges, ", "))
+			}
+			if len(own.Mounts) > 0 && host.Protocol < protocol.PVEMountsSince {
+				return fmt.Errorf("de agent op %s is te oud voor koppelingen (protocol %d, %d nodig); werk hem bij via Nodes → Agents bijwerken en probeer opnieuw",
+					host.PVENode, host.Protocol, protocol.PVEMountsSince)
+			}
+		}
 		c := &protocol.PVECreate{
 			Hostname: n.Hostname, OSTemplate: vs.OSTemplate, Cores: n.VM.CPU, MemoryMiB: n.VM.MemoryMiB,
 			SwapMiB: min(512, n.VM.MemoryMiB), Storage: storage, DiskGiB: n.VM.DiskGiB, Bridge: t.Bridge,
@@ -322,6 +397,12 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		}
 		if n.Address != "" {
 			c.Address, c.Gateway = fmt.Sprintf("%s/%d", n.Address, n.Prefix), t.Gateway
+		}
+		if own != nil {
+			// Eigen netwerk: bridge, VLAN (0 = geen tag, voor een bridge
+			// zonder VLAN-awareness), adres, gateway en DNS van de rol.
+			c.Bridge, c.VLAN, c.Address, c.Gateway, c.DNS = own.Bridge, own.VLAN, own.Address, own.Gateway, own.DNS
+			c.Privileged, c.Keyctl, c.Mounts = false, true, own.Mounts
 		}
 		for line := range strings.Lines(t.SSHKeys) {
 			if l := strings.TrimSpace(line); l != "" {
@@ -337,8 +418,12 @@ func (r *runCtx) createCT(ctx context.Context, st *jobs.Step, n *plannedNode) er
 		if res.PVE != nil && res.PVE.Existed {
 			st.Logf("CT %d bestond al (eerdere poging)", vs.VMID)
 		}
+		conn := &r.p.Target.ProxmoxID
+		if own != nil {
+			conn = host.ConnectionID
+		}
 		if err := r.s.q.SetNodeProxmox(ctx, store.SetNodeProxmoxParams{
-			ID: n.ID, ProxmoxID: &r.p.Target.ProxmoxID, PveVmid: int32p(vs.VMID),
+			ID: n.ID, ProxmoxID: conn, PveVmid: int32p(vs.VMID),
 		}); err != nil {
 			return err
 		}

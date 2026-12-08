@@ -1784,6 +1784,316 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /config-backups:
+    get:
+      operationId: getConfigBackups
+      summary: Config-back-up (plugin configbackup) - instellingen, nodes en OPNsense-firewalls met hun laatste versie
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/settings:
+    put:
+      operationId: setConfigBackupSettings
+      summary: Instellingen van de config-back-up bewaren (admin) - interval, bewaren, paden
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/nodes/{nodeId}:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setConfigBackupNode
+      summary: Config-back-up van een node aan/uit, extra paden en paden overslaan (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/nodes/{nodeId}/run:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runConfigBackupNode
+      summary: Nu een config-back-up van deze node nemen (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/nodes/{nodeId}/versions:
+    parameters:
+      - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listConfigBackupNodeVersions
+      summary: Versies van de config-back-up van een node, nieuwste eerst
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense:
+    post:
+      operationId: createConfigBackupFirewall
+      summary: OPNsense zonder agent toevoegen voor de config-back-up (admin; adres, API-sleutel en geheim, test de verbinding)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense/{firewallId}:
+    parameters:
+      - { name: firewallId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateConfigBackupFirewall
+      summary: OPNsense wijzigen (admin; sleutel leeg = ongewijzigd)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteConfigBackupFirewall
+      summary: OPNsense en zijn versies verwijderen (admin)
+      responses:
+        "204":
+          description: Verwijderd
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense/{firewallId}/run:
+    parameters:
+      - { name: firewallId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: runConfigBackupFirewall
+      summary: Nu de config.xml van deze OPNsense ophalen (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense/{firewallId}/versions:
+    parameters:
+      - { name: firewallId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listConfigBackupFirewallVersions
+      summary: Versies van een OPNsense, nieuwste eerst
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense/{firewallId}/history:
+    parameters:
+      - { name: firewallId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConfigBackupFirewallHistory
+      summary: De eigen geschiedenis van OPNsense (/conf/backup) via de API (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/opnsense/{firewallId}/import:
+    parameters:
+      - { name: firewallId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: importConfigBackupFirewall
+      summary: Een export van OPNsense inlezen als versie (admin; plat of versleuteld met wachtwoord)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConfigBackupVersion
+      summary: Eén versie met de lijst bestanden (zonder inhoud)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}/pin:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: pinConfigBackupVersion
+      summary: Versie vastzetten (blijft altijd) en notitie (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}/diff:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: diffConfigBackupVersion
+      summary: Verschil met de vorige versie of met against, wachtwoorden gemaskeerd, geheime bestanden zonder inhoud
+      parameters:
+        - { name: against, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}/file:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConfigBackupFile
+      summary: Eén bestand van een versie, wachtwoorden gemaskeerd (admin)
+      parameters:
+        - { name: path, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}/download:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: downloadConfigBackupVersion
+      summary: Versie downloaden (admin, altijd met code of wachtwoord) - tar.gz of config.xml, die laatste eventueel versleuteld zoals OPNsense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /config-backups/versions/{versionId}/restore:
+    parameters:
+      - { name: versionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: restoreConfigBackupVersion
+      summary: Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /docker-subnets:
     get:
       operationId: getDockerSubnets

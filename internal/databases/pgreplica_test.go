@@ -151,7 +151,7 @@ func TestPGReplicaLagNotShrinking(t *testing.T) {
 
 func TestPGOrphanStep(t *testing.T) {
 	t0 := time.Date(2026, 12, 6, 23, 50, 0, 0, time.UTC)
-	o := pgOrphanObs{Mode: SelfHealAuto, Res: &protocol.DBPGOrphanResult{Orphan: true, PostmasterPID: 500, PatroniPID: 900}}
+	o := pgOrphanObs{Mode: SelfHealAuto, Res: &protocol.DBPGOrphanResult{Orphan: true, PostmasterPID: 500, PatroniPID: 900, PatroniState: "starting", PatroniRole: "replica"}}
 	var tr pgOrphanTrack
 	if a := pgOrphanStep(&tr, o, t0); a != "" {
 		t.Fatalf("meteen: %q", a)
@@ -166,12 +166,32 @@ func TestPGOrphanStep(t *testing.T) {
 		t.Fatalf("tweede keer: %q", a)
 	}
 	// Een andere postmaster begint opnieuw te tellen.
-	o.Res = &protocol.DBPGOrphanResult{Orphan: true, PostmasterPID: 600}
+	o.Res = &protocol.DBPGOrphanResult{Orphan: true, PostmasterPID: 600, PatroniState: "starting"}
 	if a := pgOrphanStep(&tr, o, t0.Add(4*time.Minute)); a != "" {
 		t.Fatalf("nieuwe pid: %q", a)
 	}
 	o.Mode = SelfHealNotify
 	if a := pgOrphanStep(&tr, o, t0.Add(7*time.Minute)); a != "alarm" {
 		t.Fatalf("notify: %q", a)
+	}
+}
+
+// Bug 8/12: een oudere agent meldt een wees op de ouder alleen, maar Patroni
+// nam de postmaster na een herstart over (running, primary). Nooit stoppen.
+func TestPGOrphanStepPatroniOwnsPostmaster(t *testing.T) {
+	t0 := time.Date(2026, 12, 8, 3, 31, 0, 0, time.UTC)
+	for _, res := range []*protocol.DBPGOrphanResult{
+		{Orphan: true, PostmasterPID: 500, PatroniPID: 900, PatroniState: "running", PatroniRole: "primary"},
+		{Orphan: true, PostmasterPID: 500, PatroniPID: 900, PatroniState: "running", PatroniRole: "replica"},
+		{Orphan: true, PostmasterPID: 500, PatroniPID: 900, PatroniState: "starting", PatroniRole: "primary"},
+		{Orphan: true, PostmasterPID: 500, PatroniPID: 900}, // Patroni antwoordt niet
+	} {
+		o := pgOrphanObs{Mode: SelfHealAuto, Res: res}
+		var tr pgOrphanTrack
+		for _, d := range []time.Duration{0, 2 * time.Minute, 10 * time.Minute} {
+			if a := pgOrphanStep(&tr, o, t0.Add(d)); a != "" {
+				t.Fatalf("%+v na %s: %q", res, d, a)
+			}
+		}
 	}
 }

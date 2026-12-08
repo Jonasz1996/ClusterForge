@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/pvehost"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -55,5 +57,61 @@ func TestHostUnusable(t *testing.T) {
 	delete(agents, "elitedeskmini")
 	if got := hostUnusable("elitedeskmini", hosts, agents, true); !strings.Contains(got, "geen agent") {
 		t.Errorf("zonder agent: %q", got)
+	}
+}
+
+// fakeHostAgents kent alleen Find; placeNodes met enkel eigen CT's vraagt
+// niets anders.
+type fakeHostAgents struct {
+	HostAgents
+	hosts []pvehost.Host
+}
+
+func (f fakeHostAgents) Find(_ context.Context, name string) (pvehost.Host, error) {
+	return pvehost.FindHost(f.hosts, name)
+}
+
+// TestPlaceOwnCT (8/12): een eigen CT (vm.net) komt op zijn host, ook
+// buiten de koppeling van het cluster en zonder Proxmox-API.
+func TestPlaceOwnCT(t *testing.T) {
+	now := time.Now()
+	s := &Service{Hosts: fakeHostAgents{hosts: []pvehost.Host{
+		{PVENode: "DomoticaPI", Hostname: "domotica-pi", Protocol: protocol.Version, Online: true, HeartbeatAt: &now, Supported: true},
+		{PVENode: "oud", Protocol: protocol.Version, Online: false, HeartbeatAt: &now, Supported: true},
+	}}}
+	own := &templates.OwnCT{Address: "192.168.30.204/24", Gateway: "192.168.30.1", Bridge: "vmbr0", Storage: "local"}
+	p := &params{Nodes: []plannedNode{{Hostname: "media-camera-01", Role: "camera", Index: 1,
+		VM: templates.VMShape{Host: "domotica-pi", Own: own}}}}
+	if err := s.placeNodes(context.Background(), p); err != nil {
+		t.Fatal(err)
+	}
+	if n := p.Nodes[0]; n.Host != "DomoticaPI" || n.Storage != "local" {
+		t.Fatalf("plaatsing %+v", n)
+	}
+	p.Nodes[0].VM.Host = "oud"
+	err := s.placeNodes(context.Background(), p)
+	var ve ValidationError
+	if !errors.As(err, &ve) || !strings.Contains(ve.Msg, "offline") {
+		t.Fatalf("offline host: %v", err)
+	}
+}
+
+func TestOwnStorage(t *testing.T) {
+	inv := protocol.PVEInventory{Node: "DomoticaPI", Storages: []protocol.PVEStorage{
+		{Name: "local", Content: "vztmpl,iso,backup", Active: true, Avail: 900 << 30},
+		{Name: "ssd", Content: "rootdir,images", Active: true, Avail: 100 << 30},
+		{Name: "weg", Content: "rootdir", Active: false, Avail: 2000 << 30},
+	}}
+	if st, err := ownStorage(inv, ""); err != nil || st != "ssd" {
+		t.Fatalf("auto: %s %v", st, err)
+	}
+	if _, err := ownStorage(inv, "local"); err == nil || !strings.Contains(err.Error(), "pvesm set local --content vztmpl,iso,backup,rootdir") {
+		t.Fatalf("local zonder containers: %v", err)
+	}
+	if _, err := ownStorage(inv, "weg"); err == nil || !strings.Contains(err.Error(), "niet actief") {
+		t.Fatalf("niet actief: %v", err)
+	}
+	if _, err := ownStorage(protocol.PVEInventory{Node: "pi"}, ""); err == nil {
+		t.Fatal("geen storage aanvaard")
 	}
 }

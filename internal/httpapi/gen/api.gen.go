@@ -20182,6 +20182,16 @@ type GetClusterTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// DiffConfigBackupVersionParams defines parameters for DiffConfigBackupVersion.
+type DiffConfigBackupVersionParams struct {
+	Against *openapi_types.UUID `form:"against,omitempty" json:"against,omitempty"`
+}
+
+// GetConfigBackupFileParams defines parameters for GetConfigBackupFile.
+type GetConfigBackupFileParams struct {
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
 // CheckCronScheduleParams defines parameters for CheckCronSchedule.
 type CheckCronScheduleParams struct {
 	Schedule string `form:"schedule" json:"schedule"`
@@ -21405,6 +21415,30 @@ type UpdateCommandJSONRequestBody = CommandInput
 // RunCommandJSONRequestBody defines body for RunCommand for application/json ContentType.
 type RunCommandJSONRequestBody = CommandRunInput
 
+// SetConfigBackupNodeJSONRequestBody defines body for SetConfigBackupNode for application/json ContentType.
+type SetConfigBackupNodeJSONRequestBody = PveObject
+
+// CreateConfigBackupFirewallJSONRequestBody defines body for CreateConfigBackupFirewall for application/json ContentType.
+type CreateConfigBackupFirewallJSONRequestBody = PveObject
+
+// UpdateConfigBackupFirewallJSONRequestBody defines body for UpdateConfigBackupFirewall for application/json ContentType.
+type UpdateConfigBackupFirewallJSONRequestBody = PveObject
+
+// ImportConfigBackupFirewallJSONRequestBody defines body for ImportConfigBackupFirewall for application/json ContentType.
+type ImportConfigBackupFirewallJSONRequestBody = PveObject
+
+// SetConfigBackupSettingsJSONRequestBody defines body for SetConfigBackupSettings for application/json ContentType.
+type SetConfigBackupSettingsJSONRequestBody = PveObject
+
+// DownloadConfigBackupVersionJSONRequestBody defines body for DownloadConfigBackupVersion for application/json ContentType.
+type DownloadConfigBackupVersionJSONRequestBody = PveObject
+
+// PinConfigBackupVersionJSONRequestBody defines body for PinConfigBackupVersion for application/json ContentType.
+type PinConfigBackupVersionJSONRequestBody = PveObject
+
+// RestoreConfigBackupVersionJSONRequestBody defines body for RestoreConfigBackupVersion for application/json ContentType.
+type RestoreConfigBackupVersionJSONRequestBody = PveObject
+
 // CreateCronJobJSONRequestBody defines body for CreateCronJob for application/json ContentType.
 type CreateCronJobJSONRequestBody = ManagedCronJobCreate
 
@@ -22517,6 +22551,60 @@ type ServerInterface interface {
 	// ListComponentTemplates De databases die ClusterForge op de nodes van een cluster kan zetten, met hun instellingen
 	// (GET /component-templates)
 	ListComponentTemplates(w http.ResponseWriter, r *http.Request)
+	// GetConfigBackups Config-back-up (plugin configbackup) - instellingen, nodes en OPNsense-firewalls met hun laatste versie
+	// (GET /config-backups)
+	GetConfigBackups(w http.ResponseWriter, r *http.Request)
+	// SetConfigBackupNode Config-back-up van een node aan/uit, extra paden en paden overslaan (admin)
+	// (PUT /config-backups/nodes/{nodeId})
+	SetConfigBackupNode(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// RunConfigBackupNode Nu een config-back-up van deze node nemen (admin)
+	// (POST /config-backups/nodes/{nodeId}/run)
+	RunConfigBackupNode(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// ListConfigBackupNodeVersions Versies van de config-back-up van een node, nieuwste eerst
+	// (GET /config-backups/nodes/{nodeId}/versions)
+	ListConfigBackupNodeVersions(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
+	// CreateConfigBackupFirewall OPNsense zonder agent toevoegen voor de config-back-up (admin; adres, API-sleutel en geheim, test de verbinding)
+	// (POST /config-backups/opnsense)
+	CreateConfigBackupFirewall(w http.ResponseWriter, r *http.Request)
+	// DeleteConfigBackupFirewall OPNsense en zijn versies verwijderen (admin)
+	// (DELETE /config-backups/opnsense/{firewallId})
+	DeleteConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// UpdateConfigBackupFirewall OPNsense wijzigen (admin; sleutel leeg = ongewijzigd)
+	// (PUT /config-backups/opnsense/{firewallId})
+	UpdateConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// GetConfigBackupFirewallHistory De eigen geschiedenis van OPNsense (/conf/backup) via de API (admin)
+	// (GET /config-backups/opnsense/{firewallId}/history)
+	GetConfigBackupFirewallHistory(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// ImportConfigBackupFirewall Een export van OPNsense inlezen als versie (admin; plat of versleuteld met wachtwoord)
+	// (POST /config-backups/opnsense/{firewallId}/import)
+	ImportConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// RunConfigBackupFirewall Nu de config.xml van deze OPNsense ophalen (admin)
+	// (POST /config-backups/opnsense/{firewallId}/run)
+	RunConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// ListConfigBackupFirewallVersions Versies van een OPNsense, nieuwste eerst
+	// (GET /config-backups/opnsense/{firewallId}/versions)
+	ListConfigBackupFirewallVersions(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID)
+	// SetConfigBackupSettings Instellingen van de config-back-up bewaren (admin) - interval, bewaren, paden
+	// (PUT /config-backups/settings)
+	SetConfigBackupSettings(w http.ResponseWriter, r *http.Request)
+	// GetConfigBackupVersion Eén versie met de lijst bestanden (zonder inhoud)
+	// (GET /config-backups/versions/{versionId})
+	GetConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+	// DiffConfigBackupVersion Verschil met de vorige versie of met against, wachtwoorden gemaskeerd, geheime bestanden zonder inhoud
+	// (GET /config-backups/versions/{versionId}/diff)
+	DiffConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID, params DiffConfigBackupVersionParams)
+	// DownloadConfigBackupVersion Versie downloaden (admin, altijd met code of wachtwoord) - tar.gz of config.xml, die laatste eventueel versleuteld zoals OPNsense
+	// (POST /config-backups/versions/{versionId}/download)
+	DownloadConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+	// GetConfigBackupFile Eén bestand van een versie, wachtwoorden gemaskeerd (admin)
+	// (GET /config-backups/versions/{versionId}/file)
+	GetConfigBackupFile(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID, params GetConfigBackupFileParams)
+	// PinConfigBackupVersion Versie vastzetten (blijft altijd) en notitie (admin)
+	// (PUT /config-backups/versions/{versionId}/pin)
+	PinConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
+	// RestoreConfigBackupVersion Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
+	// (POST /config-backups/versions/{versionId}/restore)
+	RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID)
 	// ListCronJobs De beheerde cronjobs, met de laatste run per node
 	// (GET /cron-jobs)
 	ListCronJobs(w http.ResponseWriter, r *http.Request)
@@ -25049,6 +25137,114 @@ func (_ Unimplemented) RunCommand(w http.ResponseWriter, r *http.Request, comman
 // ListComponentTemplates De databases die ClusterForge op de nodes van een cluster kan zetten, met hun instellingen
 // (GET /component-templates)
 func (_ Unimplemented) ListComponentTemplates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigBackups Config-back-up (plugin configbackup) - instellingen, nodes en OPNsense-firewalls met hun laatste versie
+// (GET /config-backups)
+func (_ Unimplemented) GetConfigBackups(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConfigBackupNode Config-back-up van een node aan/uit, extra paden en paden overslaan (admin)
+// (PUT /config-backups/nodes/{nodeId})
+func (_ Unimplemented) SetConfigBackupNode(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunConfigBackupNode Nu een config-back-up van deze node nemen (admin)
+// (POST /config-backups/nodes/{nodeId}/run)
+func (_ Unimplemented) RunConfigBackupNode(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConfigBackupNodeVersions Versies van de config-back-up van een node, nieuwste eerst
+// (GET /config-backups/nodes/{nodeId}/versions)
+func (_ Unimplemented) ListConfigBackupNodeVersions(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateConfigBackupFirewall OPNsense zonder agent toevoegen voor de config-back-up (admin; adres, API-sleutel en geheim, test de verbinding)
+// (POST /config-backups/opnsense)
+func (_ Unimplemented) CreateConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteConfigBackupFirewall OPNsense en zijn versies verwijderen (admin)
+// (DELETE /config-backups/opnsense/{firewallId})
+func (_ Unimplemented) DeleteConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateConfigBackupFirewall OPNsense wijzigen (admin; sleutel leeg = ongewijzigd)
+// (PUT /config-backups/opnsense/{firewallId})
+func (_ Unimplemented) UpdateConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigBackupFirewallHistory De eigen geschiedenis van OPNsense (/conf/backup) via de API (admin)
+// (GET /config-backups/opnsense/{firewallId}/history)
+func (_ Unimplemented) GetConfigBackupFirewallHistory(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportConfigBackupFirewall Een export van OPNsense inlezen als versie (admin; plat of versleuteld met wachtwoord)
+// (POST /config-backups/opnsense/{firewallId}/import)
+func (_ Unimplemented) ImportConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunConfigBackupFirewall Nu de config.xml van deze OPNsense ophalen (admin)
+// (POST /config-backups/opnsense/{firewallId}/run)
+func (_ Unimplemented) RunConfigBackupFirewall(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConfigBackupFirewallVersions Versies van een OPNsense, nieuwste eerst
+// (GET /config-backups/opnsense/{firewallId}/versions)
+func (_ Unimplemented) ListConfigBackupFirewallVersions(w http.ResponseWriter, r *http.Request, firewallId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConfigBackupSettings Instellingen van de config-back-up bewaren (admin) - interval, bewaren, paden
+// (PUT /config-backups/settings)
+func (_ Unimplemented) SetConfigBackupSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigBackupVersion Eén versie met de lijst bestanden (zonder inhoud)
+// (GET /config-backups/versions/{versionId})
+func (_ Unimplemented) GetConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DiffConfigBackupVersion Verschil met de vorige versie of met against, wachtwoorden gemaskeerd, geheime bestanden zonder inhoud
+// (GET /config-backups/versions/{versionId}/diff)
+func (_ Unimplemented) DiffConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID, params DiffConfigBackupVersionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadConfigBackupVersion Versie downloaden (admin, altijd met code of wachtwoord) - tar.gz of config.xml, die laatste eventueel versleuteld zoals OPNsense
+// (POST /config-backups/versions/{versionId}/download)
+func (_ Unimplemented) DownloadConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConfigBackupFile Eén bestand van een versie, wachtwoorden gemaskeerd (admin)
+// (GET /config-backups/versions/{versionId}/file)
+func (_ Unimplemented) GetConfigBackupFile(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID, params GetConfigBackupFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PinConfigBackupVersion Versie vastzetten (blijft altijd) en notitie (admin)
+// (PUT /config-backups/versions/{versionId}/pin)
+func (_ Unimplemented) PinConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreConfigBackupVersion Versie terugzetten (admin, altijd met code of wachtwoord) - node = gekozen bestanden via de agent (eerst een back-up van nu); OPNsense = via de API uit de geschiedenis of volledig via de webinterface
+// (POST /config-backups/versions/{versionId}/restore)
+func (_ Unimplemented) RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request, versionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32784,6 +32980,470 @@ func (siw *ServerInterfaceWrapper) ListComponentTemplates(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListComponentTemplates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigBackups operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetConfigBackupNode operation middleware
+func (siw *ServerInterfaceWrapper) SetConfigBackupNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConfigBackupNode(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunConfigBackupNode operation middleware
+func (siw *ServerInterfaceWrapper) RunConfigBackupNode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunConfigBackupNode(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConfigBackupNodeVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListConfigBackupNodeVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConfigBackupNodeVersions(w, r, nodeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConfigBackupFirewall operation middleware
+func (siw *ServerInterfaceWrapper) CreateConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConfigBackupFirewall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConfigBackupFirewall operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConfigBackupFirewall(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateConfigBackupFirewall operation middleware
+func (siw *ServerInterfaceWrapper) UpdateConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateConfigBackupFirewall(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigBackupFirewallHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigBackupFirewallHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigBackupFirewallHistory(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportConfigBackupFirewall operation middleware
+func (siw *ServerInterfaceWrapper) ImportConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportConfigBackupFirewall(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunConfigBackupFirewall operation middleware
+func (siw *ServerInterfaceWrapper) RunConfigBackupFirewall(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunConfigBackupFirewall(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConfigBackupFirewallVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListConfigBackupFirewallVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "firewallId" -------------
+	var firewallId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "firewallId", chi.URLParam(r, "firewallId"), &firewallId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "firewallId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConfigBackupFirewallVersions(w, r, firewallId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetConfigBackupSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetConfigBackupSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConfigBackupSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigBackupVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigBackupVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigBackupVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiffConfigBackupVersion operation middleware
+func (siw *ServerInterfaceWrapper) DiffConfigBackupVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiffConfigBackupVersionParams
+
+	// ------------- Optional query parameter "against" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "against", r.URL.Query(), &params.Against, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "against"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "against", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiffConfigBackupVersion(w, r, versionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadConfigBackupVersion operation middleware
+func (siw *ServerInterfaceWrapper) DownloadConfigBackupVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadConfigBackupVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConfigBackupFile operation middleware
+func (siw *ServerInterfaceWrapper) GetConfigBackupFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetConfigBackupFileParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConfigBackupFile(w, r, versionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PinConfigBackupVersion operation middleware
+func (siw *ServerInterfaceWrapper) PinConfigBackupVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PinConfigBackupVersion(w, r, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreConfigBackupVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreConfigBackupVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", chi.URLParam(r, "versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreConfigBackupVersion(w, r, versionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45088,6 +45748,60 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups", wrapper.GetConfigBackups)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/config-backups/settings", wrapper.SetConfigBackupSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/config-backups/nodes/{nodeId}", wrapper.SetConfigBackupNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/nodes/{nodeId}/run", wrapper.RunConfigBackupNode)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/nodes/{nodeId}/versions", wrapper.ListConfigBackupNodeVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/opnsense", wrapper.CreateConfigBackupFirewall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/config-backups/opnsense/{firewallId}", wrapper.DeleteConfigBackupFirewall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/config-backups/opnsense/{firewallId}", wrapper.UpdateConfigBackupFirewall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/opnsense/{firewallId}/run", wrapper.RunConfigBackupFirewall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/opnsense/{firewallId}/versions", wrapper.ListConfigBackupFirewallVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/opnsense/{firewallId}/history", wrapper.GetConfigBackupFirewallHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/opnsense/{firewallId}/import", wrapper.ImportConfigBackupFirewall)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/versions/{versionId}", wrapper.GetConfigBackupVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/config-backups/versions/{versionId}/pin", wrapper.PinConfigBackupVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/versions/{versionId}/diff", wrapper.DiffConfigBackupVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/config-backups/versions/{versionId}/file", wrapper.GetConfigBackupFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/versions/{versionId}/download", wrapper.DownloadConfigBackupVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/config-backups/versions/{versionId}/restore", wrapper.RestoreConfigBackupVersion)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/docker-subnets", wrapper.GetDockerSubnets)

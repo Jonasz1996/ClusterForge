@@ -844,6 +844,17 @@ func (s *Service) planNodes(ctx context.Context, tpl *templates.Template, p *par
 				node.VMID, node.VMIDChosen = pl.VMID, true
 			}
 			switch {
+			case vm.Own != nil:
+				// Eigen netwerk van de rol (8/12), los van dat van het cluster.
+				if pl.Address != "" {
+					return invalid("target.placement", "%s/%d heeft een eigen netwerk in de template (%s); zet het adres daar", r.Name, n, vm.Own.Address)
+				}
+				a, bits := vm.Own.Addr()
+				if used[a] || taken[a] {
+					return invalid("params", "%s (rol %s) is al in gebruik bij een node of VIP", a, r.Name)
+				}
+				taken[a] = true
+				node.Address, node.Prefix = a, bits
 			case pl.Address != "":
 				node.Address, node.Prefix = pl.Address, subnet.Bits()
 			case next.IsValid():
