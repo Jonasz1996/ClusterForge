@@ -51,6 +51,13 @@ func TestNetworkBuiltin(t *testing.T) {
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
 		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
 	}
+	cam := r.NetworkFor("media-platform", "1.0.0", "camera")
+	if cam == nil {
+		t.Fatal("camera zonder network")
+	}
+	if n, err = cam.Render(map[string]any{"camera_port": 8640.0}); err != nil || len(n.IngressLAN) != 1 || n.IngressLAN[0].Port != "8640" || n.IngressLAN[0].From != "role:node" || len(n.EgressPorts) != 2 {
+		t.Fatalf("camera: %+v %v", n, err)
+	}
 	rd := r.NetworkFor("rustdesk", "1.0.0", "node") // oudere versie leest het blok van 1.1.0
 	if rd == nil {
 		t.Fatal("rustdesk 1.0.0 vindt het blok van 1.1.0 niet")

@@ -51,7 +51,10 @@ type pgOrphanObs struct {
 // pgOrphanStep zegt wat er moet gebeuren: "stop", "alarm" of "".
 func pgOrphanStep(t *pgOrphanTrack, o pgOrphanObs, now time.Time) string {
 	r := o.Res
-	if r == nil || !r.Orphan || r.PostmasterPID <= 1 {
+	// Ook bij een oudere agent die alleen op de ouder let:
+	// beheert Patroni de postmaster (running of primary), dan niets doen
+	// (bug 8/12: de gezonde primary van CF-HA werd gestopt).
+	if !r.Stuck() {
 		*t = pgOrphanTrack{}
 		return ""
 	}
@@ -153,6 +156,12 @@ func (s *Service) pgOrphanDo(ctx context.Context, o pgOrphanObs, act string) {
 	p := map[string]any{"hostname": o.Hostname, "name": o.Cluster, "reason": reason, "pid": r.PostmasterPID, "mode": o.Mode}
 	action := "cluster.database_orphan_alarm"
 	if act == "stop" {
+		// Vlak voor het stoppen opnieuw kijken: is de postmaster intussen
+		// van Patroni (of is Patroni niet bereikbaar), dan niets stoppen.
+		now, err := s.pgOrphanCall(ctx, o.NodeID, protocol.DBPGOrphanRequest{Action: protocol.PGOrphanInspect})
+		if err != nil || !now.Stuck() || now.PostmasterPID != r.PostmasterPID {
+			return
+		}
 		action = "cluster.database_orphan_stopped"
 		if _, err := s.pgOrphanCall(ctx, o.NodeID, protocol.DBPGOrphanRequest{Action: protocol.PGOrphanStop, PID: r.PostmasterPID}); err != nil {
 			p["error"] = err.Error()
