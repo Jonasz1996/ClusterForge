@@ -10,6 +10,9 @@
 #                                    opnieuw starten na een nieuwe versie of instelling,
 #                                    met eerst een back-up van de database
 #   platform-ctl.sh db-backup        back-up van de database (/var/backups/cf-platform)
+#   platform-ctl.sh browser-koppel [--check]
+#                                    eigen adres, container en login van de browser in de
+#                                    plugin Browser (Chromium)
 #   platform-ctl.sh turn-koppel [--check]
 #                                    het geheim (en met TURN_ADRES de adressen) van de
 #                                    TURN-server in de plugin Gesprekken
@@ -675,6 +678,41 @@ turn_koppel() {
   else
     echo "TURN: het geheim staat in het platform (Beheer, Plugins, Gesprekken); de adressen (TURN-server(s)) blijven zoals ze daar staan"
   fi
+}
+
+# De browser (8/12, browser-ctl.sh): eigen adres, adres van de container,
+# gebruiker en wachtwoord in de plugin Browser (Chromium) van het platform
+# (setting 'plugins', chromium.options). Aan of uit zetten doet Jonas daar
+# zelf; de andere instellingen blijven.
+browser_koppel() {
+  benv=/etc/clusterforge/browser.env
+  b_get() { sed -n "s/^$1=//p" "$benv" 2>/dev/null | tail -n 1; }
+  [ "$(b_get BROWSER)" = aan ] || return 0
+  [ -f "$SRC/../browser/compose.yaml" ] || return 0
+  b_origin=$(b_get BROWSER_ORIGIN); b_url=$(b_get BROWSER_URL); b_user=$(b_get BROWSER_USER); b_pass=$(b_get BROWSER_PASSWORD)
+  [ -n "$b_origin" ] && [ -n "$b_url" ] && [ -n "$b_pass" ] || return 0
+  command -v psql >/dev/null || { [ "${1:-}" = --check ] && return 0; echo "psql ontbreekt; de browser niet ingesteld in het platform" >&2; return 1; }
+  bq() { platform_psql -v origin="$b_origin" -v url="$b_url" -v buser="$b_user" -v bpass="$b_pass" "$@"; }
+  have=$(bq -c "SELECT to_regclass('setting') IS NOT NULL" 2>/dev/null) || have=""
+  if [ "$have" != t ]; then
+    [ "${1:-}" = --check ] && return 0
+    echo "Browser: de database van het platform heeft (nog) geen tabel setting; niets gezet"
+    return 0
+  fi
+  if [ "${1:-}" = --check ]; then
+    [ "$(printf '%s\n' "SELECT (value::jsonb #>> '{chromium,options,address}') = :'origin' AND (value::jsonb #>> '{chromium,options,url}') = :'url'" \
+      "  AND (value::jsonb #>> '{chromium,options,user}') = :'buser' AND (value::jsonb #>> '{chromium,options,password}') = :'bpass' FROM setting WHERE key = 'plugins';" | bq 2>/dev/null)" = t ]
+    return $?
+  fi
+  printf '%s\n' \
+    "INSERT INTO setting (key, value, updated_at) VALUES ('plugins', '{}'::json, now()) ON CONFLICT (key) DO NOTHING;" \
+    "UPDATE setting SET value = jsonb_set(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb ELSE '{}'::jsonb END, '{chromium}'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb -> 'chromium' END, '{}'::jsonb) || jsonb_build_object('options'," \
+    "  coalesce(CASE WHEN json_typeof(value) = 'object' THEN value::jsonb #> '{chromium,options}' END, '{}'::jsonb)" \
+    "  || jsonb_build_object('address', :'origin'::text, 'url', :'url'::text, 'user', :'buser'::text, 'password', :'bpass'::text)), true)::json," \
+    "  updated_at = now() WHERE key = 'plugins';" |
+    bq || { echo "de browser niet ingesteld in de database van het platform" >&2; return 1; }
+  echo "Browser: $b_origin → container $b_url staat in het platform (Beheer, Plugins, Browser (Chromium))"
 }
 
 # --- controle van een gedownload bestand ------------------------------------
@@ -2144,6 +2182,7 @@ case "${1:-}" in
   db-backup) db_backup ;;
   camera-koppel) shift; camera_koppel "$@" ;;
   turn-koppel) shift; turn_koppel "$@" ;;
+  browser-koppel) shift; browser_koppel "$@" ;;
   ai-koppel) shift; ai_koppel "$@" ;;
   status) shift; status "$@" ;;
   modellen) shift; modellen "$@" ;;
