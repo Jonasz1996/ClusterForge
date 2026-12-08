@@ -59,6 +59,12 @@ type Commander interface {
 	Command(ctx context.Context, nodeID uuid.UUID, cmd protocol.Command) (protocol.Result, error)
 }
 
+// ServerURLFixer zet het serveradres van een agent om naar het interne
+// adres (agentconf.Service.EnsureServerURL).
+type ServerURLFixer interface {
+	EnsureServerURL(ctx context.Context, logf func(string, ...any), node uuid.UUID, reason string)
+}
+
 // Offer is de agent die deze server aanbiedt.
 type Offer struct {
 	Version  string
@@ -171,6 +177,10 @@ type Service struct {
 	Now        func() time.Time
 	// Changed wordt aangeroepen als een agent bijgewerkt is.
 	Changed func()
+	// URLFix: nil laat het serveradres van de agents zoals het is.
+	URLFix ServerURLFixer
+	// RetryPause is de pauze voor de tweede poging op een node.
+	RetryPause time.Duration
 	// InWindow zegt of het nu in het nachtvenster is; tests vervangen hem.
 	InWindow func(time.Time) bool
 
@@ -192,6 +202,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 		Poll: 2 * time.Second, Back: protocol.UpgradeRollbackAfter + 2*time.Minute, RollbackAfter: protocol.UpgradeRollbackAfter,
 		failedTo: map[uuid.UUID]failure{},
 		Interval: time.Minute, StartDelay: 2 * time.Minute, Now: time.Now, kick: make(chan struct{}, 1), InWindow: inWindow,
+		RetryPause: 20 * time.Second,
 	}
 	if runner != nil {
 		runner.Register(Kind, s.run)
@@ -461,6 +472,8 @@ type stepState struct {
 	To     string    `json:"to"`
 	From   string    `json:"from_version"`
 	FromP  int       `json:"from_protocol"`
+	// Attempt is de poging (leeg of 1: de eerste).
+	Attempt int `json:"attempt,omitempty"`
 }
 
 func (s *Service) run(ctx context.Context, j *jobs.Job) error {
@@ -480,6 +493,11 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 	for _, r := range rows {
 		hosts[r.ID] = r
 	}
+	// Bug 8/12 (punt 2): nodes zonder cluster hangen niet van elkaar af; een
+	// mislukte node stopt de rest dan niet (continue_on_error). In een
+	// cluster wel: daar blijven de andere nodes zoals ze zijn.
+	loose := j.ClusterID == nil
+	var failed []string
 	for _, id := range p.NodeIDs {
 		r, ok := hosts[id]
 		name := r.Hostname
@@ -491,18 +509,57 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 				st.Logf("deze node heeft geen agent meer; overgeslagen")
 				return nil
 			}
-			return s.upgradeNode(ctx, j, st, r, actor, p.Auto)
+			return s.upgradeWithRetry(ctx, j, st, r, actor, p.Auto)
 		})
 		if err != nil {
+			if ctx.Err() != nil {
+				return err
+			}
+			if loose {
+				failed = append(failed, name+": "+err.Error())
+				continue
+			}
 			// De andere nodes van dit cluster blijven zoals ze zijn.
 			return fmt.Errorf("%s: %w; de andere agents van deze taak zijn niet bijgewerkt", name, err)
 		}
 	}
+	if len(failed) > 0 {
+		return fmt.Errorf("%d van %d agents niet bijgewerkt (de andere wel): %s", len(failed), len(p.NodeIDs), strings.Join(failed, "; "))
+	}
 	return nil
 }
 
-func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r store.ListUpgradeAgentsRow, actor events.Actor, auto bool) error {
+// upgradeWithRetry probeert een node twee keer. Bug 8/12 (punt 3): op I9
+// zette de node de nieuwe agent de eerste keer terug en lukte de tweede
+// poging met de hand; dat doet de taak nu zelf. Pas de tweede mislukking
+// geeft een melding.
+func (s *Service) upgradeWithRetry(ctx context.Context, j *jobs.Job, st *jobs.Step, r store.ListUpgradeAgentsRow, actor events.Actor, auto bool) error {
 	var state stepState
+	resumed := st.State(&state) && state.Attempt > 1
+	if !resumed {
+		err := s.upgradeNode(ctx, j, st, r, actor, auto, false)
+		if err == nil || ctx.Err() != nil {
+			return err
+		}
+		st.Logf("eerste poging mislukt: %v; over %s een tweede poging", err, seconds(s.RetryPause))
+		if err := st.SetState(ctx, stepState{Attempt: 2}); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(s.RetryPause):
+		}
+	}
+	return s.upgradeNode(ctx, j, st, r, actor, auto, true)
+}
+
+func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r store.ListUpgradeAgentsRow, actor events.Actor, auto, last bool) error {
+	var state stepState
+	attempt := 1
+	if last {
+		attempt = 2
+	}
 	if !st.State(&state) || state.SentAt.IsZero() {
 		cur, err := s.q.ListUpgradeAgents(ctx)
 		if err != nil {
@@ -530,7 +587,10 @@ func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r
 			st.Logf("overgeslagen: de agent is niet verbonden")
 			return nil
 		}
-		state = stepState{SentAt: s.Now(), To: offer.SHA256[a.Arch], From: a.Version, FromP: a.Protocol}
+		if s.URLFix != nil && attempt == 1 {
+			s.URLFix.EnsureServerURL(ctx, st.Logf, r.ID, j.Title)
+		}
+		state = stepState{SentAt: s.Now(), To: offer.SHA256[a.Arch], From: a.Version, FromP: a.Protocol, Attempt: attempt}
 		st.Logf("van versie %s (protocol %d) naar %s (protocol %d)", a.Version, a.Protocol, offer.Version, offer.Protocol)
 		cmd := protocol.Command{
 			ID: "upgrade-" + j.ID.String() + "-" + r.ID.String(), Action: protocol.CmdAgentUpgrade,
@@ -547,9 +607,9 @@ func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r
 		case ctx.Err() != nil:
 			return context.Cause(ctx)
 		case err != nil:
-			return s.failed(ctx, j, r, actor, auto, state.To, err.Error())
+			return s.failed(ctx, j, r, actor, auto, last, state.To, err.Error())
 		case !res.OK:
-			return s.failed(ctx, j, r, actor, auto, state.To, "de agent meldt: "+res.Error)
+			return s.failed(ctx, j, r, actor, auto, last, state.To, "de agent meldt: "+res.Error)
 		}
 		if err := st.SetState(ctx, state); err != nil {
 			return err
@@ -591,7 +651,7 @@ func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r
 		if wctx.Err() != nil {
 			err = fmt.Errorf("de agent kwam niet terug binnen %s; kijk op de node met systemctl status cf-agent en journalctl -u cf-agent", seconds(s.Back))
 		}
-		return s.failed(ctx, j, r, actor, auto, state.To, err.Error())
+		return s.failed(ctx, j, r, actor, auto, last, state.To, err.Error())
 	}
 	s.failedMu.Lock()
 	delete(s.failedTo, r.ID)
@@ -610,7 +670,11 @@ func (s *Service) upgradeNode(ctx context.Context, j *jobs.Job, st *jobs.Step, r
 
 // failed schrijft een logboekregel, onthoudt naar welke agent het mislukte
 // en geeft de fout terug.
-func (s *Service) failed(ctx context.Context, j *jobs.Job, r store.ListUpgradeAgentsRow, actor events.Actor, auto bool, to, msg string) error {
+func (s *Service) failed(ctx context.Context, j *jobs.Job, r store.ListUpgradeAgentsRow, actor events.Actor, auto, last bool, to, msg string) error {
+	if !last {
+		// Er komt nog een poging: geen melding, niets onthouden.
+		return errors.New(msg)
+	}
 	if to != "" {
 		s.failedMu.Lock()
 		s.failedTo[r.ID] = failure{To: to, Msg: msg}

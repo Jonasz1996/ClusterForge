@@ -625,6 +625,7 @@ func (s *Service) Reapply(ctx context.Context, actor events.Actor, clusterID uui
 		if repo != nil {
 			serverURL = repo.ServerUrl
 		}
+		serverURL = s.serverURLOr(ctx, serverURL)
 		if serverURL == "" {
 			return store.Job{}, &ConflictError{Code: "no_server_url",
 				Msg: "er staan nieuwe nodes klaar, en die melden zich aan bij het adres van ClusterForge; vul dat in bij GitOps, onder Koppeling"}

@@ -144,8 +144,20 @@ func (s *Service) autostart(ctx context.Context, st *jobs.Step, nodes []PlanNode
 			continue
 		}
 		if row.Node.ProxmoxID == nil || row.Node.PveVmid == nil {
-			st.Logf("%s: geen Proxmox-gast die ClusterForge kent; zet automatisch starten zelf aan", n.Hostname)
-			continue
+			// Bug 8/12 (punt 6): een overgenomen node zonder koppeling; de
+			// gast zelf zoeken (naam of adres) en koppelen.
+			ok, why, err := s.PVE.LinkNode(ctx, n.NodeID)
+			if err == nil && ok {
+				row, err = s.q.GetNode(ctx, n.NodeID)
+			}
+			if err != nil || !ok || row.Node.ProxmoxID == nil || row.Node.PveVmid == nil {
+				if err != nil {
+					why = err.Error()
+				}
+				st.Logf("%s: geen Proxmox-gast gevonden (%s); zet automatisch starten zelf aan", n.Hostname, why)
+				continue
+			}
+			st.Logf("%s: gekoppeld aan %s %d in Proxmox", n.Hostname, "gast", *row.Node.PveVmid)
 		}
 		host, _, g, err := s.PVE.FindGuest(ctx, *row.Node.ProxmoxID, int(*row.Node.PveVmid))
 		if err != nil {

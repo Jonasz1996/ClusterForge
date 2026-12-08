@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -27,6 +28,10 @@ type Readiness struct {
 	MemMB  int
 	Fixed  string
 	VIP    bool
+	// Image is CF_IMAGE uit image.env op die node; HasImage zegt of de
+	// template het al meldt (oudere clusterforge-ctl.sh niet).
+	Image    string
+	HasImage bool
 }
 
 func parseReadiness(lines []string) (Readiness, bool) {
@@ -48,6 +53,8 @@ func parseReadiness(lines []string) (Readiness, bool) {
 			r.Fixed = v
 		case "vip":
 			r.VIP = v == "1"
+		case "image":
+			r.Image, r.HasImage = v, true
 		}
 	}
 	return r, seen
@@ -93,6 +100,7 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var all []seenNode
 	for _, a := range agents {
 		if a.Cluster == nil || *a.Cluster != cluster || !a.Online || isScanner(a) {
 			continue
@@ -111,8 +119,96 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 			continue
 		}
 		s.noteReadiness(ctx, cluster, a.NodeID, a.Hostname, r)
+		if !r.HasImage {
+			// Oudere clusterforge-ctl.sh: het image staat wel in rol.
+			rc := &capture{}
+			rctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+			spec := protocol.RunSpec{ID: "cf-rol-" + uuid.NewString(), Kind: protocol.RunScript, Title: "rol", Script: ctl("rol"), TimeoutSeconds: 30}
+			res, err := s.Run.DoWith(rctx, rc, &memState{}, a.NodeID, spec)
+			cancel()
+			if err == nil && res.State == protocol.RunOK {
+				r.Image, r.HasImage = parseRole(rc.lines).Image, true
+			}
+		}
+		all = append(all, seenNode{a, r})
+	}
+	// Bug 8/12 (punt 1): de noodweg clusterforge-ctl.sh bijwerken zet het
+	// image alleen op de VIP-node; een failover startte dan de oude versie
+	// op een database die al gemigreerd was. Het image van de VIP-node is
+	// de waarheid: elke standby met een ander image krijgt het ook.
+	var vip []seenNode
+	for _, x := range all {
+		if x.r.VIP {
+			vip = append(vip, x)
+		}
+	}
+	if len(vip) != 1 || !vip[0].r.Ready || !imageRe.MatchString(vip[0].r.Image) {
+		return nil
+	}
+	if s.pool != nil {
+		if err := s.busy(ctx); err != nil {
+			return nil // bijwerken of verhuizen loopt: die zet de images zelf
+		}
+	}
+	want := vip[0].r.Image
+	for _, x := range lagging(want, all) {
+		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
+}
+
+// seenNode is een node met wat clusterforge-ctl.sh klaar erover zei.
+type seenNode struct {
+	a agentRow
+	r Readiness
+}
+
+// standbyImage is een standby met zijn image.
+type standbyImage struct {
+	NodeID   uuid.UUID
+	Hostname string
+	Image    string
+}
+
+// lagging geeft de standbys (zonder VIP) waarvan het image afwijkt van want.
+// Een node zonder image (nog niet verhuisd) blijft buiten schot.
+func lagging(want string, all []seenNode) []standbyImage {
+	var out []standbyImage
+	for _, v := range all {
+		if v.r.VIP || !v.r.HasImage || v.r.Image == "" || v.r.Image == want {
+			continue
+		}
+		out = append(out, standbyImage{v.a.NodeID, v.a.Hostname, v.r.Image})
+	}
+	return out
+}
+
+// alignImage zet het image van de VIP-node op een standby en haalt het
+// vooraf, zodat een failover meteen de juiste versie start.
+func (s *Service) alignImage(ctx context.Context, cluster, node uuid.UUID, host, from, want string) {
+	if s.alignHook != nil {
+		s.alignHook(host, want)
+		return
+	}
+	c := &capture{}
+	rctx, cancel := context.WithTimeout(ctx, 20*time.Minute)
+	defer cancel()
+	script := alignScript(want)
+	spec := protocol.RunSpec{ID: "cf-image-" + uuid.NewString(), Kind: protocol.RunScript, Title: "image gelijkzetten", Script: script, TimeoutSeconds: 1200}
+	res, err := s.Run.DoWith(rctx, c, &memState{}, node, spec)
+	payload := map[string]any{"hostname": host, "node_id": node.String(), "from_image": from, "image": want}
+	if err != nil || res.State != protocol.RunOK {
+		msg := ""
+		if err != nil {
+			msg = err.Error()
+		} else {
+			msg = noderun.Describe(res)
+		}
+		payload["error"] = msg
+		s.write(ctx, cluster, "clusterforge.standby_image_failed", payload)
+		return
+	}
+	s.write(ctx, cluster, "clusterforge.standby_image_aligned", payload)
 }
 
 func (s *Service) noteReadiness(ctx context.Context, cluster, node uuid.UUID, host string, r Readiness) {
@@ -156,4 +252,10 @@ func (s *Service) write(ctx context.Context, cluster uuid.UUID, action string, p
 	}); err != nil {
 		s.log.Warn("logboek schrijven mislukt", "err", err)
 	}
+}
+
+// alignScript zet het image op een standby en haalt het vooraf.
+func alignScript(image string) string {
+	return strings.Replace(ctl("set-image", image), "exec "+Ctl, Ctl, 1) +
+		Ctl + " pull " + shq(image) + " || echo 'WAARSCHUWING: image vooraf halen mislukte; het gebeurt bij een failover' >&2\n"
 }

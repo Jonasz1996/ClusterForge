@@ -31,6 +31,12 @@ func (s *Service) nodeGuest(ctx context.Context, nodeID uuid.UUID) (uuid.UUID, p
 	var conn *uuid.UUID
 	var vmid *int32
 	err := s.pool.QueryRow(ctx, `SELECT proxmox_id, pve_vmid FROM nodes WHERE id = $1`, nodeID).Scan(&conn, &vmid)
+	if err == nil && (conn == nil || vmid == nil) {
+		// Bug 8/12 (punt 6): zelf de gast zoeken en koppelen.
+		if ok, _, lerr := s.LinkNode(ctx, nodeID); lerr == nil && ok {
+			err = s.pool.QueryRow(ctx, `SELECT proxmox_id, pve_vmid FROM nodes WHERE id = $1`, nodeID).Scan(&conn, &vmid)
+		}
+	}
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (conn == nil || vmid == nil)) {
 		return uuid.Nil, protocol.PVEGuest{}, false, nil
 	}

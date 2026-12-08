@@ -211,7 +211,9 @@ func (s *Service) ApplyEdit(ctx context.Context, actor events.Actor, clusterID u
 	case ep.Blocked != "":
 		return Applied{}, &ConflictError{Code: ep.BlockedCode, Msg: ep.Blocked}
 	}
-	serverURL = strings.TrimSpace(serverURL)
+	// Bug 8/12 (punt 7): zonder adres in de aanvraag het adres voor agents,
+	// zoals het plan het ook verwacht.
+	serverURL = s.serverURLOr(ctx, serverURL)
 	if len(pd.plan.NewNodes) > 0 && serverURL == "" {
 		return Applied{}, ValidationError{Field: "server_url", Msg: "vul het adres van ClusterForge in; daar melden de nieuwe nodes zich aan"}
 	}

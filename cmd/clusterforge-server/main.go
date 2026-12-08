@@ -294,6 +294,9 @@ func serve() error {
 	acf.Advertise, acf.HTTPPort, acf.NATSPort = cfg.NATSAdvertise, agentconf.PortOf(cfg.Listen, 8080), bus.Port()
 	acf.HTTPLoopback = cfg.HTTPBindLoopback()
 	acf.Changed = eval.Kick
+	// Bug 8/12: een agent achter de publieke naam haalt de nieuwe agent
+	// eerst via het interne adres.
+	upg.URLFix = acf
 	// Fase 45: ClusterForge werkt zichzelf bij vanuit de webinterface en
 	// verhuist naar een eigen cluster (template clusterforge).
 	self := selfhost.NewService(pool, ev, log, runner, bus, bus, box, acf)
@@ -628,6 +631,13 @@ func serve() error {
 	// Een nieuwe versie van een samengesteld cluster met alleen een extra
 	// DATABASE verandert op geen node iets; de instructies lopen dan toch.
 	git.Applied = cmps.RecipeDatabaseFor
+	git.DefaultServerURL = func(ctx context.Context) string {
+		e, err := acf.Endpoints(ctx, "")
+		if err != nil {
+			return ""
+		}
+		return e.ServerURL
+	}
 	for _, kind := range []string{deploy.Kind, rollout.Kind} {
 		runner.OnFinished(kind, func(context.Context, store.Job) { git.Kick(false) })
 	}

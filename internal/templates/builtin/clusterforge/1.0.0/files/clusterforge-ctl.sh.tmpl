@@ -488,6 +488,7 @@ klaar() {
   echo "mem_mb=${mem:-}"
   echo "hersteld=$fixed"
   if has_vip; then echo "vip=1"; else echo "vip=0"; fi
+  echo "image=$(image)"
 }
 
 # Voor de server: één regel per veld.

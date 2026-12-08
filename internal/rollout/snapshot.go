@@ -57,8 +57,11 @@ func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uui
 	if tpl != nil && tpl.NoSnapshot {
 		return j.Step(ctx, "Snapshot van "+n.Hostname+" vooraf", func(ctx context.Context, st *jobs.Step) error {
 			st.Logf("Geen snapshot: %s %s zet een snapshot vooraf uit (een snapshot bevriest de CT, en een FUSE-mount erin bevriest niet). "+
-				"Toepassen gaat door zonder.", tpl.Name, tpl.Version)
-			s.pruneSnapshots(ctx, st, n)
+				"Toepassen gaat door zonder. Oude snapshots van ClusterForge blijven staan; verwijderen kan bij Updates → Snapshots.", tpl.Name, tpl.Version)
+			// Bug 8/12 (punt 5): media1 en media2 sloegen over, op media3
+			// ruimde dezelfde stap toch snapshots op (pct delsnapshot 255).
+			// Geen snapshot vooraf = ClusterForge raakt de snapshots van
+			// deze gast bij Toepassen helemaal niet aan.
 			return nil
 		})
 	}

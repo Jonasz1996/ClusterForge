@@ -100,8 +100,18 @@ func (r *RunExecutor) pve(ctx context.Context, dir string, p *protocol.PVERun, o
 			argv = append(argv, "--vmstate", "1")
 		}
 		return r.step(ctx, out, nil, argv...)
-	case protocol.PVERollback, protocol.PVEDelSnapshot:
+	case protocol.PVERollback:
 		return r.step(ctx, out, nil, tool, p.Action, id, p.Snapshot)
+	case protocol.PVEDelSnapshot:
+		code, err := r.step(ctx, out, nil, tool, p.Action, id, p.Snapshot)
+		if (err == nil && code == 0) || ctx.Err() != nil {
+			return code, err
+		}
+		// Bug 8/12 (media3): een half afgebroken snapshot staat wel in de
+		// config maar niet (meer) op de opslag; dan faalt delsnapshot met
+		// 255. --force haalt hem dan ook uit de config.
+		_, _ = fmt.Fprintf(out, "%s delsnapshot mislukte (exit %d); opnieuw met --force\n", tool, code)
+		return r.step(ctx, out, nil, tool, p.Action, id, p.Snapshot, "--force")
 	case protocol.PVEMigrate:
 		return r.pveMigrate(ctx, p, out)
 	case protocol.PVEDestroy:
