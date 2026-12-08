@@ -58,6 +58,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/live"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
+	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
@@ -139,6 +140,7 @@ type Server struct {
 	selfHost     *selfhost.Service
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
+	meldcentrum  *meldcentrum.Service
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
 	netreqs      *netreqs.Service
@@ -298,6 +300,8 @@ type Deps struct {
 	Replace *replace.Service
 	// MailRelay: de Postfix-relayclusters (testlijst 3, N30).
 	MailRelay *mailrelay.Service
+	// MeldCentrum: de centrale meldingen (plugin centrale-meldingen, 8/12).
+	MeldCentrum *meldcentrum.Service
 	// ZFS: de ZFS-instellingen van de Proxmox-hosts (bugs 7/12 punt 2).
 	ZFS *zfstune.Service
 	// DockerNet: Docker-subnetten buiten 192.168 (plugin docker-subnetten, 8/12).
@@ -418,6 +422,7 @@ func New(d Deps) *Server {
 		selfHost:     d.SelfHost,
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
+		meldcentrum:  d.MeldCentrum,
 		zfs:          d.ZFS,
 		dockerNet:    d.DockerNet,
 		netreqs:      d.NetReqs,

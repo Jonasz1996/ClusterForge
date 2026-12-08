@@ -56,6 +56,14 @@ params:
     default: main
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: crowdsec_lapi
+    type: ipv4
+    label: Adres van de CrowdSec-LAPI
+    optional: true
+    help: >-
+      Alleen voor de firewall-vereisten (plugin firewallvereisten): de
+      beveiligingsplugins lezen de CrowdSec-LAPI op TCP 8080 van dit adres.
+      Leeg = geen regel (bv. als de LAPI in hetzelfde VLAN staat).
   - name: db_password
     type: secret
     label: Wachtwoord van de databasegebruiker homepage
@@ -99,8 +107,31 @@ roles:
   - name: node
     network:
       # Weer en zoeken (OPNsense-alias Homepage_weer bij Jonas).
-      egress_fqdn: [api.open-meteo.com, geocoding-api.open-meteo.com, html.duckduckgo.com, lite.duckduckgo.com, www.bing.com, www.mojeek.com]
+      # Weer, zoeken en de 7 beveiligingsplugins (homepage 255bacc).
+      egress_fqdn:
+        - api.open-meteo.com
+        - geocoding-api.open-meteo.com
+        - html.duckduckgo.com
+        - lite.duckduckgo.com
+        - www.bing.com
+        - www.mojeek.com
+        - internetdb.shodan.io
+        - cti.api.crowdsec.net
+        - api.abuseipdb.com
+        - api.greynoise.io
+        - www.cisa.gov
+        - api.first.org
+        - threatfox.abuse.ch
+        - urlhaus-api.abuse.ch
+        - feodotracker.abuse.ch
+        - www.spamhaus.org
+        - check.torproject.org
+        - crt.sh
+        - rdap.org
+        - rdap.dns.be
       egress_fqdn_ports: [443]
+      egress_ports:
+        - {proto: tcp, port: 8080, to: '{{ index .params "crowdsec_lapi" }}', when: '{{ if index .params "crowdsec_lapi" }}true{{ end }}', note: CrowdSec-LAPI}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"

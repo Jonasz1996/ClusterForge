@@ -143,9 +143,10 @@ params:
     label: Meldingen via ntfy
     help: >-
       Aan zet NTFY_URL, NTFY_TOPIC en NTFY_TOKEN hieronder in de env van
-      cssthema (plugin Meldingen (ntfy)): een melding bij een mislukte
-      back-up, een fout in de worker of api en een thema dat breekt, en
-      "opgelost" als het weer goed is. Uit laat ntfy aan het dashboard
+      cssthema (plugin Meldingen (ntfy)): alleen eigen functionele problemen
+      van cssthema (thema breekt, publicatie, Authentik-koppeling, fout in
+      worker of api), met probleem-ID en "opgelost". Infra (dienst plat,
+      back-up) meldt ClusterForge zelf. Uit laat ntfy aan het dashboard
       (Beheer › Meldingen (ntfy)). Wijzigen herstart cssthema, één node
       tegelijk.
     default: false

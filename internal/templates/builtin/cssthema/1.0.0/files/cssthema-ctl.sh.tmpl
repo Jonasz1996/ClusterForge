@@ -582,29 +582,12 @@ terug() {
   echo "- wijzigingen in de database sinds de overname staan alleen in $f"
 }
 
+# backup: de nachtelijke back-up. Mislukt ze, dan faalt cf-cssthema-backup en
+# meldt ClusterForge dat zelf (gefaalde dienst, centraal meldingsplan 8/12):
+# cssthema meldt geen infra meer.
 backup() {
   has_ip "$DB_VIP" || { echo "Het VIP van de database staat niet hier; geen back-up op deze node."; return 0; }
-  # In een subshell: dump stopt met fail (exit), en dan moet de melding nog weg.
-  if (dump ""); then
-    melden backup-ok
-  else
-    melden backup-mislukt "op $(hostname), zie journalctl -u cf-cssthema-backup"
-    return 1
-  fi
-}
-
-# melden: plugin ntfy van cssthema (cssthema-melding, 8/12). Doet niets als die
-# versie van cssthema het commando nog niet kent, de plugin uit staat of er
-# geen token is; laat de back-up nooit falen en toont nooit het token.
-melden() {
-  [ -x "$VENV/bin/cssthema-melding" ] && [ -r "$APPENV" ] || return 0
-  (
-    set -a
-    # shellcheck disable=SC1090
-    . "$APPENV"
-    set +a
-    timeout 30 "$VENV/bin/cssthema-melding" "$@"
-  ) >/dev/null 2>&1 || true
+  dump ""
 }
 # dump maakt een back-up van de database (via het db-VIP, dus vanaf elke
 # node), de eigen bestanden, de instellingen en de commit. $1 komt achter de

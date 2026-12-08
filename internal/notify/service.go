@@ -291,6 +291,9 @@ type DownAlert struct {
 	// Key is vast voor dezelfde storing.
 	Key, Title, Body, Path string
 	Lab                    bool
+	// Cluster en Node: waar het over gaat, als dat bekend is (centrale
+	// meldingen: het kanaal van de app).
+	Cluster, Node string
 }
 
 // Service stuurt de meldingen.
@@ -326,6 +329,11 @@ type Service struct {
 	// remind geeft de rode regels die al after openstaan en nog geen
 	// herinnering kregen, en zet ze op herinnerd; zie SetRemind.
 	remind func(ctx context.Context, after time.Duration, repeat bool) ([]Reminder, error)
+
+	// central: de plugin centrale-meldingen (zie SetCentral).
+	centralMu sync.Mutex
+	central   Central
+	centralOn func() bool
 
 	mu   sync.Mutex
 	sent []time.Time
@@ -759,7 +767,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	if st.Rules.Failures {
 		actions = append(actions, FailureActions...)
 	}
-	if st.Rules.ZabbixFrom > 0 {
+	// Met de centrale meldingen stuurt die plugin de Zabbix-problemen zelf
+	// (alleen wat ClusterForge niet ziet): hier dan niet, anders dubbel.
+	if c := s.centralHook(); st.Rules.ZabbixFrom > 0 && (c == nil || !c.OwnsZabbix()) {
 		actions = append(actions, zabbixActions...)
 	}
 	// Escaleren is een bewuste keuze van iemand: altijd een melding. Een
@@ -822,9 +832,20 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 }
 
 func (s *Service) message(ctx context.Context, r Rules, e audit.Entry, envs map[string]string) (Message, bool) {
+	m, ok := s.eventMessage(ctx, r, e, envs)
+	if ok {
+		m.Key, m.Resolvable, m.Resolve = ProblemKey(e)
+	}
+	return m, ok
+}
+
+func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs map[string]string) (Message, bool) {
 	m := Message{Body: e.Summary, At: e.Ts, Level: "warning", Event: e.Action}
 	if e.Cluster != nil {
 		m.Cluster = e.Cluster.ID
+	}
+	if e.Node != nil {
+		m.Node = e.Node.ID
 	}
 	if r.Link != "" {
 		m.Link = r.Link + "/logboek"
@@ -1290,13 +1311,14 @@ func (s *Service) downMessages(ctx context.Context, st Settings) ([]Message, err
 			continue
 		}
 		out = append(out, Message{Title: "Dienst plat: " + d.Title, Body: d.Body, Level: "critical", Event: "service.down",
-			Tags: []string{"rotating_light"}, Link: link(d.Path), At: s.Now()})
+			Tags: []string{"rotating_light"}, Link: link(d.Path), At: s.Now(), Cluster: d.Cluster, Node: d.Node,
+			Key: d.Key, Resolvable: true})
 	}
 	if st.Rules.Resolved {
 		for _, k := range old {
 			if !slices.Contains(now, k) {
 				out = append(out, Message{Title: "Werkt weer", Body: resolvedText(k), Level: "info", Event: "service.up",
-					Tags: []string{"white_check_mark"}, Link: link("/"), At: s.Now()})
+					Tags: []string{"white_check_mark"}, Link: link("/"), At: s.Now(), Key: k, Resolvable: true, Resolve: true})
 			}
 		}
 	}
@@ -1393,7 +1415,7 @@ func ServiceDown(q *store.Queries, now func() time.Time) func(ctx context.Contex
 		}
 		out := make([]DownAlert, 0, len(items))
 		for _, it := range items {
-			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab})
+			out = append(out, DownAlert{Key: it.Key, Title: it.Title, Body: it.Detail, Path: it.Href, Lab: it.Lab, Cluster: it.Cluster, Node: it.Node})
 		}
 		return out, nil
 	}

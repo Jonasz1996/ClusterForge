@@ -96,6 +96,9 @@ var Catalog = []Plugin{
 		Default: true, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
 		Default: true, Loops: []string{"ntfyenv"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
+	// Plan Jonas 8/12: één centraal meldingsysteem (ntfy op de relay).
+	{Key: "centrale-meldingen", Name: "Centrale meldingen", Description: "Elke inframelding gaat naar het ntfy-kanaal van de app waar ze over gaat (media plat naar media), als probleem met een vaste ID: herhalingen tellen, Opgelost vervangt de melding. Vaste prioriteiten 1-5, mail via de relay als vangnet, ntfy zelf bewaakt, en van Zabbix alleen wat ClusterForge niet ziet.",
+		Default: false, Requires: []string{"ntfy"}, Loops: []string{"centralemeldingen"}, API: []string{"/notify-central"}, Web: []string{"/instellingen/meldingen"}, Events: []string{"meldcentrum."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",
 		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",

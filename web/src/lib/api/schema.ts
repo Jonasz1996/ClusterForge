@@ -7790,6 +7790,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notify-central": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Centrale meldingen - kanalen per app, open problemen, prioriteitentabel, ntfy en vangnet (plugin centrale-meldingen) */
+        get: operations["getNotifyCentral"];
+        /** Instellingen van de centrale meldingen bewaren (admin, plugin centrale-meldingen) */
+        put: operations["updateNotifyCentral"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify-central/test-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een testmail langs het vangnet (de relay) sturen (admin, plugin centrale-meldingen) */
+        post: operations["testNotifyCentralMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify-central/test-problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een testprobleem (prioriteit 3) naar het kanaal van een cluster sturen; sluiten geeft Opgelost met dezelfde ID (admin, plugin centrale-meldingen) */
+        post: operations["testNotifyCentralProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notify-central/problems/{problemId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een open probleem met de hand sluiten; er gaat een Opgelost-bericht uit (admin, plugin centrale-meldingen) */
+        post: operations["resolveNotifyCentralProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notify": {
         parameters: {
             query?: never;
@@ -21910,6 +21979,106 @@ export interface components {
             measured_at?: string;
             error?: string;
         };
+        NotifyCentralSettings: {
+            /** @description Eigen kanaal (ntfy-topic) per cluster-id; ontbreekt het, dan de app van het cluster */
+            topics: {
+                [key: string]: string;
+            };
+            /** @description Kanaal voor wat bij geen app hoort; leeg is het topic van het kanaal zelf (clusterforge) */
+            fallback: string;
+            /** @description Ontvangers van het vangnet, komma-gescheiden; leeg is de testmail-ontvanger van de relay */
+            mail_to: string;
+            /** @description Kanaal van de app waarop de meldingen bekeken worden (media): prioriteit 5 daar gaat ook via mail */
+            mail_app: string;
+            /** @description Elke prioriteit 5 ook via mail */
+            mail_critical: boolean;
+            /** @description Zabbix-problemen die ClusterForge zelf niet ziet, doorsturen */
+            zabbix: boolean;
+            /** @description Vanaf deze Zabbix-ernst */
+            zabbix_from: number;
+            /** @description Elke minuut controleren of ntfy antwoordt */
+            watch_ntfy: boolean;
+        };
+        NotifyCentralProblem: {
+            /** @description Vaste probleem-ID (ntfy-sequence-ID) */
+            id: string;
+            key: string;
+            topic: string;
+            title: string;
+            body: string;
+            event: string;
+            priority: number;
+            /** @description ClusterForge meldt zelf als het voorbij is */
+            resolvable: boolean;
+            /** Format: uuid */
+            cluster_id: string | null;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            last_at: string;
+            /** Format: date-time */
+            sent_at: string;
+            count: number;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** Format: date-time */
+            mailed_at: string | null;
+        };
+        NotifyCentralStatus: {
+            settings: components["schemas"]["NotifyCentralSettings"];
+            ntfy: {
+                /** @description Er is een Postfix-relay met ntfy aan */
+                found: boolean;
+                cluster?: string;
+                name?: string;
+                url?: string;
+                topic?: string;
+                healthy?: boolean;
+                fails: number;
+                error?: string;
+                /** Format: date-time */
+                checked_at?: string;
+            };
+            mail: {
+                to: string[];
+                sender: string;
+                /** Format: date-time */
+                last_at?: string;
+                error?: string;
+            };
+            routes: {
+                cluster_id: string;
+                name: string;
+                template: string;
+                app: string;
+                override: string;
+                /** @description Waar het nu naartoe gaat; leeg is het topic van het kanaal zelf */
+                topic: string;
+            }[];
+            open: components["schemas"]["NotifyCentralProblem"][];
+            /** @description Opgelost in de laatste 24 uur */
+            recent: components["schemas"]["NotifyCentralProblem"][];
+            table: {
+                priority: number;
+                meaning: string;
+                examples: string[];
+            }[];
+            zabbix: {
+                /** Format: date-time */
+                at?: string | null;
+                /** @description Open Zabbix-problemen die doorgaan */
+                forwarded: number;
+                /** @description Open problemen die ClusterForge zelf al meldt (niet doorgestuurd) */
+                covered: number;
+                covered_samples: string[];
+                /** @description Onder de gekozen ernst */
+                below: number;
+                error?: string;
+            };
+            /** @description Zabbix-acties die zelf berichten sturen (dubbel) */
+            zabbix_actions: string[];
+            zabbix_actions_error?: string;
+        };
         ZfsView: {
             hosts: components["schemas"]["ZfsHost"][];
             /** @description Voorgestelde dnode-limiet (%) */
@@ -35509,6 +35678,139 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+        };
+    };
+    getNotifyCentral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyCentralStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateNotifyCentral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyCentralSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyCentralStatus"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    testNotifyCentralMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verstuurd */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    testNotifyCentralProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description Het cluster; leeg is het kanaal voor de rest
+                     */
+                    cluster_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Verstuurd */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description De probleem-ID */
+                        id: string;
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    resolveNotifyCentralProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                problemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gesloten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getNotify: {

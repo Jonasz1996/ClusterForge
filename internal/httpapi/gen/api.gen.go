@@ -15457,6 +15457,117 @@ type NodeRuntime struct {
 	Heartbeat   nullable.Nullable[HeartbeatStatus] `json:"heartbeat"`
 }
 
+// NotifyCentralProblem defines model for NotifyCentralProblem.
+type NotifyCentralProblem struct {
+	Body      string                                `json:"body"`
+	ClusterId nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	Count     int                                   `json:"count"`
+	Event     string                                `json:"event"`
+
+	// Id Vaste probleem-ID (ntfy-sequence-ID)
+	Id       string                       `json:"id"`
+	Key      string                       `json:"key"`
+	LastAt   time.Time                    `json:"last_at"`
+	MailedAt nullable.Nullable[time.Time] `json:"mailed_at"`
+	OpenedAt time.Time                    `json:"opened_at"`
+	Priority int                          `json:"priority"`
+
+	// Resolvable ClusterForge meldt zelf als het voorbij is
+	Resolvable bool                         `json:"resolvable"`
+	ResolvedAt nullable.Nullable[time.Time] `json:"resolved_at"`
+	SentAt     time.Time                    `json:"sent_at"`
+	Title      string                       `json:"title"`
+	Topic      string                       `json:"topic"`
+}
+
+// NotifyCentralSettings defines model for NotifyCentralSettings.
+type NotifyCentralSettings struct {
+	// Fallback Kanaal voor wat bij geen app hoort; leeg is het topic van het kanaal zelf (clusterforge)
+	Fallback string `json:"fallback"`
+
+	// MailApp Kanaal van de app waarop de meldingen bekeken worden (media): prioriteit 5 daar gaat ook via mail
+	MailApp string `json:"mail_app"`
+
+	// MailCritical Elke prioriteit 5 ook via mail
+	MailCritical bool `json:"mail_critical"`
+
+	// MailTo Ontvangers van het vangnet, komma-gescheiden; leeg is de testmail-ontvanger van de relay
+	MailTo string `json:"mail_to"`
+
+	// Topics Eigen kanaal (ntfy-topic) per cluster-id; ontbreekt het, dan de app van het cluster
+	Topics map[string]string `json:"topics"`
+
+	// WatchNtfy Elke minuut controleren of ntfy antwoordt
+	WatchNtfy bool `json:"watch_ntfy"`
+
+	// Zabbix Zabbix-problemen die ClusterForge zelf niet ziet, doorsturen
+	Zabbix bool `json:"zabbix"`
+
+	// ZabbixFrom Vanaf deze Zabbix-ernst
+	ZabbixFrom int `json:"zabbix_from"`
+}
+
+// NotifyCentralStatus defines model for NotifyCentralStatus.
+type NotifyCentralStatus struct {
+	Mail struct {
+		Error  *string    `json:"error,omitempty"`
+		LastAt *time.Time `json:"last_at,omitempty"`
+		Sender string     `json:"sender"`
+		To     []string   `json:"to"`
+	} `json:"mail"`
+	Ntfy struct {
+		CheckedAt *time.Time `json:"checked_at,omitempty"`
+		Cluster   *string    `json:"cluster,omitempty"`
+		Error     *string    `json:"error,omitempty"`
+		Fails     int        `json:"fails"`
+
+		// Found Er is een Postfix-relay met ntfy aan
+		Found   bool    `json:"found"`
+		Healthy *bool   `json:"healthy,omitempty"`
+		Name    *string `json:"name,omitempty"`
+		Topic   *string `json:"topic,omitempty"`
+		Url     *string `json:"url,omitempty"`
+	} `json:"ntfy"`
+	Open []NotifyCentralProblem `json:"open"`
+
+	// Recent Opgelost in de laatste 24 uur
+	Recent []NotifyCentralProblem `json:"recent"`
+	Routes []struct {
+		App       string `json:"app"`
+		ClusterId string `json:"cluster_id"`
+		Name      string `json:"name"`
+		Override  string `json:"override"`
+		Template  string `json:"template"`
+
+		// Topic Waar het nu naartoe gaat; leeg is het topic van het kanaal zelf
+		Topic string `json:"topic"`
+	} `json:"routes"`
+	Settings NotifyCentralSettings `json:"settings"`
+	Table    []struct {
+		Examples []string `json:"examples"`
+		Meaning  string   `json:"meaning"`
+		Priority int      `json:"priority"`
+	} `json:"table"`
+	Zabbix struct {
+		At nullable.Nullable[time.Time] `json:"at,omitempty"`
+
+		// Below Onder de gekozen ernst
+		Below int `json:"below"`
+
+		// Covered Open problemen die ClusterForge zelf al meldt (niet doorgestuurd)
+		Covered        int      `json:"covered"`
+		CoveredSamples []string `json:"covered_samples"`
+		Error          *string  `json:"error,omitempty"`
+
+		// Forwarded Open Zabbix-problemen die doorgaan
+		Forwarded int `json:"forwarded"`
+	} `json:"zabbix"`
+
+	// ZabbixActions Zabbix-acties die zelf berichten sturen (dubbel)
+	ZabbixActions      []string `json:"zabbix_actions"`
+	ZabbixActionsError *string  `json:"zabbix_actions_error,omitempty"`
+}
+
 // NotifyChannelLast Alleen bij de meldingen van ClusterForge (backlog 92) de laatste aflevering naar het kanaal, test of echt
 type NotifyChannelLast struct {
 	At    time.Time `json:"at"`
@@ -20809,6 +20920,12 @@ type GetNodeTimelineParams struct {
 	Limit *TimelineLimit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// TestNotifyCentralProblemJSONBody defines parameters for TestNotifyCentralProblem.
+type TestNotifyCentralProblemJSONBody struct {
+	// ClusterId Het cluster; leeg is het kanaal voor de rest
+	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
+}
+
 // MuteNotifyJSONBody defines parameters for MuteNotify.
 type MuteNotifyJSONBody struct {
 	// Event De soort, zoals job.failed of vip.flapping; of soort|titel om alleen die titel te dempen
@@ -21788,6 +21905,12 @@ type SetNodePentestJSONRequestBody SetNodePentestJSONBody
 
 // UpdateNotifyJSONRequestBody defines body for UpdateNotify for application/json ContentType.
 type UpdateNotifyJSONRequestBody = NotifyInput
+
+// UpdateNotifyCentralJSONRequestBody defines body for UpdateNotifyCentral for application/json ContentType.
+type UpdateNotifyCentralJSONRequestBody = NotifyCentralSettings
+
+// TestNotifyCentralProblemJSONRequestBody defines body for TestNotifyCentralProblem for application/json ContentType.
+type TestNotifyCentralProblemJSONRequestBody TestNotifyCentralProblemJSONBody
 
 // MuteNotifyJSONRequestBody defines body for MuteNotify for application/json ContentType.
 type MuteNotifyJSONRequestBody MuteNotifyJSONBody
@@ -23375,6 +23498,21 @@ type ServerInterface interface {
 	// UpdateNotify Meldingen en kanalen bewaren (admin)
 	// (PUT /notify)
 	UpdateNotify(w http.ResponseWriter, r *http.Request)
+	// GetNotifyCentral Centrale meldingen - kanalen per app, open problemen, prioriteitentabel, ntfy en vangnet (plugin centrale-meldingen)
+	// (GET /notify-central)
+	GetNotifyCentral(w http.ResponseWriter, r *http.Request)
+	// UpdateNotifyCentral Instellingen van de centrale meldingen bewaren (admin, plugin centrale-meldingen)
+	// (PUT /notify-central)
+	UpdateNotifyCentral(w http.ResponseWriter, r *http.Request)
+	// ResolveNotifyCentralProblem Een open probleem met de hand sluiten; er gaat een Opgelost-bericht uit (admin, plugin centrale-meldingen)
+	// (POST /notify-central/problems/{problemId}/resolve)
+	ResolveNotifyCentralProblem(w http.ResponseWriter, r *http.Request, problemId string)
+	// TestNotifyCentralMail Een testmail langs het vangnet (de relay) sturen (admin, plugin centrale-meldingen)
+	// (POST /notify-central/test-mail)
+	TestNotifyCentralMail(w http.ResponseWriter, r *http.Request)
+	// TestNotifyCentralProblem Een testprobleem (prioriteit 3) naar het kanaal van een cluster sturen; sluiten geeft Opgelost met dezelfde ID (admin, plugin centrale-meldingen)
+	// (POST /notify-central/test-problem)
+	TestNotifyCentralProblem(w http.ResponseWriter, r *http.Request)
 	// MuteNotify Een soort melding dempen of weer aanzetten (admin)
 	// (POST /notify/mute)
 	MuteNotify(w http.ResponseWriter, r *http.Request)
@@ -26687,6 +26825,36 @@ func (_ Unimplemented) GetNotify(w http.ResponseWriter, r *http.Request) {
 // UpdateNotify Meldingen en kanalen bewaren (admin)
 // (PUT /notify)
 func (_ Unimplemented) UpdateNotify(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotifyCentral Centrale meldingen - kanalen per app, open problemen, prioriteitentabel, ntfy en vangnet (plugin centrale-meldingen)
+// (GET /notify-central)
+func (_ Unimplemented) GetNotifyCentral(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNotifyCentral Instellingen van de centrale meldingen bewaren (admin, plugin centrale-meldingen)
+// (PUT /notify-central)
+func (_ Unimplemented) UpdateNotifyCentral(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResolveNotifyCentralProblem Een open probleem met de hand sluiten; er gaat een Opgelost-bericht uit (admin, plugin centrale-meldingen)
+// (POST /notify-central/problems/{problemId}/resolve)
+func (_ Unimplemented) ResolveNotifyCentralProblem(w http.ResponseWriter, r *http.Request, problemId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestNotifyCentralMail Een testmail langs het vangnet (de relay) sturen (admin, plugin centrale-meldingen)
+// (POST /notify-central/test-mail)
+func (_ Unimplemented) TestNotifyCentralMail(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestNotifyCentralProblem Een testprobleem (prioriteit 3) naar het kanaal van een cluster sturen; sluiten geeft Opgelost met dezelfde ID (admin, plugin centrale-meldingen)
+// (POST /notify-central/test-problem)
+func (_ Unimplemented) TestNotifyCentralProblem(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -39997,6 +40165,88 @@ func (siw *ServerInterfaceWrapper) UpdateNotify(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetNotifyCentral operation middleware
+func (siw *ServerInterfaceWrapper) GetNotifyCentral(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotifyCentral(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotifyCentral operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotifyCentral(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotifyCentral(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveNotifyCentralProblem operation middleware
+func (siw *ServerInterfaceWrapper) ResolveNotifyCentralProblem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "problemId" -------------
+	var problemId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "problemId", chi.URLParam(r, "problemId"), &problemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "problemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveNotifyCentralProblem(w, r, problemId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestNotifyCentralMail operation middleware
+func (siw *ServerInterfaceWrapper) TestNotifyCentralMail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestNotifyCentralMail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestNotifyCentralProblem operation middleware
+func (siw *ServerInterfaceWrapper) TestNotifyCentralProblem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestNotifyCentralProblem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MuteNotify operation middleware
 func (siw *ServerInterfaceWrapper) MuteNotify(w http.ResponseWriter, r *http.Request) {
 
@@ -47285,6 +47535,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/certificates/probe", wrapper.ProbeCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notify-central", wrapper.GetNotifyCentral)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/notify-central", wrapper.UpdateNotifyCentral)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify-central/test-mail", wrapper.TestNotifyCentralMail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify-central/test-problem", wrapper.TestNotifyCentralProblem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notify-central/problems/{problemId}/resolve", wrapper.ResolveNotifyCentralProblem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/notify", wrapper.GetNotify)

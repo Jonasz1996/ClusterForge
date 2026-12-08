@@ -93,3 +93,33 @@ sturen op de topics `<naam>` en `<naam>-*`.
   **Nu naar de apps van ClusterForge sturen** op de kaart ntfy doet het meteen.
 - Voor een app buiten ClusterForge toont **Token tonen…** op de kaart ntfy het
   token (na je code of wachtwoord; het komt in het logboek).
+
+## Centrale meldingen (plugin centrale-meldingen)
+
+Plan van 8/12: één centraal meldingsysteem (ntfy op de Postfix-relay) waarop
+je meteen ziet of er ergens een brandje is. Standaard uit; aanzetten bij
+Instellingen → Plugins, instellen bij Instellingen → Centrale meldingen.
+Ontwerp en afspraken voor de apps: [design/centrale-meldingen.md](design/centrale-meldingen.md).
+
+- **Kanaal per app.** Elke inframelding gaat naar het topic van de app waar
+  ze over gaat (media plat → `media`). De app volgt uit de template van het
+  cluster; per cluster kun je een eigen kanaal kiezen. Wat bij geen app hoort
+  (Proxmox-hosts, databaseclusters, Zabbix-hosts zonder node) gaat naar het
+  kanaal voor de rest. Alleen ntfy-kanalen naar de relay wisselen van topic;
+  Discord, Telegram ... krijgen alles zoals voorheen.
+- **Probleem-ID.** Elke melding is een probleem met een vaste ID (`cf-…`),
+  als ntfy-sequence-ID (ntfy 2.16+). Komt het terug terwijl het open staat,
+  dan telt ClusterForge het; na 6 uur één bijgewerkte melding met dezelfde ID.
+  Opgelost gaat met dezelfde ID en vervangt de melding op de gsm. Een alarm
+  zonder eigen "voorbij" telt als voorbij na 6 uur stilte; met de hand sluiten
+  kan op de pagina.
+- **Prioriteiten** 5 dienst plat/dataverlies, 4 degraded/back-up mislukt,
+  3 waarschuwing, 2 info en Opgelost, 1 gelukt/ruis. Alleen 5 komt tijdens de
+  stille uren door.
+- **Vangnet.** Prioriteit 5 op het kanaal van de meldingen-app (media), ntfy
+  zelf plat, of een melding van 4+ die ntfy weigert: ook mail via de relay (eerst
+  het VIP, dan elke node op poort 25, zonder login; de server van
+  ClusterForge moet in `mynetworks` van de relay staan). ClusterForge
+  controleert elke minuut `/v1/health` van ntfy; na drie fouten is het een
+  probleem van prioriteit 5.
+- **Zabbix.** Zie het ontwerp: alleen wat ClusterForge niet ziet.
