@@ -48,6 +48,9 @@ type NtfyInfo struct {
 	User     string `json:"user"`
 	// Apps hebben elk een gebruiker app-<naam> met een eigen token.
 	Apps []string `json:"apps"`
+	// Readers hebben elk een gebruiker read-<naam> die alle app-topics mag
+	// lezen (ntfy_readers, zoals het Meldingscentrum van media).
+	Readers []string `json:"readers"`
 }
 
 func (s *Service) ntfyParams(ctx context.Context, cluster uuid.UUID) (NtfyInfo, *deploy.Desired, error) {
@@ -80,6 +83,10 @@ func (s *Service) ntfyParams(ctx context.Context, cluster uuid.UUID) (NtfyInfo, 
 	info.Apps = templates.Names(p["ntfy_apps"])
 	if info.Apps == nil {
 		info.Apps = []string{}
+	}
+	info.Readers = templates.Names(p["ntfy_readers"])
+	if info.Readers == nil {
+		info.Readers = []string{}
 	}
 	return info, d, nil
 }
@@ -132,7 +139,9 @@ func (s *Service) UseNtfy(ctx context.Context, actor events.Actor, userID *uuid.
 // AppToken is het token van een app (gebruiker app-<naam>) op de ntfy van
 // het cluster.
 type AppToken struct {
-	App   string `json:"app"`
+	App string `json:"app"`
+	// Read: het leestoken van read-<naam> (alle app-topics lezen).
+	Read  bool   `json:"read"`
 	User  string `json:"user"`
 	Token string `json:"token"`
 	Topic string `json:"topic"`
@@ -141,7 +150,7 @@ type AppToken struct {
 
 // NtfyAppToken geeft het token van een app; de API vraagt eerst een
 // bevestiging en zet het in het logboek.
-func (s *Service) NtfyAppToken(ctx context.Context, cluster uuid.UUID, app string) (AppToken, error) {
+func (s *Service) NtfyAppToken(ctx context.Context, cluster uuid.UUID, app string, read bool) (AppToken, error) {
 	info, _, err := s.ntfyParams(ctx, cluster)
 	if err != nil {
 		return AppToken{}, err
@@ -149,12 +158,18 @@ func (s *Service) NtfyAppToken(ctx context.Context, cluster uuid.UUID, app strin
 	if !info.On {
 		return AppToken{}, &FieldError{"ntfy staat uit op dit cluster"}
 	}
-	if !slices.Contains(info.Apps, app) {
+	if read && !slices.Contains(info.Readers, app) {
+		return AppToken{}, &FieldError{"geen app " + app + " bij Apps die alle app-topics mogen lezen"}
+	}
+	if !read && !slices.Contains(info.Apps, app) {
 		return AppToken{}, &FieldError{"geen app " + app + " bij Apps met een eigen ntfy-gebruiker"}
 	}
 	sec, err := s.Specs.OpenSecrets(ctx, cluster, []string{"ntfy_token"})
 	if err != nil {
 		return AppToken{}, err
+	}
+	if read {
+		return AppToken{App: app, Read: true, User: "read-" + app, Token: templates.NtfyReadToken(sec["ntfy_token"], app), Topic: strings.Join(info.Apps, ","), URL: info.Internal}, nil
 	}
 	return AppToken{App: app, User: "app-" + app, Token: templates.NtfyAppToken(sec["ntfy_token"], app), Topic: app, URL: info.Internal}, nil
 }
@@ -188,12 +203,18 @@ type EnvResult struct {
 	Error string `json:"error,omitempty"`
 }
 
-// EnvScript schrijft ntfy.env en de drop-ins als ze anders zijn; het
-// token komt nooit in de uitvoer.
-func EnvScript(url, token, topic string, units []string) string {
+// EnvScript schrijft ntfy.env en de drop-ins als ze anders zijn; de
+// tokens komen nooit in de uitvoer. readToken (NTFY_READ_TOKEN) is leeg
+// voor een app die geen lezer is.
+func EnvScript(url, token, topic, readToken string, units []string) string {
 	var b strings.Builder
 	b.WriteString("set -eu\numask 077\nf=" + EnvFile + "\nchanged=0\nmkdir -p /etc/clusterforge\n")
-	fmt.Fprintf(&b, "want=$(printf 'NTFY_URL=%%s\\nNTFY_TOKEN=%%s\\nNTFY_TOPIC=%%s' %s %s %s)\n", shellQuote(url), shellQuote(token), shellQuote(topic))
+	if readToken == "" {
+		fmt.Fprintf(&b, "want=$(printf 'NTFY_URL=%%s\\nNTFY_TOKEN=%%s\\nNTFY_TOPIC=%%s' %s %s %s)\n", shellQuote(url), shellQuote(token), shellQuote(topic))
+	} else {
+		fmt.Fprintf(&b, "want=$(printf 'NTFY_URL=%%s\\nNTFY_TOKEN=%%s\\nNTFY_TOPIC=%%s\\nNTFY_READ_TOKEN=%%s' %s %s %s %s)\n",
+			shellQuote(url), shellQuote(token), shellQuote(topic), shellQuote(readToken))
+	}
 	b.WriteString("if [ \"$(cat \"$f\" 2>/dev/null)\" != \"$want\" ]; then printf '%s\\n' \"$want\" > \"$f.tmp\" && mv -f \"$f.tmp\" \"$f\"; changed=1; fi\n")
 	b.WriteString("reload=0\nunits=''\n")
 	for _, u := range units {
@@ -300,7 +321,7 @@ WHERE c.template_name = ANY($1) ORDER BY lower(c.name), lower(n.hostname)`, appT
 		}
 		c := &capture{}
 		spec := protocol.RunSpec{ID: "cf-ntfyenv-" + uuid.NewString(), Kind: protocol.RunScript, Title: "ntfy-env",
-			Script: EnvScript(r.info.Internal, templates.NtfyAppToken(r.secret, at.App), at.App, at.Units), TimeoutSeconds: 60}
+			Script: EnvScript(r.info.Internal, templates.NtfyAppToken(r.secret, at.App), at.App, readToken(r, at.App), at.Units), TimeoutSeconds: 60}
 		st, err := s.Run.DoWith(ctx, c, &memState{}, t.id, spec)
 		switch {
 		case err != nil:
@@ -318,6 +339,14 @@ WHERE c.template_name = ANY($1) ORDER BY lower(c.name), lower(n.hostname)`, appT
 		out = append(out, res)
 	}
 	return out, nil
+}
+
+// readToken is het leestoken van een app die in ntfy_readers staat, of "".
+func readToken(r relay, app string) string {
+	if !slices.Contains(r.info.Readers, app) {
+		return ""
+	}
+	return templates.NtfyReadToken(r.secret, app)
 }
 
 func appTemplateNames() []string {

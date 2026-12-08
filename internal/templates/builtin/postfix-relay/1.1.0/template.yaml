@@ -144,6 +144,18 @@ params:
     default: clusterforge,media,vaultx,homepage,cssthema,aiverslag,pentest,zabbix
     optional: true
     pattern: '[a-z0-9][a-z0-9-]{0,30}( ?, ?[a-z0-9][a-z0-9-]{0,30}){0,29}'
+  - name: ntfy_readers
+    type: string
+    label: Apps die alle app-topics mogen lezen
+    help: >-
+      Komma-gescheiden namen. Elke lezer krijgt gebruiker read-<naam> met een
+      eigen token dat alle topics van de apps hierboven (en het topic van
+      ClusterForge) mag lezen, op elke node gelijk. ClusterForge zet het als
+      NTFY_READ_TOKEN in /etc/clusterforge/ntfy.env (media: het
+      Meldingscentrum); tonen kan op de kaart ntfy.
+    default: media
+    optional: true
+    pattern: '[a-z0-9][a-z0-9-]{0,30}( ?, ?[a-z0-9][a-z0-9-]{0,30}){0,29}'
   - name: ntfy_cache_hours
     type: int
     label: ntfy-berichten bewaren (uren)

@@ -15721,6 +15721,7 @@ type NotifySettings struct {
 // NtfyAppToken defines model for NtfyAppToken.
 type NtfyAppToken struct {
 	App   string `json:"app"`
+	Read  bool   `json:"read"`
 	Token string `json:"token"`
 	Topic string `json:"topic"`
 	Url   string `json:"url"`
@@ -15751,8 +15752,11 @@ type NtfyInfo struct {
 	Internal string `json:"internal"`
 
 	// On De parameter ntfy staat aan
-	On    bool   `json:"on"`
-	Topic string `json:"topic"`
+	On bool `json:"on"`
+
+	// Readers Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers)
+	Readers []string `json:"readers"`
+	Topic   string   `json:"topic"`
 
 	// Url Waar de app ntfy opent
 	Url string `json:"url"`
@@ -20966,6 +20970,9 @@ type TestNotifyParams struct {
 type RevealNtfyAppTokenJSONBody struct {
 	App      string  `json:"app"`
 	Password *string `json:"password,omitempty"`
+
+	// Read Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken
+	Read     *bool   `json:"read,omitempty"`
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
@@ -23531,7 +23538,7 @@ type ServerInterface interface {
 	// DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/env)
 	DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
-	// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+	// RevealNtfyAppToken Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/token)
 	RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
@@ -26894,7 +26901,7 @@ func (_ Unimplemented) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+// RevealNtfyAppToken Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
 // (POST /ntfy/{clusterId}/token)
 func (_ Unimplemented) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)

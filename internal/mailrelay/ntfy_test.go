@@ -21,7 +21,7 @@ func TestEnvScript(t *testing.T) {
 		"\n[ \"$1\" = cat ] && [ \"$2\" != cf-vaultx.service ] && exit 1\nexit 0\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	script := strings.ReplaceAll(EnvScript("http://192.0.2.10", "tk_geheim", "vaultx", []string{"cf-vaultx", "cf-geen"}), "/etc/", dir+"/etc/")
+	script := strings.ReplaceAll(EnvScript("http://192.0.2.10", "tk_geheim", "vaultx", "", []string{"cf-vaultx", "cf-geen"}), "/etc/", dir+"/etc/")
 	run := func() string {
 		cmd := exec.Command("sh", "-c", script)
 		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
@@ -54,5 +54,20 @@ func TestEnvScript(t *testing.T) {
 	log, _ := os.ReadFile(filepath.Join(dir, "log"))
 	if strings.Count(string(log), "daemon-reload") != 1 {
 		t.Errorf("daemon-reload alleen na een wijziging:\n%s", log)
+	}
+}
+
+// Een lezer (media) krijgt er NTFY_READ_TOKEN bij; het token komt niet in
+// de uitvoer.
+func TestEnvScriptReader(t *testing.T) {
+	dir := t.TempDir()
+	script := strings.ReplaceAll(EnvScript("http://192.0.2.10", "tk_schrijf", "media", "tk_lees", nil), "/etc/", dir+"/etc/")
+	out, err := exec.Command("sh", "-c", script).CombinedOutput()
+	if err != nil || strings.Contains(string(out), "tk_") {
+		t.Fatalf("%v %s", err, out)
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, "etc/clusterforge/ntfy.env"))
+	if string(env) != "NTFY_URL=http://192.0.2.10\nNTFY_TOKEN=tk_schrijf\nNTFY_TOPIC=media\nNTFY_READ_TOKEN=tk_lees\n" {
+		t.Fatalf("ntfy.env: %q", env)
 	}
 }

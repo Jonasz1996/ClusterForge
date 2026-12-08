@@ -163,14 +163,14 @@ func (s *Server) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, id u
 	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "ntfy_token")) {
 		return
 	}
-	tok, err := s.mailrelay.NtfyAppToken(ctx, id, in.App)
+	tok, err := s.mailrelay.NtfyAppToken(ctx, id, in.App, deref(in.Read))
 	if err != nil {
 		s.ntfyError(w, r, err)
 		return
 	}
 	if err := s.ev.Write(ctx, s.q, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
-		Action: "ntfy.token_revealed", Payload: map[string]any{"app": in.App},
+		Action: "ntfy.token_revealed", Payload: map[string]any{"app": in.App, "read": deref(in.Read)},
 	}); err != nil {
 		s.internalError(w, r, err)
 		return

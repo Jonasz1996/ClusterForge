@@ -20,6 +20,14 @@ func toAPIPreCopyAdvice(a precopy.Advice) *gen.PreCopyAdvice {
 	if out.Notes == nil {
 		out.Notes = []string{}
 	}
+	out.Databases = make([]struct {
+		Big    bool   `json:"big"`
+		Bytes  int64  `json:"bytes"`
+		Engine string `json:"engine"`
+		Name   string `json:"name"`
+	}, 0, len(a.Databases))
+	// Een leeg nil-slice wordt null in JSON en liet SpecEdit crashen
+	// ("reading 'some'") bij een cluster zonder database, zoals Mailrelay.
 	for _, d := range a.Databases {
 		out.Databases = append(out.Databases, struct {
 			Big    bool   `json:"big"`
@@ -27,9 +35,6 @@ func toAPIPreCopyAdvice(a precopy.Advice) *gen.PreCopyAdvice {
 			Engine string `json:"engine"`
 			Name   string `json:"name"`
 		}{Big: d.Big, Bytes: d.Bytes, Engine: d.Engine, Name: d.Name})
-	}
-	if out.Databases == nil {
-		out.Databases = out.Databases[:0]
 	}
 	return out
 }

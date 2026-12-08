@@ -70,6 +70,20 @@ voorstart() {
     access="$access,app-$name:$name:wo,app-$name:$name-*:wo"
     tokens="$tokens,app-$name:$tok:$name"
   done
+  # Per lezer (ntfy_readers): gebruiker read-<naam>, alleen lezen op het
+  # topic van ClusterForge en op <app> en <app>-* van elke app hierboven.
+  for r in ${READERS:-}; do
+    name=${r%%:*} tok=${r#*:}
+    h=$(hash_of "read-$name" "$tok") || fail "hash voor read-$name maken (htpasswd)"
+    users="$users,read-$name:$h:user"
+    access="$access,read-$name:$TOPIC:ro"
+    for a in ${APPS:-}; do
+      app=${a%%:*}
+      [ "$app" = "$TOPIC" ] || access="$access,read-$name:$app:ro"
+      access="$access,read-$name:$app-*:ro"
+    done
+    tokens="$tokens,read-$name:$tok:lezen-$name"
+  done
   tmp=$ENVF.tmp
   (
     umask 077
@@ -146,6 +160,7 @@ status() {
   echo "topic:      $TOPIC (ClusterForge mag alleen sturen)"
   n=0; for a in ${APPS:-}; do n=$((n + 1)); done
   echo "apps:       $n met een eigen gebruiker app-<naam>: $(for a in ${APPS:-}; do printf '%s ' "${a%%:*}"; done)"
+  echo "lezers:     $(for r in ${READERS:-}; do printf 'read-%s ' "${r%%:*}"; done)(lezen alle app-topics)"
   return 0
 }
 

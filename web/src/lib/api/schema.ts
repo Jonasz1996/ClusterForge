@@ -2106,7 +2106,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
+        /** Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
         post: operations["revealNtfyAppToken"];
         delete?: never;
         options?: never;
@@ -12238,9 +12238,12 @@ export interface components {
             user: string;
             /** @description Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps) */
             apps: string[];
+            /** @description Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers) */
+            readers: string[];
         };
         NtfyAppToken: {
             app: string;
+            read: boolean;
             user: string;
             token: string;
             topic: string;
@@ -26426,6 +26429,8 @@ export interface operations {
             content: {
                 "application/json": {
                     app: string;
+                    /** @description Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken */
+                    read?: boolean;
                     password?: string;
                     totp_code?: string;
                 };
