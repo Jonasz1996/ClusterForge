@@ -128,6 +128,30 @@ func hostUnusable(name string, hosts []proxmox.HostInfo, agents map[string]pveho
 // staan als het kan. Staat de template niet op gedeelde storage, dan kloont
 // de uitrol op de host van de template en verhuist de kopie daarna.
 func (s *Service) placeNodes(ctx context.Context, p *params) error {
+	// Eigen CT's (vm.net, 8/12) staan vast op hun host, in elke koppeling.
+	chosenOwn := placementIndex(p.Target.Placement)
+	rest := 0
+	for i := range p.Nodes {
+		n := &p.Nodes[i]
+		if n.VM.Own == nil {
+			rest++
+			continue
+		}
+		if s.Hosts == nil {
+			return invalid("target.placement", "deze server kan geen CT's maken via een Proxmox-host")
+		}
+		h, err := s.Hosts.Find(ctx, n.VM.Host)
+		if err != nil {
+			return invalid("target.placement", "%s: %s", n.Hostname, err.Error())
+		}
+		if why := h.Ready(); why != "" {
+			return invalid("target.placement", "%s: %s", n.Hostname, why)
+		}
+		n.Host, n.Storage = h.PVENode, or(chosenOwn[placementKey(n.Role, n.Index)].Storage, n.VM.Own.Storage)
+	}
+	if rest == 0 {
+		return nil
+	}
 	hosts, err := s.pve.Hosts(ctx, p.Target.ProxmoxID)
 	if err != nil {
 		return err
@@ -224,6 +248,9 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 	}
 	for i := range p.Nodes {
 		n := &p.Nodes[i]
+		if n.VM.Own != nil {
+			continue
+		}
 		pl := chosen[placementKey(n.Role, n.Index)]
 		n.Storage = or(pl.Storage, p.Target.Storage)
 		n.Host = ""
@@ -244,7 +271,7 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 	}
 	for i := range p.Nodes {
 		n := &p.Nodes[i]
-		if n.Host != "" {
+		if n.Host != "" || n.VM.Own != nil {
 			continue
 		}
 		best := ""
@@ -289,7 +316,7 @@ func (s *Service) placeNodes(ctx context.Context, p *params) error {
 		// De storage per CT: gekozen, of de beste op zijn host.
 		for i := range p.Nodes {
 			n := &p.Nodes[i]
-			if n.Storage == "" {
+			if n.Storage == "" && n.VM.Own == nil {
 				n.Storage, _ = bestStorage(storages, n.Host)
 			}
 		}

@@ -207,6 +207,44 @@ func (s *Service) ForConnection(ctx context.Context, connID uuid.UUID) (map[stri
 	return out, nil
 }
 
+// Find zoekt een Proxmox-host met een agent op naam, in elke koppeling of
+// zonder koppeling: eerst de naam in Proxmox, dan de hostname van de agent,
+// dan beide zonder op hoofdletters te letten (8/12: de camera-node komt op
+// de Domotica-PI, een losse Proxmox-host buiten de koppeling van het
+// cluster).
+func (s *Service) Find(ctx context.Context, name string) (Host, error) {
+	hosts, _, err := s.Hosts(ctx)
+	if err != nil {
+		return Host{}, err
+	}
+	return FindHost(hosts, name)
+}
+
+// FindHost is Find op een lijst.
+func FindHost(hosts []Host, name string) (Host, error) {
+	for _, match := range []func(Host) bool{
+		func(h Host) bool { return h.PVENode == name },
+		func(h Host) bool { return h.Hostname == name },
+		func(h Host) bool { return strings.EqualFold(h.PVENode, name) || strings.EqualFold(h.Hostname, name) },
+	} {
+		var found []Host
+		for _, h := range hosts {
+			if match(h) {
+				found = append(found, h)
+			}
+		}
+		switch len(found) {
+		case 0:
+			continue
+		case 1:
+			return found[0], nil
+		default:
+			return Host{}, fmt.Errorf("er zijn %d Proxmox-hosts met een agent die %s heten; geef de naam van de host in Proxmox en zorg dat ze uniek is", len(found), name)
+		}
+	}
+	return Host{}, fmt.Errorf("geen Proxmox-host met een agent die %s heet; installeer de agent op die host (Nodes → Agent installeren)", name)
+}
+
 // Inventory vraagt de agent wat er op de host staat.
 func (s *Service) Inventory(ctx context.Context, nodeID uuid.UUID) (protocol.PVEInventory, error) {
 	res, err := s.request(ctx, nodeID, protocol.PVEOpInventory)

@@ -332,10 +332,50 @@ func (r *RunExecutor) pveCreate(ctx context.Context, dir string, p *protocol.PVE
 		}
 		_, _ = fmt.Fprintln(out)
 	}
+	for i, m := range c.Mounts {
+		if err := prepareMount(m, c.Privileged, out); err != nil {
+			return -1, err
+		}
+		argv = append(argv, fmt.Sprintf("--mp%d", i), m.Host+",mp="+m.Path)
+	}
 	if c.Start {
 		argv = append(argv, "--start", "1")
 	}
 	return r.step(ctx, out, nil, argv...)
+}
+
+// ctUIDShift is de verschuiving van uid's in een onbevoegde CT
+// (root:100000:65536 in /etc/subuid).
+const ctUIDShift = 100000
+
+// prepareMount maakt de map op de host voor een koppeling en zet eigenaar
+// en rechten, zodat de dienst in de CT erin kan schrijven (8/12: de
+// opnemer draait als uid 10001, op de host 110001).
+func prepareMount(m protocol.PVEMount, privileged bool, out io.Writer) error {
+	if err := os.MkdirAll(m.Host, 0o750); err != nil {
+		return fmt.Errorf("map %s op de host: %w", m.Host, err)
+	}
+	if m.UID >= 0 {
+		uid := m.UID
+		if !privileged {
+			uid += ctUIDShift
+		}
+		if err := os.Chown(m.Host, uid, uid); err != nil {
+			return fmt.Errorf("eigenaar van %s: %w", m.Host, err)
+		}
+		_, _ = fmt.Fprintf(out, "%s: eigenaar %d:%d (uid %d in de CT)\n", m.Host, uid, uid, m.UID)
+	}
+	if m.Mode != "" {
+		mode, err := strconv.ParseUint(m.Mode, 8, 32)
+		if err != nil {
+			return err
+		}
+		if err := os.Chmod(m.Host, os.FileMode(mode)); err != nil {
+			return fmt.Errorf("rechten van %s: %w", m.Host, err)
+		}
+	}
+	_, _ = fmt.Fprintf(out, "koppeling: %s op de host als %s in de CT\n", m.Host, m.Path)
+	return nil
 }
 
 // pveTemplate zorgt dat een containertemplate op de host staat.

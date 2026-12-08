@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/netip"
 	"path"
 	"regexp"
 	"slices"
@@ -240,6 +241,27 @@ type Role struct {
 		// als de plaatsing niets kiest (7/12: de camera-node op de
 		// Domotica-PI); leeg laat ClusterForge kiezen.
 		Host string `yaml:"host"`
+		// Net geeft de nodes van deze rol een eigen netwerk in plaats van
+		// dat van het cluster (8/12: de camera-node zit in VLAN 30, het
+		// cluster in VLAN 10). Met host en net.address wordt de node een
+		// eigen CT op die host, los van de Proxmox-koppeling en het image
+		// van het cluster; zie OwnCT.
+		Net struct {
+			Bridge  string `yaml:"bridge"`
+			VLAN    string `yaml:"vlan"`
+			Address string `yaml:"address"`
+			Gateway string `yaml:"gateway"`
+			DNS     string `yaml:"dns"`
+		} `yaml:"net"`
+		// OSTemplate, Storage en Mounts gelden alleen voor een eigen CT.
+		OSTemplate string `yaml:"ostemplate"`
+		Storage    string `yaml:"storage"`
+		Mounts     []struct {
+			Host string `yaml:"host"`
+			Path string `yaml:"path"`
+			UID  string `yaml:"uid"`
+			Mode string `yaml:"mode"`
+		} `yaml:"mounts"`
 	} `yaml:"vm"`
 	Steps []any `yaml:"steps"`
 	// Network zijn de firewall-vereisten van de rol (network.go).
@@ -623,6 +645,39 @@ type VMShape struct {
 	DiskGiB   int `json:"disk_gib"`
 	// Host is de Proxmox-host die de rol vraagt (vm.host); leeg is vrij.
 	Host string `json:"host,omitempty"`
+	// Own is gezet als de node een eigen CT op Host wordt, met een eigen
+	// netwerk (vm.net); nil volgt het netwerk en image van het cluster.
+	Own *OwnCT `json:"own,omitempty"`
+}
+
+// OwnCT is een node die als eigen CT op een vaste Proxmox-host komt, met
+// een eigen netwerk, los van de Proxmox-koppeling, het image en het VLAN
+// van het cluster (8/12: de camera-opnemer op de Domotica-PI, arm64, VLAN
+// 30 op een bridge zonder VLAN-awareness).
+type OwnCT struct {
+	Bridge string `json:"bridge"`
+	// VLAN is de tag op net0; 0 is geen tag, voor een bridge zonder
+	// VLAN-awareness die zelf al in het juiste VLAN zit.
+	VLAN int `json:"vlan,omitempty"`
+	// Address is het adres met prefix, zoals 192.168.30.204/24.
+	Address string   `json:"address"`
+	Gateway string   `json:"gateway"`
+	DNS     []string `json:"dns,omitempty"`
+	// OSTemplate is een volid; leeg is de nieuwste Debian 13 voor de
+	// architectuur van de host.
+	OSTemplate string `json:"ostemplate,omitempty"`
+	// Storage voor de rootfs; leeg kiest de grootste die containers mag.
+	Storage string              `json:"storage,omitempty"`
+	Mounts  []protocol.PVEMount `json:"mounts,omitempty"`
+}
+
+// Addr is het adres zonder prefix.
+func (o *OwnCT) Addr() (string, int) {
+	pf, err := netip.ParsePrefix(o.Address)
+	if err != nil {
+		return "", 0
+	}
+	return pf.Addr().String(), pf.Bits()
 }
 
 var vmHostRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]{0,62}$`)
@@ -672,7 +727,159 @@ func (t *Template) VM(role string, c Context) (VMShape, error) {
 			vm.Host = h
 		}
 	}
+	own, err := r.ownCT(data)
+	if err != nil {
+		return vm, fmt.Errorf("rol %s: %w", role, err)
+	}
+	if own != nil {
+		if vm.Host == "" {
+			return vm, fmt.Errorf("rol %s: een eigen netwerk (%s) vraagt ook een Proxmox-host", role, own.Address)
+		}
+		vm.Own = own
+	}
 	return vm, nil
+}
+
+var (
+	vmBridgeRe  = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]{0,15}$`)
+	vmStorageRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]{0,63}$`)
+	vmVolidRe   = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]*:vztmpl/[A-Za-z0-9._+-]+$`)
+	vmMountRe   = regexp.MustCompile(`^/[A-Za-z0-9._/-]*$`)
+	vmModeRe    = regexp.MustCompile(`^[0-7]{3,4}$`)
+)
+
+// optString rendert een veld dat leeg mag blijven: een lege parameter
+// geeft "" in plaats van een fout.
+func optString(s string, data map[string]any) (string, error) {
+	if s == "" {
+		return "", nil
+	}
+	v, err := expandString(s, data)
+	if err != nil {
+		if strings.Contains(err.Error(), "leeg") {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(v), nil
+}
+
+// ownCT rendert vm.net en wat erbij hoort; nil als de rol geen eigen
+// adres heeft.
+func (r *Role) ownCT(data map[string]any) (*OwnCT, error) {
+	v := r.VM
+	addr, err := optString(v.Net.Address, data)
+	if err != nil || addr == "" {
+		return nil, err
+	}
+	pf, err := netip.ParsePrefix(addr)
+	if err != nil || !pf.Addr().Is4() || pf.Bits() < 8 || pf.Bits() > 30 {
+		return nil, fmt.Errorf("adres %q: geef een IPv4-adres met prefix, zoals 192.168.30.204/24", addr)
+	}
+	if pf.Addr() == pf.Masked().Addr() {
+		return nil, fmt.Errorf("adres %q is het netwerkadres", addr)
+	}
+	o := &OwnCT{Address: pf.String()}
+	if o.Bridge, err = optString(v.Net.Bridge, data); err != nil {
+		return nil, err
+	}
+	if o.Bridge == "" {
+		o.Bridge = "vmbr0"
+	}
+	if !vmBridgeRe.MatchString(o.Bridge) {
+		return nil, fmt.Errorf("ongeldige bridge %q", o.Bridge)
+	}
+	vlan, err := optString(v.Net.VLAN, data)
+	if err != nil {
+		return nil, err
+	}
+	if vlan != "" {
+		if o.VLAN, err = strconv.Atoi(vlan); err != nil || o.VLAN < 0 || o.VLAN > 4094 {
+			return nil, fmt.Errorf("ongeldig VLAN %q (0 is geen tag, anders 1-4094)", vlan)
+		}
+	}
+	gw, err := optString(v.Net.Gateway, data)
+	if err != nil {
+		return nil, err
+	}
+	if gw == "" {
+		gw = pf.Masked().Addr().Next().String()
+	}
+	g, err := netip.ParseAddr(gw)
+	if err != nil || !g.Is4() || !pf.Masked().Contains(g) || g == pf.Addr() {
+		return nil, fmt.Errorf("gateway %q ligt niet in %s of is het adres zelf", gw, pf.Masked())
+	}
+	o.Gateway = g.String()
+	dns, err := optString(v.Net.DNS, data)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range strings.FieldsFunc(dns, func(r rune) bool { return r == ',' || r == ' ' }) {
+		a, err := netip.ParseAddr(d)
+		if err != nil {
+			return nil, fmt.Errorf("ongeldige DNS-server %q", d)
+		}
+		o.DNS = append(o.DNS, a.String())
+	}
+	if len(o.DNS) == 0 {
+		o.DNS = []string{o.Gateway}
+	}
+	if o.OSTemplate, err = optString(v.OSTemplate, data); err != nil {
+		return nil, err
+	}
+	if o.OSTemplate == "auto" {
+		o.OSTemplate = ""
+	}
+	if o.OSTemplate != "" && !vmVolidRe.MatchString(o.OSTemplate) {
+		return nil, fmt.Errorf("containertemplate %q: geef een volid zoals local:vztmpl/debian-13-standard_13.1-2_arm64.tar.zst, of laat leeg", o.OSTemplate)
+	}
+	if o.Storage, err = optString(v.Storage, data); err != nil {
+		return nil, err
+	}
+	if o.Storage == "auto" {
+		o.Storage = ""
+	}
+	if o.Storage != "" && !vmStorageRe.MatchString(o.Storage) {
+		return nil, fmt.Errorf("ongeldige storage %q", o.Storage)
+	}
+	for _, m := range v.Mounts {
+		host, err := optString(m.Host, data)
+		if err != nil {
+			return nil, err
+		}
+		if host == "" || host == "geen" {
+			continue
+		}
+		mp := protocol.PVEMount{Host: path.Clean(host), UID: -1}
+		if mp.Path, err = optString(m.Path, data); err != nil {
+			return nil, err
+		}
+		mp.Path = path.Clean(mp.Path)
+		if !vmMountRe.MatchString(mp.Host) || mp.Host == "/" || strings.Contains(mp.Host, "..") ||
+			!vmMountRe.MatchString(mp.Path) || mp.Path == "/" || strings.Contains(mp.Path, "..") {
+			return nil, fmt.Errorf("koppeling %q → %q: geef twee absolute mappen", host, mp.Path)
+		}
+		uid, err := optString(m.UID, data)
+		if err != nil {
+			return nil, err
+		}
+		if uid != "" {
+			if mp.UID, err = strconv.Atoi(uid); err != nil || mp.UID < 0 || mp.UID > 65535 {
+				return nil, fmt.Errorf("koppeling %s: ongeldige uid %q", mp.Host, uid)
+			}
+		}
+		if mp.Mode, err = optString(m.Mode, data); err != nil {
+			return nil, err
+		}
+		if mp.Mode != "" && !vmModeRe.MatchString(mp.Mode) {
+			return nil, fmt.Errorf("koppeling %s: ongeldige rechten %q", mp.Host, mp.Mode)
+		}
+		if len(o.Mounts) == 9 {
+			return nil, errors.New("hoogstens 9 koppelingen")
+		}
+		o.Mounts = append(o.Mounts, mp)
+	}
+	return o, nil
 }
 
 func (t *Template) role(name string) *Role {
