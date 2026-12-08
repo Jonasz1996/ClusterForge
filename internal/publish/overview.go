@@ -229,6 +229,7 @@ func (s *Service) managed(ctx context.Context) (map[int]managedHost, error) {
 			return nil, err
 		}
 		_ = json.Unmarshal(desired, &m.Desired)
+		wantHTTP2(m.Desired)
 		out[m.NPMHostID] = m
 	}
 	return out, rows.Err()
@@ -472,6 +473,11 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 		if m, ok := managed[h.ID]; ok {
 			v.Managed, v.CreatedByCF, v.AuthentikByCF = true, m.CreatedByCF, m.AKCreated
 			for k, val := range diffFields(h.fields(), m.Desired) {
+				// HTTP/2 is nooit drift: aan in NPM is altijd goed, uit krijgt
+				// een eigen regel in Scannen (HTTP/2 aanzetten).
+				if k == "http2_support" {
+					continue
+				}
 				// Testlijst 3: de gewenste naam met een tikfout (proxmox50.bogaert.be)
 				// is geen drift als NPM de rechtgezette naam heeft.
 				if k == "domain_names" && typoOnly(val, h.DomainNames, st.Domain) {
@@ -731,6 +737,15 @@ func otherApps(out []HostView, probes Probes) {
 			out[i].Problems = append(out[i].Problems, Problem{Code: "andere_dienst", Level: "crit",
 				Text: fmt.Sprintf("toont de pagina van %q, de dienst van %s; terugzetten of opruimen?", shows, strings.Join(good, ", "))})
 		}
+	}
+}
+
+// wantHTTP2 legt HTTP/2 vast in de gewenste waarden van een beheerde host
+// met een certificaat (8/12, media.jbogaert.be host 106): Terugzetten zet
+// HTTP/2 dan aan en nooit meer uit.
+func wantHTTP2(desired map[string]any) {
+	if desired != nil && toInt(desired["certificate_id"]) > 0 {
+		desired["http2_support"] = true
 	}
 }
 

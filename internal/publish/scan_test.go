@@ -176,3 +176,43 @@ func keysOf(m map[string]ScanItem) []string {
 	}
 	return out
 }
+
+// 8/12: HTTP/2 is de standaard. Een host met certificaat zonder HTTP/2 krijgt
+// een regel "HTTP/2 aanzetten"; met HTTP/2 of zonder certificaat niet.
+func TestBuildScanHTTP2(t *testing.T) {
+	st := Settings{Domain: "jbogaert.be", Defaults: DefaultDefaults()}
+	ov := &Overview{Settings: st, Hosts: []HostView{
+		{ID: 106, Domains: []string{"media.jbogaert.be"}, Enabled: true, ForwardHost: "192.168.10.70", ForwardPort: 80, CertID: 3},
+		{ID: 107, Domains: []string{"a.jbogaert.be"}, Enabled: true, ForwardHost: "192.168.10.71", ForwardPort: 80, CertID: 3, HTTP2: true},
+		{ID: 108, Domains: []string{"b.jbogaert.be"}, Enabled: true, ForwardHost: "192.168.10.72", ForwardPort: 80},
+	}}
+	items, _ := buildScan(st, ov, map[string]Policy{}, map[string]Owner{}, map[string]bool{})
+	var ids []string
+	for _, it := range items {
+		if it.What == "http2" {
+			ids = append(ids, it.ID)
+			if it.Kind != ScanUpdate || it.Action.Action != ActUpdate || it.Action.HTTP2 == nil || !*it.Action.HTTP2 {
+				t.Errorf("%s: %+v", it.ID, it)
+			}
+		}
+	}
+	if len(ids) != 1 || ids[0] != "http2:106" {
+		t.Errorf("http2-regels %v, wil alleen http2:106", ids)
+	}
+}
+
+// Een beheerde host met certificaat wil altijd HTTP/2; Terugzetten zet het dus
+// nooit uit. Zonder certificaat verandert er niets.
+func TestWantHTTP2(t *testing.T) {
+	d := map[string]any{"certificate_id": float64(3), "http2_support": false}
+	wantHTTP2(d)
+	if d["http2_support"] != true {
+		t.Errorf("met certificaat: %v", d["http2_support"])
+	}
+	d = map[string]any{"certificate_id": float64(0), "http2_support": false}
+	wantHTTP2(d)
+	if d["http2_support"] != false {
+		t.Errorf("zonder certificaat: %v", d["http2_support"])
+	}
+	wantHTTP2(nil)
+}
