@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"log/slog"
 	"net/http"
@@ -25,9 +27,11 @@ import (
 
 // fakeBus is een node met bestanden.
 type fakeBus struct {
-	files    map[string]string
-	paths    []string
-	restored []protocol.ConfigFile
+	files        map[string]string
+	paths        []string
+	restored     []protocol.ConfigFile
+	writes       []protocol.ConfigBackupRequest
+	failValidate bool
 }
 
 func (b *fakeBus) ConfigBackup(_ context.Context, _ uuid.UUID, req protocol.ConfigBackupRequest) (protocol.ConfigBackupResponse, error) {
@@ -58,8 +62,33 @@ func (b *fakeBus) ConfigBackup(_ context.Context, _ uuid.UUID, req protocol.Conf
 			out.Restored = append(out.Restored, protocol.ConfigRestored{Path: f.Path, Saved: "/var/lib/clusterforge/configbackup/x" + f.Path})
 		}
 		return out, nil
+	case protocol.ConfigOpRead:
+		d, ok := b.files[req.Paths[0]]
+		st := protocol.ConfigFileState{Path: req.Paths[0], Exists: ok}
+		if ok {
+			st.Data, st.SHA256, st.Mode = []byte(d), shaHex(d), 0o644
+		}
+		return protocol.ConfigBackupResponse{File: &st}, nil
+	case protocol.ConfigOpWrite:
+		f := req.Files[0]
+		cur, ok := b.files[f.Path]
+		if (req.Expect == "none" && ok) || (req.Expect != "none" && req.Expect != shaHex(cur)) {
+			return protocol.ConfigBackupResponse{Error: "intussen veranderd"}, nil
+		}
+		b.writes = append(b.writes, req)
+		if b.failValidate {
+			return protocol.ConfigBackupResponse{Error: "controle faalde; de vorige inhoud staat terug", RolledBack: true, Output: "nginx: [emerg]"}, nil
+		}
+		b.files[f.Path] = string(f.Data)
+		return protocol.ConfigBackupResponse{Reloaded: req.Reload != "", Output: "syntax is ok",
+			Restored: []protocol.ConfigRestored{{Path: f.Path, Saved: "/var/lib/clusterforge/configbackup/x" + f.Path}}}, nil
 	}
 	return protocol.ConfigBackupResponse{Error: "onbekend"}, nil
+}
+
+func shaHex(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
 }
 
 func newTestService(t *testing.T, bus Bus) (*Service, uuid.UUID) {
@@ -79,7 +108,7 @@ func newTestService(t *testing.T, bus Bus) (*Service, uuid.UUID) {
 	if _, err := pool.Exec(ctx, `INSERT INTO node_facts (node_id, hash, facts, collected_at) VALUES ($1, 'x', '{"proxmox":{"node":"pve1"}}', now())`, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO agents (id, node_id, nkey_public, protocol_version) VALUES (gen_random_uuid(), $1, 'UPVE1', $2)`, id, protocol.ConfigBackupSince); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO agents (id, node_id, nkey_public, protocol_version) VALUES (gen_random_uuid(), $1, 'UPVE1', $2)`, id, protocol.ConfigEditSince); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO node_status (node_id, heartbeat_at) VALUES ($1, now())`, id); err != nil {
