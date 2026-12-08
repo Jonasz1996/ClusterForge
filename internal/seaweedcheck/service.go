@@ -825,9 +825,6 @@ func (s *Service) View(ctx context.Context) (View, error) {
 		if len(c.Versions) > 1 {
 			c.Notices = append(c.Notices, Notice{"warn", "SeaweedFS draait niet overal dezelfde versie (" + strings.Join(c.Versions, ", ") + "); zet één vaste versie in het image van het cluster"})
 		}
-		if old := oldVersions(c.Nodes); len(old) > 0 {
-			c.Notices = append(c.Notices, Notice{"warn", "SeaweedFS ouder dan " + MinVersion + " op " + strings.Join(old, ", ") + ": weed mount schrijft dan bij stoppen niet weg wat open staat; zet een vaste versie vanaf " + MinVersion + " in het image"})
-		}
 		if c.Last != nil && c.Last.Lost > 0 {
 			c.Notices = append(c.Notices, Notice{"crit", fmt.Sprintf("%d bestanden in SeaweedFS missen chunks op alle kopieën (controle van %s)", c.Last.Lost, c.Last.StartedAt.In(s.Loc).Format("2/1 15:04"))})
 		}
@@ -880,58 +877,6 @@ func (s *Service) Notices(ctx context.Context) []Notice {
 	for _, c := range v.Clusters {
 		for _, n := range c.Notices {
 			out = append(out, Notice{n.Level, c.Name + ": " + n.Text})
-		}
-	}
-	return out
-}
-
-// MinVersion: vanaf deze versie schrijft weed mount bij SIGTERM nog weg wat
-// open staat (SeaweedFS #13373, 4/12).
-const MinVersion = "4.57"
-
-// VersionBefore zegt of een versie als "4.56" (of "30GB 4.56") ouder is dan
-// min. Onleesbaar telt niet als ouder.
-func VersionBefore(v, min string) bool {
-	parse := func(s string) ([]int, bool) {
-		s = shortVersion(s)
-		if s == "" {
-			return nil, false
-		}
-		var out []int
-		for _, p := range strings.Split(s, ".") {
-			n, err := strconv.Atoi(strings.TrimFunc(p, func(r rune) bool { return r < '0' || r > '9' }))
-			if err != nil {
-				return nil, false
-			}
-			out = append(out, n)
-		}
-		return out, true
-	}
-	a, ok1 := parse(v)
-	b, ok2 := parse(min)
-	if !ok1 || !ok2 {
-		return false
-	}
-	for i := 0; i < max(len(a), len(b)); i++ {
-		x, y := 0, 0
-		if i < len(a) {
-			x = a[i]
-		}
-		if i < len(b) {
-			y = b[i]
-		}
-		if x != y {
-			return x < y
-		}
-	}
-	return false
-}
-
-func oldVersions(nodes []NodeView) []string {
-	var out []string
-	for _, n := range nodes {
-		if VersionBefore(n.Version, MinVersion) {
-			out = append(out, n.Hostname+" ("+n.Version+")")
 		}
 	}
 	return out
