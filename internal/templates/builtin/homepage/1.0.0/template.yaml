@@ -99,7 +99,7 @@ roles:
   - name: node
     network:
       # Weer en zoeken (OPNsense-alias Homepage_weer bij Jonas).
-      egress_fqdn: [api.open-meteo.com, geocoding-api.open-meteo.com, html.duckduckgo.com, lite.duckduckgo.com, www.bing.com, www.mojeek.com]
+      egress_fqdn: [api.open-meteo.com, geocoding-api.open-meteo.com, html.duckduckgo.com, lite.duckduckgo.com, www.bing.com, www.mojeek.com, internetdb.shodan.io]
       egress_fqdn_ports: [443]
     count: "{{ .params.nodes }}"
     vm:
