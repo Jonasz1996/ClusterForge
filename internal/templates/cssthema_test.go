@@ -66,6 +66,16 @@ func TestRenderCssthemaAanmelden(t *testing.T) {
 	if strings.Contains(files[ctBase], "OIDC_VIEWER_GROUPS") {
 		t.Errorf("lege groepen geschreven:\n%s", files[ctBase])
 	}
+	if strings.Contains(files[ctBase], "NTFY_") {
+		t.Errorf("ntfy uit schrijft NTFY_*:\n%s", files[ctBase])
+	}
+	tpl, c = ctContext(t, map[string]any{"ntfy": true, "ntfy_token": "tk_echt"})
+	files, _ = npmFiles(t, tpl, c)
+	for _, w := range []string{"NTFY_URL=http://192.168.109.10\n", "NTFY_TOPIC=cssthema\n", "NTFY_TOKEN=tk_echt\n"} {
+		if !strings.Contains(files[ctBase], w) {
+			t.Errorf("base.env mist %q:\n%s", w, files[ctBase])
+		}
+	}
 	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "auth_mode": "ldap"}); err == nil {
 		t.Error("auth_mode ldap aanvaard")
 	}
@@ -534,7 +544,26 @@ func TestCssthemaOvernemen(t *testing.T) {
 		strings.Contains(string(env), "AUTH_MODE=geen") || !strings.Contains(string(env), "OIDC_CLIENT_ID=abc") || !strings.Contains(string(env), "SECRET_KEY="+ctSecret) {
 		t.Errorf("cssthema.env met aanmelden van het recept:\n%s", env)
 	}
+	// 8/12: ntfy van het recept wint van een overgenomen NTFY_*; zonder blijft die staan.
+	cfEnv = filepath.Join(n.dir, "opt", "files", ".cf", "cssthema.env")
+	taken, _ := os.ReadFile(cfEnv)
+	write(t, map[string]string{cfEnv: string(taken) + "NTFY_TOPIC=oud\n"})
+	write(t, map[string]string{filepath.Join(n.dir, "etc", "base.env"): string(base) + "NTFY_URL=http://192.168.109.10\nNTFY_TOPIC=cssthema\nNTFY_TOKEN=tk\n"})
+	if out, err := n.run("voorstart"); err != nil {
+		t.Fatalf("voorstart met ntfy: %v\n%s", err, out)
+	}
+	if env, _ := os.ReadFile(filepath.Join(n.dir, "etc", "cssthema.env")); !strings.Contains(string(env), "NTFY_TOPIC=cssthema") ||
+		strings.Contains(string(env), "NTFY_TOPIC=oud") || !strings.Contains(string(env), "NTFY_TOKEN=tk") || !strings.Contains(string(env), "SECRET_KEY="+ctSecret) {
+		t.Errorf("cssthema.env met ntfy van het recept:\n%s", env)
+	}
 	write(t, map[string]string{filepath.Join(n.dir, "etc", "base.env"): string(base)})
+	if out, err := n.run("voorstart"); err != nil {
+		t.Fatalf("voorstart zonder ntfy: %v\n%s", err, out)
+	}
+	if env, _ := os.ReadFile(filepath.Join(n.dir, "etc", "cssthema.env")); !strings.Contains(string(env), "NTFY_TOPIC=oud") {
+		t.Errorf("overgenomen NTFY_TOPIC weg zonder ntfy in het recept:\n%s", env)
+	}
+	write(t, map[string]string{cfEnv: string(taken)})
 	if out, err := n.run("voorstart"); err != nil {
 		t.Fatalf("voorstart terug: %v\n%s", err, out)
 	}
@@ -571,8 +600,35 @@ func TestCssthemaOvernemen(t *testing.T) {
 	// Nachtelijke back-up: database, bestanden en instellingen.
 	write(t, map[string]string{filepath.Join(n.dir, "data", "css-files", "eigen.css"): "body{}\n",
 		filepath.Join(n.dir, "data", "storage", "assets", "ab", "abcd"): "x"})
+	// 8/12: de back-up meldt aan cssthema-melding (plugin ntfy), met de env van cssthema.
+	melding := filepath.Join(n.dir, "runtime", "venv", "bin", "cssthema-melding")
+	write(t, map[string]string{melding: "#!/bin/sh\necho \"melding $* $POSTGRES_DB\" >> \"$CF_TEST_DIR/log\"\n"})
+	if err := os.Chmod(melding, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if out, err := n.run("backup"); err != nil || !strings.Contains(out, "back-up klaar") {
 		t.Fatalf("backup: %v\n%s", err, out)
+	}
+	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); !strings.Contains(string(log), "melding backup-ok ") {
+		t.Errorf("geen melding backup-ok:\n%s", log)
+	}
+	// Mislukt (back-upmap is een bestand): exit 1 en melding backup-mislukt.
+	backups := filepath.Join(n.dir, "backups")
+	if err := os.Rename(backups, backups+".tmp"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, map[string]string{backups: "geen map\n"})
+	if out, err := n.run("backup"); err == nil {
+		t.Errorf("backup in een bestand slaagde:\n%s", out)
+	}
+	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); !strings.Contains(string(log), "melding backup-mislukt op jbogaertcssthema") {
+		t.Errorf("geen melding backup-mislukt:\n%s", log)
+	}
+	if err := os.Remove(backups); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(backups+".tmp", backups); err != nil {
+		t.Fatal(err)
 	}
 	for _, f := range []string{"database.dump", "css-files.tar.gz", "storage.tar.gz", "cssthema.env", "commit"} {
 		if m, _ := filepath.Glob(filepath.Join(n.dir, "backups", "cssthema-2*", f)); len(m) != 1 {
