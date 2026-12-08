@@ -195,6 +195,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if len(defaults) > 2 {
 		_ = json.Unmarshal(defaults, &st.Defaults)
 	}
+	// 8/12 Jonas: HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
+	// maar 6 verbindingen per site toe); een oude opgeslagen "uit" telt niet.
+	st.Defaults.HTTP2 = true
 	st.NPMHasSecret = len(st.npmSecretEnc) > 0
 	st.AuthentikHasToken = len(st.akTokenEnc) > 0
 	return st, nil
@@ -286,6 +289,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 	if in.ClearAuthentik {
 		akEnc, akKey = nil, ""
 	}
+	defaults.HTTP2 = true
 	defJSON, _ := json.Marshal(defaults)
 	if _, err := s.pool.Exec(ctx, `UPDATE publish_settings SET domain = $1, defaults = $2,
 		npm_cluster_id = $3, npm_node_id = $4, npm_port = $5, npm_identity = $6, npm_secret_enc = $7, npm_key_id = $8,

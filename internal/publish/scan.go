@@ -279,6 +279,12 @@ func buildScan(st Settings, ov *Overview, pols map[string]Policy, owners map[str
 				notes = append(notes, fmt.Sprintf("%s: het doel %s geeft 404 en ClusterForge kent geen zekere dienst met die naam; kijk het doel na", name, cur))
 			}
 		}
+		// HTTP/2 is de standaard (8/12): een host met certificaat zonder
+		// HTTP/2 krijgt het erbij. ClusterForge zet HTTP/2 nooit uit.
+		if v.CertID > 0 && !v.HTTP2 {
+			add(ScanUpdate, "http2", name+": HTTP/2 aanzetten", "HTTP/1.1 laat in Chrome maar 6 verbindingen per site toe",
+				Action{Action: ActUpdate, HostID: v.ID, HTTP2: boolPtr(true)})
+		}
 		// Een verkeerd outpost-adres of oud adres in Advanced. Met een gok als
 		// doel niet: retarget_many zou die gok dan meenemen.
 		if !retarget && len(v.AdvancedFix) > 0 && v.Suggest == nil {

@@ -476,6 +476,20 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 				if certID == 0 && !certNew {
 					want["ssl_forced"], want["http2_support"], want["hsts_enabled"] = false, false, false
 				}
+				// Krijgt een host zonder certificaat er een, dan volgen SSL
+				// afdwingen, HTTP/2 en HSTS de standaard, zoals bij een nieuwe
+				// host (8/12: anders bleef SSL afdwingen uit).
+				if (certID > 0 || certNew) && h.CertID() == 0 {
+					if a.SSLForced == nil {
+						want["ssl_forced"] = st.Defaults.SSLForced
+					}
+					if a.HTTP2 == nil {
+						want["http2_support"] = true
+					}
+					if a.HSTS == nil {
+						want["hsts_enabled"] = st.Defaults.HSTS
+					}
+				}
 			}
 			p.Title = "Wijzigen: " + h.DomainNames[0]
 		}
