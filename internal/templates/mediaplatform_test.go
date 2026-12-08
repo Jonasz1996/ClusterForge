@@ -2591,3 +2591,17 @@ exit 0
 		t.Fatalf("na een nieuw adres niet gekoppeld:\n%s", q)
 	}
 }
+
+// 8/12: PLATFORM_LAN_ADDRESS, standaard het VIP.
+func TestMediaPlatformLanAdres(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "\nPLATFORM_LAN_ADDRESS="+c.Params["vip"].(string)+"\n") {
+		t.Fatalf("platform.env zonder lan_adres:\n%s", env)
+	}
+	tpl, c = mpContext(t, map[string]any{"lan_adres": "media.lan"})
+	files, _ = npmFiles(t, tpl, c)
+	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "\nPLATFORM_LAN_ADDRESS=media.lan\n") {
+		t.Fatalf("platform.env met lan_adres:\n%s", env)
+	}
+}

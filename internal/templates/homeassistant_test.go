@@ -1,6 +1,7 @@
 package templates
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -342,5 +343,69 @@ func TestHomeAssistantFailover(t *testing.T) {
 	write(t, map[string]string{filepath.Dir(a.script) + "/galera.cnf": ""})
 	if _, err := a.run("check"); err == nil {
 		t.Error("check met Galera zonder cf-agent gaf geen fout")
+	}
+}
+
+// 8/12: het mediaplatform toont Home Assistant in een iframe. Home Assistant
+// 2026.11+ leest http uit .storage/http, niet uit cf-http.yaml.
+func TestHomeAssistantHTTPStorage(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq staat niet op deze machine")
+	}
+	tpl, c := haContext(t, map[string]any{"trusted_proxies": "192.168.102.244"})
+	files, _ := npmFiles(t, tpl, c)
+	if got := files["/etc/cf-homeassistant/http.json"]; strings.TrimSpace(got) !=
+		`{"server_port": 8123, "use_x_frame_options": false, "use_x_forwarded_for": true, "trusted_proxies": ["192.168.102.244"]}` {
+		t.Fatalf("http.json: %s", got)
+	}
+	if got := files["/etc/cf-homeassistant/http.yaml"]; !strings.Contains(got, "\nuse_x_frame_options: false") {
+		t.Fatalf("http.yaml:\n%s", got)
+	}
+	_, c2 := haContext(t, map[string]any{"x_frame_options": true})
+	files2, _ := npmFiles(t, tpl, c2)
+	if got := files2["/etc/cf-homeassistant/http.json"]; !strings.Contains(got, `"use_x_frame_options": true`) || strings.Contains(got, "trusted") {
+		t.Fatalf("http.json aan: %s", got)
+	}
+
+	n := newHANode(t, files["/usr/local/lib/clusterforge/ha-ctl.sh"], "ha-01")
+	must(t, os.WriteFile(n.etc+"/http.json", []byte(files["/etc/cf-homeassistant/http.json"]), 0o644))
+	// Oudere Home Assistant zonder .storage/http: niets te doen.
+	if out, err := n.run("http-opslag", "--check"); err != nil {
+		t.Fatalf("zonder .storage/http: %v %s", err, out)
+	}
+	store := n.base + "/config/.storage/http"
+	must(t, os.MkdirAll(filepath.Dir(store), 0o755))
+	must(t, os.WriteFile(store, []byte(`{"version": 1, "minor_version": 1, "key": "http", "data": {"use_x_frame_options": true, "yaml_migration_done": true, "ip_ban_enabled": false}}`), 0o600))
+	if _, err := n.run("http-opslag", "--check"); err == nil {
+		t.Fatal("--check met use_x_frame_options true")
+	}
+	// Draait Home Assistant: niet onder zijn voeten schrijven; unchanged
+	// faalt, zodat restart-if-changed herstart.
+	n.active = true
+	if out, err := n.run("http-opslag"); err != nil || !strings.Contains(out, "restart-if-changed") {
+		t.Fatalf("http-opslag terwijl het draait: %v %s", err, out)
+	}
+	if _, err := n.run("unchanged"); err == nil {
+		t.Fatal("unchanged terwijl .storage/http niet klopt")
+	}
+	n.active = false
+	if out, err := n.run("http-opslag"); err != nil {
+		t.Fatalf("http-opslag: %v %s", err, out)
+	}
+	b, _ := os.ReadFile(store)
+	var st struct {
+		Key  string         `json:"key"`
+		Data map[string]any `json:"data"`
+	}
+	must(t, json.Unmarshal(b, &st))
+	if st.Key != "http" || st.Data["use_x_frame_options"] != false || st.Data["yaml_migration_done"] != true || st.Data["ip_ban_enabled"] != false ||
+		st.Data["server_port"] != float64(8123) || fmt.Sprint(st.Data["trusted_proxies"]) != "[192.168.102.244]" {
+		t.Fatalf(".storage/http: %s", b)
+	}
+	if fi, _ := os.Stat(store); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("rechten: %v", fi.Mode())
+	}
+	if out, err := n.run("http-opslag", "--check"); err != nil {
+		t.Fatalf("--check na het zetten: %v %s", err, out)
 	}
 }

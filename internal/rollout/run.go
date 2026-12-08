@@ -431,6 +431,7 @@ func (s *Service) change(ctx context.Context, j *jobs.Job, st *jobs.Step, p Plan
 			ids = append(ids, ps.Step)
 		}
 		ids = s.withNodeDrift(ctx, st, p, n, rendered, ids)
+		ids = withFollowingCommands(rendered, ids)
 	}
 	steps := Select(rendered, ids)
 	if len(steps) == 0 {
@@ -663,6 +664,28 @@ func Select(steps []templates.Step, ids []string) []templates.Step {
 		}
 	}
 	return out
+}
+
+// withFollowingCommands zet bij een gewijzigd bestand ook elk commando dat
+// er in de template na komt bij de stappen. Bug 8/12: een nieuwe
+// platform_ref veranderde alleen camera-ctl.sh; de commando's src en up
+// erna stonden niet in het plan (hun --check slaagde nog met het oude
+// script) en de opnemer bleef op de oude versie. Hetzelfde met
+// platform-camera.env en camera-koppel. Elk commando heeft een unless of
+// creates, dus een commando dat al klopt, doet niets.
+func withFollowingCommands(rendered []templates.Step, ids []string) []string {
+	seenFile := false
+	for _, ts := range rendered {
+		sids := drift.StepIDs(ts)
+		selected := slices.ContainsFunc(sids, func(id string) bool { return slices.Contains(ids, id) })
+		switch {
+		case ts.File != nil && selected:
+			seenFile = true
+		case ts.Command != nil && seenFile && !selected:
+			ids = append(ids, sids...)
+		}
+	}
+	return ids
 }
 
 // Changed geeft de stappen waarvan de afwijkingen nu andere
