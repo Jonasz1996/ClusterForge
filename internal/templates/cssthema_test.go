@@ -600,19 +600,17 @@ func TestCssthemaOvernemen(t *testing.T) {
 	// Nachtelijke back-up: database, bestanden en instellingen.
 	write(t, map[string]string{filepath.Join(n.dir, "data", "css-files", "eigen.css"): "body{}\n",
 		filepath.Join(n.dir, "data", "storage", "assets", "ab", "abcd"): "x"})
-	// 8/12: de back-up meldt aan cssthema-melding (plugin ntfy), met de env van cssthema.
+	// 8/12, centraal meldingsplan: de back-up meldt niets meer aan cssthema
+	// (infra meldt ClusterForge zelf); cssthema-melding wordt niet aangeroepen.
 	melding := filepath.Join(n.dir, "runtime", "venv", "bin", "cssthema-melding")
-	write(t, map[string]string{melding: "#!/bin/sh\necho \"melding $* $POSTGRES_DB\" >> \"$CF_TEST_DIR/log\"\n"})
+	write(t, map[string]string{melding: "#!/bin/sh\necho \"melding $*\" >> \"$CF_TEST_DIR/log\"\n"})
 	if err := os.Chmod(melding, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := n.run("backup"); err != nil || !strings.Contains(out, "back-up klaar") {
 		t.Fatalf("backup: %v\n%s", err, out)
 	}
-	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); !strings.Contains(string(log), "melding backup-ok ") {
-		t.Errorf("geen melding backup-ok:\n%s", log)
-	}
-	// Mislukt (back-upmap is een bestand): exit 1 en melding backup-mislukt.
+	// Mislukt (back-upmap is een bestand): exit 1, zodat de unit faalt en ClusterForge meldt.
 	backups := filepath.Join(n.dir, "backups")
 	if err := os.Rename(backups, backups+".tmp"); err != nil {
 		t.Fatal(err)
@@ -621,8 +619,8 @@ func TestCssthemaOvernemen(t *testing.T) {
 	if out, err := n.run("backup"); err == nil {
 		t.Errorf("backup in een bestand slaagde:\n%s", out)
 	}
-	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); !strings.Contains(string(log), "melding backup-mislukt op jbogaertcssthema") {
-		t.Errorf("geen melding backup-mislukt:\n%s", log)
+	if log, _ := os.ReadFile(filepath.Join(n.dir, "log")); strings.Contains(string(log), "melding ") {
+		t.Errorf("de back-up riep cssthema-melding nog aan:\n%s", log)
 	}
 	if err := os.Remove(backups); err != nil {
 		t.Fatal(err)
