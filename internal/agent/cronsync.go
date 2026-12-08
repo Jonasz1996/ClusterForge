@@ -412,7 +412,7 @@ func (a *Agent) syncAuthorizedKeys(receives []protocol.SyncReceive) (bool, error
 		for _, s := range srcs {
 			f := strings.Fields(s.key)
 			keep = append(keep, fmt.Sprintf(`restrict,from="%s",command="%s sync-receive --from %s" %s %s cf-sync-%s`,
-				strings.Join(s.addrs, ","), protocol.VerifyPath, s.from, f[0], f[1], s.host))
+				strings.Join(s.addrs, ","), selfExe(), s.from, f[0], f[1], s.host))
 		}
 		keep = append(keep, protocol.SyncBlockEnd)
 	}
