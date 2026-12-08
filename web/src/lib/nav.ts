@@ -294,6 +294,11 @@ export const navGroups: NavGroup[] = [
         tabs: [
           { href: "/back-ups", label: "Controle" },
           {
+            href: "/config-backup",
+            label: "Configuratie",
+            keywords: "config back-up configuratie etc pve network interfaces opnsense config.xml versies verschil diff terugzetten restore",
+          },
+          {
             href: "/proxmox/backups",
             label: "Proxmox",
             keywords:
