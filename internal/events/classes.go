@@ -137,6 +137,8 @@ var classes = map[string]Class{
 	"dockernet.daemon_json_failed":        ClassSymptom,
 	"dockernet.docker_restarted":          ClassChange,
 	"dockernet.restart_failed":            ClassSymptom,
+	"dockernet.mirror_set":                ClassChange,
+	"dockernet.mirror_failed":             ClassSymptom,
 	"dockernet.restart_requested":         ClassChange,
 	"dockernet.network_removed":           ClassChange,
 	"dockernet.network_stuck":             ClassSymptom,

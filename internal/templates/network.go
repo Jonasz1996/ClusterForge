@@ -340,11 +340,21 @@ func (t *Template) NetworkOf(role string) *Network {
 
 // NetworkFor zoekt het network-blok van een rol: in de versie zelf, en
 // anders in de nieuwste versie die het heeft (het blok raakt de nodes niet,
-// dus een cluster op een oudere versie krijgt de vereisten ook).
+// dus een cluster op een oudere versie krijgt de vereisten ook). Een rol met
+// Docker vraagt daarbij de registry-mirror (dockermirror.go).
 func (r *Registry) NetworkFor(name, version, role string) *Network {
+	n, docker := r.networkFor(name, version, role)
+	if docker {
+		return withMirrorEgress(n)
+	}
+	return n
+}
+
+func (r *Registry) networkFor(name, version, role string) (n *Network, docker bool) {
 	if t, ok := r.Get(name, version); ok {
+		docker = t.usesDocker(role)
 		if n := t.NetworkOf(role); n != nil {
-			return n
+			return n, docker
 		}
 	}
 	r.mu.RLock()
@@ -352,8 +362,18 @@ func (r *Registry) NetworkFor(name, version, role string) *Network {
 	r.mu.RUnlock()
 	for i := len(l) - 1; i >= 0; i-- {
 		if n := l[i].NetworkOf(role); n != nil {
-			return n
+			return n, docker || l[i].usesDocker(role)
 		}
 	}
-	return nil
+	return nil, docker
+}
+
+// usesDocker zegt of een rol van de template Docker installeert of gebruikt.
+func (t *Template) usesDocker(role string) bool {
+	for _, r := range t.Roles {
+		if r.Name == role {
+			return r.docker
+		}
+	}
+	return false
 }

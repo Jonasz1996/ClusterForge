@@ -249,7 +249,7 @@ func TestBuiltinList(t *testing.T) {
 func TestRenderDocker(t *testing.T) {
 	tpl, _ := Latest("docker")
 	steps, c := render(t, tpl, map[string]any{"log_max_size": "100M", "node_count": 1})
-	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; map /opt/stacks" {
+	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; Docker: registry-mirror mirror.gcr.io; map /opt/stacks" {
 		t.Fatalf("stappen: %s", got)
 	}
 	steps = steps[1:]
@@ -316,11 +316,11 @@ func TestRenderGeneric(t *testing.T) {
 		"vip": "10.0.30.100", "vrid": 62, "auth_pass": "geheim12", "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000,
 		"health_path": "/health",
 	})
-	if got := titles(steps); got != "pakketten: docker.io, keepalived; bestand /etc/docker/daemon.json; service docker; map /etc/cf-app; "+
+	if got := titles(steps); got != "pakketten: docker.io, keepalived; bestand /etc/docker/daemon.json; Docker: registry-mirror mirror.gcr.io; service docker; map /etc/cf-app; "+
 		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /etc/keepalived/keepalived.conf; service keepalived" {
 		t.Fatalf("stappen: %s", got)
 	}
-	unit := steps[4]
+	unit := steps[5]
 	for _, want := range []string{
 		"Requires=docker.service",
 		"ExecStartPre=-/usr/bin/docker pull ghcr.io/jonas/app:1.4.2\n",
@@ -335,7 +335,7 @@ func TestRenderGeneric(t *testing.T) {
 	if len(unit.Notify) != 1 || unit.Notify[0] != (protocol.ServiceStep{Name: "cf-app", State: "restarted"}) {
 		t.Fatalf("notify: %+v", unit.Notify)
 	}
-	if conf := steps[6].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
+	if conf := steps[7].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
 		t.Fatalf("keepalived.conf:\n%s", conf)
 	}
 	c.Node = nil
@@ -354,8 +354,8 @@ func TestRenderGeneric(t *testing.T) {
 
 	// Standaard: nginx:stable op poort 80.
 	steps, _ = render(t, tpl, map[string]any{"vip": "10.0.30.100", "vrid": 62})
-	if !strings.Contains(steps[4].File.Content, "-p 80:80 nginx:stable\n") {
-		t.Fatalf("standaard:\n%s", steps[4].File.Content)
+	if !strings.Contains(steps[5].File.Content, "-p 80:80 nginx:stable\n") {
+		t.Fatalf("standaard:\n%s", steps[5].File.Content)
 	}
 
 	// Een image of pad dat iets anders in de unit of de controle zet, komt
