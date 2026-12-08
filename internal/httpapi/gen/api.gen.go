@@ -11921,7 +11921,10 @@ type DockerSubnetsNode struct {
 	RestartNeeded bool `json:"restart_needed"`
 
 	// Running Draaiende containers
-	Running int     `json:"running"`
+	Running int `json:"running"`
+
+	// Skipped De plugin slaat deze node over, en waarom (TrueNAS)
+	Skipped *string `json:"skipped,omitempty"`
 	Window  *string `json:"window,omitempty"`
 }
 

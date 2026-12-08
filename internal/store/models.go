@@ -2540,6 +2540,22 @@ type RiskSnapshot struct {
 	Cards       []byte
 }
 
+type SeaweedFsckRun struct {
+	ID         uuid.UUID
+	ClusterID  uuid.UUID
+	NodeID     *uuid.UUID
+	Hostname   string
+	Trigger    string
+	State      string
+	StartedAt  time.Time
+	FinishedAt *time.Time
+	Lost       int32
+	Partial    int32
+	Files      []byte
+	Error      string
+	Output     string
+}
+
 type Secret struct {
 	ID        uuid.UUID
 	ClusterID uuid.UUID

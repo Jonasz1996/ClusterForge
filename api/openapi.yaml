@@ -23332,6 +23332,7 @@ components:
         actions: { type: array, items: { type: string }, description: Laatste herstellingen }
         measured_at: { type: string, format: date-time }
         error: { type: string }
+        skipped: { type: string, description: "De plugin slaat deze node over, en waarom (TrueNAS)" }
     NotifyCentralSettings:
       type: object
       required: [topics, fallback, mail_to, mail_app, mail_critical, zabbix, zabbix_from, watch_ntfy]

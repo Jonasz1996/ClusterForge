@@ -302,3 +302,26 @@ func TestCheckMirror(t *testing.T) {
 		t.Fatal("HasMirror")
 	}
 }
+
+// TestTrueNASSkipped (8/12): op TrueNAS draait de plugin geen script (de
+// agent staat daar niet in /usr/local/bin en TrueNAS beheert Docker zelf);
+// de pagina toont "niet van toepassing" en Aandacht nodig niets.
+func TestTrueNASSkipped(t *testing.T) {
+	node := uuid.New()
+	run := &fakeRun{status: func(int) []string { t.Fatal("meting op TrueNAS"); return nil }}
+	h := dockerhost.Host{NodeID: node, Hostname: "truenas", Online: true, TrueNAS: true}
+	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, fakeHosts{h}, nil)
+	if err := s.Refresh(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(run.titles) != 0 {
+		t.Fatalf("scripts op TrueNAS: %v", run.titles)
+	}
+	v, err := s.View(context.Background())
+	if err != nil || len(v.Nodes) != 1 || v.Nodes[0].Skipped != SkipTrueNAS || v.Nodes[0].Error != "" {
+		t.Fatalf("%+v %v", v.Nodes, err)
+	}
+	if ns := s.Notices(context.Background()); len(ns) != 0 {
+		t.Fatalf("aandacht: %+v", ns)
+	}
+}
