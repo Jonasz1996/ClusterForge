@@ -58,6 +58,13 @@ func TestNetworkBuiltin(t *testing.T) {
 	if n, err = cam.Render(map[string]any{"camera_port": 8640.0}); err != nil || len(n.IngressLAN) != 1 || n.IngressLAN[0].Port != "8640" || n.IngressLAN[0].From != "role:node" || len(n.EgressPorts) != 2 {
 		t.Fatalf("camera: %+v %v", n, err)
 	}
+	hp := r.NetworkFor("homepage", "1.0.0", "node")
+	if n, err = hp.Render(map[string]any{}); err != nil || len(n.EgressFQDN) != 20 || len(n.EgressPorts) != 0 {
+		t.Fatalf("homepage zonder LAPI: %d namen, %+v %v", len(n.EgressFQDN), n.EgressPorts, err)
+	}
+	if n, err = hp.Render(map[string]any{"crowdsec_lapi": "192.168.113.153"}); err != nil || len(n.EgressPorts) != 1 || n.EgressPorts[0].To != "192.168.113.153" || n.EgressPorts[0].Port != "8080" {
+		t.Fatalf("homepage met LAPI: %+v %v", n.EgressPorts, err)
+	}
 	rd := r.NetworkFor("rustdesk", "1.0.0", "node") // oudere versie leest het blok van 1.1.0
 	if rd == nil {
 		t.Fatal("rustdesk 1.0.0 vindt het blok van 1.1.0 niet")
