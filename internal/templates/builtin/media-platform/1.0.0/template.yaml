@@ -516,6 +516,7 @@ roles:
         - {proto: udp, port: 49160-49200, when: "{{ .params.turn }}", note: Gesprekken TURN-relay (TURN_relay_poorten)}
       ingress_lan:
         - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
+        - {proto: udp, port: 21027, note: "Synchroniseren: lokale ontdekking (Syncthing), alleen LAN"}
       # Browser: TCP 3000 blijft lokaal op de node; browser.<domein> gaat via NPM naar VIP:80.
       publish_npm:
         - {port: 80}

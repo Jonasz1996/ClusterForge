@@ -175,6 +175,10 @@ var Templates = map[string][]portSpec{
 		// pas iets als de plugin aan staat. Alleen het eigen netwerk.
 		lbl("SFTP (plugin)", tcp(ClassLAN, "2222")), lbl("FTP en FTPS (plugin)", tcp(ClassLAN, "2121", "30000:30009")),
 		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445")),
+		// Synchroniseren (plugin sync, Syncthing-protocol): de app publiceert
+		// 22000/tcp op elke node, dus ook op het VIP. 21027/udp is de lokale
+		// ontdekking (broadcast, alleen hetzelfde VLAN; testronde media 8/12).
+		lbl("Synchroniseren (Syncthing)", tcp(ClassLAN, "22000")), lbl("Synchroniseren: lokale ontdekking", udp(ClassLAN, "21027")),
 		// De camera-opnemer op de camera-node (rol camera, 7/12): alleen het
 		// platform (een clusterlid) praat met hem.
 		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640")),
