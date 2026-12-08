@@ -78,3 +78,18 @@ draaien (plugin **ntfy**, Instellingen → Plugins).
 Gebruikers en het token staan op elke node hetzelfde. De bewaarde berichten
 (voor een gsm die even offline was) houdt elke node zelf bij: na een failover
 komen nieuwe berichten meteen, oudere van de vorige node niet.
+
+### Een eigen ntfy-gebruiker per app
+
+Bij de parameter **Apps met een eigen ntfy-gebruiker** (`ntfy_apps`, standaard
+clusterforge, media, vaultx, homepage, cssthema, aiverslag, pentest, zabbix)
+krijgt elke app gebruiker `app-<naam>` met een eigen token. Die mag alleen
+sturen op de topics `<naam>` en `<naam>-*`.
+
+- Apps van ClusterForge (vaultx, homepage, cssthema, media-platform,
+  clusterforge, zabbix) krijgen om het kwartier `NTFY_URL`, `NTFY_TOKEN` en
+  `NTFY_TOPIC` in `/etc/clusterforge/ntfy.env` (0600). Hun systemd-units lezen het
+  via een drop-in `cf-ntfy.conf`; de app ziet het bij haar volgende start. De knop
+  **Nu naar de apps van ClusterForge sturen** op de kaart ntfy doet het meteen.
+- Voor een app buiten ClusterForge toont **Token tonen…** op de kaart ntfy het
+  token (na je code of wachtwoord; het komt in het logboek).

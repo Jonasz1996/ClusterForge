@@ -85,7 +85,14 @@ func (g *Gate) NodeReady(ctx context.Context, nodeID uuid.UUID, since time.Time,
 			if skipped[s] {
 				continue
 			}
-			if _, ok := states[s]; !ok && len(states) > 0 && strings.HasPrefix(s, "cf-") && rt.AgentProtocol < protocol.CFUnitsSince {
+			// Een unit die niet cf-* is, meldt de agent alleen als hij haar
+			// bij naam volgt (WatchedServices). Ontbreekt ze in
+			// UnknownAfter verse heartbeats, dan volgt deze agent haar niet
+			// (8/12: postfix bleef "onbekend" op relay-02 en de uitrol van
+			// ntfy hing). De stap service van de template controleerde al
+			// dat ze draait.
+			untracked := !strings.HasPrefix(s, "cf-") || rt.AgentProtocol < protocol.CFUnitsSince
+			if _, ok := states[s]; !ok && len(states) > 0 && untracked {
 				if missing[s] == nil {
 					missing[s] = map[time.Time]bool{}
 				}

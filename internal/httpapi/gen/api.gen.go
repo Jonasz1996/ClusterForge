@@ -4143,6 +4143,27 @@ func (e NotifyRulesIncidents) Valid() bool {
 	}
 }
 
+// Defines values for NtfyEnvResultState.
+const (
+	Fout   NtfyEnvResultState = "fout"
+	Gelijk NtfyEnvResultState = "gelijk"
+	Nieuw  NtfyEnvResultState = "nieuw"
+)
+
+// Valid indicates whether the value is a known member of the NtfyEnvResultState enum.
+func (e NtfyEnvResultState) Valid() bool {
+	switch e {
+	case Fout:
+		return true
+	case Gelijk:
+		return true
+	case Nieuw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OllamaAccessSourceKind.
 const (
 	OllamaAccessSourceKindClusterforge OllamaAccessSourceKind = "clusterforge"
@@ -15506,8 +15527,32 @@ type NotifySettings struct {
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
 }
 
+// NtfyAppToken defines model for NtfyAppToken.
+type NtfyAppToken struct {
+	App   string `json:"app"`
+	Token string `json:"token"`
+	Topic string `json:"topic"`
+	Url   string `json:"url"`
+	User  string `json:"user"`
+}
+
+// NtfyEnvResult defines model for NtfyEnvResult.
+type NtfyEnvResult struct {
+	App      string             `json:"app"`
+	Cluster  string             `json:"cluster"`
+	Error    *string            `json:"error,omitempty"`
+	Hostname string             `json:"hostname"`
+	State    NtfyEnvResultState `json:"state"`
+}
+
+// NtfyEnvResultState defines model for NtfyEnvResult.State.
+type NtfyEnvResultState string
+
 // NtfyInfo defines model for NtfyInfo.
 type NtfyInfo struct {
+	// Apps Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps)
+	Apps []string `json:"apps"`
+
 	// Available De template van het cluster kent ntfy (postfix-relay 1.1.0 of later)
 	Available bool `json:"available"`
 
@@ -20618,6 +20663,13 @@ type TestNotifyParams struct {
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 
+// RevealNtfyAppTokenJSONBody defines parameters for RevealNtfyAppToken.
+type RevealNtfyAppTokenJSONBody struct {
+	App      string  `json:"app"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // UseNtfyForNotifyJSONBody defines parameters for UseNtfyForNotify.
 type UseNtfyForNotifyJSONBody struct {
 	// Replace true: elk bestaand ntfy-kanaal wijst voortaan hierheen; false: een kanaal erbij
@@ -21528,6 +21580,9 @@ type MuteNotifyJSONRequestBody MuteNotifyJSONBody
 
 // SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
 type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
+// RevealNtfyAppTokenJSONRequestBody defines body for RevealNtfyAppToken for application/json ContentType.
+type RevealNtfyAppTokenJSONRequestBody RevealNtfyAppTokenJSONBody
 
 // UseNtfyForNotifyJSONRequestBody defines body for UseNtfyForNotify for application/json ContentType.
 type UseNtfyForNotifyJSONRequestBody UseNtfyForNotifyJSONBody
@@ -23043,6 +23098,12 @@ type ServerInterface interface {
 	// GetNtfyInfo ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy)
 	// (GET /ntfy/{clusterId})
 	GetNtfyInfo(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
+	// (POST /ntfy/{clusterId}/env)
+	DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+	// (POST /ntfy/{clusterId}/token)
+	RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/use)
 	UseNtfyForNotify(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
@@ -26205,6 +26266,18 @@ func (_ Unimplemented) TestNotify(w http.ResponseWriter, r *http.Request, params
 // GetNtfyInfo ntfy op een Postfix-relaycluster, zoals de app het opent (plugin ntfy)
 // (GET /ntfy/{clusterId})
 func (_ Unimplemented) GetNtfyInfo(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
+// (POST /ntfy/{clusterId}/env)
+func (_ Unimplemented) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+// (POST /ntfy/{clusterId}/token)
+func (_ Unimplemented) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -38841,6 +38914,58 @@ func (siw *ServerInterfaceWrapper) GetNtfyInfo(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DistributeNtfyEnv operation middleware
+func (siw *ServerInterfaceWrapper) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DistributeNtfyEnv(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealNtfyAppToken operation middleware
+func (siw *ServerInterfaceWrapper) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealNtfyAppToken(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UseNtfyForNotify operation middleware
 func (siw *ServerInterfaceWrapper) UseNtfyForNotify(w http.ResponseWriter, r *http.Request) {
 
@@ -44811,6 +44936,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ntfy/{clusterId}/use", wrapper.UseNtfyForNotify)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ntfy/{clusterId}/env", wrapper.DistributeNtfyEnv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ntfy/{clusterId}/token", wrapper.RevealNtfyAppToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.GetNodePentest)

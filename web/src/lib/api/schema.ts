@@ -1603,6 +1603,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ntfy/{clusterId}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy) */
+        post: operations["distributeNtfyEnv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ntfy/{clusterId}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
+        post: operations["revealNtfyAppToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nodes/{nodeId}/pentest": {
         parameters: {
             query?: never;
@@ -11656,6 +11690,23 @@ export interface components {
             topic: string;
             /** @description De ntfy-gebruiker voor de app */
             user: string;
+            /** @description Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps) */
+            apps: string[];
+        };
+        NtfyAppToken: {
+            app: string;
+            user: string;
+            token: string;
+            topic: string;
+            url: string;
+        };
+        NtfyEnvResult: {
+            cluster: string;
+            app: string;
+            hostname: string;
+            /** @enum {string} */
+            state: "nieuw" | "gelijk" | "fout";
+            error?: string;
         };
         FailedDeployNode: {
             /** Format: uuid */
@@ -24856,6 +24907,68 @@ export interface operations {
                             [key: string]: string;
                         };
                     };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    distributeNtfyEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per node wat er gebeurde */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: components["schemas"]["NtfyEnvResult"][];
+                    };
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    revealNtfyAppToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    app: string;
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtfyAppToken"];
                 };
             };
             400: components["responses"]["Error"];

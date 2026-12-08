@@ -115,3 +115,66 @@ func (s *Server) UseNtfyForNotify(w http.ResponseWriter, r *http.Request, id uui
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": res})
 }
+
+func (s *Server) ntfyError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, deploy.ErrNoSpec) {
+		err = mailrelay.ErrNotFound
+	}
+	s.mailrelayError(w, r, err)
+}
+
+func (s *Server) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	if _, ok := requireAdmin(w, r); !ok {
+		return
+	}
+	if !s.mailrelayAvailable(w) {
+		return
+	}
+	if _, err := s.mailrelay.NtfyInfo(r.Context(), id); err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	res, err := s.mailrelay.DistributeEnv(r.Context())
+	if err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": res})
+}
+
+func (s *Server) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if !s.mailrelayAvailable(w) {
+		return
+	}
+	var in gen.RevealNtfyAppTokenJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	// Eerst nakijken of de app bestaat, dan pas om bevestiging vragen.
+	if _, err := s.mailrelay.NtfyInfo(ctx, id); err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "ntfy_token")) {
+		return
+	}
+	tok, err := s.mailrelay.NtfyAppToken(ctx, id, in.App)
+	if err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	if err := s.ev.Write(ctx, s.q, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
+		Action: "ntfy.token_revealed", Payload: map[string]any{"app": in.App},
+	}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, tok)
+}

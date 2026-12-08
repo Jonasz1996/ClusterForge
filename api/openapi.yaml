@@ -1864,6 +1864,53 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}/env:
+    post:
+      operationId: distributeNtfyEnv
+      summary: NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Per node wat er gebeurde
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results: { type: array, items: { $ref: "#/components/schemas/NtfyEnvResult" } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}/token:
+    post:
+      operationId: revealNtfyAppToken
+      summary: Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [app]
+              properties:
+                app: { type: string }
+                password: { type: string, maxLength: 1024 }
+                totp_code: { type: string, maxLength: 10 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NtfyAppToken" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /nodes/{nodeId}/pentest:
     parameters:
       - { name: nodeId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -12953,7 +13000,7 @@ components:
         error: { type: string }
     NtfyInfo:
       type: object
-      required: [available, "on", url, internal, topic, user]
+      required: [available, "on", url, internal, topic, user, apps]
       properties:
         available: { type: boolean, description: De template van het cluster kent ntfy (postfix-relay 1.1.0 of later) }
         "on": { type: boolean, description: De parameter ntfy staat aan }
@@ -12961,6 +13008,25 @@ components:
         internal: { type: string, description: Waar ClusterForge naartoe stuurt (het VIP) }
         topic: { type: string }
         user: { type: string, description: De ntfy-gebruiker voor de app }
+        apps: { type: array, items: { type: string }, description: "Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps)" }
+    NtfyAppToken:
+      type: object
+      required: [app, user, token, topic, url]
+      properties:
+        app: { type: string }
+        user: { type: string }
+        token: { type: string }
+        topic: { type: string }
+        url: { type: string }
+    NtfyEnvResult:
+      type: object
+      required: [cluster, app, hostname, state]
+      properties:
+        cluster: { type: string }
+        app: { type: string }
+        hostname: { type: string }
+        state: { type: string, enum: [nieuw, gelijk, fout] }
+        error: { type: string }
     FailedDeployNode:
       type: object
       required: [id, hostname, role, lifecycle, existing, gone]

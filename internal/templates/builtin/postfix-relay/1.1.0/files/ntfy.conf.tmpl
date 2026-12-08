@@ -9,3 +9,6 @@ ADMIN_PASSWORD='{{ .params.ntfy_password }}'
 # (ClusterForge rekent hetzelfde uit).
 CF_TOKEN='tk_{{ slice (sha256 (printf "cf-ntfy:%s" .params.ntfy_token)) 0 29 }}'
 TOPIC='{{ .params.ntfy_topic }}'
+# Apps met een eigen gebruiker app-<naam>: per app "naam:token", het token
+# afgeleid van ntfy_token en de naam (ClusterForge rekent hetzelfde uit).
+APPS='{{ range names .params.ntfy_apps }}{{ . }}:tk_{{ slice (sha256 (printf "cf-ntfy:%s:%s" $.params.ntfy_token .)) 0 29 }} {{ end }}'

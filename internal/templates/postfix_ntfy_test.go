@@ -9,6 +9,18 @@ import (
 	"testing"
 )
 
+func TestNames(t *testing.T) {
+	if got := strings.Join(Names("media, vaultx homepage,media"), "|"); got != "media|vaultx|homepage" {
+		t.Fatal(got)
+	}
+	if Names(nil) != nil || Names("") != nil {
+		t.Fatal("leeg")
+	}
+	if NtfyAppToken("x", "media") == NtfyAppToken("x", "vaultx") || !strings.HasPrefix(NtfyAppToken("x", "media"), "tk_") || len(NtfyAppToken("x", "media")) != 32 {
+		t.Fatal("app-token")
+	}
+}
+
 func TestNtfyToken(t *testing.T) {
 	tok := NtfyToken("cf-geheim-123456")
 	if !regexp.MustCompile(`^tk_[a-f0-9]{29}$`).MatchString(tok) {
@@ -142,8 +154,11 @@ func TestNtfyCtl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"NTFY_AUTH_USERS='beheer:$2y$10$hash-App:admin,clusterforge:$2y$10$hash-tk_:user'", "NTFY_AUTH_ACCESS='clusterforge:*:wo'",
-		"NTFY_AUTH_TOKENS='clusterforge:" + NtfyToken("cf-geheim-123456") + ":ClusterForge'"} {
+	for _, w := range []string{"NTFY_AUTH_USERS='beheer:$2y$10$hash-App:admin,clusterforge:$2y$10$hash-tk_:user,", "NTFY_AUTH_ACCESS='clusterforge:*:wo,",
+		"NTFY_AUTH_TOKENS='clusterforge:" + NtfyToken("cf-geheim-123456") + ":ClusterForge,",
+		// Elke app een eigen gebruiker en token, alleen sturen op <naam> en <naam>-*.
+		",app-media:$2y$10$hash-tk_:user,", ",app-media:media:wo,app-media:media-*:wo,", ",app-media:" + NtfyAppToken("cf-geheim-123456", "media") + ":media,",
+		",app-zabbix:" + NtfyAppToken("cf-geheim-123456", "zabbix") + ":zabbix'"} {
 		if !strings.Contains(string(env), w) {
 			t.Errorf("ntfy.env mist %q:\n%s", w, env)
 		}
@@ -152,8 +167,9 @@ func TestNtfyCtl(t *testing.T) {
 		t.Errorf("ntfy.env moet 0600 zijn: %v", fi)
 	}
 	calls, _ := os.ReadFile(filepath.Join(dir, "htpasswd.calls"))
-	if n := strings.Count(string(calls), "x"); n != 2 {
-		t.Errorf("htpasswd %d keer, verwacht 2 (één keer per wachtwoord)", n)
+	// beheer, clusterforge en 8 apps: één keer per wachtwoord, ook na twee starts.
+	if n := strings.Count(string(calls), "x"); n != 10 {
+		t.Errorf("htpasswd %d keer, verwacht 10 (één keer per wachtwoord)", n)
 	}
 	if out, err := run("applied"); err != nil {
 		t.Errorf("applied na de start: %v %s", err, out)

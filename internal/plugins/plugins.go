@@ -91,7 +91,7 @@ var Catalog = []Plugin{
 	{Key: "losse-containers", Name: "Losse containers naast ClusterForge", Description: "Containers op de nodes van het mediacluster die niet van ClusterForge zijn (een oude stack ernaast) melden, met dubbele bovenaan, en ze na bevestiging opruimen.",
 		Default: true, Requires: []string{"docker"}, Web: []string{"/docker/los"}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
-		Default: true, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
+		Default: true, Loops: []string{"ntfyenv"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",
 		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",

@@ -437,6 +437,24 @@ var funcs = template.FuncMap{
 	// sha256 geeft de sha256 van tekst in hex, zoals een PSK die van een
 	// geheim afgeleid is.
 	"sha256": func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) },
+	// names splitst een lijst namen op komma's en spaties; nil of leeg geeft
+	// geen.
+	"names": Names,
+}
+
+// Names splitst een lijst namen, zoals "media, vaultx homepage", op komma's
+// en spaties; dubbele vallen weg.
+func Names(v any) []string {
+	if v == nil {
+		return nil
+	}
+	var out []string
+	for _, f := range strings.FieldsFunc(fmt.Sprint(v), func(r rune) bool { return r == ',' || r == ' ' }) {
+		if !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 func pgSize(v any) string {
@@ -1064,5 +1082,12 @@ func (t *Template) selfTest() error {
 // ntfy.conf hetzelfde uit.
 func NtfyToken(secret string) string {
 	h := sha256.Sum256([]byte("cf-ntfy:" + secret))
+	return "tk_" + hex.EncodeToString(h[:])[:29]
+}
+
+// NtfyAppToken is het token van gebruiker app-<app> op die server; de
+// template rekent in ntfy.conf (APPS) hetzelfde uit.
+func NtfyAppToken(secret, app string) string {
+	h := sha256.Sum256([]byte("cf-ntfy:" + secret + ":" + app))
 	return "tk_" + hex.EncodeToString(h[:])[:29]
 }

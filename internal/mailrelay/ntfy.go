@@ -2,14 +2,18 @@ package mailrelay
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Jonasz1996/clusterforge/internal/deploy"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 // ntfy op de Postfix-relay (template 1.1.0, plugin ntfy): de stand per node
@@ -42,6 +46,8 @@ type NtfyInfo struct {
 	Internal string `json:"internal"`
 	Topic    string `json:"topic"`
 	User     string `json:"user"`
+	// Apps hebben elk een gebruiker app-<naam> met een eigen token.
+	Apps []string `json:"apps"`
 }
 
 func (s *Service) ntfyParams(ctx context.Context, cluster uuid.UUID) (NtfyInfo, *deploy.Desired, error) {
@@ -71,6 +77,10 @@ func (s *Service) ntfyParams(ctx context.Context, cluster uuid.UUID) (NtfyInfo, 
 		info.URL = u
 	}
 	info.Topic, info.User = str("ntfy_topic"), str("ntfy_user")
+	info.Apps = templates.Names(p["ntfy_apps"])
+	if info.Apps == nil {
+		info.Apps = []string{}
+	}
 	return info, d, nil
 }
 
@@ -117,4 +127,231 @@ func (s *Service) UseNtfy(ctx context.Context, actor events.Actor, userID *uuid.
 		}
 	}
 	return out, nil
+}
+
+// AppToken is het token van een app (gebruiker app-<naam>) op de ntfy van
+// het cluster.
+type AppToken struct {
+	App   string `json:"app"`
+	User  string `json:"user"`
+	Token string `json:"token"`
+	Topic string `json:"topic"`
+	URL   string `json:"url"`
+}
+
+// NtfyAppToken geeft het token van een app; de API vraagt eerst een
+// bevestiging en zet het in het logboek.
+func (s *Service) NtfyAppToken(ctx context.Context, cluster uuid.UUID, app string) (AppToken, error) {
+	info, _, err := s.ntfyParams(ctx, cluster)
+	if err != nil {
+		return AppToken{}, err
+	}
+	if !info.On {
+		return AppToken{}, &FieldError{"ntfy staat uit op dit cluster"}
+	}
+	if !slices.Contains(info.Apps, app) {
+		return AppToken{}, &FieldError{"geen app " + app + " bij Apps met een eigen ntfy-gebruiker"}
+	}
+	sec, err := s.Specs.OpenSecrets(ctx, cluster, []string{"ntfy_token"})
+	if err != nil {
+		return AppToken{}, err
+	}
+	return AppToken{App: app, User: "app-" + app, Token: templates.NtfyAppToken(sec["ntfy_token"], app), Topic: app, URL: info.Internal}, nil
+}
+
+// AppTemplates zijn de templates van ClusterForge waarvan de nodes
+// NTFY_URL, NTFY_TOKEN en NTFY_TOPIC krijgen: de app-naam in ntfy_apps en
+// de units die /etc/clusterforge/ntfy.env lezen (via een drop-in).
+var AppTemplates = map[string]struct {
+	App   string
+	Units []string
+}{
+	"vaultx":         {"vaultx", []string{"cf-vaultx"}},
+	"homepage":       {"homepage", []string{"cf-homepage-api", "cf-homepage-worker"}},
+	"cssthema":       {"cssthema", []string{"cf-cssthema-api", "cf-cssthema-worker"}},
+	"media-platform": {"media", []string{"cf-platform"}},
+	"clusterforge":   {"clusterforge", []string{"cf-clusterforge"}},
+	"zabbix":         {"zabbix", nil},
+}
+
+// EnvFile is waar de nodes van een app NTFY_URL, NTFY_TOKEN en NTFY_TOPIC
+// vinden.
+const EnvFile = "/etc/clusterforge/ntfy.env"
+
+// EnvResult is wat het verdelen op één node deed.
+type EnvResult struct {
+	Cluster  string `json:"cluster"`
+	App      string `json:"app"`
+	Hostname string `json:"hostname"`
+	// State is "nieuw" (geschreven), "gelijk" of "fout".
+	State string `json:"state"`
+	Error string `json:"error,omitempty"`
+}
+
+// EnvScript schrijft ntfy.env en de drop-ins als ze anders zijn; het
+// token komt nooit in de uitvoer.
+func EnvScript(url, token, topic string, units []string) string {
+	var b strings.Builder
+	b.WriteString("set -eu\numask 077\nf=" + EnvFile + "\nchanged=0\nmkdir -p /etc/clusterforge\n")
+	fmt.Fprintf(&b, "want=$(printf 'NTFY_URL=%%s\\nNTFY_TOKEN=%%s\\nNTFY_TOPIC=%%s' %s %s %s)\n", shellQuote(url), shellQuote(token), shellQuote(topic))
+	b.WriteString("if [ \"$(cat \"$f\" 2>/dev/null)\" != \"$want\" ]; then printf '%s\\n' \"$want\" > \"$f.tmp\" && mv -f \"$f.tmp\" \"$f\"; changed=1; fi\n")
+	b.WriteString("reload=0\nunits=''\n")
+	for _, u := range units {
+		fmt.Fprintf(&b, "if systemctl cat %[1]s.service >/dev/null 2>&1; then d=/etc/systemd/system/%[1]s.service.d; "+
+			"w=$(printf '# Beheerd door ClusterForge (plugin ntfy).\\n[Service]\\nEnvironmentFile=-%[2]s'); "+
+			"if [ \"$(cat \"$d/cf-ntfy.conf\" 2>/dev/null)\" != \"$w\" ]; then umask 022; mkdir -p \"$d\"; printf '%%s\\n' \"$w\" > \"$d/cf-ntfy.conf\"; reload=1; changed=1; fi; units=\"$units %[1]s\"; fi\n", u, EnvFile)
+	}
+	b.WriteString("[ $reload = 0 ] || systemctl daemon-reload\n")
+	b.WriteString("if [ $changed = 1 ]; then echo \"CFNTENV nieuw$units\"; else echo \"CFNTENV gelijk$units\"; fi\n")
+	return b.String()
+}
+
+type relay struct {
+	cluster uuid.UUID
+	name    string
+	info    NtfyInfo
+	secret  string
+}
+
+// relays geeft de Postfix-relays met ntfy aan.
+func (s *Service) relays(ctx context.Context) ([]relay, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, name FROM clusters WHERE template_name = $1 ORDER BY lower(name)`, Template)
+	if err != nil {
+		return nil, err
+	}
+	type c struct {
+		id   uuid.UUID
+		name string
+	}
+	var cs []c
+	for rows.Next() {
+		var x c
+		if err := rows.Scan(&x.id, &x.name); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		cs = append(cs, x)
+	}
+	rows.Close()
+	var out []relay
+	for _, x := range cs {
+		info, _, err := s.ntfyParams(ctx, x.id)
+		if err != nil || !info.On {
+			continue
+		}
+		sec, err := s.Specs.OpenSecrets(ctx, x.id, []string{"ntfy_token"})
+		if err != nil {
+			s.log.Warn("ntfy-token lezen", "cluster", x.name, "err", err)
+			continue
+		}
+		out = append(out, relay{cluster: x.id, name: x.name, info: info, secret: sec["ntfy_token"]})
+	}
+	return out, nil
+}
+
+// DistributeEnv zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC op de nodes van de
+// apps van ClusterForge (AppTemplates) die in ntfy_apps van de eerste
+// Postfix-relay met ntfy staan. Apps lezen het bij hun volgende start.
+func (s *Service) DistributeEnv(ctx context.Context) ([]EnvResult, error) {
+	if s.Specs == nil {
+		return nil, ErrNotFound
+	}
+	rs, err := s.relays(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(rs) == 0 {
+		return nil, &FieldError{"geen Postfix-relay met ntfy aan"}
+	}
+	r := rs[0]
+	rows, err := s.pool.Query(ctx, `
+SELECT c.name, c.template_name, n.id, n.hostname, coalesce(st.heartbeat_at > now() - interval '2 minutes', false)
+FROM clusters c JOIN nodes n ON n.cluster_id = c.id LEFT JOIN node_status st ON st.node_id = n.id
+WHERE c.template_name = ANY($1) ORDER BY lower(c.name), lower(n.hostname)`, appTemplateNames())
+	if err != nil {
+		return nil, err
+	}
+	type target struct {
+		cluster, tpl, host string
+		id                 uuid.UUID
+		online             bool
+	}
+	var ts []target
+	for rows.Next() {
+		var t target
+		if err := rows.Scan(&t.cluster, &t.tpl, &t.id, &t.host, &t.online); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ts = append(ts, t)
+	}
+	rows.Close()
+	out := []EnvResult{}
+	for _, t := range ts {
+		at := AppTemplates[t.tpl]
+		if !slices.Contains(r.info.Apps, at.App) {
+			continue
+		}
+		res := EnvResult{Cluster: t.cluster, App: at.App, Hostname: t.host}
+		if !t.online || s.Run == nil {
+			res.State, res.Error = "fout", "agent niet verbonden"
+			out = append(out, res)
+			continue
+		}
+		c := &capture{}
+		spec := protocol.RunSpec{ID: "cf-ntfyenv-" + uuid.NewString(), Kind: protocol.RunScript, Title: "ntfy-env",
+			Script: EnvScript(r.info.Internal, templates.NtfyAppToken(r.secret, at.App), at.App, at.Units), TimeoutSeconds: 60}
+		st, err := s.Run.DoWith(ctx, c, &memState{}, t.id, spec)
+		switch {
+		case err != nil:
+			res.State, res.Error = "fout", err.Error()
+		case st.State != protocol.RunOK:
+			res.State, res.Error = "fout", "script: "+string(st.State)
+		default:
+			res.State = "fout"
+			for _, l := range c.lines {
+				if i := strings.Index(l, "CFNTENV "); i >= 0 {
+					res.State = strings.Fields(l[i+8:])[0]
+				}
+			}
+		}
+		out = append(out, res)
+	}
+	return out, nil
+}
+
+func appTemplateNames() []string {
+	out := make([]string, 0, len(AppTemplates))
+	for k := range AppTemplates {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// WatchEnv verdeelt de ntfy-gegevens om het kwartier (plugin ntfy, lus
+// ntfyenv).
+func (s *Service) WatchEnv(ctx context.Context) {
+	t := time.NewTimer(2 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		res, err := s.DistributeEnv(ctx)
+		var fe *FieldError
+		switch {
+		case errors.As(err, &fe):
+		case err != nil && ctx.Err() == nil:
+			s.log.Warn("ntfy-gegevens verdelen", "err", err)
+		}
+		for _, r := range res {
+			if r.State == "nieuw" {
+				s.log.Info("ntfy-gegevens gezet", "cluster", r.Cluster, "node", r.Hostname, "app", r.App)
+			}
+		}
+		t.Reset(15 * time.Minute)
+	}
 }

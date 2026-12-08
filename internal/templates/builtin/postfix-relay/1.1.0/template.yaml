@@ -132,6 +132,18 @@ params:
     help: Het topic waarop ClusterForge zijn meldingen zet. Abonneer je er in de app op.
     default: clusterforge
     pattern: '[A-Za-z0-9_-]{1,64}'
+  - name: ntfy_apps
+    type: string
+    label: Apps met een eigen ntfy-gebruiker
+    help: >-
+      Komma-gescheiden namen. Elke app krijgt gebruiker app-<naam> met een
+      eigen token en mag alleen sturen op de topics <naam> en <naam>-*.
+      ClusterForge zet NTFY_URL, NTFY_TOKEN en NTFY_TOPIC in
+      /etc/clusterforge/ntfy.env op de nodes van zijn eigen apps; het token
+      van een app buiten ClusterForge toon je op de kaart ntfy.
+    default: clusterforge,media,vaultx,homepage,cssthema,aiverslag,pentest,zabbix
+    optional: true
+    pattern: '[a-z0-9][a-z0-9-]{0,30}( ?, ?[a-z0-9][a-z0-9-]{0,30}){0,29}'
   - name: ntfy_cache_hours
     type: int
     label: ntfy-berichten bewaren (uren)
@@ -183,7 +195,7 @@ params:
 roles:
   - name: relay
     network:
-      egress_fqdn: [ntfy.sh, fcm.googleapis.com, oauth2.googleapis.com]
+      egress_fqdn: [ntfy.sh, archive.ntfy.sh, fcm.googleapis.com, oauth2.googleapis.com]
       egress_ports:
         - {proto: tcp, port: 587, to: smtp-relay.brevo.com, note: Smarthost Brevo}
       ingress_lan:

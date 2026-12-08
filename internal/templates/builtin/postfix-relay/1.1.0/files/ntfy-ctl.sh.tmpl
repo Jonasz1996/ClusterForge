@@ -59,14 +59,25 @@ voorstart() {
   mkdir -p "$STATE" && chmod 700 "$STATE"
   admin=$(hash_of admin "$ADMIN_PASSWORD") || fail "hash van het wachtwoord maken (htpasswd)"
   cf=$(hash_of clusterforge "$CF_TOKEN") || fail "hash voor ClusterForge maken (htpasswd)"
+  # Per app: gebruiker app-<naam>, alleen sturen op <naam> en <naam>-*.
+  users="$ADMIN_USER:$admin:admin,clusterforge:$cf:user"
+  access="clusterforge:*:wo"
+  tokens="clusterforge:$CF_TOKEN:ClusterForge"
+  for a in ${APPS:-}; do
+    name=${a%%:*} tok=${a#*:}
+    h=$(hash_of "app-$name" "$tok") || fail "hash voor app-$name maken (htpasswd)"
+    users="$users,app-$name:$h:user"
+    access="$access,app-$name:$name:wo,app-$name:$name-*:wo"
+    tokens="$tokens,app-$name:$tok:$name"
+  done
   tmp=$ENVF.tmp
   (
     umask 077
     {
       echo "# Beheerd door ClusterForge (ntfy-ctl.sh voorstart); niet aanpassen."
-      echo "NTFY_AUTH_USERS='$ADMIN_USER:$admin:admin,clusterforge:$cf:user'"
-      echo "NTFY_AUTH_ACCESS='clusterforge:*:wo'"
-      echo "NTFY_AUTH_TOKENS='clusterforge:$CF_TOKEN:ClusterForge'"
+      echo "NTFY_AUTH_USERS='$users'"
+      echo "NTFY_AUTH_ACCESS='$access'"
+      echo "NTFY_AUTH_TOKENS='$tokens'"
     } > "$tmp"
   ) || fail "$ENVF schrijven"
   mv -f "$tmp" "$ENVF"
@@ -133,6 +144,8 @@ status() {
   echo "cf-ntfy:    $(sysctl_ is-active cf-ntfy 2>/dev/null)"
   if healthy; then echo "ntfy:       antwoordt gezond ($(version))"; else echo "ntfy:       antwoordt NIET op $HTTP"; fi
   echo "topic:      $TOPIC (ClusterForge mag alleen sturen)"
+  n=0; for a in ${APPS:-}; do n=$((n + 1)); done
+  echo "apps:       $n met een eigen gebruiker app-<naam>: $(for a in ${APPS:-}; do printf '%s ' "${a%%:*}"; done)"
   return 0
 }
 
