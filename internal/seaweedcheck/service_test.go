@@ -98,7 +98,7 @@ func TestServiceFsckAndMount(t *testing.T) {
 	if c.Last == nil || c.Last.State != "missing" || c.Last.Lost != 2 || c.Last.Partial != 1 || len(c.Last.Files) != 3 || c.FsckNode != "media1" {
 		t.Fatalf("laatste run %+v", c.Last)
 	}
-	if len(c.Versions) != 2 || !hasNotice(c.Notices, "niet overal dezelfde versie") || !hasNotice(c.Notices, "ouder dan 4.57 op media1") || !hasNotice(c.Notices, "2 bestanden") {
+	if len(c.Versions) != 2 || !hasNotice(c.Notices, "niet overal dezelfde versie") || !hasNotice(c.Notices, "2 bestanden") {
 		t.Errorf("aandacht %+v", c.Notices)
 	}
 	if got := countEvents(t, s, EventFsckLost); got != 1 {

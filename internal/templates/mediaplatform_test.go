@@ -1207,7 +1207,7 @@ func TestMediaPlatformReplicatie(t *testing.T) {
 		}
 		in, _ := os.ReadFile(filepath.Join(n.dir, "weed-in"))
 		if want := "lock\nvolume.configure.replication -volumeId 2 -replication 002\n" +
-			"volume.configure.replication -volumeId 5 -replication 002\nvolume.fix.replication\nunlock\n"; string(in) != want {
+			"volume.configure.replication -volumeId 5 -replication 002\nvolume.fix.replication -force -doDelete=false\nunlock\n"; string(in) != want {
 			t.Errorf("weed shell (pretty %v):\n%s", pretty, in)
 		}
 		if !strings.Contains(n.log(), "weed shell -master=127.0.0.1:9333") {
@@ -1713,8 +1713,8 @@ func TestMediaPlatformMountHangt(t *testing.T) {
 	if _, err := os.Stat(hangt); err != nil {
 		t.Fatal("geen begin van het hangen")
 	}
-	// 2 min later nog altijd: eerst SIGTERM (kapotte bestanden 8/12: dan
-	// schrijft weed mount nog weg wat open staat), nog geen KILL.
+	// 2 min later nog altijd: eerst SIGTERM (kapotte bestanden 8/12), nog
+	// geen KILL.
 	n.set(map[string]*string{"run-mount.hangt": on(fmt.Sprintf("%d\n", time.Now().Unix()-120))})
 	out, err := n.run("check")
 	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(n.log(), "systemctl kill -s TERM cf-platform-mount\n") ||
@@ -1785,6 +1785,41 @@ func TestMediaPlatformVerfrisWachtOpSchrijven(t *testing.T) {
 	})
 	if out, err := n2.run("check"); err != nil || !strings.Contains(n2.log(), "systemd-run --no-block --unit=cf-platform-verfris") {
 		t.Fatalf("verfris dicht bij MemoryMax: %v %s\n%s", err, out, n2.log())
+	}
+}
+
+// TestMediaPlatformMountStop: ExecStop van cf-platform-mount wacht tot het
+// wisselbestand leeg is (hoogstens MOUNT_STOP_WACHT s), anders meteen
+// (kapotte bestanden 8/12).
+func TestMediaPlatformMountStop(t *testing.T) {
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	if !strings.Contains(files["/etc/systemd/system/cf-platform-mount.service"], "ExecStop=/usr/local/lib/clusterforge/platform-ctl.sh mount-stop") {
+		t.Fatal("geen ExecStop mount-stop in de unit")
+	}
+	n := newMPNode(t, files)
+	start := time.Now()
+	if out, err := n.run("mount-stop"); err != nil || strings.Contains(out, "LET OP") || time.Since(start) > 30*time.Second {
+		t.Fatalf("niets weg te schrijven: meteen stoppen: %v %s", err, out)
+	}
+	n.set(map[string]*string{"weedcache/write/swap-1": on("data die nog weg moet")})
+	cmd := n.cmd("mount-stop")
+	cmd.Env = append(cmd.Env, "MOUNT_STOP_WACHT=3")
+	start = time.Now()
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "pas als alles weggeschreven is") || !strings.Contains(string(out), "LET OP") || time.Since(start) < 2*time.Second {
+		t.Fatalf("wisselbestand niet leeg: wachten en dan waarschuwen: %v %s", err, out)
+	}
+	// Wordt het leeg tijdens het wachten, dan stopt hij meteen daarna.
+	go func() {
+		time.Sleep(2 * time.Second)
+		_ = os.Remove(filepath.Join(n.dir, "weedcache/write/swap-1"))
+	}()
+	cmd = n.cmd("mount-stop")
+	cmd.Env = append(cmd.Env, "MOUNT_STOP_WACHT=60")
+	out, err = cmd.CombinedOutput()
+	if err != nil || strings.Contains(string(out), "LET OP") || !strings.Contains(string(out), "alles weggeschreven, nu stoppen") {
+		t.Fatalf("leeg tijdens het wachten: %v %s", err, out)
 	}
 }
 
@@ -2059,7 +2094,7 @@ func TestMediaPlatformSchrijf001(t *testing.T) {
 	}
 	in, _ := os.ReadFile(filepath.Join(n.dir, "weed-in"))
 	if want := "lock\nvolume.configure.replication -volumeId 12 -replication 002\n" +
-		"volume.configure.replication -volumeId 13 -replication 002\nvolume.fix.replication\nunlock\n"; string(in) != want {
+		"volume.configure.replication -volumeId 13 -replication 002\nvolume.fix.replication -force -doDelete=false\nunlock\n"; string(in) != want {
 		t.Errorf("weed shell met drie nodes:\n%s", in)
 	}
 	// Een node weg: niets omzetten, en --check blijft groen.

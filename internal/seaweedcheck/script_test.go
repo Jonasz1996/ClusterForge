@@ -221,14 +221,3 @@ func TestSchedule(t *testing.T) {
 		t.Error("hoogstens één per dag")
 	}
 }
-
-func TestVersionBefore(t *testing.T) {
-	for _, c := range []struct {
-		v    string
-		want bool
-	}{{"30GB 4.56", true}, {"4.57", false}, {"4.58", false}, {"3.97", true}, {"30GB 4.57 abcdef", false}, {"", false}, {"dev", false}} {
-		if got := VersionBefore(c.v, MinVersion); got != c.want {
-			t.Errorf("%q: %v", c.v, got)
-		}
-	}
-}

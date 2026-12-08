@@ -115,8 +115,8 @@ HANGT=/run/cf-platform-mount.hangt
 HANG_KILL=/run/cf-platform-mount.gedood
 HANG_WACHT=60
 # Eerst SIGTERM, pas HANG_TERM_WACHT s later SIGKILL (kapotte bestanden 8/12):
-# weed mount (4.57+) schrijft bij SIGTERM wat open staat nog weg (hoogstens
-# 30 s). Meteen KILL liet wat de kernel al bevestigd had verloren gaan.
+# met SIGTERM ruimt weed mount zelf op (en nieuwere versies schrijven dan nog
+# weg wat open staat); meteen KILL laat dat niet toe.
 HANG_TERM=/run/cf-platform-mount.term
 HANG_TERM_WACHT=35
 # Stilstaand log van de app (testronde media 8/12): de container draaide en
@@ -347,7 +347,7 @@ mount_probe() {
   return 0
 }
 # mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount stoppen: eerst
-# SIGTERM (hij schrijft dan nog weg wat open staat), en antwoordt hij
+# SIGTERM, en antwoordt hij
 # HANG_TERM_WACHT s later nog niet, SIGKILL. check (keepalived) wacht er nooit
 # op: elke stap gebeurt bij een volgende aanroep.
 mount_hangt() {
@@ -360,7 +360,7 @@ mount_hangt() {
     '' | *[!0-9]*)
       [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
       echo "$nu" >"$HANG_TERM"
-      echo "weed mount antwoordt al $((nu - sinds)) s niet: SIGTERM (wegschrijven wat open staat), SIGKILL na ${HANG_TERM_WACHT} s" >&2
+      echo "weed mount antwoordt al $((nu - sinds)) s niet: SIGTERM, SIGKILL na ${HANG_TERM_WACHT} s" >&2
       systemctl kill -s TERM cf-platform-mount
       return 0 ;;
   esac
@@ -1088,6 +1088,54 @@ verfris_nodig() {
 schrijft_nog() {
   [ -n "$(find "$MOUNT_CACHE/write" -type f -size +0 2>/dev/null | head -n 1)" ]
 }
+# --- veilig stoppen van de mount (ExecStop van cf-platform-mount) -----------
+# Kapotte bestanden 8/12: weed mount (3.97) schrijft bij SIGTERM niet meer
+# weg wat nog in zijn schrijfcache staat (geheugen en wisselbestand), en een
+# flush die nog loopt, breekt af. Elke stop of herstart van cf-platform-mount
+# (Toepassen, verfris, back-up, systemctl) wacht daarom eerst tot geen enkel
+# proces nog een bestand op de mount open heeft om te schrijven en het
+# wisselbestand leeg is, hoogstens MOUNT_STOP_WACHT s. Nooit iets op de
+# FUSE-mount zelf: alleen /proc, mountinfo en de lokale cache.
+MOUNT_STOP_WACHT=${MOUNT_STOP_WACHT:-600}
+# Het apparaat (major:minor) van de mount, uit mountinfo; leeg als niet gemount.
+mount_dev() { awk -v m="$DATA" '$5 == m { print $3; exit }' /proc/self/mountinfo 2>/dev/null; }
+# schrijvers: pid's met een bestand op de mount open om te schrijven (ook in
+# containers: daar heet het pad anders, dus op apparaat). stat hoogstens 2 s.
+schrijvers() {
+  dev=$(mount_dev)
+  [ -n "$dev" ] || return 0
+  for fd in /proc/[0-9]*/fd/*; do
+    l=$(readlink "$fd" 2>/dev/null) || continue
+    case "$l" in /*) ;; *) continue ;; esac
+    case "$l" in /dev/* | /proc/* | /sys/* | "$MOUNT_CACHE"/*) continue ;; esac
+    p=${fd#/proc/}; p=${p%%/*}; n=${fd##*/}
+    fl=$(sed -n 's/^flags:[[:space:]]*//p' "/proc/$p/fdinfo/$n" 2>/dev/null)
+    # Laatste octale cijfer van flags: O_ACCMODE (0 lezen, 1 of 2 schrijven).
+    case "$fl" in 0[0-7]*) ;; *) continue ;; esac
+    case "${fl#"${fl%?}"}" in 0 | 4) continue ;; esac
+    [ "$(timeout 2 stat -L -c '%Hd:%Ld' "$fd" 2>/dev/null)" = "$dev" ] && echo "$p"
+  done | sort -u
+}
+mount_stop() {
+  tot=$(($(date +%s) + MOUNT_STOP_WACHT))
+  gemeld=
+  while :; do
+    s=$(schrijvers | grep -c .)
+    if [ "$s" = 0 ] && ! schrijft_nog; then
+      [ -n "$gemeld" ] && echo "weed mount: alles weggeschreven, nu stoppen"
+      return 0
+    fi
+    if [ "$(date +%s)" -ge "$tot" ]; then
+      echo "LET OP: weed mount stopt na ${MOUNT_STOP_WACHT} s terwijl er nog geschreven wordt ($s processen schrijven, wisselbestand niet leeg); wat niet weg is, kan verloren gaan" >&2
+      return 0
+    fi
+    if [ -z "$gemeld" ]; then
+      echo "weed mount stopt pas als alles weggeschreven is: $s processen schrijven op $DATA, wisselbestand $(du -sh "$MOUNT_CACHE/write" 2>/dev/null | cut -f1) (hoogstens ${MOUNT_STOP_WACHT} s)"
+      gemeld=1
+    fi
+    sleep 2
+  done
+}
 # verfris: het platform hier stoppen (als het draait), weed mount herstarten
 # (en zo zijn geheugen terug), wachten tot hij weer antwoordt en het platform
 # weer starten. check (keepalived) laat het VIP zolang hier.
@@ -1789,7 +1837,9 @@ replicatie() {
   say "$other volumes naar replicatie $REPLICATIE, dan de ontbrekende kopieën maken"
   { echo lock
     for id in $(volumes_other); do echo "volume.configure.replication -volumeId $id -replication $REPLICATIE"; done
-    echo volume.fix.replication
+    # -force: zonder doet SeaweedFS (3.97) alleen een simulatie en kwam de
+    # derde kopie er nooit. -doDelete=false: nooit een kopie wissen (8/12).
+    echo "volume.fix.replication -force -doDelete=false"
     echo unlock; } | /usr/local/bin/weed shell -master=127.0.0.1:9333
   left=$(volumes_other | wc -l)
   echo "Nog $left volumes niet op $REPLICATIE"
@@ -2231,6 +2281,7 @@ case "${1:-}" in
   arr-klaar) arr_klaar ;;
   gpu) shift; gpu "$@" ;;
   mount) mount_start ;;
+  mount-stop) mount_stop ;;
   geheugen) geheugen ;;
   verfris) verfris ;;
   mount-debug) shift; mount_debug "$@" ;;

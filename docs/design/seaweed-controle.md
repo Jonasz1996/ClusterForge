@@ -30,54 +30,74 @@ geïmporteerd werden, en 2 logbestanden van Prowlarr. Lezen gaf EIO, en zo'n
 
 ## Onderzoek: waarom verdwijnen chunks terwijl de filer-entry blijft?
 
-Wat fsck zegt: de entry in de filer verwijst naar needles die **geen enkele**
-volume server heeft. Een kapotte schijf of een verloren replica laat er
-minstens één kopie over. Dus is de chunk ofwel door de filer als "garbage"
-gewist (de filer wist bij elke update de chunks die de nieuwe lijst niet meer
-noemt), ofwel stond hij nooit in een volume terwijl de entry er toch naar
-verwijst.
+Correctie 8/12: het mediacluster draait overal **3.97** (master, filer,
+volume én `weed mount` "30GB 3.97 76452ab59"), `latest` is nooit gebruikt.
+De eerste analyse (ongepinde versies, fixes van nov-dec in 4.5x) klopt dus
+niet en is weggehaald.
 
-Wat in onze opzet meespeelt:
+Gegevens: 30 mkv's van 1,2-1,9 GB, op 3/12 tussen 08:57 en 09:21 via de
+mount geschreven (import door arr), mount met `-concurrentWriters 8`,
+`-cacheDirWrite /var/cache/weed-mount/write`, MemoryMax 2G. Rond dat
+tijdstip is `platform.env` aangepast (back-up `voor-qbit46-20261203`).
+Toepassen herstart dan `cf-platform-mount` en, door `Requires=`, ook het
+platform.
 
-1. **Image `chrislusf/seaweedfs:latest`, niet vastgezet.** `platform-weed.sh`
-   haalt het image alleen als het ontbreekt: elke node houdt de versie van
-   het moment waarop hij het haalde, en de mount (weed uit hetzelfde image)
-   kan een andere versie zijn dan de filer op een andere node. Op 3/12 was
-   `latest` hoogstens 4.56 (30/11). SeaweedFS repareerde net in die weken
-   fouten in precies deze hoek (filer/mount wist levende chunks):
-   - #12940 (24/11): bij gelijke tijdstempels zag de filer een levende chunk
-     als garbage;
-   - #12992 (27/11): garbage vergelijken op needle in plaats van op de
-     schrijfwijze van de file id;
-   - #13224 (2/12): manifesten bij een update;
-   - #13373 (4/12, in 4.57): weed mount liet bij SIGTERM gebufferde
-     schrijfacties vallen die de kernel al bevestigd had;
-   - #13528 (8/12, na 4.57): een mount vouwt sinds 6/11 (#12462) elke 256
-     kleine chunks samen in een manifest; dat vouwen veranderde de chunks
-     terwijl uploads ze lazen, waarna de garbage-controle chunks zonder id
-     zag.
-   De twee Prowlarr-logs (bestanden die met kleine stukjes groeien, dus veel
-   kleine chunks) passen bij dat vouwen; grote afleveringen van 1-2 GB zijn
-   500-1000 chunks van 2 MB.
-2. **Herstarts van de mount tijdens een grote import.** De mount buffert tot
-   1 GB (`-writeBufferSizeMB`); `verfris` herstart hem boven 1536 MB, de
-   waakhond doodde hem meteen met SIGKILL, en MemoryMax 2G doodt hem hard.
-   Zo'n stop verliest wat nog niet weggeschreven was (gaten of afgekapte
-   bestanden), en vóór 4.57 ook bij een gewone SIGTERM. Op zich geeft dat
-   geen ontbrekende chunks in fsck, maar het vergroot de kans op de races
-   hierboven.
+Wat fsck zegt: de entry verwijst naar needles die **geen enkele** volume
+server heeft. Een kapotte schijf laat minstens één kopie over, dus zijn de
+chunks gewist (de filer wist bij elke update van een entry de chunks die de
+nieuwe lijst niet meer noemt) of nooit geschreven.
 
-Zonder de logs van 3/12 is de precieze oorzaak niet te bewijzen. Wat het
-beslist: de versie per node (`weed version`, ook op de pagina), het journal
-van `cf-platform-mount` rond 3/12 08:50-09:40 (OOM, kill, uploadfouten) en
-de volumes van de kapotte bestanden (een volume dat niet meer bestaat staat
-apart in de lijst).
+Wat de bron van 3.97 zegt (`weed/mount/weedfs_file_sync.go`, `doFlush`):
+de mount wacht tot alle uploads klaar zijn (`FlushData`) en zet pas daarna
+de chunks in de entry (`CreateEntry`). Een chunk komt alleen in de lijst na
+een geslaagde upload. Een herstart **tijdens** het uploaden geeft dus een
+leeg of afgekapt bestand (de oude entry blijft), niet een entry met
+ontbrekende chunks. Een mount die bij SIGTERM stopt, schrijft in 3.97 niet
+weg wat open staat (pas gerepareerd in #13373, versie 4.57).
+
+Het waarschijnlijkste verloop is daarom twee stappen:
+
+1. Toepassen herstart de mount tijdens de import: wat in de schrijfcache
+   stond is weg, arr ziet een fout en schrijft het bestand opnieuw.
+2. Een tweede schrijver met een **verouderde entry** (een handle of de
+   metaCache van vóór de herstart, of een andere node) doet `UpdateEntry`
+   of `CreateEntry` met zijn oude chunklijst. De filer ziet de nieuwe chunks
+   dan als garbage en wist ze, terwijl de entry naar de oude chunks wijst die
+   bij het overschrijven al gewist waren. Resultaat: entry blijft, chunks
+   op alle kopieën weg.
+
+Niet bewezen zonder logs. Wat het beslist, per kapot bestand:
+
+```
+printf 'fs.meta.cat /pad/naar/bestand.mkv\n' | weed shell -master=127.0.0.1:9333
+```
+
+Liggen de `modified_ts_ns` van de chunks vóór 08:57, dan is een oude lijst
+teruggeschreven (stap 2). Liggen ze binnen 08:57-09:21, dan zijn de nieuwe
+chunks achteraf gewist. Verder: het journal van `cf-platform-mount` en van
+de filer op 3/12 08:50-09:40, en het tijdstip van de Toepassen-job.
+
+**Is 4.57 nodig?** Niet als oplossing. #13373 zou de herstart zachter maken,
+maar de zachte stop hieronder doet dat in 3.97 al. Aanbeveling: op 3.97
+blijven; een nieuwe versie alleen na een test op een testcluster. Jonas
+beslist.
+
+**Bijvondst:** de replicatiejob stuurde `volume.fix.replication` zonder
+`-force`; in 3.97 is dat alleen een simulatie, zodat een ontbrekende kopie
+nooit opnieuw gemaakt werd. Nu `-force -doDelete=false` (maakt kopieën, wist
+nooit iets).
 
 ## Preventief in het template media-platform
 
-- Standaard image `chrislusf/seaweedfs:4.57` (vast). De plugin meldt
-  verschillende versies over de nodes en versies onder 4.57.
-- De waakhond van de mount stuurt eerst SIGTERM (weed 4.57+ schrijft dan nog
-  weg wat open staat, hoogstens 30 s) en pas 35 s later SIGKILL.
-- `verfris` wacht zolang er nog data in het wisselbestand van de mount staat
-  (hoogstens 30 min), behalve boven 1843 MB, dicht bij MemoryMax.
+- Standaard image `chrislusf/seaweedfs:3.97` (vast, nooit `latest`). De
+  plugin meldt verschillende versies over de nodes.
+- **Zachte stop**: `cf-platform-mount` heeft `ExecStop=platform-ctl.sh
+  mount-stop` (`TimeoutStopSec=720`). Elke stop of herstart, ook door
+  Toepassen of een gewijzigde `platform.env`, wacht tot geen enkel proces
+  nog een bestand op de mount open heeft om te schrijven én het
+  wisselbestand (`/var/cache/weed-mount/write`) leeg is, hoogstens 600 s
+  (`MOUNT_STOP_WACHT`), en zegt het in het journal als hij toch moet stoppen.
+- De waakhond van een hangende mount stuurt eerst SIGTERM en pas 35 s later
+  SIGKILL.
+- `verfris` wacht zolang er nog data in het wisselbestand staat (hoogstens
+  30 min), behalve boven 1843 MB, dicht bij MemoryMax.
