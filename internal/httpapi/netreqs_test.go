@@ -18,7 +18,7 @@ func TestFirewallRequirements(t *testing.T) {
 	}
 	var id string
 	if err := e.pool.QueryRow(t.Context(), `INSERT INTO clusters (slug, name, type, environment, template_name, template_version, spec)
-		VALUES ('media', 'media', 'generic', 'prod', 'media-platform', '1.0.0', '{"params": {"arr": true}}') RETURNING id`).Scan(&id); err != nil {
+		VALUES ('media', 'media', 'generic', 'prod', 'media-platform', '1.0.0', '{"params": {"arr": true, "turn": true}}') RETURNING id`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	exec(`INSERT INTO nodes (cluster_id, hostname, role, primary_ip) VALUES ($1, 'media1', 'node', '192.168.10.146'), ($1, 'media2', 'node', '192.168.10.147')`, id)

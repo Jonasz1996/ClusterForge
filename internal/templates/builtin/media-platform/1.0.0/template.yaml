@@ -440,8 +440,13 @@ roles:
         - {proto: tcp, port: 11434, to: 192.168.10.151, note: Ollama (AI-box)}
       wan_forward:
         - {proto: tcp/udp, port: 6881, when: "{{ .params.arr }}", note: qBittorrent}
-        - {proto: tcp/udp, port: 3478, note: Gesprekken TURN}
-        - {proto: udp, port: 49160-49200, note: Gesprekken TURN-relay (TURN_relay_poorten)}
+        - {proto: tcp/udp, port: 3478, when: "{{ .params.turn }}", note: Gesprekken TURN}
+        - {proto: udp, port: 49160-49200, when: "{{ .params.turn }}", note: Gesprekken TURN-relay (TURN_relay_poorten)}
+      ingress_lan:
+        - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
+      # Browser: TCP 3000 blijft lokaal op de node; browser.<domein> gaat via NPM naar VIP:80.
+      publish_npm:
+        - {port: 80}
     count: "{{ .params.nodes }}"
     vm:
       cpu: "{{ .params.cpu }}"
