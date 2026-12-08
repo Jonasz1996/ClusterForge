@@ -104,6 +104,19 @@ GEO_LOG=/var/lib/cf-platform/geo-controle.log
 HANGT=/run/cf-platform-mount.hangt
 HANG_KILL=/run/cf-platform-mount.gedood
 HANG_WACHT=60
+# Stilstaand log van de app (testronde media 8/12): de container draaide en
+# was gezond, maar zijn log (docker logs, ook de pagina Logs van
+# ClusterForge) stond stil. De healthcheck van het image vraagt elke 30 s
+# /health, en uvicorn logt elk verzoek: een gezonde app schrijft dus altijd.
+# Schreef hij LOG_STIL_MIN min niets, dan herstelt status --stil het: eerst
+# journald (cf-platform.service schrijft de uitvoer van compose up daarheen;
+# hangt die, dan blokkeert de uitvoer van de container), daarna na nog eens
+# LOG_STIL_MIN min het platform opnieuw starten, hoogstens eens per
+# LOG_HERSTEL_PAUZE s. In LOG_STIL staat "<sinds> <stap>".
+LOG_STIL=/var/lib/cf-platform/log-stil
+LOG_STIL_MIN=${LOG_STIL_MIN:-10}
+LOG_HERSTEL=/var/lib/cf-platform/log-herstel
+LOG_HERSTEL_PAUZE=${LOG_HERSTEL_PAUZE:-21600}
 # Na een herstart van het cluster (test 30-11): de app kwam op de VIP-node
 # niet gezond op, en de waakhond hierboven telt pas na een eerste gezonde
 # /health. Up wacht daarom eerst hoogstens DB_WACHT s op de database (en
@@ -1791,6 +1804,57 @@ val() { # val <id> <label> <tekst> [bytes]
   [ -n "$STIL" ] || printf '       %-34s %s\n' "$2" "$3"
 }
 human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || echo "$1 B"; }
+# log_stand: "ok", "stil <s>" (gezond maar LOG_STIL_MIN min geen regel),
+# "driver <naam>" (een logdriver die docker logs niet kan lezen) of "-" (niets
+# te zeggen: geen gezonde container, net gestart, of een stil logniveau).
+log_stand() {
+  c=cf-platform-platform-1
+  info=$(timeout 5 docker inspect -f '{{"{{"}}.State.Health.Status{{"}}"}} {{"{{"}}.State.StartedAt{{"}}"}} {{"{{"}}.HostConfig.LogConfig.Type{{"}}"}}' "$c" 2>/dev/null) || { echo -; return; }
+  # shellcheck disable=SC2086
+  set -- $info
+  [ "${1:-}" = healthy ] || { echo -; return; }
+  case "${3:-}" in json-file | local | journald) ;; *) echo "driver ${3:-?}"; return ;; esac
+  # Pas LOG_STIL_MIN min na de start van de container.
+  st=$(date -d "${2:-}" +%s 2>/dev/null) || { echo -; return; }
+  [ $(($(date +%s) - st)) -ge $((LOG_STIL_MIN * 60)) ] || { echo -; return; }
+  # Een eigen logniveau warning of hoger: dan logt uvicorn de verzoeken niet.
+  lvl=$(timeout 5 docker inspect -f '{{"{{"}}range .Config.Env{{"}}"}}{{"{{"}}println .{{"}}"}}{{"{{"}}end{{"}}"}}' "$c" 2>/dev/null | sed -n 's/^PLATFORM_LOG_LEVEL=//p' | tr 'A-Z' 'a-z')
+  case "$lvl" in warning | error | critical) echo -; return ;; esac
+  n=$(timeout 20 docker logs --since "${LOG_STIL_MIN}m" --tail 1 "$c" 2>&1 | wc -l)
+  [ "$n" -gt 0 ] && { echo ok; return; }
+  echo "stil $((LOG_STIL_MIN * 60))"
+}
+# log_herstel: het stilstaande log herstellen (zie LOG_STIL). Geeft wat het
+# deed, voor de controle op de clusterpagina.
+log_herstel() {
+  nu=$(date +%s)
+  sinds=""; stap=""
+  [ -f "$LOG_STIL" ] && read -r sinds stap <"$LOG_STIL"
+  case "$sinds" in '' | *[!0-9]*) sinds=$((nu - LOG_STIL_MIN * 60)); stap=""; echo "$sinds -" >"$LOG_STIL" ;; esac
+  if [ -z "$stap" ] || [ "$stap" = - ]; then
+    # Stap 1: journald. Kost niets; de app draait door.
+    systemctl restart systemd-journald 2>/dev/null
+    logger -t cf-platform "Log van de app staat ${LOG_STIL_MIN} min stil terwijl hij gezond is: journald herstart (ClusterForge)"
+    echo "$sinds journald" >"$LOG_STIL"
+    echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); journald herstart, na nog ${LOG_STIL_MIN} min start ClusterForge het platform opnieuw"
+    return
+  fi
+  if [ "$stap" = journald ] && [ $((nu - sinds)) -ge $((LOG_STIL_MIN * 120)) ]; then
+    laatst=$(cat "$LOG_HERSTEL" 2>/dev/null)
+    case "$laatst" in '' | *[!0-9]*) laatst=0 ;; esac
+    if [ $((nu - laatst)) -ge "$LOG_HERSTEL_PAUZE" ]; then
+      echo "$nu" >"$LOG_HERSTEL"
+      echo "$sinds platform" >"$LOG_STIL"
+      logger -t cf-platform "Log van de app staat nog steeds stil: platform opnieuw starten (ClusterForge)"
+      systemctl restart --no-block cf-platform
+      echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); het platform wordt opnieuw gestart"
+      return
+    fi
+    echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); het platform startte al opnieuw om $(date -d "@$laatst" '+%F %T') (hoogstens eens per $((LOG_HERSTEL_PAUZE / 3600)) uur): zie docker logs en journalctl -u docker"
+    return
+  fi
+  echo "staat stil sinds $(date -d "@$sinds" '+%F %T'); herstel loopt ($stap)"
+}
 status() {
   STIL=""; [ "${1:-}" = --stil ] && STIL=1
   if [ -n "$STIL" ] && has_vip; then camera_zelf; fi
@@ -1876,6 +1940,19 @@ status() {
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health/ready)
       [ "$code" = 404 ] && code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
       chk http "App werkt (/health/ready: database en bestanden)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
+      # Het log van de app (zie LOG_STIL): stilstaand terwijl hij gezond is.
+      ls_=$(log_stand)
+      case "$ls_" in
+        -) rm -f "$LOG_STIL" ;;
+        ok) rm -f "$LOG_STIL"; chk logs "Log van de app loopt" 1 amber "nieuwe regels in de laatste ${LOG_STIL_MIN} min" ;;
+        driver*) chk logs "Log van de app loopt" 0 amber "logdriver ${ls_#driver }: docker logs en de pagina Logs kunnen hem niet lezen (zet json-file of journald in /etc/docker/daemon.json)" ;;
+        stil*)
+          if [ -n "$STIL" ]; then
+            chk logs "Log van de app loopt" 0 amber "$(log_herstel)"
+          else
+            chk logs "Log van de app loopt" 0 amber "geen regel in ${LOG_STIL_MIN} min terwijl de app gezond is (status --stil herstelt het)"
+          fi ;;
+      esac
       # De waakhond van check: hoelang /health al faalt (zie gezond).
       if [ -f "$GEZOND" ] && read -r _ st sinds <"$GEZOND" && [ "$st" = fout ]; then
         case "$sinds" in '' | *[!0-9]*) ;; *)
