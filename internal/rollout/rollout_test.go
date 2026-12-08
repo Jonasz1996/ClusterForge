@@ -239,3 +239,29 @@ func TestOrderVIPOwnerLast(t *testing.T) {
 		t.Fatalf("volgorde %v", got)
 	}
 }
+
+// Bug 8/12: een gewijzigd camera-ctl.sh nam de commando's src en up erna
+// niet mee.
+func TestWithFollowingCommands(t *testing.T) {
+	cmd := func(run string) templates.Step {
+		return templates.Step{Step: protocol.Step{Command: &protocol.CommandStep{Run: run, Unless: run + " --check"}}}
+	}
+	file := func(path string) templates.Step {
+		return templates.Step{Step: protocol.Step{File: &protocol.FileStep{Path: path}}}
+	}
+	rendered := []templates.Step{
+		cmd("apt-get install docker"),
+		file("/etc/clusterforge/camera.env"),
+		file("/usr/local/lib/clusterforge/camera-ctl.sh"),
+		cmd("camera-ctl.sh src"),
+		cmd("camera-ctl.sh up"),
+	}
+	got := withFollowingCommands(rendered, []string{"file:/usr/local/lib/clusterforge/camera-ctl.sh"})
+	want := []string{"file:/usr/local/lib/clusterforge/camera-ctl.sh", "command:camera-ctl.sh src", "command:camera-ctl.sh up"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%v", got)
+	}
+	if got := withFollowingCommands(rendered, []string{"command:camera-ctl.sh up"}); len(got) != 1 {
+		t.Fatalf("zonder bestand: %v", got)
+	}
+}

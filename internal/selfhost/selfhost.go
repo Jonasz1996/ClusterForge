@@ -146,8 +146,10 @@ type Service struct {
 	Wait time.Duration
 	// MoveWait is hoe lang de verhuizing wacht of agents terugkeren.
 	MoveWait time.Duration
-	HTTP     *http.Client
-	Now      func() time.Time
+	// FirstStandbyCheck: de eerste standby-ronde na de start (0 = 45 s).
+	FirstStandbyCheck time.Duration
+	HTTP              *http.Client
+	Now               func() time.Time
 }
 
 // NewService registreert de taken.

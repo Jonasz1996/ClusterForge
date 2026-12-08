@@ -75,10 +75,17 @@ func (s *Service) WatchStandbys(ctx context.Context, every time.Duration, paused
 	}
 	t := time.NewTicker(every)
 	defer t.Stop()
+	// Bug 8/12 (tweede keer): na de noodweg bijwerken start de server
+	// opnieuw; de eerste ronde kwam pas na every, en dan was het image op de
+	// standbys al met de hand gelijkgezet. Nu een eerste ronde kort na de
+	// start.
+	first := time.NewTimer(s.firstCheck())
+	defer first.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-first.C:
 		case <-t.C:
 		}
 		if paused != nil && paused() {
@@ -142,16 +149,27 @@ func (s *Service) CheckStandbys(ctx context.Context) error {
 			vip = append(vip, x)
 		}
 	}
-	if len(vip) != 1 || !vip[0].r.Ready || !imageRe.MatchString(vip[0].r.Image) {
+	// De VIP-node hoeft niet "klaar" te zijn (bv. weinig vrij geheugen): deze
+	// server draait er, dus zijn image is wat er draait.
+	if len(vip) != 1 || !imageRe.MatchString(vip[0].r.Image) {
+		if len(vip) != 1 {
+			s.log.Info("standby-images: geen eenduidige VIP-node; niets gelijkgezet", "vip_nodes", len(vip))
+		}
+		return nil
+	}
+	want := vip[0].r.Image
+	behind := lagging(want, all)
+	if len(behind) == 0 {
 		return nil
 	}
 	if s.pool != nil {
 		if err := s.busy(ctx); err != nil {
-			return nil // bijwerken of verhuizen loopt: die zet de images zelf
+			s.log.Info("standby-images: bijwerken of verhuizen loopt; die zet de images zelf", "err", err)
+			return nil
 		}
 	}
-	want := vip[0].r.Image
-	for _, x := range lagging(want, all) {
+	for _, x := range behind {
+		s.log.Info("standby-image gelijkzetten met de VIP-node", "node", x.Hostname, "van", x.Image, "naar", want)
 		s.alignImage(ctx, cluster, x.NodeID, x.Hostname, x.Image, want)
 	}
 	return nil
@@ -258,4 +276,13 @@ func (s *Service) write(ctx context.Context, cluster uuid.UUID, action string, p
 func alignScript(image string) string {
 	return strings.Replace(ctl("set-image", image), "exec "+Ctl, Ctl, 1) +
 		Ctl + " pull " + shq(image) + " || echo 'WAARSCHUWING: image vooraf halen mislukte; het gebeurt bij een failover' >&2\n"
+}
+
+// firstCheck is hoe lang na de start de eerste ronde komt: de agents moeten
+// eerst terug verbonden zijn.
+func (s *Service) firstCheck() time.Duration {
+	if s.FirstStandbyCheck > 0 {
+		return s.FirstStandbyCheck
+	}
+	return 45 * time.Second
 }

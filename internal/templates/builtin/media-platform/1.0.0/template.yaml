@@ -493,6 +493,15 @@ params:
     help: native = de resolutie van het scherm van de browser (4K op een 4K-scherm). Moonlight Web zelf begint op 1920x1080.
     default: native
     pattern: 'native|4k|1440p|1080p|720p'
+  - name: lan_adres
+    type: string
+    label: Adres van het platform in het eigen netwerk
+    help: >-
+      PLATFORM_LAN_ADDRESS in platform.env: het adres waarmee toestellen in
+      het eigen netwerk het platform rechtstreeks bereiken (bv. voor de
+      camera-opnemer en Home Assistant). Leeg = het VIP.
+    default: ""
+    pattern: '([A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*)?'
   - name: browser
     type: bool
     label: Browser (Chromium) in het platform

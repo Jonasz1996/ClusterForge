@@ -18,6 +18,9 @@
 #   ha-ctl.sh pull | pulled    het image van Home Assistant halen / staat het er?
 #   ha-ctl.sh unchanged        draait Home Assistant hier met de huidige image en compose.yaml?
 #   ha-ctl.sh restart-if-changed
+#   ha-ctl.sh http-opslag [--check]
+#                              de http-instellingen van ClusterForge in
+#                              /config/.storage/http (Home Assistant 2026.11+)
 #   ha-ctl.sh overnemen [<map>]
 #                              een bestaande /config naar het cluster; zonder map de
 #                              Home Assistant (Docker) die hier draait
@@ -92,7 +95,7 @@ foreign() {
     awk '$2 ~ /home-assistant/ && $3 != "cf-homeassistant" {print $1}'
 }
 fingerprint() {
-  { cat "$BASE/compose.yaml" "$ETC/recorder.yaml" "$ETC/http.yaml" 2>/dev/null; docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
+  { cat "$BASE/compose.yaml" "$ETC/recorder.yaml" "$ETC/http.yaml" "$ETC/http.json" 2>/dev/null; docker image inspect -f '{{"{{"}}.Id{{"}}"}}' "$IMAGE" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
 # Kan Home Assistant bij zijn database (via het VIP, zoals de recorder)?
 db_ready() {
@@ -146,6 +149,33 @@ EOF
     say "configuration.yaml: $key: !include cf-$key.yaml erbij"
     printf '\n# ClusterForge: laat deze regel staan.\n%s: !include cf-%s.yaml\n' "$key" "$key" >> "$y"
   done
+}
+
+# Home Assistant 2026.11+ leest http (poort, proxy's, X-Frame-Options) niet
+# meer uit YAML maar uit .storage/http ("yaml_migration_done": true); cf-http.yaml
+# telt dan niet meer (8/12). http_ok zegt of de waarden van ClusterForge
+# (http.json) daar staan; http_apply zet ze erin, alleen als Home Assistant
+# hier niet draait (anders schrijft het ze bij het stoppen terug). Zonder
+# .storage/http (oudere Home Assistant) geldt cf-http.yaml en is er niets te
+# doen. .storage/http gaat met de kopie van /config mee naar de andere nodes.
+HTTP_STORE=$CONF/.storage/http
+http_ok() {
+  [ -f "$HTTP_STORE" ] && [ -f "$ETC/http.json" ] || return 0
+  jq -e --slurpfile w "$ETC/http.json" '.data as $d | $w[0] | to_entries | all(.value == $d[.key])' "$HTTP_STORE" >/dev/null 2>&1
+}
+http_apply() {
+  [ -f "$HTTP_STORE" ] && [ -f "$ETC/http.json" ] || return 0
+  http_ok && return 0
+  command -v jq >/dev/null 2>&1 || { warn "jq ontbreekt; .storage/http niet bijgewerkt"; return 1; }
+  jq --slurpfile w "$ETC/http.json" '.data = ((.data // {}) + $w[0])' "$HTTP_STORE" > "$HTTP_STORE.cf-nieuw" &&
+    chmod --reference="$HTTP_STORE" "$HTTP_STORE.cf-nieuw" 2>/dev/null
+  if [ -s "$HTTP_STORE.cf-nieuw" ] && mv "$HTTP_STORE.cf-nieuw" "$HTTP_STORE"; then
+    say ".storage/http: $(tr -d '\n' < "$ETC/http.json")"
+    return 0
+  fi
+  rm -f "$HTTP_STORE.cf-nieuw"
+  warn ".storage/http bijwerken mislukte"
+  return 1
 }
 
 # De ontvangen kopie op zijn plaats zetten, als ze nieuwer is dan wat hier
@@ -287,6 +317,7 @@ case "${1:-}" in
       fail "hier staat nog geen configuratie (geen kopie ontvangen); Home Assistant start niet leeg op deze node. Wil je toch een lege Home Assistant hier: touch $STATE/allow-empty"
     fi
     ensure_config
+    http_apply || true
     # Zonder database zou de recorder uitvallen en Home Assistant zonder
     # geschiedenis draaien. MariaDB Galera komt na de uitrol; tot dan wachten.
     waited=""
@@ -361,7 +392,15 @@ case "${1:-}" in
     ;;
   unchanged)
     systemctl is-active --quiet cf-homeassistant || exit 0
-    [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ]
+    [ "$(cat "$HASH" 2>/dev/null)" = "$(fingerprint)" ] && http_ok
+    ;;
+  http-opslag)
+    if [ "${2:-}" = --check ]; then http_ok; exit $?; fi
+    if systemctl is-active --quiet cf-homeassistant; then
+      echo "Home Assistant draait hier: restart-if-changed zet .storage/http bij de herstart"
+      exit 0
+    fi
+    http_apply
     ;;
   restart-if-changed)
     systemctl try-restart cf-homeassistant
@@ -371,7 +410,7 @@ case "${1:-}" in
     overnemen "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|snapshot|check|master|backup|status|pull|pulled|unchanged|restart-if-changed|overnemen" >&2
+    echo "gebruik: $0 up|down|snapshot|check|master|backup|status|pull|pulled|unchanged|restart-if-changed|http-opslag|overnemen" >&2
     exit 2
     ;;
 esac
