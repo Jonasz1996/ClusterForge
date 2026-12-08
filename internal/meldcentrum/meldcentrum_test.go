@@ -232,13 +232,18 @@ func TestCentral(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count FROM notify_problems WHERE event = 'node.service_crashloop'`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("telling: %d %v", count, err)
 	}
-	clock = clock.Add(Renotify)
+	clock = clock.Add(Renotify - time.Hour)
+	write("node.service_crashloop", db, crash)
+	if err := ntf.Tick(ctx); err != nil || len(fake.take()) != 0 {
+		t.Fatalf("binnen Renotify: %v", err)
+	}
+	clock = clock.Add(time.Hour)
 	write("node.service_crashloop", db, crash)
 	if err := ntf.Tick(ctx); err != nil {
 		t.Fatal(err)
 	}
 	got = fake.take()
-	if len(got) != 1 || !strings.HasPrefix(got[0]["message"].(string), "Nog steeds: 3 keer") {
+	if len(got) != 1 || !strings.HasPrefix(got[0]["message"].(string), "Nog steeds: 4 keer") {
 		t.Fatalf("na renotify: %+v", got)
 	}
 
