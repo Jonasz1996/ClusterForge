@@ -22153,6 +22153,8 @@ export interface components {
             /** Format: date-time */
             measured_at?: string;
             error?: string;
+            /** @description De plugin slaat deze node over, en waarom (TrueNAS) */
+            skipped?: string;
         };
         NotifyCentralSettings: {
             /** @description Eigen kanaal (ntfy-topic) per cluster-id; ontbreekt het, dan de app van het cluster */

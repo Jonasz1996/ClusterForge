@@ -79,6 +79,9 @@ var (
 	MaxReplace = 2
 )
 
+// SkipTrueNAS is de status van een TrueNAS-node.
+const SkipTrueNAS = "niet van toepassing: TrueNAS beheert Docker zelf"
+
 // ErrNotFound: geen node met Docker.
 var ErrNotFound = errors.New("geen node met Docker")
 
@@ -161,6 +164,8 @@ type Node struct {
 	Actions    []string   `json:"actions"`
 	MeasuredAt *time.Time `json:"measured_at,omitempty"`
 	Error      string     `json:"error,omitempty"`
+	// Skipped: de plugin slaat deze node over, en waarom (TrueNAS).
+	Skipped string `json:"skipped,omitempty"`
 }
 
 // View is wat de pagina toont.
@@ -187,6 +192,7 @@ type nodeState struct {
 	actions    []string
 	hostname   string
 	online     bool
+	skipped    string
 	// replaced telt per netwerknaam wanneer ClusterForge het opnieuw
 	// maakte.
 	replaced map[string][]time.Time
@@ -744,6 +750,15 @@ func (s *Service) measure(ctx context.Context, h dockerhost.Host) (Measure, erro
 // het venster (knop).
 func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart bool) {
 	st := s.st(h)
+	// TrueNAS (8/12): Docker en daemon.json zijn van TrueNAS zelf (Apps,
+	// alleen-lezen rootfs, de middleware schrijft daemon.json terug), en de
+	// agent staat er niet in /usr/local/bin. Niets meten of aanpassen.
+	if h.TrueNAS {
+		s.mu.Lock()
+		st.err, st.alarm, st.skipped = "", "", SkipTrueNAS
+		s.mu.Unlock()
+		return
+	}
 	if !h.Online {
 		s.mu.Lock()
 		st.err = "agent niet verbonden"
@@ -998,6 +1013,12 @@ func (s *Service) View(ctx context.Context) (View, error) {
 	now := s.Now()
 	for _, h := range hosts {
 		out := Node{NodeID: h.NodeID, Hostname: h.Hostname, Cluster: h.Cluster, Online: h.Online, Conflicts: []Network{}, Actions: []string{}, Pools: []string{}}
+		if h.TrueNAS {
+			// Ook zonder controle: geen "nog niet nagekeken" of oude fout.
+			out.Skipped = SkipTrueNAS
+			v.Nodes = append(v.Nodes, out)
+			continue
+		}
 		s.mu.Lock()
 		st := s.state[h.NodeID]
 		if st != nil {
