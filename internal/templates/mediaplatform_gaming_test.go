@@ -132,6 +132,39 @@ esac
 	if b, _ := os.ReadFile(filepath.Join(media1, "log")); !strings.Contains(string(b), "docker compose -p cf-moonlight --project-directory "+media1+"/src/infra/gaming --env-file "+media1+"/gaming.env") {
 		t.Fatalf("docker: %s", b)
 	}
+	// Standaardinstellingen van de stream: per rol in data.json bij de start;
+	// wat de beheerder al anders zette, blijft.
+	write(t, map[string]string{media1 + "/lokaal/data.json": `{"version":"3","users":{},"hosts":{},"roles":{"0":{"name":"Admin","ty":"Admin","default_settings":{},"permissions":{}},"1":{"name":"User","ty":"User","default_settings":{"bitrate":20000},"permissions":{}}}}`})
+	if out, err := run1("up"); err != nil || !strings.Contains(out, "standaardinstellingen") {
+		t.Fatalf("up met data.json v3: %v %s", err, out)
+	}
+	jqv := func(q string) string {
+		out, err := exec.Command("jq", "-cS", q, media1+"/lokaal/data.json").CombinedOutput()
+		if err != nil {
+			t.Fatalf("jq %s: %v %s", q, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	if got := jqv(`.roles["0"].default_settings`); got != `{"bitrate":80000,"fps":60,"mouseMode":"relative","videoCodec":"auto","videoSize":"native"}` {
+		t.Fatalf("rol Admin: %s", got)
+	}
+	if got := jqv(`.roles["1"].default_settings.bitrate`); got != "20000" {
+		t.Fatalf("bitrate van de beheerder overschreven: %s", got)
+	}
+	// Een andere waarde in ClusterForge: wat nog van ClusterForge kwam, volgt.
+	envFile := filepath.Join(media1, "gaming.env")
+	b, _ := os.ReadFile(envFile)
+	must(t, os.WriteFile(envFile, []byte(strings.Replace(string(b), "GAMING_BITRATE=80000", "GAMING_BITRATE=100000", 1)), 0o600))
+	if _, err := run1("up"); err != nil {
+		t.Fatal(err)
+	}
+	if a, u := jqv(`.roles["0"].default_settings.bitrate`), jqv(`.roles["1"].default_settings.bitrate`); a != "100000" || u != "20000" {
+		t.Fatalf("na andere bitrate: admin %s, user %s", a, u)
+	}
+	if got := jqv(`.roles["1"].default_settings.mouseMode`); got != `"relative"` {
+		t.Fatalf("muis rol User: %s", got)
+	}
+
 	// Een nieuwe koppeling op media1: volg legt ze op SeaweedFS.
 	write(t, map[string]string{media1 + "/lokaal/data.json": `{"users":[{"name":"jonas"}],"hosts":[{"address":"192.168.10.101"},{"address":"192.168.10.120"}]}`})
 	if _, err := run1("volg"); err != nil {

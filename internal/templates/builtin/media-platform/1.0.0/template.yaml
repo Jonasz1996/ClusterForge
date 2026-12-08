@@ -463,6 +463,36 @@ params:
     default: 8080
     min: 1024
     max: 65535
+  - name: gaming_muis
+    type: string
+    label: Muis in Moonlight Web
+    help: >-
+      relative = zoals Moonlight desktop: de muis zit in het spel (pointer
+      lock, klik eerst in het beeld). follow = zoals VNC/RDP (absoluut).
+      pointAndDrag = voor aanraakschermen. Standaard voor elke rol; wie het in
+      zijn browser zelf aanpaste, houdt dat (instellingen van de browser
+      winnen).
+    default: relative
+    pattern: 'relative|follow|pointAndDrag'
+  - name: gaming_bitrate
+    type: int
+    label: Bitrate van Moonlight Web (kbps)
+    help: Standaard voor elke rol. 4K60 wil 60000-100000; Moonlight Web zelf begint op 10000 (onscherp op 4K).
+    default: 80000
+    min: 5000
+    max: 150000
+  - name: gaming_codec
+    type: string
+    label: Videocodec van Moonlight Web
+    help: auto laat de browser en Sunshine de beste kiezen (AV1 of HEVC als de GPU en de browser het kunnen, anders H.264). Moonlight Web zelf begint op h264.
+    default: auto
+    pattern: 'auto|av1|h265|h264'
+  - name: gaming_resolutie
+    type: string
+    label: Resolutie van Moonlight Web
+    help: native = de resolutie van het scherm van de browser (4K op een 4K-scherm). Moonlight Web zelf begint op 1920x1080.
+    default: native
+    pattern: 'native|4k|1440p|1080p|720p'
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https

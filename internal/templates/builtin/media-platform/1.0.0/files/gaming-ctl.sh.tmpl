@@ -92,6 +92,35 @@ ophalen() {
   echo "Gaming: gebruikers en koppelingen van SeaweedFS opgehaald (kopie van $(date -d "@$g" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo "$g"))"
 }
 
+# Standaardinstellingen van de stream (testronde 8/12): relatieve muis met
+# pointer lock zoals Moonlight desktop, hoge bitrate, beste codec, native
+# resolutie. Moonlight Web kent ze alleen per rol in data.json
+# (default_settings); de server leest data.json bij het starten, dus dit
+# gebeurt vlak voor de start. Een instelling die al in de rol staat (de
+# beheerder koos ze in het adminpaneel) blijft, tenzij ze nog die van
+# ClusterForge is. Wat een gebruiker in de browser bewaarde, wint altijd.
+standaarden() {
+  geldig "$LOKAAL/data.json" || return 0
+  [ "$(jq -r '.version // ""' "$LOKAAL/data.json" 2>/dev/null)" = 3 ] || return 0
+  nieuw=$(jq -c -n --arg muis "$(env_get GAMING_MUIS)" --argjson bitrate "$(getal "$(env_get GAMING_BITRATE)")" \
+    --arg codec "$(env_get GAMING_CODEC)" --arg res "$(env_get GAMING_RESOLUTIE)" \
+    '{mouseMode: $muis, bitrate: $bitrate, videoCodec: $codec, videoSize: $res, fps: 60}') || return 0
+  vorig=$(cat "$STAND/standaarden" 2>/dev/null || echo '{}')
+  jq --argjson nieuw "$nieuw" --argjson vorig "$vorig" '
+    .roles |= map_values(.default_settings = (
+      (.default_settings // {}) as $d
+      | reduce ($nieuw | keys[]) as $k ($d;
+          if (has($k) | not) or (.[$k] == $vorig[$k]) then .[$k] = $nieuw[$k] else . end)))
+  ' "$LOKAAL/data.json" >"$LOKAAL/data.json.cf" 2>/dev/null || { rm -f "$LOKAAL/data.json.cf"; return 0; }
+  if geldig "$LOKAAL/data.json.cf" && ! cmp -s "$LOKAAL/data.json.cf" "$LOKAAL/data.json"; then
+    chown --reference="$LOKAAL/data.json" "$LOKAAL/data.json.cf" 2>/dev/null
+    mv -f "$LOKAAL/data.json.cf" "$LOKAAL/data.json"
+    echo "Gaming: standaardinstellingen van de stream gezet ($nieuw)"
+  fi
+  rm -f "$LOKAAL/data.json.cf"
+  echo "$nieuw" >"$STAND/standaarden"
+}
+
 # De handmatige installatie in /opt/cf-moonlight stoppen en opzij zetten (niet
 # wissen). Haar data komt hier en op SeaweedFS, ook als deze node het VIP niet
 # heeft: de VIP-node haalt ze dan op.
@@ -207,6 +236,7 @@ up() {
   mkdir -p "$LOKAAL" "$STAND"
   chown "$EIGENAAR" "$LOKAAL" 2>/dev/null || true
   ophalen
+  standaarden
   stand >"$STAND/stand"
   exec docker compose -p cf-moonlight --project-directory "$DIR" --env-file "$ENV" -f "$DIR/compose.yaml" up --no-build --remove-orphans
 }
