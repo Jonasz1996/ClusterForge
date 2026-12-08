@@ -69,6 +69,8 @@ ACTIVE=$DATA/.cf-platform-active
 ACTIVE_LOCAL=/var/lib/cf-platform/actief
 # De TURN-server van Gesprekken (7/12) volgt het VIP: master en backup roepen hem aan.
 TURN_CTL=/usr/local/lib/clusterforge/turn-ctl.sh
+# Moonlight Web (Gaming, 8/12) volgt het VIP net zo.
+GAMING_CTL=/usr/local/lib/clusterforge/gaming-ctl.sh
 # Back-up van deze CT (vzdump): de mount staat los zolang dit bestand er is
 # (hoogstens 6 uur). Het slot op de gedeelde map laat één node tegelijk los.
 PAUZE=/run/cf-platform-backup.pauze
@@ -2122,12 +2124,14 @@ case "${1:-}" in
     if overgestapt && start_ok; then systemctl start --no-block cf-platform; fi
     # De TURN-server volgt het VIP (los van het platform; 7/12).
     [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
+    [ -x "$GAMING_CTL" ] && "$GAMING_CTL" volg >/dev/null 2>&1
     exit 0
     ;;
   backup)
     rm -f "$POGINGEN"
     systemctl stop --no-block cf-platform
     [ -x "$TURN_CTL" ] && "$TURN_CTL" volg >/dev/null 2>&1
+    [ -x "$GAMING_CTL" ] && "$GAMING_CTL" volg >/dev/null 2>&1
     exit 0
     ;;
   unchanged)

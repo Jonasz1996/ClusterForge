@@ -438,6 +438,31 @@ params:
       zetten; de adressen blijven zoals ze daar staan.
     default: ""
     pattern: '([A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}))*)?'
+  - name: gaming
+    type: bool
+    label: Moonlight Web voor Gaming (spelen in de browser)
+    help: >-
+      Moonlight Web (infra/gaming van het platform, compose-project
+      cf-moonlight) op elke node klaar, alleen actief op de node met het VIP:
+      de webbrug naar Sunshine op je game-pc (bv. game-VM 101). Vul in het
+      platform bij Beheer, Plugins, Gaming http://VIP:poort in. Gebruikers en
+      koppelingen (data.json) gaan via SeaweedFS mee naar de nieuwe VIP-node.
+      Een handmatige /opt/cf-moonlight neemt Toepassen over (data mee,
+      gestopt en opzij gezet). Uit stopt het en wist niets.
+    default: false
+  - name: gaming_versie
+    type: string
+    label: Versie van Moonlight Web
+    help: De tag van mrcreativ3001/moonlight-web-stream (MOONLIGHT_WEB_VERSION).
+    default: v3.0.2
+    pattern: '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'
+  - name: gaming_poort
+    type: int
+    label: Poort van Moonlight Web
+    help: De webpagina op http://VIP:poort. De WebRTC-stream gebruikt UDP 40000-40100 op het IP van de node zelf (alleen LAN).
+    default: 8080
+    min: 1024
+    max: 65535
   - name: secure_cookies
     type: bool
     label: Cookies alleen over https
@@ -515,6 +540,9 @@ roles:
         - {proto: tcp/udp, port: 3478, when: "{{ .params.turn }}", note: Gesprekken TURN}
         - {proto: udp, port: 49160-49200, when: "{{ .params.turn }}", note: Gesprekken TURN-relay (TURN_relay_poorten)}
       ingress_lan:
+        - {proto: tcp, port: "{{ .params.gaming_poort }}", when: "{{ .params.gaming }}", note: "Gaming: Moonlight Web (alleen LAN, client-VLAN's)"}
+        # WebRTC geeft het IP van de node zelf als kandidaat (LAN_ADDRESS), dus naar de nodes.
+        - {proto: udp, port: 40000-40100, target: nodes, when: "{{ .params.gaming }}", note: "Gaming: Moonlight WebRTC (alleen LAN, client-VLAN's)"}
         - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
         - {proto: udp, port: 21027, note: "Synchroniseren: lokale ontdekking (Syncthing), alleen LAN"}
       # Browser: TCP 3000 blijft lokaal op de node; browser.<domein> gaat via NPM naar VIP:80.
@@ -526,7 +554,7 @@ roles:
       memory: "{{ .params.memory }}"
       disk: "{{ .params.disk }}"
     steps:
-      - package: { names: [keepalived, fuse3, git, curl, rsync] }
+      - package: { names: [keepalived, fuse3, git, curl, rsync, jq] }
       # Docker: een node van het platform heeft al docker-ce van install.sh;
       # alleen een nieuwe node krijgt docker.io van Debian.
       - command:
@@ -687,6 +715,30 @@ roles:
           title: geheim van de TURN-server in het platform
           run: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel
           unless: /usr/local/lib/clusterforge/platform-ctl.sh turn-koppel --check
+      # Moonlight Web voor Gaming (8/12): zoals TURN op elke node klaar, alleen
+      # actief op de node met het VIP (gaming-ctl.sh volg via keepalived
+      # notify en de timer cf-moonlight-volg). Data via SeaweedFS mee.
+      - file:
+          path: /etc/clusterforge/gaming.env
+          template: gaming.env.tmpl
+          mode: "0600"
+      - file:
+          path: /usr/local/lib/clusterforge/gaming-ctl.sh
+          template: gaming-ctl.sh.tmpl
+          mode: "0755"
+      - file:
+          path: /etc/systemd/system/cf-moonlight.service
+          template: cf-moonlight.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-moonlight-volg.service
+          template: cf-moonlight-volg.service.tmpl
+      - file:
+          path: /etc/systemd/system/cf-moonlight-volg.timer
+          template: cf-moonlight-volg.timer.tmpl
+      - command:
+          title: Moonlight Web (Gaming, alleen op de node met het VIP)
+          run: /usr/local/lib/clusterforge/gaming-ctl.sh klaar
+          unless: /usr/local/lib/clusterforge/gaming-ctl.sh klaar --check
       # Veranderde er iets aan code, image of instellingen terwijl het
       # platform hier draait: opnieuw starten (alleen hier, nooit elders).
       - command:
@@ -883,6 +935,7 @@ runbook:
     - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
+    - { title: "Stand van Moonlight Web (Gaming)", run: "if [ -x /usr/local/lib/clusterforge/gaming-ctl.sh ]; then /usr/local/lib/clusterforge/gaming-ctl.sh status; else echo geen Gaming; fi", on: all }
     - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
     - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }
   alarms:

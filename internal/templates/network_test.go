@@ -34,7 +34,7 @@ func TestNetworkBuiltin(t *testing.T) {
 	if media == nil {
 		t.Fatal("media zonder network")
 	}
-	n, err := media.Render(map[string]any{"arr": false, "turn": true})
+	n, err := media.Render(map[string]any{"arr": false, "turn": true, "gaming": false, "gaming_poort": 8080.0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +47,14 @@ func TestNetworkBuiltin(t *testing.T) {
 	}
 	if len(n.IngressLAN) != 2 || n.IngressLAN[0].Port != "22000" || n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "21027" || len(n.PublishNPM) != 1 || n.PublishNPM[0].Port != "80" {
 		t.Fatalf("media Syncthing/Browser: %+v %+v", n.IngressLAN, n.PublishNPM)
+	}
+	// Gaming aan: 8080 naar het VIP, de WebRTC-reeks naar de nodes (LAN_ADDRESS is het node-IP).
+	if n, err = media.Render(map[string]any{"arr": false, "turn": false, "gaming": true, "gaming_poort": 8080.0}); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.IngressLAN) != 4 || n.IngressLAN[0].Port != "8080" || n.IngressLAN[0].Target != "" ||
+		n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "40000-40100" || n.IngressLAN[1].Target != "nodes" {
+		t.Fatalf("media gaming: %+v", n.IngressLAN)
 	}
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
 		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
