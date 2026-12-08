@@ -42,7 +42,7 @@ Vraag van Jonas: "laat je firewall-aanpassingen ook aan ClusterForge weten zodat
 
 | Template / rol | Vereisten |
 |---|---|
-| media-platform / node | uitgaand TCP 80/443 any, TCP/UDP 1024-65535 any (met Mediabeheer), TCP 11434 → 192.168.10.151 (zelfde net: geen regel); WAN 6881 tcp/udp (met Mediabeheer), TURN 3478 tcp/udp + 49160-49200 udp → VIP |
+| media-platform / node | uitgaand TCP 80/443 any, TCP/UDP 1024-65535 any (met Mediabeheer), TCP 11434 → 192.168.10.151 (zelfde net: geen regel); WAN 6881 tcp/udp (met Mediabeheer), TURN 3478 tcp/udp + 49160-49200 udp → VIP (met parameter turn); LAN TCP 22000 → VIP (Syncthing); NPM → VIP:80 (Browser; TCP 3000 blijft lokaal) |
 | rustdesk 1.1.0 (Remote & Gaming) / node | api.rustdesk.com; WAN 21115-21117/tcp, 21116/udp, 21118-21119/tcp; LAN Moonlight Web tcp 8080 + udp 40000-40100 (params, alleen met Moonlight) |
 | homepage / node | TCP 443 naar api.open-meteo.com, geocoding-api.open-meteo.com, html.duckduckgo.com, lite.duckduckgo.com, www.bing.com, www.mojeek.com |
 | postfix-relay / relay | ntfy.sh, fcm/oauth2.googleapis.com; TCP 587 → smtp-relay.brevo.com; LAN tcp 25/80/443 → VIP |

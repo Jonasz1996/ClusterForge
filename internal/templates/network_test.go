@@ -34,7 +34,7 @@ func TestNetworkBuiltin(t *testing.T) {
 	if media == nil {
 		t.Fatal("media zonder network")
 	}
-	n, err := media.Render(map[string]any{"arr": false})
+	n, err := media.Render(map[string]any{"arr": false, "turn": true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,6 +44,12 @@ func TestNetworkBuiltin(t *testing.T) {
 	}
 	if got := strings.Join(fw, ","); got != "tcp/udp:3478,udp:49160-49200" {
 		t.Fatalf("media wan_forward zonder arr = %s", got)
+	}
+	if len(n.IngressLAN) != 1 || n.IngressLAN[0].Port != "22000" || len(n.PublishNPM) != 1 || n.PublishNPM[0].Port != "80" {
+		t.Fatalf("media Syncthing/Browser: %+v %+v", n.IngressLAN, n.PublishNPM)
+	}
+	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
+		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
 	}
 	rd := r.NetworkFor("rustdesk", "1.0.0", "node") // oudere versie leest het blok van 1.1.0
 	if rd == nil {
