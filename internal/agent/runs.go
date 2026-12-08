@@ -110,12 +110,12 @@ func (a *Agent) startRun(ctx context.Context, id string) error {
 		return a.StartRun(ctx, id)
 	}
 	if hostOS == "freebsd" {
-		return bsdStartDetached(ctx, a.exec, runUnit(id), protocol.VerifyPath, "run-exec", id)
+		return bsdStartDetached(ctx, a.exec, runUnit(id), selfExe(), "run-exec", id)
 	}
 	out, err := a.exec(ctx, "systemd-run", "--unit", runUnit(id), "--collect", "--quiet",
 		"--description", "ClusterForge-run "+id,
 		"--property", "KillMode=mixed", "--property", "TimeoutStopSec=15",
-		protocol.VerifyPath, "run-exec", id)
+		selfExe(), "run-exec", id)
 	if err != nil {
 		return fmt.Errorf("systemd-run: %v: %s", err, strings.TrimSpace(string(out)))
 	}
