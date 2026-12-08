@@ -11,11 +11,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -94,18 +92,7 @@ func (h pveHost) pbsGet(ctx context.Context, path string, params map[string]stri
 	if h.run != nil {
 		out, err = h.run(ctx, "proxmox-backup-debug", args...)
 	} else {
-		ctx, cancel := context.WithTimeout(ctx, 80*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, "proxmox-backup-debug", args...)
-		cmd.Env = append(os.Environ(), "LC_ALL=C")
-		var stderr bytes.Buffer
-		cmd.Stderr = &stderr
-		out, err = cmd.Output()
-		if err != nil {
-			if msg := strings.TrimSpace(stderr.String()); msg != "" {
-				err = errors.New(lastLines(msg, 3))
-			}
-		}
+		out, err = statusErr(ctx, 80*time.Second, "proxmox-backup-debug", args...)
 	}
 	if err != nil {
 		return nil, err

@@ -71,6 +71,8 @@ func (s *Server) attentionParallel(ctx context.Context) *attnPar {
 		// Backlog 104: een token dat vaak geremd wordt.
 		{"limitedToken", s.limitedTokenAttention},
 		{"manyIPs", s.manyIPsAttention},
+		// Statuscommando's die in de kernel vastzitten (iscsiadm, zpool ...).
+		{"hungCommands", s.hungAttention},
 		// Backlog 193: clusters zonder recente back-upcontrole.
 		{"verifyStale", s.verifyStaleAttention},
 		{"notifyNoise", s.notifyNoiseAttention},
