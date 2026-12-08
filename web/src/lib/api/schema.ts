@@ -1535,6 +1535,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/docker-subnets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Docker-subnetten per node, buiten 192.168 (plugin docker-subnetten) */
+        get: operations["getDockerSubnets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker-subnets/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Alle nodes (of één) meteen nakijken en herstellen wat veilig kan (admin, plugin docker-subnetten) */
+        post: operations["checkDockerSubnets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/docker-subnets/nodes/{nodeId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten) */
+        post: operations["restartDockerForSubnets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zfs": {
         parameters: {
             query?: never;
@@ -21325,6 +21376,57 @@ export interface components {
                 cores?: number;
             }[];
         };
+        DockerSubnetsView: {
+            nodes: components["schemas"]["DockerSubnetsNode"][];
+            /** @description Wat Docker nooit mag gebruiken (192.168.0.0/16) */
+            lan: string;
+            /** @description De default-address-pool die ClusterForge zet */
+            pool: string;
+            pool_size: number;
+            /** @description Voor vaste subnetten (GPU-helpers) */
+            reserved: string;
+            every_minutes: number;
+        };
+        DockerSubnetsNetwork: {
+            name: string;
+            id: string;
+            subnets: string[];
+            running: number;
+            /** @description Ook gestopte containers */
+            all: number;
+            project?: string;
+        };
+        DockerSubnetsNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            cluster?: string;
+            online: boolean;
+            docker: boolean;
+            active: boolean;
+            live_restore: boolean;
+            /** @description Draaiende containers */
+            running: number;
+            /** @description daemon.json heeft default-address-pools buiten 192.168 */
+            pools_ok: boolean;
+            pools: string[];
+            /** @description daemon.json gewijzigd na de start van Docker */
+            restart_needed: boolean;
+            /**
+             * Format: date-time
+             * @description Volgende updatevenster waarin ClusterForge herstart
+             */
+            restart_at?: string;
+            window?: string;
+            conflicts: components["schemas"]["DockerSubnetsNetwork"][];
+            networks: number;
+            alarm?: string;
+            /** @description Laatste herstellingen */
+            actions: string[];
+            /** Format: date-time */
+            measured_at?: string;
+            error?: string;
+        };
         ZfsView: {
             hosts: components["schemas"]["ZfsHost"][];
             /** @description Voorgestelde dnode-limiet (%) */
@@ -24797,6 +24899,73 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getDockerSubnets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DockerSubnetsView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    checkDockerSubnets: {
+        parameters: {
+            query?: {
+                node?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Loopt op de achtergrond */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    restartDockerForSubnets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Loopt op de achtergrond */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getZfsTuning: {

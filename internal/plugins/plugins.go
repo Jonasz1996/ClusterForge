@@ -90,6 +90,10 @@ var Catalog = []Plugin{
 		Default: true, Loops: []string{"docker"}, API: []string{"/docker"}, Web: []string{"/docker", "/containers"}, Events: []string{"docker."}},
 	{Key: "losse-containers", Name: "Losse containers naast ClusterForge", Description: "Containers op de nodes van het mediacluster die niet van ClusterForge zijn (een oude stack ernaast) melden, met dubbele bovenaan, en ze na bevestiging opruimen.",
 		Default: true, Requires: []string{"docker"}, Web: []string{"/docker/los"}},
+	// Bug 8/12: Docker gaf een compose-netwerk 192.168.16.0/20 en de node
+	// routeerde VLAN 25/30 via die bridge.
+	{Key: "docker-subnetten", Name: "Docker-subnetten buiten 192.168", Description: "Op elke node met Docker default-address-pools buiten 192.168.0.0/16 in daemon.json (samengevoegd met de rest), ongebruikte bridges in 192.168 opruimen en gebruikte opnieuw maken in een vrij subnet. Docker herstart alleen als het veilig is (geen containers, live-restore) of in het updatevenster; anders met een knop.",
+		Default: true, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
 		Default: true, Loops: []string{"ntfyenv"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",

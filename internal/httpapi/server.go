@@ -36,6 +36,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/disaster"
 	"github.com/Jonasz1996/clusterforge/internal/diskwatch"
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
+	"github.com/Jonasz1996/clusterforge/internal/dockernet"
 	"github.com/Jonasz1996/clusterforge/internal/docs"
 	"github.com/Jonasz1996/clusterforge/internal/drift"
 	"github.com/Jonasz1996/clusterforge/internal/eventarchive"
@@ -137,6 +138,7 @@ type Server struct {
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
 	zfs          *zfstune.Service
+	dockerNet    *dockernet.Service
 	netreqs      *netreqs.Service
 	updates      *updates.Service
 	crowdsec     *crowdsec.Service
@@ -294,6 +296,8 @@ type Deps struct {
 	MailRelay *mailrelay.Service
 	// ZFS: de ZFS-instellingen van de Proxmox-hosts (bugs 7/12 punt 2).
 	ZFS *zfstune.Service
+	// DockerNet: Docker-subnetten buiten 192.168 (plugin docker-subnetten, 8/12).
+	DockerNet *dockernet.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// Updates en Commands werken de nodes bij en draaien eigen commando's
@@ -406,6 +410,7 @@ func New(d Deps) *Server {
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
 		zfs:          d.ZFS,
+		dockerNet:    d.DockerNet,
 		netreqs:      d.NetReqs,
 		updates:      d.Updates,
 		commands:     d.Commands,

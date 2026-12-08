@@ -11798,6 +11798,65 @@ type DockerReport struct {
 // DockerReportResult defines model for DockerReport.Result.
 type DockerReportResult string
 
+// DockerSubnetsNetwork defines model for DockerSubnetsNetwork.
+type DockerSubnetsNetwork struct {
+	// All Ook gestopte containers
+	All     int      `json:"all"`
+	Id      string   `json:"id"`
+	Name    string   `json:"name"`
+	Project *string  `json:"project,omitempty"`
+	Running int      `json:"running"`
+	Subnets []string `json:"subnets"`
+}
+
+// DockerSubnetsNode defines model for DockerSubnetsNode.
+type DockerSubnetsNode struct {
+	// Actions Laatste herstellingen
+	Actions     []string               `json:"actions"`
+	Active      bool                   `json:"active"`
+	Alarm       *string                `json:"alarm,omitempty"`
+	Cluster     *string                `json:"cluster,omitempty"`
+	Conflicts   []DockerSubnetsNetwork `json:"conflicts"`
+	Docker      bool                   `json:"docker"`
+	Error       *string                `json:"error,omitempty"`
+	Hostname    string                 `json:"hostname"`
+	LiveRestore bool                   `json:"live_restore"`
+	MeasuredAt  *time.Time             `json:"measured_at,omitempty"`
+	Networks    int                    `json:"networks"`
+	NodeId      openapi_types.UUID     `json:"node_id"`
+	Online      bool                   `json:"online"`
+	Pools       []string               `json:"pools"`
+
+	// PoolsOk daemon.json heeft default-address-pools buiten 192.168
+	PoolsOk bool `json:"pools_ok"`
+
+	// RestartAt Volgende updatevenster waarin ClusterForge herstart
+	RestartAt *time.Time `json:"restart_at,omitempty"`
+
+	// RestartNeeded daemon.json gewijzigd na de start van Docker
+	RestartNeeded bool `json:"restart_needed"`
+
+	// Running Draaiende containers
+	Running int     `json:"running"`
+	Window  *string `json:"window,omitempty"`
+}
+
+// DockerSubnetsView defines model for DockerSubnetsView.
+type DockerSubnetsView struct {
+	EveryMinutes int `json:"every_minutes"`
+
+	// Lan Wat Docker nooit mag gebruiken (192.168.0.0/16)
+	Lan   string              `json:"lan"`
+	Nodes []DockerSubnetsNode `json:"nodes"`
+
+	// Pool De default-address-pool die ClusterForge zet
+	Pool     string `json:"pool"`
+	PoolSize int    `json:"pool_size"`
+
+	// Reserved Voor vaste subnetten (GPU-helpers)
+	Reserved string `json:"reserved"`
+}
+
 // DocsCommit defines model for DocsCommit.
 type DocsCommit struct {
 	At time.Time `json:"at"`
@@ -20237,6 +20296,11 @@ type GetDeployNetworkParams struct {
 	Want *int `form:"want,omitempty" json:"want,omitempty"`
 }
 
+// CheckDockerSubnetsParams defines parameters for CheckDockerSubnets.
+type CheckDockerSubnetsParams struct {
+	Node *openapi_types.UUID `form:"node,omitempty" json:"node,omitempty"`
+}
+
 // GetDockerAllParams defines parameters for GetDockerAll.
 type GetDockerAllParams struct {
 	Path string `form:"path" json:"path"`
@@ -22645,6 +22709,15 @@ type ServerInterface interface {
 	// SetDiskWatchSettings De drempels van de schijfbewaking aanpassen (admin)
 	// (PUT /disk/settings)
 	SetDiskWatchSettings(w http.ResponseWriter, r *http.Request)
+	// GetDockerSubnets Docker-subnetten per node, buiten 192.168 (plugin docker-subnetten)
+	// (GET /docker-subnets)
+	GetDockerSubnets(w http.ResponseWriter, r *http.Request)
+	// CheckDockerSubnets Alle nodes (of één) meteen nakijken en herstellen wat veilig kan (admin, plugin docker-subnetten)
+	// (POST /docker-subnets/check)
+	CheckDockerSubnets(w http.ResponseWriter, r *http.Request, params CheckDockerSubnetsParams)
+	// RestartDockerForSubnets Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten)
+	// (POST /docker-subnets/nodes/{nodeId}/restart)
+	RestartDockerForSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID)
 	// GetDockerAll Een lijst (containers, images, volumes, netwerken, system df, info) van elke node met Docker tegelijk (fase 28)
 	// (GET /docker/all)
 	GetDockerAll(w http.ResponseWriter, r *http.Request, params GetDockerAllParams)
@@ -25360,6 +25433,24 @@ func (_ Unimplemented) GetDiskWatchSettings(w http.ResponseWriter, r *http.Reque
 // SetDiskWatchSettings De drempels van de schijfbewaking aanpassen (admin)
 // (PUT /disk/settings)
 func (_ Unimplemented) SetDiskWatchSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDockerSubnets Docker-subnetten per node, buiten 192.168 (plugin docker-subnetten)
+// (GET /docker-subnets)
+func (_ Unimplemented) GetDockerSubnets(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckDockerSubnets Alle nodes (of één) meteen nakijken en herstellen wat veilig kan (admin, plugin docker-subnetten)
+// (POST /docker-subnets/check)
+func (_ Unimplemented) CheckDockerSubnets(w http.ResponseWriter, r *http.Request, params CheckDockerSubnetsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestartDockerForSubnets Docker op een node nu herstarten zodat de nieuwe subnetten gelden; draaiende containers start ClusterForge daarna weer (admin, plugin docker-subnetten)
+// (POST /docker-subnets/nodes/{nodeId}/restart)
+func (_ Unimplemented) RestartDockerForSubnets(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34257,6 +34348,79 @@ func (siw *ServerInterfaceWrapper) SetDiskWatchSettings(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDiskWatchSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDockerSubnets operation middleware
+func (siw *ServerInterfaceWrapper) GetDockerSubnets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDockerSubnets(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckDockerSubnets operation middleware
+func (siw *ServerInterfaceWrapper) CheckDockerSubnets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckDockerSubnetsParams
+
+	// ------------- Optional query parameter "node" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "node", r.URL.Query(), &params.Node, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "node"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "node", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckDockerSubnets(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestartDockerForSubnets operation middleware
+func (siw *ServerInterfaceWrapper) RestartDockerForSubnets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "nodeId" -------------
+	var nodeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "nodeId", chi.URLParam(r, "nodeId"), &nodeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nodeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestartDockerForSubnets(w, r, nodeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44924,6 +45088,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/firewall-requirements/firewalls/{nodeId}/apply", wrapper.ApplyFirewallRequirements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/docker-subnets", wrapper.GetDockerSubnets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/docker-subnets/check", wrapper.CheckDockerSubnets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/docker-subnets/nodes/{nodeId}/restart", wrapper.RestartDockerForSubnets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)

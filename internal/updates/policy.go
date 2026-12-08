@@ -336,3 +336,30 @@ func (s *Service) autoCluster(ctx context.Context, now time.Time, cp ClusterPoli
 	slog.Default().Info("automatisch bijwerken gestart", "cluster", cp.Name, "job", started[0].ID)
 	return record(&started[0].ID, "")
 }
+
+// WindowFor geeft het updatevenster van een cluster (of, zonder cluster,
+// van de omgeving), ook als automatisch bijwerken uit staat: daarin mag
+// ClusterForge onderbreken (zoals Docker herstarten voor de subnetten van
+// 8/12). Zonder bruikbaar venster is het planner.DefaultWindow.
+func (s *Service) WindowFor(ctx context.Context, cluster *uuid.UUID, env string) planner.Window {
+	pol, err := s.Policies(ctx)
+	if err != nil {
+		return planner.DefaultWindow
+	}
+	win := ""
+	if p, ok := pol.Envs[env]; ok {
+		win = p.Window
+	}
+	if cluster != nil {
+		for _, cp := range pol.Clusters {
+			if cp.ClusterID == *cluster {
+				win = cp.Effective.Window
+				break
+			}
+		}
+	}
+	if w, err := planner.ParseWindow(win); err == nil {
+		return w
+	}
+	return planner.DefaultWindow
+}

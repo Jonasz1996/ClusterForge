@@ -1459,10 +1459,35 @@ gpu_index() {
     grep -F -- "$n" | head -n 1 | cut -d, -f1 | tr -d ' '
 }
 gpu_ids() { docker ps -q --filter "label=com.docker.compose.project=cf-$1" 2>/dev/null; }
+# Bug 8/12: Docker gaf cf-ondertitelaar_default 192.168.16.0/20 (172.17-31
+# waren op), en de node routeerde VLAN 25/30 via die bridge. Elke helper
+# krijgt daarom een vast subnet buiten 192.168 (GPU_SUBNET, uit 10.203.0.0/16,
+# buiten de default-address-pool 10.200.0.0/15 van ClusterForge).
+gpu_subnet() {
+  case "$1" in
+  ondertitelaar) echo 10.203.16.0/24 ;;
+  upscaler) echo 10.203.17.0/24 ;;
+  esac
+}
+gpu_net_file() { echo "/etc/clusterforge/platform-gpu-net-$1.yaml"; }
+gpu_net_write() {
+  f=$(gpu_net_file "$1")
+  printf '%s\n' "# Beheerd door ClusterForge: vast subnet buiten 192.168 (bug 8/12)" \
+    "networks:" "  default:" "    ipam:" "      config:" "        - subnet: $(gpu_subnet "$1")" >"$f.tmp" && mv -f "$f.tmp" "$f"
+}
+# gpu_net_ok: het netwerk van de helper bestaat niet (nog), of heeft zijn
+# vaste subnet en is van compose (een met de hand gemaakt netwerk zonder
+# labels maakt ClusterForge opnieuw).
+gpu_net_ok() {
+  have=$(docker network inspect -f '{{"{{"}}range .IPAM.Config{{"}}"}}{{"{{"}}.Subnet{{"}}"}} {{"{{"}}end{{"}}"}}|{{"{{"}}index .Labels "com.docker.compose.project"{{"}}"}}' "cf-$1_default" 2>/dev/null) || return 0
+  [ "$(echo ${have%|*})|${have##*|}" = "$(gpu_subnet "$1")|cf-$1" ]
+}
 gpu_compose() {
   h=$1; shift
   d=$SRC/../$h
-  docker compose -p "cf-$h" --project-directory "$d" --env-file "$GPU_ENV" -f "$d/compose.yaml" "$@"
+  set -- -f "$d/compose.yaml" "$@"
+  [ -f "$(gpu_net_file "$h")" ] && set -- -f "$(gpu_net_file "$h")" "$@"
+  docker compose -p "cf-$h" --project-directory "$d" --env-file "$GPU_ENV" "$@"
 }
 gpu_env() {
   printf '%s\n' \
@@ -1497,13 +1522,14 @@ gpu() {
     return 0
   fi
   rev=$(git -C "$SRC/../.." rev-parse HEAD 2>/dev/null)
-  stand=$( { gpu_env "$idx"; echo "$rev"; for h in $GPU_HELPERS; do gpu_aan "$h" && echo "$h"; done; } | sha256sum | cut -d' ' -f1)
+  stand=$( { gpu_env "$idx"; echo "$rev"; for h in $GPU_HELPERS; do gpu_aan "$h" && echo "$h $(gpu_subnet "$h")"; done; } | sha256sum | cut -d' ' -f1)
   if [ "${1:-}" = --check ]; then
     [ "$(cat "$GPU_HASH" 2>/dev/null)" = "$stand" ] || return 1
     for h in $GPU_HELPERS; do
       gpu_aan "$h" || continue
       [ -f "$SRC/../$h/compose.yaml" ] || continue
       [ -n "$(gpu_ids "$h")" ] || return 1
+      gpu_net_ok "$h" || return 1
     done
     return 0
   fi
@@ -1515,6 +1541,14 @@ gpu() {
   for h in $GPU_HELPERS; do
     gpu_aan "$h" || { echo "GPU-helper $h: uit in ClusterForge"; continue; }
     [ -f "$SRC/../$h/compose.yaml" ] || { echo "GPU-helper $h: deze versie van het platform heeft hem niet"; continue; }
+    gpu_net_write "$h"
+    if ! gpu_net_ok "$h"; then
+      # Het netwerk staat nog in een ander subnet: de helper even neer, het
+      # netwerk weg, en met het vaste subnet terug.
+      echo "GPU-helper $h: netwerk cf-${h}_default naar $(gpu_subnet "$h")"
+      gpu_compose "$h" down </dev/null || true
+      docker network rm "cf-${h}_default" >/dev/null 2>&1 || true
+    fi
     if gpu_compose "$h" up -d --build --remove-orphans </dev/null; then
       echo "GPU-helper $h draait op kaart $idx ($(env_get GPU_NAAM)), naar http://$VIP"
     else

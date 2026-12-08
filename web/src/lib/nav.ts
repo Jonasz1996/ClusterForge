@@ -768,6 +768,11 @@ export const navPlatforms: NavPlatform[] = [
             keywords: "docker events crash oom die gestopt",
           },
           {
+            href: "/docker/subnetten",
+            label: "Subnetten",
+            keywords: "docker subnet 192.168 daemon.json default-address-pools bridge vlan routering",
+          },
+          {
             href: "/docker/los",
             label: "Losse containers",
             keywords: "docker oude stack dubbel naast clusterforge opruimen",
