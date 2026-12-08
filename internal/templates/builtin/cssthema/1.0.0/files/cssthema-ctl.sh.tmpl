@@ -95,17 +95,23 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 # De instellingen zoals cssthema ze krijgt: base.env, met daarover de
 # overgenomen regels (behalve database en Redis).
 NOT_TAKEN='^(POSTGRES_[A-Z_]*|DATABASE_URL|REDIS_URL|BACKUP_[A-Z_]*)='
+# ntfy (parameter Meldingen via ntfy, 8/12): staat het in base.env, dan wint het recept.
+NTFY_KEYS='^NTFY_[A-Z_]*='
 # Met AUTH_MODE in base.env (parameter Aanmelden, Jonas 1/12) winnen het
 # aanmelden en OIDC van het recept van de overgenomen instellingen.
 AUTH_KEYS='^(AUTH_MODE|OIDC_[A-Z_]*)='
+# Zonder NTFY_* in base.env blijven de overgenomen regels staan (grep -v zonder treffer = 1).
+ntfy_out() {
+  if grep -q "$NTFY_KEYS" "$ETC/base.env" 2>/dev/null; then grep -Ev "$NTFY_KEYS" || true; else cat; fi
+}
 settings() {
   if [ -s "$CF/cssthema.env" ]; then
     if grep -q '^AUTH_MODE=' "$ETC/base.env" 2>/dev/null; then
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS"
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|AUTH_MODE|OIDC_[A-Z_]*)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*)=' "$ETC/base.env"
     else
-      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN"
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL)=' "$ETC/base.env"
+      grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|NTFY_[A-Z_]*)=' "$ETC/base.env"
     fi
   else
     grep -E '^[A-Z][A-Z0-9_]*=' "$ETC/base.env"
@@ -578,7 +584,27 @@ terug() {
 
 backup() {
   has_ip "$DB_VIP" || { echo "Het VIP van de database staat niet hier; geen back-up op deze node."; return 0; }
-  dump ""
+  # In een subshell: dump stopt met fail (exit), en dan moet de melding nog weg.
+  if (dump ""); then
+    melden backup-ok
+  else
+    melden backup-mislukt "op $(hostname), zie journalctl -u cf-cssthema-backup"
+    return 1
+  fi
+}
+
+# melden: plugin ntfy van cssthema (cssthema-melding, 8/12). Doet niets als die
+# versie van cssthema het commando nog niet kent, de plugin uit staat of er
+# geen token is; laat de back-up nooit falen en toont nooit het token.
+melden() {
+  [ -x "$VENV/bin/cssthema-melding" ] && [ -r "$APPENV" ] || return 0
+  (
+    set -a
+    # shellcheck disable=SC1090
+    . "$APPENV"
+    set +a
+    timeout 30 "$VENV/bin/cssthema-melding" "$@"
+  ) >/dev/null 2>&1 || true
 }
 # dump maakt een back-up van de database (via het db-VIP, dus vanaf elke
 # node), de eigen bestanden, de instellingen en de commit. $1 komt achter de
