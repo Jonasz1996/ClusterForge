@@ -102,3 +102,34 @@ func TestBuildHostsMedia106(t *testing.T) {
 		t.Errorf("valse probe telt: cleanup=%v problemen=%+v", h.Cleanup, h.Problems)
 	}
 }
+
+// 8/12: .145:80 is het VIP van het media-cluster. Zonder ontdekte dienst op
+// die poort is dat geen doel_weg, en twee hosts naar dat VIP zijn alleen info.
+func TestBuildHostsClusterVIP(t *testing.T) {
+	st := Settings{Domain: "jbogaert.be", Defaults: DefaultDefaults()}
+	npm := NPMRead{Hosts: []NPMHost{
+		{ID: 106, DomainNames: []string{"media.jbogaert.be"}, ForwardScheme: "http", ForwardHost: "192.168.10.145", ForwardPort: 80},
+		{ID: 120, DomainNames: []string{"browser.jbogaert.be"}, ForwardScheme: "http", ForwardHost: "192.168.10.145", ForwardPort: 80},
+	}}
+	clusters := []clusterRow{{Name: "media", VIPs: []vipRow{{Address: "192.168.10.145"}}}}
+	for _, probes := range []Probes{{}, {"http://192.168.10.145:80/": {Status: 200, At: time.Now()}}} {
+		hosts := buildHosts(st, nil, clusters, nil, npm, AKRead{}, false, nil, time.Now(), "", probes)
+		for _, h := range hosts {
+			if h.Cleanup || hasProblem(h, "doel_weg", "doel_dood") || realProblems(h.Problems) {
+				t.Errorf("%v: %+v", h.Domains, h.Problems)
+			}
+			if h.ClusterName != "media" || !hasProblem(h, "doel_vip", "zelfde_doel") {
+				t.Errorf("%v: cluster %q, %+v", h.Domains, h.ClusterName, h.Problems)
+			}
+		}
+		if ns := notices(&Overview{Hosts: hosts}); len(ns) > 0 {
+			t.Errorf("meldingen: %+v", ns)
+		}
+	}
+	// Een echte storing op het VIP blijft doel_weg, maar nooit opruimen.
+	probes := Probes{"http://192.168.10.145:80/": {Error: "dial tcp 192.168.10.145:80: connect: connection refused", At: time.Now()}}
+	hosts := buildHosts(st, nil, clusters, nil, npm, AKRead{}, false, nil, time.Now(), "", probes)
+	if !hasProblem(hosts[0], "doel_weg") || hosts[0].Cleanup || hasProblem(hosts[0], "doel_dood") {
+		t.Errorf("storing: cleanup=%v %+v", hosts[0].Cleanup, hosts[0].Problems)
+	}
+}
