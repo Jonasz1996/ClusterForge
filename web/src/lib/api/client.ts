@@ -67,8 +67,17 @@ const reauthMiddleware: Middleware = {
 // CSRF-header): met dezelfde herkansing na opnieuw bevestigen via Authentik.
 // De body moet opnieuw te versturen zijn (een string).
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(input, init);
   const method = (init?.method ?? "GET").toUpperCase();
+  let res: Response;
+  try {
+    const timed = method === "GET" && !init?.signal && typeof AbortSignal.timeout === "function";
+    res = await fetch(input, timed ? { ...init, signal: AbortSignal.timeout(GET_TIMEOUT_MS) } : init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "TimeoutError") {
+      throw new ApiError(504, "timeout", `Geen antwoord van de server binnen ${GET_TIMEOUT_MS / 1000} s. Probeer later opnieuw.`);
+    }
+    throw e;
+  }
   if (res.status !== 403 || !reauthHandler || ["GET", "HEAD", "OPTIONS"].includes(method)) return res;
   let code: string | undefined;
   try {
@@ -80,8 +89,30 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
   return fetch(input, init);
 }
 
+// Een GET die blijft hangen (een trage node, een volle verbindingspool in de
+// browser) mag een kaart niet eeuwig op "Laden…" houden: na GET_TIMEOUT_MS
+// breekt de client af en toont de kaart een fout (bug Mailrelay-pagina 8/12).
+export const GET_TIMEOUT_MS = 45_000;
+
+const timeoutMiddleware: Middleware = {
+  onRequest({ request }) {
+    if (request.method !== "GET" || typeof AbortSignal.timeout !== "function") return request;
+    const t = AbortSignal.timeout(GET_TIMEOUT_MS);
+    const signal = typeof AbortSignal.any === "function" ? AbortSignal.any([request.signal, t]) : t;
+    return new Request(request, { signal });
+  },
+  onError({ error, request }) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
+      return new ApiError(504, "timeout", `Geen antwoord van de server binnen ${GET_TIMEOUT_MS / 1000} s (${path}). Probeer later opnieuw.`);
+    }
+    if (error instanceof TypeError) return new ApiError(0, "network", "Geen verbinding met de server.");
+    return undefined;
+  },
+};
+
 export const api = createClient<paths>({ baseUrl: "/api/v1", credentials: "same-origin" });
-api.use(csrfMiddleware, reauthMiddleware);
+api.use(csrfMiddleware, reauthMiddleware, timeoutMiddleware);
 
 export class ApiError extends Error {
   constructor(

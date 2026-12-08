@@ -1298,3 +1298,10 @@ func NtfyAppToken(secret, app string) string {
 	h := sha256.Sum256([]byte("cf-ntfy:" + secret + ":" + app))
 	return "tk_" + hex.EncodeToString(h[:])[:29]
 }
+
+// NtfyReadToken is het token van lezer read-<naam> (ntfy_readers): mag alle
+// app-topics lezen. Het template rekent hetzelfde uit in ntfy.conf.
+func NtfyReadToken(secret, name string) string {
+	h := sha256.Sum256([]byte("cf-ntfy:" + secret + ":read:" + name))
+	return "tk_" + hex.EncodeToString(h[:])[:29]
+}

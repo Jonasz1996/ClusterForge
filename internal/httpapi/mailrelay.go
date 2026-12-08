@@ -163,18 +163,54 @@ func (s *Server) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, id u
 	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "ntfy_token")) {
 		return
 	}
-	tok, err := s.mailrelay.NtfyAppToken(ctx, id, in.App)
+	tok, err := s.mailrelay.NtfyAppToken(ctx, id, in.App, deref(in.Read))
 	if err != nil {
 		s.ntfyError(w, r, err)
 		return
 	}
 	if err := s.ev.Write(ctx, s.q, events.Event{
 		Actor: events.User(p.User.ID), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
-		Action: "ntfy.token_revealed", Payload: map[string]any{"app": in.App},
+		Action: "ntfy.token_revealed", Payload: map[string]any{"app": in.App, "read": deref(in.Read)},
 	}); err != nil {
 		s.internalError(w, r, err)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, tok)
+}
+
+func (s *Server) RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
+	p, ok := requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	if !s.mailrelayAvailable(w) {
+		return
+	}
+	var in gen.RevealNtfyAdminPasswordJSONRequestBody
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx := r.Context()
+	if _, err := s.mailrelay.NtfyInfo(ctx, id); err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "ntfy_password")) {
+		return
+	}
+	pw, err := s.mailrelay.NtfyAdminPassword(ctx, id)
+	if err != nil {
+		s.ntfyError(w, r, err)
+		return
+	}
+	if err := s.ev.Write(ctx, s.q, events.Event{
+		Actor: events.User(p.User.ID), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
+		Action: "ntfy.password_revealed", Payload: map[string]any{"user": pw.User},
+	}); err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, pw)
 }

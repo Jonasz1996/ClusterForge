@@ -2333,10 +2333,35 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}/password:
+    post:
+      operationId: revealNtfyAdminPassword
+      summary: Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, maxLength: 1024 }
+                totp_code: { type: string, maxLength: 10 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NtfyAdminPassword" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /ntfy/{clusterId}/token:
     post:
       operationId: revealNtfyAppToken
-      summary: Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+      summary: Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
       parameters:
         - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2348,6 +2373,7 @@ paths:
               required: [app]
               properties:
                 app: { type: string }
+                read: { type: boolean, description: "Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken" }
                 password: { type: string, maxLength: 1024 }
                 totp_code: { type: string, maxLength: 10 }
       responses:
@@ -13527,7 +13553,7 @@ components:
         error: { type: string }
     NtfyInfo:
       type: object
-      required: [available, "on", url, internal, topic, user, apps]
+      required: [available, "on", url, internal, topic, user, apps, readers]
       properties:
         available: { type: boolean, description: De template van het cluster kent ntfy (postfix-relay 1.1.0 of later) }
         "on": { type: boolean, description: De parameter ntfy staat aan }
@@ -13536,14 +13562,23 @@ components:
         topic: { type: string }
         user: { type: string, description: De ntfy-gebruiker voor de app }
         apps: { type: array, items: { type: string }, description: "Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps)" }
+        readers: { type: array, items: { type: string }, description: "Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers)" }
     NtfyAppToken:
       type: object
-      required: [app, user, token, topic, url]
+      required: [app, read, user, token, topic, url]
       properties:
         app: { type: string }
+        read: { type: boolean }
         user: { type: string }
         token: { type: string }
         topic: { type: string }
+        url: { type: string }
+    NtfyAdminPassword:
+      type: object
+      required: [user, password, url]
+      properties:
+        user: { type: string }
+        password: { type: string }
         url: { type: string }
     NtfyEnvResult:
       type: object

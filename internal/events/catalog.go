@@ -165,6 +165,7 @@ var Known = map[string]Spec{
 	"recipe.deleted":                   {CategoryInventory, "Receptversie weggehaald"},
 	"cluster.secret_revealed":          {CategorySecurity, "Geheim van het cluster getoond"},
 	"ntfy.token_revealed":              {CategorySecurity, "ntfy-token van een app getoond"},
+	"ntfy.password_revealed":           {CategorySecurity, "ntfy-wachtwoord van de beheerder getoond"},
 	"blueprint.saved":                  {CategoryInventory, "Cluster samengesteld uit recepten"},
 	"node.created":                     {CategoryInventory, "Node toegevoegd"},
 	"node.updated":                     {CategoryInventory, "Node gewijzigd"},
