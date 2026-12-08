@@ -60,7 +60,9 @@ func (f *ntfyFake) take() []map[string]any {
 
 type relayFake struct{ c mailrelay.Central }
 
-func (r relayFake) CentralNtfy(context.Context) (mailrelay.Central, bool, error) { return r.c, true, nil }
+func (r relayFake) CentralNtfy(context.Context) (mailrelay.Central, bool, error) {
+	return r.c, true, nil
+}
 
 type zabbixFake struct {
 	mu   sync.Mutex
@@ -386,7 +388,7 @@ func TestPriorityAndCovered(t *testing.T) {
 	if Covered(zabbixmon.Problem{Name: "Zabbix agent is not available", Hosts: []zabbixmon.HostRef{{Name: "switch"}}}) {
 		t.Error("een host zonder node is nooit gedekt")
 	}
-	if ProblemID("a") != ProblemID("a") || ProblemID("a") == ProblemID("b") || len(ProblemID("a")) != 13 {
+	if a := ProblemID("a"); a != ProblemID("a"+"") || a == ProblemID("b") || len(ProblemID("a")) != 13 {
 		t.Error("ProblemID")
 	}
 }
