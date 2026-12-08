@@ -47,6 +47,9 @@ var WatchedServices = []string{
 	// Template clusterforge (incident 6/12: de uitrol wachtte op
 	// cf-clusterforge-vm en zag hem altijd als onbekend).
 	"cf-clusterforge", "cf-clusterforge-vm",
+	// Template postfix-relay (8/12: de uitrol wachtte op postfix en zag hem
+	// altijd als onbekend).
+	"postfix",
 }
 
 // WatchedPatterns zijn units met een variabel deel. postgresql.service is op

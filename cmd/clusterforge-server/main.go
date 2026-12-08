@@ -670,6 +670,7 @@ func serve() error {
 	loop("truenas", tnSvc.Watch)
 	loop("aiverslag", aivSvc.Watch)
 	loop("mailrelay", mrl.Watch)
+	loop("ntfyenv", mrl.WatchEnv)
 	loop("zfstune", zfs.Watch)
 	loop("netreqs", nrq.Loop)
 	loop("aiqueue", aiSvc.Loop)
