@@ -1,6 +1,10 @@
 # Beheerd door ClusterForge (cluster {{ .cluster.slug }}). In Home Assistant
 # als /config/cf-http.yaml (http: !include cf-http.yaml).
 server_port: {{ .params.port }}
+{{- if not .params.use_x_frame_options }}
+# Home Assistant mag in een iframe (zoals in het mediaplatform).
+use_x_frame_options: false
+{{- end }}
 {{- with .params.trusted_proxies }}
 # Achter een reverse proxy (zoals Nginx Proxy Manager).
 use_x_forwarded_for: true

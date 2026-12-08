@@ -344,3 +344,17 @@ func TestHomeAssistantFailover(t *testing.T) {
 		t.Error("check met Galera zonder cf-agent gaf geen fout")
 	}
 }
+
+// 8/12: het mediaplatform toont Home Assistant in een iframe.
+func TestHomeAssistantXFrameOptions(t *testing.T) {
+	tpl, c := haContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	if strings.Contains(files["/etc/cf-homeassistant/http.yaml"], "use_x_frame_options") {
+		t.Fatal("standaard geen use_x_frame_options")
+	}
+	_, c = haContext(t, map[string]any{"use_x_frame_options": false})
+	files, _ = npmFiles(t, tpl, c)
+	if got := files["/etc/cf-homeassistant/http.yaml"]; !strings.Contains(got, "\nuse_x_frame_options: false\n") {
+		t.Fatalf("http.yaml:\n%s", got)
+	}
+}
