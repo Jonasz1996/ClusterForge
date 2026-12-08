@@ -238,3 +238,36 @@ func TestCameraRole(t *testing.T) {
 		t.Errorf("egress: %+v", out)
 	}
 }
+
+// TestBaseFromAlias (8/12): Docker Hub op AWS roteert; wat Jonas in
+// CT_basis_extern zet (vaste IP's, netten, geneste aliassen, namen), neemt
+// de basis over.
+func TestBaseFromAlias(t *testing.T) {
+	st := DefaultSettings()
+	have := Have{FilterOK: true, DNATOK: true, Aliases: []Obj{
+		{UUID: "a", F: map[string]string{"name": "CT_basis_extern", "type": "network", "content": "54.227.20.253\n3.216.34.172\nGitHub_netten\nregistry-1.docker.io\nhub.docker.com\nOnbestaand"}},
+		{UUID: "b", F: map[string]string{"name": "GitHub_netten", "type": "network", "content": "140.82.112.0/20"}},
+	}}
+	p := Build(Input{Apps: []App{media()}, Ifaces: testIfaces(), Settings: st, Have: have})
+	m := byKey(p)
+	nets := m["alias:cfr_basis_net"]
+	for _, want := range []string{"54.227.20.253", "3.216.34.172", "GitHub_netten", "104.16.0.0/19"} {
+		if !strings.Contains(nets.Detail, want) {
+			t.Errorf("basisnetten missen %s: %s", want, nets.Detail)
+		}
+	}
+	if strings.Contains(nets.Detail, "Onbestaand") {
+		t.Errorf("onbekende naam overgenomen: %s", nets.Detail)
+	}
+	if names := m["alias:cfr_basis"]; !strings.Contains(names.Detail, "hub.docker.com") {
+		t.Errorf("namen: %s", names.Detail)
+	}
+	if !strings.Contains(strings.Join(p.Notes, " "), "CT_basis_extern") {
+		t.Errorf("notitie: %v", p.Notes)
+	}
+	st.BaseFrom = "Bestaat_niet"
+	p = Build(Input{Apps: []App{media()}, Ifaces: testIfaces(), Settings: st, Have: have})
+	if !strings.Contains(strings.Join(p.Notes, " "), "bestaat niet") {
+		t.Errorf("ontbrekende alias: %v", p.Notes)
+	}
+}

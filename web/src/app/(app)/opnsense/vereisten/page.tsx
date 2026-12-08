@@ -217,6 +217,7 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
   const [prot, setProt] = useState(s.protected.join("\n"));
   const [nofw, setNofw] = useState(s.no_forward.join(", "));
   const [baseOn, setBaseOn] = useState(s.base_on);
+  const [baseFrom, setBaseFrom] = useState(s.base_from ?? "");
   const [fqdn, setFqdn] = useState((s.base.egress_fqdn ?? []).join("\n"));
   const [nets, setNets] = useState((s.base.egress_nets ?? []).join("\n"));
   const [notify, setNotify] = useState(s.notify);
@@ -250,6 +251,12 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
             Aandacht nodig
           </label>
         </div>
+        <label className="space-y-1 md:col-span-2">
+          <span className="text-slate-500">
+            Basis overnemen uit alias (bij elke controle: adressen, netten en namen van die alias, zoals de roterende IP&apos;s van Docker Hub en CrowdSec; leeg = niets overnemen)
+          </span>
+          <Input value={baseFrom} disabled={!admin} onChange={(e) => setBaseFrom(e.target.value)} />
+        </label>
         <label className="space-y-1">
           <span className="text-slate-500">Basis: namen (TCP 80/443)</span>
           <Textarea rows={6} value={fqdn} disabled={!admin} onChange={(e) => setFqdn(e.target.value)} />
@@ -271,6 +278,7 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
                   protected: lines(prot),
                   no_forward: lines(nofw).map(Number),
                   base_on: baseOn,
+                  base_from: baseFrom.trim(),
                   notify,
                   base: { ...s.base, egress_fqdn: lines(fqdn), egress_nets: lines(nets) },
                 },
