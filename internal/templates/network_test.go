@@ -101,3 +101,32 @@ func TestNetworkCheck(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
+
+// TestNetworkParamsDefaults: een cluster dat een nieuwe parameter nog niet
+// in zijn spec heeft (media zonder gaming, rustdesk 1.0.0 zonder
+// moonlight), krijgt de standaardwaarde, zodat zijn firewall-vereisten
+// niet verdwijnen.
+func TestNetworkParamsDefaults(t *testing.T) {
+	r := BuiltinRegistry()
+	for _, c := range []struct {
+		name, version string
+		params        map[string]any
+	}{
+		{"media-platform", "1.0.0", map[string]any{"arr": true, "turn": true}},
+		{"rustdesk", "1.0.0", map[string]any{"vip": "192.0.2.50"}},
+	} {
+		n := r.NetworkFor(c.name, c.version, "node")
+		if n == nil {
+			t.Fatalf("%s zonder network", c.name)
+		}
+		if _, err := n.Render(c.params); err == nil {
+			t.Fatalf("%s: zonder aanvullen zou Render moeten falen", c.name)
+		}
+		if _, err := n.Render(r.NetworkParams(c.name, c.params)); err != nil {
+			t.Fatalf("%s aangevuld: %v", c.name, err)
+		}
+	}
+	if p := r.NetworkParams("media-platform", map[string]any{"gaming": true}); p["gaming"] != true || p["gaming_poort"] == nil {
+		t.Fatalf("eigen waarde overschreven of standaard ontbreekt: %+v", p)
+	}
+}
