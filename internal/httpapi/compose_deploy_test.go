@@ -164,7 +164,11 @@ HEALTH service nginx
 
 	// Een nieuwe receptversie met een tweede database: opnieuw samenstellen
 	// geeft versie 1.0.1, en Wijzigen op het cluster past haar toe.
+	// De ini krijgt er een regel bij, zodat er op de nodes iets verandert
+	// (een update met een mogelijke databasemigratie, plugin
+	// veiligheidskopie).
 	recipe2 := strings.Replace(strings.Replace(recipe, "RECIPE app 1.0", "RECIPE app 1.1", 1), "DATABASE app\n", "DATABASE app\nDATABASE app_log\n", 1)
+	recipe2 = strings.Replace(recipe2, "SET /etc/app/app.ini host={{ db.host }}\n", "SET /etc/app/app.ini host={{ db.host }}\nSET /etc/app/app.ini versie=1.1\n", 1)
 	if s := c.do("POST", "/api/v1/recipes", map[string]any{"source": recipe2}, nil); s != http.StatusCreated {
 		t.Fatal(s)
 	}
@@ -178,19 +182,54 @@ HEALTH service nginx
 	}
 	cbase := "/api/v1/clusters/" + res.ClusterID
 	var sp struct {
-		Hash string `json:"hash"`
+		Hash    string `json:"hash"`
+		Precopy *struct {
+			Migration bool   `json:"migration"`
+			Reason    string `json:"reason"`
+			Snapshot  bool   `json:"snapshot"`
+			Dump      bool   `json:"dump"`
+			Databases []struct {
+				Engine string `json:"engine"`
+			} `json:"databases"`
+		} `json:"precopy"`
 	}
 	if s := c.do("POST", cbase+"/spec/plan", map[string]any{"version": "1.0.1", "params": map[string]any{}}, &sp); s != 200 {
 		t.Fatalf("plan: %d", s)
 	}
+	// Plugin veiligheidskopie: een nieuwe versie op een cluster met een
+	// database kan migreren, dus Snapshot vooraf en Dump vooraf staan aan.
+	if p := sp.Precopy; p == nil || !p.Migration || !p.Snapshot || !p.Dump || !strings.Contains(p.Reason, "1.0.1") ||
+		len(p.Databases) != 1 || p.Databases[0].Engine != "mariadb" {
+		t.Fatalf("veiligheidskopie: %+v", sp.Precopy)
+	}
 	var ap specApplied
-	if s := c.do("POST", cbase+"/spec", map[string]any{"version": "1.0.1", "params": map[string]any{}, "hash": sp.Hash}, &ap); s != http.StatusOK && s != http.StatusAccepted {
+	if s := c.do("POST", cbase+"/spec", map[string]any{"version": "1.0.1", "params": map[string]any{}, "hash": sp.Hash,
+		"pre_snapshot": false, "pre_dump": true}, &ap); s != http.StatusOK && s != http.StatusAccepted {
 		t.Fatalf("toepassen: %d", s)
 	}
-	if ap.Job != nil {
-		if j := waitJobLong(t, c, ap.Job.ID); j.Status != "succeeded" {
-			t.Fatalf("toepassen: %s %s", j.Status, j.Error)
+	if ap.Job == nil {
+		t.Fatal("toepassen zonder taak")
+	}
+	j := waitJobLong(t, c, ap.Job.ID)
+	if j.Status != "succeeded" {
+		t.Fatalf("toepassen: %s %s", j.Status, j.Error)
+	}
+	if len(j.Steps) < 3 || j.Steps[0].Name != "Dump vooraf: databases van het cluster" || j.Steps[1].Name != "Dump vooraf (mariadb): node kiezen" {
+		t.Fatalf("stappen: %+v", j.Steps)
+	}
+	for _, st := range j.Steps {
+		if strings.HasPrefix(st.Name, "Snapshot van") {
+			t.Fatalf("Snapshot vooraf stond uit: %+v", j.Steps)
 		}
+	}
+	var pc struct {
+		Items []struct {
+			Kind, What, Status, Restore, Href string
+		} `json:"items"`
+	}
+	if s := c.do("GET", "/api/v1/precopies?cluster_id="+res.ClusterID, nil, &pc); s != 200 || len(pc.Items) == 0 ||
+		pc.Items[0].Kind != "dump" || pc.Items[0].What != "app" || pc.Items[0].Status != "ok" || !strings.Contains(pc.Items[0].Href, "#dumps") {
+		t.Fatalf("kopieën: %d %+v", s, pc)
 	}
 	eventually(t, "tweede database", func() bool {
 		e.cmps.WaitRecipes()

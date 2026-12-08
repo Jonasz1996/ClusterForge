@@ -12,6 +12,7 @@ import { Alert, Button, Label, Select } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useApplySnapshot, useApplySpec, useSpecEditForm, useSpecPlan, type SpecEditForm, type SpecEditInput } from "@/lib/deploy";
 import { agentServerURL } from "@/lib/agentEndpoints";
+import { PreCopyChoice, PreCopyList } from "@/components/inventory/PreCopy";
 
 export type SpecCluster = { id: string; name: string; slug: string; environment: string };
 
@@ -205,6 +206,10 @@ function PlanStep({
   const totp = useProdTotp();
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState<number | null>(null);
+  // De vinkjes Snapshot vooraf en Dump vooraf (plugin veiligheidskopie);
+  // null volgt het advies van de server.
+  const [preSnap, setPreSnap] = useState<boolean | null>(null);
+  const [preDump, setPreDump] = useState<boolean | null>(null);
   const p = plan.data;
   const prod = p?.needs_confirmation ?? cluster.environment === "prod";
   const ok = !prod || prodConfirmed(cluster.slug, confirm, totp);
@@ -270,7 +275,28 @@ function PlanStep({
       <PlanOrder plan={pl} />
       <LastFailedApply clusterId={cluster.id} />
       <LastApplyDuration clusterId={cluster.id} />
-      {p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />}
+      {p.precopy ? (
+        <>
+          <PreCopyChoice
+            advice={p.precopy}
+            snapshot={preSnap ?? p.precopy.snapshot}
+            dump={preDump ?? p.precopy.dump}
+            onSnapshot={setPreSnap}
+            onDump={setPreDump}
+          />
+          <PreCopyList clusterId={cluster.id} />
+          {p.snapshot !== undefined && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
+                Standaard van dit cluster zonder databasemigratie
+              </summary>
+              <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />
+            </details>
+          )}
+        </>
+      ) : (
+        p.snapshot !== undefined && <SnapshotToggle clusterId={cluster.id} on={p.snapshot} />
+      )}
       <div className="rounded-md border border-slate-200 p-3 dark:border-slate-700">
         <p className="font-medium">Back-up van de app vooraf</p>
         <p className="mt-1 text-slate-600 dark:text-slate-400">
@@ -319,6 +345,8 @@ function PlanStep({
                 // Nieuwe nodes melden zich aan op het adres van deze pagina.
                 server_url: pl.new_nodes.length > 0 ? agentServerURL() : undefined,
                 confirm: prod ? confirm : undefined,
+                pre_snapshot: p.precopy ? (preSnap ?? p.precopy.snapshot) : undefined,
+                pre_dump: p.precopy ? (preDump ?? p.precopy.dump) : undefined,
               },
               {
                 onSuccess: (r) => {

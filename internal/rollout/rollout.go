@@ -97,6 +97,9 @@ type Service struct {
 	// Snaps neemt vóór Toepassen op een bestaande node een snapshot van zijn
 	// gast (backlog 270). Zonder Snaps gebeurt dat niet.
 	Snaps Snapshotter
+	// Dumps maakt bij Dump vooraf de dumps van de databases van het
+	// cluster (components.DumpBeforeUpdate). Zonder Dumps gebeurt dat niet.
+	Dumps Dumper
 	// LoadWait is hoe lang de taak wacht tot de load van een node zakt
 	// (preflight.go); 0 is LoadWait.
 	LoadWait time.Duration
@@ -195,6 +198,12 @@ type Plan struct {
 	// Kubernetes: de servers gaan voor de workers, en een node die een
 	// nieuwe k3s krijgt, wordt eerst leeggemaakt.
 	Kubernetes bool `json:"kubernetes,omitempty"`
+	// PreSnapshot is het vinkje "Snapshot vooraf" bij Bijwerken (plugin
+	// veiligheidskopie); nil volgt clusters.apply_snapshot.
+	PreSnapshot *bool `json:"pre_snapshot,omitempty"`
+	// PreDump is het vinkje "Dump vooraf": eerst een dump van elke
+	// database van het cluster; mislukt die, dan begint de update niet.
+	PreDump bool `json:"pre_dump,omitempty"`
 }
 
 // newIDs zijn de ids van de nieuwe nodes.

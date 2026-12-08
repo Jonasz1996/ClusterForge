@@ -1626,6 +1626,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/precopies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Veiligheidskopieën vóór updates van een cluster (plugin veiligheidskopie) - snapshots en dumps met hoe terugzetten */
+        get: operations["listPreCopies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config-backups": {
         parameters: {
             query?: never;
@@ -13202,7 +13219,7 @@ export interface components {
             /** @description De naam in /var/backups/clusterforge-db/<database>/ */
             file: string;
             /** @enum {string} */
-            trigger: "schedule" | "manual" | "reinit";
+            trigger: "schedule" | "manual" | "reinit" | "preupdate";
             /**
              * @description suspect: compleet, maar meer dan de helft kleiner dan de vorige goede, of er mist een tabel
              * @enum {string}
@@ -20203,6 +20220,7 @@ export interface components {
             full_apply: boolean;
             /** @description Toepassen neemt eerst een snapshot van elke node die verandert (per cluster, PUT apply-snapshot) */
             snapshot?: boolean;
+            precopy?: components["schemas"]["PreCopyAdvice"];
             /** @description Waarom toepassen nu niet kan; leeg als het kan */
             blocked: string;
             /** @description render_failed, membership of dhcp_growth; leeg als toepassen kan */
@@ -20215,6 +20233,62 @@ export interface components {
             server_url?: string;
             /** @description Op prod de slug van het cluster */
             confirm?: string;
+            /** @description Vinkje Snapshot vooraf (plugin veiligheidskopie); weg volgt het advies */
+            pre_snapshot?: boolean;
+            /** @description Vinkje Dump vooraf (plugin veiligheidskopie); weg volgt het advies */
+            pre_dump?: boolean;
+        };
+        /** @description Advies voor de veiligheidskopie vóór deze update (plugin veiligheidskopie); weg als de plugin uit staat */
+        PreCopyAdvice: {
+            /** @description De update kan de database migreren (nieuwe versie en het cluster heeft een database) */
+            migration: boolean;
+            reason: string;
+            databases: {
+                engine: string;
+                /** @description Leeg als er nog geen dump is */
+                name: string;
+                /**
+                 * Format: int64
+                 * @description SQL van de nieuwste goede dump; 0 onbekend
+                 */
+                bytes: number;
+                /** @description Groter dan 5 GB */
+                big: boolean;
+            }[];
+            /** @description Standaardstand van Snapshot vooraf */
+            snapshot: boolean;
+            /** @description Standaardstand van Dump vooraf */
+            dump: boolean;
+            notes: string[];
+        };
+        PreCopy: {
+            /** @enum {string} */
+            kind: "snapshot" | "dump";
+            /** Format: uuid */
+            id: string;
+            /** @description De node (snapshot) of de database (dump) */
+            what: string;
+            /** @description Naam van de snapshot of het dumpbestand */
+            name: string;
+            /** Format: date-time */
+            at: string;
+            /** @description ok, suspect, failed of running */
+            status: string;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: uuid */
+            job_id?: string;
+            /**
+             * Format: date-time
+             * @description Wanneer ClusterForge hem opruimt
+             */
+            expires_at?: string;
+            /** @description Waar je hem terugzet */
+            href: string;
+            /** @description Hoe je terugzet */
+            restore: string;
+            /** @description De gast is al eens naar deze snapshot teruggezet */
+            rolled_back: boolean;
         };
         SpecApplied: {
             revision: number;
@@ -25445,6 +25519,32 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    listPreCopies: {
+        parameters: {
+            query: {
+                cluster_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PreCopy"][];
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getConfigBackups: {

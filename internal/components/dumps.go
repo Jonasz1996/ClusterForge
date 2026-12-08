@@ -53,6 +53,9 @@ const (
 	// TriggerReinit: de back-up vooraf als ClusterForge een replica van
 	// Patroni vanzelf opnieuw opbouwt (opdracht Jonas 7/12).
 	TriggerReinit = "reinit"
+	// TriggerPreUpdate: de dump vooraf bij een update met een mogelijke
+	// databasemigratie (plugin veiligheidskopie, Jonas 7/12).
+	TriggerPreUpdate = "preupdate"
 	// DumpStaleAfter: zonder goede dump van de laatste 26 uur staat een
 	// database bij Back-ups als te oud; een nacht plus marge.
 	DumpStaleAfter = 26 * time.Hour
@@ -596,8 +599,14 @@ func (s *Service) runDump(ctx context.Context, j *jobs.Job) error {
 // node die dumpNode kiest, en ruimt daarna oude dumps op. Ook Opnieuw
 // opbouwen gebruikt het, als back-up vooraf.
 func (s *Service) dumpAll(ctx context.Context, j *jobs.Job, comp store.ClusterComponent, spec Spec, dbs []string, trigger string) error {
+	return s.dumpAllNamed(ctx, j, comp, spec, dbs, trigger, stepPick, "Oude dumps opruimen")
+}
+
+// dumpAllNamed is dumpAll met eigen namen voor de eerste en de laatste
+// stap, zodat één taak de dumps van meer onderdelen kan maken.
+func (s *Service) dumpAllNamed(ctx context.Context, j *jobs.Job, comp store.ClusterComponent, spec Spec, dbs []string, trigger, pickName, pruneName string) error {
 	var pick dumpPick
-	if err := j.Step(ctx, stepPick, func(ctx context.Context, st *jobs.Step) error {
+	if err := j.Step(ctx, pickName, func(ctx context.Context, st *jobs.Step) error {
 		if st.State(&pick) {
 			return nil
 		}
@@ -635,7 +644,7 @@ func (s *Service) dumpAll(ctx context.Context, j *jobs.Job, comp store.ClusterCo
 	}); err != nil {
 		return err
 	}
-	j.Done(stepPick, &pick)
+	j.Done(pickName, &pick)
 	var failed []error
 	for _, db := range pick.Databases {
 		err := j.Step(ctx, db+": dump op "+pick.Node.Hostname, func(ctx context.Context, st *jobs.Step) error {
@@ -648,7 +657,7 @@ func (s *Service) dumpAll(ctx context.Context, j *jobs.Job, comp store.ClusterCo
 			failed = append(failed, fmt.Errorf("%s: %w", db, err))
 		}
 	}
-	if err := j.Step(ctx, "Oude dumps opruimen", func(ctx context.Context, st *jobs.Step) error {
+	if err := j.Step(ctx, pruneName, func(ctx context.Context, st *jobs.Step) error {
 		return s.pruneDumps(ctx, st, comp, spec)
 	}); err != nil {
 		return err

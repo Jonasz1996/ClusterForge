@@ -30,6 +30,12 @@ type Snapshotter interface {
 	Prune(ctx context.Context, log noderun.Log, nodeID uuid.UUID, keep int) (int, error)
 }
 
+// Dumper maakt vóór een update de dumps van de databases van een cluster
+// in taak j (plugin veiligheidskopie).
+type Dumper interface {
+	DumpBeforeUpdate(ctx context.Context, j *jobs.Job, clusterID uuid.UUID) error
+}
+
 // SnapshotsKept is hoeveel snapshots van ClusterForge per gast blijven
 // staan; oudere ruimt Toepassen op (opdracht Jonas 7/12).
 const SnapshotsKept = 3
@@ -44,7 +50,7 @@ func snapshotName(t time.Time) string { return "cfupd" + t.UTC().Format("2006010
 // Toepassen toch door: anders zou zo'n cluster nooit meer een wijziging
 // krijgen. Recepten met een eigen back-up vóór een nieuwe versie (cssthema)
 // hebben die dan nog.
-func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uuid.UUID, n *PlanNode, tpl *templates.Template) error {
+func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uuid.UUID, n *PlanNode, tpl *templates.Template, pre *bool) error {
 	if s.Snaps == nil || n.NodeID == uuid.Nil {
 		return nil
 	}
@@ -56,10 +62,18 @@ func (s *Service) snapshotBefore(ctx context.Context, j *jobs.Job, clusterID uui
 			return nil
 		})
 	}
-	// Per cluster uit te zetten (backlog 278); zonder antwoord: wel.
-	on := true
-	if err := s.pool.QueryRow(ctx, `SELECT apply_snapshot FROM clusters WHERE id = $1`, clusterID).Scan(&on); err == nil && !on {
-		return nil
+	// Het vinkje Snapshot vooraf bij Bijwerken (plugin veiligheidskopie)
+	// beslist; zonder vinkje per cluster uit te zetten (backlog 278), en
+	// zonder antwoord: wel.
+	if pre != nil {
+		if !*pre {
+			return nil
+		}
+	} else {
+		on := true
+		if err := s.pool.QueryRow(ctx, `SELECT apply_snapshot FROM clusters WHERE id = $1`, clusterID).Scan(&on); err == nil && !on {
+			return nil
+		}
 	}
 	return j.Step(ctx, "Snapshot van "+n.Hostname+" vooraf", func(ctx context.Context, st *jobs.Step) error {
 		_, ok, err := s.Snaps.Take(ctx, st, n.NodeID, j.ID, snapshotName(time.Now()))
