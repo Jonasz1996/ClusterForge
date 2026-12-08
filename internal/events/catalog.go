@@ -349,6 +349,8 @@ var Known = map[string]Spec{
 	"dockernet.daemon_json_failed":  {CategoryInventory, "Docker-adrespool (daemon.json) bijwerken mislukt"},
 	"dockernet.docker_restarted":    {CategoryInventory, "Docker herstart voor de nieuwe adrespool"},
 	"dockernet.restart_failed":      {CategoryInventory, "Docker herstarten voor de adrespool mislukt"},
+	"dockernet.mirror_set":          {CategoryInventory, "Docker-registry-mirror (daemon.json) gezet"},
+	"dockernet.mirror_failed":       {CategoryInventory, "Docker-registry-mirror zetten mislukt"},
 	"dockernet.restart_requested":   {CategoryInventory, "Docker-herstart voor de adrespool aangevraagd"},
 	"dockernet.network_removed":     {CategoryInventory, "Docker-netwerk in 192.168 verwijderd"},
 	"dockernet.network_stuck":       {CategoryInventory, "Docker-netwerk in 192.168 kan niet vanzelf weg"},

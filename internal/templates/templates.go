@@ -266,6 +266,8 @@ type Role struct {
 	Steps []any `yaml:"steps"`
 	// Network zijn de firewall-vereisten van de rol (network.go).
 	Network *Network `yaml:"network"`
+	// docker: de rol installeert of gebruikt Docker (dockermirror.go).
+	docker bool
 }
 
 var (
@@ -326,6 +328,9 @@ func Parse(fsys fs.FS) (*Template, error) {
 				return nil, fmt.Errorf("rol %s: network: %w", r.Name, err)
 			}
 		}
+		// Een rol met Docker haalt images via de registry-mirror
+		// (dockermirror.go): die moet door de firewall (NetworkFor).
+		t.Roles[i].docker = roleUsesDocker(r)
 		if r.Min != nil && (*r.Min < 0 || *r.Min > 1) {
 			return nil, fmt.Errorf("rol %s: min is 0 of 1", r.Name)
 		}
@@ -1003,7 +1008,7 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		}
 		out = append(out, s)
 	}
-	return withKeepalivedInclude(out), nil
+	return withDockerMirror(withKeepalivedInclude(out)), nil
 }
 
 // KeepalivedConf is het configbestand van keepalived, en KeepalivedConfDir

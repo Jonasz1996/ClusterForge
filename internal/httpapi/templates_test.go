@@ -114,9 +114,10 @@ func TestTemplatesFleet(t *testing.T) {
 		{
 			template: "docker", name: "Docker", slug: "docker", first: "10.0.40.11/24",
 			params: map[string]any{"memory": "2G"},
-			// Docker installeren en daemon.json zijn scripts met unless:
-			// alleen zonder bestaande Docker doen ze iets.
-			unchecked: 2,
+			// Docker installeren, daemon.json en de registry-mirror zijn
+			// scripts met unless: alleen zonder bestaande Docker (of mirror)
+			// doen ze iets.
+			unchecked: 3,
 			services:  []string{"docker container docker -"},
 			logs:      []string{"map /usr/local/lib/clusterforge: aangepast", "Docker: ongewijzigd", "map /opt/stacks: aangepast"},
 		},
@@ -133,6 +134,8 @@ func TestTemplatesFleet(t *testing.T) {
 				"vip": "10.0.40.101", "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000, "health_path": "/health",
 			},
 			vip: "10.0.40.101",
+			// De registry-mirror (8/12) is een script met unless.
+			unchecked: 1,
 			services: []string{
 				"app app cf-app 8080 docker,keepalived", "docker container docker -", "keepalived vip keepalived -",
 			},
