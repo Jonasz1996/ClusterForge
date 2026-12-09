@@ -1528,6 +1528,18 @@ er draaien en op welke poorten ze luisteren; de server maakt daaruit per node ee
 - **Pagina Firewall.** Overzicht met per cluster een matrix van poorten × nodes (open voor wie, dicht, pogingen),
   het verkeer naar dichte poorten (met de knop *Openzetten voor het cluster* als de bron een clusterlid is),
   nodes, eigen regels, de softwarecatalogus en de instellingen. Op de pagina van een node staat de kaart Firewall.
+- **Zelfherstel na een herstart van de host (incident 9/12, agentprotocol 67).** Een LXC kan geen kernelmodules
+  laden. De agent op elke Proxmox-host zet de modules van ufw (`xt_comment`, `xt_hashlimit`, `xt_pkttype`,
+  `xt_conntrack`, `xt_multiport`, `xt_limit`, `xt_LOG`, `xt_addrtype`, `xt_recent`, `nf_log_syslog`) in
+  `/etc/modules-load.d/clusterforge.conf` en laadt wat ontbreekt. Faalt ufw toch (`ufw.service` gefaald, of INPUT op
+  DROP zonder de regels van ufw), dan herstelt de agent het binnen een minuut met `ufw-init flush-all` + start
+  (`ufw reload` helpt dan niet) en herstart hij Docker als diens regels mee weg waren. Lukt dat niet, dan zet hij de
+  firewall open (zoals `flush-all`) zodat de node bereikbaar blijft, probeert hij elke 5 minuten opnieuw en meldt de
+  server het als probleem (`ufw:<node>`, prioriteit 5) tot ufw weer draait.
+- **Geen VIP voor een geïsoleerde node.** Elke keepalived.conf van een template krijgt `chk_cf_isolatie`
+  (`/usr/local/lib/clusterforge/cf-vip-isolatie.sh`): zonder een bereikbare peer (of, als alle peers weg zijn, de
+  gateway) gaat de node naar FAULT. Templates met een eigen VIP voor PostgreSQL (zoals ClusterForge zelf) volgen ook
+  `chk_cf_database`: na 30 s zonder database op VIP:5432 geeft de node het VIP af.
 
 ## OPNsense
 

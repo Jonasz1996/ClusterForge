@@ -583,6 +583,8 @@ var Known = map[string]Spec{
 	"cluster.database_start_resolved":        {CategoryStatus, "MariaDB draait weer na een gefaalde start"},
 	"cluster.database_root_dropin":           {CategoryStatus, "MariaDB: systemctl als root (drop-in)"},
 	"node.service_failed_long":               {CategoryStatus, "Dienst langer dan een uur gefaald"},
+	"node.ufw_repaired":                      {CategoryStatus, "ufw vanzelf hersteld"},
+	"node.ufw_repair_failed":                 {CategoryStatus, "ufw herstellen mislukt (firewall open)"},
 	"node.service_failed_recovered":          {CategoryStatus, "Dienst werkt weer na meer dan een uur gefaald"},
 	"cluster.database_upgrade_ran":           {CategoryStatus, "mariadb-upgrade gedraaid"},
 	"cluster.database_upgrade_failed":        {CategoryStatus, "mariadb-upgrade mislukt"},

@@ -26,6 +26,7 @@ import (
 	_ "time/tzdata"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/term"
 
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
@@ -132,7 +133,7 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "serve":
-		return serve()
+		return serveSafe()
 	case "migrate":
 		return migrateOnly()
 	case "healthcheck":
@@ -191,7 +192,11 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	// Incident 9/12: de database onbereikbaar bij de start (de node zat
+	// achter een kapotte firewall) gaf exit 1 en daarna een panic. Nu
+	// wacht de server en probeert hij opnieuw; zolang faalt de health, dus
+	// keepalived geeft het VIP af.
+	pool, err := openDBRetry(ctx, log, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -208,7 +213,7 @@ func serve() error {
 				log.Error("migraties na alleen-lezen", "err", err)
 			}
 		})
-	} else if err := store.Migrate(ctx, pool); err != nil {
+	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err
 	}
 	go roMon.Run(ctx, 5*time.Second)
@@ -747,7 +752,13 @@ func serve() error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		runner.Run(ctx)
+		// Een panic in de taken haalt de server niet onderuit (9/12).
+		for ctx.Err() == nil && runLoop(ctx, log, "jobs", runner.Run) {
+			select {
+			case <-ctx.Done():
+			case <-time.After(10 * time.Second):
+			}
+		}
 	}()
 
 	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
@@ -837,6 +848,73 @@ func goLoop(ctx context.Context, log *slog.Logger, name string, run func(context
 			}
 		}
 	}()
+}
+
+// serveSafe draait serve; een panic tijdens het starten of afsluiten wordt
+// een nette fout met de stack in het log, geen crash (incident 9/12).
+func serveSafe() (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			fmt.Fprintf(os.Stderr, "panic in de server: %v\n%s", p, debug.Stack())
+			err = fmt.Errorf("panic in de server: %v", p)
+		}
+	}()
+	return serve()
+}
+
+// dbRetryMax is de langste wachttijd tussen twee pogingen om de database
+// te bereiken.
+const dbRetryMax = 30 * time.Second
+
+// openDBRetry opent de database en probeert opnieuw (2 s, oplopend tot
+// 30 s) zolang ze niet antwoordt, tot ctx afloopt (SIGTERM). Een fout in de
+// URL zelf stopt meteen.
+func openDBRetry(ctx context.Context, log *slog.Logger, url string) (*pgxpool.Pool, error) {
+	wait := 2 * time.Second
+	for try := 1; ; try++ {
+		pool, err := store.Open(ctx, url)
+		if err == nil {
+			if try > 1 {
+				log.Info("database weer bereikbaar", "pogingen", try)
+			}
+			return pool, nil
+		}
+		if _, perr := pgxpool.ParseConfig(url); perr != nil {
+			return nil, err
+		}
+		log.Warn("database niet bereikbaar; opnieuw proberen", "poging", try, "over", wait.String(), "err", err)
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, dbRetryMax)
+	}
+}
+
+// migrateRetry voert de migraties uit en probeert opnieuw als de database
+// onderweg wegvalt; een fout in een migratie zelf stopt meteen.
+func migrateRetry(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) error {
+	wait := 2 * time.Second
+	for {
+		err := store.Migrate(ctx, pool)
+		if err == nil {
+			return nil
+		}
+		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		perr := pool.Ping(pctx)
+		cancel()
+		if perr == nil {
+			return err
+		}
+		log.Warn("migraties: database weg; opnieuw proberen", "over", wait.String(), "err", err)
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, dbRetryMax)
+	}
 }
 
 // runLoop geeft true terug als de lus door een panic stopte.

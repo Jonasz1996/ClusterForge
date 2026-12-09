@@ -42,6 +42,7 @@ var Table = []Level{
 var eventPriority = map[string]int{
 	"service.down":                  PrioDown,
 	"node.service_failed_long":      PrioDown,
+	"node.ufw_repair_failed":        PrioDown,
 	"cluster.database_stuck_alarm":  PrioDown,
 	"cluster.database_start_alarm":  PrioDown,
 	"cluster.database_orphan_alarm": PrioDown,

@@ -668,6 +668,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "node.ufw_repaired":
+		s := fmt.Sprintf("ufw op %s vanzelf hersteld (%s)", str(p, "hostname"), str(p, "reason"))
+		if b, _ := p["docker_restarted"].(bool); b {
+			s += "; Docker herstart"
+		}
+		return s
+	case "node.ufw_repair_failed":
+		return fmt.Sprintf("ufw op %s herstellen mislukt, firewall staat open (%s)", str(p, "hostname"), str(p, "reason")) + colon(str(p, "error"))
 	case "node.service_failed_long":
 		return fmt.Sprintf("Dienst %s op %s is al %s gefaald", str(p, "unit"), str(p, "hostname"), str(p, "for"))
 	case "node.service_failed_recovered":

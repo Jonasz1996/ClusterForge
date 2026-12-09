@@ -256,7 +256,7 @@ func consistent(t *testing.T, key []byte, tpl *templates.Template, role string, 
 		t.Fatalf("afwijkingen:\n%q\nwil\n%q", got, want)
 	}
 	c := cmp.Findings[3]
-	if c.ModTime == nil || !strings.HasSuffix(c.Detail, "bytes in plaats van "+thousandsOf(len(steps[3].File.Content))) {
+	if c.ModTime == nil || !strings.HasSuffix(c.Detail, "bytes in plaats van "+thousandsOf(len(steps[4].File.Content))) {
 		t.Fatalf("inhoud: %+v", c)
 	}
 	// Een tweede wijziging van hetzelfde bestand geeft een andere
