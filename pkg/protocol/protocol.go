@@ -10,7 +10,7 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 66
+const Version = 67
 
 // SelfExeSince: vanaf deze versie start de agent run-exec, cron-run en
 // sync-receive met het pad van zijn eigen binary als /usr/local/bin/cf-agent
@@ -136,7 +136,46 @@ type Heartbeat struct {
 	// CPU"), en loadavg telt D-state mee (Z2mini: load 23 bij 83 % idle
 	// door een hangende thermal-zone). nil zonder PSI.
 	CPUPressure *float64 `json:"cpu_pressure,omitempty"`
+	// UFWRepair is het laatste zelfherstel van ufw (incident 9/12: na een
+	// herstart van de Proxmox-host faalde ufw.service in de LXC omdat de
+	// host xt_comment nog niet geladen had; INPUT stond op DROP zonder de
+	// sprongen van ufw). De agent stuurt het een dag mee; de server maakt
+	// er één event van per ID. Vanaf UFWGuardSince.
+	UFWRepair *UFWRepair `json:"ufw_repair,omitempty"`
 }
+
+// UFWGuardSince is het eerste protocol waarin de agent ufw zelf herstelt
+// en de kernelmodules van ufw op een Proxmox-host laat laden.
+const UFWGuardSince = 67
+
+// UFWRepair is één poging van de agent om ufw te herstellen.
+type UFWRepair struct {
+	// ID is uniek per poging (tijdstip in nanoseconden).
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
+	// Reason zegt wat de agent zag: ufw.service gefaald, of INPUT op DROP
+	// zonder de sprongen van ufw.
+	Reason string `json:"reason"`
+	// OK: ufw draait weer met alle regels.
+	OK bool `json:"ok"`
+	// Open: herstellen lukte niet; de agent liet de firewall open (policy
+	// ACCEPT, zoals ufw-init flush-all) zodat de node bereikbaar blijft.
+	Open bool `json:"open,omitempty"`
+	// Missing zijn kernelmodules die ufw gebruikt en die de kernel (bij een
+	// LXC: de host) niet geladen heeft.
+	Missing []string `json:"missing,omitempty"`
+	// Error is de foutmelding van ufw-init, ingekort.
+	Error string `json:"error,omitempty"`
+	// DockerRestarted: flush-all wiste de regels van Docker; de agent
+	// herstartte Docker om ze terug te zetten.
+	DockerRestarted bool `json:"docker_restarted,omitempty"`
+}
+
+// UFWKernelModules zijn de kernelmodules die ufw (en de regels van
+// ClusterForge, met comments) nodig heeft. Een LXC kan ze niet zelf laden;
+// de agent op de Proxmox-host zet ze in /etc/modules-load.d.
+var UFWKernelModules = []string{"xt_comment", "xt_hashlimit", "xt_pkttype", "xt_conntrack", "xt_multiport",
+	"xt_limit", "xt_LOG", "xt_addrtype", "xt_recent", "nf_log_syslog"}
 
 const (
 	HeartbeatInterval = 10 * time.Second

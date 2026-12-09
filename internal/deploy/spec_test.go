@@ -62,7 +62,7 @@ func TestRenderNodeFromStoredSpec(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: uit de spec %+v, bij de uitrol %+v", n.Hostname, got, want)
 		}
-		conf := got[3].File.Content
+		conf := got[4].File.Content
 		if !strings.Contains(conf, "auth_pass geheim12") || !strings.Contains(conf, "unicast_src_ip "+n.Address) {
 			t.Fatalf("keepalived.conf van %s:\n%s", n.Hostname, conf)
 		}

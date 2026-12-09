@@ -81,7 +81,7 @@ func TestComposeZabbix(t *testing.T) {
 			t.Errorf("HANodeName: %s", s.IniSet.Value)
 		}
 	}
-	want := "file repo_deb package package ini_set ini_set ini_set ini_set file service service service package file file service"
+	want := "file repo_deb package package ini_set ini_set ini_set ini_set file service service service package file file file service"
 	if got := strings.Join(kinds, " "); got != want {
 		t.Errorf("stappen:\n got %s\nwant %s", got, want)
 	}

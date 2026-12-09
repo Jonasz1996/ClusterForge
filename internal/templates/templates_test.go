@@ -97,10 +97,10 @@ func TestRenderKeepalivedNginx(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 5 || steps[0].Package == nil || steps[3].File == nil {
+	if len(steps) != 6 || steps[0].Package == nil || steps[4].File == nil || steps[3].File.Path != IsolationScript {
 		t.Fatalf("stappen: %+v", steps)
 	}
-	conf := steps[3].File.Content
+	conf := steps[4].File.Content
 	for _, want := range []string{
 		"router_id web-02", "interface ens18", "virtual_router_id 42", "priority 140",
 		"unicast_src_ip 10.0.20.12", "unicast_peer {\n        10.0.20.11\n    }",
@@ -110,10 +110,10 @@ func TestRenderKeepalivedNginx(t *testing.T) {
 			t.Errorf("keepalived.conf mist %q:\n%s", want, conf)
 		}
 	}
-	if steps[3].File.Mode != "0640" || len(steps[3].Notify) != 1 || steps[3].Notify[0].State != "reloaded" {
-		t.Fatalf("notify: %+v", steps[3])
+	if steps[4].File.Mode != "0640" || len(steps[4].Notify) != 1 || steps[4].Notify[0].State != "reloaded" {
+		t.Fatalf("notify: %+v", steps[4])
 	}
-	if steps[3].Title != "bestand /etc/keepalived/keepalived.conf" || !strings.Contains(steps[1].File.Content, "Dit is web-02") {
+	if steps[4].Title != "bestand /etc/keepalived/keepalived.conf" || !strings.Contains(steps[1].File.Content, "Dit is web-02") {
 		t.Fatalf("titel of index: %+v", steps[1])
 	}
 
@@ -285,7 +285,7 @@ func TestRenderDocker(t *testing.T) {
 func TestRenderCron(t *testing.T) {
 	tpl, _ := Latest("cron")
 	steps, c := render(t, tpl, map[string]any{"vip": "10.0.30.100", "vrid": 61, "auth_pass": "geheim12"})
-	if got := titles(steps); got != "pakketten: cron, keepalived; bestand /usr/local/bin/cf-leader; service cron; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+	if got := titles(steps); got != "pakketten: cron, keepalived; bestand /usr/local/bin/cf-leader; service cron; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived" {
 		t.Fatalf("stappen: %s", got)
 	}
 	leader := steps[1].File
@@ -293,7 +293,7 @@ func TestRenderCron(t *testing.T) {
 		!strings.Contains(leader.Content, `grep -qF " inet 10.0.30.100/"`) || !strings.Contains(leader.Content, `exec "$@"`) {
 		t.Fatalf("cf-leader:\n%+v", leader)
 	}
-	conf := steps[3].File.Content
+	conf := steps[4].File.Content
 	for _, want := range []string{"chk_cron", "is-active --quiet cron", "virtual_router_id 61", "priority 150", "unicast_peer {\n        10.0.30.12\n    }", "10.0.30.100/24 dev eth0"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("keepalived.conf mist %q:\n%s", want, conf)
@@ -317,7 +317,7 @@ func TestRenderGeneric(t *testing.T) {
 		"health_path": "/health",
 	})
 	if got := titles(steps); got != "pakketten: docker.io, keepalived; bestand /etc/docker/daemon.json; Docker: registry-mirror mirror.gcr.io; service docker; map /etc/cf-app; "+
-		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived" {
 		t.Fatalf("stappen: %s", got)
 	}
 	unit := steps[5]
@@ -335,7 +335,7 @@ func TestRenderGeneric(t *testing.T) {
 	if len(unit.Notify) != 1 || unit.Notify[0] != (protocol.ServiceStep{Name: "cf-app", State: "restarted"}) {
 		t.Fatalf("notify: %+v", unit.Notify)
 	}
-	if conf := steps[7].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
+	if conf := steps[8].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
 		t.Fatalf("keepalived.conf:\n%s", conf)
 	}
 	c.Node = nil

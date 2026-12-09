@@ -109,6 +109,8 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "incident:" + e.Subject.ID, true, e.Action == "incident.resolved"
 	case "zabbix.problem_started", "zabbix.problem_resolved":
 		return "zabbix:" + str("eventid"), true, e.Action == "zabbix.problem_resolved"
+	case "node.ufw_repair_failed", "node.ufw_repaired":
+		return "ufw:" + node, true, e.Action == "node.ufw_repaired"
 	case "node.service_failed_long", "node.service_failed_recovered":
 		return "unit:" + node + ":" + str("unit"), true, e.Action == "node.service_failed_recovered"
 	case "cluster.database_replica_alarm", "cluster.database_replica_reinit_failed", "cluster.database_replica_healed":

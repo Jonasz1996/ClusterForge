@@ -49,6 +49,7 @@ var classes = map[string]Class{
 	"security.tool_timeout": ClassSymptom, "security.tool_off": ClassChange, "security.tool_on": ClassChange, "security.tool_stop": ClassChange,
 	"node.service_crashloop": ClassSymptom, "node.service_crashloop_over": ClassInfo,
 	"node.service_failed_long": ClassSymptom, "node.service_failed_recovered": ClassInfo,
+	"node.ufw_repaired": ClassChange, "node.ufw_repair_failed": ClassSymptom,
 	"cluster.database_upgrade_ran": ClassChange, "cluster.database_upgrade_failed": ClassSymptom, "cluster.db_selfheal_changed": ClassChange,
 	"cluster.database_created": ClassChange, "cluster.database_dropped": ClassChange, "cluster.database_password": ClassChange,
 	"cluster.database_user_dropped": ClassChange, "cluster.database_trial_ok": ClassInfo, "cluster.database_trial_failed": ClassInfo,
