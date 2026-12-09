@@ -279,7 +279,7 @@ func (s *Service) resolve(c clusterRow) App {
 		var src []string
 		if c.Template != "" && rn != "" {
 			if n := s.reg.NetworkFor(c.Template, c.Version, rn); n != nil {
-				got, err := n.Render(c.Params)
+				got, err := n.Render(s.reg.NetworkParams(c.Template, c.Params))
 				if err != nil {
 					app.Error = fmt.Sprintf("rol %s: %v", rn, err)
 					return app

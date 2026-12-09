@@ -179,6 +179,9 @@ var Templates = map[string][]portSpec{
 		// 22000/tcp op elke node, dus ook op het VIP. 21027/udp is de lokale
 		// ontdekking (broadcast, alleen hetzelfde VLAN; testronde media 8/12).
 		lbl("Synchroniseren (Syncthing)", tcp(ClassLAN, "22000")), lbl("Synchroniseren: lokale ontdekking", udp(ClassLAN, "21027")),
+		// Gaming (parameter gaming, 8/12): Moonlight Web op de VIP-node, de
+		// WebRTC-stream op het IP van de node. Alleen het eigen netwerk.
+		lbl("Gaming: Moonlight Web", tcp(ClassLAN, "8080")), lbl("Gaming: Moonlight WebRTC", udp(ClassLAN, "40000:40100")),
 		// De camera-opnemer op de camera-node (rol camera, 7/12): alleen het
 		// platform (een clusterlid) praat met hem.
 		lbl("Camera-opnemer (rol camera)", tcp(ClassCluster, "8640")),
