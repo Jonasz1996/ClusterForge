@@ -107,7 +107,7 @@ func withIsolationCheck(steps []Step, peers []string, db string) []Step {
 	f := *steps[i].File
 	f.Content = AddIsolationCheck(f.Content, peers, db)
 	steps[i].File = &f
-	script := Step{Step: protocol.Step{File: &protocol.FileStep{Path: IsolationScript, Content: isolationScriptContent, Mode: "0755", Owner: "root", Group: "root"}}}
+	script := Step{Step: protocol.Step{File: &protocol.FileStep{Path: IsolationScript, Content: isolationScriptContent, Mode: "0755"}}}
 	script.Title = title(script.Step)
 	return slices.Insert(steps, i, script)
 }

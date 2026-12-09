@@ -550,7 +550,7 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 				v.TargetProbe = &p
 				v.TargetAlive = p.Alive()
 			}
-			if cl, isVIP := vipOf[fh]; isVIP && !(cur != nil && !v.TargetAlive) {
+			if cl, isVIP := vipOf[fh]; isVIP && (cur == nil || v.TargetAlive) {
 				// Het VIP van een cluster: bekend doel. Alleen een probe die
 				// echt geen antwoord kreeg is een storing; opruimen nooit.
 				if v.ClusterName == "" {
