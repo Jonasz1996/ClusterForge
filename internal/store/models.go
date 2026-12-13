@@ -475,6 +475,22 @@ type AiConversation struct {
 	UpdatedAt time.Time
 }
 
+type AiCveNote struct {
+	FindingID   uuid.UUID
+	Digest      string
+	Priority    string
+	Exploitable string
+	Reason      string
+	FixKind     string
+	Fix         string
+	Command     string
+	Model       string
+	JobID       *uuid.UUID
+	ActionID    *uuid.UUID
+	AnalyzedAt  time.Time
+	NotifiedAt  *time.Time
+}
+
 type AiJob struct {
 	ID             uuid.UUID
 	Kind           string
@@ -536,6 +552,8 @@ type AiSetting struct {
 	CloudKeyEnc     []byte
 	CloudKeyID      string
 	CloudKeyLast4   string
+	CveNightly      bool
+	CveHour         int32
 }
 
 type ApiToken struct {

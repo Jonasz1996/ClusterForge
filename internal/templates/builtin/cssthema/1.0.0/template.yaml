@@ -79,6 +79,17 @@ params:
     help: Komma-gescheiden. Bij een overname komt de waarde van de oude node.
     optional: true
     pattern: '[0-9A-Fa-f.:/,]{1,500}'
+  - name: http_toegang
+    type: string
+    label: Poort 80 alleen vanaf
+    help: >-
+      Komma-gescheiden IP's of netten die poort 80 van cssthema mogen
+      bereiken (HTTP_ALLOW_FROM, pentest 13/12): het IP van Nginx Proxy
+      Manager en het netwerk van je pc, de ClusterForge-agents en Zabbix
+      (een LAN-net dekt ze meestal). De nodes zelf mogen altijd. Leeg is
+      iedereen, zoals vroeger. Wijzigen herlaadt nginx op elke node.
+    optional: true
+    pattern: '[0-9A-Fa-f.:/, ]{0,500}'
   - name: secret_key
     type: secret
     label: Geheime sleutel (nieuw cluster)
@@ -362,6 +373,7 @@ runbook:
     - { title: "Accounts van het dashboard", run: "cssthema-account lijst" }
     - { title: "Nieuw account (pas e-mail en rol aan)", run: "cssthema-account nieuw naam@jouwdomein.be --rol admin" }
     - { title: "Account resetten: tijdelijk wachtwoord, MFA gewist (pas e-mail aan)", run: "cssthema-account reset naam@jouwdomein.be" }
+    - { title: "Oude PostgreSQL cssthemaoud opruimen (eerst een back-up; daarna geen terugweg meer naar de oude cssthema)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh oud-opruimen", on: all }
     - { title: "Worker starten (alleen op de VIP-node)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start", on: vip }
   alarms:
     - alarm: "Start niet: markering of sleutel klopt niet"

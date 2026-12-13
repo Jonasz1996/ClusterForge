@@ -143,8 +143,9 @@ var Catalog = []Plugin{
 	// een Ja/Nee per fix. De AI leest alleen; de vangrails (kill-switch,
 	// nooit firewall of SSH, nooit twee clusterleden tegelijk, snapshot
 	// vooraf) gelden voor elke fix van de AI.
-	{Key: "ai-diagnose", Name: "AI-diagnose (alleen lezen, Ja/Nee per fix)", Description: "Een diagnose van het hele systeem door de AI (lokale Ollama, of optioneel de API van Anthropic): bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek) met oorzaak, impact en een fix met het exacte commando of de diff. De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak met een snapshot vooraf, nooit op twee clusterleden tegelijk en nooit aan firewall of SSH. Met kill-switch.",
-		Default: false, Requires: []string{"ai"}, API: []string{"/ai/diagnose"}, Web: []string{"/ai/diagnose"}, Events: []string{"ai.diagnose_"}},
+	{Key: "ai-diagnose", Name: "AI-diagnose (alleen lezen, Ja/Nee per fix)", Description: "Een diagnose van het hele systeem door de AI (lokale Ollama, of optioneel de API van Anthropic): bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek) met oorzaak, impact en een fix met het exacte commando of de diff. De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak met een snapshot vooraf, nooit op twee clusterleden tegelijk en nooit aan firewall of SSH. Met kill-switch. Ook de AI-CVE-check: elke nacht weegt de AI de open kwetsbaarheden (apt, images, app-mappen, pentest): uitbuitbaar, prioriteit en fix, met een knop Oplossen (rolling update met snapshot; Proxmox-hosts en PBS alleen advies).",
+		Default: false, Requires: []string{"ai"}, API: []string{"/ai/diagnose", "/ai/cve"}, Web: []string{"/ai/diagnose", "/kwetsbaarheden/ai"},
+		Events: []string{"ai.diagnose_", "ai.cve_"}},
 	{Key: "ollama-toegang", Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
 		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
 }

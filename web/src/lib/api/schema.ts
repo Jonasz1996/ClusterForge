@@ -2720,6 +2720,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/cve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Het advies van de AI-CVE-check bij de open kwetsbaarheden: KEV en kritiek eerst (admin, plugin ai-diagnose) */
+        get: operations["listAiCve"];
+        put?: never;
+        /** De AI-CVE-check nu starten (admin): de AI weegt de bevindingen zonder actueel advies (uitbuitbaar, prioriteit, fix). Loopt ook elke nacht. */
+        post: operations["startAiCve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/cve/{findingId}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Oplossen (admin): maakt van het advies een voorstel dat op Ja wacht, een gewone update (rolling per cluster als de bevinding op meer leden open staat, snapshot vooraf). Uitvoeren gaat via /ai/actions/{actionId}/execute. Proxmox-hosts, PBS, OPNsense en TrueNAS krijgen geen knop (409 host_only). */
+        post: operations["proposeAiCveFix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/kill-switch": {
         parameters: {
             query?: never;
@@ -12023,6 +12058,10 @@ export interface components {
             kill_switch_at: string | null;
             /** @description Wie de kill-switch het laatst omzette */
             kill_switch_by: string;
+            /** @description Elke nacht de AI-CVE-check (plugin ai-diagnose) */
+            cve_nightly: boolean;
+            /** @description Het uur van de nachtelijke CVE-check (servertijd, 0-23) */
+            cve_hour: number;
             /** @description Het adres van Ollama, zoals http://192.168.10.151:11434 */
             ollama_url: string;
             /** @description Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander */
@@ -12063,6 +12102,10 @@ export interface components {
             cloud_key?: string;
             /** @description De bewaarde sleutel wissen */
             clear_cloud_key?: boolean;
+            /** @description De nachtelijke AI-CVE-check aan of uit */
+            cve_nightly?: boolean;
+            /** @description Het uur van de nachtelijke CVE-check (servertijd) */
+            cve_hour?: number;
             password?: string;
             totp_code?: string;
         };
@@ -12112,7 +12155,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "ask" | "scan" | "diagnose";
+            kind: "ask" | "scan" | "diagnose" | "cve";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed" | "timeout" | "canceled";
             attempts: number;
@@ -12191,7 +12234,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api" | "diagnose";
+            source: "assistant" | "scan" | "api" | "diagnose" | "cve";
             tool: string;
             label: string;
             title: string;
@@ -12286,13 +12329,60 @@ export interface components {
             dropped: string[];
             actions: components["schemas"]["AiAction"][];
         };
+        /** @description Het advies van de AI-CVE-check bij één open bevinding van Kwetsbaarheden. */
+        AiCveNote: {
+            /** Format: uuid */
+            finding_id: string;
+            /** @description cve (apt), tools (image of app-map), pentest of netwerk */
+            kind: string;
+            key: string;
+            /** @description De ernst volgens Kwetsbaarheden */
+            severity: string;
+            title: string;
+            summary: string;
+            /** Format: uuid */
+            node_id: string | null;
+            hostname: string;
+            cluster: string;
+            /** @description lxc, vm, proxmox, pbs, opnsense, truenas of leeg */
+            host_kind: string;
+            /** @description Actief misbruikt (CISA KEV) */
+            kev: boolean;
+            /** @enum {string} */
+            priority: "kritiek" | "hoog" | "middel" | "laag" | "info";
+            /** @enum {string} */
+            exploitable: "ja" | "nee" | "onbekend";
+            reason: string;
+            /** @enum {string} */
+            fix_kind: "apt" | "image" | "config" | "niets";
+            fix: string;
+            command: string;
+            model: string;
+            /** Format: date-time */
+            analyzed_at: string;
+            /** @description De bevinding veranderde sinds het advies; de volgende ronde weegt ze opnieuw */
+            stale: boolean;
+            /**
+             * Format: uuid
+             * @description Het voorstel dat nog wacht of loopt
+             */
+            action_id: string | null;
+            /** @description Er is een knop Oplossen */
+            fixable: boolean;
+        };
+        AiCveOverview: {
+            items: components["schemas"]["AiCveNote"][];
+            /** @description Open bevindingen zonder actueel advies */
+            stale: number;
+            job: components["schemas"]["AiJob"] | null;
+        };
         AiAuditEntry: {
             /** Format: int64 */
             id: number;
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api" | "gui" | "diagnose";
+            source: "assistant" | "scan" | "api" | "gui" | "diagnose" | "cve";
             /** @enum {string} */
             kind: "read" | "model" | "propose" | "execute" | "reject" | "guard" | "killswitch";
             tool: string;
@@ -13208,7 +13298,7 @@ export interface components {
             name: string;
             /** @description Leeg of weg = alle clusters */
             cluster_ids?: string[];
-            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
+            /** @description Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt. */
             scopes?: ("pentest" | "dashboard" | "metrics" | "ai.read" | "ai.logs" | "ai.propose")[];
             /** @description 0 of weg = verloopt nooit */
             ttl_days?: number;
@@ -19630,6 +19720,8 @@ export interface components {
                 /** @description full-upgrade in plaats van upgrade */
                 full?: boolean;
                 autoremove?: boolean;
+                /** @description Alleen deze pakketten bijwerken (beveiligingsupdates; agentprotocol 69). Leeg is alles. */
+                only?: string[];
             };
             docker?: {
                 /** @description Leeg is elk Compose-project */
@@ -28163,6 +28255,79 @@ export interface operations {
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    listAiCve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiCveOverview"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startAiCve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In de wachtrij */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    proposeAiCveFix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Het voorstel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAction"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     setAiKillSwitch: {

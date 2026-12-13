@@ -114,8 +114,9 @@ params:
     help: >-
       Aan installeert Moonlight Web (de webbrug naar Sunshine, streamen in de
       browser) op elke node; het draait op de node met het VIP. Uit zet het
-      stil; de gegevens blijven staan.
-    default: true
+      stil; de gegevens blijven staan. Staat Moonlight Web al op het
+      media-platform (parameter Gaming daar), laat dit dan uit.
+    default: false
   - name: sunshine_host
     type: string
     label: Sunshine-host (game-pc of game-VM)

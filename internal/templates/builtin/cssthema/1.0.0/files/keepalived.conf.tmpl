@@ -8,8 +8,9 @@ global_defs {
 }
 
 # Antwoordt cssthema hier niet gezond (nginx en /readyz), dan geeft deze
-# node het VIP af. nopreempt: een gezonde VIP-node houdt het VIP, want de
-# bestanden (css-files, storage) gaan van de VIP-node naar de andere.
+# node het VIP af. Hapert alleen de gedeelde database, dan niet: dat geldt
+# voor elke node, en anders verdween het VIP overal tegelijk (13/12).
+# nopreempt: een gezonde VIP-node houdt het VIP, want de bestanden (css-files, storage) gaan van de VIP-node naar de andere.
 vrrp_script chk_cssthema {
     script "/usr/local/lib/clusterforge/cssthema-ctl.sh check"
     interval 3

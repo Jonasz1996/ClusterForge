@@ -25,6 +25,7 @@
 #                                      node) naar het cluster
 #   cssthema-ctl.sh afronden           de oude PostgreSQL stoppen (data blijft)
 #   cssthema-ctl.sh terug              terug naar de oude cssthema op deze node
+#   cssthema-ctl.sh oud-opruimen       PostgreSQL cssthemaoud weg (eerst een back-up)
 #   cssthema-ctl.sh backup             nachtelijke back-up (alleen op de node met
 #                                      het VIP van de database)
 #   cssthema-ctl.sh bouwen | gebouwd   cssthema ophalen en bouwen / is het gebouwd?
@@ -94,7 +95,7 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 
 # De instellingen zoals cssthema ze krijgt: base.env, met daarover de
 # overgenomen regels (behalve database en Redis).
-NOT_TAKEN='^(POSTGRES_[A-Z_]*|DATABASE_URL|REDIS_URL|BACKUP_[A-Z_]*)='
+NOT_TAKEN='^(POSTGRES_[A-Z_]*|DATABASE_URL|REDIS_URL|BACKUP_[A-Z_]*|HTTP_ALLOW_FROM)='
 # ntfy (parameter Meldingen via ntfy, 8/12): staat het in base.env, dan wint het recept.
 NTFY_KEYS='^NTFY_[A-Z_]*='
 # Met AUTH_MODE in base.env (parameter Aanmelden, Jonas 1/12) winnen het
@@ -108,10 +109,10 @@ settings() {
   if [ -s "$CF/cssthema.env" ]; then
     if grep -q '^AUTH_MODE=' "$ETC/base.env" 2>/dev/null; then
       grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | grep -Ev "$AUTH_KEYS" | ntfy_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*)=' "$ETC/base.env"
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|AUTH_MODE|OIDC_[A-Z_]*|NTFY_[A-Z_]*)=' "$ETC/base.env"
     else
       grep -E '^[A-Z][A-Z0-9_]*=' "$CF/cssthema.env" | grep -Ev "$NOT_TAKEN" | ntfy_out
-      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|NTFY_[A-Z_]*)=' "$ETC/base.env"
+      grep -E '^(POSTGRES_[A-Z_]*|REDIS_URL|HTTP_ALLOW_FROM|NTFY_[A-Z_]*)=' "$ETC/base.env"
     fi
   else
     grep -E '^[A-Z][A-Z0-9_]*=' "$ETC/base.env"
@@ -122,6 +123,20 @@ keyhash() { key | sha256sum | cut -c1-16; }
 
 # cssthema antwoordt gezond via nginx (database en Redis bereikbaar).
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1/readyz" 2>/dev/null; }
+# vip_gezond: de check van keepalived. Gezond, of alleen de gedeelde database
+# hapert (een wissel of herstart van de Patroni-primary tijdens een rollende
+# update): dat geldt dan voor elke node tegelijk, en met de gewone check gaf
+# elke node het VIP af, zodat het VIP nergens meer stond terwijl nginx en de
+# api op elke node draaiden (pentest 13/12, VIP weg om 15:25). Een api die
+# niet antwoordt (502) of een lokale Redis die weg is, geeft het VIP wel af.
+vip_gezond() {
+  out=$(curl -sS -m 4 -w '\n%{http_code}' "http://127.0.0.1/readyz" 2>/dev/null) || return 1
+  code=$(printf '%s\n' "$out" | tail -n 1)
+  [ "$code" = 200 ] && return 0
+  [ "$code" = 503 ] || return 1
+  printf '%s\n' "$out" | grep -q '"redis": *"ok"' || return 1
+  printf '%s\n' "$out" | grep -q '"database": *"error"'
+}
 fingerprint() {
   { settings; cat "$STATE/gebouwd" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
@@ -275,7 +290,9 @@ nginx_confd() {
   s=$(nginx_settings)
   tp=$(echo "$s" | sed -n 's/^TRUSTED_PROXIES=//p' | tail -n 1)
   dh=$(echo "$s" | sed -n 's/^DASHBOARD_HOST=//p' | tail -n 1)
-  TRUSTED_PROXIES=${tp:-127.0.0.1} CSSTHEMA_REAL_IP_CONF=$1/cssthema-real-ip.conf \
+  # Een oudere cssthema kent HTTP_ALLOW_FROM nog niet en negeert het.
+  ha=$(echo "$s" | sed -n 's/^HTTP_ALLOW_FROM=//p' | tail -n 1)
+  TRUSTED_PROXIES=${tp:-127.0.0.1} HTTP_ALLOW_FROM=$ha CSSTHEMA_REAL_IP_CONF=$1/cssthema-real-ip.conf \
     sh "$CODE/docker/nginx/entrypoint/40-cssthema-real-ip.sh" &&
     DASHBOARD_HOST=${dh:-localhost} CSSTHEMA_DASHBOARD_HOST_CONF=$1/cssthema-dashboard-host.conf \
       sh "$CODE/docker/nginx/entrypoint/41-cssthema-dashboard-host.sh"
@@ -552,6 +569,43 @@ afronden() {
   pg_ctlcluster "$v" "$OUD_NAME" stop 2>/dev/null
   [ -d "/etc/postgresql/$v/$OUD_NAME" ] && echo manual > "/etc/postgresql/$v/$OUD_NAME/start.conf"
   echo "PostgreSQL $v/$OUD_NAME is gestopt en start niet meer vanzelf; de data blijft staan als terugweg (cssthema-ctl.sh terug start hem weer)."
+}
+
+# oud_opruimen (CF-hardening 13/12): de PostgreSQL cssthemaoud van de oude
+# cssthema weg, nadat de overname lang genoeg goed draait. Eerst een
+# gecontroleerde dump van zijn database en de configuratie; mislukt die, dan
+# verandert er niets. Daarna kan cssthema-ctl.sh terug niet meer.
+oud_opruimen() {
+  v=$(oud_version)
+  if [ -z "$v" ]; then echo "Geen PostgreSQL $OUD_NAME op deze node; niets op te ruimen."; return 0; fi
+  meta=$(db_meta) || fail "de database van het cluster antwoordt niet; er is niets veranderd"
+  [ -n "$(metafield "$meta" ready)" ] || fail "cssthema is nog niet overgenomen: $OUD_NAME is de enige kopie; er is niets veranderd"
+  if has_oud && oud_enabled; then fail "de oude cssthema draait nog (cssthema-api is enabled); er is niets veranderd"; fi
+  port=$(pg_lsclusters -h 2>/dev/null | awk -v n="$OUD_NAME" '$2 == n {print $3}' | head -n 1)
+  mkdir -p "$OUD_BACKUPS" && chmod 0700 "$OUD_BACKUPS" || fail "map $OUD_BACKUPS"
+  t=$(date +%Y%m%d-%H%M%S)
+  f=$OUD_BACKUPS/$OUD_NAME-opruimen-$t.dump
+  say "Back-up van $OUD_NAME (PostgreSQL $v, poort ${port:-?})"
+  gestart=0
+  if ! pg_lsclusters -h 2>/dev/null | awk -v n="$OUD_NAME" '$2 == n {print $4}' | grep -q online; then
+    pg_ctlcluster "$v" "$OUD_NAME" start || fail "PostgreSQL $v/$OUD_NAME starten voor de back-up; er is niets veranderd"
+    gestart=1
+  fi
+  if ! { (umask 077 && runpg pg_dump -p "${port:-$OUD_PORT_NEW}" -Fc "$OUD_DB" > "$f") && [ -s "$f" ] && pg_restore --list "$f" > /dev/null; }; then
+    [ $gestart = 1 ] && pg_ctlcluster "$v" "$OUD_NAME" stop
+    rm -f "$f"
+    fail "back-up (pg_dump) mislukte; er is niets veranderd"
+  fi
+  [ -d "/etc/postgresql/$v/$OUD_NAME" ] && (umask 077 && tar -C "/etc/postgresql/$v" -czf "$OUD_BACKUPS/$OUD_NAME-opruimen-$t-conf.tar.gz" "$OUD_NAME")
+  echo "  $f"
+  say "PostgreSQL $v/$OUD_NAME verwijderen (pg_dropcluster)"
+  pg_ctlcluster "$v" "$OUD_NAME" stop 2>/dev/null
+  pg_dropcluster "$v" "$OUD_NAME" || fail "pg_dropcluster $v $OUD_NAME mislukte; de back-up staat in $f"
+  # De nachtelijke back-up van de oude cssthema heeft geen database meer.
+  sysctl_ disable --now cssthema-backup.timer >/dev/null 2>&1
+  rm -f /etc/systemd/system/cssthema-backup.service.d/cf-poort.conf
+  sysctl_ daemon-reload
+  echo "PostgreSQL $OUD_NAME is weg; de back-up staat in $f. cssthema-ctl.sh terug kan niet meer."
 }
 
 terug() {
@@ -853,7 +907,7 @@ case "${1:-}" in
   voorstart) voorstart ;;
   check)
     sysctl_ is-active --quiet nginx || exit 1
-    healthy || exit 1
+    vip_gezond || exit 1
     # Op de achtergrond: de check moet binnen de timeout van keepalived blijven.
     worker_bijsturen </dev/null >/dev/null 2>&1 &
     exit 0
@@ -877,6 +931,7 @@ case "${1:-}" in
   voorbereid) voorbereid ;;
   afronden) afronden ;;
   terug) terug ;;
+  oud-opruimen) oud_opruimen ;;
   bouwen) bouwen ;;
   gebouwd) gebouwd ;;
   nginx) nginx_ ;;
@@ -899,7 +954,7 @@ case "${1:-}" in
     [ $actief = 0 ] || draait_versie
     ;;
   *)
-    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|worker-bijsturen|status|voorbereiden|voorbereid|overnemen|afronden|terug|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed|draait-versie" >&2
+    echo "gebruik: $0 voorstart|check|master|vip-weg|worker-mag|worker-start|worker-ok|worker-bijsturen|status|voorbereiden|voorbereid|overnemen|afronden|terug|oud-opruimen|backup|voor-update|backups|terugzetten [map]|bouwen|gebouwd|nginx|nginx-ok|mappen|mappen-ok|firewall|firewall-ok|unchanged|restart-if-changed|draait-versie" >&2
     exit 2
     ;;
 esac

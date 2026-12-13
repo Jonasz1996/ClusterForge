@@ -160,6 +160,7 @@ func (e AiActionRisk) Valid() bool {
 const (
 	AiActionSourceApi       AiActionSource = "api"
 	AiActionSourceAssistant AiActionSource = "assistant"
+	AiActionSourceCve       AiActionSource = "cve"
 	AiActionSourceDiagnose  AiActionSource = "diagnose"
 	AiActionSourceScan      AiActionSource = "scan"
 )
@@ -170,6 +171,8 @@ func (e AiActionSource) Valid() bool {
 	case AiActionSourceApi:
 		return true
 	case AiActionSourceAssistant:
+		return true
+	case AiActionSourceCve:
 		return true
 	case AiActionSourceDiagnose:
 		return true
@@ -247,6 +250,7 @@ func (e AiAuditEntryKind) Valid() bool {
 const (
 	AiAuditEntrySourceApi       AiAuditEntrySource = "api"
 	AiAuditEntrySourceAssistant AiAuditEntrySource = "assistant"
+	AiAuditEntrySourceCve       AiAuditEntrySource = "cve"
 	AiAuditEntrySourceDiagnose  AiAuditEntrySource = "diagnose"
 	AiAuditEntrySourceGui       AiAuditEntrySource = "gui"
 	AiAuditEntrySourceScan      AiAuditEntrySource = "scan"
@@ -259,11 +263,85 @@ func (e AiAuditEntrySource) Valid() bool {
 		return true
 	case AiAuditEntrySourceAssistant:
 		return true
+	case AiAuditEntrySourceCve:
+		return true
 	case AiAuditEntrySourceDiagnose:
 		return true
 	case AiAuditEntrySourceGui:
 		return true
 	case AiAuditEntrySourceScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiCveNoteExploitable.
+const (
+	Ja       AiCveNoteExploitable = "ja"
+	Nee      AiCveNoteExploitable = "nee"
+	Onbekend AiCveNoteExploitable = "onbekend"
+)
+
+// Valid indicates whether the value is a known member of the AiCveNoteExploitable enum.
+func (e AiCveNoteExploitable) Valid() bool {
+	switch e {
+	case Ja:
+		return true
+	case Nee:
+		return true
+	case Onbekend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiCveNoteFixKind.
+const (
+	Apt    AiCveNoteFixKind = "apt"
+	Config AiCveNoteFixKind = "config"
+	Image  AiCveNoteFixKind = "image"
+	Niets  AiCveNoteFixKind = "niets"
+)
+
+// Valid indicates whether the value is a known member of the AiCveNoteFixKind enum.
+func (e AiCveNoteFixKind) Valid() bool {
+	switch e {
+	case Apt:
+		return true
+	case Config:
+		return true
+	case Image:
+		return true
+	case Niets:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiCveNotePriority.
+const (
+	AiCveNotePriorityHoog    AiCveNotePriority = "hoog"
+	AiCveNotePriorityInfo    AiCveNotePriority = "info"
+	AiCveNotePriorityKritiek AiCveNotePriority = "kritiek"
+	AiCveNotePriorityLaag    AiCveNotePriority = "laag"
+	AiCveNotePriorityMiddel  AiCveNotePriority = "middel"
+)
+
+// Valid indicates whether the value is a known member of the AiCveNotePriority enum.
+func (e AiCveNotePriority) Valid() bool {
+	switch e {
+	case AiCveNotePriorityHoog:
+		return true
+	case AiCveNotePriorityInfo:
+		return true
+	case AiCveNotePriorityKritiek:
+		return true
+	case AiCveNotePriorityLaag:
+		return true
+	case AiCveNotePriorityMiddel:
 		return true
 	default:
 		return false
@@ -300,6 +378,7 @@ func (e AiFindingSeverity) Valid() bool {
 // Defines values for AiJobKind.
 const (
 	AiJobKindAsk      AiJobKind = "ask"
+	AiJobKindCve      AiJobKind = "cve"
 	AiJobKindDiagnose AiJobKind = "diagnose"
 	AiJobKindScan     AiJobKind = "scan"
 )
@@ -308,6 +387,8 @@ const (
 func (e AiJobKind) Valid() bool {
 	switch e {
 	case AiJobKindAsk:
+		return true
+	case AiJobKindCve:
 		return true
 	case AiJobKindDiagnose:
 		return true
@@ -6809,6 +6890,63 @@ type AiConversationDetail struct {
 	UpdatedAt time.Time                `json:"updated_at"`
 }
 
+// AiCveNote Het advies van de AI-CVE-check bij één open bevinding van Kwetsbaarheden.
+type AiCveNote struct {
+	// ActionId Het voorstel dat nog wacht of loopt
+	ActionId    nullable.Nullable[openapi_types.UUID] `json:"action_id"`
+	AnalyzedAt  time.Time                             `json:"analyzed_at"`
+	Cluster     string                                `json:"cluster"`
+	Command     string                                `json:"command"`
+	Exploitable AiCveNoteExploitable                  `json:"exploitable"`
+	FindingId   openapi_types.UUID                    `json:"finding_id"`
+	Fix         string                                `json:"fix"`
+	FixKind     AiCveNoteFixKind                      `json:"fix_kind"`
+
+	// Fixable Er is een knop Oplossen
+	Fixable bool `json:"fixable"`
+
+	// HostKind lxc, vm, proxmox, pbs, opnsense, truenas of leeg
+	HostKind string `json:"host_kind"`
+	Hostname string `json:"hostname"`
+
+	// Kev Actief misbruikt (CISA KEV)
+	Kev bool   `json:"kev"`
+	Key string `json:"key"`
+
+	// Kind cve (apt), tools (image of app-map), pentest of netwerk
+	Kind     string                                `json:"kind"`
+	Model    string                                `json:"model"`
+	NodeId   nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	Priority AiCveNotePriority                     `json:"priority"`
+	Reason   string                                `json:"reason"`
+
+	// Severity De ernst volgens Kwetsbaarheden
+	Severity string `json:"severity"`
+
+	// Stale De bevinding veranderde sinds het advies; de volgende ronde weegt ze opnieuw
+	Stale   bool   `json:"stale"`
+	Summary string `json:"summary"`
+	Title   string `json:"title"`
+}
+
+// AiCveNoteExploitable defines model for AiCveNote.Exploitable.
+type AiCveNoteExploitable string
+
+// AiCveNoteFixKind defines model for AiCveNote.FixKind.
+type AiCveNoteFixKind string
+
+// AiCveNotePriority defines model for AiCveNote.Priority.
+type AiCveNotePriority string
+
+// AiCveOverview defines model for AiCveOverview.
+type AiCveOverview struct {
+	Items []AiCveNote              `json:"items"`
+	Job   nullable.Nullable[AiJob] `json:"job"`
+
+	// Stale Open bevindingen zonder actueel advies
+	Stale int `json:"stale"`
+}
+
 // AiExecuteInput defines model for AiExecuteInput.
 type AiExecuteInput struct {
 	// Confirm De slug van een prodcluster
@@ -6991,6 +7129,12 @@ type AiSettings struct {
 	// CloudModel Het model van Anthropic, zoals claude-opus-5-5
 	CloudModel string `json:"cloud_model"`
 
+	// CveHour Het uur van de nachtelijke CVE-check (servertijd, 0-23)
+	CveHour int `json:"cve_hour"`
+
+	// CveNightly Elke nacht de AI-CVE-check (plugin ai-diagnose)
+	CveNightly bool `json:"cve_nightly"`
+
 	// KillSwitch Kill-switch aan: de AI vraagt, stelt voor en voert niets uit
 	KillSwitch   bool                         `json:"kill_switch"`
 	KillSwitchAt nullable.Nullable[time.Time] `json:"kill_switch_at"`
@@ -7038,8 +7182,14 @@ type AiSettingsInput struct {
 	ClearCloudKey *bool `json:"clear_cloud_key,omitempty"`
 
 	// CloudKey Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden
-	CloudKey       *string `json:"cloud_key,omitempty"`
-	CloudModel     *string `json:"cloud_model,omitempty"`
+	CloudKey   *string `json:"cloud_key,omitempty"`
+	CloudModel *string `json:"cloud_model,omitempty"`
+
+	// CveHour Het uur van de nachtelijke CVE-check (servertijd)
+	CveHour *int `json:"cve_hour,omitempty"`
+
+	// CveNightly De nachtelijke AI-CVE-check aan of uit
+	CveNightly     *bool   `json:"cve_nightly,omitempty"`
 	MaxWaitMinutes int     `json:"max_wait_minutes"`
 	Model          string  `json:"model"`
 	NumCtx         int     `json:"num_ctx"`
@@ -7261,7 +7411,7 @@ type ApiTokenInput struct {
 	// Rate Backlog 88: weg = normal (60 meteen, 2 per seconde); high = 300 meteen, 10 per seconde
 	Rate *ApiTokenInputRate `json:"rate,omitempty"`
 
-	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt.
+	// Scopes Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het token alleen die capabilities lezen: 'pentest' = enkel de pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus- formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege. De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen (tools, toestand, elke GET zonder geheimen), 'ai.logs' = ook de logs van de nodes, 'ai.propose' = acties voorstellen die een beheerder in ClusterForge bevestigt.
 	Scopes *[]ApiTokenInputScopes `json:"scopes,omitempty"`
 
 	// TtlDays 0 of weg = verloopt nooit
@@ -18814,6 +18964,9 @@ type UpdateInput struct {
 
 		// Full full-upgrade in plaats van upgrade
 		Full *bool `json:"full,omitempty"`
+
+		// Only Alleen deze pakketten bijwerken (beveiligingsupdates; agentprotocol 69). Leeg is alles.
+		Only *[]string `json:"only,omitempty"`
 	} `json:"apt,omitempty"`
 	ClusterId *openapi_types.UUID `json:"cluster_id,omitempty"`
 
@@ -22819,6 +22972,15 @@ type ServerInterface interface {
 	// GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
 	// (GET /ai/conversations/{conversationId})
 	GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID)
+	// ListAiCve Het advies van de AI-CVE-check bij de open kwetsbaarheden: KEV en kritiek eerst (admin, plugin ai-diagnose)
+	// (GET /ai/cve)
+	ListAiCve(w http.ResponseWriter, r *http.Request)
+	// StartAiCve De AI-CVE-check nu starten (admin): de AI weegt de bevindingen zonder actueel advies (uitbuitbaar, prioriteit, fix). Loopt ook elke nacht.
+	// (POST /ai/cve)
+	StartAiCve(w http.ResponseWriter, r *http.Request)
+	// ProposeAiCveFix Oplossen (admin): maakt van het advies een voorstel dat op Ja wacht, een gewone update (rolling per cluster als de bevinding op meer leden open staat, snapshot vooraf). Uitvoeren gaat via /ai/actions/{actionId}/execute. Proxmox-hosts, PBS, OPNsense en TrueNAS krijgen geen knop (409 host_only).
+	// (POST /ai/cve/{findingId}/fix)
+	ProposeAiCveFix(w http.ResponseWriter, r *http.Request, findingId openapi_types.UUID)
 	// ListAiDiagnoses De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)
 	// (GET /ai/diagnose)
 	ListAiDiagnoses(w http.ResponseWriter, r *http.Request)
@@ -25009,6 +25171,24 @@ func (_ Unimplemented) DeleteAiConversation(w http.ResponseWriter, r *http.Reque
 // GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
 // (GET /ai/conversations/{conversationId})
 func (_ Unimplemented) GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAiCve Het advies van de AI-CVE-check bij de open kwetsbaarheden: KEV en kritiek eerst (admin, plugin ai-diagnose)
+// (GET /ai/cve)
+func (_ Unimplemented) ListAiCve(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartAiCve De AI-CVE-check nu starten (admin): de AI weegt de bevindingen zonder actueel advies (uitbuitbaar, prioriteit, fix). Loopt ook elke nacht.
+// (POST /ai/cve)
+func (_ Unimplemented) StartAiCve(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProposeAiCveFix Oplossen (admin): maakt van het advies een voorstel dat op Ja wacht, een gewone update (rolling per cluster als de bevinding op meer leden open staat, snapshot vooraf). Uitvoeren gaat via /ai/actions/{actionId}/execute. Proxmox-hosts, PBS, OPNsense en TrueNAS krijgen geen knop (409 host_only).
+// (POST /ai/cve/{findingId}/fix)
+func (_ Unimplemented) ProposeAiCveFix(w http.ResponseWriter, r *http.Request, findingId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29572,6 +29752,60 @@ func (siw *ServerInterfaceWrapper) GetAiConversation(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAiConversation(w, r, conversationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAiCve operation middleware
+func (siw *ServerInterfaceWrapper) ListAiCve(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiCve(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAiCve operation middleware
+func (siw *ServerInterfaceWrapper) StartAiCve(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAiCve(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeAiCveFix operation middleware
+func (siw *ServerInterfaceWrapper) ProposeAiCveFix(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "findingId" -------------
+	var findingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "findingId", chi.URLParam(r, "findingId"), &findingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "findingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeAiCveFix(w, r, findingId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47727,6 +47961,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/diagnose", wrapper.StartAiDiagnose)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/cve", wrapper.ListAiCve)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/cve", wrapper.StartAiCve)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/cve/{findingId}/fix", wrapper.ProposeAiCveFix)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/kill-switch", wrapper.SetAiKillSwitch)

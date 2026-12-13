@@ -386,7 +386,7 @@ func TestRustDeskUDPFromVIP(t *testing.T) {
 // TestRenderRemoteGaming: 1.1.0 zet Moonlight Web en de webclient erbij,
 // met de parameters in compose en scripts, en zonder sleutel in de template.
 func TestRenderRemoteGaming(t *testing.T) {
-	tpl, c := rustdeskContext(t, map[string]any{"sunshine_host": "192.0.2.101", "webclient": true,
+	tpl, c := rustdeskContext(t, map[string]any{"moonlight": true, "sunshine_host": "192.0.2.101", "webclient": true,
 		"webclient_image": "ghcr.io/voorbeeld/rdweb:1.0", "webclient_token": "tokentoken"})
 	if tpl.Version != "1.1.0" || c.Params["moonlight"] != true || c.Params["moonlight_port"] != 8080 ||
 		c.Params["moonlight_udp_min"] != 40000 || c.Params["moonlight_udp_max"] != 40100 ||
@@ -465,7 +465,7 @@ func TestMoonlightFollowsCopy(t *testing.T) {
 			t.Skip(tool + " staat niet op deze machine")
 		}
 	}
-	tpl, c := rustdeskContext(t, map[string]any{"sunshine_host": "192.0.2.101"})
+	tpl, c := rustdeskContext(t, map[string]any{"moonlight": true, "sunshine_host": "192.0.2.101"})
 	files, _ := npmFiles(t, tpl, c)
 	rd1, ml1 := files["/usr/local/lib/clusterforge/rustdesk-ctl.sh"], files["/usr/local/lib/clusterforge/moonlight-ctl.sh"]
 	c.Node = &c.Nodes[1]

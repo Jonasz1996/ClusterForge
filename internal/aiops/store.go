@@ -504,6 +504,14 @@ func (s *Service) Propose(ctx context.Context, src Source, c assistant.Caller, p
 			TokenID: src.TokenID, TokenName: src.TokenName, JobID: src.JobID, IP: src.IP})
 		return Action{}, err
 	}
+	return s.proposeCall(ctx, src, c, spec, p.Args, call, p.Reason, conv, scan)
+}
+
+// proposeCall bewaart een gebouwde aanroep als voorstel, na de vangrails
+// die al bij het voorstellen gelden.
+func (s *Service) proposeCall(ctx context.Context, src Source, c assistant.Caller, spec ActionSpec, args0 Args, call Call, reason0 string, conv, scan *uuid.UUID) (Action, error) {
+	p := Proposal{Tool: spec.Name, Args: args0, Reason: reason0}
+	_ = c
 	// De vangrails die al bij het voorstellen gelden (kill-switch, firewall
 	// en SSH, een storende fix op een heel cluster).
 	{
@@ -538,7 +546,7 @@ func (s *Service) Propose(ctx context.Context, src Source, c assistant.Caller, p
 	}
 	// Hetzelfde voorstel dat al wacht: niet nog eens.
 	var existing uuid.UUID
-	err = s.pool.QueryRow(ctx, `SELECT id FROM ai_actions WHERE status = 'pending' AND expires_at >= now() AND method = $1 AND path = $2
+	err := s.pool.QueryRow(ctx, `SELECT id FROM ai_actions WHERE status = 'pending' AND expires_at >= now() AND method = $1 AND path = $2
 		AND body IS NOT DISTINCT FROM $3::jsonb LIMIT 1`, call.Method, call.Path, body).Scan(&existing)
 	switch {
 	case err == nil:

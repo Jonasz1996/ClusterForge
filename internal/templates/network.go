@@ -377,3 +377,28 @@ func (t *Template) usesDocker(role string) bool {
 	}
 	return false
 }
+
+// NetworkParams vult de parameters van een cluster aan met de
+// standaardwaarden van parameters die het nog niet heeft. Een cluster op
+// een oudere versie (of nog niet toegepast na een nieuwe parameter) leest
+// het blok network: van de nieuwste versie, en dat kan naar een parameter
+// verwijzen die zijn spec nog niet kent, zoals gaming of moonlight. Zonder
+// standaard blijft de parameter weg (en geeft Render de fout).
+func (r *Registry) NetworkParams(name string, params map[string]any) map[string]any {
+	out := make(map[string]any, len(params))
+	for k, v := range params {
+		out[k] = v
+	}
+	r.mu.RLock()
+	l := r.byName[name]
+	r.mu.RUnlock()
+	for i := len(l) - 1; i >= 0; i-- {
+		for _, p := range l[i].Params {
+			if _, ok := out[p.Name]; ok || p.Default == nil {
+				continue
+			}
+			out[p.Name] = p.Default
+		}
+	}
+	return out
+}

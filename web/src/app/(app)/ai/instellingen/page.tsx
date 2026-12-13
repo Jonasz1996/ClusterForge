@@ -73,6 +73,8 @@ function SettingsForm({ cur }: { cur: AiSettings }) {
     viewer_access: cur.viewer_access,
     provider: cur.provider,
     cloud_model: cur.cloud_model,
+    cve_nightly: cur.cve_nightly,
+    cve_hour: cur.cve_hour,
   });
   const t = useT();
   const [cloudKey, setCloudKey] = useState("");
@@ -180,6 +182,16 @@ function SettingsForm({ cur }: { cur: AiSettings }) {
           >
             <Input id="ai-cloud-key" type="password" autoComplete="off" value={cloudKey} onChange={(e) => setCloudKey(e.target.value)} placeholder="sk-ant-…" />
           </Field>
+        </div>
+        <div className="mt-4 flex flex-wrap items-end gap-4 text-sm">
+          <Check id="ai-cve-nightly" checked={f.cve_nightly ?? true} onChange={(v) => set("cve_nightly", v)}>
+            {t("aicve.nightlySetting")}
+          </Check>
+          <div className="w-40">
+            <Field label={t("aicve.hour")} htmlFor="ai-cve-hour">
+              <Input id="ai-cve-hour" type="number" min={0} max={23} value={f.cve_hour ?? 2} onChange={(e) => set("cve_hour", Number(e.target.value))} />
+            </Field>
+          </div>
         </div>
         {cur.cloud_key_set && (
           <div className="mt-2 text-sm">

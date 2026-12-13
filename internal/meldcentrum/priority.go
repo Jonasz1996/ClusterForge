@@ -78,6 +78,7 @@ var eventPriority = map[string]int{
 	"auth.login_new_ip":                      PrioWarning,
 	"auth.login_blocked":                     PrioWarning,
 	"crowdsec.parser_silent":                 PrioWarning,
+	"security.cve_critical":                  PrioDegraded,
 	"security.tool_timeout":                  PrioWarning,
 	"gitops.change_failed":                   PrioWarning,
 	"firewall.apply_failed":                  PrioWarning,
