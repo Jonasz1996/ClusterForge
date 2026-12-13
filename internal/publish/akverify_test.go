@@ -61,3 +61,23 @@ func TestAKTransient(t *testing.T) {
 		}
 	}
 }
+
+func TestWithOutpost(t *testing.T) {
+	old, nw := "http://192.168.103.244:9000", "http://192.168.103.240:9000"
+	adv := "css\n" + AuthentikSnippet(old)
+	got := withOutpost(adv, old, nw)
+	if got != "css\n"+AuthentikSnippet(nw) {
+		t.Fatalf("outpost niet vervangen:\n%s", got)
+	}
+	if withOutpost(adv, old, old) != adv || withOutpost(adv, "", nw) != adv {
+		t.Fatal("zonder wissel moet de Advanced gelijk blijven")
+	}
+	for code, want := range map[int]bool{401: true, 302: true, 200: true, 403: true, 400: false, 404: false, 500: false, 0: false} {
+		if outpostKnows(code) != want {
+			t.Errorf("outpostKnows(%d) = %v", code, !want)
+		}
+	}
+	if m := akoLine.FindStringSubmatch("CFAKO http://192.168.103.240:9000 401"); m == nil || m[1] != nw || m[2] != "401" {
+		t.Errorf("CFAKO-regel niet gelezen: %v", m)
+	}
+}
