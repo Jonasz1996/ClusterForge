@@ -21,10 +21,22 @@ import (
 // zich buitensluit, krijgt na een paar minuten de oude instellingen terug.
 
 const (
-	fixSSHDropIn    = "/etc/ssh/sshd_config.d/01-clusterforge.conf"
+	// 00-: sshd neemt de eerste waarde die het leest; met 00 komt onze
+	// drop-in vóór bv. 50-cloud-init.conf (bug 13/12). Oudere agents
+	// schreven 01-clusterforge.conf; die wordt samengevoegd en weggehaald.
+	fixSSHDropIn    = "/etc/ssh/sshd_config.d/00-clusterforge.conf"
+	fixSSHDropInOld = "/etc/ssh/sshd_config.d/01-clusterforge.conf"
+	fixSSHConfig    = "/etc/ssh/sshd_config"
+	fixSSHConfigDir = "/etc/ssh/sshd_config.d"
 	fixSysctlFile   = "/etc/sysctl.d/90-clusterforge.conf"
 	fixStateDir     = "/var/lib/clusterforge/fix"
-	fixSSHBackup    = fixStateDir + "/sshd-backup.conf"
+	// fixSSHBackup: de back-up van vóór protocol 68 (één bestand).
+	fixSSHBackup = fixStateDir + "/sshd-backup.conf"
+	// fixSSHFiles: per bestand dat een SSH-wijziging raakt de inhoud van
+	// vóór de eerste wachtende wijziging (<naam> of <naam>.absent);
+	// fixSSHManifest de lijst van die bestanden.
+	fixSSHFiles     = fixStateDir + "/ssh-files"
+	fixSSHManifest  = fixStateDir + "/ssh-files.list"
 	fixSSHScript    = fixStateDir + "/ssh-rollback.sh"
 	fixRollbackUnit = "cf-ssh-rollback"
 )
@@ -377,17 +389,51 @@ func (a *Agent) sshRollbackPending(ctx context.Context) bool {
 	return strings.TrimSpace(string(out)) == "active"
 }
 
-func (a *Agent) reloadSSH(ctx context.Context) error {
+// ensureRunSSHD maakt /run/sshd, zoals het sshd-pakket bij het starten
+// doet. Zonder die map weigeren sshd -t en sshd -T ("Missing privilege
+// separation directory"), bv. bij socket-activatie (bug 13/12).
+func (a *Agent) ensureRunSSHD() {
+	if p, err := a.path("/run/sshd"); err == nil {
+		_ = os.MkdirAll(p, 0o755)
+	}
+}
+
+func (a *Agent) sshUnitActive(ctx context.Context, unit string) bool {
+	out, _ := a.exec(ctx, "systemctl", "is-active", unit)
+	return strings.TrimSpace(string(out)) == "active"
+}
+
+// reloadSSH laat sshd de nieuwe instellingen lezen. Draait ssh.service,
+// dan herladen. Met socket-activatie (ssh.socket actief, ssh.service
+// niet) start elke nieuwe verbinding een sshd die de config opnieuw
+// leest: niets te herladen (bug 13/12: "ssh.service is not active, cannot
+// reload"). note zegt wat er gebeurde.
+func (a *Agent) reloadSSH(ctx context.Context) (note string, err error) {
+	for _, u := range []string{"ssh", "sshd"} {
+		if a.sshUnitActive(ctx, u+".service") {
+			out, err := a.exec(ctx, "systemctl", "reload", u)
+			if err != nil {
+				return "", errors.New("sshd herladen mislukt: " + dpkgError(out, err))
+			}
+			return u + ".service herladen", nil
+		}
+	}
+	for _, u := range []string{"ssh.socket", "sshd.socket"} {
+		if a.sshUnitActive(ctx, u) {
+			return u + " actief (socket-activatie): nieuwe verbindingen lezen de config opnieuw", nil
+		}
+	}
+	// Onbekende opstelling: zoals vroeger gewoon proberen.
 	out, err := a.exec(ctx, "systemctl", "reload", "ssh")
 	if err == nil {
-		return nil
+		return "ssh herladen", nil
 	}
 	if out2, err2 := a.exec(ctx, "systemctl", "reload", "sshd"); err2 == nil {
-		return nil
+		return "sshd herladen", nil
 	} else if len(out2) > 0 {
 		out = out2
 	}
-	return errors.New("sshd herladen mislukt: " + dpkgError(out, err))
+	return "", errors.New("sshd draait niet (ssh.service en ssh.socket inactief) en herladen mislukt: " + dpkgError(out, err))
 }
 
 // sshEffective: zet sshd -T de waarde zoals gevraagd?
@@ -400,9 +446,64 @@ func sshEffective(cur map[string]string, x kv) bool {
 	return v == want
 }
 
+// sshFileKey is de naam van een back-up in fixSSHFiles.
+func sshFileKey(p string) string { return strings.ReplaceAll(strings.TrimPrefix(p, "/"), "/", "%") }
+
+// sshConflicts zoekt regels buiten een Match-blok die een van keys eerder
+// zetten dan onze drop-in: in sshd_config vóór de Include-regel, en in
+// drop-ins die alfabetisch vóór de onze komen. Geeft per bestand de nieuwe
+// inhoud met die regels uitgecommentarieerd (bug 13/12: "een ander bestand
+// zet het eerder").
+func (a *Agent) sshConflicts(c *Collector, keys []string) map[string]string {
+	lower := map[string]bool{}
+	for _, k := range keys {
+		lower[strings.ToLower(k)] = true
+	}
+	out := map[string]string{}
+	scan := func(path, content string, stopAtInclude bool) {
+		lines := strings.Split(content, "\n")
+		changed, inMatch := false, false
+		for i, l := range lines {
+			f := strings.Fields(strings.TrimSpace(l))
+			if len(f) == 0 || strings.HasPrefix(f[0], "#") {
+				continue
+			}
+			k := strings.ToLower(f[0])
+			if stopAtInclude && k == "include" && reSSHInclude.MatchString(l) {
+				break
+			}
+			if k == "match" {
+				inMatch = true
+			}
+			if inMatch || !lower[k] {
+				continue
+			}
+			lines[i], changed = "# Uitgezet door ClusterForge (Verharding, zie "+fixSSHDropIn+"): "+strings.TrimSpace(l), true
+		}
+		if changed {
+			out[path] = strings.Join(lines, "\n")
+		}
+	}
+	scan(fixSSHConfig, c.read(fixSSHConfig), true)
+	if dir, err := a.path(fixSSHConfigDir); err == nil {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			name := e.Name()
+			p := fixSSHConfigDir + "/" + name
+			if e.IsDir() || !strings.HasSuffix(name, ".conf") || p == fixSSHDropIn || p == fixSSHDropInOld || name >= filepath.Base(fixSSHDropIn) {
+				continue
+			}
+			scan(p, c.read(p), false)
+		}
+	}
+	return out
+}
+
 // fixSSH schrijft de SSH-instellingen in de drop-in, controleert met
-// sshd -t, zet de terugdraaitimer en herlaadt sshd. pending is true als
-// de instellingen veranderd zijn en de timer loopt.
+// sshd -t, zet de terugdraaitimer en laat sshd ze lezen. pending is true
+// als de instellingen veranderd zijn en de timer loopt. Wacht er al een
+// wijziging, dan komt deze erbij: de timer begint opnieuw en terugdraaien
+// zet alles terug naar vóór de eerste (bug 13/12).
 func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration) ([]protocol.FixOutcome, bool) {
 	outs := make([]protocol.FixOutcome, 0, len(rules))
 	failAll := func(msg string) ([]protocol.FixOutcome, bool) {
@@ -415,10 +516,20 @@ func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration)
 	if c == nil {
 		c = &Collector{Root: a.Root}
 	}
-	if a.sshRollbackPending(ctx) {
-		return failAll("er wacht nog een SSH-wijziging op bevestiging; bevestig of draai die eerst terug")
+	a.ensureRunSSHD()
+	stateDir, err := a.path(fixStateDir)
+	if err != nil {
+		return failAll(err.Error())
 	}
-	if !reSSHInclude.MatchString(c.read("/etc/ssh/sshd_config")) {
+	manifest := filepath.Join(stateDir, filepath.Base(fixSSHManifest))
+	filesDir := filepath.Join(stateDir, filepath.Base(fixSSHFiles))
+	pending := a.sshRollbackPending(ctx)
+	if pending {
+		if _, err := os.Stat(manifest); err != nil {
+			return failAll("er wacht nog een SSH-wijziging van een oudere agentversie op bevestiging; bevestig of draai die eerst terug")
+		}
+	}
+	if !reSSHInclude.MatchString(c.read(fixSSHConfig)) {
 		return failAll("/etc/ssh/sshd_config leest /etc/ssh/sshd_config.d/ niet in (geen Include-regel); pas dit met de hand aan")
 	}
 	out, err := a.exec(ctx, "sshd", "-T")
@@ -465,31 +576,130 @@ func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration)
 		return outs, false
 	}
 
-	dropIn, err := a.path(fixSSHDropIn)
+	// Nieuwe inhoud per bestand ("" met del = weghalen).
+	type change struct {
+		content string
+		del     bool
+	}
+	changes := map[string]change{}
+	read := func(p string) (string, bool, error) {
+		q, err := a.path(p)
+		if err != nil {
+			return "", false, err
+		}
+		b, err := os.ReadFile(q)
+		if errors.Is(err, os.ErrNotExist) {
+			return "", false, nil
+		}
+		return string(b), err == nil, err
+	}
+	cfOld, cfExists, err := read(fixSSHDropIn)
 	if err != nil {
 		return failAll(err.Error())
 	}
-	old, err := os.ReadFile(dropIn)
-	existed := err == nil
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	base := cfOld
+	if legacy, ok, err := read(fixSSHDropInOld); err != nil {
 		return failAll(err.Error())
-	}
-	restore := func() {
-		if existed {
-			_ = writeFileAtomic(dropIn, old, 0o644)
-		} else {
-			_ = os.Remove(dropIn)
+	} else if ok {
+		if !cfExists {
+			base = legacy
 		}
+		changes[fixSSHDropInOld] = change{del: true}
 	}
-	next := mergeConf(string(old), all, false)
-	if existed && next == string(old) {
+	next := mergeConf(base, all, false)
+	if !cfExists || next != cfOld {
+		changes[fixSSHDropIn] = change{content: next}
+	}
+	keys := make([]string, 0, len(all))
+	for _, x := range all {
+		keys = append(keys, x.key)
+	}
+	for p, content := range a.sshConflicts(c, keys) {
+		changes[p] = change{content: content}
+	}
+	if len(changes) == 0 {
 		for r, list := range want {
 			outs = append(outs, protocol.FixOutcome{Rule: r, OK: true, Changed: []string{"stond al in " + fixSSHDropIn + " (" + kvText(list) + ")"}})
 		}
 		return outs, false
 	}
-	if err := writeFileAtomic(dropIn, []byte(next), 0o644); err != nil {
-		return failAll(fmt.Sprintf("%s schrijven: %v", fixSSHDropIn, err))
+
+	// Back-ups: wat er stond vóór de eerste wachtende wijziging blijft
+	// staan; alleen nieuwe bestanden komen erbij.
+	if err := os.MkdirAll(filesDir, 0o700); err != nil {
+		return failAll(err.Error())
+	}
+	if !pending {
+		_ = os.RemoveAll(filesDir)
+		_ = os.Remove(manifest)
+		if err := os.MkdirAll(filesDir, 0o700); err != nil {
+			return failAll(err.Error())
+		}
+	}
+	var listed []string
+	if b, err := os.ReadFile(manifest); err == nil {
+		listed = strings.Fields(string(b))
+	}
+	before := map[string]*string{} // inhoud vóór deze wijziging (nil = bestond niet)
+	paths := make([]string, 0, len(changes))
+	for p := range changes {
+		paths = append(paths, p)
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
+		content, ok, err := read(p)
+		if err != nil {
+			return failAll(err.Error())
+		}
+		if ok {
+			before[p] = &content
+		} else {
+			before[p] = nil
+		}
+		if slices.Contains(listed, p) {
+			continue
+		}
+		key := filepath.Join(filesDir, sshFileKey(p))
+		if ok {
+			err = os.WriteFile(key, []byte(content), 0o600)
+		} else {
+			err = os.WriteFile(key+".absent", nil, 0o600)
+		}
+		if err != nil {
+			return failAll(err.Error())
+		}
+		listed = append(listed, p)
+	}
+	if err := os.WriteFile(manifest, []byte(strings.Join(listed, "\n")+"\n"), 0o600); err != nil {
+		return failAll(err.Error())
+	}
+	restore := func() {
+		for p, b := range before {
+			q, err := a.path(p)
+			if err != nil {
+				continue
+			}
+			if b == nil {
+				_ = os.Remove(q)
+			} else {
+				_ = writeFileAtomic(q, []byte(*b), 0o644)
+			}
+		}
+	}
+	for _, p := range paths {
+		q, err := a.path(p)
+		if err == nil {
+			ch := changes[p]
+			if ch.del {
+				err = os.Remove(q)
+			} else {
+				err = writeFileAtomic(q, []byte(ch.content), 0o644)
+			}
+		}
+		if err != nil {
+			restore()
+			return failAll(fmt.Sprintf("%s schrijven: %v", p, err))
+		}
 	}
 	if out, err := a.exec(ctx, "sshd", "-t"); err != nil {
 		restore()
@@ -497,37 +707,29 @@ func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration)
 	}
 
 	// Terugdraaitimer vóór het herladen.
-	stateDir, err := a.path(fixStateDir)
-	if err != nil {
+	script := filepath.Join(stateDir, filepath.Base(fixSSHScript))
+	if err := os.WriteFile(script, []byte(rollbackScript(listed)), 0o700); err != nil {
 		restore()
 		return failAll(err.Error())
 	}
-	backup, script := filepath.Join(stateDir, filepath.Base(fixSSHBackup)), filepath.Join(stateDir, filepath.Base(fixSSHScript))
-	if err := os.MkdirAll(stateDir, 0o700); err != nil {
-		restore()
-		return failAll(err.Error())
-	}
-	_ = os.Remove(backup)
-	if existed {
-		if err := os.WriteFile(backup, old, 0o600); err != nil {
-			restore()
-			return failAll(err.Error())
-		}
-	}
-	if err := os.WriteFile(script, []byte(rollbackScript()), 0o700); err != nil {
-		restore()
-		return failAll(err.Error())
+	if pending {
+		_, _ = a.exec(ctx, "systemctl", "stop", fixRollbackUnit+".timer")
 	}
 	secs := strconv.Itoa(int(after / time.Second))
 	if out, err := a.exec(ctx, "systemd-run", "--unit="+fixRollbackUnit, "--on-active="+secs+"s", "--timer-property=AccuracySec=1s",
 		"--description=ClusterForge: SSH-wijziging terugdraaien als ze niet bevestigd wordt", "/bin/sh", fixSSHScript); err != nil {
 		restore()
+		if pending {
+			// De eerdere wijziging heeft geen timer meer: helemaal terug.
+			_, _ = a.exec(ctx, "/bin/sh", fixSSHScript)
+			return failAll("kon geen nieuwe terugdraaitimer zetten; alle wachtende SSH-wijzigingen zijn teruggedraaid: " + dpkgError(out, err))
+		}
 		return failAll("kon geen terugdraaitimer zetten, daarom niets gewijzigd: " + dpkgError(out, err))
 	}
-	if err := a.reloadSSH(ctx); err != nil {
+	reloadNote, err := a.reloadSSH(ctx)
+	if err != nil {
 		_, _ = a.exec(ctx, "systemctl", "stop", fixRollbackUnit+".timer")
-		restore()
-		_ = a.reloadSSH(ctx)
+		_, _ = a.exec(ctx, "/bin/sh", fixSSHScript)
 		return failAll(err.Error() + "; oude instellingen teruggezet")
 	}
 
@@ -535,25 +737,35 @@ func (a *Agent) fixSSH(ctx context.Context, rules []string, after time.Duration)
 	if out, err := a.exec(ctx, "sshd", "-T"); err == nil {
 		now = parseSSHD(out)
 	}
+	var extra []string
+	for _, p := range paths {
+		if p != fixSSHDropIn {
+			if changes[p].del {
+				extra = append(extra, p+" samengevoegd en weggehaald")
+			} else {
+				extra = append(extra, p+": eerdere waarde uitgezet")
+			}
+		}
+	}
 	for _, r := range rules {
 		list, ok := want[r]
 		if !ok {
 			continue
 		}
-		o := protocol.FixOutcome{Rule: r, OK: true, Changed: []string{kvText(list)}}
+		o := protocol.FixOutcome{Rule: r, OK: true, Changed: append([]string{kvText(list), reloadNote}, extra...)}
 		for _, x := range list {
 			if r == "ssh-weak-crypto" {
 				for _, w := range weakSSH {
 					if w.key == x.key {
 						if _, removed := dropWeak(now[strings.ToLower(x.key)], w.parts); len(removed) > 0 {
-							o.OK, o.Error = false, x.key+" bevat nog "+strings.Join(removed, ",")+"; een ander bestand of Match-blok zet het eerder"
+							o.OK, o.Error = false, x.key+" bevat nog "+strings.Join(removed, ",")+"; een Match-blok of ander bestand zet het anders"
 						}
 					}
 				}
 				continue
 			}
 			if !sshEffective(now, x) {
-				o.OK, o.Error = false, fmt.Sprintf("sshd gebruikt nog %s %s: een ander bestand in sshd_config.d of een Match-blok zet het eerder", x.key, orDashAgent(now[strings.ToLower(x.key)]))
+				o.OK, o.Error = false, fmt.Sprintf("sshd gebruikt nog %s %s: een Match-blok of een Include buiten sshd_config.d zet het anders", x.key, orDashAgent(now[strings.ToLower(x.key)]))
 			}
 		}
 		outs = append(outs, o)
@@ -580,17 +792,22 @@ func kvText(list []kv) string {
 	return strings.Join(parts, ", ")
 }
 
-func rollbackScript() string {
-	return `#!/bin/sh
-# ClusterForge: SSH-wijziging terugdraaien (niet op tijd bevestigd).
-if [ -f ` + fixSSHBackup + ` ]; then
-	cp ` + fixSSHBackup + ` ` + fixSSHDropIn + `
-else
-	rm -f ` + fixSSHDropIn + `
+// rollbackScript zet elk bestand uit files terug zoals het was vóór de
+// eerste wachtende wijziging, en laat sshd de config opnieuw lezen
+// (herladen als ssh.service draait; met socket-activatie hoeft dat niet).
+func rollbackScript(files []string) string {
+	var b strings.Builder
+	b.WriteString("#!/bin/sh\n# ClusterForge: SSH-wijziging terugdraaien (niet op tijd bevestigd).\nmkdir -p /run/sshd\n")
+	for _, p := range files {
+		k := fixSSHFiles + "/" + sshFileKey(p)
+		fmt.Fprintf(&b, "if [ -f '%s' ]; then cp '%s' '%s'; elif [ -f '%s.absent' ]; then rm -f '%s'; fi\n", k, k, p, k, p)
+	}
+	b.WriteString(`if systemctl is-active -q ssh.service; then systemctl reload ssh
+elif systemctl is-active -q sshd.service; then systemctl reload sshd
 fi
-systemctl reload ssh 2>/dev/null || systemctl reload sshd
-rm -f ` + fixSSHBackup + ` ` + fixSSHScript + `
-`
+rm -rf ` + fixSSHFiles + ` ` + fixSSHManifest + ` ` + fixSSHBackup + ` ` + fixSSHScript + `
+`)
+	return b.String()
 }
 
 // fixConfirm houdt de SSH-wijziging.
@@ -601,9 +818,9 @@ func (a *Agent) fixConfirm(ctx context.Context) error {
 	if out, err := a.exec(ctx, "systemctl", "stop", fixRollbackUnit+".timer"); err != nil {
 		return errors.New("timer stoppen mislukt: " + dpkgError(out, err))
 	}
-	for _, p := range []string{fixSSHBackup, fixSSHScript} {
+	for _, p := range []string{fixSSHBackup, fixSSHScript, fixSSHManifest, fixSSHFiles} {
 		if q, err := a.path(p); err == nil {
-			_ = os.Remove(q)
+			_ = os.RemoveAll(q)
 		}
 	}
 	return nil

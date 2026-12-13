@@ -115,6 +115,15 @@ func (s *Service) ApplyFixes(ctx context.Context, actor events.Actor, userID *uu
 		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, n.NodeID, rules, outcomes, errText, fr.SSHPending, fr.RollbackAt, userID).Scan(&id); err != nil {
 		return FixRun{}, err
 	}
+	if fr.SSHPending {
+		// Een nieuwere agent voegt een SSH-wijziging bij een wachtende
+		// (bug 13/12): de eerdere klikken volgen de nieuwe timer.
+		if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET rollback_at = $3
+WHERE node_id = $1 AND id <> $2 AND ssh_pending AND confirmed_at IS NULL AND rolled_back_at IS NULL AND rollback_at > now()`,
+			n.NodeID, id, fr.RollbackAt); err != nil {
+			return FixRun{}, err
+		}
+	}
 	ok := 0
 	for _, o := range fr.Outcomes {
 		if o.OK {
@@ -233,7 +242,9 @@ func (s *Service) FinishFix(ctx context.Context, actor events.Actor, id uuid.UUI
 		_, _ = s.pool.Exec(ctx, `UPDATE security_fix_runs SET rolled_back_at = now() WHERE id = $1 AND rollback_at < now()`, id)
 		return f, &FieldError{err.Error()}
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET `+col+` = now() WHERE id = $1`, id); err != nil {
+	// Alle klikken die op dezelfde timer wachten (samengevoegd, 13/12).
+	if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET `+col+` = now()
+WHERE id = $1 OR (node_id = $2 AND ssh_pending AND confirmed_at IS NULL AND rolled_back_at IS NULL AND rollback_at > now())`, id, f.NodeID); err != nil {
 		return f, err
 	}
 	s.event(ctx, actor, "node", n.NodeID.String(), n.ClusterID, action, map[string]any{"hostname": n.Hostname, "rules": f.Rules})
