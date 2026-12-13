@@ -133,6 +133,7 @@ var classes = map[string]Class{
 	"pvehost.action_requested":            ClassChange,
 	"pvehost.snapshot_rollback_requested": ClassChange,
 	"publish.settings_changed":            ClassChange,
+	"publish.default_site":                ClassChange,
 	"publish.requested":                   ClassChange,
 	"publish.adopted":                     ClassInfo,
 	"publish.released":                    ClassInfo,

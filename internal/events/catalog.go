@@ -355,6 +355,7 @@ var Known = map[string]Spec{
 	"pvehost.action_requested":            {CategoryProxmox, "Actie op Proxmox-host gevraagd"},
 	"pvehost.snapshot_rollback_requested": {CategoryProxmox, "Terugzetten naar een snapshot gevraagd"},
 	"publish.settings_changed":            {CategoryInventory, "Instellingen van de publicatie (domein, NPM, Authentik) gewijzigd"},
+	"publish.default_site":                {CategoryInventory, "Standaardsite van NPM op 444 gezet (onbekende host krijgt geen antwoord)"},
 	"publish.requested":                   {CategoryInventory, "Publicatie in NPM of Authentik gevraagd"},
 	"publish.adopted":                     {CategoryInventory, "Proxy hosts van NPM overgenomen in ClusterForge"},
 	"publish.released":                    {CategoryInventory, "Proxy host niet meer beheerd door ClusterForge"},

@@ -85,8 +85,15 @@ func TestBuildAuthentik(t *testing.T) {
 	if e := findEntry(p, "tcp", "6379"); e == nil || e.Software != "Redis" || e.Class != ClassCluster {
 		t.Errorf("redis: %+v", e)
 	}
-	if len(p.Warnings) != 0 || p.Hash == "" {
+	// Zonder beheernetwerk: de beheerpoort (metrics 9300) staat open voor
+	// het hele LAN, en dat zegt het plan (pentest 13/12).
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "geen beheernetwerk ingesteld: de beheerpoorten 9300/tcp") || p.Hash == "" {
 		t.Errorf("waarschuwingen %v, hash %q", p.Warnings, p.Hash)
+	}
+	withAdmin := in
+	withAdmin.Settings.Admin = []string{"192.168.90.0/24"}
+	if w := Build(withAdmin).Warnings; len(w) != 0 {
+		t.Errorf("met beheernetwerk: %v", w)
 	}
 	if Build(in).Hash != p.Hash {
 		t.Error("hash niet stabiel")

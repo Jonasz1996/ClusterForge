@@ -102,7 +102,7 @@ services:
       - scanner:/etc/clusterforge
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: clusterforge
@@ -115,7 +115,7 @@ services:
       retries: 10
 
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.153.0
+    image: victoriametrics/victoria-metrics:v1.158.0
     restart: unless-stopped
     command: ["-retentionPeriod=${CF_VM_RETENTION:-90d}"]
     volumes: [vmdata:/victoria-metrics-data]
