@@ -122,6 +122,36 @@ type UnitInfo struct {
 	// sinds de boot.
 	ActiveEnter   uint64
 	InactiveEnter uint64
+	// Transient: een unit van systemd-run (bug 13/12: een tijdelijke
+	// cf-img-serve bleef failed en zette clusterforge-02 op degraded).
+	Transient bool
+}
+
+// transientFailedReset is hoe lang een gefaalde tijdelijke unit blijft
+// staan (de fout staat in de journal en bij Wijzigingen) voor de agent hem
+// opruimt met systemctl reset-failed, zoals een beheerder dat met de hand
+// deed.
+const transientFailedReset = time.Hour
+
+// hideTransientFailed haalt gefaalde tijdelijke units uit de lijst: ze
+// zeggen niets over de node. upSec is de uptime in seconden; is een unit
+// langer dan transientFailedReset gefaald, dan ruimt reset hem op.
+func hideTransientFailed(units []UnitInfo, upSec float64, reset func(unit string)) []UnitInfo {
+	if units == nil {
+		return nil
+	}
+	out := units[:0:0]
+	for _, u := range units {
+		if !u.Transient || u.Active != "failed" {
+			out = append(out, u)
+			continue
+		}
+		since := upSec - float64(u.InactiveEnter)/1e6
+		if reset != nil && u.InactiveEnter > 0 && since > transientFailedReset.Seconds() {
+			reset(u.Name + ".service")
+		}
+	}
+	return out
 }
 
 func (u UnitInfo) snap() unitSnap {
@@ -400,7 +430,7 @@ func (c *Collector) services(ctx context.Context) []protocol.Service {
 // unitProperties zijn de velden die de agent van elke unit leest. Een
 // oudere systemd die er een niet kent, laat hem weg.
 const unitProperties = "Id,LoadState,ActiveState,UnitFileState,Result,NRestarts," +
-	"ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic"
+	"ActiveEnterTimestampMonotonic,InactiveEnterTimestampMonotonic,Transient"
 
 func (c *Collector) units(ctx context.Context) []UnitInfo {
 	args := append([]string{"show", "--property=" + unitProperties}, unitNames()...)
@@ -408,7 +438,13 @@ func (c *Collector) units(ctx context.Context) []UnitInfo {
 	if err != nil && len(out) == 0 {
 		return nil
 	}
-	return parseUnits(out)
+	var up float64
+	if f := strings.Fields(c.read("/proc/uptime")); len(f) > 0 {
+		up, _ = strconv.ParseFloat(f[0], 64)
+	}
+	return hideTransientFailed(parseUnits(out), up, func(unit string) {
+		_, _ = c.run(ctx, "systemctl", "reset-failed", unit)
+	})
 }
 
 func unitNames() []string {
@@ -449,6 +485,7 @@ func parseUnits(out []byte) []UnitInfo {
 		u.NRestarts, _ = strconv.Atoi(kv["NRestarts"])
 		u.ActiveEnter, _ = strconv.ParseUint(kv["ActiveEnterTimestampMonotonic"], 10, 64)
 		u.InactiveEnter, _ = strconv.ParseUint(kv["InactiveEnterTimestampMonotonic"], 10, 64)
+		u.Transient = kv["Transient"] == "yes"
 		res = append(res, u)
 	}
 	return res

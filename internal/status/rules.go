@@ -77,6 +77,43 @@ type NodeInput struct {
 	// VMType is qemu of lxc: een container heet in de reden geen VM
 	// (testronde 30/11, punt 5).
 	VMType string
+	// KeepalivedVIPs zijn de VIP's in de keepalived-configuratie; nil of
+	// leeg zonder keepalived.conf of zonder VIP.
+	KeepalivedVIPs []string
+	// TrueNAS: de node is TrueNAS SCALE, dat zijn eigen keepalived beheert.
+	TrueNAS bool
+}
+
+// notAProblem zegt of een unit in deze toestand niets over de node zegt
+// (bug 13/12, valse degraded):
+//   - keepalived zonder configuratie of zonder VIP (Docker-host met het
+//     pakket maar zonder keepalived.conf: systemd slaat hem over), en
+//     keepalived op TrueNAS, dat hem zelf beheert;
+//   - een dienst van Zenarmor (senpai, eastpect, sensei) op OPNsense die
+//     stilstaat: de plugin is weg of niet ingesteld;
+//   - een beheerde cronjob (cf-cron-*): een mislukte run is de uitkomst
+//     van de job, met eigen melding (Melden bij mislukken) op de pagina
+//     Cronjobs, geen storing van de node.
+func notAProblem(in NodeInput, name, state string) bool {
+	if state == "active" {
+		return false
+	}
+	switch {
+	case name == "keepalived":
+		return in.TrueNAS || len(in.KeepalivedVIPs) == 0
+	case strings.HasPrefix(name, "cf-cron-"):
+		return true
+	case state == "inactive" && OptionalOPNService(name):
+		return true
+	}
+	return false
+}
+
+// OptionalOPNService: diensten van OPNsense-plugins die alleen draaien als
+// je ze instelt (Zenarmor, vroeger Sensei; senpai is zijn database).
+func OptionalOPNService(name string) bool {
+	n := strings.ToLower(name)
+	return n == "eastpect" || strings.HasPrefix(n, "sensei") || strings.HasPrefix(n, "senpai") || strings.HasPrefix(n, "zenarmor")
 }
 
 // guestWord is "VM" of "Container" naar het soort gast.
@@ -117,6 +154,9 @@ func Node(in NodeInput) Result {
 	slices.Sort(names)
 	for _, name := range names {
 		state := in.Services[name]
+		if notAProblem(in, name, state) {
+			continue
+		}
 		switch {
 		case state == "failed" && serviceProblems[name] != "":
 			problems = append(problems, serviceProblems[name])

@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -153,7 +154,9 @@ func (s *Service) Check(ctx context.Context) error {
 			continue
 		}
 		for unit, state := range n.Services {
-			if state != "failed" {
+			// Een mislukte cronjob meldt de pagina Cronjobs zelf (bug
+			// 13/12: valse meldingen bij een uitgeschakelde peer).
+			if state != "failed" || strings.HasPrefix(unit, "cf-cron-") {
 				continue
 			}
 			r, ok := have[unit]

@@ -480,7 +480,7 @@ func TestSelfPlatform(t *testing.T) {
 	if got := text(&SelfInput{Found: true, ID: id, Name: "clusterforge (950)", BackupsRead: true}); got != "high platform.self_backup: De VM van ClusterForge, clusterforge (950), heeft geen back-up" {
 		t.Fatalf("geen back-up: %s", got)
 	}
-	if got := text(&SelfInput{Found: true, ID: id, Name: "clusterforge (950)", BackupsRead: true, Latest: ago(40 * time.Hour)}); got != "medium platform.self_backup: De nieuwste back-up van de VM van ClusterForge, clusterforge (950), is 40 u oud; het beleid is 30 uur" {
+	if got := text(&SelfInput{Found: true, ID: id, Name: "clusterforge (950)", BackupsRead: true, Latest: ago(200 * time.Hour)}); got != "medium platform.self_backup: De nieuwste back-up van de VM van ClusterForge, clusterforge (950), is 8 dagen oud; het beleid is 192 uur" {
 		t.Fatalf("oud: %s", got)
 	}
 	for _, in := range []*SelfInput{

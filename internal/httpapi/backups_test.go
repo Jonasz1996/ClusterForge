@@ -79,7 +79,7 @@ func TestBackups(t *testing.T) {
 	pve.AddStorage(pvefake.Storage{Name: "dump2", Node: "pve2", Content: "backup,iso"})
 	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-50 * time.Hour), Size: 1 << 30, Verify: "ok"})
 	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-2 * time.Hour), Size: 2 << 30, Verify: "ok"})
-	pve.AddBackup(pvefake.Backup{Storage: "dump2", VMID: 102, Time: now.Add(-40 * time.Hour), Size: 3 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "dump2", VMID: 102, Time: now.Add(-200 * time.Hour), Size: 3 << 30})
 	pve.SetBackupJobs(101, 102)
 
 	var conn pveConn
@@ -120,7 +120,7 @@ func TestBackups(t *testing.T) {
 		!strings.HasPrefix(it.Latest.Volid, "pbs:backup/vm/101/") || it.Node == nil || it.Node.Name != "web01" {
 		t.Fatalf("web01: %+v %+v", it, it.Latest)
 	}
-	if it := ov.item(t, 102); it.Freshness != "stale" || it.Reason != "De nieuwste back-up is ouder dan 30 uur." || it.Latest.Storage != "dump2" {
+	if it := ov.item(t, 102); it.Freshness != "stale" || it.Reason != "De nieuwste back-up is ouder dan 192 uur." || it.Latest.Storage != "dump2" {
 		t.Fatalf("web02: %+v", it)
 	}
 	if len(ov.Clusters) != 1 || ov.Clusters[0].ID != cl.ID || ov.Clusters[0].Freshness != "stale" {
@@ -159,22 +159,22 @@ func TestBackups(t *testing.T) {
 	}
 
 	// Met de tijd wordt hij weer te oud.
-	e.backups.Now = func() time.Time { return now.Add(31 * time.Hour) }
+	e.backups.Now = func() time.Time { return now.Add(193 * time.Hour) }
 	if err := e.backups.Evaluate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if a := eventActions(t, e, web02.ID); countOf(a, "backup.stale") != 1 {
-		t.Fatalf("na 31 uur: %v", a)
+		t.Fatalf("na 193 uur: %v", a)
 	}
 	e.backups.Now = time.Now
 
-	// Beleid per cluster: web02 is nu 31 uur oud, met 48 uur weer vers.
+	// Beleid per cluster: web02 is nu 193 uur oud, met 240 uur weer vers.
 	policy := "/api/v1/clusters/" + cl.ID + "/backup-policy"
 	var pol struct {
 		MaxAgeHours int  `json:"max_age_hours"`
 		Default     bool `json:"default"`
 	}
-	if s := c.do("GET", policy, nil, &pol); s != 200 || pol.MaxAgeHours != 30 || !pol.Default {
+	if s := c.do("GET", policy, nil, &pol); s != 200 || pol.MaxAgeHours != 192 || !pol.Default {
 		t.Fatalf("standaardbeleid: %d %+v", s, pol)
 	}
 	var er apiErr
@@ -189,15 +189,15 @@ func TestBackups(t *testing.T) {
 	if s := kijker.do("GET", "/api/v1/backups", nil, nil); s != 200 {
 		t.Fatalf("kijker leest: %d", s)
 	}
-	if s := c.do("PUT", policy, map[string]any{"max_age_hours": 48}, &pol); s != 200 || pol.MaxAgeHours != 48 || pol.Default {
+	if s := c.do("PUT", policy, map[string]any{"max_age_hours": 240}, &pol); s != 200 || pol.MaxAgeHours != 240 || pol.Default {
 		t.Fatalf("beleid: %d %+v", s, pol)
 	}
-	e.backups.Now = func() time.Time { return now.Add(31 * time.Hour) }
+	e.backups.Now = func() time.Time { return now.Add(193 * time.Hour) }
 	if err := e.backups.Evaluate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	c.do("GET", "/api/v1/backups", nil, &ov)
-	if it := ov.item(t, 102); it.Freshness != "ok" || it.MaxAgeHours != 48 {
+	if it := ov.item(t, 102); it.Freshness != "ok" || it.MaxAgeHours != 240 {
 		t.Fatalf("met 48 uur: %+v", it)
 	}
 	if a := eventActions(t, e, web02.ID); countOf(a, "backup.fresh") != 2 {
@@ -234,7 +234,7 @@ func TestBackups(t *testing.T) {
 	}
 	c.do("GET", "/api/v1/backups", nil, &ov)
 	if it := ov.item(t, 200); !it.Watched || it.Name != "dns01" || it.Label != "clusterforge" || it.Freshness != "missing" ||
-		it.Node != nil || it.MaxAgeHours != 30 {
+		it.Node != nil || it.MaxAgeHours != 192 {
 		t.Fatalf("ook bewaakt: %+v", it)
 	}
 	if a := eventActions(t, e, conn.ID); countOf(a, "backup.watch_updated") != 1 || countOf(a, "backup.missing") != 0 {
@@ -305,9 +305,9 @@ func TestBackups(t *testing.T) {
 	for _, want := range []string{
 		"Geen back-up van web01 in Proxmox",
 		"Back-up van web02 weer vers",
-		"Back-up van web02 te oud: de nieuwste is ouder dan 30 uur",
+		"Back-up van web02 te oud: de nieuwste is ouder dan 192 uur",
 		"Back-ups van Proxmox-koppeling Thuislab weer te lezen",
-		"Back-upbeleid van cluster Web gewijzigd: maximale leeftijd in uren van 30 naar 48",
+		"Back-upbeleid van cluster Web gewijzigd: maximale leeftijd in uren van 192 naar 240",
 		"Lijst ook bewaken van Proxmox-koppeling Thuislab gewijzigd: ook bewaken VM 200 (clusterforge)",
 	} {
 		if !slices.Contains(sentences, want) {
