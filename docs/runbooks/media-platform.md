@@ -215,3 +215,11 @@ platform.
   `ipp://<VIP>:631/printers/<naam>`).
 - Uit: de parameter uit en Toepassen. De container verdwijnt bij de volgende
   start van het platform; het image en de printers in de app blijven.
+
+### Mediabeheer-UI's (ronde 3 van de pentest)
+
+Prowlarr (9696) en Lidarr (8686) publiceert Docker ook op het LAN. Zet
+**Mediabeheer-UI's alleen vanaf** (`beheer_alleen_van`) op de pc van de beheerder of het
+beheer-VLAN; de app praat met ze over het Docker-netwerk en merkt er niets van. Keten
+`beheer` in dezelfde tabel. qBittorrent 6881 blijft open (torrentverkeer). SeaweedFS en
+PostgreSQL draaien in het hostnetwerk: die regelt ufw (klasse cluster).
