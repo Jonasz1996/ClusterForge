@@ -591,22 +591,7 @@ func TestNPMAdminFirewall(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Een iptables met ketens in bestanden: -N, -F, -A, -I, -C en -S.
-	fake := `#!/bin/sh
-S=` + state + `
-mkdir -p "$S"
-op=$1; chain=$2; shift 2
-[ "$op" = -I ] && shift
-f="$S/$chain"
-rule=$(echo "$*" | sed 's#-s \([0-9.]*\) #-s \1/32 #')
-case $op in
-  -N) [ -e "$f" ] && exit 1; : > "$f" ;;
-  -F) [ -e "$f" ] || exit 1; : > "$f" ;;
-  -A) echo "-A $chain $rule" >> "$f" ;;
-  -I) echo "-A $chain $rule" > "$f.new"; cat "$f" >> "$f.new" 2>/dev/null; mv "$f.new" "$f" ;;
-  -C) grep -qxF -- "-A $chain $rule" "$f" 2>/dev/null ;;
-  -S) [ -e "$f" ] || exit 1; echo "-N $chain"; cat "$f" ;;
-esac
-`
+	fake := fakeIptables(state)
 	if err := os.WriteFile(filepath.Join(bin, "iptables"), []byte(fake), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -656,4 +641,25 @@ esac
 	if strings.Count(string(du), "CF-NPM-ADMIN") != 1 {
 		t.Fatalf("dubbel:\n%s", du)
 	}
+}
+
+// fakeIptables is een iptables met ketens in bestanden onder state: -N, -F,
+// -A, -I, -C en -S (een host-adres krijgt /32, zoals iptables -S toont).
+func fakeIptables(state string) string {
+	return `#!/bin/sh
+S=` + state + `
+mkdir -p "$S"
+op=$1; chain=$2; shift 2
+[ "$op" = -I ] && shift
+f="$S/$chain"
+rule=$(echo "$*" | sed 's#-s \([0-9.]*\) #-s \1/32 #')
+case $op in
+  -N) [ -e "$f" ] && exit 1; : > "$f" ;;
+  -F) [ -e "$f" ] || exit 1; : > "$f" ;;
+  -A) echo "-A $chain $rule" >> "$f" ;;
+  -I) echo "-A $chain $rule" > "$f.new"; cat "$f" >> "$f.new" 2>/dev/null; mv "$f.new" "$f" ;;
+  -C) grep -qxF -- "-A $chain $rule" "$f" 2>/dev/null ;;
+  -S) [ -e "$f" ] || exit 1; echo "-N $chain"; cat "$f" ;;
+esac
+`
 }
