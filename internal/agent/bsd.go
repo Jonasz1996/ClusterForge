@@ -245,7 +245,9 @@ func parseOPNServices(out []byte) []protocol.Service {
 // instelt (Zenarmor, vroeger Sensei).
 func opnOptionalService(name string) bool {
 	n := strings.ToLower(name)
-	return n == "eastpect" || strings.HasPrefix(n, "sensei") || strings.HasPrefix(n, "zenarmor")
+	// senpai is de database van Zenarmor (bug 13/12: Zenarmor weg, senpai
+	// nog in de lijst).
+	return n == "eastpect" || strings.HasPrefix(n, "sensei") || strings.HasPrefix(n, "senpai") || strings.HasPrefix(n, "zenarmor")
 }
 
 // truthy: true, 1 of "1" in JSON.

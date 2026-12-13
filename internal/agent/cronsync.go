@@ -172,6 +172,15 @@ func (r *CronRunner) runSync(ctx context.Context, job protocol.ManagedCron, out 
 			unreachable, 1+len(spec.Targets), 1+ok, 1+len(spec.Targets))
 		exit = 0
 	}
+	// Bug 13/12 (jbogaertmedia2): staan er meer doelen uit dan de
+	// meerderheid toelaat, maar is er verder niets mis, dan slaat de run
+	// over met een waarschuwing in plaats van te falen. Een node die uit
+	// staat, meldt ClusterForge al als down; de volgende run kopieert.
+	if exit != 0 && other == 0 && refused == 0 && unreachable > 0 {
+		_, _ = fmt.Fprintf(out, "Waarschuwing: %d van de %d doelen onbereikbaar (uit of offline); %d kreeg de kopie. Overgeslagen, de volgende run probeert opnieuw.\n",
+			unreachable, len(spec.Targets), ok)
+		return 0, results, true, nil
+	}
 	return exit, results, false, nil
 }
 
@@ -180,8 +189,10 @@ func majority(have, total int) bool { return have*2 > total }
 
 // targetUnreachable zegt of rsync faalde omdat ssh het doel niet bereikte
 // (de node staat uit of hangt), niet door een fout op het doel zelf.
+// Bug 13/12: rsync stopt dan met 255 (ssh) of met 12 (de verbinding viel
+// weg voor het protocol begon).
 func targetUnreachable(code int, text string) bool {
-	if code != 255 {
+	if code != 255 && code != 12 {
 		return false
 	}
 	for _, s := range []string{"Connection timed out", "No route to host", "Connection refused", "Network is unreachable",

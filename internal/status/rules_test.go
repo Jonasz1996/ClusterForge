@@ -34,6 +34,27 @@ func TestNode(t *testing.T) {
 			in.Services = map[string]string{"nginx": "inactive", "ssh": "inactive", "docker": "inactive"}
 			in.EnabledServices = []string{"nginx", "ssh"}
 		}), Result{Degraded, "service nginx draait niet"}},
+		// Bug 13/12: valse degraded.
+		{"keepalived zonder configuratie", with(func(in *NodeInput) {
+			in.Services = map[string]string{"keepalived": "inactive"}
+			in.EnabledServices = []string{"keepalived"}
+		}), Result{Healthy, ""}},
+		{"keepalived met VIP gefaald", with(func(in *NodeInput) {
+			in.Services = map[string]string{"keepalived": "failed"}
+			in.KeepalivedVIPs = []string{"10.0.0.10"}
+		}), Result{Degraded, "service keepalived is gefaald"}},
+		{"keepalived van TrueNAS", with(func(in *NodeInput) {
+			in.Services = map[string]string{"keepalived": "failed"}
+			in.KeepalivedVIPs = []string{"10.0.0.10"}
+			in.TrueNAS = true
+		}), Result{Healthy, ""}},
+		{"senpai zonder Zenarmor", with(func(in *NodeInput) {
+			in.Services = map[string]string{"senpai": "inactive", "unbound": "inactive"}
+			in.EnabledServices = []string{"senpai", "unbound"}
+		}), Result{Degraded, "service unbound draait niet"}},
+		{"mislukte cronjob", with(func(in *NodeInput) {
+			in.Services = map[string]string{"cf-cron-469a87dc": "failed"}
+		}), Result{Healthy, ""}},
 		{"VM uit zonder agent", NodeInput{VMStatus: "stopped"}, Result{Down, "VM staat uit in Proxmox"}},
 		{"VM draait zonder agent", NodeInput{VMStatus: "running"}, Result{Unknown, "geen agent"}},
 		{"VM uit en geen heartbeat", with(func(in *NodeInput) { in.HeartbeatAge, in.VMStatus = 2*time.Minute, "stopped" }), Result{Down, "VM staat uit in Proxmox"}},

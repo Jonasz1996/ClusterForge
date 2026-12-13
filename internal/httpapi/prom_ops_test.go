@@ -181,7 +181,7 @@ func TestPromBackups(t *testing.T) {
 		`clusterforge_backup_guests{freshness="ok"} 1`,
 		`clusterforge_backup_guests{freshness="missing"} 1`,
 		fmt.Sprintf(`clusterforge_backup_last_timestamp_seconds{cluster="Media",connection="I9",name="ct-media1",node="media1",vmid="101"} %g`, float64(at.Unix())),
-		`clusterforge_backup_max_age_seconds{cluster="Media",connection="I9",name="ct-media2",node="media2",vmid="102"} 108000`,
+		`clusterforge_backup_max_age_seconds{cluster="Media",connection="I9",name="ct-media2",node="media2",vmid="102"} 691200`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("mist %q in:\n%s", want, out)

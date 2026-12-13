@@ -163,6 +163,10 @@ func (e *Evaluator) evaluate(ctx context.Context, now time.Time) error {
 			}
 			_ = json.Unmarshal(n.Services, &in.Services)
 			_ = json.Unmarshal(n.EnabledServices, &in.EnabledServices)
+			in.TrueNAS = n.Truenas
+			if f := n.KeepalivedVips; len(f) > 0 && string(f) != "null" {
+				_ = json.Unmarshal(f, &in.KeepalivedVIPs)
+			}
 			res := Node(in)
 			if err := e.saveNode(ctx, q, n, res); err != nil {
 				return err

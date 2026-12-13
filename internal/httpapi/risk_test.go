@@ -91,7 +91,7 @@ type riskOverview struct {
 }
 
 // TestHealthScore is het voorbeeld uit het ontwerp: beide web-nodes op pve1,
-// back-ups van 40 uur en een failovertest van 41 dagen geleden.
+// back-ups van 200 uur en een failovertest van 41 dagen geleden.
 func TestHealthScore(t *testing.T) {
 	e, c := adminClient(t)
 	ctx := context.Background()
@@ -105,8 +105,8 @@ func TestHealthScore(t *testing.T) {
 	now := time.Now().Truncate(time.Second)
 	pve.SetGuestStatus(102, "running", "pve1")
 	pve.AddStorage(pvefake.Storage{Name: "pbs", Node: "pve1", Shared: true, Content: "backup"})
-	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-40 * time.Hour), Size: 1 << 30})
-	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 102, Time: now.Add(-40 * time.Hour), Size: 1 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 101, Time: now.Add(-200 * time.Hour), Size: 1 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 102, Time: now.Add(-200 * time.Hour), Size: 1 << 30})
 	pve.SetBackupJobs(101, 102)
 	var conn pveConn
 	if s := c.do("POST", "/api/v1/proxmox", map[string]any{
@@ -171,7 +171,7 @@ func TestHealthScore(t *testing.T) {
 	}
 	stale := v.findings("backups.stale")
 	if len(stale) != 2 || stale[0].Severity != "high" || stale[0].Points != 20 ||
-		!strings.Contains(stale[0].Text, "is 40 u oud; het beleid is 30 uur") || stale[0].Link != "/back-ups" {
+		!strings.Contains(stale[0].Text, "is 8 dagen oud; het beleid is 192 uur") || stale[0].Link != "/back-ups" {
 		t.Fatalf("oude back-ups: %+v", stale)
 	}
 	old := v.findings("recovery.stale")
