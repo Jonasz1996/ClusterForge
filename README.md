@@ -78,4 +78,4 @@ If ClusterForge saves you time and you want to keep receiving patches, new featu
 
 ## License
 
-The license will be chosen before the first public release.
+ClusterForge is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You can use, change and share it; if you offer a changed version to others over a network, you must publish your changes under the same license.

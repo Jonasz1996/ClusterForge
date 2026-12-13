@@ -72,4 +72,4 @@ Wil je patches, nieuwe functies en nieuwe projecten blijven krijgen? Trakteer me
 
 ## Licentie
 
-De licentie wordt gekozen vóór de eerste publieke release.
+ClusterForge is vrije software onder de [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Je mag het gebruiken, aanpassen en delen; bied je een aangepaste versie via een netwerk aan anderen aan, dan publiceer je je wijzigingen onder dezelfde licentie.
