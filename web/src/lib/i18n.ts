@@ -66,6 +66,15 @@ export function useT(): (key: string, vars?: Vars) => string {
   return useCallback((key: string, vars?: Vars) => translate(locale, key, vars), [locale]);
 }
 
+// useTOr vertaalt een sleutel die niet altijd bestaat, zoals
+// "plugin.<key>.description": zonder vertaling in deze taal blijft de tekst
+// die de server gaf (geen terugval op Engels: dat zou een Nederlandse
+// tekst van de server door Engels vervangen voor nl).
+export function useTOr(): (key: string, fallback: string) => string {
+  const locale = useLocale();
+  return useCallback((key: string, fallback: string) => dictionaries[locale]?.[key] ?? fallback, [locale]);
+}
+
 // useLocaleSync zet <html lang>, onthoudt de taal voor de volgende keer en
 // vertaalt het menu (de lijst in nav.ts).
 export function useLocaleSync(): string {

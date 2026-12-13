@@ -30,6 +30,7 @@ var released = map[string][]string{
 	"cssthema":            {"1.0.0"},
 	"homepage":            {"1.0.0"},
 	"docker-ha":           {"1.0.0"},
+	"modlab":              {"1.0.0"},
 }
 
 func TestReleasedVersionsStay(t *testing.T) {

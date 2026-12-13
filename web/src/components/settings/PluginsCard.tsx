@@ -5,6 +5,7 @@ import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
+import { useTOr } from "@/lib/i18n";
 import { usePlugins, useSetPlugin, type Plugin } from "@/lib/plugins";
 
 // PluginsCard (6/12): elke functie buiten de kern zet je hier aan of uit.
@@ -14,6 +15,9 @@ export function PluginsCard({ isAdmin }: { isAdmin: boolean }) {
   const q = usePlugins();
   const set = useSetPlugin();
   const names = new Map((q.data ?? []).map((p) => [p.key, p.name]));
+  // Naam en uitleg in de taal van de gebruiker waar er een vertaling is
+  // (sleutels plugin.<key>.name/description); anders de tekst van de server.
+  const tOr = useTOr();
 
   async function toggle(p: Plugin) {
     const on = !p.enabled;
@@ -44,14 +48,14 @@ export function PluginsCard({ isAdmin }: { isAdmin: boolean }) {
               <div className="flex flex-wrap items-center gap-2 font-medium">
                 {p.web[0] && p.enabled ? (
                   <Link href={p.web[0]} className="hover:underline">
-                    {p.name}
+                    {tOr(`plugin.${p.key}.name`, p.name)}
                   </Link>
                 ) : (
-                  p.name
+                  tOr(`plugin.${p.key}.name`, p.name)
                 )}
                 {p.enabled ? <Badge tone="green">aan</Badge> : <Badge>uit</Badge>}
               </div>
-              <p className="text-sm text-slate-600 dark:text-slate-400">{p.description}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{tOr(`plugin.${p.key}.description`, p.description)}</p>
               {(p.requires.length > 0 || p.containers.length > 0) && (
                 <p className="text-xs text-slate-500">
                   {p.requires.length > 0 && <>Heeft nodig: {p.requires.map((k) => names.get(k) ?? k).join(", ")}. </>}

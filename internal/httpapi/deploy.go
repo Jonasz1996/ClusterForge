@@ -19,6 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/httpapi/gen"
 	"github.com/Jonasz1996/clusterforge/internal/inventory"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
+	"github.com/Jonasz1996/clusterforge/internal/plugins"
 	"github.com/Jonasz1996/clusterforge/internal/proxmox"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
 	"github.com/Jonasz1996/clusterforge/internal/templates"
@@ -32,9 +33,26 @@ var countParamRe = regexp.MustCompile(`^\{\{\s*\.params\.([a-z0-9_]+)\s*\}\}$`)
 func (s *Server) ListTemplates(w http.ResponseWriter, r *http.Request) {
 	items := []gen.Template{}
 	for _, t := range templates.Builtin() {
+		// Een template van een plugin die uit staat (zoals modlab) verdwijnt
+		// uit de lijst; bestaande clusters ermee blijven gewoon werken.
+		if s.plugins.Off(plugins.TemplateOwner(t.Name)) {
+			continue
+		}
 		items = append(items, toAPITemplate(t))
 	}
 	writeJSON(w, http.StatusOK, list[gen.Template]{items})
+}
+
+// templatePluginOff weigert een uitrol met een template van een plugin die
+// uit staat (404 plugin_off, zoals de API van die plugin).
+func (s *Server) templatePluginOff(w http.ResponseWriter, name string) bool {
+	key := plugins.TemplateOwner(name)
+	if !s.plugins.Off(key) {
+		return false
+	}
+	p, _ := plugins.Find(key)
+	writeError(w, http.StatusNotFound, "plugin_off", fmt.Sprintf("de template %s hoort bij de plugin %s, die uit staat (Instellingen → Plugins)", name, p.Name))
+	return true
 }
 
 func toAPIParam(p templates.Param) gen.TemplateParam {
@@ -99,6 +117,9 @@ func (s *Server) PlanDeployment(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	if s.templatePluginOff(w, in.Template) {
+		return
+	}
 	plan, err := s.deploy.Plan(r.Context(), deployRequest(in))
 	if err != nil {
 		s.deployError(w, r, err)
@@ -129,6 +150,9 @@ func (s *Server) DeployCluster(w http.ResponseWriter, r *http.Request) {
 	}
 	var in gen.DeployInput
 	if !decode(w, r, &in) {
+		return
+	}
+	if s.templatePluginOff(w, in.Template) {
 		return
 	}
 	var o deploy.RequestOptions
