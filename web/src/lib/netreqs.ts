@@ -31,6 +31,9 @@ export type NetSettings = {
   base_on: boolean;
   base: NetBlock;
   base_from: string;
+  // Extern publiceren (13/12): WAN 80/443 naar NPM alleen vanaf Cloudflare.
+  extern_cloudflare: boolean;
+  cloudflare_alias: string;
   notify: boolean;
   ignored: string[];
 };

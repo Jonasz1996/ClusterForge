@@ -271,3 +271,50 @@ func TestBaseFromAlias(t *testing.T) {
 		t.Errorf("ontbrekende alias: %v", p.Notes)
 	}
 }
+
+func npmApp() App {
+	return App{ID: uuid.New(), Name: "npm", Slug: "npm", NPM: true, VIPs: []string{"192.168.102.244"}, Roles: []Role{{
+		Name: "node", Hosts: []Host{{"npm1", "192.168.102.245"}, {"npm2", "192.168.102.246"}},
+	}}}
+}
+
+// Extern publiceren (13/12): WAN 80/443 naar NPM alleen vanaf Cloudflare.
+func TestExternCloudflare(t *testing.T) {
+	cfAlias := Obj{UUID: "a1", F: map[string]string{"name": "Cloudflare_IPs", "type": "urltable"}}
+	build := func(h Have) Item {
+		st := DefaultSettings()
+		st.BaseOn = false
+		h.FilterOK, h.DNATOK = true, true
+		return byKey(Build(Input{Apps: []App{npmApp()}, Ifaces: testIfaces(), Settings: st, Have: h}))[ExternKey]
+	}
+	if it := build(Have{}); it.Op != "manual" || !strings.Contains(it.Detail, "Cloudflare_IPs bestaat niet") {
+		t.Errorf("zonder alias: %+v", it)
+	}
+	if it := build(Have{Aliases: []Obj{cfAlias}}); it.Op != "skip" {
+		t.Errorf("zonder zichtbare regel: %+v", it)
+	}
+	ok := Have{Aliases: []Obj{cfAlias}, DNAT: []Obj{
+		{UUID: "n1", F: map[string]string{"interface": "wan", "target": "192.168.102.244", "destination.port": "https", "source.network": "Cloudflare_IPs", "descr": "NPM https"}},
+		{UUID: "n2", F: map[string]string{"interface": "wan", "target": "192.168.102.244", "destination.port": "80", "source.network": "Cloudflare_IPs", "descr": "NPM http"}},
+		// RustDesk blijft rechtstreeks: geen invloed.
+		{UUID: "n3", F: map[string]string{"interface": "wan", "target": "192.168.105.10", "destination.port": "21115-21119", "source.network": "any"}},
+	}}
+	if it := build(ok); it.Op != "ok" || !strings.Contains(it.Detail, "NPM https") {
+		t.Errorf("alles via Cloudflare: %+v", it)
+	}
+	open := ok
+	open.Filter = []Obj{{UUID: "f1", F: map[string]string{"interface": "wan", "action": "pass", "destination_net": "192.168.102.244", "destination_port": "443", "source_net": "any", "description": "oud"}}}
+	if it := build(open); it.Op != "manual" || !strings.Contains(it.Detail, "regel oud (bron any)") {
+		t.Errorf("open voor iedereen: %+v", it)
+	}
+	st := DefaultSettings()
+	st.ExternCloudflare = false
+	if _, found := byKey(Build(Input{Apps: []App{npmApp()}, Ifaces: testIfaces(), Settings: st, Have: ok}))[ExternKey]; found {
+		t.Error("uitgezet: geen punt")
+	}
+	for v, want := range map[string]bool{"80": true, "https": true, "79-81": true, "443:443": true, "8080": false, "": false, "21115-21119": false} {
+		if webPort(v) != want {
+			t.Errorf("webPort(%q) = %v", v, !want)
+		}
+	}
+}
