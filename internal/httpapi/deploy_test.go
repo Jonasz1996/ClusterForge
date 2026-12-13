@@ -504,7 +504,7 @@ func TestDeploy(t *testing.T) {
 				t.Fatalf("%s %s wijkt af van de gewenste staat: %v", n.Hostname, st.File.Path, err)
 			}
 		}
-		if files != 3 {
+		if files != 5 {
 			t.Fatalf("%s: %d bestanden", n.Hostname, files)
 		}
 	}

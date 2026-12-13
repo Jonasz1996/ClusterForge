@@ -10,6 +10,13 @@ A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for 
 
 ## [Unreleased]
 
+### Fixed
+- A VIP stayed unreachable from other VLANs after a failover because the router kept the old MAC (incident 13/12). Every template keepalived.conf now repeats its gratuitous ARP every minute (`vrrp_garp_master_refresh 60`, repeat 2) and sends one more GARP once the stack is healthy (`cf-vip-garp.sh` notify script); `iputils-arping` is installed with keepalived.
+- Automatic updates no longer update the node that holds a VIP (or the database VIP), so the VIP and the database leader never move to a freshly updated node.
+
+### Added
+- Plugin `vip-bereik`: the server probes every VIP over TCP each minute; when it answers on its holder but not from outside, the holder sends a gratuitous ARP, and an alarm follows if that does not help. It also installs arping on all nodes of clusters with a VIP.
+
 ## [0.9.0] - unreleased
 
 First public release. ClusterForge manages clusters of Proxmox containers and VMs (Keepalived, Patroni, Galera, Docker and more) from one web interface with a small agent on each node.

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/netip"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -326,4 +327,63 @@ type CrowdSecActive struct {
 	Until    time.Time `json:"until"`
 	Country  string    `json:"country,omitempty"`
 	AS       string    `json:"as,omitempty"`
+}
+
+// BouncerIdleAfter is hoe lang de firewall-bouncer mag doen zonder
+// beslissingen op te halen; hij vraagt ze standaard elke 10 s.
+const BouncerIdleAfter = 10 * time.Minute
+
+// BouncerIdle zegt waarom een draaiende firewall-bouncer toch niets bant:
+// hij staat niet (meer) in "cscli bouncers list" van de eigen LAPI, is
+// ingetrokken, of haalt al BouncerIdleAfter geen beslissingen meer op
+// (verkeerde API-sleutel of LAPI-adres; pentest 13/12: bouncers die niets
+// bannen). at is wanneer de stand gelezen werd. Leeg als alles in orde is
+// of als het niet te zien is.
+func (s *CrowdSecStatus) BouncerIdle(at time.Time) string {
+	if s == nil || s.Bouncer != "active" || len(s.Bouncers) == 0 {
+		// Een lege lijst: een oudere agent of niet te lezen.
+		return ""
+	}
+	for _, e := range s.Errors {
+		if strings.Contains(e, "bouncers") {
+			// De lijst kon niet gelezen worden.
+			return ""
+		}
+	}
+	var local []CrowdSecBouncer
+	firewall := 0
+	for _, b := range s.Bouncers {
+		if !strings.Contains(b.Type, "firewall") && !strings.Contains(b.Name, "firewall") {
+			continue
+		}
+		firewall++
+		switch b.IP {
+		case "", "127.0.0.1", "::1", "localhost":
+			local = append(local, b)
+		}
+	}
+	switch {
+	case firewall == 0:
+		return "de firewall-bouncer is niet aangemeld bij de LAPI (niet in cscli bouncers list): hij krijgt geen bans"
+	case len(local) == 0:
+		// Een LAPI elders: niet te zien welke van deze node is.
+		return ""
+	}
+	var last time.Time
+	valid := false
+	for _, b := range local {
+		valid = valid || b.Valid
+		if b.Valid && b.LastPull.After(last) {
+			last = b.LastPull
+		}
+	}
+	switch {
+	case !valid:
+		return "de API-sleutel van de firewall-bouncer is ingetrokken: hij krijgt geen bans"
+	case last.IsZero():
+		return "de firewall-bouncer heeft nog nooit bans opgehaald bij de LAPI (API-sleutel of api_url?)"
+	case !at.IsZero() && at.Sub(last) > BouncerIdleAfter:
+		return fmt.Sprintf("de firewall-bouncer haalt sinds %s geen bans meer op bij de LAPI (API-sleutel of api_url?)", last.Format("2006-01-02 15:04"))
+	}
+	return ""
 }

@@ -12,6 +12,9 @@ StartLimitIntervalSec=600
 StartLimitBurst=5
 
 [Service]
+# Na een herstart van de node zijn de regels voor de beheer-UI weg: eerst
+# terugzetten (Docker heeft DOCKER-USER dan al gemaakt).
+ExecStartPre=-/usr/local/lib/clusterforge/npm-adminfw.sh apply
 ExecStart=/usr/local/lib/clusterforge/npm-ctl.sh up
 ExecStop=/usr/local/lib/clusterforge/npm-ctl.sh down
 Restart=on-failure

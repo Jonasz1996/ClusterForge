@@ -103,7 +103,7 @@ type Plan struct {
 
 // Build rekent het plan uit.
 func Build(in Input) Plan {
-	b := builder{in: in, seen: map[string]int{}}
+	b := builder{in: in, seen: map[string]int{}, tmpl: map[string]int{}}
 	b.ssh()
 	b.template()
 	b.units()
@@ -115,9 +115,11 @@ func Build(in Input) Plan {
 }
 
 type builder struct {
-	in       Input
-	entries  []Entry
-	seen     map[string]int // proto/port/class → index
+	in      Input
+	entries []Entry
+	seen    map[string]int // proto/port/class → index
+	// tmpl: proto/poort die het template vastlegt → index (zie add).
+	tmpl     map[string]int
 	warnings []string
 	closed   map[string]string // proto/port → reden
 	// vrrpMissing: zie Plan.VRRPMissing.
@@ -162,6 +164,26 @@ func (b *builder) resolve(class string) ([]string, string) {
 // add zet een poort open (of noteert waarom niet). Een poort met dezelfde
 // klasse komt één keer.
 func (b *builder) add(e Entry) {
+	// Een poort die het template vastlegt, houdt de klasse van het
+	// template: Patroni en een luisterende postgres zouden 5432 anders
+	// alsnog voor het hele LAN openzetten (pentest 13/12: 5432 bereikbaar
+	// vanaf VLAN 10 op authentik, homepage, cssthema en Vault-X). Alleen
+	// een eigen regel (custom) mag er nog iets bij zetten.
+	if e.Origin == "unit" || e.Origin == "listening" || e.Origin == "remembered" {
+		if i, ok := b.tmpl[e.Proto+"/"+e.Port]; ok {
+			cur := &b.entries[i]
+			if e.Software != "" && cur.Origin == "template" {
+				cur.Software, cur.Unknown = e.Software, false
+			}
+			if cur.Process == "" {
+				cur.Process = e.Process
+			}
+			if e.Origin == "listening" {
+				cur.Origin = "listening"
+			}
+			return
+		}
+	}
 	key := e.Proto + "/" + e.Port + "/" + e.Class
 	// Een poort die de template zelf noemt, houdt de bronnen van de
 	// template: de catalogus (unit of luisterend proces) zet hem niet
@@ -208,6 +230,11 @@ func (b *builder) add(e Entry) {
 		e.From = []string{}
 	}
 	b.seen[key] = len(b.entries)
+	if e.Origin == "template" {
+		if _, ok := b.tmpl[e.Proto+"/"+e.Port]; !ok {
+			b.tmpl[e.Proto+"/"+e.Port] = len(b.entries)
+		}
+	}
 	b.entries = append(b.entries, e)
 }
 
@@ -363,6 +390,19 @@ func (b *builder) finish() Plan {
 		}
 		if e.Unknown && e.State == "open" && e.Origin == "listening" {
 			b.warnings = append(b.warnings, fmt.Sprintf("%s/%s (%s): onbekende software, open voor het LAN", e.Port, e.Proto, orDash(e.Process)))
+		}
+	}
+	// Zonder beheernetwerk valt "beheer" terug op het hele LAN: dan is
+	// bv. de NPM-beheer-UI op 81 vanaf elk VLAN bereikbaar (pentest 13/12).
+	if len(b.in.Settings.Admin) == 0 {
+		var admin []string
+		for _, e := range b.entries {
+			if e.Class == ClassAdmin && e.State == "open" && !slices.Contains(admin, e.Port+"/"+e.Proto) {
+				admin = append(admin, e.Port+"/"+e.Proto)
+			}
+		}
+		if len(admin) > 0 {
+			b.warnings = append(b.warnings, fmt.Sprintf("geen beheernetwerk ingesteld: de beheerpoorten %s staan open voor het hele LAN. Stel het beheer-VLAN in bij Firewall → Instellingen → Beheernetwerken (admin)", strings.Join(admin, ", ")))
 		}
 	}
 	// Regels per proto/poort: een bron die binnen een andere valt, vervalt.

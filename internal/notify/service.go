@@ -800,6 +800,8 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12): altijd.
 	actions = append(actions, SeaweedActions...)
+	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
+	actions = append(actions, VIPReachActions...)
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -1137,6 +1139,15 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
 		m.Tags = []string{"lock"}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "vipreach.") {
+		if mm, ok := vipReachMessage(e); ok {
+			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+			if r.Link != "" {
+				mm.Link = r.Link + "/logboek"
+			}
+			return mm, true
+		}
 	}
 	if e.Action == "vip.flapping" {
 		// Backlog 42: één melding per reeks wissels.
