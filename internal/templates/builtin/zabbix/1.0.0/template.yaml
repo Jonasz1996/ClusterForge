@@ -111,6 +111,27 @@ params:
     help: Alleen met psk. Letters, cijfers, punt, streep en underscore.
     default: clusterforge-proxy
     pattern: '[A-Za-z0-9._-]{1,128}'
+  - name: web_url
+    type: string
+    label: Publiek adres van de webinterface (https)
+    help: >-
+      Zoals https://zabbix.jouwdomein.be (zonder / op het einde), gepubliceerd via Nginx Proxy Manager
+      met een certificaat. Ingevuld stuurt de webinterface elke browser die
+      rechtstreeks via http komt daarheen, zodat inloggen nooit zonder TLS
+      gaat (pentest 13/12). De API (api_jsonrpc.php) en /cf-health blijven via
+      http voor ClusterForge. Leeg = geen doorsturen, zoals vroeger.
+    optional: true
+    pattern: 'https://[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?'
+  - name: web_toegang
+    type: string
+    label: Webinterface alleen vanaf
+    help: >-
+      IP's of netten (spaties of komma's) die poort 80/443 van de
+      webinterface mogen bereiken, in ufw: Nginx Proxy Manager en
+      ClusterForge (voor de API en de dashboards). De clusternodes en het VIP
+      mogen altijd. Leeg = het eigen netwerk, zoals vroeger.
+    optional: true
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/([89]|[12][0-9]|3[0-2]))?)([ ,]+[0-9]{1,3}(\.[0-9]{1,3}){3}(/([89]|[12][0-9]|3[0-2]))?)*'
   - name: db_password
     type: secret
     label: Wachtwoord van de databasegebruiker zabbix

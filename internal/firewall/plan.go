@@ -23,6 +23,8 @@ type PlanSettings struct {
 	// closed.
 	Unknown string `json:"unknown"`
 	Strict  bool   `json:"strict"`
+	// Zabbix: de adressen van de Zabbix-server en -proxy's (ClassZabbix).
+	Zabbix []string `json:"zabbix,omitempty"`
 }
 
 // Port is een poort die op de node gezien is (nu of binnen de wachttijd).
@@ -65,6 +67,9 @@ type Input struct {
 	VIPs       []string
 	Settings   PlanSettings
 	Custom     []Custom
+	// Params zijn de adressen per parameter van het cluster voor
+	// "param:<naam>" (ClassParamPrefix); ontbreekt er een, dan het LAN.
+	Params map[string][]string
 }
 
 // Entry is één regel van het plan zoals de pagina ze toont.
@@ -146,12 +151,38 @@ func (b *builder) resolve(class string) ([]string, string) {
 			return nil, "geen andere clusterleden"
 		}
 		return out, ""
+	case ClassZabbix:
+		if len(s.Zabbix) > 0 {
+			return s.Zabbix, ""
+		}
+		return s.LAN, ""
 	case ClassSSH:
 		switch s.SSHFrom {
 		case ClassAny, ClassAdmin:
 			return b.resolve(s.SSHFrom)
 		}
 		return b.resolve(ClassLAN)
+	}
+	if name, ok := strings.CutPrefix(class, ClassParamPrefix); ok {
+		if from := b.in.Params[name]; len(from) > 0 {
+			for _, f := range from {
+				if pf, err := netip.ParsePrefix(f); err == nil && pf.Addr().Is4() && pf.Bits() <= 16 {
+					w := fmt.Sprintf("parameter %s laat %s toe (een /16 of ruimer): zet alleen de netwerken die het echt nodig hebben", name, f)
+					if !slices.Contains(b.warnings, w) {
+						b.warnings = append(b.warnings, w)
+					}
+				}
+			}
+			// De clusternodes en het VIP horen er altijd bij (checks, sync).
+			out := slices.Clone(from)
+			for _, a := range slices.Concat(b.in.Peers, b.in.VIPs) {
+				if !slices.Contains(out, a) {
+					out = append(out, a)
+				}
+			}
+			return out, ""
+		}
+		return s.LAN, ""
 	}
 	if protocol.ValidSource(class) == nil {
 		return []string{class}, ""

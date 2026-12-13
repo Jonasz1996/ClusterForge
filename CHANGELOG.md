@@ -12,6 +12,8 @@ A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for 
 
 ### Fixed
 - A VIP stayed unreachable from other VLANs after a failover because the router kept the old MAC (incident 13/12). Every template keepalived.conf now repeats its gratuitous ARP every minute (`vrrp_garp_master_refresh 60`, repeat 2) and sends one more GARP once the stack is healthy (`cf-vip-garp.sh` notify script); `iputils-arping` is installed with keepalived.
+- Pentest 13/12 round 3 (firewall per node): MariaDB 3306 on the `zabbix` and `home-assistant` templates only from the cluster nodes; the Zabbix agent port 10050 only from the Zabbix server and proxies (the addresses under Server of Zabbix agents plus the nodes of clusters with template `zabbix`, LAN when none are known); SMTP 25 on `postfix-relay` only from `mynetworks`, with a warning when it allows a /16 or wider. New firewall source `param:<name>` for template ports that follow a cluster parameter.
+- Zabbix web interface: new parameters `web_url` (plain-http browsers are redirected to the HTTPS address behind Nginx Proxy Manager; the API and `/cf-health` stay reachable for ClusterForge) and `web_toegang` (ports 80/443 only from these networks; empty = LAN). `composer.json`, dotfiles and the `app`, `local` and `tests` folders are no longer served.
 - Automatic updates no longer update the node that holds a VIP (or the database VIP), so the VIP and the database leader never move to a freshly updated node.
 
 ### Added

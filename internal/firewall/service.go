@@ -55,6 +55,9 @@ type Service struct {
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
 	Brake *autobrake.Brake
+	// Params geeft de parameters van een cluster (met de standaardwaarden),
+	// voor poorten met de bron "param:<naam>"; nil = het eigen netwerk.
+	Params func(ctx context.Context, cluster uuid.UUID) (map[string]any, error)
 
 	tick      sync.Mutex
 	lastPrune time.Time
@@ -333,7 +336,75 @@ func (s *Service) input(ctx context.Context, n Node, set Settings) (Input, error
 			in.Custom = append(in.Custom, Custom{ID: r.ID.String(), Action: r.Action, Proto: r.Proto, Port: r.Port, Source: r.Source, Comment: r.Comment})
 		}
 	}
+	in.Settings.Zabbix = s.zabbixSources(ctx)
+	if n.ClusterID != nil && s.Params != nil {
+		var names []string
+		for _, p := range Templates[n.Template] {
+			if name, ok := strings.CutPrefix(p.Class, ClassParamPrefix); ok && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+		if len(names) > 0 {
+			params, err := s.Params(ctx, *n.ClusterID)
+			if err != nil {
+				// Zonder parameters blijft het eigen netwerk: liever een
+				// ruimere poort dan een cluster dat niets meer ontvangt.
+				s.log.Warn("firewall: parameters van het cluster", "cluster", *n.ClusterID, "err", err)
+			}
+			in.Params = map[string][]string{}
+			for _, name := range names {
+				if v, ok := params[name]; ok && v != nil {
+					if l := Sources(fmt.Sprint(v)); len(l) > 0 {
+						in.Params[name] = l
+					}
+				}
+			}
+		}
+	}
 	return in, nil
+}
+
+// Sources leest adressen en netwerken uit een parameter (spaties of
+// komma's); wat geen adres is, valt weg.
+func Sources(v string) []string {
+	var out []string
+	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' || r == ';' || r == '\n' || r == '\t' }) {
+		if protocol.ValidSource(f) == nil && f != "any" && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// zabbixSources zijn de adressen die de Zabbix-agents mogen bevragen: de
+// adressen bij Server van Zabbix-agents en de nodes van clusters met het
+// template zabbix (servers en proxy). Een naam bij Server telt niet mee.
+func (s *Service) zabbixSources(ctx context.Context) []string {
+	var out []string
+	var server string
+	if err := s.pool.QueryRow(ctx, `SELECT server FROM zabbix_agent_settings LIMIT 1`).Scan(&server); err == nil {
+		for _, f := range strings.FieldsFunc(server, func(r rune) bool { return r == ',' || r == ' ' }) {
+			if a, err := netip.ParseAddrPort(f); err == nil {
+				f = a.Addr().String()
+			}
+			if protocol.ValidSource(f) == nil && f != "any" && !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT host(n.primary_ip) FROM nodes n JOIN clusters c ON c.id = n.cluster_id
+		WHERE c.template_name = 'zabbix' AND n.primary_ip IS NOT NULL ORDER BY 1`)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ip string
+		if rows.Scan(&ip) == nil && !slices.Contains(out, ip) {
+			out = append(out, ip)
+		}
+	}
+	return out
 }
 
 // refreshPlan rekent het plan van een node opnieuw uit.
