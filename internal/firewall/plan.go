@@ -124,8 +124,6 @@ type builder struct {
 	closed   map[string]string // proto/port → reden
 	// vrrpMissing: zie Plan.VRRPMissing.
 	vrrpMissing []string
-	// tmpl: proto/poort → index van de eerste regel van de template.
-	tmpl map[string]int
 }
 
 func (b *builder) resolve(class string) ([]string, string) {
@@ -185,24 +183,6 @@ func (b *builder) add(e Entry) {
 		}
 	}
 	key := e.Proto + "/" + e.Port + "/" + e.Class
-	// Een poort die de template zelf noemt, houdt de bronnen van de
-	// template: de catalogus (unit of luisterend proces) zet hem niet
-	// ruimer open. Zonder dit zette de unit patroni 5432 toch voor het hele
-	// LAN open, ook waar de template alleen de clusternodes en de containers
-	// noemt (security 13/12).
-	if i, ok := b.tmpl[e.Proto+"/"+e.Port]; ok && e.Origin != "template" && e.Origin != "custom" && e.Origin != "ssh" {
-		cur := &b.entries[i]
-		if e.Software != "" && cur.Origin == "template" {
-			cur.Software, cur.Unknown = e.Software, false
-		}
-		if cur.Process == "" {
-			cur.Process = e.Process
-		}
-		if e.Origin == "listening" {
-			cur.Origin = "listening"
-		}
-		return
-	}
 	if i, ok := b.seen[key]; ok {
 		cur := &b.entries[i]
 		if e.Software != "" && (cur.Software == "" || cur.Origin == "template" && e.Origin == "listening") {
@@ -256,13 +236,8 @@ func (b *builder) ssh() {
 }
 
 func (b *builder) template() {
-	b.tmpl = map[string]int{}
 	for _, p := range Templates[b.in.Template] {
-		n := len(b.entries)
 		b.add(Entry{Proto: p.Proto, Port: p.Port, Software: "template " + b.in.Template, Label: p.Label, Class: p.Class, Origin: "template"})
-		if _, ok := b.tmpl[p.Proto+"/"+p.Port]; !ok && len(b.entries) > n {
-			b.tmpl[p.Proto+"/"+p.Port] = n
-		}
 	}
 }
 
