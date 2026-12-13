@@ -122,6 +122,20 @@ keyhash() { key | sha256sum | cut -c1-16; }
 
 # cssthema antwoordt gezond via nginx (database en Redis bereikbaar).
 healthy() { curl -fsS -m 4 -o /dev/null "http://127.0.0.1/readyz" 2>/dev/null; }
+# vip_gezond: de check van keepalived. Gezond, of alleen de gedeelde database
+# hapert (een wissel of herstart van de Patroni-primary tijdens een rollende
+# update): dat geldt dan voor elke node tegelijk, en met de gewone check gaf
+# elke node het VIP af, zodat het VIP nergens meer stond terwijl nginx en de
+# api op elke node draaiden (pentest 13/12, VIP weg om 15:25). Een api die
+# niet antwoordt (502) of een lokale Redis die weg is, geeft het VIP wel af.
+vip_gezond() {
+  out=$(curl -sS -m 4 -w '\n%{http_code}' "http://127.0.0.1/readyz" 2>/dev/null) || return 1
+  code=$(printf '%s\n' "$out" | tail -n 1)
+  [ "$code" = 200 ] && return 0
+  [ "$code" = 503 ] || return 1
+  printf '%s\n' "$out" | grep -q '"redis": *"ok"' || return 1
+  printf '%s\n' "$out" | grep -q '"database": *"error"'
+}
 fingerprint() {
   { settings; cat "$STATE/gebouwd" 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
@@ -853,7 +867,7 @@ case "${1:-}" in
   voorstart) voorstart ;;
   check)
     sysctl_ is-active --quiet nginx || exit 1
-    healthy || exit 1
+    vip_gezond || exit 1
     # Op de achtergrond: de check moet binnen de timeout van keepalived blijven.
     worker_bijsturen </dev/null >/dev/null 2>&1 &
     exit 0
