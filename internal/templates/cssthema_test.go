@@ -210,9 +210,17 @@ func newCTNode(t *testing.T, ctl, baseEnv, oudEnv, commit, oudDB string, oudPort
 	n := &ctNode{t: t, dir: dir}
 	bin := filepath.Join(dir, "bin")
 	stubs := map[string]string{
-		"ip":        `exit 0`,
-		"hostname":  `echo jbogaertcssthema`,
-		"curl":      `[ -f "$CF_TEST_DIR/gezond" ]`,
+		"ip":       `exit 0`,
+		"hostname": `echo jbogaertcssthema`,
+		// Met -w (de keepalived-check) een body en de statuscode zoals nginx
+		// ze geeft; anders alleen gezond of niet (curl -f).
+		"curl": `case "$*" in
+*http_code*)
+  if [ -f "$CF_TEST_DIR/gezond" ]; then printf '{"status":"ok"}\n200'
+  elif [ -f "$CF_TEST_DIR/readyz" ]; then cat "$CF_TEST_DIR/readyz"
+  else exit 7; fi ;;
+*) [ -f "$CF_TEST_DIR/gezond" ] ;;
+esac`,
 		"nginx":     `exit 0`,
 		"redis-cli": `echo "redis-cli $*" >> "$CF_TEST_DIR/log"`,
 		// Na voorbereiden: alleen het hernoemde cluster van de oude cssthema.
@@ -338,6 +346,39 @@ esac
 	}
 	if !actief() {
 		t.Fatalf("check zette de worker niet terug:\n%s", log())
+	}
+}
+
+// TestCssthemaCheckDatabaseHapert (pentest 13/12): hapert alleen de gedeelde
+// database (Patroni-wissel), dan blijft de check gezond, zodat het VIP niet
+// op elke node tegelijk verdwijnt. Een api die niet antwoordt of een lokale
+// Redis die weg is, geeft het VIP wel af.
+func TestCssthemaCheckDatabaseHapert(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newCTNode(t, files[ctCtl], files[ctBase], "SECRET_KEY="+ctSecret+"\n", "abc123", "cssthema", 5433)
+	n.env = append(n.env, "CF_CT_WORKER_PAUZE=100000")
+	readyz := filepath.Join(n.dir, "readyz")
+	for _, tc := range []struct {
+		name, body string
+		ok         bool
+	}{
+		{"gezond", `{"status":"ok","checks":{"database":"ok","redis":"ok"}}` + "\n200", true},
+		{"database hapert", `{"status":"unavailable","checks":{"database":"error","redis":"ok"},"version":"1.0.0"}` + "\n503", true},
+		{"redis weg", `{"status":"unavailable","checks":{"database":"ok","redis":"error"}}` + "\n503", false},
+		{"alles weg", `{"status":"unavailable","checks":{"database":"error","redis":"error"}}` + "\n503", false},
+		{"api weg", "<html>502 Bad Gateway</html>\n502", false},
+		{"encoding", `{"status":"unavailable","checks":{"database":"ok","database_encoding":"error","redis":"ok"}}` + "\n503", false},
+	} {
+		write(t, map[string]string{readyz: tc.body})
+		_, err := n.run("check")
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: check gaf %v, verwacht gezond=%v", tc.name, err, tc.ok)
+		}
+	}
+	_ = os.Remove(readyz)
+	if _, err := n.run("check"); err == nil {
+		t.Error("geen antwoord van nginx: check bleef gezond")
 	}
 }
 
