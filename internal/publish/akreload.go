@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -44,11 +45,27 @@ func (s *Service) check(ctx context.Context, step *jobs.Step, st Settings, node 
 	if !protected {
 		return err
 	}
+	// Bug 13/12 (modlab): vlak na de forward auth geeft de embedded outpost
+	// soms even HTTP 500 of nog geen doorsturen, tot hij de nieuwe provider
+	// geladen heeft. Eerst 5x om de 3 s opnieuw, pas dan verder.
+	short := 3 * time.Second
+	if s.SettleTime != nil {
+		short = *s.SettleTime
+	}
+	for i := 0; i < 5 && akTransient(err); i++ {
+		step.Logf("· Authentik/outpost nog niet klaar; opnieuw over %s (%d/5)", short, i+1)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(short):
+		}
+		err = s.verify(ctx, step, st, node, hostID, ph, protected)
+	}
 	wait := 10 * time.Second
 	if s.SettleTime != nil {
 		wait = *s.SettleTime
 	}
-	for i := 0; i < 3 && err != nil && strings.Contains(err.Error(), akNotRedirect); i++ {
+	for i := 0; i < 3 && akTransient(err); i++ {
 		step.Logf("· de outpost kent de nieuwe provider misschien nog niet; opnieuw over %s", wait)
 		select {
 		case <-ctx.Done():
@@ -57,7 +74,7 @@ func (s *Service) check(ctx context.Context, step *jobs.Step, st Settings, node 
 		}
 		err = s.verify(ctx, step, st, node, hostID, ph, protected)
 	}
-	if err == nil || !strings.Contains(err.Error(), akNotRedirect) || s.Run == nil {
+	if !akTransient(err) || s.Run == nil {
 		return err
 	}
 	if rerr := s.reloadOutposts(ctx, step, st); rerr != nil {
@@ -65,6 +82,23 @@ func (s *Service) check(ctx context.Context, step *jobs.Step, st Settings, node 
 		return err
 	}
 	return s.verify(ctx, step, st, node, hostID, ph, protected)
+}
+
+// akHTTP5xx herkent de melding van verify voor een 5xx op het adres.
+var akHTTP5xx = regexp.MustCompile(`gaf HTTP 5\d\d`)
+
+// akTransient: elke fout van verify is er een die vanzelf kan overgaan
+// zodra de outpost de provider kent (geen doorsturen of een 5xx).
+func akTransient(err error) bool {
+	if err == nil {
+		return false
+	}
+	for _, part := range strings.Split(err.Error(), "; ") {
+		if !strings.Contains(part, akNotRedirect) && !akHTTP5xx.MatchString(part) {
+			return false
+		}
+	}
+	return true
 }
 
 // memState bewaart de state van een run in het geheugen (meerdere runs in

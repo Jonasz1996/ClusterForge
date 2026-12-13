@@ -336,6 +336,34 @@ func sameValue(a, b any) bool {
 	return string(ra) == string(rb)
 }
 
+// sameAdvanced vergelijkt twee Advanced-configs genormaliseerd: regeleinden
+// (CRLF), witruimte aan het begin en einde van elke regel, meerdere spaties
+// en lege regels tellen niet. Staan dezelfde regels in een andere volgorde
+// (een blok elders geplaatst), dan is het ook gelijk.
+func sameAdvanced(a, b any) bool {
+	la, lb := advLines(a), advLines(b)
+	if slices.Equal(la, lb) {
+		return true
+	}
+	slices.Sort(la)
+	slices.Sort(lb)
+	return slices.Equal(la, lb)
+}
+
+func advLines(v any) []string {
+	s, ok := v.(string)
+	if !ok && v != nil {
+		s = fmt.Sprint(v)
+	}
+	var out []string
+	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		if f := strings.Fields(l); len(f) > 0 {
+			out = append(out, strings.Join(f, " "))
+		}
+	}
+	return out
+}
+
 // npmHost leest één host.
 func (s *Service) npmHost(ctx context.Context, st Settings, node nodeRow, id int) (*NPMHost, error) {
 	status, data, err := s.npmCall(ctx, st, node, http.MethodGet, fmt.Sprintf("/nginx/proxy-hosts/%d?expand=certificate", id), nil)
