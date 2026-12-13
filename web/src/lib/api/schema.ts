@@ -2063,6 +2063,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/modlab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De ModLab-hosts (template modlab) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin modlab) */
+        get: operations["getModlab"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modlab/clusters/{clusterId}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab) */
+        put: operations["setModlabSecret"];
+        post?: never;
+        /** Een geheim van ModLab weghalen, ook van de host (admin, plugin modlab) */
+        delete: operations["deleteModlabSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modlab/clusters/{clusterId}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De geheimen nu opnieuw op de host zetten (admin, plugin modlab) */
+        post: operations["pushModlabSecrets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cloudflare": {
         parameters: {
             query?: never;
@@ -22525,6 +22577,46 @@ export interface components {
             started: string;
             active: string;
         };
+        ModlabView: {
+            items: components["schemas"]["ModlabHost"][];
+        };
+        ModlabHost: {
+            /** Format: uuid */
+            cluster_id: string;
+            cluster: string;
+            slug: string;
+            /** @description De versie van de template */
+            version: string;
+            /** @description De Versie (commit-tag) van ModLab, parameter modlab_ref */
+            ref: string;
+            /** Format: uuid */
+            node_id: string | null;
+            hostname: string;
+            node_status: string;
+            secrets: components["schemas"]["ModlabSecret"][];
+            /**
+             * Format: date-time
+             * @description Wanneer de geheimen het laatst op de host gezet zijn
+             */
+            pushed_at: string | null;
+            /** @description De laatste fout bij het neerzetten */
+            push_error: string;
+            /** @description De host heeft de huidige geheimen */
+            in_sync: boolean;
+            has_master_key: boolean;
+        };
+        ModlabSecret: {
+            name: string;
+            /** @description De laatste 4 tekens; leeg bij een geheim korter dan 8 tekens */
+            last4: string;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by: string;
+        };
+        ModlabSecretInput: {
+            /** @description De waarde; komt nooit terug */
+            value: string;
+        };
         SeaweedFsckStarted: {
             /** Format: uuid */
             id: string;
@@ -27002,6 +27094,105 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getModlab: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModlabView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setModlabSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModlabSecretInput"];
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteModlabSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Weg */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    pushModlabSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Op de host */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
         };
     };
     getCloudflare: {

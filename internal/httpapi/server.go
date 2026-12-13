@@ -63,6 +63,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
+	"github.com/Jonasz1996/clusterforge/internal/modlab"
 	"github.com/Jonasz1996/clusterforge/internal/netreqs"
 	"github.com/Jonasz1996/clusterforge/internal/notify"
 	"github.com/Jonasz1996/clusterforge/internal/ollamaaccess"
@@ -151,6 +152,7 @@ type Server struct {
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
 	seaweedCheck *seaweedcheck.Service
+	modlab       *modlab.Service
 	cloudflare   *cloudflare.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
@@ -322,6 +324,8 @@ type Deps struct {
 	DockerNet *dockernet.Service
 	// SeaweedCheck: kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12).
 	SeaweedCheck *seaweedcheck.Service
+	// ModLab: de geheimen van ModLab op één host (plugin modlab, 13/12).
+	ModLab *modlab.Service
 	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
 	Cloudflare *cloudflare.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
@@ -448,6 +452,7 @@ func New(d Deps) *Server {
 		zfs:          d.ZFS,
 		dockerNet:    d.DockerNet,
 		seaweedCheck: d.SeaweedCheck,
+		modlab:       d.ModLab,
 		cloudflare:   d.Cloudflare,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,

@@ -232,3 +232,18 @@ func TestWebAndEventOwner(t *testing.T) {
 		t.Fatal("zabbix staat uit")
 	}
 }
+
+// TestTemplateOwner (ModLab 13/12): een template van een plugin hoort bij
+// die plugin; de templates van de kern bij niemand.
+func TestTemplateOwner(t *testing.T) {
+	if got := TemplateOwner("modlab"); got != "modlab" {
+		t.Fatalf("modlab: %q", got)
+	}
+	if got := TemplateOwner("rustdesk"); got != "" {
+		t.Fatalf("rustdesk is kern: %q", got)
+	}
+	p, _ := Find("modlab")
+	if p.Default {
+		t.Fatal("de plugin modlab staat standaard uit (plugin-regel Jonas)")
+	}
+}

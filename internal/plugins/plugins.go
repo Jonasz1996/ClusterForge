@@ -52,6 +52,11 @@ type Plugin struct {
 	Web        []string
 	Events     []string
 	Containers []string
+	// Templates zijn de clustertemplates van de plugin: staat hij uit, dan
+	// staan ze niet bij Templates en kan er geen nieuw cluster mee
+	// uitgerold worden. Bestaande clusters blijven werken (Toepassen,
+	// bewaking): uitzetten raakt nooit een draaiende app.
+	Templates []string
 }
 
 // Catalog zijn alle plugins. Een functie komt erbij zodra ze is
@@ -148,6 +153,11 @@ var Catalog = []Plugin{
 		Events: []string{"ai.diagnose_", "ai.cve_"}},
 	{Key: "ollama-toegang", Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
 		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
+	// Jonas 13/12: ModLab (repo game-modding, game-modding-werkbank) als app
+	// op één standalone host, met .env-geheimen, updates per commit-tag en
+	// een kopie vooraf. Later Lokale AI erbij op dezelfde host.
+	{Key: "modlab", Name: "ModLab", Description: "ModLab (game-modding) op één standalone host uitrollen en beheren: de template modlab, updates per commit-tag uit GHCR (of lokaal gebouwd) met een kopie van modlab.db en de kleine gegevens vooraf en terugzetten, en de .env-geheimen (zoals de Freesound-sleutel of de SMB-gegevens naar de game-pc) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie (map met docker-compose.yaml en data/) neemt hij over zonder dataverlies.",
+		Default: false, Loops: []string{"modlabsecrets"}, API: []string{"/modlab"}, Web: []string{"/apps/modlab"}, Events: []string{"modlab."}, Templates: []string{"modlab"}},
 }
 
 // LoopOwner geeft de plugin van een achtergrondlus, of "" voor de kern.
@@ -419,6 +429,17 @@ func name(key string) string {
 		return p.Name
 	}
 	return key
+}
+
+// TemplateOwner geeft de plugin van een clustertemplate; leeg voor een
+// template van de kern.
+func TemplateOwner(name string) string {
+	for _, p := range Catalog {
+		if slices.Contains(p.Templates, name) {
+			return p.Key
+		}
+	}
+	return ""
 }
 
 // Owner geeft de plugin waartoe een API-pad (zonder /api/v1) hoort, of ""

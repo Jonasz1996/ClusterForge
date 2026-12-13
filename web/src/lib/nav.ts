@@ -254,6 +254,12 @@ export const navGroups: NavGroup[] = [
         keywords: "mariadb galera postgresql patroni dump",
       },
       {
+        href: "/apps/modlab",
+        label: "ModLab",
+        adminOnly: true,
+        keywords: "modlab game modding forza fh6 geheimen env smb freesound commit ghcr",
+      },
+      {
         href: "/homepage-apps",
         label: "Homepage-apps",
         keywords:

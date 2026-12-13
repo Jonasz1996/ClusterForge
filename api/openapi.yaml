@@ -2274,6 +2274,59 @@ paths:
               schema: { $ref: "#/components/schemas/SeaweedFsckRun" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /modlab:
+    get:
+      operationId: getModlab
+      summary: De ModLab-hosts (template modlab) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin modlab)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModlabView" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /modlab/clusters/{clusterId}/secrets/{name}:
+    put:
+      operationId: setModlabSecret
+      summary: Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ModlabSecretInput" }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteModlabSecret
+      summary: Een geheim van ModLab weghalen, ook van de host (admin, plugin modlab)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Weg }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /modlab/clusters/{clusterId}/push:
+    post:
+      operationId: pushModlabSecrets
+      summary: De geheimen nu opnieuw op de host zetten (admin, plugin modlab)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Op de host }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /cloudflare:
     get:
       operationId: getCloudflare
@@ -23741,6 +23794,45 @@ components:
         result: { type: string }
         started: { type: string }
         active: { type: string }
+    ModlabView:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ModlabHost" }
+    ModlabHost:
+      type: object
+      required: [cluster_id, cluster, slug, version, ref, node_id, hostname, node_status, secrets, pushed_at, push_error, in_sync, has_master_key]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        cluster: { type: string }
+        slug: { type: string }
+        version: { type: string, description: De versie van de template }
+        ref: { type: string, description: "De Versie (commit-tag) van ModLab, parameter modlab_ref" }
+        node_id: { type: string, format: uuid, nullable: true }
+        hostname: { type: string }
+        node_status: { type: string }
+        secrets:
+          type: array
+          items: { $ref: "#/components/schemas/ModlabSecret" }
+        pushed_at: { type: string, format: date-time, nullable: true, description: Wanneer de geheimen het laatst op de host gezet zijn }
+        push_error: { type: string, description: De laatste fout bij het neerzetten, zonder waarden }
+        in_sync: { type: boolean, description: De host heeft de huidige geheimen }
+        has_master_key: { type: boolean }
+    ModlabSecret:
+      type: object
+      required: [name, last4, updated_at, updated_by]
+      properties:
+        name: { type: string }
+        last4: { type: string, description: "De laatste 4 tekens; leeg bij een geheim korter dan 8 tekens" }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string }
+    ModlabSecretInput:
+      type: object
+      required: [value]
+      properties:
+        value: { type: string, maxLength: 4096, description: "De waarde; komt nooit terug" }
     SeaweedFsckStarted:
       type: object
       required: [id]

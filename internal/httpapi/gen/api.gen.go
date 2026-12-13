@@ -15582,6 +15582,53 @@ type Metrics struct {
 // MetricsRange defines model for MetricsRange.
 type MetricsRange string
 
+// ModlabHost defines model for ModlabHost.
+type ModlabHost struct {
+	Cluster      string             `json:"cluster"`
+	ClusterId    openapi_types.UUID `json:"cluster_id"`
+	HasMasterKey bool               `json:"has_master_key"`
+	Hostname     string             `json:"hostname"`
+
+	// InSync De host heeft de huidige geheimen
+	InSync     bool                                  `json:"in_sync"`
+	NodeId     nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	NodeStatus string                                `json:"node_status"`
+
+	// PushError De laatste fout bij het neerzetten
+	PushError string `json:"push_error"`
+
+	// PushedAt Wanneer de geheimen het laatst op de host gezet zijn
+	PushedAt nullable.Nullable[time.Time] `json:"pushed_at"`
+
+	// Ref De Versie (commit-tag) van ModLab, parameter modlab_ref
+	Ref     string         `json:"ref"`
+	Secrets []ModlabSecret `json:"secrets"`
+	Slug    string         `json:"slug"`
+
+	// Version De versie van de template
+	Version string `json:"version"`
+}
+
+// ModlabSecret defines model for ModlabSecret.
+type ModlabSecret struct {
+	// Last4 De laatste 4 tekens; leeg bij een geheim korter dan 8 tekens
+	Last4     string    `json:"last4"`
+	Name      string    `json:"name"`
+	UpdatedAt time.Time `json:"updated_at"`
+	UpdatedBy string    `json:"updated_by"`
+}
+
+// ModlabSecretInput defines model for ModlabSecretInput.
+type ModlabSecretInput struct {
+	// Value De waarde; komt nooit terug
+	Value string `json:"value"`
+}
+
+// ModlabView defines model for ModlabView.
+type ModlabView struct {
+	Items []ModlabHost `json:"items"`
+}
+
 // NavUsage defines model for NavUsage.
 type NavUsage struct {
 	Aiverslag bool `json:"aiverslag"`
@@ -22556,6 +22603,9 @@ type CreateLogViewJSONRequestBody = LogViewInput
 // UpdateLogViewJSONRequestBody defines body for UpdateLogView for application/json ContentType.
 type UpdateLogViewJSONRequestBody = LogViewInput
 
+// SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
+type SetModlabSecretJSONRequestBody = ModlabSecretInput
+
 // CreateNodeJSONRequestBody defines body for CreateNode for application/json ContentType.
 type CreateNodeJSONRequestBody = NodeInput
 
@@ -24151,6 +24201,18 @@ type ServerInterface interface {
 	// GetMap Een laag van de infrastructuurkaart
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
+	// GetModlab De ModLab-hosts (template modlab) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin modlab)
+	// (GET /modlab)
+	GetModlab(w http.ResponseWriter, r *http.Request)
+	// PushModlabSecrets De geheimen nu opnieuw op de host zetten (admin, plugin modlab)
+	// (POST /modlab/clusters/{clusterId}/push)
+	PushModlabSecrets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// DeleteModlabSecret Een geheim van ModLab weghalen, ook van de host (admin, plugin modlab)
+	// (DELETE /modlab/clusters/{clusterId}/secrets/{name})
+	DeleteModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
+	// (PUT /modlab/clusters/{clusterId}/secrets/{name})
+	SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
 	// GetNavUsage Welke onderdelen in gebruik zijn, zodat het menu de rest kan verbergen (fase 47)
 	// (GET /nav/usage)
 	GetNavUsage(w http.ResponseWriter, r *http.Request)
@@ -27520,6 +27582,30 @@ func (_ Unimplemented) UpdateLogView(w http.ResponseWriter, r *http.Request, vie
 // GetMap Een laag van de infrastructuurkaart
 // (GET /map)
 func (_ Unimplemented) GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetModlab De ModLab-hosts (template modlab) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin modlab)
+// (GET /modlab)
+func (_ Unimplemented) GetModlab(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PushModlabSecrets De geheimen nu opnieuw op de host zetten (admin, plugin modlab)
+// (POST /modlab/clusters/{clusterId}/push)
+func (_ Unimplemented) PushModlabSecrets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteModlabSecret Een geheim van ModLab weghalen, ook van de host (admin, plugin modlab)
+// (DELETE /modlab/clusters/{clusterId}/secrets/{name})
+func (_ Unimplemented) DeleteModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetModlabSecret Een geheim van de .env van ModLab zetten (versleuteld bewaard, daarna op de host als secrets.env); de waarde komt nooit terug (admin, plugin modlab)
+// (PUT /modlab/clusters/{clusterId}/secrets/{name})
+func (_ Unimplemented) SetModlabSecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40495,6 +40581,116 @@ func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// GetModlab operation middleware
+func (siw *ServerInterfaceWrapper) GetModlab(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModlab(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PushModlabSecrets operation middleware
+func (siw *ServerInterfaceWrapper) PushModlabSecrets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PushModlabSecrets(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteModlabSecret operation middleware
+func (siw *ServerInterfaceWrapper) DeleteModlabSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteModlabSecret(w, r, clusterId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetModlabSecret operation middleware
+func (siw *ServerInterfaceWrapper) SetModlabSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetModlabSecret(w, r, clusterId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetNavUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetNavUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -47835,6 +48031,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/seaweed-check/runs/{runId}", wrapper.GetSeaweedFsckRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/modlab", wrapper.GetModlab)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/modlab/clusters/{clusterId}/secrets/{name}", wrapper.DeleteModlabSecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/modlab/clusters/{clusterId}/secrets/{name}", wrapper.SetModlabSecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/modlab/clusters/{clusterId}/push", wrapper.PushModlabSecrets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/cloudflare", wrapper.GetCloudflare)

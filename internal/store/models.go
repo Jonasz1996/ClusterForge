@@ -1888,6 +1888,24 @@ type LoginGuard struct {
 	UpdatedAt    time.Time
 }
 
+type ModlabHost struct {
+	ClusterID uuid.UUID
+	PushedAt  *time.Time
+	Digest    string
+	Error     string
+	CheckedAt time.Time
+}
+
+type ModlabSecret struct {
+	ClusterID uuid.UUID
+	Name      string
+	ValueEnc  []byte
+	KeyID     string
+	Last4     string
+	UpdatedAt time.Time
+	UpdatedBy *uuid.UUID
+}
+
 type NetreqsCluster struct {
 	ClusterID uuid.UUID
 	Extra     string

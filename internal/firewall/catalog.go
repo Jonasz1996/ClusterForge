@@ -226,6 +226,9 @@ var Templates = map[string][]portSpec{
 		// (de router stuurt door naar het VIP), alleen actief op de node met
 		// het VIP; elders luistert er niets.
 		lbl("TURN (Gesprekken, van buiten)", tcp(ClassAny, "3478")), lbl("TURN (Gesprekken, van buiten)", udp(ClassAny, "3478", "49160:49200"))),
+	// ModLab (plugin modlab, 13/12): de webinterface voor NPM en de LAN, de
+	// telemetrie van de game-pc (FH6 Data Out), standaardpoorten.
+	"modlab": slices.Concat(lbl("ModLab", tcp(ClassLAN, "8000")), lbl("ModLab: telemetrie (FH6 Data Out)", udp(ClassLAN, "5685"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }
