@@ -892,3 +892,40 @@ func (s *Server) SetSecurityToolOff(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// Verharding-baseline (plugin, 13/12).
+
+func (s *Server) GetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+	if !s.securityReady(w) {
+		return
+	}
+	o, err := s.security.Baseline(r.Context())
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, o)
+}
+
+func (s *Server) SetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+	p, ok := requireAdmin(w, r)
+	if !ok || !s.securityReady(w) {
+		return
+	}
+	var in gen.SecurityBaselineInput
+	if !decode(w, r, &in) {
+		return
+	}
+	prof := security.BaselineProfile{ClusterID: in.ClusterId, Mode: string(deref(in.Mode)), SSH: deref(in.Ssh), Sysctl: deref(in.Sysctl),
+		Files: deref(in.Files), Services: deref(in.Services), PasswordAuth: deref(in.PasswordAuth)}
+	if in.Scope != nil {
+		prof.Scope = *in.Scope
+	}
+	uid := p.User.ID
+	o, err := s.security.SetBaseline(r.Context(), events.User(p.User.ID), &uid, prof, deref(in.Reset))
+	if err != nil {
+		s.securityError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, o)
+}

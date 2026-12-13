@@ -16,6 +16,9 @@ func TestNames(t *testing.T) {
 	if Names(nil) != nil || Names("") != nil {
 		t.Fatal("leeg")
 	}
+	if NtfyReadToken("x", "media") == NtfyAppToken("x", "media") || len(NtfyReadToken("x", "media")) != 32 {
+		t.Error("leestoken moet anders zijn dan het schrijftoken")
+	}
 	if NtfyAppToken("x", "media") == NtfyAppToken("x", "vaultx") || !strings.HasPrefix(NtfyAppToken("x", "media"), "tk_") || len(NtfyAppToken("x", "media")) != 32 {
 		t.Fatal("app-token")
 	}
@@ -158,7 +161,11 @@ func TestNtfyCtl(t *testing.T) {
 		"NTFY_AUTH_TOKENS='clusterforge:" + NtfyToken("cf-geheim-123456") + ":ClusterForge,",
 		// Elke app een eigen gebruiker en token, alleen sturen op <naam> en <naam>-*.
 		",app-media:$2y$10$hash-tk_:user,", ",app-media:media:wo,app-media:media-*:wo,", ",app-media:" + NtfyAppToken("cf-geheim-123456", "media") + ":media,",
-		",app-zabbix:" + NtfyAppToken("cf-geheim-123456", "zabbix") + ":zabbix'"} {
+		",app-zabbix:" + NtfyAppToken("cf-geheim-123456", "zabbix") + ":zabbix,",
+		// Lezer media (ntfy_readers): alle app-topics alleen lezen, het topic
+		// van ClusterForge één keer.
+		",read-media:$2y$10$hash-tk_:user'", ",read-media:clusterforge:ro,read-media:clusterforge-*:ro,read-media:media:ro,read-media:media-*:ro,",
+		",read-media:zabbix-*:ro'", ",read-media:" + NtfyReadToken("cf-geheim-123456", "media") + ":lezen-media'"} {
 		if !strings.Contains(string(env), w) {
 			t.Errorf("ntfy.env mist %q:\n%s", w, env)
 		}
@@ -167,9 +174,9 @@ func TestNtfyCtl(t *testing.T) {
 		t.Errorf("ntfy.env moet 0600 zijn: %v", fi)
 	}
 	calls, _ := os.ReadFile(filepath.Join(dir, "htpasswd.calls"))
-	// beheer, clusterforge en 8 apps: één keer per wachtwoord, ook na twee starts.
-	if n := strings.Count(string(calls), "x"); n != 10 {
-		t.Errorf("htpasswd %d keer, verwacht 10 (één keer per wachtwoord)", n)
+	// beheer, clusterforge, 8 apps en 1 lezer: één keer per wachtwoord, ook na twee starts.
+	if n := strings.Count(string(calls), "x"); n != 11 {
+		t.Errorf("htpasswd %d keer, verwacht 11 (één keer per wachtwoord)", n)
 	}
 	if out, err := run("applied"); err != nil {
 		t.Errorf("applied na de start: %v %s", err, out)
@@ -179,7 +186,7 @@ func TestNtfyCtl(t *testing.T) {
 		t.Errorf("status-json: %v %s", err, out)
 	}
 	out, _ = run("status")
-	for _, secret := range []string{"App-wachtwoord-1", NtfyToken("cf-geheim-123456")} {
+	for _, secret := range []string{"App-wachtwoord-1", NtfyToken("cf-geheim-123456"), NtfyReadToken("cf-geheim-123456", "media")} {
 		if strings.Contains(out, secret) {
 			t.Errorf("geheim in status:\n%s", out)
 		}

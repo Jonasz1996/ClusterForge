@@ -110,7 +110,7 @@ func (b *Bus) handleHeartbeat(ctx context.Context, nodeID uuid.UUID, hb protocol
 	if err != nil {
 		return err
 	}
-	return pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, b.pool, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		prev, err := q.GetHeartbeatPrevious(ctx, nodeID)
 		known := err == nil
@@ -139,6 +139,14 @@ func (b *Bus) handleHeartbeat(ctx context.Context, nodeID uuid.UUID, hb protocol
 		}
 		return b.heartbeatChanges(ctx, q, nodeID, prev, hb, version)
 	})
+	if err != nil {
+		return err
+	}
+	// Buiten de transactie: een fout hier mag de heartbeat niet terugdraaien.
+	if err := b.ufwRepairEvent(ctx, nodeID, hb.UFWRepair); err != nil {
+		b.log.Warn("ufw-herstel van de agent verwerken mislukt", "node", nodeID, "err", err)
+	}
+	return nil
 }
 
 func (b *Bus) onFacts(m *nats.Msg) {

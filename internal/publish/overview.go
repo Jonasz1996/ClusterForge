@@ -229,6 +229,7 @@ func (s *Service) managed(ctx context.Context) (map[int]managedHost, error) {
 			return nil, err
 		}
 		_ = json.Unmarshal(desired, &m.Desired)
+		wantHTTP2(m.Desired)
 		out[m.NPMHostID] = m
 	}
 	return out, rows.Err()
@@ -378,7 +379,7 @@ func (s *Service) Overview(ctx context.Context) (*Overview, error) {
 		if h.Authentik == AKProtected {
 			ov.Counts.Protected++
 		}
-		if len(h.Problems) > 0 || len(h.Drift) > 0 {
+		if realProblems(h.Problems) || len(h.Drift) > 0 {
 			ov.Counts.Problems++
 		}
 	}
@@ -423,9 +424,14 @@ func targetIndex(nodes []nodeRow, services []ServiceRow) (map[string]int, map[st
 func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []ServiceRow, npm NPMRead, ak AKRead, akRead bool,
 	managed map[int]managedHost, now time.Time, outpost string, probes Probes) []HostView {
 	idx, known := targetIndex(nodes, services)
+	// vipOf: VIP van een ClusterForge-cluster → naam van dat cluster. Een
+	// VIP is een bekend doel, ook als de ontdekking op die poort geen dienst
+	// zag (8/12: media .145:80, cf-platform achter keepalived).
+	vipOf := map[string]string{}
 	for _, c := range clusters {
 		for _, v := range c.VIPs {
 			known[v.Address] = true
+			vipOf[strings.ToLower(v.Address)] = c.Name
 		}
 	}
 	certByID := map[int]NPMCert{}
@@ -472,6 +478,16 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 		if m, ok := managed[h.ID]; ok {
 			v.Managed, v.CreatedByCF, v.AuthentikByCF = true, m.CreatedByCF, m.AKCreated
 			for k, val := range diffFields(h.fields(), m.Desired) {
+				// HTTP/2 is nooit drift: aan in NPM is altijd goed, uit krijgt
+				// een eigen regel in Scannen (HTTP/2 aanzetten).
+				if k == "http2_support" {
+					continue
+				}
+				// SSL afdwingen en websockets aan in NPM is nooit drift
+				// (8/12, media host 106): ClusterForge zet ze nooit uit.
+				if onlyUp[k] && h.fields()[k] == true {
+					continue
+				}
 				// Testlijst 3: de gewenste naam met een tikfout (proxmox50.bogaert.be)
 				// is geen drift als NPM de rechtgezette naam heeft.
 				if k == "domain_names" && typoOnly(val, h.DomainNames, st.Domain) {
@@ -529,12 +545,28 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			}
 		} else {
 			var cur *Probe
-			if p, ok := probes[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)]; ok {
+			if p, ok := probes[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)]; ok && p.Conclusive() {
 				cur = &p
 				v.TargetProbe = &p
 				v.TargetAlive = p.Alive()
 			}
-			if v.TargetAlive {
+			if cl, isVIP := vipOf[fh]; isVIP && (cur == nil || v.TargetAlive) {
+				// Het VIP van een cluster: bekend doel. Alleen een probe die
+				// echt geen antwoord kreeg is een storing; opruimen nooit.
+				if v.ClusterName == "" {
+					v.ClusterName = cl
+				}
+				what := "nog niet bekeken"
+				if cur != nil {
+					what = fmt.Sprintf("HTTP %d", cur.Status)
+				}
+				add("doel_vip", "info", "wijst naar het VIP van cluster %s (%s:%d, %s)", cl, h.ForwardHost, h.ForwardPort, what)
+			} else if cl, isVIP := vipOf[fh]; isVIP && v.Enabled {
+				if v.ClusterName == "" {
+					v.ClusterName = cl
+				}
+				add("doel_weg", "crit", "op het VIP van cluster %s (%s:%d) antwoordt niets (%s): dienst gestopt?", cl, h.ForwardHost, h.ForwardPort, trimText(cur.Error, 80))
+			} else if v.TargetAlive {
 				// Er antwoordt iets dat de ontdekking niet zag: geen alarm en
 				// geen voorstel (testlijst 3: authentik op .103.244:9000).
 				what := fmt.Sprintf("HTTP %d", cur.Status)
@@ -623,7 +655,13 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 			continue
 		}
 		if others := sameTarget(npm.Hosts, v.ID, v.ForwardHost, v.ForwardPort); len(others) > 0 {
-			out[i].Problems = append(out[i].Problems, Problem{Code: "zelfde_doel", Level: "warn",
+			// Naar het VIP van een cluster is meestal bewust (8/12: media en
+			// browser op .145:80): alleen info.
+			level := "warn"
+			if _, isVIP := vipOf[strings.ToLower(v.ForwardHost)]; isVIP {
+				level = "info"
+			}
+			out[i].Problems = append(out[i].Problems, Problem{Code: "zelfde_doel", Level: level,
 				Text: fmt.Sprintf("wijst naar hetzelfde doel %s:%d als %s; kijk na of dat de juiste app is", v.ForwardHost, v.ForwardPort, strings.Join(others, ", "))})
 		}
 	}
@@ -734,6 +772,20 @@ func otherApps(out []HostView, probes Probes) {
 	}
 }
 
+// onlyUp zijn velden die ClusterForge alleen aanzet, nooit uit: staan ze aan
+// in NPM, dan is dat de gewenste staat (8/12: media heeft websockets nodig
+// voor Gesprekken en meldingen, en SSL afdwingen staat er bewust aan).
+var onlyUp = map[string]bool{"ssl_forced": true, "allow_websocket_upgrade": true, "http2_support": true}
+
+// wantHTTP2 legt HTTP/2 vast in de gewenste waarden van een beheerde host
+// met een certificaat (8/12, media.jbogaert.be host 106): Terugzetten zet
+// HTTP/2 dan aan en nooit meer uit.
+func wantHTTP2(desired map[string]any) {
+	if desired != nil && toInt(desired["certificate_id"]) > 0 {
+		desired["http2_support"] = true
+	}
+}
+
 func driftText(field string, have, want any) string {
 	h, _ := json.Marshal(have)
 	w, _ := json.Marshal(want)
@@ -788,6 +840,16 @@ func buildApps(npm NPMRead, ak AKRead) []AKAppView {
 	return out
 }
 
+// realProblems: minstens één probleem dat geen info is.
+func realProblems(ps []Problem) bool {
+	for _, p := range ps {
+		if p.Level != "info" {
+			return true
+		}
+	}
+	return false
+}
+
 // notices maakt de meldingen voor Aandacht nodig.
 func notices(ov *Overview) []Notice {
 	var out []Notice
@@ -808,7 +870,7 @@ func notices(ov *Overview) []Notice {
 				continue
 			}
 			for _, p := range h.Problems {
-				if p.Code == code && len(h.Domains) > 0 {
+				if p.Code == code && p.Level != "info" && len(h.Domains) > 0 {
 					names = append(names, h.Domains[0])
 				}
 			}

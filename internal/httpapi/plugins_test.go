@@ -90,6 +90,16 @@ func TestAttentionWithoutOffPlugins(t *testing.T) {
 // (kern) blijven werken.
 func TestPluginKwetsbaarhedenKeepsCoreSecurity(t *testing.T) {
 	_, c := adminClient(t)
+	// verharding-baseline en beveiligingsupdates (13/12) hebben
+	// kwetsbaarheden nodig: eerst die uit.
+	if s := c.do("PUT", "/api/v1/plugins/kwetsbaarheden", map[string]any{"enabled": false}, nil); s != 409 {
+		t.Fatalf("uitzetten met baseline aan: %d", s)
+	}
+	for _, p := range []string{"verharding-baseline", "beveiligingsupdates"} {
+		if s := c.do("PUT", "/api/v1/plugins/"+p, map[string]any{"enabled": false}, nil); s != 200 {
+			t.Fatalf("%s uitzetten: %d", p, s)
+		}
+	}
 	if s := c.do("PUT", "/api/v1/plugins/kwetsbaarheden", map[string]any{"enabled": false}, nil); s != 200 {
 		t.Fatalf("uitzetten: %d", s)
 	}
@@ -123,6 +133,13 @@ func TestPluginPublicatie(t *testing.T) {
 	_, c := adminClient(t)
 	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 200 {
 		t.Fatalf("aan: %d", s)
+	}
+	// cloudflare (13/12) heeft publicatie nodig: eerst die uit.
+	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 409 {
+		t.Fatalf("uitzetten met cloudflare aan: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/cloudflare", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("cloudflare uitzetten: %d", s)
 	}
 	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 200 {
 		t.Fatalf("uitzetten: %d", s)

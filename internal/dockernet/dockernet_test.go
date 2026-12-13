@@ -19,6 +19,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/dockerhost"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -125,6 +126,7 @@ func TestScriptsAreValidShell(t *testing.T) {
 		"status": StatusScript, "write": WriteScript([]byte("{}\n")), "restart": RestartScript,
 		"remove":  RemoveScript(Network{Name: "n", ID: "abc", Subnets: []string{"192.168.1.0/24"}}),
 		"inspect": InspectScript(Network{ID: "abc"}),
+		"mirror":  templates.DockerMirrorScript,
 		"replace": ReplaceScript(in, []ctrNet{{ID: "0123456789abcdef", Aliases: []string{"web", "it's"}}}, netip.MustParsePrefix("10.201.255.0/24")),
 	} {
 		if out, err := exec.Command("dash", "-n", "-c", s).CombinedOutput(); err != nil {
@@ -263,5 +265,63 @@ func TestStuckNetworkAlarm(t *testing.T) {
 	}
 	if st := s.state[node]; !strings.Contains(st.alarm, "telkens terug") {
 		t.Fatalf("alarm: %q", st.alarm)
+	}
+}
+
+// TestCheckMirror (8/12): een node zonder registry-mirror krijgt het
+// samenvoegscript van de templates (reload, geen herstart); een node die hem
+// al heeft niet, en een node met alleen een mirror erbij herstart nooit.
+func TestCheckMirror(t *testing.T) {
+	node := uuid.New()
+	h := dockerhost.Host{NodeID: node, Hostname: "camera", Online: true}
+	for _, tc := range []struct {
+		json string
+		want bool
+	}{
+		{`{"default-address-pools":[{"base":"10.200.0.0/15","size":24}]}`, true},
+		{`{"default-address-pools":[{"base":"10.200.0.0/15","size":24}],"registry-mirrors":["https://mirror.gcr.io"]}`, false},
+	} {
+		run := &fakeRun{status: func(int) []string {
+			return []string{"CFDN docker=1 active=1 live_restore=true running=1 started=100 modified=50 gpufix=0",
+				"CFDNJSON " + base64.StdEncoding.EncodeToString([]byte(tc.json))}
+		}}
+		s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, nil, nil)
+		s.check(context.Background(), h, false)
+		got := strings.Join(run.titles, "\n")
+		if strings.Contains(got, templates.DockerMirrorTitle) != tc.want {
+			t.Fatalf("%s: mirror %v?\n%s", tc.json, tc.want, got)
+		}
+		if strings.Contains(got, "Docker herstarten") || strings.Contains(got, "default-address-pools") {
+			t.Fatalf("niets anders te doen:\n%s", got)
+		}
+		if tc.want && run.scripts[templates.DockerMirrorTitle] != templates.DockerMirrorScript {
+			t.Fatal("ander script dan de templates")
+		}
+	}
+	if !HasMirror([]byte(`{"registry-mirrors":["https://x","https://mirror.gcr.io"]}`)) || HasMirror([]byte(`{"registry-mirrors":["https://x"]}`)) {
+		t.Fatal("HasMirror")
+	}
+}
+
+// TestTrueNASSkipped (8/12): op TrueNAS draait de plugin geen script (de
+// agent staat daar niet in /usr/local/bin en TrueNAS beheert Docker zelf);
+// de pagina toont "niet van toepassing" en Aandacht nodig niets.
+func TestTrueNASSkipped(t *testing.T) {
+	node := uuid.New()
+	run := &fakeRun{status: func(int) []string { t.Fatal("meting op TrueNAS"); return nil }}
+	h := dockerhost.Host{NodeID: node, Hostname: "truenas", Online: true, TrueNAS: true}
+	s := NewService(nil, slog.New(slog.NewTextHandler(io.Discard, nil)), run, fakeHosts{h}, nil)
+	if err := s.Refresh(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(run.titles) != 0 {
+		t.Fatalf("scripts op TrueNAS: %v", run.titles)
+	}
+	v, err := s.View(context.Background())
+	if err != nil || len(v.Nodes) != 1 || v.Nodes[0].Skipped != SkipTrueNAS || v.Nodes[0].Error != "" {
+		t.Fatalf("%+v %v", v.Nodes, err)
+	}
+	if ns := s.Notices(context.Background()); len(ns) != 0 {
+		t.Fatalf("aandacht: %+v", ns)
 	}
 }

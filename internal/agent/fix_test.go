@@ -49,6 +49,7 @@ type fakeSys struct {
 	sshdT  string
 	timer  string
 	failOn string
+	units  map[string]string
 }
 
 func (f *fakeSys) exec(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -63,7 +64,12 @@ func (f *fakeSys) exec(_ context.Context, name string, args ...string) ([]byte, 
 	case strings.HasPrefix(c, "systemctl is-active "+fixRollbackUnit):
 		return []byte(f.timer + "\n"), nil
 	case strings.HasPrefix(c, "systemctl is-active"):
+		if st := f.units[args[len(args)-1]]; st != "" {
+			return []byte(st + "\n"), nil
+		}
 		return []byte("inactive\n"), errors.New("exit 3")
+	case c == "systemctl stop "+fixRollbackUnit+".timer":
+		f.timer = "inactive"
 	case strings.HasPrefix(c, "systemd-run"):
 		f.timer = "active"
 	}
@@ -136,10 +142,24 @@ func TestFixSSHWithRollbackTimer(t *testing.T) {
 	if iRun < 0 || iReload < iRun {
 		t.Fatalf("timer moet vóór het herladen: %v", f.calls)
 	}
-	// Tweede wijziging terwijl er een wacht: geweigerd.
+	// Tweede wijziging terwijl er een wacht: samengevoegd, timer opnieuw,
+	// terugdraaien gaat naar vóór de eerste (bug 13/12).
+	a.Exec = orig
+	f.sshdT = "permitrootlogin without-password\nx11forwarding no\nmaxauthtries 3\n"
+	f.calls = nil
 	res, _ = a.fix(context.Background(), &protocol.FixSpec{Rules: []string{"ssh-max-auth-tries"}})
-	if res.SSHPending || res.Outcomes[0].OK {
-		t.Fatalf("tweede wijziging toegelaten: %+v", res)
+	if !res.SSHPending || !res.Outcomes[0].OK {
+		t.Fatalf("tweede wijziging niet samengevoegd: %+v", res)
+	}
+	if !slices.Contains(f.calls, "systemctl stop "+fixRollbackUnit+".timer") {
+		t.Fatalf("oude timer niet gestopt: %v", f.calls)
+	}
+	b, _ = os.ReadFile(filepath.Join(root, fixSSHDropIn))
+	if !strings.Contains(string(b), "PermitRootLogin prohibit-password") || !strings.Contains(string(b), "MaxAuthTries 3") {
+		t.Fatalf("drop-in na samenvoegen: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(root, fixSSHFiles, sshFileKey(fixSSHDropIn)+".absent")); err != nil {
+		t.Fatalf("back-up van vóór de eerste wijziging weg: %v", err)
 	}
 	if err := a.fixConfirm(context.Background()); err != nil {
 		t.Fatal(err)
@@ -209,5 +229,89 @@ func TestFixSysctlFilesAndUnknown(t *testing.T) {
 	}
 	if _, err := a.fix(context.Background(), &protocol.FixSpec{Rules: []string{"ssh-x11"}, RollbackAfter: 30}); err == nil {
 		t.Fatal("te korte timer aanvaard")
+	}
+}
+
+func TestFixSSHSocketActivation(t *testing.T) {
+	a, f, root := fixAgent(t)
+	f.units = map[string]string{"ssh.socket": "active"}
+	orig := f.exec
+	a.Exec = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		if name == "sshd" && len(args) == 1 && args[0] == "-t" {
+			// Na de wijziging leest elke nieuwe verbinding de config.
+			f.sshdT = "permitrootlogin yes\nx11forwarding no\n"
+		}
+		return orig(ctx, name, args...)
+	}
+	res, err := a.fix(context.Background(), &protocol.FixSpec{Rules: []string{"ssh-x11"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.SSHPending || !res.Outcomes[0].OK || !strings.Contains(strings.Join(res.Outcomes[0].Changed, " "), "socket-activatie") {
+		t.Fatalf("%+v", res)
+	}
+	for _, c := range f.calls {
+		if strings.HasPrefix(c, "systemctl reload") {
+			t.Fatalf("herladen bij socket-activatie: %v", f.calls)
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(root, "/run/sshd")); err != nil || !fi.IsDir() {
+		t.Fatalf("/run/sshd niet gemaakt: %v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(root, fixSSHScript))
+	if !strings.Contains(string(b), "is-active -q ssh.service") || !strings.Contains(string(b), "mkdir -p /run/sshd") {
+		t.Fatalf("terugdraaiscript: %s", b)
+	}
+}
+
+func TestFixSSHConflictAndLegacy(t *testing.T) {
+	a, f, root := fixAgent(t)
+	write := func(p, s string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, p), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// PermitRootLogin vóór de Include en in een drop-in met lagere naam;
+	// in een Match-blok en in 50-cloud-init (na de onze) blijft het staan.
+	write("/etc/ssh/sshd_config", "PermitRootLogin yes\nInclude /etc/ssh/sshd_config.d/*.conf\nX11Forwarding yes\n")
+	write("/etc/ssh/sshd_config.d/00-aaa.conf", "X11Forwarding yes\nMatch User x\n  X11Forwarding yes\n")
+	write("/etc/ssh/sshd_config.d/50-cloud-init.conf", "X11Forwarding yes\n")
+	write(fixSSHDropInOld, "# oud\nMaxAuthTries 3\n")
+	orig := f.exec
+	a.Exec = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		if name == "systemctl" && len(args) > 0 && args[0] == "reload" {
+			f.sshdT = "permitrootlogin without-password\nx11forwarding no\nmaxauthtries 3\n"
+		}
+		return orig(ctx, name, args...)
+	}
+	res, _ := a.fix(context.Background(), &protocol.FixSpec{Rules: []string{"ssh-root-login", "ssh-x11"}})
+	if !res.SSHPending || !res.Outcomes[0].OK || !res.Outcomes[1].OK {
+		t.Fatalf("%+v", res)
+	}
+	read := func(p string) string { b, _ := os.ReadFile(filepath.Join(root, p)); return string(b) }
+	if got := read("/etc/ssh/sshd_config"); !strings.HasPrefix(got, "# Uitgezet door ClusterForge") || !strings.Contains(got, "\nX11Forwarding yes") {
+		t.Fatalf("sshd_config: %q", got)
+	}
+	if got := read("/etc/ssh/sshd_config.d/00-aaa.conf"); !strings.HasPrefix(got, "# Uitgezet") || !strings.Contains(got, "  X11Forwarding yes") {
+		t.Fatalf("00-aaa: %q", got)
+	}
+	if got := read("/etc/ssh/sshd_config.d/50-cloud-init.conf"); got != "X11Forwarding yes\n" {
+		t.Fatalf("50-cloud-init aangeraakt: %q", got)
+	}
+	if got := read(fixSSHDropIn); !strings.Contains(got, "MaxAuthTries 3") || !strings.Contains(got, "PermitRootLogin prohibit-password") {
+		t.Fatalf("00-clusterforge: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, fixSSHDropInOld)); !os.IsNotExist(err) {
+		t.Fatalf("01-clusterforge niet weg: %v", err)
+	}
+	// Het script zet alle vier terug.
+	b := read(fixSSHScript)
+	for _, p := range []string{fixSSHConfig, "/etc/ssh/sshd_config.d/00-aaa.conf", fixSSHDropIn, fixSSHDropInOld} {
+		if !strings.Contains(b, "'"+p+"'") {
+			t.Errorf("script zet %s niet terug:\n%s", p, b)
+		}
 	}
 }

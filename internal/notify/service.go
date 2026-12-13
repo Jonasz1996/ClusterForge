@@ -782,6 +782,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	// gefaald is (opdracht Jonas 6/12): altijd.
 	actions = append(actions, "cluster.database_start_fixed", "cluster.database_start_alarm",
 		"node.service_failed_long", "node.service_failed_recovered")
+	// Incident 9/12: ufw in een LXC kapot na een herstart van de host; de
+	// agent herstelde het zelf (of niet). Altijd.
+	actions = append(actions, "node.ufw_repaired", "node.ufw_repair_failed")
 	// Verbindingen van PostgreSQL (backlog 369): het alarm en een nieuwe
 	// rolinstelling, altijd.
 	actions = append(actions, "cluster.database_conns_alarm", "cluster.database_conns_role_timeout")
@@ -795,6 +798,10 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	actions = append(actions, "cluster.database_orphan_stopped", "cluster.database_orphan_alarm",
 		"cluster.database_replica_alarm", "cluster.database_replica_reinit",
 		"cluster.database_replica_healed", "cluster.database_replica_reinit_failed")
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12): altijd.
+	actions = append(actions, SeaweedActions...)
+	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
+	actions = append(actions, VIPReachActions...)
 	if len(actions) == 0 {
 		return nil, nil
 	}
@@ -881,6 +888,16 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 			m.Link = r.Link + "/logboek?category=security"
 		}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "seaweed.") {
+		// Plugin seaweed-controle (Jonas 8/12): kapotte bestanden in SeaweedFS.
+		if mm, ok := seaweedMessage(e); ok {
+			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+			if r.Link != "" {
+				mm.Link = r.Link + "/back-ups/seaweed"
+			}
+			return mm, true
+		}
 	}
 	if e.Action == "configbackup.failed" {
 		name, _ := e.Payload["name"].(string)
@@ -1040,6 +1057,42 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		}
 		return m, true
 	}
+	if e.Action == "node.ufw_repaired" || e.Action == "node.ufw_repair_failed" {
+		host, _ := e.Payload["hostname"].(string)
+		reason, _ := e.Payload["reason"].(string)
+		var missing []string
+		if l, ok := e.Payload["missing"].([]any); ok {
+			for _, v := range l {
+				if s, ok := v.(string); ok {
+					missing = append(missing, s)
+				}
+			}
+		}
+		mods := ""
+		if len(missing) > 0 {
+			mods = " Ontbrekende kernelmodules (op de Proxmox-host): " + strings.Join(missing, ", ") + "."
+		}
+		if e.Action == "node.ufw_repaired" {
+			m.Title = "ufw op " + host + " vanzelf hersteld"
+			m.Body = reason + ". ClusterForge zette ufw opnieuw op (ufw-init flush-all + start); de node is weer bereikbaar met al zijn regels."
+			if b, _ := e.Payload["docker_restarted"].(bool); b {
+				m.Body += " Docker werd herstart om zijn eigen regels terug te zetten."
+			}
+			m.Body += mods
+			m.Level, m.Tags = "info", []string{"wrench"}
+		} else {
+			m.Title = "ufw op " + host + " start niet: firewall staat open"
+			m.Body = reason + ". ClusterForge kon ufw niet herstellen en zette de firewall open (policy ACCEPT), zodat de node bereikbaar blijft. Het probeert elke 5 minuten opnieuw." + mods
+			if er, _ := e.Payload["error"].(string); er != "" {
+				m.Body += " Fout: " + er
+			}
+			m.Level, m.Tags = "critical", []string{"rotating_light"}
+		}
+		if r.Link != "" {
+			m.Link = r.Link + "/logboek"
+		}
+		return m, true
+	}
 	if e.Action == "node.service_failed_long" || e.Action == "node.service_failed_recovered" {
 		host, _ := e.Payload["hostname"].(string)
 		unit, _ := e.Payload["unit"].(string)
@@ -1086,6 +1139,15 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
 		m.Tags = []string{"lock"}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "vipreach.") {
+		if mm, ok := vipReachMessage(e); ok {
+			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+			if r.Link != "" {
+				mm.Link = r.Link + "/logboek"
+			}
+			return mm, true
+		}
 	}
 	if e.Action == "vip.flapping" {
 		// Backlog 42: één melding per reeks wissels.

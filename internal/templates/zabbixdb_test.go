@@ -15,7 +15,7 @@ import (
 // log; tabellen zonder gebruikers stoppen met code 2.
 func testZabbixDBScript(t *testing.T, script string) {
 	t.Helper()
-	run := func(t *testing.T, tables string) (string, int, string) {
+	run := func(t *testing.T, tables string, env ...string) (string, int, string) {
 		t.Helper()
 		dir := t.TempDir()
 		bin := filepath.Join(dir, "bin")
@@ -33,7 +33,11 @@ func testZabbixDBScript(t *testing.T, script string) {
 echo "$q" >> "$STATE/sql.log"
 case "$q" in
 *wsrep_local_state_comment*) printf 'wsrep_local_state_comment\tSynced\n' ;;
+*"FROM zabbix.dbversion"*) echo "${DBVERSION:-}" ;;
 *"FROM zabbix.users"*) echo "$USERS" ;;
+*"FROM zabbix.config"*)
+	echo "ERROR 1146 (42S02): Table 'zabbix.config' doesn't exist" >&2
+	exit 1 ;;
 *"FROM zabbix."*) echo 0 ;;
 *information_schema.tables*) echo "$TABLES" ;;
 *"ALTER USER"*)
@@ -45,6 +49,7 @@ case "$q" in
 esac
 exit 0
 `)
+		write("systemctl", `[ "${ZABBIX_ACTIVE:-}" = 1 ]`+"\n")
 		write("sleep", `n=$(cat "$STATE/sleeps" 2>/dev/null || echo 0)
 n=$((n + 1))
 echo $n > "$STATE/sleeps"
@@ -64,6 +69,7 @@ echo $n > "$STATE/sleeps"
 		}
 		cmd := exec.Command("sh", path)
 		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"), "STATE="+dir, "CF_GALERA_CNF="+cnf, "USERS="+users, "TABLES="+tables)
+		cmd.Env = append(cmd.Env, env...)
 		out, err := cmd.CombinedOutput()
 		code := 0
 		var ee *exec.ExitError
@@ -90,7 +96,25 @@ echo $n > "$STATE/sleeps"
 	})
 	t.Run("tabellen zonder gebruikers", func(t *testing.T) {
 		out, code, _ := run(t, "5")
-		if code != 2 || !strings.Contains(out, "al 5 tabellen") {
+		if code != 2 || !strings.Contains(out, "al 5 tabellen") || !strings.Contains(out, "Verwijder de database NIET") {
+			t.Fatalf("code %d:\n%s", code, out)
+		}
+	})
+	// Bug 13/12: Zabbix 8.0 zonder tabel config, geen rij in users of
+	// settings in deze nabootsing: dbversion volstaat, geen crash, de PSK
+	// van de proxy's loopt.
+	t.Run("Zabbix 8.0 met dbversion", func(t *testing.T) {
+		out, code, _ := run(t, "527", "DBVERSION=8000000")
+		if code == 2 || code == 1 || !strings.Contains(out, "klaar (dbversion 8000000)") {
+			t.Fatalf("code %d:\n%s", code, out)
+		}
+		if strings.Contains(strings.ToLower(out), "verwijder") {
+			t.Errorf("advies om te wissen:\n%s", out)
+		}
+	})
+	t.Run("schema niet herkend maar Zabbix draait", func(t *testing.T) {
+		out, code, _ := run(t, "5", "ZABBIX_ACTIVE=1")
+		if code == 2 || code == 1 || !strings.Contains(out, "blijft zoals ze is") || !strings.Contains(out, "zijn klaar") {
 			t.Fatalf("code %d:\n%s", code, out)
 		}
 	})

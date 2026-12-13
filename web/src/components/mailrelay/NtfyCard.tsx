@@ -14,21 +14,21 @@ type EnvResult = { cluster: string; app: string; hostname: string; state: string
 
 // AppToken toont het token van app-<naam> voor een app buiten
 // ClusterForge: pas na je code of wachtwoord, en het komt in het logboek.
-function AppToken({ clusterId, app }: { clusterId: string; app: string }) {
+// Met read het leestoken van read-<naam> (ntfy_readers); met admin het
+// wachtwoord van de ntfy-beheerder (ntfy_user).
+function AppToken({ clusterId, app = "", read = false, admin = false }: { clusterId: string; app?: string; read?: boolean; admin?: boolean }) {
   const [asking, setAsking] = useState(false);
   const [code, setCode] = useState("");
   const viaOidc = useOidcSession();
   const [value, setValue] = useState<string | null>(null);
   const reveal = useMutation({
-    mutationFn: async () =>
-      unwrap(
-        await api.POST("/ntfy/{clusterId}/token", {
-          params: { path: { clusterId } },
-          body: /^\d{6}$/.test(code) ? { app, password: code, totp_code: code } : { app, password: code },
-        }),
-      ),
+    mutationFn: async () => {
+      const auth = /^\d{6}$/.test(code) ? { password: code, totp_code: code } : { password: code };
+      if (admin) return unwrap(await api.POST("/ntfy/{clusterId}/password", { params: { path: { clusterId } }, body: auth })).password;
+      return unwrap(await api.POST("/ntfy/{clusterId}/token", { params: { path: { clusterId } }, body: { app, read, ...auth } })).token;
+    },
     onSuccess: (r) => {
-      setValue(r.token);
+      setValue(r);
       setAsking(false);
       setCode("");
     },
@@ -49,7 +49,7 @@ function AppToken({ clusterId, app }: { clusterId: string; app: string }) {
   if (!asking) {
     return (
       <Button variant="ghost" onClick={() => setAsking(true)}>
-        Token tonen…
+        {admin ? "Wachtwoord tonen…" : "Token tonen…"}
       </Button>
     );
   }
@@ -136,7 +136,7 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
             <dt className="text-slate-500">Gebruiker</dt>
             <dd className="font-mono">{d.user}</dd>
             <dt className="text-slate-500">Wachtwoord</dt>
-            <dd>parameter &quot;Wachtwoord van die ntfy-gebruiker&quot; (tonen bij de parameters)</dd>
+            <dd>{isAdmin ? <AppToken clusterId={clusterId} admin /> : "alleen voor beheerders"}</dd>
             <dt className="text-slate-500">Topic</dt>
             <dd className="font-mono">{d.topic}</dd>
           </dl>
@@ -175,6 +175,23 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
                   </li>
                 ))}
               </ul>
+              {(d.readers ?? []).length > 0 && (
+                <>
+                  <h4 className="mt-3 text-sm font-medium">Lezers van alle app-topics</h4>
+                  <p className="text-xs text-slate-500">
+                    Gebruiker read-&lt;naam&gt;, mag alle topics hierboven alleen lezen; op elke node hetzelfde token. Apps van ClusterForge
+                    krijgen het vanzelf als NTFY_READ_TOKEN (media: het Meldingscentrum).
+                  </p>
+                  <ul className="mt-1 space-y-1 text-sm">
+                    {(d.readers ?? []).map((a) => (
+                      <li key={a} className="flex flex-wrap items-center gap-2">
+                        <span className="w-28 font-mono">read-{a}</span>
+                        {isAdmin && <AppToken clusterId={clusterId} app={a} read />}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {isAdmin && (
                 <Button variant="secondary" className="mt-2" onClick={() => env.mutate()} disabled={env.isPending}>
                   {env.isPending ? "Bezig…" : "Nu naar de apps van ClusterForge sturen"}

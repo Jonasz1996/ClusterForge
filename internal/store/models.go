@@ -361,6 +361,18 @@ func (ns NullUserRole) Value() (driver.Value, error) {
 	return string(ns.UserRole), nil
 }
 
+type AboutSetting struct {
+	ID          bool
+	ReleaseUrl  string
+	ImageRepo   string
+	DocsUrl     string
+	CoffeeUrl   string
+	Prereleases bool
+	NotifiedTag string
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
 type Agent struct {
 	ID                    uuid.UUID
 	NodeID                uuid.UUID
@@ -433,6 +445,7 @@ type AiAction struct {
 	JobID          *uuid.UUID
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
+	Backup         []byte
 }
 
 type AiAudit struct {
@@ -499,6 +512,7 @@ type AiScan struct {
 	InputChars int32
 	Dropped    []string
 	CreatedAt  time.Time
+	Kind       string
 }
 
 type AiSetting struct {
@@ -514,6 +528,14 @@ type AiSetting struct {
 	ViewerAccess    bool
 	UpdatedAt       time.Time
 	UpdatedBy       *uuid.UUID
+	KillSwitch      bool
+	KillSwitchAt    *time.Time
+	KillSwitchBy    *uuid.UUID
+	Provider        string
+	CloudModel      string
+	CloudKeyEnc     []byte
+	CloudKeyID      string
+	CloudKeyLast4   string
 }
 
 type ApiToken struct {
@@ -679,6 +701,41 @@ type CapacitySetting struct {
 	ID        bool
 	FullWeeks int32
 	UpdatedAt time.Time
+}
+
+type CloudflareRealip struct {
+	NodeID    uuid.UUID
+	Hostname  string
+	Hash      string
+	State     string
+	Detail    string
+	CheckedAt time.Time
+}
+
+type CloudflareRecord struct {
+	Name       string
+	State      string
+	Detail     string
+	RecordType string
+	Content    string
+	CheckedAt  time.Time
+}
+
+type CloudflareSetting struct {
+	ID           bool
+	Zone         string
+	RecordTarget string
+	Realip       bool
+	TokenEnc     []byte
+	TokenKeyID   string
+	ZoneID       string
+	RangesV4     []string
+	RangesV6     []string
+	RangesAt     *time.Time
+	RangesError  string
+	RecordsAt    *time.Time
+	UpdatedAt    time.Time
+	UpdatedBy    *uuid.UUID
 }
 
 type Cluster struct {
@@ -1537,6 +1594,19 @@ type GitRepo struct {
 	ServerUrl  string
 }
 
+type HardeningBaseline struct {
+	Scope        string
+	ClusterID    *uuid.UUID
+	Mode         string
+	Ssh          bool
+	Sysctl       bool
+	Files        bool
+	Services     bool
+	PasswordAuth bool
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
 type HealAuto struct {
 	ClusterID    uuid.UUID
 	Enabled      bool
@@ -1774,6 +1844,12 @@ type KubeWorkload struct {
 	Restarts      int32
 	RestartedAt   *time.Time
 	NoMemoryLimit []string
+}
+
+type LocaleSetting struct {
+	ID            bool
+	DefaultLocale string
+	UpdatedAt     time.Time
 }
 
 type LogView struct {
@@ -2540,6 +2616,22 @@ type RiskSnapshot struct {
 	Cards       []byte
 }
 
+type SeaweedFsckRun struct {
+	ID         uuid.UUID
+	ClusterID  uuid.UUID
+	NodeID     *uuid.UUID
+	Hostname   string
+	Trigger    string
+	State      string
+	StartedAt  time.Time
+	FinishedAt *time.Time
+	Lost       int32
+	Partial    int32
+	Files      []byte
+	Error      string
+	Output     string
+}
+
 type Secret struct {
 	ID        uuid.UUID
 	ClusterID uuid.UUID
@@ -2606,6 +2698,8 @@ type SecurityFixRun struct {
 	RolledBackAt *time.Time
 	CreatedBy    *uuid.UUID
 	CreatedAt    time.Time
+	Auto         bool
+	CheckNote    string
 }
 
 type SecurityHardening struct {
@@ -2735,6 +2829,24 @@ type SecurityToolOff struct {
 	NodeID    *uuid.UUID
 	CreatedBy *uuid.UUID
 	CreatedAt time.Time
+}
+
+type SecurityUpdateRun struct {
+	GroupKey  string
+	StartedAt time.Time
+	JobID     *uuid.UUID
+	Kev       bool
+	Packages  []string
+	Docker    bool
+	Note      string
+}
+
+type SecurityUpdateSetting struct {
+	ID          bool
+	KevNow      bool
+	DockerMedia bool
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
 }
 
 type SelfLocation struct {
@@ -2948,6 +3060,12 @@ type User struct {
 	KnownIps              []string
 	BreakGlass            bool
 	Note                  string
+}
+
+type UserPref struct {
+	UserID    uuid.UUID
+	Locale    *string
+	UpdatedAt time.Time
 }
 
 type Vip struct {

@@ -273,7 +273,7 @@ function EditDialog({
       <div className="space-y-4 text-sm">
         {builtin ? (
           <p className="text-slate-600 dark:text-slate-400">
-            Een ingebouwd pakket komt met ClusterForge mee. Je kiest hier of het aan staat, op welke nodes het komt (alles leeg = de standaard) en de extra variabelen (zoals CERT_HOST=clusterforge.jbogaert.be voor de certificaatcontrole).
+            Een ingebouwd pakket komt met ClusterForge mee. Je kiest hier of het aan staat, op welke nodes het komt (alles leeg = de standaard) en de extra variabelen (zoals CERT_HOST=clusterforge.example.com voor de certificaatcontrole).
           </p>
         ) : (
           <>
@@ -376,7 +376,7 @@ function EditDialog({
           htmlFor="zt-conf"
           hint="Regels SLEUTEL=waarde in /etc/zabbix/cf-zbx/<sleutel>.conf (de collector krijgt het pad in CF_ZBX_CONF). ClusterForge zet er zelf CF_NODE, CF_NODE_IP, CF_CLUSTER en PARAM_<VIP> bij."
         >
-          <Textarea id="zt-conf" rows={3} className="font-mono text-xs" value={f.conf} onChange={(e) => set("conf", e.target.value)} placeholder="CERT_HOST=clusterforge.jbogaert.be" />
+          <Textarea id="zt-conf" rows={3} className="font-mono text-xs" value={f.conf} onChange={(e) => set("conf", e.target.value)} placeholder="CERT_HOST=clusterforge.example.com" />
         </Field>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={f.enabled} onChange={(e) => set("enabled", e.target.checked)} />

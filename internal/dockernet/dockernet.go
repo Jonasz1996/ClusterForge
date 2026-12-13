@@ -26,7 +26,9 @@
 //     hun vaste subnet (Reserved). Komt een netwerk telkens terug in
 //     192.168, dan stopt ClusterForge en geeft het een alarm;
 //   - de standaardbridge docker0 in 192.168 (bip) past ClusterForge niet
-//     aan; dat is een alarm.
+//     aan; dat is een alarm;
+//   - daemon.json krijgt registry-mirrors mirror.gcr.io erbij (8/12, zie
+//     templates.DockerMirrorScript): een reload, geen herstart.
 //
 // Alles loopt via scripts in een run op de node: geen agentupdate.
 package dockernet
@@ -53,6 +55,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/noderun"
 	"github.com/Jonasz1996/clusterforge/internal/planner"
+	"github.com/Jonasz1996/clusterforge/internal/templates"
 	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
@@ -75,6 +78,9 @@ var (
 	// opnieuw; daarna een alarm.
 	MaxReplace = 2
 )
+
+// SkipTrueNAS is de status van een TrueNAS-node.
+const SkipTrueNAS = "niet van toepassing: TrueNAS beheert Docker zelf"
 
 // ErrNotFound: geen node met Docker.
 var ErrNotFound = errors.New("geen node met Docker")
@@ -158,6 +164,8 @@ type Node struct {
 	Actions    []string   `json:"actions"`
 	MeasuredAt *time.Time `json:"measured_at,omitempty"`
 	Error      string     `json:"error,omitempty"`
+	// Skipped: de plugin slaat deze node over, en waarom (TrueNAS).
+	Skipped string `json:"skipped,omitempty"`
 }
 
 // View is wat de pagina toont.
@@ -184,6 +192,7 @@ type nodeState struct {
 	actions    []string
 	hostname   string
 	online     bool
+	skipped    string
 	// replaced telt per netwerknaam wanneer ClusterForge het opnieuw
 	// maakte.
 	replaced map[string][]time.Time
@@ -351,6 +360,18 @@ func Merge(cur []byte) (out []byte, pools []string, changed bool, err error) {
 		return nil, nil, false, err
 	}
 	return append(out, '\n'), pools, true, nil
+}
+
+// HasMirror zegt of daemon.json de registry-mirror van ClusterForge al
+// heeft (templates.DockerMirror).
+func HasMirror(cur []byte) bool {
+	var doc struct {
+		Mirrors []string `json:"registry-mirrors"`
+	}
+	if json.Unmarshal(cur, &doc) != nil {
+		return false
+	}
+	return slices.Contains(doc.Mirrors, templates.DockerMirror)
 }
 
 // bipConflict zegt of daemon.json de standaardbridge (bip) in LAN zet.
@@ -729,6 +750,15 @@ func (s *Service) measure(ctx context.Context, h dockerhost.Host) (Measure, erro
 // het venster (knop).
 func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart bool) {
 	st := s.st(h)
+	// TrueNAS (8/12): Docker en daemon.json zijn van TrueNAS zelf (Apps,
+	// alleen-lezen rootfs, de middleware schrijft daemon.json terug), en de
+	// agent staat er niet in /usr/local/bin. Niets meten of aanpassen.
+	if h.TrueNAS {
+		s.mu.Lock()
+		st.err, st.alarm, st.skipped = "", "", SkipTrueNAS
+		s.mu.Unlock()
+		return
+	}
 	if !h.Online {
 		s.mu.Lock()
 		st.err = "agent niet verbonden"
@@ -761,6 +791,19 @@ func (s *Service) check(ctx context.Context, h dockerhost.Host, forceRestart boo
 				m.DaemonJSON = out
 				m.Modified = now.Unix()
 				written = true
+			}
+		}
+		// 1b. registry-mirror (8/12): Docker haalt images via
+		// mirror.gcr.io in plaats van de roterende AWS-adressen van Docker
+		// Hub. Samenvoegen met de rest van daemon.json, en een reload in
+		// plaats van een herstart (zelfde script als de templates).
+		if merr == nil && !HasMirror(m.DaemonJSON) {
+			if _, werr := s.script(ctx, h.NodeID, templates.DockerMirrorTitle, templates.DockerMirrorScript, 120); werr != nil {
+				errs = append(errs, werr.Error())
+				s.event(ctx, h, "dockernet.mirror_failed", map[string]any{"error": werr.Error(), "mirror": templates.DockerMirror})
+			} else {
+				actions = append(actions, "daemon.json: registry-mirrors "+templates.DockerMirror)
+				s.event(ctx, h, "dockernet.mirror_set", map[string]any{"mirror": templates.DockerMirror})
 			}
 		}
 		// 2. herstart, alleen waar veilig
@@ -970,6 +1013,12 @@ func (s *Service) View(ctx context.Context) (View, error) {
 	now := s.Now()
 	for _, h := range hosts {
 		out := Node{NodeID: h.NodeID, Hostname: h.Hostname, Cluster: h.Cluster, Online: h.Online, Conflicts: []Network{}, Actions: []string{}, Pools: []string{}}
+		if h.TrueNAS {
+			// Ook zonder controle: geen "nog niet nagekeken" of oude fout.
+			out.Skipped = SkipTrueNAS
+			v.Nodes = append(v.Nodes, out)
+			continue
+		}
 		s.mu.Lock()
 		st := s.state[h.NodeID]
 		if st != nil {

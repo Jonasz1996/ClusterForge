@@ -22,7 +22,7 @@ type fakeSystemd struct {
 	loaded, enabled bool
 	active          bool
 	calls           []string
-	fail            string
+	fail, fail2     string
 }
 
 func (f *fakeSystemd) exec(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -30,7 +30,7 @@ func (f *fakeSystemd) exec(_ context.Context, name string, args ...string) ([]by
 	defer f.mu.Unlock()
 	call := name + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, call)
-	if f.fail != "" && strings.HasPrefix(call, f.fail) {
+	if (f.fail != "" && strings.HasPrefix(call, f.fail)) || (f.fail2 != "" && strings.HasPrefix(call, f.fail2)) {
 		return []byte("Job failed\n"), errors.New("exit status 1")
 	}
 	if name != "systemctl" {
@@ -158,15 +158,29 @@ func TestMaintenanceKeepalivedVariants(t *testing.T) {
 	}
 }
 
-func TestMaintenanceFailureKeepsState(t *testing.T) {
+// TestMaintenanceDisableFailsButStopped: "disable --now" geeft exit 1, maar
+// keepalived stopt wel (bug 13/12): dat is geslaagd.
+func TestMaintenanceDisableFailsButStopped(t *testing.T) {
 	sys := &fakeSystemd{loaded: true, enabled: true, active: true, fail: "systemctl disable"}
+	a := testAgent(t, sys)
+	res := a.handleCommand(command(t, protocol.Command{ID: "1", Action: protocol.CmdMaintenanceEnter}))
+	if !res.OK || sys.active || !strings.Contains(strings.Join(res.Output, "\n"), "keepalived is gestopt") {
+		t.Fatalf("enter: %+v, systemd %+v", res, sys)
+	}
+	if got := sys.called(); !slices.Equal(got, []string{"systemctl disable --now keepalived", "systemctl stop keepalived"}) {
+		t.Fatalf("aanroepen %q", got)
+	}
+}
+
+func TestMaintenanceFailureKeepsState(t *testing.T) {
+	sys := &fakeSystemd{loaded: true, enabled: true, active: true, fail: "systemctl disable", fail2: "systemctl stop"}
 	a := testAgent(t, sys)
 	res := a.handleCommand(command(t, protocol.Command{ID: "1", Action: protocol.CmdMaintenanceEnter}))
 	if res.OK || !strings.Contains(res.Error, "keepalived uitzetten mislukt") || res.Output[0] != "Job failed" {
 		t.Fatalf("enter: %+v", res)
 	}
 	// De server maakt het onderhoud dan ongedaan; keepalived komt terug.
-	sys.fail = ""
+	sys.fail, sys.fail2 = "", ""
 	if res := a.handleCommand(command(t, protocol.Command{ID: "2", Action: protocol.CmdMaintenanceExit})); !res.OK {
 		t.Fatalf("exit: %+v", res)
 	}

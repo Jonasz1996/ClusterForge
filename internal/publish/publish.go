@@ -74,6 +74,9 @@ type Service struct {
 	// Run voert scripts uit op nodes (outposts van Authentik herladen);
 	// nil slaat dat over.
 	Run *noderun.Runner
+	// DNS maakt of controleert het record van een naam voordat die in NPM
+	// komt (plugin cloudflare, 13/12); nil slaat dat over.
+	DNS DNS
 
 	mu       sync.Mutex
 	npmToken npmToken
@@ -90,6 +93,13 @@ type Service struct {
 	// SettleTime is hoe lang de taak na een wijziging wacht voor de
 	// controle; nil is twee seconden. Tests zetten hem op nul.
 	SettleTime *time.Duration
+}
+
+// DNS is de plugin cloudflare: sinds 13/12 komt WAN 80/443 alleen nog via
+// Cloudflare binnen, dus een naam moet daar proxied staan.
+type DNS interface {
+	Active() bool
+	Ensure(ctx context.Context, actor events.Actor, name string, logf func(string, ...any)) error
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, bus Bus, box *secrets.Box) *Service {
@@ -195,6 +205,9 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	if len(defaults) > 2 {
 		_ = json.Unmarshal(defaults, &st.Defaults)
 	}
+	// 8/12 Jonas: HTTP/2 is altijd de standaard (HTTP/1.1 laat in Chrome
+	// maar 6 verbindingen per site toe); een oude opgeslagen "uit" telt niet.
+	st.Defaults.HTTP2 = true
 	st.NPMHasSecret = len(st.npmSecretEnc) > 0
 	st.AuthentikHasToken = len(st.akTokenEnc) > 0
 	return st, nil
@@ -233,7 +246,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 		in.Domain = cur.Domain
 	}
 	if !protocol.ValidDomain(in.Domain) || strings.HasPrefix(in.Domain, "*.") {
-		return Settings{}, invalid("%q is geen geldig domein (zoals jbogaert.be)", in.Domain)
+		return Settings{}, invalid("%q is geen geldig domein (zoals example.com)", in.Domain)
 	}
 	defaults := cur.Defaults
 	if in.Defaults != nil {
@@ -286,6 +299,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 	if in.ClearAuthentik {
 		akEnc, akKey = nil, ""
 	}
+	defaults.HTTP2 = true
 	defJSON, _ := json.Marshal(defaults)
 	if _, err := s.pool.Exec(ctx, `UPDATE publish_settings SET domain = $1, defaults = $2,
 		npm_cluster_id = $3, npm_node_id = $4, npm_port = $5, npm_identity = $6, npm_secret_enc = $7, npm_key_id = $8,
@@ -415,6 +429,10 @@ func (s *Service) refresh(ctx context.Context) (failed bool) {
 		data, err := s.readNPM(ctx, st)
 		s.saveRead(ctx, "npm", data, err)
 		failed = failed || err != nil
+		if err == nil {
+			s.raiseDesired(ctx, data)
+			s.ensureDefaultSite(ctx, st)
+		}
 		// Testlijst 3: de doelen zelf bekijken, in de achtergrond.
 		if s.probing.CompareAndSwap(false, true) {
 			go func() {

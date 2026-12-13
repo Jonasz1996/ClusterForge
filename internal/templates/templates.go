@@ -266,6 +266,8 @@ type Role struct {
 	Steps []any `yaml:"steps"`
 	// Network zijn de firewall-vereisten van de rol (network.go).
 	Network *Network `yaml:"network"`
+	// docker: de rol installeert of gebruikt Docker (dockermirror.go).
+	docker bool
 }
 
 var (
@@ -326,6 +328,9 @@ func Parse(fsys fs.FS) (*Template, error) {
 				return nil, fmt.Errorf("rol %s: network: %w", r.Name, err)
 			}
 		}
+		// Een rol met Docker haalt images via de registry-mirror
+		// (dockermirror.go): die moet door de firewall (NetworkFor).
+		t.Roles[i].docker = roleUsesDocker(r)
 		if r.Min != nil && (*r.Min < 0 || *r.Min > 1) {
 			return nil, fmt.Errorf("rol %s: min is 0 of 1", r.Name)
 		}
@@ -1003,7 +1008,14 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		}
 		out = append(out, s)
 	}
-	return withKeepalivedInclude(out), nil
+	peers, db := t.isolationTarget(c, data)
+	out = withDockerMirror(withIsolationCheck(withGARP(withKeepalivedInclude(out)), peers, db))
+	if t.ClusterType == ComponentType {
+		// Een onderdeel draait op een node die de verharding al via haar
+		// eigen template krijgt.
+		return out, nil
+	}
+	return withHardening(t.Name, out), nil
 }
 
 // KeepalivedConf is het configbestand van keepalived, en KeepalivedConfDir
@@ -1296,5 +1308,12 @@ func NtfyToken(secret string) string {
 // template rekent in ntfy.conf (APPS) hetzelfde uit.
 func NtfyAppToken(secret, app string) string {
 	h := sha256.Sum256([]byte("cf-ntfy:" + secret + ":" + app))
+	return "tk_" + hex.EncodeToString(h[:])[:29]
+}
+
+// NtfyReadToken is het token van lezer read-<naam> (ntfy_readers): mag alle
+// app-topics lezen. Het template rekent hetzelfde uit in ntfy.conf.
+func NtfyReadToken(secret, name string) string {
+	h := sha256.Sum256([]byte("cf-ntfy:" + secret + ":read:" + name))
 	return "tk_" + hex.EncodeToString(h[:])[:29]
 }

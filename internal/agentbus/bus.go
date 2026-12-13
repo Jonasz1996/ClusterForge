@@ -52,6 +52,7 @@ type Bus struct {
 	// refusedMu en refused houden bij wanneer het laatste event over een
 	// geweigerde tweede verbinding per node geschreven werd.
 	refusedMu sync.Mutex
+	ufw       ufwSeen
 	refused   map[uuid.UUID]time.Time
 
 	// authed houdt per sleutel de adressen bij van verbindingen die door

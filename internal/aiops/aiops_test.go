@@ -500,8 +500,14 @@ func TestToolDefs(t *testing.T) {
 			}
 		}
 	}
-	// Commando's staan standaard uit.
-	if actions != len(Catalog)-1 || commands != 0 {
+	// Commando's staan standaard uit; firewall en SSH (Lockout) nooit.
+	lockout := 0
+	for _, a := range Catalog {
+		if a.Lockout {
+			lockout++
+		}
+	}
+	if lockout != 2 || actions != len(Catalog)-1-lockout || commands != 0 {
 		t.Fatalf("acties: %d (commando's %d)", actions, commands)
 	}
 	// Een plugin die uit staat, neemt zijn acties mee.

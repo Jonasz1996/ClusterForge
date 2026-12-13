@@ -17,17 +17,21 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
+
 	// De tijdzones zitten in de binary, ook in een image zonder tzdata: het
 	// testvenster rekent met zomer- en wintertijd.
 	_ "time/tzdata"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/term"
 
+	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
@@ -41,6 +45,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
+	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -73,6 +78,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/kubenodes"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
 	"github.com/Jonasz1996/clusterforge/internal/live"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
@@ -94,7 +100,9 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/reports"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
+	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/secupdates"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
@@ -107,6 +115,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/unitfail"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 	"github.com/Jonasz1996/clusterforge/internal/upkeep"
+	"github.com/Jonasz1996/clusterforge/internal/vipreach"
 	"github.com/Jonasz1996/clusterforge/internal/whatbroke"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
@@ -117,6 +126,41 @@ import (
 
 // version wordt bij het bouwen gezet met -ldflags "-X main.version=...".
 var version = "dev"
+
+// commit en buildDate (RFC 3339) zet de build mee (-X main.commit=...,
+// -X main.buildDate=...); zonder vult buildInfo ze aan (Over & updates).
+var (
+	commit    = ""
+	buildDate = ""
+)
+
+// buildInfo geeft versie, commit en builddatum voor Over & updates.
+func buildInfo() about.Build {
+	b := about.Build{Version: version, Commit: commit, BuildDate: buildDate}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, st := range bi.Settings {
+			switch {
+			case st.Key == "vcs.revision" && b.Commit == "":
+				b.Commit = st.Value
+			case st.Key == "vcs.time" && b.BuildDate == "":
+				b.BuildDate = st.Value
+			}
+		}
+	}
+	if b.Commit == "" && commitLike.MatchString(version) {
+		b.Commit = version
+	}
+	if b.BuildDate == "" {
+		if exe, err := os.Executable(); err == nil {
+			if st, err := os.Stat(exe); err == nil {
+				b.BuildDate = st.ModTime().UTC().Format(time.RFC3339)
+			}
+		}
+	}
+	return b
+}
+
+var commitLike = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -131,11 +175,20 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "serve":
-		return serve()
+		return serveSafe()
 	case "migrate":
 		return migrateOnly()
 	case "healthcheck":
 		return healthcheck()
+	case "update-script":
+		// Installaties zonder agent (deploy/install.sh update): het script
+		// van de zelfupdate (back-up, nieuw image, healthcheck,
+		// terugdraaien), om op de host met sh te draaien.
+		if len(args) != 2 {
+			return errors.New("gebruik: clusterforge-server update-script <image>")
+		}
+		fmt.Print(selfhost.UpdateScript(args[1], 7*time.Minute, false))
+		return nil
 	case "admin":
 		if len(args) < 2 || args[1] != "create" {
 			return usage()
@@ -170,7 +223,7 @@ func run(args []string) error {
 }
 
 func usage() error {
-	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|version>`)
+	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|update-script <image>|version>`)
 }
 
 func newLogger(level string) *slog.Logger {
@@ -190,7 +243,11 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := store.Open(ctx, cfg.DatabaseURL)
+	// Incident 9/12: de database onbereikbaar bij de start (de node zat
+	// achter een kapotte firewall) gaf exit 1 en daarna een panic. Nu
+	// wacht de server en probeert hij opnieuw; zolang faalt de health, dus
+	// keepalived geeft het VIP af.
+	pool, err := openDBRetry(ctx, log, cfg.DatabaseURL)
 	if err != nil {
 		return err
 	}
@@ -207,7 +264,7 @@ func serve() error {
 				log.Error("migraties na alleen-lezen", "err", err)
 			}
 		})
-	} else if err := store.Migrate(ctx, pool); err != nil {
+	} else if err := migrateRetry(ctx, log, pool); err != nil {
 		return err
 	}
 	go roMon.Run(ctx, 5*time.Second)
@@ -305,6 +362,11 @@ func serve() error {
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
 	self.LoadSettings()
+	// Jonas 13/12: Instellingen → Over & updates (plugin over-updates).
+	abt := about.NewService(pool, ev, log, buildInfo())
+	abt.Build.Image = self.CurrentImage()
+	abt.Self = self
+	loc := locale.NewService(pool)
 	go self.WatchStandbys(ctx, 2*time.Minute, roMon.ReadOnly)
 	// Fase 10: pakketten en Docker bijwerken, en eigen commando's draaien.
 	upd := updates.NewService(pool, ev, runner, bus)
@@ -436,6 +498,14 @@ func serve() error {
 	hap := haproxymon.NewService(pool, &noderun.Runner{Bus: bus}, log)
 	pub.Sync = crons
 	pub.Run = &noderun.Runner{Bus: bus}
+	// Extern publiceren via Cloudflare (plugin cloudflare, 13/12): WAN
+	// 80/443 komt alleen nog van Cloudflare. Publiceren maakt eerst het
+	// proxied record; NPM krijgt de real_ip (CF-Connecting-IP); CrowdSec
+	// bant op de NPM-nodes nooit een adres van Cloudflare.
+	cfl := cloudflare.NewService(pool, ev, log, box, &noderun.Runner{Bus: bus})
+	cfl.Enabled = func() bool { return plg.Enabled(cloudflare.Plugin) }
+	pub.DNS = cfl
+	csec.ExtraWhitelist = func(ctx context.Context, n crowdsec.Node) []string { return cfl.Whitelist(ctx, n.NodeID) }
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
 	// later opruimen.
 	rpl := replace.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})
@@ -457,6 +527,12 @@ func serve() error {
 	dnet := dockernet.NewService(ev, log, &noderun.Runner{Bus: bus}, dkr, func(ctx context.Context, h dockerhost.Host) planner.Window {
 		return upd.WindowFor(ctx, h.ClusterID, h.Environment)
 	})
+	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
+	// wekelijks een read-only volume.fsck en het journal van weed mount.
+	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
+	// VIP van buiten bereikbaar (plugin vip-bereik, incident 13/12): GARP
+	// vanaf de houder als het VIP intern wel en extern niet antwoordt.
+	vrb := vipreach.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
 	// Firewall-vereisten per rol op OPNsense (plugin firewallvereisten, 7/12).
 	nrq := netreqs.NewService(pool, ev, opnSvc, nil, log)
 	// Config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -489,6 +565,7 @@ func serve() error {
 	life.DB = cmps
 	// Fase 15: de failover van de master schakelt bij Patroni eerst over.
 	upd.DB = cmps
+	secu := secupdates.NewService(pool, upd, ev)
 	kn.Changed = eval.Kick
 	// Zelf samengestelde clusters (fase 9) staan als template in de
 	// database; ze komen in het register voor de controle hieronder.
@@ -666,6 +743,7 @@ func serve() error {
 		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
 	}
 	loop("hub", hub.Run)
+	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)
 	loop("pve", pve.Run)
@@ -699,6 +777,8 @@ func serve() error {
 	loop("zabbixmon", zbm.Loop)
 	loop("firewall", fw.Loop)
 	loop("security", secs.Loop)
+	loop("baseline", secs.BaselineLoop)
+	loop("secupdates", secu.Loop)
 	loop("soc", socs.Run)
 	loop("docker", dkr.Loop)
 	loop("pbs", pbsSvc.Watch)
@@ -709,14 +789,19 @@ func serve() error {
 	loop("centralemeldingen", mcs.Loop)
 	loop("zfstune", zfs.Watch)
 	loop("dockernet", dnet.Watch)
+	loop("seaweedfsck", swc.FsckLoop)
+	loop("seaweedmount", swc.MountLoop)
+	loop("vipbereik", vrb.Loop)
 	loop("netreqs", nrq.Loop)
 	loop("configbackup", cfb.Loop)
 	loop("precopy", pcs.Loop)
 	loop("aiqueue", aiSvc.Loop)
 	loop("ollamatoegang", oac.Loop)
+	loop("cloudflare", cfl.Loop)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
 	// dan kunnen er nog regels van hem staan.
 	go oac.CleanupIfOff()
+	go cfl.CleanupIfOff()
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
 	loop("diskwear", pvh.DiskWearLoop)
 	// Backlog 43: de datastores van de Proxmox Backup Servers.
@@ -741,7 +826,13 @@ func serve() error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		runner.Run(ctx)
+		// Een panic in de taken haalt de server niet onderuit (9/12).
+		for ctx.Err() == nil && runLoop(ctx, log, "jobs", runner.Run) {
+			select {
+			case <-ctx.Done():
+			case <-time.After(10 * time.Second):
+			}
+		}
 	}()
 
 	log.Info("testvenster", "venster", cfg.TestWindow.String(), "tijdzone", time.Local.String())
@@ -754,7 +845,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, SecUpdates: secu, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,
@@ -831,6 +922,73 @@ func goLoop(ctx context.Context, log *slog.Logger, name string, run func(context
 			}
 		}
 	}()
+}
+
+// serveSafe draait serve; een panic tijdens het starten of afsluiten wordt
+// een nette fout met de stack in het log, geen crash (incident 9/12).
+func serveSafe() (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			fmt.Fprintf(os.Stderr, "panic in de server: %v\n%s", p, debug.Stack())
+			err = fmt.Errorf("panic in de server: %v", p)
+		}
+	}()
+	return serve()
+}
+
+// dbRetryMax is de langste wachttijd tussen twee pogingen om de database
+// te bereiken.
+const dbRetryMax = 30 * time.Second
+
+// openDBRetry opent de database en probeert opnieuw (2 s, oplopend tot
+// 30 s) zolang ze niet antwoordt, tot ctx afloopt (SIGTERM). Een fout in de
+// URL zelf stopt meteen.
+func openDBRetry(ctx context.Context, log *slog.Logger, url string) (*pgxpool.Pool, error) {
+	wait := 2 * time.Second
+	for try := 1; ; try++ {
+		pool, err := store.Open(ctx, url)
+		if err == nil {
+			if try > 1 {
+				log.Info("database weer bereikbaar", "pogingen", try)
+			}
+			return pool, nil
+		}
+		if _, perr := pgxpool.ParseConfig(url); perr != nil {
+			return nil, err
+		}
+		log.Warn("database niet bereikbaar; opnieuw proberen", "poging", try, "over", wait.String(), "err", err)
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, dbRetryMax)
+	}
+}
+
+// migrateRetry voert de migraties uit en probeert opnieuw als de database
+// onderweg wegvalt; een fout in een migratie zelf stopt meteen.
+func migrateRetry(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) error {
+	wait := 2 * time.Second
+	for {
+		err := store.Migrate(ctx, pool)
+		if err == nil {
+			return nil
+		}
+		pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		perr := pool.Ping(pctx)
+		cancel()
+		if perr == nil {
+			return err
+		}
+		log.Warn("migraties: database weg; opnieuw proberen", "over", wait.String(), "err", err)
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(wait):
+		}
+		wait = min(wait*2, dbRetryMax)
+	}
 }
 
 // runLoop geeft true terug als de lus door een panic stopte.

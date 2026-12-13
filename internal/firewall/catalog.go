@@ -144,8 +144,13 @@ var Catalog = []Software{
 // vormt).
 var Templates = map[string][]portSpec{
 	"authentik": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		lbl("PostgreSQL", tcp(ClassLAN, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
-		lbl("Redis", tcp(ClassCluster, "6379")), lbl("Authentik", tcp(ClassLAN, "9000", "9443"))),
+		// Hardening 13/12: PostgreSQL alleen van de clusternodes en de eigen containers.
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
+		lbl("Redis", tcp(ClassCluster, "6379")), lbl("Authentik", tcp(ClassLAN, "9000", "9443")),
+		// Pentest 13/12: de LDAP-outpost alleen voor de clusternodes en VLAN 10
+		// (de clients met LDAP, zoals network.ingress_lan van het template).
+		// In Docker schermt ldapfw.sh (DOCKER-USER, param ldap_allow) af.
+		lbl("LDAP-outpost", tcp(ClassCluster, "3389", "6636")), lbl("LDAP-outpost", tcp("192.168.10.0/24", "3389", "6636"))),
 	"keepalived-nginx":    lbl("web", tcp(ClassAny, "80", "443")),
 	"nginx-proxy-manager": slices.Concat(lbl("web", tcp(ClassAny, "80", "443")), lbl("NPM-beheer", tcp(ClassAdmin, "81"))),
 	"home-assistant":      lbl("Home Assistant", tcp(ClassLAN, "8123")),
@@ -162,10 +167,16 @@ var Templates = map[string][]portSpec{
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("cssthema", tcp(ClassLAN, "80"))),
 	"homepage": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("Homepage", tcp(ClassLAN, "80")),
-		lbl("syslog", tcp(ClassLAN, "514")), lbl("syslog", udp(ClassLAN, "514"))),
+		// Hardening 13/12: syslog alleen van de clusternodes.
+		lbl("syslog", tcp(ClassCluster, "514")), lbl("syslog", udp(ClassCluster, "514"))),
 	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassLAN, "80", "443"))),
 	"media-platform": slices.Concat(lbl("web", tcp(ClassLAN, "80", "443")),
 		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),
+		// Security 13/12: PostgreSQL (Patroni op de nodes zelf) alleen van de
+		// clusternodes en de containers van het platform, zoals pg_hba; etcd
+		// en de REST van Patroni alleen van de clusternodes.
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
+		lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
 		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
 		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081")),

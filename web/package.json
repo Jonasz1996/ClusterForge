@@ -8,7 +8,9 @@
     "build": "next build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "generate:api": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.ts"
+    "generate:api": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.ts",
+    "lint:locales": "node scripts/check-locales.mjs",
+    "demo:capture": "node demo/capture.mjs"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.1",
@@ -41,5 +43,6 @@
     "onlyBuiltDependencies": [
       "unrs-resolver"
     ]
-  }
+  },
+  "license": "AGPL-3.0-only"
 }

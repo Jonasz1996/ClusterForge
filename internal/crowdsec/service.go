@@ -61,6 +61,12 @@ type Service struct {
 	// gewone client.
 	HTTP *http.Client
 
+	// ExtraWhitelist geeft extra netten die CrowdSec op node n nooit bant
+	// (plugin cloudflare: de reeksen van Cloudflare op de NPM-nodes, zodat
+	// een ban nooit Cloudflare zelf en dus alle bezoekers raakt); nil =
+	// geen.
+	ExtraWhitelist func(ctx context.Context, n Node) []string
+
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
 	Brake *autobrake.Brake
@@ -243,7 +249,7 @@ func (s *Service) refreshPlan(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	return s.savePlan(ctx, n, Build(n.Signals(), cfg, set.Whitelist))
+	return s.savePlan(ctx, n, Build(n.Signals(), cfg, s.whitelistFor(ctx, n, set.Whitelist)))
 }
 
 // configWithPeers is de stand van n met de profielen van de andere nodes
@@ -393,7 +399,7 @@ func (s *Service) prepare(ctx context.Context, p applyParams) (script, hash stri
 	if err != nil {
 		return "", "", Plan{}, err
 	}
-	plan = Build(n.Signals(), cfg, set.Whitelist)
+	plan = Build(n.Signals(), cfg, s.whitelistFor(ctx, n, set.Whitelist))
 	if err := s.savePlan(ctx, n, plan); err != nil {
 		return "", "", Plan{}, err
 	}
@@ -461,6 +467,9 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := s.enrollTemplates(ctx, set.BouncerDefault); err != nil {
+		s.log.Warn("CrowdSec standaard aanzetten op template-nodes mislukt", "err", err)
+	}
 	nodes, err := s.Nodes(ctx)
 	if err != nil {
 		return err
@@ -489,7 +498,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			s.checkSilent(ctx, n)
 			cfg := n.Config()
 			cfg.Peers = peers[n.NodeID]
-			plan := Build(n.Signals(), cfg, set.Whitelist)
+			plan := Build(n.Signals(), cfg, s.whitelistFor(ctx, n, set.Whitelist))
 			if plan.Hash != n.PlanHash {
 				if err := s.savePlan(ctx, n, plan); err != nil {
 					return err
@@ -876,4 +885,23 @@ func (s *Service) checkSilent(ctx context.Context, n Node) {
 			s.event(ctx, events.System(), &n, "crowdsec.parser_ok", map[string]any{"source": src.Source, "parsed": src.Parsed})
 		}
 	}
+}
+
+// whitelistFor is de whitelist uit de instellingen plus wat
+// ExtraWhitelist voor deze node geeft (zonder dubbels).
+func (s *Service) whitelistFor(ctx context.Context, n Node, base []string) []string {
+	if s.ExtraWhitelist == nil {
+		return base
+	}
+	extra := s.ExtraWhitelist(ctx, n)
+	if len(extra) == 0 || ValidWhitelist(extra) != nil {
+		return base
+	}
+	out := slices.Clone(base)
+	for _, w := range extra {
+		if !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return out
 }

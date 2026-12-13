@@ -160,6 +160,7 @@ func (e AiActionRisk) Valid() bool {
 const (
 	AiActionSourceApi       AiActionSource = "api"
 	AiActionSourceAssistant AiActionSource = "assistant"
+	AiActionSourceDiagnose  AiActionSource = "diagnose"
 	AiActionSourceScan      AiActionSource = "scan"
 )
 
@@ -169,6 +170,8 @@ func (e AiActionSource) Valid() bool {
 	case AiActionSourceApi:
 		return true
 	case AiActionSourceAssistant:
+		return true
+	case AiActionSourceDiagnose:
 		return true
 	case AiActionSourceScan:
 		return true
@@ -209,17 +212,23 @@ func (e AiActionStatus) Valid() bool {
 
 // Defines values for AiAuditEntryKind.
 const (
-	AiAuditEntryKindExecute AiAuditEntryKind = "execute"
-	AiAuditEntryKindModel   AiAuditEntryKind = "model"
-	AiAuditEntryKindPropose AiAuditEntryKind = "propose"
-	AiAuditEntryKindRead    AiAuditEntryKind = "read"
-	AiAuditEntryKindReject  AiAuditEntryKind = "reject"
+	AiAuditEntryKindExecute    AiAuditEntryKind = "execute"
+	AiAuditEntryKindGuard      AiAuditEntryKind = "guard"
+	AiAuditEntryKindKillswitch AiAuditEntryKind = "killswitch"
+	AiAuditEntryKindModel      AiAuditEntryKind = "model"
+	AiAuditEntryKindPropose    AiAuditEntryKind = "propose"
+	AiAuditEntryKindRead       AiAuditEntryKind = "read"
+	AiAuditEntryKindReject     AiAuditEntryKind = "reject"
 )
 
 // Valid indicates whether the value is a known member of the AiAuditEntryKind enum.
 func (e AiAuditEntryKind) Valid() bool {
 	switch e {
 	case AiAuditEntryKindExecute:
+		return true
+	case AiAuditEntryKindGuard:
+		return true
+	case AiAuditEntryKindKillswitch:
 		return true
 	case AiAuditEntryKindModel:
 		return true
@@ -238,6 +247,7 @@ func (e AiAuditEntryKind) Valid() bool {
 const (
 	AiAuditEntrySourceApi       AiAuditEntrySource = "api"
 	AiAuditEntrySourceAssistant AiAuditEntrySource = "assistant"
+	AiAuditEntrySourceDiagnose  AiAuditEntrySource = "diagnose"
 	AiAuditEntrySourceGui       AiAuditEntrySource = "gui"
 	AiAuditEntrySourceScan      AiAuditEntrySource = "scan"
 )
@@ -248,6 +258,8 @@ func (e AiAuditEntrySource) Valid() bool {
 	case AiAuditEntrySourceApi:
 		return true
 	case AiAuditEntrySourceAssistant:
+		return true
+	case AiAuditEntrySourceDiagnose:
 		return true
 	case AiAuditEntrySourceGui:
 		return true
@@ -261,6 +273,7 @@ func (e AiAuditEntrySource) Valid() bool {
 // Defines values for AiFindingSeverity.
 const (
 	AiFindingSeverityHoog    AiFindingSeverity = "hoog"
+	AiFindingSeverityInfo    AiFindingSeverity = "info"
 	AiFindingSeverityKritiek AiFindingSeverity = "kritiek"
 	AiFindingSeverityLaag    AiFindingSeverity = "laag"
 	AiFindingSeverityMiddel  AiFindingSeverity = "middel"
@@ -270,6 +283,8 @@ const (
 func (e AiFindingSeverity) Valid() bool {
 	switch e {
 	case AiFindingSeverityHoog:
+		return true
+	case AiFindingSeverityInfo:
 		return true
 	case AiFindingSeverityKritiek:
 		return true
@@ -284,14 +299,17 @@ func (e AiFindingSeverity) Valid() bool {
 
 // Defines values for AiJobKind.
 const (
-	AiJobKindAsk  AiJobKind = "ask"
-	AiJobKindScan AiJobKind = "scan"
+	AiJobKindAsk      AiJobKind = "ask"
+	AiJobKindDiagnose AiJobKind = "diagnose"
+	AiJobKindScan     AiJobKind = "scan"
 )
 
 // Valid indicates whether the value is a known member of the AiJobKind enum.
 func (e AiJobKind) Valid() bool {
 	switch e {
 	case AiJobKindAsk:
+		return true
+	case AiJobKindDiagnose:
 		return true
 	case AiJobKindScan:
 		return true
@@ -342,6 +360,60 @@ func (e AiMessageRole) Valid() bool {
 	case AiMessageRoleAssistant:
 		return true
 	case AiMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiScanKind.
+const (
+	AiScanKindDiagnose AiScanKind = "diagnose"
+	AiScanKindScan     AiScanKind = "scan"
+)
+
+// Valid indicates whether the value is a known member of the AiScanKind enum.
+func (e AiScanKind) Valid() bool {
+	switch e {
+	case AiScanKindDiagnose:
+		return true
+	case AiScanKindScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiSettingsProvider.
+const (
+	AiSettingsProviderAnthropic AiSettingsProvider = "anthropic"
+	AiSettingsProviderOllama    AiSettingsProvider = "ollama"
+)
+
+// Valid indicates whether the value is a known member of the AiSettingsProvider enum.
+func (e AiSettingsProvider) Valid() bool {
+	switch e {
+	case AiSettingsProviderAnthropic:
+		return true
+	case AiSettingsProviderOllama:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiSettingsInputProvider.
+const (
+	AiSettingsInputProviderAnthropic AiSettingsInputProvider = "anthropic"
+	AiSettingsInputProviderOllama    AiSettingsInputProvider = "ollama"
+)
+
+// Valid indicates whether the value is a known member of the AiSettingsInputProvider enum.
+func (e AiSettingsInputProvider) Valid() bool {
+	switch e {
+	case AiSettingsInputProviderAnthropic:
+		return true
+	case AiSettingsInputProviderOllama:
 		return true
 	default:
 		return false
@@ -4500,6 +4572,90 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for SeaweedCheckNoticeLevel.
+const (
+	SeaweedCheckNoticeLevelCrit SeaweedCheckNoticeLevel = "crit"
+	SeaweedCheckNoticeLevelWarn SeaweedCheckNoticeLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedCheckNoticeLevel enum.
+func (e SeaweedCheckNoticeLevel) Valid() bool {
+	switch e {
+	case SeaweedCheckNoticeLevelCrit:
+		return true
+	case SeaweedCheckNoticeLevelWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeaweedFsckRunState.
+const (
+	SeaweedFsckRunStateClean   SeaweedFsckRunState = "clean"
+	SeaweedFsckRunStateFailed  SeaweedFsckRunState = "failed"
+	SeaweedFsckRunStateMissing SeaweedFsckRunState = "missing"
+	SeaweedFsckRunStateRunning SeaweedFsckRunState = "running"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedFsckRunState enum.
+func (e SeaweedFsckRunState) Valid() bool {
+	switch e {
+	case SeaweedFsckRunStateClean:
+		return true
+	case SeaweedFsckRunStateFailed:
+		return true
+	case SeaweedFsckRunStateMissing:
+		return true
+	case SeaweedFsckRunStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SeaweedFsckRunTrigger.
+const (
+	SeaweedFsckRunTriggerManual       SeaweedFsckRunTrigger = "manual"
+	SeaweedFsckRunTriggerMountRestart SeaweedFsckRunTrigger = "mount_restart"
+	SeaweedFsckRunTriggerSchedule     SeaweedFsckRunTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the SeaweedFsckRunTrigger enum.
+func (e SeaweedFsckRunTrigger) Valid() bool {
+	switch e {
+	case SeaweedFsckRunTriggerManual:
+		return true
+	case SeaweedFsckRunTriggerMountRestart:
+		return true
+	case SeaweedFsckRunTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecurityBaselineInputMode.
+const (
+	SecurityBaselineInputModeAuto     SecurityBaselineInputMode = "auto"
+	SecurityBaselineInputModeUit      SecurityBaselineInputMode = "uit"
+	SecurityBaselineInputModeVoorstel SecurityBaselineInputMode = "voorstel"
+)
+
+// Valid indicates whether the value is a known member of the SecurityBaselineInputMode enum.
+func (e SecurityBaselineInputMode) Valid() bool {
+	switch e {
+	case SecurityBaselineInputModeAuto:
+		return true
+	case SecurityBaselineInputModeUit:
+		return true
+	case SecurityBaselineInputModeVoorstel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityScanInputProfile.
 const (
 	Snel      SecurityScanInputProfile = "snel"
@@ -5243,19 +5399,19 @@ func (e TestRunResult) Valid() bool {
 
 // Defines values for TimelineEntryClass.
 const (
-	Change  TimelineEntryClass = "change"
-	Info    TimelineEntryClass = "info"
-	Symptom TimelineEntryClass = "symptom"
+	TimelineEntryClassChange  TimelineEntryClass = "change"
+	TimelineEntryClassInfo    TimelineEntryClass = "info"
+	TimelineEntryClassSymptom TimelineEntryClass = "symptom"
 )
 
 // Valid indicates whether the value is a known member of the TimelineEntryClass enum.
 func (e TimelineEntryClass) Valid() bool {
 	switch e {
-	case Change:
+	case TimelineEntryClassChange:
 		return true
-	case Info:
+	case TimelineEntryClassInfo:
 		return true
-	case Symptom:
+	case TimelineEntryClassSymptom:
 		return true
 	default:
 		return false
@@ -6321,6 +6477,65 @@ func (e GetZabbixOverviewParamsWindow) Valid() bool {
 	}
 }
 
+// AboutRelease defines model for AboutRelease.
+type AboutRelease struct {
+	// Branch De branch of commit waarop de release getagd is
+	Branch string `json:"branch"`
+	Name   string `json:"name"`
+
+	// Newer Nieuwer dan deze installatie
+	Newer bool `json:"newer"`
+
+	// Notes Release-notes (Markdown)
+	Notes       string    `json:"notes"`
+	Prerelease  bool      `json:"prerelease"`
+	PublishedAt time.Time `json:"published_at"`
+	Tag         string    `json:"tag"`
+	Url         string    `json:"url"`
+}
+
+// AboutSettings defines model for AboutSettings.
+type AboutSettings struct {
+	CoffeeUrl string `json:"coffee_url"`
+	DocsUrl   string `json:"docs_url"`
+
+	// ImageRepo Image zonder tag waarin de releases staan; leeg = de repository van het huidige image
+	ImageRepo   string `json:"image_repo"`
+	Prereleases bool   `json:"prereleases"`
+
+	// ReleaseUrl https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken
+	ReleaseUrl string     `json:"release_url"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+}
+
+// AboutStatus defines model for AboutStatus.
+type AboutStatus struct {
+	// Blocked Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen)
+	Blocked *string `json:"blocked,omitempty"`
+	Build   struct {
+		BuildDate string `json:"build_date"`
+		Commit    string `json:"commit"`
+		Image     string `json:"image"`
+		Version   string `json:"version"`
+	} `json:"build"`
+	CanUpdate  bool          `json:"can_update"`
+	CheckError *string       `json:"check_error,omitempty"`
+	CheckedAt  *time.Time    `json:"checked_at,omitempty"`
+	Latest     *AboutRelease `json:"latest,omitempty"`
+
+	// Managed Beheerd door ClusterForge (draait als ClusterForge-cluster)
+	Managed bool `json:"managed"`
+
+	// Mode compose (een server) of cluster (ClusterForge-cluster)
+	Mode        string         `json:"mode"`
+	Releases    []AboutRelease `json:"releases"`
+	Settings    AboutSettings  `json:"settings"`
+	TargetImage *string        `json:"target_image,omitempty"`
+
+	// Update Er is een nieuwere release
+	Update bool `json:"update"`
+}
+
 // AgentConnection online bij een heartbeat in de laatste 30 s, late tot 90 s, daarna offline
 type AgentConnection string
 
@@ -6493,8 +6708,11 @@ type AgentUpgradeStarted struct {
 
 // AiAction defines model for AiAction.
 type AiAction struct {
-	Args map[string]interface{}                    `json:"args"`
-	Body nullable.Nullable[map[string]interface{}] `json:"body"`
+	Args map[string]interface{} `json:"args"`
+
+	// Backup De snapshot vóór de fix ({snapshot, node}) of {skipped: reden}; null als er geen nodig was
+	Backup interface{}                               `json:"backup,omitempty"`
+	Body   nullable.Nullable[map[string]interface{}] `json:"body"`
 
 	// ConfirmFields Bevestigingen die de knop kan vragen: confirm (slug), password, totp_code
 	ConfirmFields  []string                              `json:"confirm_fields"`
@@ -6503,14 +6721,20 @@ type AiAction struct {
 	DecidedAt      nullable.Nullable[time.Time]          `json:"decided_at"`
 
 	// DecidedBy Wie bevestigde of weigerde
-	DecidedBy string             `json:"decided_by"`
-	ExpiresAt time.Time          `json:"expires_at"`
-	Id        openapi_types.UUID `json:"id"`
+	DecidedBy string `json:"decided_by"`
+
+	// Disruptive Kan een dienst even stilleggen: eerst een snapshot en de vangrails (nooit twee clusterleden tegelijk)
+	Disruptive *bool              `json:"disruptive,omitempty"`
+	ExpiresAt  time.Time          `json:"expires_at"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// JobId De taak die de actie startte
-	JobId  nullable.Nullable[openapi_types.UUID] `json:"job_id"`
-	Label  string                                `json:"label"`
-	Method string                                `json:"method"`
+	JobId nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	Label string                                `json:"label"`
+
+	// Lockout Firewall of SSH: de AI voert dit nooit uit
+	Lockout *bool  `json:"lockout,omitempty"`
+	Method  string `json:"method"`
 
 	// Path De aanroep van de API van ClusterForge (zonder /api/v1)
 	Path   string `json:"path"`
@@ -6588,7 +6812,10 @@ type AiConversationDetail struct {
 // AiExecuteInput defines model for AiExecuteInput.
 type AiExecuteInput struct {
 	// Confirm De slug van een prodcluster
-	Confirm  *string `json:"confirm,omitempty"`
+	Confirm *string `json:"confirm,omitempty"`
+
+	// NoBackup Uitvoeren zonder snapshot vooraf (alleen als de server no_backup antwoordde: geen Proxmox-gast of een heel cluster)
+	NoBackup *bool   `json:"no_backup,omitempty"`
 	Password *string `json:"password,omitempty"`
 	TotpCode *string `json:"totp_code,omitempty"`
 }
@@ -6596,6 +6823,9 @@ type AiExecuteInput struct {
 // AiExecuteResult defines model for AiExecuteResult.
 type AiExecuteResult struct {
 	Action AiAction `json:"action"`
+
+	// Backup De naam van de snapshot vóór de fix, of leeg
+	Backup *string `json:"backup,omitempty"`
 
 	// Result Het antwoord van de API
 	Result interface{} `json:"result"`
@@ -6606,8 +6836,11 @@ type AiExecuteResult struct {
 
 // AiFinding defines model for AiFinding.
 type AiFinding struct {
-	Actions  []string          `json:"actions"`
-	Cause    string            `json:"cause"`
+	Actions []string `json:"actions"`
+	Cause   string   `json:"cause"`
+
+	// Command Diagnose: het exacte commando of de diff van de fix (om te lezen; uitvoeren alleen via een voorstel met Ja)
+	Command  *string           `json:"command,omitempty"`
 	Fix      string            `json:"fix"`
 	Impact   string            `json:"impact"`
 	Link     string            `json:"link"`
@@ -6735,15 +6968,38 @@ type AiScan struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// InputChars Hoeveel tekens van de toestand het model kreeg
-	InputChars int    `json:"input_chars"`
-	Model      string `json:"model"`
-	Summary    string `json:"summary"`
+	InputChars int        `json:"input_chars"`
+	Kind       AiScanKind `json:"kind"`
+	Model      string     `json:"model"`
+	Summary    string     `json:"summary"`
 }
+
+// AiScanKind defines model for AiScan.Kind.
+type AiScanKind string
 
 // AiSettings defines model for AiSettings.
 type AiSettings struct {
 	// AllowCommands De AI mag shellcommando's voorstellen (altijd met bevestiging)
-	AllowCommands  bool `json:"allow_commands"`
+	AllowCommands bool `json:"allow_commands"`
+
+	// CloudKeyLast4 De laatste 4 tekens van de sleutel; de sleutel zelf komt nooit terug
+	CloudKeyLast4 string `json:"cloud_key_last4"`
+
+	// CloudKeySet Er is een API-sleutel van Anthropic bewaard (versleuteld)
+	CloudKeySet bool `json:"cloud_key_set"`
+
+	// CloudModel Het model van Anthropic, zoals claude-opus-5-5
+	CloudModel string `json:"cloud_model"`
+
+	// KillSwitch Kill-switch aan: de AI vraagt, stelt voor en voert niets uit
+	KillSwitch   bool                         `json:"kill_switch"`
+	KillSwitchAt nullable.Nullable[time.Time] `json:"kill_switch_at"`
+
+	// KillSwitchBy Wie de kill-switch het laatst omzette
+	KillSwitchBy string `json:"kill_switch_by"`
+
+	// KillSwitchEnv De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH)
+	KillSwitchEnv  bool `json:"kill_switch_env"`
 	MaxWaitMinutes int  `json:"max_wait_minutes"`
 
 	// Model Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander
@@ -6754,6 +7010,9 @@ type AiSettings struct {
 
 	// OllamaUrl Het adres van Ollama, zoals http://192.168.10.151:11434
 	OllamaUrl string `json:"ollama_url"`
+
+	// Provider Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+	Provider AiSettingsProvider `json:"provider"`
 
 	// ReleaseAtEnd Het model niet langer in de GPU houden dan het venster (keep_alive tot het einde), tenzij het al langer geladen was; nooit korter dan het al had
 	ReleaseAtEnd          bool                         `json:"release_at_end"`
@@ -6768,20 +7027,36 @@ type AiSettings struct {
 	WindowsLabel string `json:"windows_label"`
 }
 
+// AiSettingsProvider Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+type AiSettingsProvider string
+
 // AiSettingsInput defines model for AiSettingsInput.
 type AiSettingsInput struct {
-	AllowCommands         bool    `json:"allow_commands"`
-	MaxWaitMinutes        int     `json:"max_wait_minutes"`
-	Model                 string  `json:"model"`
-	NumCtx                int     `json:"num_ctx"`
-	OllamaUrl             string  `json:"ollama_url"`
-	Password              *string `json:"password,omitempty"`
-	ReleaseAtEnd          bool    `json:"release_at_end"`
-	RequestTimeoutSeconds int     `json:"request_timeout_seconds"`
-	TotpCode              *string `json:"totp_code,omitempty"`
-	ViewerAccess          bool    `json:"viewer_access"`
-	Windows               string  `json:"windows"`
+	AllowCommands bool `json:"allow_commands"`
+
+	// ClearCloudKey De bewaarde sleutel wissen
+	ClearCloudKey *bool `json:"clear_cloud_key,omitempty"`
+
+	// CloudKey Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden
+	CloudKey       *string `json:"cloud_key,omitempty"`
+	CloudModel     *string `json:"cloud_model,omitempty"`
+	MaxWaitMinutes int     `json:"max_wait_minutes"`
+	Model          string  `json:"model"`
+	NumCtx         int     `json:"num_ctx"`
+	OllamaUrl      string  `json:"ollama_url"`
+	Password       *string `json:"password,omitempty"`
+
+	// Provider Leeg = ollama
+	Provider              *AiSettingsInputProvider `json:"provider,omitempty"`
+	ReleaseAtEnd          bool                     `json:"release_at_end"`
+	RequestTimeoutSeconds int                      `json:"request_timeout_seconds"`
+	TotpCode              *string                  `json:"totp_code,omitempty"`
+	ViewerAccess          bool                     `json:"viewer_access"`
+	Windows               string                   `json:"windows"`
 }
+
+// AiSettingsInputProvider Leeg = ollama
+type AiSettingsInputProvider string
 
 // AiStatus defines model for AiStatus.
 type AiStatus struct {
@@ -11858,7 +12133,10 @@ type DockerSubnetsNode struct {
 	RestartNeeded bool `json:"restart_needed"`
 
 	// Running Draaiende containers
-	Running int     `json:"running"`
+	Running int `json:"running"`
+
+	// Skipped De plugin slaat deze node over, en waarom (TrueNAS)
+	Skipped *string `json:"skipped,omitempty"`
 	Window  *string `json:"window,omitempty"`
 }
 
@@ -14656,6 +14934,12 @@ type KubeWorkloadKind string
 // KubeWorkloadState defines model for KubeWorkload.State.
 type KubeWorkloadState string
 
+// LocaleSettings defines model for LocaleSettings.
+type LocaleSettings struct {
+	Available     []string `json:"available"`
+	DefaultLocale string   `json:"default_locale"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Inherited Geen eigen tijd; die van de regel ervoor
@@ -15089,6 +15373,12 @@ type Me struct {
 	// AuthentikLinked Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)
 	AuthentikLinked *bool  `json:"authentik_linked,omitempty"`
 	CsrfToken       string `json:"csrf_token"`
+
+	// DefaultLocale De standaardtaal van deze installatie
+	DefaultLocale *string `json:"default_locale,omitempty"`
+
+	// Locale Je eigen taal (13/12); leeg = de standaardtaal
+	Locale *string `json:"locale,omitempty"`
 
 	// Mfa Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)
 	Mfa              bool      `json:"mfa"`
@@ -15718,9 +16008,17 @@ type NotifySettings struct {
 	UpdatedAt      *time.Time  `json:"updated_at,omitempty"`
 }
 
+// NtfyAdminPassword defines model for NtfyAdminPassword.
+type NtfyAdminPassword struct {
+	Password string `json:"password"`
+	Url      string `json:"url"`
+	User     string `json:"user"`
+}
+
 // NtfyAppToken defines model for NtfyAppToken.
 type NtfyAppToken struct {
 	App   string `json:"app"`
+	Read  bool   `json:"read"`
 	Token string `json:"token"`
 	Topic string `json:"topic"`
 	Url   string `json:"url"`
@@ -15751,8 +16049,11 @@ type NtfyInfo struct {
 	Internal string `json:"internal"`
 
 	// On De parameter ntfy staat aan
-	On    bool   `json:"on"`
-	Topic string `json:"topic"`
+	On bool `json:"on"`
+
+	// Readers Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers)
+	Readers []string `json:"readers"`
+	Topic   string   `json:"topic"`
 
 	// Url Waar de app ntfy opent
 	Url string `json:"url"`
@@ -17149,6 +17450,65 @@ type RunbookSteps struct {
 	} `json:"steps"`
 }
 
+// SeaweedCheckCluster defines model for SeaweedCheckCluster.
+type SeaweedCheckCluster struct {
+	ClusterId openapi_types.UUID `json:"cluster_id"`
+
+	// FsckNode Node waarop volume.fsck loopt (de leider van de masters als het kan)
+	FsckNode string               `json:"fsck_node"`
+	Last     *SeaweedFsckRun      `json:"last,omitempty"`
+	Name     string               `json:"name"`
+	NextRun  time.Time            `json:"next_run"`
+	Nodes    []SeaweedCheckNode   `json:"nodes"`
+	Notices  []SeaweedCheckNotice `json:"notices"`
+	Running  bool                 `json:"running"`
+	Runs     []SeaweedFsckRun     `json:"runs"`
+	Versions []string             `json:"versions"`
+}
+
+// SeaweedCheckMount defines model for SeaweedCheckMount.
+type SeaweedCheckMount struct {
+	Error       *string              `json:"error,omitempty"`
+	LastUnclean *time.Time           `json:"last_unclean,omitempty"`
+	Measure     *SeaweedMountMeasure `json:"measure,omitempty"`
+	MeasuredAt  *time.Time           `json:"measured_at,omitempty"`
+	Storm       bool                 `json:"storm"`
+	Unit        string               `json:"unit"`
+}
+
+// SeaweedCheckNode defines model for SeaweedCheckNode.
+type SeaweedCheckNode struct {
+	Hostname string             `json:"hostname"`
+	Leader   bool               `json:"leader"`
+	Mount    *SeaweedCheckMount `json:"mount,omitempty"`
+	NodeId   openapi_types.UUID `json:"node_id"`
+	Online   bool               `json:"online"`
+	Roles    []string           `json:"roles"`
+	Version  string             `json:"version"`
+}
+
+// SeaweedCheckNotice defines model for SeaweedCheckNotice.
+type SeaweedCheckNotice struct {
+	Level SeaweedCheckNoticeLevel `json:"level"`
+	Text  string                  `json:"text"`
+}
+
+// SeaweedCheckNoticeLevel defines model for SeaweedCheckNotice.Level.
+type SeaweedCheckNoticeLevel string
+
+// SeaweedCheckView defines model for SeaweedCheckView.
+type SeaweedCheckView struct {
+	Clusters []SeaweedCheckCluster `json:"clusters"`
+	Hour     int                   `json:"hour"`
+
+	// StormLines Zoveel 404-regels in het venster is een storm
+	StormLines     int `json:"storm_lines"`
+	StormWindowMin int `json:"storm_window_min"`
+
+	// Weekday Dag van de wekelijkse controle (0 zondag)
+	Weekday int `json:"weekday"`
+}
+
 // SeaweedFacts SeaweedFS op de node (vanaf protocol 26); zie pkg/protocol/seaweed.go. Geheimen staan er nooit in.
 type SeaweedFacts struct {
 	Configs *[]struct {
@@ -17211,12 +17571,88 @@ type SeaweedFacts struct {
 	} `json:"volume,omitempty"`
 }
 
+// SeaweedFsckFile defines model for SeaweedFsckFile.
+type SeaweedFsckFile struct {
+	AllCopies  bool     `json:"all_copies"`
+	Nodes      []string `json:"nodes"`
+	Path       string   `json:"path"`
+	VolumeGone *bool    `json:"volume_gone,omitempty"`
+	Volumes    []int    `json:"volumes"`
+}
+
+// SeaweedFsckRun defines model for SeaweedFsckRun.
+type SeaweedFsckRun struct {
+	ClusterId  openapi_types.UUID `json:"cluster_id"`
+	Error      string             `json:"error"`
+	Files      []SeaweedFsckFile  `json:"files"`
+	FinishedAt *time.Time         `json:"finished_at,omitempty"`
+	Hostname   string             `json:"hostname"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Lost Bestanden met chunks die op alle kopieën ontbreken
+	Lost   int                 `json:"lost"`
+	NodeId *openapi_types.UUID `json:"node_id,omitempty"`
+	Output *string             `json:"output,omitempty"`
+
+	// Partial Bestanden met chunks die op een deel van de kopieën ontbreken
+	Partial   int                   `json:"partial"`
+	StartedAt time.Time             `json:"started_at"`
+	State     SeaweedFsckRunState   `json:"state"`
+	Trigger   SeaweedFsckRunTrigger `json:"trigger"`
+}
+
+// SeaweedFsckRunState defines model for SeaweedFsckRun.State.
+type SeaweedFsckRunState string
+
+// SeaweedFsckRunTrigger defines model for SeaweedFsckRun.Trigger.
+type SeaweedFsckRunTrigger string
+
+// SeaweedFsckStarted defines model for SeaweedFsckStarted.
+type SeaweedFsckStarted struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+// SeaweedMountMeasure defines model for SeaweedMountMeasure.
+type SeaweedMountMeasure struct {
+	Active string `json:"active"`
+	Fids   int    `json:"fids"`
+
+	// Lines Regels over een niet gevonden chunk in het venster
+	Lines int `json:"lines"`
+
+	// Restarts NRestarts van systemd (herstarts na crash
+	Restarts int      `json:"restarts"`
+	Result   string   `json:"result"`
+	Samples  []string `json:"samples"`
+	Started  string   `json:"started"`
+	Top      []struct {
+		Count int    `json:"count"`
+		Fid   string `json:"fid"`
+	} `json:"top"`
+}
+
 // SecurityAcceptInput defines model for SecurityAcceptInput.
 type SecurityAcceptInput struct {
 	// Days Na zoveel dagen weer open; leeg is voor altijd
 	Days *int   `json:"days,omitempty"`
 	Note string `json:"note"`
 }
+
+// SecurityBaselineInput Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard.
+type SecurityBaselineInput struct {
+	ClusterId    *openapi_types.UUID        `json:"cluster_id,omitempty"`
+	Files        *bool                      `json:"files,omitempty"`
+	Mode         *SecurityBaselineInputMode `json:"mode,omitempty"`
+	PasswordAuth *bool                      `json:"password_auth,omitempty"`
+	Reset        *bool                      `json:"reset,omitempty"`
+	Scope        *string                    `json:"scope,omitempty"`
+	Services     *bool                      `json:"services,omitempty"`
+	Ssh          *bool                      `json:"ssh,omitempty"`
+	Sysctl       *bool                      `json:"sysctl,omitempty"`
+}
+
+// SecurityBaselineInputMode defines model for SecurityBaselineInput.Mode.
+type SecurityBaselineInputMode string
 
 // SecurityFixInput defines model for SecurityFixInput.
 type SecurityFixInput struct {
@@ -17290,6 +17726,21 @@ type SecurityToolSchedule struct {
 
 // SecurityToolScheduleSchedule defines model for SecurityToolSchedule.Schedule.
 type SecurityToolScheduleSchedule string
+
+// SecurityUpdatesInput defines model for SecurityUpdatesInput.
+type SecurityUpdatesInput struct {
+	// DockerMedia Op media-clusters in het venster ook de Docker-images bijwerken
+	DockerMedia bool `json:"docker_media"`
+
+	// KevNow KEV-pakketten meteen bijwerken
+	KevNow bool `json:"kev_now"`
+}
+
+// SecurityUpdatesRunInput defines model for SecurityUpdatesRunInput.
+type SecurityUpdatesRunInput struct {
+	// Group cluster:<uuid> of node:<uuid>
+	Group string `json:"group"`
+}
 
 // SelfGuest defines model for SelfGuest.
 type SelfGuest struct {
@@ -17556,16 +18007,25 @@ type SocCount struct {
 // SocCoverage defines model for SocCoverage.
 type SocCoverage struct {
 	// Bouncer Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
-	Bouncer         string                                `json:"bouncer"`
-	ClusterId       nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
-	ClusterName     string                                `json:"cluster_name"`
-	Crowdsec        SocState                              `json:"crowdsec"`
-	Firewall        SocState                              `json:"firewall"`
-	Gaps            []string                              `json:"gaps"`
-	Hostname        string                                `json:"hostname"`
-	NodeId          openapi_types.UUID                    `json:"node_id"`
-	Online          bool                                  `json:"online"`
-	SecurityUpdates int                                   `json:"security_updates"`
+	Bouncer string `json:"bouncer"`
+
+	// BouncerCause Waarom de bouncer niet draait.
+	BouncerCause *string                               `json:"bouncer_cause,omitempty"`
+	ClusterId    nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName  string                                `json:"cluster_name"`
+	Crowdsec     SocState                              `json:"crowdsec"`
+
+	// CrowdsecCause Waarom CrowdSec fout, uit of onbekend is.
+	CrowdsecCause *string  `json:"crowdsec_cause,omitempty"`
+	Firewall      SocState `json:"firewall"`
+
+	// FirewallCause Waarom de firewall fout, uit of onbekend is (hardening 13/12).
+	FirewallCause   *string            `json:"firewall_cause,omitempty"`
+	Gaps            []string           `json:"gaps"`
+	Hostname        string             `json:"hostname"`
+	NodeId          openapi_types.UUID `json:"node_id"`
+	Online          bool               `json:"online"`
+	SecurityUpdates int                `json:"security_updates"`
 
 	// Zabbix Fase 33: on (bewaakt en bereikbaar), down (Zabbix ziet de node niet), missing (geen Zabbix-host); leeg zonder Zabbix. Telt niet mee in de score.
 	Zabbix string `json:"zabbix"`
@@ -19968,6 +20428,17 @@ type JobsStarted struct {
 	JobIds []openapi_types.UUID `json:"job_ids"`
 }
 
+// UpdateToReleaseJSONBody defines parameters for UpdateToRelease.
+type UpdateToReleaseJSONBody struct {
+	// HostNodeId Op een server de node met de agent op de host; leeg = de herkende host
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	Tag      string  `json:"tag"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // SetAgentEndpointsJSONBody defines parameters for SetAgentEndpoints.
 type SetAgentEndpointsJSONBody struct {
 	// NatsUrl host:poort, bijvoorbeeld 192.168.113.153:4222; leeg is de standaard
@@ -20028,6 +20499,13 @@ type ListAiAuditParams struct {
 type AskAiJSONBody struct {
 	ConversationId nullable.Nullable[openapi_types.UUID] `json:"conversation_id,omitempty"`
 	Question       string                                `json:"question"`
+}
+
+// SetAiKillSwitchJSONBody defines parameters for SetAiKillSwitch.
+type SetAiKillSwitchJSONBody struct {
+	On       bool    `json:"on"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
 }
 
 // TestAiJSONBody defines parameters for TestAi.
@@ -20233,6 +20711,11 @@ type UnblockLoginJSONBody struct {
 
 	// Key Gebruikersnaam of adres
 	Key string `json:"key"`
+}
+
+// PutMyLocaleJSONBody defines parameters for PutMyLocale.
+type PutMyLocaleJSONBody struct {
+	Locale nullable.Nullable[string] `json:"locale,omitempty"`
 }
 
 // UnlinkOidcAccountJSONBody defines parameters for UnlinkOidcAccount.
@@ -20842,6 +21325,11 @@ type ListKubeWorkloadsParams struct {
 	System *KubeSystem `form:"system,omitempty" json:"system,omitempty"`
 }
 
+// PutLocaleJSONBody defines parameters for PutLocale.
+type PutLocaleJSONBody struct {
+	DefaultLocale string `json:"default_locale"`
+}
+
 // GetMapParams defines parameters for GetMap.
 type GetMapParams struct {
 	Layer       GetMapParamsLayer   `form:"layer" json:"layer"`
@@ -20962,10 +21450,19 @@ type TestNotifyParams struct {
 	Channel *string `form:"channel,omitempty" json:"channel,omitempty"`
 }
 
+// RevealNtfyAdminPasswordJSONBody defines parameters for RevealNtfyAdminPassword.
+type RevealNtfyAdminPasswordJSONBody struct {
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // RevealNtfyAppTokenJSONBody defines parameters for RevealNtfyAppToken.
 type RevealNtfyAppTokenJSONBody struct {
 	App      string  `json:"app"`
 	Password *string `json:"password,omitempty"`
+
+	// Read Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken
+	Read     *bool   `json:"read,omitempty"`
 	TotpCode *string `json:"totp_code,omitempty"`
 }
 
@@ -21378,6 +21875,12 @@ type SetZfsHostTuningJSONBody struct {
 	Mode ZfsMode `json:"mode"`
 }
 
+// PutAboutSettingsJSONRequestBody defines body for PutAboutSettings for application/json ContentType.
+type PutAboutSettingsJSONRequestBody = AboutSettings
+
+// UpdateToReleaseJSONRequestBody defines body for UpdateToRelease for application/json ContentType.
+type UpdateToReleaseJSONRequestBody UpdateToReleaseJSONBody
+
 // SetAgentEndpointsJSONRequestBody defines body for SetAgentEndpoints for application/json ContentType.
 type SetAgentEndpointsJSONRequestBody SetAgentEndpointsJSONBody
 
@@ -21410,6 +21913,9 @@ type RejectAiActionJSONRequestBody RejectAiActionJSONBody
 
 // AskAiJSONRequestBody defines body for AskAi for application/json ContentType.
 type AskAiJSONRequestBody AskAiJSONBody
+
+// SetAiKillSwitchJSONRequestBody defines body for SetAiKillSwitch for application/json ContentType.
+type SetAiKillSwitchJSONRequestBody SetAiKillSwitchJSONBody
 
 // UpdateAiSettingsJSONRequestBody defines body for UpdateAiSettings for application/json ContentType.
 type UpdateAiSettingsJSONRequestBody = AiSettingsInput
@@ -21477,6 +21983,9 @@ type LoginJSONRequestBody = LoginRequest
 // UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
 type UnblockLoginJSONRequestBody UnblockLoginJSONBody
 
+// PutMyLocaleJSONRequestBody defines body for PutMyLocale for application/json ContentType.
+type PutMyLocaleJSONRequestBody PutMyLocaleJSONBody
+
 // UnlinkOidcAccountJSONRequestBody defines body for UnlinkOidcAccount for application/json ContentType.
 type UnlinkOidcAccountJSONRequestBody UnlinkOidcAccountJSONBody
 
@@ -21512,6 +22021,9 @@ type ComposeBlueprintJSONRequestBody = Composition
 
 // SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
 type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
+
+// SetCloudflareSettingsJSONRequestBody defines body for SetCloudflareSettings for application/json ContentType.
+type SetCloudflareSettingsJSONRequestBody = PveObject
 
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterInput
@@ -21870,6 +22382,9 @@ type RemoveKubeNodeJSONRequestBody = KubeRemoveNodeInput
 // RestoreKubeSnapshotJSONRequestBody defines body for RestoreKubeSnapshot for application/json ContentType.
 type RestoreKubeSnapshotJSONRequestBody = KubeRestoreInput
 
+// PutLocaleJSONRequestBody defines body for PutLocale for application/json ContentType.
+type PutLocaleJSONRequestBody PutLocaleJSONBody
+
 // QueryLogsJSONRequestBody defines body for QueryLogs for application/json ContentType.
 type QueryLogsJSONRequestBody = LogQueryInput
 
@@ -21917,6 +22432,9 @@ type MuteNotifyJSONRequestBody MuteNotifyJSONBody
 
 // SendNotifyNowJSONRequestBody defines body for SendNotifyNow for application/json ContentType.
 type SendNotifyNowJSONRequestBody SendNotifyNowJSONBody
+
+// RevealNtfyAdminPasswordJSONRequestBody defines body for RevealNtfyAdminPassword for application/json ContentType.
+type RevealNtfyAdminPasswordJSONRequestBody RevealNtfyAdminPasswordJSONBody
 
 // RevealNtfyAppTokenJSONRequestBody defines body for RevealNtfyAppToken for application/json ContentType.
 type RevealNtfyAppTokenJSONRequestBody RevealNtfyAppTokenJSONBody
@@ -22071,6 +22589,9 @@ type AcceptRiskFindingJSONRequestBody = RiskAcceptanceInput
 // RiskWhatIfJSONRequestBody defines body for RiskWhatIf for application/json ContentType.
 type RiskWhatIfJSONRequestBody = RiskWhatIfInput
 
+// SetSecurityBaselineJSONRequestBody defines body for SetSecurityBaseline for application/json ContentType.
+type SetSecurityBaselineJSONRequestBody = SecurityBaselineInput
+
 // AcceptSecurityFindingJSONRequestBody defines body for AcceptSecurityFinding for application/json ContentType.
 type AcceptSecurityFindingJSONRequestBody = SecurityAcceptInput
 
@@ -22118,6 +22639,12 @@ type SetSecurityToolOffJSONRequestBody SetSecurityToolOffJSONBody
 
 // SetSecurityToolScheduleJSONRequestBody defines body for SetSecurityToolSchedule for application/json ContentType.
 type SetSecurityToolScheduleJSONRequestBody = SecurityToolSchedule
+
+// SetSecurityUpdatesJSONRequestBody defines body for SetSecurityUpdates for application/json ContentType.
+type SetSecurityUpdatesJSONRequestBody = SecurityUpdatesInput
+
+// RunSecurityUpdatesJSONRequestBody defines body for RunSecurityUpdates for application/json ContentType.
+type RunSecurityUpdatesJSONRequestBody = SecurityUpdatesRunInput
 
 // SetSelfLocationJSONRequestBody defines body for SetSelfLocation for application/json ContentType.
 type SetSelfLocationJSONRequestBody = SelfLocationInput
@@ -22217,6 +22744,18 @@ type SetZfsHostTuningJSONRequestBody SetZfsHostTuningJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAbout Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+	// (GET /about)
+	GetAbout(w http.ResponseWriter, r *http.Request)
+	// CheckAboutReleases Nu bij de releases kijken (admin)
+	// (POST /about/check)
+	CheckAboutReleases(w http.ResponseWriter, r *http.Request)
+	// PutAboutSettings Release-URL, image, documentatie- en koffielink instellen (admin)
+	// (PUT /about/settings)
+	PutAboutSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateToRelease Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+	// (POST /about/update)
+	UpdateToRelease(w http.ResponseWriter, r *http.Request)
 	// GetAgentEndpoints Op welk adres agents de server bereiken, en welke agents nog naar een ander adres wijzen
 	// (GET /agent-endpoints)
 	GetAgentEndpoints(w http.ResponseWriter, r *http.Request)
@@ -22280,12 +22819,21 @@ type ServerInterface interface {
 	// GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
 	// (GET /ai/conversations/{conversationId})
 	GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID)
+	// ListAiDiagnoses De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)
+	// (GET /ai/diagnose)
+	ListAiDiagnoses(w http.ResponseWriter, r *http.Request)
+	// StartAiDiagnose Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt.
+	// (POST /ai/diagnose)
+	StartAiDiagnose(w http.ResponseWriter, r *http.Request)
 	// GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
 	// (GET /ai/jobs/{jobId})
 	GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// CancelAiJob Een wachtende of lopende vraag of scan annuleren
 	// (POST /ai/jobs/{jobId}/cancel)
 	CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// SetAiKillSwitch De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code.
+	// (POST /ai/kill-switch)
+	SetAiKillSwitch(w http.ResponseWriter, r *http.Request)
 	// ListAiScans De laatste AI-scans en de scan die nog wacht of loopt (admin)
 	// (GET /ai/scans)
 	ListAiScans(w http.ResponseWriter, r *http.Request)
@@ -22460,6 +23008,9 @@ type ServerInterface interface {
 	// GetMe De ingelogde gebruiker en de CSRF-token van de sessie
 	// (GET /auth/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// PutMyLocale Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+	// (PUT /auth/me/locale)
+	PutMyLocale(w http.ResponseWriter, r *http.Request)
 	// GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
 	// (GET /auth/oidc)
 	GetOidcLogin(w http.ResponseWriter, r *http.Request)
@@ -22550,6 +23101,18 @@ type ServerInterface interface {
 	// ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
 	// (POST /certificates/probe)
 	ProbeCertificates(w http.ResponseWriter, r *http.Request)
+	// GetCloudflare Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+	// (GET /cloudflare)
+	GetCloudflare(w http.ResponseWriter, r *http.Request)
+	// FixCloudflareRecords Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+	// (POST /cloudflare/records/fix)
+	FixCloudflareRecords(w http.ResponseWriter, r *http.Request)
+	// RefreshCloudflare Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+	// (POST /cloudflare/refresh)
+	RefreshCloudflare(w http.ResponseWriter, r *http.Request)
+	// SetCloudflareSettings Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+	// (PUT /cloudflare/settings)
+	SetCloudflareSettings(w http.ResponseWriter, r *http.Request)
 	// ListClusters Alle clusters met aantallen nodes en VIP's
 	// (GET /clusters)
 	ListClusters(w http.ResponseWriter, r *http.Request)
@@ -23390,6 +23953,12 @@ type ServerInterface interface {
 	// ListKubeSnapshotClusters Per Kubernetes-cluster hoe het met de etcd-snapshots staat, voor Back-ups
 	// (GET /kubernetes/snapshots)
 	ListKubeSnapshotClusters(w http.ResponseWriter, r *http.Request)
+	// GetLocale De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+	// (GET /locale)
+	GetLocale(w http.ResponseWriter, r *http.Request)
+	// PutLocale De standaardtaal van deze installatie instellen (admin)
+	// (PUT /locale)
+	PutLocale(w http.ResponseWriter, r *http.Request)
 	// ListLogNodes De nodes met een agent, voor de logpagina (admin)
 	// (GET /logs/nodes)
 	ListLogNodes(w http.ResponseWriter, r *http.Request)
@@ -23531,7 +24100,10 @@ type ServerInterface interface {
 	// DistributeNtfyEnv NTFY_URL, NTFY_TOKEN en NTFY_TOPIC nu op de nodes van de apps van ClusterForge zetten (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/env)
 	DistributeNtfyEnv(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
-	// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+	// RevealNtfyAdminPassword Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+	// (POST /ntfy/{clusterId}/password)
+	RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// RevealNtfyAppToken Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
 	// (POST /ntfy/{clusterId}/token)
 	RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
 	// UseNtfyForNotify De meldingen van ClusterForge naar de ntfy van dit cluster sturen, met een testmelding (admin, plugin ntfy)
@@ -23897,9 +24469,24 @@ type ServerInterface interface {
 	// ListRunbookSteps De herstelknoppen van het draaiboek van een cluster, met script en de nodes waarop ze draaien (backlog 1); uitvoeren gaat via POST /commands/once
 	// (GET /runbook-steps)
 	ListRunbookSteps(w http.ResponseWriter, r *http.Request, params ListRunbookStepsParams)
+	// GetSeaweedCheck SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+	// (GET /seaweed-check)
+	GetSeaweedCheck(w http.ResponseWriter, r *http.Request)
+	// RunSeaweedFsck De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+	// (POST /seaweed-check/clusters/{clusterId}/fsck)
+	RunSeaweedFsck(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// GetSeaweedFsckRun Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+	// (GET /seaweed-check/runs/{runId})
+	GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
+	// GetSecurityBaseline Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+	// (GET /security/baseline)
+	GetSecurityBaseline(w http.ResponseWriter, r *http.Request)
+	// SetSecurityBaseline Profiel van de verharding-baseline bewaren of terugzetten (admin)
+	// (PUT /security/baseline)
+	SetSecurityBaseline(w http.ResponseWriter, r *http.Request)
 	// ListSecurityFindings Bevindingen, ernstigste eerst
 	// (GET /security/findings)
 	ListSecurityFindings(w http.ResponseWriter, r *http.Request, params ListSecurityFindingsParams)
@@ -24011,6 +24598,15 @@ type ServerInterface interface {
 	// SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 	// (POST /security/tools/{nodeId}/{tool}/{action})
 	SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string)
+	// GetSecurityUpdates Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+	// (GET /security/updates)
+	GetSecurityUpdates(w http.ResponseWriter, r *http.Request)
+	// SetSecurityUpdates Instellingen van de beveiligingsupdates bewaren (admin)
+	// (PUT /security/updates)
+	SetSecurityUpdates(w http.ResponseWriter, r *http.Request)
+	// RunSecurityUpdates Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+	// (POST /security/updates/run)
+	RunSecurityUpdates(w http.ResponseWriter, r *http.Request)
 	// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
 	// (GET /self)
 	GetSelfHost(w http.ResponseWriter, r *http.Request)
@@ -24266,6 +24862,30 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
+// GetAbout Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+// (GET /about)
+func (_ Unimplemented) GetAbout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckAboutReleases Nu bij de releases kijken (admin)
+// (POST /about/check)
+func (_ Unimplemented) CheckAboutReleases(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutAboutSettings Release-URL, image, documentatie- en koffielink instellen (admin)
+// (PUT /about/settings)
+func (_ Unimplemented) PutAboutSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateToRelease Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+// (POST /about/update)
+func (_ Unimplemented) UpdateToRelease(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetAgentEndpoints Op welk adres agents de server bereiken, en welke agents nog naar een ander adres wijzen
 // (GET /agent-endpoints)
 func (_ Unimplemented) GetAgentEndpoints(w http.ResponseWriter, r *http.Request) {
@@ -24392,6 +25012,18 @@ func (_ Unimplemented) GetAiConversation(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAiDiagnoses De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)
+// (GET /ai/diagnose)
+func (_ Unimplemented) ListAiDiagnoses(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartAiDiagnose Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt.
+// (POST /ai/diagnose)
+func (_ Unimplemented) StartAiDiagnose(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
 // (GET /ai/jobs/{jobId})
 func (_ Unimplemented) GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
@@ -24401,6 +25033,12 @@ func (_ Unimplemented) GetAiJob(w http.ResponseWriter, r *http.Request, jobId op
 // CancelAiJob Een wachtende of lopende vraag of scan annuleren
 // (POST /ai/jobs/{jobId}/cancel)
 func (_ Unimplemented) CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAiKillSwitch De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code.
+// (POST /ai/kill-switch)
+func (_ Unimplemented) SetAiKillSwitch(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24752,6 +25390,12 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PutMyLocale Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+// (PUT /auth/me/locale)
+func (_ Unimplemented) PutMyLocale(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
 // (GET /auth/oidc)
 func (_ Unimplemented) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
@@ -24929,6 +25573,30 @@ func (_ Unimplemented) GetCertificates(w http.ResponseWriter, r *http.Request) {
 // ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
 // (POST /certificates/probe)
 func (_ Unimplemented) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCloudflare Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+// (GET /cloudflare)
+func (_ Unimplemented) GetCloudflare(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FixCloudflareRecords Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+// (POST /cloudflare/records/fix)
+func (_ Unimplemented) FixCloudflareRecords(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshCloudflare Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+// (POST /cloudflare/refresh)
+func (_ Unimplemented) RefreshCloudflare(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCloudflareSettings Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+// (PUT /cloudflare/settings)
+func (_ Unimplemented) SetCloudflareSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26612,6 +27280,18 @@ func (_ Unimplemented) ListKubeSnapshotClusters(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetLocale De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+// (GET /locale)
+func (_ Unimplemented) GetLocale(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutLocale De standaardtaal van deze installatie instellen (admin)
+// (PUT /locale)
+func (_ Unimplemented) PutLocale(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListLogNodes De nodes met een agent, voor de logpagina (admin)
 // (GET /logs/nodes)
 func (_ Unimplemented) ListLogNodes(w http.ResponseWriter, r *http.Request) {
@@ -26894,7 +27574,13 @@ func (_ Unimplemented) DistributeNtfyEnv(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RevealNtfyAppToken Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+// RevealNtfyAdminPassword Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+// (POST /ntfy/{clusterId}/password)
+func (_ Unimplemented) RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealNtfyAppToken Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
 // (POST /ntfy/{clusterId}/token)
 func (_ Unimplemented) RevealNtfyAppToken(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -27626,9 +28312,39 @@ func (_ Unimplemented) ListRunbookSteps(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSeaweedCheck SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+// (GET /seaweed-check)
+func (_ Unimplemented) GetSeaweedCheck(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunSeaweedFsck De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+// (POST /seaweed-check/clusters/{clusterId}/fsck)
+func (_ Unimplemented) RunSeaweedFsck(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSeaweedFsckRun Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+// (GET /seaweed-check/runs/{runId})
+func (_ Unimplemented) GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSecurity Kwetsbaarheden en verharding (fase 27)
 // (GET /security)
 func (_ Unimplemented) GetSecurity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSecurityBaseline Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+// (GET /security/baseline)
+func (_ Unimplemented) GetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSecurityBaseline Profiel van de verharding-baseline bewaren of terugzetten (admin)
+// (PUT /security/baseline)
+func (_ Unimplemented) SetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27851,6 +28567,24 @@ func (_ Unimplemented) SetSecurityToolSchedule(w http.ResponseWriter, r *http.Re
 // SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 // (POST /security/tools/{nodeId}/{tool}/{action})
 func (_ Unimplemented) SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSecurityUpdates Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+// (GET /security/updates)
+func (_ Unimplemented) GetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSecurityUpdates Instellingen van de beveiligingsupdates bewaren (admin)
+// (PUT /security/updates)
+func (_ Unimplemented) SetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunSecurityUpdates Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+// (POST /security/updates/run)
+func (_ Unimplemented) RunSecurityUpdates(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28361,6 +29095,62 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// GetAbout operation middleware
+func (siw *ServerInterfaceWrapper) GetAbout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAbout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAboutReleases operation middleware
+func (siw *ServerInterfaceWrapper) CheckAboutReleases(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAboutReleases(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAboutSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAboutSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAboutSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateToRelease operation middleware
+func (siw *ServerInterfaceWrapper) UpdateToRelease(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateToRelease(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAgentEndpoints operation middleware
 func (siw *ServerInterfaceWrapper) GetAgentEndpoints(w http.ResponseWriter, r *http.Request) {
 
@@ -28791,6 +29581,34 @@ func (siw *ServerInterfaceWrapper) GetAiConversation(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListAiDiagnoses operation middleware
+func (siw *ServerInterfaceWrapper) ListAiDiagnoses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiDiagnoses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAiDiagnose operation middleware
+func (siw *ServerInterfaceWrapper) StartAiDiagnose(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAiDiagnose(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAiJob operation middleware
 func (siw *ServerInterfaceWrapper) GetAiJob(w http.ResponseWriter, r *http.Request) {
 
@@ -28834,6 +29652,20 @@ func (siw *ServerInterfaceWrapper) CancelAiJob(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelAiJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAiKillSwitch operation middleware
+func (siw *ServerInterfaceWrapper) SetAiKillSwitch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAiKillSwitch(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30262,6 +31094,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// PutMyLocale operation middleware
+func (siw *ServerInterfaceWrapper) PutMyLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMyLocale(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOidcLogin operation middleware
 func (siw *ServerInterfaceWrapper) GetOidcLogin(w http.ResponseWriter, r *http.Request) {
 
@@ -30799,6 +31645,62 @@ func (siw *ServerInterfaceWrapper) ProbeCertificates(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ProbeCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCloudflare operation middleware
+func (siw *ServerInterfaceWrapper) GetCloudflare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCloudflare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FixCloudflareRecords operation middleware
+func (siw *ServerInterfaceWrapper) FixCloudflareRecords(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FixCloudflareRecords(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshCloudflare operation middleware
+func (siw *ServerInterfaceWrapper) RefreshCloudflare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshCloudflare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCloudflareSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetCloudflareSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCloudflareSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39155,6 +40057,34 @@ func (siw *ServerInterfaceWrapper) ListKubeSnapshotClusters(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetLocale operation middleware
+func (siw *ServerInterfaceWrapper) GetLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLocale(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutLocale operation middleware
+func (siw *ServerInterfaceWrapper) PutLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutLocale(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLogNodes operation middleware
 func (siw *ServerInterfaceWrapper) ListLogNodes(w http.ResponseWriter, r *http.Request) {
 
@@ -40384,6 +41314,32 @@ func (siw *ServerInterfaceWrapper) DistributeNtfyEnv(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DistributeNtfyEnv(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealNtfyAdminPassword operation middleware
+func (siw *ServerInterfaceWrapper) RevealNtfyAdminPassword(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealNtfyAdminPassword(w, r, clusterId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -43321,11 +44277,105 @@ func (siw *ServerInterfaceWrapper) ListRunbookSteps(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetSeaweedCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetSeaweedCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSeaweedCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunSeaweedFsck operation middleware
+func (siw *ServerInterfaceWrapper) RunSeaweedFsck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunSeaweedFsck(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSeaweedFsckRun operation middleware
+func (siw *ServerInterfaceWrapper) GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSeaweedFsckRun(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSecurity operation middleware
 func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSecurityBaseline operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityBaseline(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSecurityBaseline operation middleware
+func (siw *ServerInterfaceWrapper) SetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecurityBaseline(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44127,6 +45177,48 @@ func (siw *ServerInterfaceWrapper) SecurityToolAction(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SecurityToolAction(w, r, nodeId, tool, action)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) SetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecurityUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) RunSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunSecurityUpdates(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -46493,6 +47585,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/docker-subnets/nodes/{nodeId}/restart", wrapper.RestartDockerForSubnets)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/seaweed-check", wrapper.GetSeaweedCheck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/seaweed-check/clusters/{clusterId}/fsck", wrapper.RunSeaweedFsck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/seaweed-check/runs/{runId}", wrapper.GetSeaweedFsckRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/cloudflare", wrapper.GetCloudflare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/cloudflare/settings", wrapper.SetCloudflareSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/cloudflare/refresh", wrapper.RefreshCloudflare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/cloudflare/records/fix", wrapper.FixCloudflareRecords)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)
 	})
 	r.Group(func(r chi.Router) {
@@ -46508,6 +47621,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/ntfy/{clusterId}/env", wrapper.DistributeNtfyEnv)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ntfy/{clusterId}/password", wrapper.RevealNtfyAdminPassword)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ntfy/{clusterId}/token", wrapper.RevealNtfyAppToken)
 	})
 	r.Group(func(r chi.Router) {
@@ -46515,6 +47631,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.SetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/about", wrapper.GetAbout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/about/settings", wrapper.PutAboutSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/about/check", wrapper.CheckAboutReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/about/update", wrapper.UpdateToRelease)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/locale", wrapper.GetLocale)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/locale", wrapper.PutLocale)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/me/locale", wrapper.PutMyLocale)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/self", wrapper.GetSelfHost)
@@ -46584,6 +47721,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/scans", wrapper.StartAiScan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/diagnose", wrapper.ListAiDiagnoses)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/diagnose", wrapper.StartAiDiagnose)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/kill-switch", wrapper.SetAiKillSwitch)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ai/scans/{scanId}", wrapper.GetAiScan)
@@ -47946,6 +49092,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/security/fixes/{fixId}/rollback", wrapper.RollbackSecurityFix)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/security/baseline", wrapper.GetSecurityBaseline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/security/baseline", wrapper.SetSecurityBaseline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/security/updates", wrapper.GetSecurityUpdates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/security/updates", wrapper.SetSecurityUpdates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/updates/run", wrapper.RunSecurityUpdates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/security/tools", wrapper.GetSecurityTools)

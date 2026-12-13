@@ -38,6 +38,7 @@ func principalFrom(ctx context.Context) (auth.Principal, bool) {
 var publicRoutes = map[string]bool{
 	"GET /api/v1/health":             true,
 	"GET /api/v1/auth/oidc":          true,
+	"GET /api/v1/locale":             true,
 	"GET /api/v1/auth/oidc/start":    true,
 	"GET /api/v1/auth/oidc/callback": true,
 	"POST /api/v1/auth/login":        true,

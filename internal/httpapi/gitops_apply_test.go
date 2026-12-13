@@ -224,8 +224,16 @@ func TestGitOpsApply(t *testing.T) {
 			t.Fatalf("%s: %s", p, index)
 		}
 	}
-	if got := web01.Calls()[len(calls01):]; len(got) != 0 {
-		t.Fatalf("web-01 voerde uit: %v", got)
+	// Alleen de controle (unless) van de verhardingsstap (13/12) mag
+	// draaien; die verandert niets.
+	var other []string
+	for _, c := range web01.Calls()[len(calls01):] {
+		if !strings.HasPrefix(c, "sh -c f=/etc/resolv.conf") {
+			other = append(other, c)
+		}
+	}
+	if len(other) != 0 {
+		t.Fatalf("web-01 voerde uit: %v", other)
 	}
 	eventually(t, "toegepast", func() bool { return detail(id).Status == "applied" && getCluster().AppliedRevision == 2 })
 	var commands int
@@ -270,8 +278,16 @@ func TestGitOpsApply(t *testing.T) {
 	if !strings.Contains(read(index02), "<h1>Kapot</h1>") || !strings.Contains(read(index01), "<h1>Website</h1>") {
 		t.Fatalf("index.html: web-02 %q, web-01 %q", read(index02), read(index01))
 	}
-	if got := web01.Calls()[len(calls01):]; len(got) != 0 {
-		t.Fatalf("web-01 voerde uit: %v", got)
+	// Alleen de controle (unless) van de verhardingsstap (13/12) mag
+	// draaien; die verandert niets.
+	var ran []string
+	for _, c := range web01.Calls()[len(calls01):] {
+		if !strings.HasPrefix(c, "sh -c f=/etc/resolv.conf") {
+			ran = append(ran, c)
+		}
+	}
+	if len(ran) != 0 {
+		t.Fatalf("web-01 voerde uit: %v", ran)
 	}
 	eventually(t, "mislukt", func() bool {
 		ch := detail(brokenID)

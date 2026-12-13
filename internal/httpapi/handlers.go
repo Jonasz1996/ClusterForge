@@ -116,9 +116,9 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setSessionCookie(w, sess.Token, sess.ExpiresAt)
-	writeJSON(w, http.StatusOK, toMe(auth.Principal{
+	writeJSON(w, http.StatusOK, s.withLocale(r.Context(), toMe(auth.Principal{
 		User: sess.User, CSRFToken: sess.CSRFToken, ExpiresAt: sess.ExpiresAt, AuthMethod: sess.AuthMethod, MFA: sess.MFA,
-	}))
+	})))
 }
 
 func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
@@ -139,7 +139,7 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) GetMe(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalFrom(r.Context())
-	writeJSON(w, http.StatusOK, toMe(p))
+	writeJSON(w, http.StatusOK, s.withLocale(r.Context(), toMe(p)))
 }
 
 func toMe(p auth.Principal) gen.Me {

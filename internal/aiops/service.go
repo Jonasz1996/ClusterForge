@@ -38,6 +38,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/assistant"
 	"github.com/Jonasz1996/clusterforge/internal/events"
+	"github.com/Jonasz1996/clusterforge/internal/secrets"
 )
 
 // Grenzen.
@@ -120,6 +121,17 @@ type Service struct {
 	Poll time.Duration
 	// MinRun: zie de constante; een test zet hem lager.
 	MinRun time.Duration
+	// Box versleutelt de API-sleutel van het cloudmodel (nil: geen cloud).
+	Box *secrets.Box
+	// CloudBaseURL: een ander adres voor de API van Anthropic (tests).
+	CloudBaseURL string
+	// TakeSnapshot neemt een Proxmox-snapshot van de gast achter een node
+	// vóór een fix (naam; ok false: de node heeft geen Proxmox-gast). De
+	// HTTP-server zet hem.
+	TakeSnapshot func(ctx context.Context, node uuid.UUID) (name string, ok bool, err error)
+	// Language geeft de taal van de installatie (en, nl) voor de tekst van
+	// de diagnose; nil = Nederlands.
+	Language func(ctx context.Context) string
 
 	kick chan struct{}
 
@@ -129,6 +141,10 @@ type Service struct {
 	tags      []ModelInfo
 	tagsAt    time.Time
 	lastPrune time.Time
+	// Het cloudmodel: laatst gecontroleerd (model, tijd) en zijn context.
+	cloudOK  string
+	cloudAt  time.Time
+	cloudCtx int
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger) *Service {
@@ -188,6 +204,12 @@ func modelName(m string) string {
 // Check kijkt of een vraag nu kan: het venster, Ollama, het model, en of
 // er geen ander model in de GPU staat.
 func (s *Service) Check(ctx context.Context, st Settings) Gate {
+	if st.Killed() {
+		return Gate{Checked: s.Now(), NumCtx: st.NumCtx, Why: "de kill-switch staat aan: de AI doet niets tot een beheerder hem uitzet"}
+	}
+	if st.Cloud() {
+		return s.checkCloud(ctx, st)
+	}
 	now := s.Now()
 	ws := st.ParsedWindows()
 	g := Gate{Checked: now, NumCtx: st.NumCtx}

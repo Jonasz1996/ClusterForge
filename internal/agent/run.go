@@ -95,6 +95,10 @@ type Agent struct {
 	// Root is de bestandssysteemwortel voor deploystappen; leeg is "/".
 	// Tests gebruiken een map.
 	Root string
+	// UFWGuardInterval is hoe vaak de agent kijkt of ufw kapot is; nul is
+	// ufwGuardEvery. ufw is de toestand van dat zelfherstel (incident 9/12).
+	UFWGuardInterval time.Duration
+	ufw              ufwGuard
 	// Journal is het wijzigingsjournaal; nil maakt er een met de standaard
 	// paden.
 	Journal *Journal
@@ -333,6 +337,7 @@ func (a *Agent) Run(ctx context.Context) error {
 		go a.aideWatch(ctx)
 		a.firewallResume(ctx)
 		a.firewallMonitor(ctx)
+		go a.ufwGuardLoop(ctx)
 		a.releaseHolds(ctx)
 		// Storingen die er nog staan, bijvoorbeeld na een crash, gaan eerst weg.
 		if res := a.faults.ClearAll(ctx); !res.OK {
@@ -410,6 +415,9 @@ func (a *Agent) sendHeartbeat(ctx context.Context) {
 		hb.BinarySHA256 = a.binarySum()
 	}
 	hb.Arch = agentPlatform()
+	if hostOS != "freebsd" {
+		hb.UFWRepair = a.ufwReport(time.Now())
+	}
 	hb.UpgradeRolledBack, _ = a.rolledBack.Load().(string)
 	hb.ReconfigureRolledBack, _ = a.reconfRolledBack.Load().(string)
 	if a.Config != nil {

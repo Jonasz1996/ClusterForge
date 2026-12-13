@@ -310,6 +310,8 @@ export type FixRun = {
   created_by: string;
   created_at: string;
   status: FixStatus;
+  auto?: boolean;
+  check_note?: string;
 };
 
 export const fixStatusTone: Record<FixStatus, Tone> = {
@@ -344,6 +346,118 @@ export function useFinishFix() {
       (keep
         ? unwrap(await api.POST("/security/fixes/{fixId}/confirm", { params: { path: { fixId: id } } }))
         : unwrap(await api.POST("/security/fixes/{fixId}/rollback", { params: { path: { fixId: id } } }))) as unknown as FixRun,
+    onSuccess: done,
+  });
+}
+
+// Verharding-baseline (plugin, 13/12): de veilige regels standaard op
+// elke node, met drift herstellen en een automatische SSH-controle.
+
+export type BaselineMode = "auto" | "voorstel" | "uit";
+export type BaselineKind = "lxc" | "vm" | "pvehost" | "appliance";
+export type BaselineProfile = {
+  scope: string;
+  cluster_id: string | null;
+  cluster_name?: string;
+  mode: BaselineMode;
+  ssh: boolean;
+  sysctl: boolean;
+  files: boolean;
+  services: boolean;
+  password_auth: boolean;
+  builtin: boolean;
+  updated_by?: string;
+  updated_at?: string;
+};
+export type BaselineHold = { rule: string; cause: string; until: string };
+export type BaselineNode = {
+  node_id: string;
+  hostname: string;
+  cluster_id: string | null;
+  cluster_name: string;
+  kind: BaselineKind;
+  profile: string;
+  mode: BaselineMode;
+  pending: string[];
+  held: BaselineHold[];
+  last_run: FixRun | null;
+  note: string;
+};
+export type BaselineOverview = {
+  profiles: BaselineProfile[];
+  nodes: BaselineNode[];
+  rules: string[];
+};
+
+export const baselineKindLabel: Record<BaselineKind, string> = {
+  lxc: "LXC-container",
+  vm: "VM of fysieke server",
+  pvehost: "Proxmox-host",
+  appliance: "OPNsense / TrueNAS",
+};
+
+export function useBaseline() {
+  return useQuery({
+    queryKey: [...key, "baseline"],
+    queryFn: async () => unwrap(await api.GET("/security/baseline")) as unknown as BaselineOverview,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSaveBaseline() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["SecurityBaselineInput"]) =>
+      unwrap(await api.PUT("/security/baseline", { body })) as unknown as BaselineOverview,
+    onSuccess: done,
+  });
+}
+
+// Beveiligingsupdates (plugin, 13/12).
+
+export type SecUpdateRun = { started_at: string; job_id?: string; kev: boolean; packages: string[]; docker: boolean; note: string };
+export type SecUpdateGroup = {
+  key: string;
+  cluster_id?: string;
+  name: string;
+  env?: string;
+  nodes: string[];
+  packages: string[];
+  kev_packages: string[];
+  cves: number;
+  docker: boolean;
+  state: "nu" | "klaar" | "wacht" | "uit" | "voorstel";
+  reason?: string;
+  next_start?: string;
+  last?: SecUpdateRun;
+};
+export type SecUpdatesOverview = {
+  settings: { kev_now: boolean; docker_media: boolean; updated_at?: string };
+  groups: SecUpdateGroup[];
+  proposals: SecUpdateGroup[];
+};
+
+export function useSecUpdates() {
+  return useQuery({
+    queryKey: [...key, "updates"],
+    queryFn: async () => unwrap(await api.GET("/security/updates")) as unknown as SecUpdatesOverview,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSaveSecUpdates() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["SecurityUpdatesInput"]) =>
+      unwrap(await api.PUT("/security/updates", { body })) as unknown as SecUpdatesOverview,
+    onSuccess: done,
+  });
+}
+
+export function useRunSecUpdates() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (group: string) => unwrap(await api.POST("/security/updates/run", { body: { group } })) as unknown as { started: boolean; job_id?: string },
     onSuccess: done,
   });
 }

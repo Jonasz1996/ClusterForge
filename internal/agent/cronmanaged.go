@@ -39,7 +39,7 @@ func cronTimerUnit(id string) string { return "cf-cron-" + id + ".timer" }
 func cronServiceContent() string {
 	return "# Beheerd door ClusterForge; wijzigingen gaan verloren.\n" +
 		"[Unit]\nDescription=ClusterForge-cronjob %i\nAfter=network-online.target\n\n" +
-		"[Service]\nType=oneshot\nExecStart=" + protocol.VerifyPath + " cron-run %i\nKillMode=mixed\nTimeoutStopSec=30\n"
+		"[Service]\nType=oneshot\nExecStart=" + selfExe() + " cron-run %i\nKillMode=mixed\nTimeoutStopSec=30\n"
 }
 
 func cronTimerContent(j protocol.ManagedCron) string {

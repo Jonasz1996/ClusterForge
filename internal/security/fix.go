@@ -48,6 +48,10 @@ type FixRun struct {
 	RolledBackAt *time.Time            `json:"rolled_back_at"`
 	CreatedBy    string                `json:"created_by"`
 	CreatedAt    time.Time             `json:"created_at"`
+	// Auto: de baseline paste dit toe; CheckNote is wat de automatische
+	// SSH-controle zag.
+	Auto      bool   `json:"auto"`
+	CheckNote string `json:"check_note"`
 	// Status: klaar, mislukt, wacht op bevestiging, bevestigd,
 	// teruggedraaid of verlopen (de node zette SSH vanzelf terug).
 	Status string `json:"status"`
@@ -77,6 +81,10 @@ func (s *Service) fixNode(ctx context.Context, nodeID uuid.UUID) (Node, error) {
 // ApplyFixes past de gekozen regels toe op één node en controleert de
 // node daarna opnieuw.
 func (s *Service) ApplyFixes(ctx context.Context, actor events.Actor, userID *uuid.UUID, nodeID uuid.UUID, rules []string, rollback time.Duration) (FixRun, error) {
+	return s.applyFixes(ctx, actor, userID, nodeID, rules, rollback, false)
+}
+
+func (s *Service) applyFixes(ctx context.Context, actor events.Actor, userID *uuid.UUID, nodeID uuid.UUID, rules []string, rollback time.Duration, auto bool) (FixRun, error) {
 	if len(rules) == 0 {
 		return FixRun{}, &FieldError{"Kies minstens één regel."}
 	}
@@ -111,9 +119,18 @@ func (s *Service) ApplyFixes(ctx context.Context, actor events.Actor, userID *uu
 	}
 	outcomes, _ := json.Marshal(fr.Outcomes)
 	var id uuid.UUID
-	if err := s.pool.QueryRow(ctx, `INSERT INTO security_fix_runs (node_id, rules, outcomes, error, ssh_pending, rollback_at, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, n.NodeID, rules, outcomes, errText, fr.SSHPending, fr.RollbackAt, userID).Scan(&id); err != nil {
+	if err := s.pool.QueryRow(ctx, `INSERT INTO security_fix_runs (node_id, rules, outcomes, error, ssh_pending, rollback_at, created_by, auto)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, n.NodeID, rules, outcomes, errText, fr.SSHPending, fr.RollbackAt, userID, auto).Scan(&id); err != nil {
 		return FixRun{}, err
+	}
+	if fr.SSHPending {
+		// Een nieuwere agent voegt een SSH-wijziging bij een wachtende
+		// (bug 13/12): de eerdere klikken volgen de nieuwe timer.
+		if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET rollback_at = $3
+WHERE node_id = $1 AND id <> $2 AND ssh_pending AND confirmed_at IS NULL AND rolled_back_at IS NULL AND rollback_at > now()`,
+			n.NodeID, id, fr.RollbackAt); err != nil {
+			return FixRun{}, err
+		}
 	}
 	ok := 0
 	for _, o := range fr.Outcomes {
@@ -135,7 +152,7 @@ func (s *Service) ApplyFixes(ctx context.Context, actor events.Actor, userID *uu
 
 const fixRunsSQL = `
 SELECT r.id, r.node_id, n.hostname, r.rules, r.outcomes, r.error, r.ssh_pending, r.rollback_at, r.confirmed_at, r.rolled_back_at,
-       coalesce(u.username, ''), r.created_at
+       coalesce(u.username, ''), r.created_at, r.auto, r.check_note
 FROM security_fix_runs r
 JOIN nodes n ON n.id = r.node_id
 LEFT JOIN users u ON u.id = r.created_by
@@ -153,7 +170,7 @@ func (s *Service) fixRuns(ctx context.Context, where string, args ...any) ([]Fix
 		var f FixRun
 		var outcomes []byte
 		if err := rows.Scan(&f.ID, &f.NodeID, &f.Hostname, &f.Rules, &outcomes, &f.Error, &f.SSHPending, &f.RollbackAt, &f.ConfirmedAt,
-			&f.RolledBackAt, &f.CreatedBy, &f.CreatedAt); err != nil {
+			&f.RolledBackAt, &f.CreatedBy, &f.CreatedAt, &f.Auto, &f.CheckNote); err != nil {
 			return nil, err
 		}
 		f.Outcomes = []protocol.FixOutcome{}
@@ -233,7 +250,9 @@ func (s *Service) FinishFix(ctx context.Context, actor events.Actor, id uuid.UUI
 		_, _ = s.pool.Exec(ctx, `UPDATE security_fix_runs SET rolled_back_at = now() WHERE id = $1 AND rollback_at < now()`, id)
 		return f, &FieldError{err.Error()}
 	}
-	if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET `+col+` = now() WHERE id = $1`, id); err != nil {
+	// Alle klikken die op dezelfde timer wachten (samengevoegd, 13/12).
+	if _, err := s.pool.Exec(ctx, `UPDATE security_fix_runs SET `+col+` = now()
+WHERE id = $1 OR (node_id = $2 AND ssh_pending AND confirmed_at IS NULL AND rolled_back_at IS NULL AND rollback_at > now())`, id, f.NodeID); err != nil {
 		return f, err
 	}
 	s.event(ctx, actor, "node", n.NodeID.String(), n.ClusterID, action, map[string]any{"hostname": n.Hostname, "rules": f.Rules})

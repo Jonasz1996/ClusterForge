@@ -518,6 +518,26 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "seaweed.fsck_lost":
+		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op alle kopieën (volume.fsck op %s)", str(p, "name"), num(p["lost"]), str(p, "hostname"))
+	case "seaweed.fsck_lost_resolved":
+		return fmt.Sprintf("SeaweedFS van %s: geen bestanden meer met verloren chunks (waren er %s)", str(p, "name"), num(p["was"]))
+	case "seaweed.fsck_partial":
+		return fmt.Sprintf("SeaweedFS van %s: %s bestanden missen chunks op een deel van de kopieën", str(p, "name"), num(p["partial"]))
+	case "seaweed.fsck_partial_resolved":
+		return fmt.Sprintf("SeaweedFS van %s: geen gedeeltelijk ontbrekende chunks meer", str(p, "name"))
+	case "seaweed.fsck_failed":
+		return fmt.Sprintf("SeaweedFS-controle van %s mislukt", str(p, "name")) + colon(str(p, "error"))
+	case "seaweed.fsck_clean":
+		return fmt.Sprintf("SeaweedFS-controle van %s: geen ontbrekende chunks", str(p, "name"))
+	case "seaweed.fsck_requested":
+		return fmt.Sprintf("SeaweedFS-controle van %s gevraagd", str(p, "name"))
+	case "seaweed.mount_404_storm":
+		return fmt.Sprintf("weed mount (%s) op %s: %s keer een chunk niet gevonden in %s min", str(p, "unit"), str(p, "hostname"), num(p["lines"]), num(p["minutes"]))
+	case "seaweed.mount_404_ok":
+		return fmt.Sprintf("weed mount (%s) op %s: 404-storm voorbij", str(p, "unit"), str(p, "hostname"))
+	case "seaweed.mount_restarted":
+		return fmt.Sprintf("weed mount (%s) op %s hard herstart (%s)", str(p, "unit"), str(p, "hostname"), str(p, "result"))
 	case "crowdsec.parser_silent":
 		return fmt.Sprintf("CrowdSec op %s: bron %s las %s regels en herkende er geen enkele (verkeerd type of parser?)", str(p, "hostname"), str(p, "source"), num(p["read"]))
 	case "crowdsec.parser_ok":
@@ -648,6 +668,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			s += " (mislukt: " + e + ")"
 		}
 		return s
+	case "node.ufw_repaired":
+		s := fmt.Sprintf("ufw op %s vanzelf hersteld (%s)", str(p, "hostname"), str(p, "reason"))
+		if b, _ := p["docker_restarted"].(bool); b {
+			s += "; Docker herstart"
+		}
+		return s
+	case "node.ufw_repair_failed":
+		return fmt.Sprintf("ufw op %s herstellen mislukt, firewall staat open (%s)", str(p, "hostname"), str(p, "reason")) + colon(str(p, "error"))
 	case "node.service_failed_long":
 		return fmt.Sprintf("Dienst %s op %s is al %s gefaald", str(p, "unit"), str(p, "hostname"), str(p, "for"))
 	case "node.service_failed_recovered":
@@ -902,6 +930,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Weekmelding meteen gestuurd"
 		}
 		return "Dagoverzicht meteen gestuurd"
+	case "vipreach.garp_fixed":
+		return fmt.Sprintf("VIP %s was van buiten onbereikbaar; een gratuitous ARP vanaf %s herstelde het", str(p, "address"), str(p, "hostname"))
+	case "vipreach.unreachable":
+		return fmt.Sprintf("VIP %s antwoordt op %s, maar niet van buiten (poorten %s)", str(p, "address"), str(p, "hostname"), str(p, "ports"))
+	case "vipreach.reachable":
+		return fmt.Sprintf("VIP %s is van buiten weer bereikbaar", str(p, "address"))
+	case "vipreach.arping_installed":
+		return "arping geïnstalleerd op " + str(p, "hostname")
 	case "vip.flapping":
 		return fmt.Sprintf("VIP %s wisselde %s keer van eigenaar in %s minuten", str(p, "address"), num(p["changes"]), num(p["minutes"]))
 	case "zabbix.settings_changed":
@@ -1103,6 +1139,24 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Agents vanzelf bijwerken aangezet op cluster " + name
 		}
 		return "Agents vanzelf bijwerken uitgezet op cluster " + name
+	case "cloudflare.settings_changed":
+		return "Instellingen van Cloudflare gewijzigd (zone " + or(str(p, "zone"), "leeg") + ")"
+	case "cloudflare.record_created":
+		return "DNS-record " + str(p, "name") + " bij Cloudflare gemaakt, proxied"
+	case "cloudflare.record_proxied":
+		return "DNS-record " + str(p, "name") + " bij Cloudflare op proxied gezet"
+	case "cloudflare.records_fixed":
+		return "DNS-records bij Cloudflare rechtgezet"
+	case "cloudflare.ranges_changed":
+		return "IP-reeksen van Cloudflare gewijzigd"
+	case "cloudflare.realip_applied":
+		return "Echt bezoekers-IP achter Cloudflare toegepast op " + or(str(p, "node"), "?")
+	case "about.release_available":
+		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
+	case "about.settings_changed":
+		return "Instellingen van Over & updates gewijzigd (release-URL " + or(str(p, "release_url"), "leeg") + ")"
+	case "locale.default_changed":
+		return "Standaardtaal gewijzigd naar " + or(str(p, "default_locale"), "?")
 	case "clusterforge.update_started":
 		return "ClusterForge bijwerken naar " + str(p, "image") + " gestart (nu " + or(str(p, "from_version"), "?") + ")"
 	case "clusterforge.updated":

@@ -75,7 +75,7 @@ function downloadCsv(pages: CssthemaPage[]) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// startText en parseStarts: startpaden als "plex.jbogaert.be=/web, …".
+// startText en parseStarts: startpaden als "plex.example.com=/web, …".
 function startText(m: Record<string, string> = {}) {
   return Object.entries(m)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -115,7 +115,7 @@ function BadParts({ parts }: { parts: string[] }) {
   );
 }
 
-// hostText en parseHosts: extra pagina's per host als "grafana.jbogaert.be=/login, …".
+// hostText en parseHosts: extra pagina's per host als "grafana.example.com=/login, …".
 function hostText(m: Record<string, string[]> = {}) {
   return Object.entries(m)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -302,7 +302,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             <Input
               id="ct-starts"
               value={starts}
-              placeholder="plex.jbogaert.be=/web"
+              placeholder="plex.example.com=/web"
               onChange={(e) => setStarts(e.target.value)}
             />
             <BadParts parts={badStarts} />
@@ -315,7 +315,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             <Input
               id="ct-hosts"
               value={hosts}
-              placeholder="grafana.jbogaert.be=/dashboards"
+              placeholder="grafana.example.com=/dashboards"
               onChange={(e) => setHosts(e.target.value)}
             />
             <BadParts parts={badHosts} />

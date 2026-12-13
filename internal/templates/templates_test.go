@@ -97,10 +97,10 @@ func TestRenderKeepalivedNginx(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 5 || steps[0].Package == nil || steps[3].File == nil {
+	if len(steps) != 9 || steps[8].Title != HardeningTitle || steps[0].Package == nil || steps[6].File == nil || steps[5].File.Path != IsolationScript || steps[3].File.Path != GARPScript {
 		t.Fatalf("stappen: %+v", steps)
 	}
-	conf := steps[3].File.Content
+	conf := steps[6].File.Content
 	for _, want := range []string{
 		"router_id web-02", "interface ens18", "virtual_router_id 42", "priority 140",
 		"unicast_src_ip 10.0.20.12", "unicast_peer {\n        10.0.20.11\n    }",
@@ -110,10 +110,10 @@ func TestRenderKeepalivedNginx(t *testing.T) {
 			t.Errorf("keepalived.conf mist %q:\n%s", want, conf)
 		}
 	}
-	if steps[3].File.Mode != "0640" || len(steps[3].Notify) != 1 || steps[3].Notify[0].State != "reloaded" {
-		t.Fatalf("notify: %+v", steps[3])
+	if steps[6].File.Mode != "0640" || len(steps[6].Notify) != 1 || steps[6].Notify[0].State != "reloaded" {
+		t.Fatalf("notify: %+v", steps[6])
 	}
-	if steps[3].Title != "bestand /etc/keepalived/keepalived.conf" || !strings.Contains(steps[1].File.Content, "Dit is web-02") {
+	if steps[6].Title != "bestand /etc/keepalived/keepalived.conf" || !strings.Contains(steps[1].File.Content, "Dit is web-02") {
 		t.Fatalf("titel of index: %+v", steps[1])
 	}
 
@@ -249,7 +249,7 @@ func TestBuiltinList(t *testing.T) {
 func TestRenderDocker(t *testing.T) {
 	tpl, _ := Latest("docker")
 	steps, c := render(t, tpl, map[string]any{"log_max_size": "100M", "node_count": 1})
-	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; map /opt/stacks" {
+	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; Docker: registry-mirror mirror.gcr.io; map /opt/stacks; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
 	steps = steps[1:]
@@ -285,7 +285,7 @@ func TestRenderDocker(t *testing.T) {
 func TestRenderCron(t *testing.T) {
 	tpl, _ := Latest("cron")
 	steps, c := render(t, tpl, map[string]any{"vip": "10.0.30.100", "vrid": 61, "auth_pass": "geheim12"})
-	if got := titles(steps); got != "pakketten: cron, keepalived; bestand /usr/local/bin/cf-leader; service cron; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+	if got := titles(steps); got != "pakketten: cron, keepalived, iputils-arping; bestand /usr/local/bin/cf-leader; service cron; bestand /usr/local/lib/clusterforge/cf-vip-garp.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.list; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
 	leader := steps[1].File
@@ -293,7 +293,7 @@ func TestRenderCron(t *testing.T) {
 		!strings.Contains(leader.Content, `grep -qF " inet 10.0.30.100/"`) || !strings.Contains(leader.Content, `exec "$@"`) {
 		t.Fatalf("cf-leader:\n%+v", leader)
 	}
-	conf := steps[3].File.Content
+	conf := steps[6].File.Content
 	for _, want := range []string{"chk_cron", "is-active --quiet cron", "virtual_router_id 61", "priority 150", "unicast_peer {\n        10.0.30.12\n    }", "10.0.30.100/24 dev eth0"} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("keepalived.conf mist %q:\n%s", want, conf)
@@ -316,11 +316,12 @@ func TestRenderGeneric(t *testing.T) {
 		"vip": "10.0.30.100", "vrid": 62, "auth_pass": "geheim12", "image": "ghcr.io/jonas/app:1.4.2", "port": 8080, "container_port": 3000,
 		"health_path": "/health",
 	})
-	if got := titles(steps); got != "pakketten: docker.io, keepalived; bestand /etc/docker/daemon.json; service docker; map /etc/cf-app; "+
-		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+	if got := titles(steps); got != "pakketten: docker.io, keepalived, iputils-arping; bestand /etc/docker/daemon.json; Docker: registry-mirror mirror.gcr.io; service docker; map /etc/cf-app; "+
+		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /usr/local/lib/clusterforge/cf-vip-garp.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.list; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived"+
+		"; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
-	unit := steps[4]
+	unit := steps[5]
 	for _, want := range []string{
 		"Requires=docker.service",
 		"ExecStartPre=-/usr/bin/docker pull ghcr.io/jonas/app:1.4.2\n",
@@ -335,7 +336,7 @@ func TestRenderGeneric(t *testing.T) {
 	if len(unit.Notify) != 1 || unit.Notify[0] != (protocol.ServiceStep{Name: "cf-app", State: "restarted"}) {
 		t.Fatalf("notify: %+v", unit.Notify)
 	}
-	if conf := steps[6].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
+	if conf := steps[10].File.Content; !strings.Contains(conf, "is-active --quiet cf-app") || !strings.Contains(conf, "chk_app\n    }") {
 		t.Fatalf("keepalived.conf:\n%s", conf)
 	}
 	c.Node = nil
@@ -354,8 +355,8 @@ func TestRenderGeneric(t *testing.T) {
 
 	// Standaard: nginx:stable op poort 80.
 	steps, _ = render(t, tpl, map[string]any{"vip": "10.0.30.100", "vrid": 62})
-	if !strings.Contains(steps[4].File.Content, "-p 80:80 nginx:stable\n") {
-		t.Fatalf("standaard:\n%s", steps[4].File.Content)
+	if !strings.Contains(steps[5].File.Content, "-p 80:80 nginx:stable\n") {
+		t.Fatalf("standaard:\n%s", steps[5].File.Content)
 	}
 
 	// Een image of pad dat iets anders in de unit of de controle zet, komt
@@ -431,7 +432,7 @@ func TestRenderZabbix(t *testing.T) {
 	// geen zabbix-sql-scripts.
 	// Daarna: de pakketdienst maskeren, herstarten na een pakketupdate en
 	// de link naar de webinterface.
-	if len(cmds) != 4 || cmds[0].Run != "true" || cmds[0].Creates != "/etc/debian_version" || slices.Contains(pkgs, "zabbix-sql-scripts") ||
+	if len(cmds) != 5 || cmds[4].Run != HardeningScript(hardeningOptions("zabbix", steps[:len(steps)-1])) || cmds[0].Run != "true" || cmds[0].Creates != "/etc/debian_version" || slices.Contains(pkgs, "zabbix-sql-scripts") ||
 		!strings.Contains(cmds[1].Run, "systemctl mask zabbix-server") || !strings.Contains(cmds[1].Unless, "masked") ||
 		cmds[2].Run != "/usr/local/lib/clusterforge/zabbix-restart.sh" || cmds[2].Unless != "/usr/local/lib/clusterforge/zabbix-restart.sh --check" ||
 		!strings.Contains(cmds[3].Run, "ln -sfn") || cmds[3].Unless == "" {

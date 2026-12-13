@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
@@ -25,6 +26,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
+	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -56,6 +58,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/kubenodes"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
 	"github.com/Jonasz1996/clusterforge/internal/live"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
@@ -76,7 +79,9 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/resources"
 	"github.com/Jonasz1996/clusterforge/internal/risk"
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
+	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/secupdates"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
@@ -138,11 +143,15 @@ type Server struct {
 	upgrades     *agentupgrade.Service
 	agentConf    *agentconf.Service
 	selfHost     *selfhost.Service
+	about        *about.Service
+	locale       *locale.Service
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
 	meldcentrum  *meldcentrum.Service
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
+	seaweedCheck *seaweedcheck.Service
+	cloudflare   *cloudflare.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
@@ -159,6 +168,7 @@ type Server struct {
 	zabbixMon    *zabbixmon.Service
 	soc          *soc.Service
 	security     *security.Service
+	secUpdates   *secupdates.Service
 	stacks       *stacks.Service
 	logs         *logs.Service
 	firewall     *firewall.Service
@@ -296,6 +306,10 @@ type Deps struct {
 	AgentConf *agentconf.Service
 	// SelfHost: ClusterForge zelf bijwerken en verhuizen (fase 45).
 	SelfHost *selfhost.Service
+	// About: Instellingen → Over & updates (plugin over-updates, 13/12).
+	About *about.Service
+	// Locale: de taal per gebruiker en de standaardtaal (13/12).
+	Locale *locale.Service
 	// Replace: losse installatie vervangen en later opruimen (fase 48).
 	Replace *replace.Service
 	// MailRelay: de Postfix-relayclusters (testlijst 3, N30).
@@ -306,6 +320,10 @@ type Deps struct {
 	ZFS *zfstune.Service
 	// DockerNet: Docker-subnetten buiten 192.168 (plugin docker-subnetten, 8/12).
 	DockerNet *dockernet.Service
+	// SeaweedCheck: kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12).
+	SeaweedCheck *seaweedcheck.Service
+	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
+	Cloudflare *cloudflare.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -341,6 +359,8 @@ type Deps struct {
 	SOC *soc.Service
 	// Security is de kwetsbaarheids- en verhardingsmodule (fase 27).
 	Security *security.Service
+	// SecUpdates is de plugin beveiligingsupdates (13/12).
+	SecUpdates *secupdates.Service
 	// Stacks beheert de Docker-stacks van de clusters (fase 21).
 	Stacks *stacks.Service
 	// Logs leest de logs op de nodes (fase 23).
@@ -420,11 +440,15 @@ func New(d Deps) *Server {
 		upgrades:     d.Upgrades,
 		agentConf:    d.AgentConf,
 		selfHost:     d.SelfHost,
+		about:        d.About,
+		locale:       d.Locale,
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
 		meldcentrum:  d.MeldCentrum,
 		zfs:          d.ZFS,
 		dockerNet:    d.DockerNet,
+		seaweedCheck: d.SeaweedCheck,
+		cloudflare:   d.Cloudflare,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,
@@ -445,6 +469,7 @@ func New(d Deps) *Server {
 		logs:         d.Logs,
 		firewall:     d.Firewall,
 		security:     d.Security,
+		secUpdates:   d.SecUpdates,
 		pvehosts:     d.PVEHosts,
 		capacity:     d.Capacity,
 		syslog:       d.Syslog,
@@ -505,6 +530,13 @@ func New(d Deps) *Server {
 		s.ai.Brief = s.aiBrief
 		s.ai.CallerOf = s.aiCallerOf
 		s.ai.RouteOff = s.aiRouteOff
+		// Plugin ai-diagnose (13/12): de sleutel van het cloudmodel, de
+		// taal van de tekst en de snapshot vóór een fix.
+		s.ai.Box = s.box
+		s.ai.Language = s.aiLanguage
+		if s.pvehosts != nil {
+			s.ai.TakeSnapshot = s.aiTakeSnapshot
+		}
 	}
 	if s.ollamaAccess != nil && s.ollamaAccess.Kick == nil && s.firewall != nil {
 		s.ollamaAccess.Kick = s.kickFirewall

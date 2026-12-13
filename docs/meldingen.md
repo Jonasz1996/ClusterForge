@@ -94,6 +94,18 @@ sturen op de topics `<naam>` en `<naam>-*`.
 - Voor een app buiten ClusterForge toont **Token tonen…** op de kaart ntfy het
   token (na je code of wachtwoord; het komt in het logboek).
 
+Bij **Apps die alle app-topics mogen lezen** (`ntfy_readers`, standaard media)
+krijgt elke lezer gebruiker `read-<naam>` met een eigen token dat het topic van
+ClusterForge en `<app>`/`<app>-*` van elke app uit `ntfy_apps` alleen mag lezen.
+Het token is afgeleid van het ntfy-geheim, dus op elke node gelijk (ook na een
+failover). Een app van ClusterForge die lezer is krijgt het als
+`NTFY_READ_TOKEN` in `/etc/clusterforge/ntfy.env` (media: het Meldingscentrum);
+**Token tonen…** onder Lezers op de kaart ntfy toont het.
+
+Het wachtwoord van de ntfy-beheerder (`ntfy_user`, standaard beheer) toont
+**Wachtwoord tonen…** op de kaart ntfy, ook na je code of wachtwoord en met een
+regel in het logboek (`ntfy.password_revealed`).
+
 ## Centrale meldingen (plugin centrale-meldingen)
 
 Plan van 8/12: één centraal meldingsysteem (ntfy op de Postfix-relay) waarop

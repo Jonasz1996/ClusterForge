@@ -2012,6 +2012,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/seaweed-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle) */
+        get: operations["getSeaweedCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seaweed-check/clusters/{clusterId}/fsck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle) */
+        post: operations["runSeaweedFsck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/seaweed-check/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle) */
+        get: operations["getSeaweedFsckRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cloudflare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare) */
+        get: operations["getCloudflare"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cloudflare/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare) */
+        put: operations["setCloudflareSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cloudflare/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare) */
+        post: operations["refreshCloudflare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cloudflare/records/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare) */
+        post: operations["fixCloudflareRecords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/zfs": {
         parameters: {
             query?: never;
@@ -2097,6 +2216,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ntfy/{clusterId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
+        post: operations["revealNtfyAdminPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ntfy/{clusterId}/token": {
         parameters: {
             query?: never;
@@ -2106,7 +2242,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
+        /** Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy) */
         post: operations["revealNtfyAppToken"];
         delete?: never;
         options?: never;
@@ -2127,6 +2263,109 @@ export interface paths {
         get: operations["getNodePentest"];
         /** Soort node, pentest, aanvalsvenster en terugrollen instellen; pentest en terugrollen alleen op een wegwerpkloon buiten prod (admin) */
         put: operations["setNodePentest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Release-URL, image, documentatie- en koffielink instellen (admin) */
+        put: operations["putAboutSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nu bij de releases kijken (admin) */
+        post: operations["checkAboutReleases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin) */
+        post: operations["updateToRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina) */
+        get: operations["getLocale"];
+        /** De standaardtaal van deze installatie instellen (admin) */
+        put: operations["putLocale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Je eigen taal kiezen; leeg = de standaardtaal van de installatie */
+        put: operations["putMyLocale"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2457,6 +2696,41 @@ export interface paths {
         put?: never;
         /** Een AI-scan starten (admin): de hele toestand van ClusterForge naar het model, dat bevindingen met impact en fixes geeft */
         post: operations["startAiScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/diagnose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose) */
+        get: operations["listAiDiagnoses"];
+        put?: never;
+        /** Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt. */
+        post: operations["startAiDiagnose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/kill-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code. */
+        post: operations["setAiKillSwitch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10032,6 +10306,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node */
+        get: operations["getSecurityBaseline"];
+        /** Profiel van de verharding-baseline bewaren of terugzetten (admin) */
+        put: operations["setSecurityBaseline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel */
+        get: operations["getSecurityUpdates"];
+        /** Instellingen van de beveiligingsupdates bewaren (admin) */
+        put: operations["setSecurityUpdates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/updates/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Een ronde beveiligingsupdates nu starten, buiten het venster (admin) */
+        post: operations["runSecurityUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/tools": {
         parameters: {
             query?: never;
@@ -11677,6 +12004,25 @@ export interface components {
             since?: number;
         };
         AiSettings: {
+            /**
+             * @description Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+             * @enum {string}
+             */
+            provider: "ollama" | "anthropic";
+            /** @description Het model van Anthropic, zoals claude-opus-5-5 */
+            cloud_model: string;
+            /** @description Er is een API-sleutel van Anthropic bewaard (versleuteld) */
+            cloud_key_set: boolean;
+            /** @description De laatste 4 tekens van de sleutel; de sleutel zelf komt nooit terug */
+            cloud_key_last4: string;
+            /** @description Kill-switch aan: de AI vraagt, stelt voor en voert niets uit */
+            kill_switch: boolean;
+            /** @description De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH) */
+            kill_switch_env: boolean;
+            /** Format: date-time */
+            kill_switch_at: string | null;
+            /** @description Wie de kill-switch het laatst omzette */
+            kill_switch_by: string;
             /** @description Het adres van Ollama, zoals http://192.168.10.151:11434 */
             ollama_url: string;
             /** @description Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander */
@@ -11707,6 +12053,16 @@ export interface components {
             release_at_end: boolean;
             allow_commands: boolean;
             viewer_access: boolean;
+            /**
+             * @description Leeg = ollama
+             * @enum {string}
+             */
+            provider?: "ollama" | "anthropic";
+            cloud_model?: string;
+            /** @description Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden */
+            cloud_key?: string;
+            /** @description De bewaarde sleutel wissen */
+            clear_cloud_key?: boolean;
             password?: string;
             totp_code?: string;
         };
@@ -11756,7 +12112,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "ask" | "scan";
+            kind: "ask" | "scan" | "diagnose";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed" | "timeout" | "canceled";
             attempts: number;
@@ -11835,7 +12191,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api";
+            source: "assistant" | "scan" | "api" | "diagnose";
             tool: string;
             label: string;
             title: string;
@@ -11877,12 +12233,20 @@ export interface components {
             scan_id: string | null;
             /** @description Het API-token dat de actie voorstelde */
             token_name?: string;
+            /** @description Kan een dienst even stilleggen: eerst een snapshot en de vangrails (nooit twee clusterleden tegelijk) */
+            disruptive?: boolean;
+            /** @description Firewall of SSH: de AI voert dit nooit uit */
+            lockout?: boolean;
+            /** @description De snapshot vóór de fix ({snapshot, node}) of {skipped: reden}; null als er geen nodig was */
+            backup?: unknown;
         };
         AiExecuteInput: {
             /** @description De slug van een prodcluster */
             confirm?: string;
             password?: string;
             totp_code?: string;
+            /** @description Uitvoeren zonder snapshot vooraf (alleen als de server no_backup antwoordde: geen Proxmox-gast of een heel cluster) */
+            no_backup?: boolean;
         };
         AiExecuteResult: {
             action: components["schemas"]["AiAction"];
@@ -11890,19 +12254,25 @@ export interface components {
             status: number;
             /** @description Het antwoord van de API */
             result: unknown;
+            /** @description De naam van de snapshot vóór de fix, of leeg */
+            backup?: string;
         };
         AiFinding: {
             title: string;
             /** @enum {string} */
-            severity: "kritiek" | "hoog" | "middel" | "laag";
+            severity: "kritiek" | "hoog" | "middel" | "laag" | "info";
             impact: string;
             cause: string;
             fix: string;
+            /** @description Diagnose: het exacte commando of de diff van de fix (om te lezen; uitvoeren alleen via een voorstel met Ja) */
+            command?: string;
             link: string;
             actions: string[];
             notes: string[];
         };
         AiScan: {
+            /** @enum {string} */
+            kind: "scan" | "diagnose";
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -11922,9 +12292,9 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api" | "gui";
+            source: "assistant" | "scan" | "api" | "gui" | "diagnose";
             /** @enum {string} */
-            kind: "read" | "model" | "propose" | "execute" | "reject";
+            kind: "read" | "model" | "propose" | "execute" | "reject" | "guard" | "killswitch";
             tool: string;
             /** @description De invoer (bij model de tellers) */
             args: unknown;
@@ -12238,12 +12608,20 @@ export interface components {
             user: string;
             /** @description Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps) */
             apps: string[];
+            /** @description Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers) */
+            readers: string[];
         };
         NtfyAppToken: {
             app: string;
+            read: boolean;
             user: string;
             token: string;
             topic: string;
+            url: string;
+        };
+        NtfyAdminPassword: {
+            user: string;
+            password: string;
             url: string;
         };
         NtfyEnvResult: {
@@ -15842,6 +16220,59 @@ export interface components {
         ResetPasswordRequest: {
             new_password: string;
         };
+        AboutSettings: {
+            /** @description https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken */
+            release_url: string;
+            /** @description Image zonder tag waarin de releases staan; leeg = de repository van het huidige image */
+            image_repo: string;
+            docs_url: string;
+            coffee_url: string;
+            prereleases: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        AboutRelease: {
+            tag: string;
+            name: string;
+            /** @description Release-notes (Markdown) */
+            notes: string;
+            url: string;
+            /** Format: date-time */
+            published_at: string;
+            prerelease: boolean;
+            /** @description De branch of commit waarop de release getagd is */
+            branch: string;
+            /** @description Nieuwer dan deze installatie */
+            newer: boolean;
+        };
+        AboutStatus: {
+            build: {
+                version: string;
+                commit: string;
+                build_date: string;
+                image: string;
+            };
+            settings: components["schemas"]["AboutSettings"];
+            /** @description compose (een server) of cluster (ClusterForge-cluster) */
+            mode: string;
+            /** @description Beheerd door ClusterForge (draait als ClusterForge-cluster) */
+            managed: boolean;
+            releases: components["schemas"]["AboutRelease"][];
+            latest?: components["schemas"]["AboutRelease"];
+            /** @description Er is een nieuwere release */
+            update: boolean;
+            /** Format: date-time */
+            checked_at?: string;
+            check_error?: string;
+            can_update: boolean;
+            /** @description Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen) */
+            blocked?: string;
+            target_image?: string;
+        };
+        LocaleSettings: {
+            default_locale: string;
+            available: string[];
+        };
         Me: {
             user: components["schemas"]["User"];
             csrf_token: string;
@@ -15856,6 +16287,10 @@ export interface components {
             mfa: boolean;
             /** @description Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288) */
             authentik_linked?: boolean;
+            /** @description Je eigen taal (13/12); leeg = de standaardtaal */
+            locale?: string;
+            /** @description De standaardtaal van deze installatie */
+            default_locale?: string;
         };
         Attention: {
             items: components["schemas"]["AttentionItem"][];
@@ -21928,6 +22363,105 @@ export interface components {
                 cores?: number;
             }[];
         };
+        SeaweedCheckView: {
+            clusters: components["schemas"]["SeaweedCheckCluster"][];
+            /** @description Dag van de wekelijkse controle (0 zondag) */
+            weekday: number;
+            hour: number;
+            /** @description Zoveel 404-regels in het venster is een storm */
+            storm_lines: number;
+            storm_window_min: number;
+        };
+        SeaweedCheckCluster: {
+            /** Format: uuid */
+            cluster_id: string;
+            name: string;
+            /** @description Node waarop volume.fsck loopt (de leider van de masters als het kan) */
+            fsck_node: string;
+            /** Format: date-time */
+            next_run: string;
+            running: boolean;
+            last?: components["schemas"]["SeaweedFsckRun"];
+            runs: components["schemas"]["SeaweedFsckRun"][];
+            nodes: components["schemas"]["SeaweedCheckNode"][];
+            versions: string[];
+            notices: components["schemas"]["SeaweedCheckNotice"][];
+        };
+        SeaweedCheckNotice: {
+            /** @enum {string} */
+            level: "crit" | "warn";
+            text: string;
+        };
+        SeaweedCheckNode: {
+            /** Format: uuid */
+            node_id: string;
+            hostname: string;
+            online: boolean;
+            version: string;
+            roles: string[];
+            leader: boolean;
+            mount?: components["schemas"]["SeaweedCheckMount"];
+        };
+        SeaweedCheckMount: {
+            unit: string;
+            /** Format: date-time */
+            measured_at?: string;
+            measure?: components["schemas"]["SeaweedMountMeasure"];
+            storm: boolean;
+            error?: string;
+            /** Format: date-time */
+            last_unclean?: string;
+        };
+        SeaweedMountMeasure: {
+            /** @description Regels over een niet gevonden chunk in het venster */
+            lines: number;
+            fids: number;
+            top: {
+                fid: string;
+                count: number;
+            }[];
+            samples: string[];
+            /** @description NRestarts van systemd (herstarts na crash */
+            restarts: number;
+            result: string;
+            started: string;
+            active: string;
+        };
+        SeaweedFsckStarted: {
+            /** Format: uuid */
+            id: string;
+        };
+        SeaweedFsckRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cluster_id: string;
+            /** Format: uuid */
+            node_id?: string;
+            hostname: string;
+            /** @enum {string} */
+            trigger: "schedule" | "manual" | "mount_restart";
+            /** @enum {string} */
+            state: "running" | "clean" | "missing" | "failed";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** @description Bestanden met chunks die op alle kopieën ontbreken */
+            lost: number;
+            /** @description Bestanden met chunks die op een deel van de kopieën ontbreken */
+            partial: number;
+            files: components["schemas"]["SeaweedFsckFile"][];
+            error: string;
+            output?: string;
+        };
+        SeaweedFsckFile: {
+            path: string;
+            volumes: number[];
+            nodes: string[];
+            all_copies: boolean;
+            volume_gone?: boolean;
+        };
         DockerSubnetsView: {
             nodes: components["schemas"]["DockerSubnetsNode"][];
             /** @description Wat Docker nooit mag gebruiken (192.168.0.0/16) */
@@ -21978,6 +22512,8 @@ export interface components {
             /** Format: date-time */
             measured_at?: string;
             error?: string;
+            /** @description De plugin slaat deze node over, en waarom (TrueNAS) */
+            skipped?: string;
         };
         NotifyCentralSettings: {
             /** @description Eigen kanaal (ntfy-topic) per cluster-id; ontbreekt het, dan de app van het cluster */
@@ -22611,6 +23147,30 @@ export interface components {
         SecurityObject: {
             [key: string]: unknown;
         };
+        SecurityUpdatesInput: {
+            /** @description KEV-pakketten meteen bijwerken */
+            kev_now: boolean;
+            /** @description Op media-clusters in het venster ook de Docker-images bijwerken */
+            docker_media: boolean;
+        };
+        SecurityUpdatesRunInput: {
+            /** @description cluster:<uuid> of node:<uuid> */
+            group: string;
+        };
+        /** @description Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard. */
+        SecurityBaselineInput: {
+            scope?: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            /** @enum {string} */
+            mode?: "auto" | "voorstel" | "uit";
+            ssh?: boolean;
+            sysctl?: boolean;
+            files?: boolean;
+            services?: boolean;
+            password_auth?: boolean;
+            reset?: boolean;
+        };
         SecurityRefreshInput: {
             /** @description Feeds opnieuw ophalen */
             feeds?: boolean;
@@ -22844,6 +23404,12 @@ export interface components {
             crowdsec: components["schemas"]["SocState"];
             /** @description Leeg als CrowdSec er niet (beheerd) staat; anders een SocState. */
             bouncer: string;
+            /** @description Waarom de firewall fout, uit of onbekend is (hardening 13/12). */
+            firewall_cause?: string;
+            /** @description Waarom CrowdSec fout, uit of onbekend is. */
+            crowdsec_cause?: string;
+            /** @description Waarom de bouncer niet draait. */
+            bouncer_cause?: string;
             security_updates: number;
             /** @description Fase 33: on (bewaakt en bereikbaar), down (Zabbix ziet de node niet), missing (geen Zabbix-host); leeg zonder Zabbix. Telt niet mee in de score. */
             zabbix: string;
@@ -26269,6 +26835,172 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getSeaweedCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedCheckView"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    runSeaweedFsck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Loopt op de achtergrond */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedFsckStarted"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSeaweedFsckRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeaweedFsckRun"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    setCloudflareSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PveObject"];
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    refreshCloudflare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    fixCloudflareRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PveObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
     getZfsTuning: {
         parameters: {
             query?: never;
@@ -26413,6 +27145,39 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    revealNtfyAdminPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NtfyAdminPassword"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     revealNtfyAppToken: {
         parameters: {
             query?: never;
@@ -26426,6 +27191,8 @@ export interface operations {
             content: {
                 "application/json": {
                     app: string;
+                    /** @description Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken */
+                    read?: boolean;
                     password?: string;
                     totp_code?: string;
                 };
@@ -26508,6 +27275,190 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putAboutSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AboutSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    checkAboutReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateToRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tag: string;
+                    /**
+                     * Format: uuid
+                     * @description Op een server de node met de agent op de host; leeg = de herkende host
+                     */
+                    host_node_id?: string;
+                    totp_code?: string;
+                    /** @description Alleen zonder tweestapsverificatie */
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleSettings"];
+                };
+            };
+        };
+    };
+    putLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    default_locale: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMyLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locale?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     getSelfHost: {
@@ -27163,6 +28114,87 @@ export interface operations {
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    listAiDiagnoses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiScan"][];
+                        job: components["schemas"]["AiJob"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startAiDiagnose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In de wachtrij */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    setAiKillSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getAiScan: {
@@ -39318,6 +40350,131 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getSecurityBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setSecurityBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityBaselineInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getSecurityUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setSecurityUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityUpdatesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    runSecurityUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityUpdatesRunInput"];
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };

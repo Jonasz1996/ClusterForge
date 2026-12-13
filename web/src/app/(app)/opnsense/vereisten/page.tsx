@@ -221,6 +221,8 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
   const [fqdn, setFqdn] = useState((s.base.egress_fqdn ?? []).join("\n"));
   const [nets, setNets] = useState((s.base.egress_nets ?? []).join("\n"));
   const [notify, setNotify] = useState(s.notify);
+  const [cfOn, setCfOn] = useState(s.extern_cloudflare ?? true);
+  const [cfAlias, setCfAlias] = useState(s.cloudflare_alias || "Cloudflare_IPs");
   const lines = (t: string) =>
     t
       .split(/[\s,]+/)
@@ -257,6 +259,16 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
           </span>
           <Input value={baseFrom} disabled={!admin} onChange={(e) => setBaseFrom(e.target.value)} />
         </label>
+        <div className="space-y-1 md:col-span-2">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={cfOn} disabled={!admin} onChange={(e) => setCfOn(e.target.checked)} /> Extern publiceren: WAN 80/443
+            naar NPM alleen vanaf Cloudflare (ClusterForge controleert de regel; apps gaan alleen online via een proxied naam, oranje wolk)
+          </label>
+          <label className="block space-y-1">
+            <span className="text-slate-500">Alias met de adressen van Cloudflare (URL-tabel cloudflare.com/ips-v4 + ips-v6, dagelijks)</span>
+            <Input value={cfAlias} disabled={!admin || !cfOn} onChange={(e) => setCfAlias(e.target.value)} />
+          </label>
+        </div>
         <label className="space-y-1">
           <span className="text-slate-500">Basis: namen (TCP 80/443)</span>
           <Textarea rows={6} value={fqdn} disabled={!admin} onChange={(e) => setFqdn(e.target.value)} />
@@ -279,6 +291,8 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
                   no_forward: lines(nofw).map(Number),
                   base_on: baseOn,
                   base_from: baseFrom.trim(),
+                  extern_cloudflare: cfOn,
+                  cloudflare_alias: cfAlias.trim(),
                   notify,
                   base: { ...s.base, egress_fqdn: lines(fqdn), egress_nets: lines(nets) },
                 },

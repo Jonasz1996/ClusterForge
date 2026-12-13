@@ -31,6 +31,8 @@ type simNode struct {
 	root            string
 	enabled, active bool
 	failDisable     bool
+	// failDisableOnly: alleen "disable" faalt, "stop" lukt (bug 13/12).
+	failDisableOnly bool
 	stop            func()
 	calls           []string
 }
@@ -90,7 +92,7 @@ func (n *simNode) exec(_ context.Context, name string, args ...string) ([]byte, 
 		// De collector vraagt alle gevolgde units tegelijk op.
 		return []byte("Id=keepalived.service\n" + state()), nil
 	case "disable":
-		if n.failDisable {
+		if n.failDisable || n.failDisableOnly {
 			return []byte("Failed to disable unit: Access denied\n"), errors.New("exit status 1")
 		}
 		n.enabled = false
@@ -102,6 +104,9 @@ func (n *simNode) exec(_ context.Context, name string, args ...string) ([]byte, 
 	case "start":
 		n.active = true
 	case "stop":
+		if n.failDisable {
+			return []byte("Failed to stop keepalived.service: Access denied\n"), errors.New("exit status 1")
+		}
 		n.active = false
 	case "reboot":
 		// Na de herstart begint de uptime opnieuw en start keepalived als het
@@ -120,6 +125,12 @@ func (n *simNode) called() []string {
 	n.sim.mu.Lock()
 	defer n.sim.mu.Unlock()
 	return slices.Clone(n.calls)
+}
+
+func (n *simNode) setFailDisableOnly(v bool) {
+	n.sim.mu.Lock()
+	defer n.sim.mu.Unlock()
+	n.failDisableOnly = v
 }
 
 func (n *simNode) setFailDisable(v bool) {

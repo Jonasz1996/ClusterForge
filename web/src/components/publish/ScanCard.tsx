@@ -201,7 +201,7 @@ function Policies({ policies, admin }: { policies: PublishPolicy[]; admin: boole
     <details className="mt-4 text-sm">
       <summary className="cursor-pointer font-medium">Uitzonderingen per dienst ({policies.length})</summary>
       <p className="my-2 text-xs text-slate-500">
-        Op het eerste deel van de naam (matomo voor matomo.jbogaert.be). Zonder uitzondering geldt de standaard: achter Authentik, behalve de woorden
+        Op het eerste deel van de naam (matomo voor matomo.example.com). Zonder uitzondering geldt de standaard: achter Authentik, behalve de woorden
         bij &quot;Niet achter Authentik&quot; in de instellingen.
       </p>
       {(save.isError || del.isError) && <Alert>{((save.error ?? del.error) as Error).message}</Alert>}

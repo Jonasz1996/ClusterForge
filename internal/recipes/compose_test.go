@@ -81,7 +81,7 @@ func TestComposeZabbix(t *testing.T) {
 			t.Errorf("HANodeName: %s", s.IniSet.Value)
 		}
 	}
-	want := "file repo_deb package package ini_set ini_set ini_set ini_set file service service service package file file service"
+	want := "file repo_deb package package ini_set ini_set ini_set ini_set file service service service package file file file file file service command" // laatste: verharding
 	if got := strings.Join(kinds, " "); got != want {
 		t.Errorf("stappen:\n got %s\nwant %s", got, want)
 	}
@@ -130,10 +130,11 @@ func TestComposeOnceAndNodes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := map[bool]int{true: 3, false: 2}[i == 0]; len(steps) != want {
+		// De laatste stap is de verharding (13/12).
+		if want := map[bool]int{true: 4, false: 3}[i == 0]; len(steps) != want || steps[len(steps)-1].Title != templates.HardeningTitle {
 			t.Errorf("node %d: %d stappen", i+1, len(steps))
 		}
-		if f := steps[len(steps)-1].File; f == nil || f.Content != "10.0.0.1 10.0.0.2 10.0.0.3|10.0.0.1 10.0.0.2 10.0.0.3\n" {
+		if f := steps[len(steps)-2].File; f == nil || f.Content != "10.0.0.1 10.0.0.2 10.0.0.3|10.0.0.1 10.0.0.2 10.0.0.3\n" {
 			t.Errorf("peers: %+v", f)
 		}
 	}

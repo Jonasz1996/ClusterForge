@@ -16,13 +16,16 @@ RUN go mod download
 COPY . .
 COPY --from=web /src/web/out/ ./internal/webui/dist/
 ARG VERSION=dev
+# Over & updates (13/12): commit en builddatum (RFC 3339) in de binary.
+ARG COMMIT=
+ARG BUILD_DATE=
 ARG TARGETOS=linux
 ARG TARGETARCH
 # Op een LXC met weinig geheugen: CF_BUILD_GOFLAGS en CF_BUILD_GOGC in deploy/.env
 # (zie Bijwerken in docs/install-proxmox-lxc.md). Leeg = de standaard van Go.
 ARG GOFLAGS=
 ARG GOGC=
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/clusterforge-server ./cmd/clusterforge-server
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}" -o /out/clusterforge-server ./cmd/clusterforge-server
 # De server biedt de agent aan om te downloaden: Linux amd64 en arm64, en
 # FreeBSD amd64 voor OPNsense (fase 34).
 RUN for target in linux-amd64 linux-arm64 freebsd-amd64; do \
@@ -53,6 +56,8 @@ COPY --from=server /out/agents/ /usr/share/clusterforge/agents/
 # Het compose-bestand van deze versie: bijwerken vanuit de webinterface zet
 # het op de host als die geen git-checkout heeft (fase 45).
 COPY deploy/docker-compose.yml /usr/share/clusterforge/deploy/docker-compose.yml
+# install.sh (snelle start) neemt ook het voorbeeld van .env mee.
+COPY deploy/.env.example /usr/share/clusterforge/deploy/.env.example
 COPY --from=server --chown=65532:65532 /out/scanner /var/lib/clusterforge/scanner
 # 8080: webinterface en API (achter je reverse proxy). 4222: NATS voor de agents.
 EXPOSE 8080 4222

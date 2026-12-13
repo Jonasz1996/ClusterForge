@@ -21,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
         mutationCache: new MutationCache({ onError }),
         defaultOptions: {
           queries: {
-            retry: (count, err) => !(err instanceof ApiError && err.status < 500) && count < 2,
+            retry: (count, err) => !(err instanceof ApiError && (err.status < 500 || err.code === "timeout")) && count < 2,
             refetchOnWindowFocus: true,
           },
         },

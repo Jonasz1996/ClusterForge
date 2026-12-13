@@ -783,7 +783,7 @@ func (s *Server) assistantTools() []assistant.Tool {
 				}
 				var events []gen.TimelineEntry
 				for _, e := range d.Timeline {
-					if e.Class != gen.Info {
+					if e.Class != gen.TimelineEntryClassInfo {
 						events = append(events, e)
 					}
 				}

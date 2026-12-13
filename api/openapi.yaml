@@ -2233,6 +2233,103 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /seaweed-check:
+    get:
+      operationId: getSeaweedCheck
+      summary: SeaweedFS-clusters met de wekelijkse controle op ontbrekende chunks en de stand van weed mount (plugin seaweed-controle)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedCheckView" }
+        "401": { $ref: "#/components/responses/Error" }
+  /seaweed-check/clusters/{clusterId}/fsck:
+    post:
+      operationId: runSeaweedFsck
+      summary: De read-only controle (volume.fsck -findMissingChunksInFiler) van een cluster nu starten (admin, plugin seaweed-controle)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "202":
+          description: Loopt op de achtergrond
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedFsckStarted" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /seaweed-check/runs/{runId}:
+    get:
+      operationId: getSeaweedFsckRun
+      summary: Eén controle met alle bestanden en de uitvoer van weed (plugin seaweed-controle)
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SeaweedFsckRun" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /cloudflare:
+    get:
+      operationId: getCloudflare
+      summary: Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /cloudflare/settings:
+    put:
+      operationId: setCloudflareSettings
+      summary: Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Bewaard
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /cloudflare/refresh:
+    post:
+      operationId: refreshCloudflare
+      summary: Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /cloudflare/records/fix:
+    post:
+      operationId: fixCloudflareRecords
+      summary: Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /zfs:
     get:
       operationId: getZfsTuning
@@ -2333,10 +2430,35 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /ntfy/{clusterId}/password:
+    post:
+      operationId: revealNtfyAdminPassword
+      summary: Het wachtwoord van de ntfy-beheerder (ntfy_user) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password: { type: string, maxLength: 1024 }
+                totp_code: { type: string, maxLength: 10 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NtfyAdminPassword" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /ntfy/{clusterId}/token:
     post:
       operationId: revealNtfyAppToken
-      summary: Het ntfy-token van een app tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
+      summary: Het ntfy-token van een app (of met read het leestoken van een lezer) tonen, na je wachtwoord of code; komt in het logboek (admin, plugin ntfy)
       parameters:
         - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2348,6 +2470,7 @@ paths:
               required: [app]
               properties:
                 app: { type: string }
+                read: { type: boolean, description: "Het leestoken van read-<app> (ntfy_readers) i.p.v. het schrijftoken" }
                 password: { type: string, maxLength: 1024 }
                 totp_code: { type: string, maxLength: 10 }
       responses:
@@ -2401,6 +2524,122 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /about:
+    get:
+      operationId: getAbout
+      summary: Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /about/settings:
+    put:
+      operationId: putAboutSettings
+      summary: Release-URL, image, documentatie- en koffielink instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AboutSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /about/check:
+    post:
+      operationId: checkAboutReleases
+      summary: Nu bij de releases kijken (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /about/update:
+    post:
+      operationId: updateToRelease
+      summary: Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tag]
+              properties:
+                tag: { type: string }
+                host_node_id: { type: string, format: uuid, description: Op een server de node met de agent op de host; leeg = de herkende host }
+                totp_code: { type: string }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /locale:
+    get:
+      operationId: getLocale
+      summary: De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocaleSettings" }
+    put:
+      operationId: putLocale
+      summary: De standaardtaal van deze installatie instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [default_locale]
+              properties:
+                default_locale: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocaleSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /auth/me/locale:
+    put:
+      operationId: putMyLocale
+      summary: Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locale: { type: string, nullable: true }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /self:
     get:
       operationId: getSelfHost
@@ -2827,6 +3066,69 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /ai/diagnose:
+    get:
+      operationId: listAiDiagnoses
+      summary: "De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, job]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/AiScan" } }
+                  job:
+                    nullable: true
+                    allOf: [{ $ref: "#/components/schemas/AiJob" }]
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startAiDiagnose
+      summary: >-
+        Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen
+        lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte
+        commando of de diff en een voorstel dat pas na Ja gebeurt.
+      responses:
+        "202":
+          description: In de wachtrij
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /ai/kill-switch:
+    post:
+      operationId: setAiKillSwitch
+      summary: >-
+        De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle
+        vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog
+        uitgevoerd worden. Uitzetten vraagt je wachtwoord of code.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [on]
+              properties:
+                "on": { type: boolean }
+                password: { type: string }
+                totp_code: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /ai/scans/{scanId}:
     get:
       operationId: getAiScan
@@ -11016,6 +11318,82 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /security/baseline:
+    get:
+      operationId: getSecurityBaseline
+      summary: Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setSecurityBaseline
+      summary: Profiel van de verharding-baseline bewaren of terugzetten (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityBaselineInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /security/updates:
+    get:
+      operationId: getSecurityUpdates
+      summary: Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setSecurityUpdates
+      summary: Instellingen van de beveiligingsupdates bewaren (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityUpdatesInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /security/updates/run:
+    post:
+      operationId: runSecurityUpdates
+      summary: Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityUpdatesRunInput" }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /security/tools:
     get:
       operationId: getSecurityTools
@@ -13014,8 +13392,16 @@ components:
         since: { type: integer, format: int64, description: Unix-seconden }
     AiSettings:
       type: object
-      required: [ollama_url, model, num_ctx, windows, windows_label, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access, updated_at]
+      required: [ollama_url, model, num_ctx, windows, windows_label, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access, updated_at, provider, cloud_model, cloud_key_set, cloud_key_last4, kill_switch, kill_switch_env, kill_switch_at, kill_switch_by]
       properties:
+        provider: { type: string, enum: [ollama, anthropic], description: "Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)" }
+        cloud_model: { type: string, description: "Het model van Anthropic, zoals claude-opus-5-5" }
+        cloud_key_set: { type: boolean, description: Er is een API-sleutel van Anthropic bewaard (versleuteld) }
+        cloud_key_last4: { type: string, description: "De laatste 4 tekens van de sleutel; de sleutel zelf komt nooit terug" }
+        kill_switch: { type: boolean, description: "Kill-switch aan: de AI vraagt, stelt voor en voert niets uit" }
+        kill_switch_env: { type: boolean, description: "De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH)" }
+        kill_switch_at: { type: string, format: date-time, nullable: true }
+        kill_switch_by: { type: string, description: "Wie de kill-switch het laatst omzette" }
         ollama_url: { type: string, description: "Het adres van Ollama, zoals http://192.168.10.151:11434" }
         model: { type: string, description: "Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander" }
         num_ctx: { type: integer, description: "De contextgrootte; dezelfde als de andere gebruikers van het model, anders laadt Ollama het opnieuw" }
@@ -13040,6 +13426,10 @@ components:
         release_at_end: { type: boolean }
         allow_commands: { type: boolean }
         viewer_access: { type: boolean }
+        provider: { type: string, enum: [ollama, anthropic], description: "Leeg = ollama" }
+        cloud_model: { type: string, maxLength: 64 }
+        cloud_key: { type: string, maxLength: 300, description: "Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden" }
+        clear_cloud_key: { type: boolean, description: De bewaarde sleutel wissen }
         password: { type: string }
         totp_code: { type: string }
     AiModel:
@@ -13087,7 +13477,7 @@ components:
       required: [id, kind, status, attempts, error, result_id, created_at, deadline, started_at, finished_at, position, waiting, progress]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [ask, scan] }
+        kind: { type: string, enum: [ask, scan, diagnose] }
         status: { type: string, enum: [queued, running, done, failed, timeout, canceled] }
         attempts: { type: integer }
         error: { type: string }
@@ -13166,7 +13556,7 @@ components:
       required: [id, source, tool, label, title, reason, risk, args, method, path, body, confirm_fields, status, created_at, expires_at, decided_by, decided_at, result_status, result, job_id, conversation_id, scan_id]
       properties:
         id: { type: string, format: uuid }
-        source: { type: string, enum: [assistant, scan, api] }
+        source: { type: string, enum: [assistant, scan, api, diagnose] }
         tool: { type: string }
         label: { type: string }
         title: { type: string }
@@ -13188,12 +13578,16 @@ components:
         conversation_id: { type: string, format: uuid, nullable: true }
         scan_id: { type: string, format: uuid, nullable: true }
         token_name: { type: string, description: Het API-token dat de actie voorstelde }
+        disruptive: { type: boolean, description: "Kan een dienst even stilleggen: eerst een snapshot en de vangrails (nooit twee clusterleden tegelijk)" }
+        lockout: { type: boolean, description: "Firewall of SSH: de AI voert dit nooit uit" }
+        backup: { description: "De snapshot vóór de fix ({snapshot, node}) of {skipped: reden}; null als er geen nodig was" }
     AiExecuteInput:
       type: object
       properties:
         confirm: { type: string, description: De slug van een prodcluster }
         password: { type: string }
         totp_code: { type: string }
+        no_backup: { type: boolean, description: "Uitvoeren zonder snapshot vooraf (alleen als de server no_backup antwoordde: geen Proxmox-gast of een heel cluster)" }
     AiExecuteResult:
       type: object
       required: [action, status, result]
@@ -13201,22 +13595,25 @@ components:
         action: { $ref: "#/components/schemas/AiAction" }
         status: { type: integer, description: De HTTP-status van de aanroep }
         result: { description: Het antwoord van de API }
+        backup: { type: string, description: "De naam van de snapshot vóór de fix, of leeg" }
     AiFinding:
       type: object
       required: [title, severity, impact, cause, fix, link, actions, notes]
       properties:
         title: { type: string }
-        severity: { type: string, enum: [kritiek, hoog, middel, laag] }
+        severity: { type: string, enum: [kritiek, hoog, middel, laag, info] }
         impact: { type: string }
         cause: { type: string }
         fix: { type: string }
+        command: { type: string, description: "Diagnose: het exacte commando of de diff van de fix (om te lezen; uitvoeren alleen via een voorstel met Ja)" }
         link: { type: string }
         actions: { type: array, items: { type: string } }
         notes: { type: array, items: { type: string } }
     AiScan:
       type: object
-      required: [id, created_at, model, summary, findings, input_chars, dropped, actions]
+      required: [id, created_at, model, summary, findings, input_chars, dropped, actions, kind]
       properties:
+        kind: { type: string, enum: [scan, diagnose] }
         id: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
         model: { type: string }
@@ -13231,8 +13628,8 @@ components:
       properties:
         id: { type: integer, format: int64 }
         at: { type: string, format: date-time }
-        source: { type: string, enum: [assistant, scan, api, gui] }
-        kind: { type: string, enum: [read, model, propose, execute, reject] }
+        source: { type: string, enum: [assistant, scan, api, gui, diagnose] }
+        kind: { type: string, enum: [read, model, propose, execute, reject, guard, killswitch] }
         tool: { type: string }
         args: { description: De invoer (bij model de tellers) }
         ok: { type: boolean }
@@ -13527,7 +13924,7 @@ components:
         error: { type: string }
     NtfyInfo:
       type: object
-      required: [available, "on", url, internal, topic, user, apps]
+      required: [available, "on", url, internal, topic, user, apps, readers]
       properties:
         available: { type: boolean, description: De template van het cluster kent ntfy (postfix-relay 1.1.0 of later) }
         "on": { type: boolean, description: De parameter ntfy staat aan }
@@ -13536,14 +13933,23 @@ components:
         topic: { type: string }
         user: { type: string, description: De ntfy-gebruiker voor de app }
         apps: { type: array, items: { type: string }, description: "Apps met een eigen gebruiker app-<naam> (parameter ntfy_apps)" }
+        readers: { type: array, items: { type: string }, description: "Apps met een leesgebruiker read-<naam> die alle app-topics mag lezen (parameter ntfy_readers)" }
     NtfyAppToken:
       type: object
-      required: [app, user, token, topic, url]
+      required: [app, read, user, token, topic, url]
       properties:
         app: { type: string }
+        read: { type: boolean }
         user: { type: string }
         token: { type: string }
         topic: { type: string }
+        url: { type: string }
+    NtfyAdminPassword:
+      type: object
+      required: [user, password, url]
+      properties:
+        user: { type: string }
+        password: { type: string }
         url: { type: string }
     NtfyEnvResult:
       type: object
@@ -17000,6 +17406,61 @@ components:
       required: [new_password]
       properties:
         new_password: { type: string }
+    AboutSettings:
+      type: object
+      required: [release_url, image_repo, docs_url, coffee_url, prereleases]
+      properties:
+        release_url: { type: string, description: "https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken" }
+        image_repo: { type: string, description: Image zonder tag waarin de releases staan; leeg = de repository van het huidige image }
+        docs_url: { type: string }
+        coffee_url: { type: string }
+        prereleases: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    AboutRelease:
+      type: object
+      required: [tag, name, notes, url, published_at, prerelease, branch, newer]
+      properties:
+        tag: { type: string }
+        name: { type: string }
+        notes: { type: string, description: Release-notes (Markdown) }
+        url: { type: string }
+        published_at: { type: string, format: date-time }
+        prerelease: { type: boolean }
+        branch: { type: string, description: De branch of commit waarop de release getagd is }
+        newer: { type: boolean, description: Nieuwer dan deze installatie }
+    AboutStatus:
+      type: object
+      required: [build, settings, mode, managed, releases, update, can_update]
+      properties:
+        build:
+          type: object
+          required: [version, commit, build_date, image]
+          properties:
+            version: { type: string }
+            commit: { type: string }
+            build_date: { type: string }
+            image: { type: string }
+        settings: { $ref: "#/components/schemas/AboutSettings" }
+        mode: { type: string, description: "compose (een server) of cluster (ClusterForge-cluster)" }
+        managed: { type: boolean, description: Beheerd door ClusterForge (draait als ClusterForge-cluster) }
+        releases:
+          type: array
+          items: { $ref: "#/components/schemas/AboutRelease" }
+        latest: { $ref: "#/components/schemas/AboutRelease" }
+        update: { type: boolean, description: Er is een nieuwere release }
+        checked_at: { type: string, format: date-time }
+        check_error: { type: string }
+        can_update: { type: boolean }
+        blocked: { type: string, description: "Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen)" }
+        target_image: { type: string }
+    LocaleSettings:
+      type: object
+      required: [default_locale, available]
+      properties:
+        default_locale: { type: string }
+        available:
+          type: array
+          items: { type: string }
     Me:
       type: object
       required: [user, csrf_token, session_expires_at, auth_method, mfa]
@@ -17010,6 +17471,8 @@ components:
         auth_method: { type: string, enum: [password, oidc], description: "password = lokale login, oidc = via Authentik" }
         mfa: { type: boolean, description: "Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)" }
         authentik_linked: { type: boolean, description: "Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)" }
+        locale: { type: string, description: "Je eigen taal (13/12); leeg = de standaardtaal" }
+        default_locale: { type: string, description: De standaardtaal van deze installatie }
     Attention:
       type: object
       required: [items, badges]
@@ -23113,6 +23576,106 @@ components:
                     size_bytes: { type: integer, format: int64 }
               vcpus: { type: integer, description: "Alleen cpu: vCPU's van de draaiende gasten" }
               cores: { type: integer, description: "Alleen cpu: cores van de host" }
+    SeaweedCheckView:
+      type: object
+      required: [clusters, weekday, hour, storm_lines, storm_window_min]
+      properties:
+        clusters: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckCluster" } }
+        weekday: { type: integer, description: Dag van de wekelijkse controle (0 zondag) }
+        hour: { type: integer }
+        storm_lines: { type: integer, description: Zoveel 404-regels in het venster is een storm }
+        storm_window_min: { type: integer }
+    SeaweedCheckCluster:
+      type: object
+      required: [cluster_id, name, fsck_node, next_run, running, runs, nodes, versions, notices]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        name: { type: string }
+        fsck_node: { type: string, description: Node waarop volume.fsck loopt (de leider van de masters als het kan) }
+        next_run: { type: string, format: date-time }
+        running: { type: boolean }
+        last: { $ref: "#/components/schemas/SeaweedFsckRun" }
+        runs: { type: array, items: { $ref: "#/components/schemas/SeaweedFsckRun" } }
+        nodes: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckNode" } }
+        versions: { type: array, items: { type: string } }
+        notices: { type: array, items: { $ref: "#/components/schemas/SeaweedCheckNotice" } }
+    SeaweedCheckNotice:
+      type: object
+      required: [level, text]
+      properties:
+        level: { type: string, enum: [crit, warn] }
+        text: { type: string }
+    SeaweedCheckNode:
+      type: object
+      required: [node_id, hostname, online, version, roles, leader]
+      properties:
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        online: { type: boolean }
+        version: { type: string }
+        roles: { type: array, items: { type: string } }
+        leader: { type: boolean }
+        mount: { $ref: "#/components/schemas/SeaweedCheckMount" }
+    SeaweedCheckMount:
+      type: object
+      required: [unit, storm]
+      properties:
+        unit: { type: string }
+        measured_at: { type: string, format: date-time }
+        measure: { $ref: "#/components/schemas/SeaweedMountMeasure" }
+        storm: { type: boolean }
+        error: { type: string }
+        last_unclean: { type: string, format: date-time }
+    SeaweedMountMeasure:
+      type: object
+      required: [lines, fids, top, samples, restarts, result, started, active]
+      properties:
+        lines: { type: integer, description: Regels over een niet gevonden chunk in het venster }
+        fids: { type: integer }
+        top:
+          type: array
+          items:
+            type: object
+            required: [fid, count]
+            properties:
+              fid: { type: string }
+              count: { type: integer }
+        samples: { type: array, items: { type: string } }
+        restarts: { type: integer, description: NRestarts van systemd (herstarts na crash, OOM of kill) }
+        result: { type: string }
+        started: { type: string }
+        active: { type: string }
+    SeaweedFsckStarted:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    SeaweedFsckRun:
+      type: object
+      required: [id, cluster_id, hostname, trigger, state, started_at, lost, partial, files, error]
+      properties:
+        id: { type: string, format: uuid }
+        cluster_id: { type: string, format: uuid }
+        node_id: { type: string, format: uuid }
+        hostname: { type: string }
+        trigger: { type: string, enum: [schedule, manual, mount_restart] }
+        state: { type: string, enum: [running, clean, missing, failed] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        lost: { type: integer, description: Bestanden met chunks die op alle kopieën ontbreken }
+        partial: { type: integer, description: Bestanden met chunks die op een deel van de kopieën ontbreken }
+        files: { type: array, items: { $ref: "#/components/schemas/SeaweedFsckFile" } }
+        error: { type: string }
+        output: { type: string }
+    SeaweedFsckFile:
+      type: object
+      required: [path, volumes, nodes, all_copies]
+      properties:
+        path: { type: string }
+        volumes: { type: array, items: { type: integer } }
+        nodes: { type: array, items: { type: string } }
+        all_copies: { type: boolean }
+        volume_gone: { type: boolean }
     DockerSubnetsView:
       type: object
       required: [nodes, lan, pool, pool_size, reserved, every_minutes]
@@ -23156,6 +23719,7 @@ components:
         actions: { type: array, items: { type: string }, description: Laatste herstellingen }
         measured_at: { type: string, format: date-time }
         error: { type: string }
+        skipped: { type: string, description: "De plugin slaat deze node over, en waarom (TrueNAS)" }
     NotifyCentralSettings:
       type: object
       required: [topics, fallback, mail_to, mail_app, mail_critical, zabbix, zabbix_from, watch_ntfy]
@@ -23805,6 +24369,30 @@ components:
       type: object
       description: Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security.
       additionalProperties: true
+    SecurityUpdatesInput:
+      type: object
+      required: [kev_now, docker_media]
+      properties:
+        kev_now: { type: boolean, description: KEV-pakketten meteen bijwerken, niet pas in het venster }
+        docker_media: { type: boolean, description: Op media-clusters in het venster ook de Docker-images bijwerken }
+    SecurityUpdatesRunInput:
+      type: object
+      required: [group]
+      properties:
+        group: { type: string, description: "cluster:<uuid> of node:<uuid>" }
+    SecurityBaselineInput:
+      type: object
+      description: Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard.
+      properties:
+        scope: { type: string }
+        cluster_id: { type: string, format: uuid }
+        mode: { type: string, enum: [auto, voorstel, uit] }
+        ssh: { type: boolean }
+        sysctl: { type: boolean }
+        files: { type: boolean }
+        services: { type: boolean }
+        password_auth: { type: boolean }
+        reset: { type: boolean }
     SecurityRefreshInput:
       type: object
       properties:
@@ -24066,6 +24654,9 @@ components:
         bouncer:
           type: string
           description: Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
+        firewall_cause: { type: string, description: "Waarom de firewall fout, uit of onbekend is (hardening 13/12)." }
+        crowdsec_cause: { type: string, description: "Waarom CrowdSec fout, uit of onbekend is." }
+        bouncer_cause: { type: string, description: "Waarom de bouncer niet draait." }
         security_updates: { type: integer }
         zabbix:
           type: string

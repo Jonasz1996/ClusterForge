@@ -45,6 +45,10 @@
 #                                    weed mount met pprof (alleen via 127.0.0.1) om
 #                                    de oorzaak van zijn geheugengroei te zien; geheugen
 #                                    toont dan wat de heap vasthoudt
+#   platform-ctl.sh webfilter [--stil]
+#                                    poort 80/443 alleen vanaf WEB_ALLEEN_VAN en de
+#                                    NAS-poorten alleen vanaf NAS_ALLEEN_VAN, plus de
+#                                    clusternodes (nftables; leeg = voor iedereen)
 #   platform-ctl.sh verfris          weed mount (en het platform als het hier draait)
 #                                    netjes herstarten; check doet het zelf als de
 #                                    mount te veel geheugen gebruikt
@@ -89,6 +93,13 @@ GEZOND_WACHT=60
 # eens per 30 min. Ruim onder MemoryMax (2G) van cf-platform-mount.
 VERFRIS=/run/cf-platform-verfris
 VERFRIS_MB=1536
+# Kapotte bestanden 8/12: staat er nog geschreven data in het wisselbestand
+# van de mount (een grote import), dan wacht verfris tot het leeg is, behalve
+# boven VERFRIS_HARD_MB (dicht bij MemoryMax, waar de kernel hem anders hard
+# doodt) of na VERFRIS_UITSTEL_MIN min.
+VERFRIS_HARD_MB=1843
+VERFRIS_UITSTEL=/run/cf-platform-verfris-uitgesteld
+VERFRIS_UITSTEL_MIN=30
 CGROUP=/sys/fs/cgroup
 HASH=/run/cf-platform.hash
 # De plaatsnamen (geo) bij up (30-11): de sha256 leest het hele bestand van
@@ -109,6 +120,11 @@ GEO_LOG=/var/lib/cf-platform/geo-controle.log
 HANGT=/run/cf-platform-mount.hangt
 HANG_KILL=/run/cf-platform-mount.gedood
 HANG_WACHT=60
+# Eerst SIGTERM, pas HANG_TERM_WACHT s later SIGKILL (kapotte bestanden 8/12):
+# met SIGTERM ruimt weed mount zelf op (en nieuwere versies schrijven dan nog
+# weg wat open staat); meteen KILL laat dat niet toe.
+HANG_TERM=/run/cf-platform-mount.term
+HANG_TERM_WACHT=35
 # Stilstaand log van de app (testronde media 8/12): de container draaide en
 # was gezond, maar zijn log (docker logs, ook de pagina Logs van
 # ClusterForge) stond stil. De healthcheck van het image vraagt elke 30 s
@@ -336,15 +352,28 @@ mount_probe() {
   [ "$rc" -ge 124 ] && return "$rc"
   return 0
 }
-# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount doden.
+# mount_hangt: de mount hangt nu; na HANG_WACHT s weed mount stoppen: eerst
+# SIGTERM, en antwoordt hij
+# HANG_TERM_WACHT s later nog niet, SIGKILL. check (keepalived) wacht er nooit
+# op: elke stap gebeurt bij een volgende aanroep.
 mount_hangt() {
   nu=$(date +%s)
   sinds=$(cat "$HANGT" 2>/dev/null)
   case "$sinds" in '' | *[!0-9]*) echo "$nu" >"$HANGT"; return 0 ;; esac
   [ $((nu - sinds)) -ge "$HANG_WACHT" ] || return 0
-  [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+  term=$(cat "$HANG_TERM" 2>/dev/null)
+  case "$term" in
+    '' | *[!0-9]*)
+      [ -n "$(find "$HANG_KILL" -mmin -10 2>/dev/null)" ] && return 0
+      echo "$nu" >"$HANG_TERM"
+      echo "weed mount antwoordt al $((nu - sinds)) s niet: SIGTERM, SIGKILL na ${HANG_TERM_WACHT} s" >&2
+      systemctl kill -s TERM cf-platform-mount
+      return 0 ;;
+  esac
+  [ $((nu - term)) -ge "$HANG_TERM_WACHT" ] || return 0
   : >"$HANG_KILL"
-  echo "weed mount antwoordt al $((nu - sinds)) s niet: weed mount doden (systemd start hem opnieuw)" >&2
+  rm -f "$HANG_TERM"
+  echo "weed mount stopte niet na SIGTERM: doden (systemd start hem opnieuw)" >&2
   systemctl kill -s KILL cf-platform-mount
   rm -f "$HANGT"
 }
@@ -1047,12 +1076,71 @@ mount_anon() {
 # geen verfris: dan nu (op de achtergrond, check wacht er niet op).
 verfris_nodig() {
   m=$(mount_anon)
-  [ -n "$m" ] && [ "$m" -gt $((VERFRIS_MB * 1024 * 1024)) ] || return 1
+  [ -n "$m" ] && [ "$m" -gt $((VERFRIS_MB * 1024 * 1024)) ] || { rm -f "$VERFRIS_UITSTEL"; return 1; }
   [ -n "$(find "$VERFRIS" -mmin -30 2>/dev/null)" ] && return 1
+  if schrijft_nog && [ "$m" -le $((VERFRIS_HARD_MB * 1024 * 1024)) ]; then
+    [ -f "$VERFRIS_UITSTEL" ] || { : >"$VERFRIS_UITSTEL"; echo "weed mount gebruikt $(human "$m"), maar schrijft nog weg: verfris uitgesteld (hoogstens ${VERFRIS_UITSTEL_MIN} min)" >&2; }
+    [ -n "$(find "$VERFRIS_UITSTEL" -mmin "+$VERFRIS_UITSTEL_MIN" 2>/dev/null)" ] || return 1
+  fi
+  rm -f "$VERFRIS_UITSTEL"
   echo "weed mount gebruikt $(human "$m") (grens voor verfris ${VERFRIS_MB} MiB): mount en platform herstarten" >&2
   : >"$VERFRIS"
   systemd-run --no-block --unit=cf-platform-verfris --collect "$0" verfris >/dev/null 2>&1 || "$0" verfris &
   return 0
+}
+# schrijft_nog: staat er nog data in het wisselbestand van de mount (wat
+# geschreven is maar nog niet naar de volumes)? Alleen lokale schijf, nooit
+# de FUSE-mount.
+schrijft_nog() {
+  [ -n "$(find "$MOUNT_CACHE/write" -type f -size +0 2>/dev/null | head -n 1)" ]
+}
+# --- veilig stoppen van de mount (ExecStop van cf-platform-mount) -----------
+# Kapotte bestanden 8/12: weed mount (3.97) schrijft bij SIGTERM niet meer
+# weg wat nog in zijn schrijfcache staat (geheugen en wisselbestand), en een
+# flush die nog loopt, breekt af. Elke stop of herstart van cf-platform-mount
+# (Toepassen, verfris, back-up, systemctl) wacht daarom eerst tot geen enkel
+# proces nog een bestand op de mount open heeft om te schrijven en het
+# wisselbestand leeg is, hoogstens MOUNT_STOP_WACHT s. Nooit iets op de
+# FUSE-mount zelf: alleen /proc, mountinfo en de lokale cache.
+MOUNT_STOP_WACHT=${MOUNT_STOP_WACHT:-600}
+# Het apparaat (major:minor) van de mount, uit mountinfo; leeg als niet gemount.
+mount_dev() { awk -v m="$DATA" '$5 == m { print $3; exit }' /proc/self/mountinfo 2>/dev/null; }
+# schrijvers: pid's met een bestand op de mount open om te schrijven (ook in
+# containers: daar heet het pad anders, dus op apparaat). stat hoogstens 2 s.
+schrijvers() {
+  dev=$(mount_dev)
+  [ -n "$dev" ] || return 0
+  for fd in /proc/[0-9]*/fd/*; do
+    l=$(readlink "$fd" 2>/dev/null) || continue
+    case "$l" in /*) ;; *) continue ;; esac
+    case "$l" in /dev/* | /proc/* | /sys/* | "$MOUNT_CACHE"/*) continue ;; esac
+    p=${fd#/proc/}; p=${p%%/*}; n=${fd##*/}
+    fl=$(sed -n 's/^flags:[[:space:]]*//p' "/proc/$p/fdinfo/$n" 2>/dev/null)
+    # Laatste octale cijfer van flags: O_ACCMODE (0 lezen, 1 of 2 schrijven).
+    case "$fl" in 0[0-7]*) ;; *) continue ;; esac
+    case "${fl#"${fl%?}"}" in 0 | 4) continue ;; esac
+    [ "$(timeout 2 stat -L -c '%Hd:%Ld' "$fd" 2>/dev/null)" = "$dev" ] && echo "$p"
+  done | sort -u
+}
+mount_stop() {
+  tot=$(($(date +%s) + MOUNT_STOP_WACHT))
+  gemeld=
+  while :; do
+    s=$(schrijvers | grep -c .)
+    if [ "$s" = 0 ] && ! schrijft_nog; then
+      [ -n "$gemeld" ] && echo "weed mount: alles weggeschreven, nu stoppen"
+      return 0
+    fi
+    if [ "$(date +%s)" -ge "$tot" ]; then
+      echo "LET OP: weed mount stopt na ${MOUNT_STOP_WACHT} s terwijl er nog geschreven wordt ($s processen schrijven, wisselbestand niet leeg); wat niet weg is, kan verloren gaan" >&2
+      return 0
+    fi
+    if [ -z "$gemeld" ]; then
+      echo "weed mount stopt pas als alles weggeschreven is: $s processen schrijven op $DATA, wisselbestand $(du -sh "$MOUNT_CACHE/write" 2>/dev/null | cut -f1) (hoogstens ${MOUNT_STOP_WACHT} s)"
+      gemeld=1
+    fi
+    sleep 2
+  done
 }
 # verfris: het platform hier stoppen (als het draait), weed mount herstarten
 # (en zo zijn geheugen terug), wachten tot hij weer antwoordt en het platform
@@ -1755,7 +1843,9 @@ replicatie() {
   say "$other volumes naar replicatie $REPLICATIE, dan de ontbrekende kopieën maken"
   { echo lock
     for id in $(volumes_other); do echo "volume.configure.replication -volumeId $id -replication $REPLICATIE"; done
-    echo volume.fix.replication
+    # -force: zonder doet SeaweedFS (3.97) alleen een simulatie en kwam de
+    # derde kopie er nooit. -doDelete=false: nooit een kopie wissen (8/12).
+    echo "volume.fix.replication -force -doDelete=false"
     echo unlock; } | /usr/local/bin/weed shell -master=127.0.0.1:9333
   left=$(volumes_other | wc -l)
   echo "Nog $left volumes niet op $REPLICATIE"
@@ -2048,6 +2138,99 @@ status() {
   return 0
 }
 
+# Poorten alleen vanaf (security 13/12, pentest): Docker publiceert de poorten
+# van de app buiten ufw om, dus filtert een eigen nftables-tabel ze: in
+# forward (na de DNAT van Docker, op de oorspronkelijke poort) en in input
+# (docker-proxy, of een dienst op de node zelf zoals rpcbind).
+# - web: 80 en 443 alleen vanaf WEB_ALLEEN_VAN (bijv. NPM);
+# - nas: de NAS-plugins (portmapper 111, NFS 2049, SMB 445, SFTP 2222, FTP 2121
+#   en 30000-30009) alleen vanaf NAS_ALLEEN_VAN (de toestellen die ze gebruiken).
+# Altijd toegelaten: loopback, de bruggen van Docker (containers), de nodes van
+# het cluster en de VIP's (WEB_CLUSTER). Een lege lijst = dat deel uit (voor
+# iedereen, zoals vroeger); allebei leeg = de tabel weg. Na een herstart van de
+# CT is de tabel weg: check (elke node, om de 3 s) en up zetten hem opnieuw.
+WEB_TABEL=cf_platform_web
+NAS_TCP="111, 445, 2049, 2121, 2222, 30000-30009"
+NAS_UDP="111"
+bronnen_van() {
+  printf '%s,%s\n' "$(env_get WEB_CLUSTER)" "$(env_get "$1")" | tr ', ' '\n\n' |
+    grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$' | sort -u | paste -sd, -
+}
+web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)" ]; }
+# deel <naam> <variabele>: de set en de keten van één deel, of niets als het uit staat.
+filter_deel() {
+  [ -n "$(env_get "$2")" ] || return 0
+  b=$(bronnen_van "$2")
+  [ -n "$b" ] || { echo "LET OP: geen geldige bronnen in $2; dat deel blijft open" >&2; return 0; }
+  cat <<NFT
+  set $1_bronnen {
+    type ipv4_addr; flags interval; auto-merge
+    elements = { $b }
+  }
+  chain $1 {
+    ct direction reply return
+    iifname "lo" return
+    iifname "docker0" return
+    iifname "br-*" return
+    ip saddr @$1_bronnen return
+    counter drop
+  }
+NFT
+  echo "$1: alleen vanaf $b (plus loopback en containers)" >&3
+}
+webfilter() {
+  if ! web_filter_aan; then
+    command -v nft >/dev/null 2>&1 && nft delete table inet "$WEB_TABEL" >/dev/null 2>&1
+    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_ALLEEN_VAN en NAS_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
+    return 0
+  fi
+  command -v nft >/dev/null 2>&1 || { echo "LET OP: nft ontbreekt (apt install nftables); de poorten blijven voor iedereen open" >&2; return 1; }
+  uitleg=$(mktemp)
+  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; } 3>"$uitleg")
+  fwd=""; inp=""
+  case "$delen" in *"chain web "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { 80, 443 } goto web"
+    inp="$inp
+    tcp dport { 80, 443 } goto web" ;;
+  esac
+  case "$delen" in *"chain nas "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $NAS_TCP } goto nas
+    meta l4proto udp ct status dnat ct direction original ct original proto-dst { $NAS_UDP } goto nas"
+    inp="$inp
+    tcp dport { $NAS_TCP } goto nas
+    udp dport { $NAS_UDP } goto nas" ;;
+  esac
+  # Eén transactie: de oude tabel weg en de nieuwe erin, zonder gat.
+  if ! nft -f - <<NFT
+table inet $WEB_TABEL
+delete table inet $WEB_TABEL
+table inet $WEB_TABEL {
+$delen
+  chain forward {
+    type filter hook forward priority -5; policy accept;$fwd
+  }
+  chain input {
+    type filter hook input priority -5; policy accept;$inp
+  }
+}
+NFT
+  then
+    rm -f "$uitleg"
+    echo "LET OP: de nftables-regels van het poortfilter lukken niet; de poorten blijven voor iedereen open" >&2
+    return 1
+  fi
+  [ "${1:-}" = --stil ] || cat "$uitleg"
+  rm -f "$uitleg"
+}
+# check: staat de tabel er (nog)? Zo niet, opnieuw zetten (na een herstart
+# van de CT of een flush van de firewall).
+webfilter_bewaak() {
+  web_filter_aan || return 0
+  nft list table inet "$WEB_TABEL" >/dev/null 2>&1 || webfilter --stil
+}
+
 case "${1:-}" in
   up)
     # Alleen de node met het VIP draait het platform. Ook als systemd het
@@ -2056,6 +2239,7 @@ case "${1:-}" in
     # zodat de unit niet op failed komt en deze node het VIP later nog kan nemen.
     has_vip || { echo "Deze node heeft het VIP $VIP niet: het platform start hier niet." >&2; exit 3; }
     rm -f "$APP_START"
+    webfilter || true
     gemount || { echo "$DATA is niet gemount, of de mount antwoordt niet" >&2; exit 1; }
     db_wachten || exit 1
     mappen || exit 1
@@ -2116,6 +2300,8 @@ case "${1:-}" in
     rm -f "$HASH"
     ;;
   check)
+    # Het poortfilter (security 13/12) op elke node, ook zonder mount of VIP.
+    webfilter_bewaak >/dev/null 2>&1
     # Keepalived, om de 3 s. Niets hier mag op FUSE blijven hangen: alles op
     # de mount gaat via fuse (hoogstens 5 s), de markering staat lokaal.
     # Een verfris loopt (mount en platform herstarten): even niets doen.
@@ -2129,7 +2315,7 @@ case "${1:-}" in
       [ "$rc" -ge 124 ] && mount_hangt
       exit 1
     fi
-    rm -f "$HANGT"
+    rm -f "$HANGT" "$HANG_TERM"
     # Gebruikt weed mount te veel geheugen: netjes herstarten (verfris).
     verfris_nodig && exit 0
     overgestapt || exit 0
@@ -2199,9 +2385,11 @@ case "${1:-}" in
   arr-klaar) arr_klaar ;;
   gpu) shift; gpu "$@" ;;
   mount) mount_start ;;
+  mount-stop) mount_stop ;;
   geheugen) geheugen ;;
   verfris) verfris ;;
   mount-debug) shift; mount_debug "$@" ;;
+  webfilter) shift; webfilter "$@" ;;
   backup-pauze) shift; backup_pauze "$@" ;;
   backup-hervat) backup_hervat ;;
   mappen)
@@ -2214,7 +2402,7 @@ case "${1:-}" in
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter" >&2
     exit 2
     ;;
 esac

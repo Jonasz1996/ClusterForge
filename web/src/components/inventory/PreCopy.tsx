@@ -36,7 +36,7 @@ export function PreCopyChoice({
   onSnapshot: (v: boolean) => void;
   onDump: (v: boolean) => void;
 }) {
-  const dbs = advice.databases;
+  const dbs = advice.databases ?? [];
   const big = dbs.some((d) => d.big);
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
@@ -96,7 +96,7 @@ export function PreCopyChoice({
           )}
         </span>
       </label>
-      {advice.notes.map((n, i) => (
+      {(advice.notes ?? []).map((n, i) => (
         <p key={i} className="text-amber-800 dark:text-amber-300">
           {n}
         </p>

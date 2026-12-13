@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -24,14 +25,45 @@ import (
 
 // Probe is het antwoord van één adres, gezien vanaf de NPM-node.
 type Probe struct {
-	Status int       `json:"status,omitempty"`
-	Title  string    `json:"title,omitempty"`
-	Error  string    `json:"error,omitempty"`
-	At     time.Time `json:"at"`
+	Status int    `json:"status,omitempty"`
+	Title  string `json:"title,omitempty"`
+	Error  string `json:"error,omitempty"`
+	// Refused: de agent weigerde de vraag zelf (zoals "ongeldig adres");
+	// dat zegt niets over het doel (8/12, media host 106).
+	Refused bool      `json:"refused,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 // Alive: het adres gaf een HTTP-antwoord (welke code ook).
 func (p Probe) Alive() bool { return p.Error == "" && p.Status > 0 }
+
+// Conclusive: de probe zegt echt iets over het doel. Een geweigerde vraag
+// (ook een oude opgeslagen "ongeldig adres") telt niet, en mag dus nooit tot
+// doel_weg of opruimen leiden.
+func (p Probe) Conclusive() bool {
+	return !p.Refused && !strings.Contains(p.Error, "ongeldig adres")
+}
+
+// probeCheck maakt de vraag voor een doel. De agent aanvaardt alleen een
+// domeinnaam in het adres; een IP-doel gaat daarom als de naam van de host
+// (zoals NPM het ook doorgeeft) met Connect naar het IP (8/12: "ongeldig
+// adres http://192.168.10.145:80/").
+func probeCheck(u, domain string) *protocol.WebCheck {
+	pu, err := url.Parse(u)
+	if err != nil || domain == "" {
+		return &protocol.WebCheck{URL: u}
+	}
+	ip := net.ParseIP(pu.Hostname())
+	if ip == nil || !protocol.ValidDomain(strings.ToLower(domain)) || strings.HasPrefix(domain, "*") {
+		return &protocol.WebCheck{URL: u}
+	}
+	port := pu.Port()
+	pu.Host = net.JoinHostPort(strings.ToLower(domain), port)
+	if port == "" {
+		pu.Host = strings.ToLower(domain)
+	}
+	return &protocol.WebCheck{URL: pu.String(), Connect: ip.String()}
+}
 
 // Probes zijn de laatste antwoorden per URL.
 type Probes map[string]Probe
@@ -73,6 +105,21 @@ func (s *Service) ProbeTargets(ctx context.Context, st Settings) {
 	for _, h := range ov.Hosts {
 		if h.Enabled && h.ForwardHost != "" {
 			shared[targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort)]++
+		}
+	}
+	// Per adres een naam van een host die ernaar wijst, voor probeCheck.
+	names := map[string]string{}
+	name := func(u string, h HostView) {
+		if _, ok := names[u]; !ok && len(h.Domains) > 0 {
+			names[u] = h.Domains[0]
+		}
+	}
+	for _, h := range ov.Hosts {
+		if h.Enabled && h.ForwardHost != "" {
+			name(targetURL(h.ForwardScheme, h.ForwardHost, h.ForwardPort), h)
+			if h.guess != nil {
+				name(targetURL(h.guess.Scheme, h.guess.Host, h.guess.Port), h)
+			}
 		}
 	}
 	for u, n := range shared {
@@ -117,11 +164,11 @@ func (s *Service) ProbeTargets(ctx context.Context, st Settings) {
 			return
 		}
 		for _, u := range todo {
-			res, err := s.web(ctx, node, protocol.WebRequest{Op: protocol.WebOpCheckURL, Check: &protocol.WebCheck{URL: u}})
+			res, err := s.web(ctx, node, protocol.WebRequest{Op: protocol.WebOpCheckURL, Check: probeCheck(u, names[u])})
 			p := Probe{At: now}
 			switch {
 			case err != nil && res.Check == nil:
-				p.Error = trimText(err.Error(), 160)
+				p.Error, p.Refused = trimText(err.Error(), 160), true
 			case res.Check != nil:
 				p.Status, p.Title, p.Error = res.Check.Status, trimText(res.Check.Title, 120), trimText(res.Check.Error, 160)
 			}

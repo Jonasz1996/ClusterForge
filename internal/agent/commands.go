@@ -265,6 +265,16 @@ func (a *Agent) maintenanceEnter(ctx context.Context) protocol.Result {
 	out, err := a.exec(ctx, "systemctl", args...)
 	lines := outputLines(out)
 	if err != nil {
+		// "disable --now" kan exit 1 geven terwijl keepalived wel stopt
+		// (bv. een unit-alias of een symlink buiten /etc in een CT; bug
+		// 13/12). Wat telt is dat keepalived niet meer draait.
+		if len(args) > 2 {
+			out2, _ := a.exec(ctx, "systemctl", "stop", keepalivedUnit)
+			lines = append(lines, outputLines(out2)...)
+		}
+		if _, _, still, uerr := a.unit(ctx, keepalivedUnit); uerr == nil && !still {
+			return done(append(lines, "systemctl "+strings.Join(args, " ")+" gaf een fout ("+err.Error()+"), maar keepalived is gestopt; de VIP's gaan naar de andere nodes"))
+		}
 		return failed(lines, "keepalived uitzetten mislukt: "+err.Error())
 	}
 	return done(append(lines, "keepalived gestopt; de VIP's gaan naar de andere nodes"))

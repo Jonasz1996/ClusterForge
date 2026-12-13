@@ -1,0 +1,49 @@
+# Documentatiesite (GitHub Pages). Bouwen: pip install -r requirements.txt && mkdocs build
+# Engels is de standaard; een pagina.nl.md is de Nederlandse versie (mkdocs-static-i18n).
+site_name: ClusterForge
+copyright: ClusterForge is licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL-3.0</a>.
+site_description: Manage, monitor and deploy classic Linux HA clusters from one web interface.
+repo_url: !ENV [CF_DOCS_REPO_URL, ""]
+edit_uri: ""
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      toggle: { icon: material/weather-sunny, name: Light mode }
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      languages:
+        - locale: en
+          default: true
+          name: English
+          build: true
+        - locale: nl
+          name: Nederlands
+          build: true
+          nav_translations:
+            Home: Start
+            Installation: Installatie
+            Configuration: Configuratie
+            Backup and restore: Back-up en terugzetten
+            Updating: Bijwerken
+            FAQ: Veelgestelde vragen
+            Privacy: Privacy
+nav:
+  - Home: index.md
+  - Installation: install.md
+  - Configuration: configuration.md
+  - Backup and restore: backup.md
+  - Updating: update.md
+  - FAQ: faq.md
+  - Privacy: privacy.md
+markdown_extensions:
+  - admonition
+  - toc: { permalink: true }
+  - pymdownx.superfences

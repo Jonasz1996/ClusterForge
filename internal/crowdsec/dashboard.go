@@ -128,9 +128,16 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 		}
 		if n.Bouncer {
 			o.Stats.Bouncers++
+			var at time.Time
+			if n.StatusAt != nil {
+				at = *n.StatusAt
+			}
 			if st.Bouncer != "active" {
 				o.Stats.BouncersDown++
 				warn("bouncer draait niet (%s): bans worden niet tegengehouden", firstNonEmpty(st.Bouncer, "niet geïnstalleerd"))
+			} else if idle := st.BouncerIdle(at); idle != "" {
+				o.Stats.BouncersDown++
+				warn("%s", idle)
 			}
 		}
 		for _, src := range st.Sources {

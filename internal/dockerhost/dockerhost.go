@@ -95,8 +95,11 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 
 // Host is een node met Docker.
 type Host struct {
-	NodeID      uuid.UUID  `json:"node_id"`
-	Hostname    string     `json:"hostname"`
+	NodeID   uuid.UUID `json:"node_id"`
+	Hostname string    `json:"hostname"`
+	// TrueNAS: de node is een TrueNAS (facts truenas). Docker en daemon.json
+	// beheert TrueNAS daar zelf (Apps), en de rootfs is alleen-lezen.
+	TrueNAS     bool       `json:"-"`
 	ClusterID   *uuid.UUID `json:"cluster_id,omitempty"`
 	Cluster     string     `json:"cluster,omitempty"`
 	Environment string     `json:"environment,omitempty"`
@@ -229,7 +232,7 @@ func (s *Service) Hosts(ctx context.Context) ([]Host, error) {
 	out := make([]Host, 0, len(rows))
 	for _, r := range rows {
 		h := Host{
-			NodeID: r.ID, Hostname: r.Hostname, ClusterID: r.ClusterID, Cluster: r.ClusterName, Environment: r.Environment,
+			NodeID: r.ID, Hostname: r.Hostname, TrueNAS: r.Truenas, ClusterID: r.ClusterID, Cluster: r.ClusterName, Environment: r.Environment,
 			VIPHolder: r.VipHolder, DockerVersion: r.DockerVersion, HeartbeatAt: r.HeartbeatAt, CheckedAt: r.CheckedAt,
 		}
 		if r.AgentProtocol != nil {

@@ -214,7 +214,7 @@ func (s *Server) promBackups(ctx context.Context, m *promWriter) {
 			m.line("clusterforge_backup_last_timestamp_seconds", labels(it), float64(it.Latest.Time.Unix()))
 		}
 	}
-	m.help("clusterforge_backup_max_age_seconds", "gauge", "Hoe oud de nieuwste back-up hoogstens mag zijn (beleid van het cluster, standaard 30 uur).")
+	m.help("clusterforge_backup_max_age_seconds", "gauge", "Hoe oud de nieuwste back-up hoogstens mag zijn (beleid van het cluster, standaard 192 uur = 8 dagen).")
 	for _, it := range ov.Items {
 		m.line("clusterforge_backup_max_age_seconds", labels(it), float64(it.MaxAgeHours*3600))
 	}

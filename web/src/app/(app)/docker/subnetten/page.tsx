@@ -84,7 +84,9 @@ function NodeRow({
         </span>
       </td>
       <td className={tdClass}>
-        {!n.measured_at ? (
+        {n.skipped ? (
+          <span className="text-slate-400">{n.skipped}</span>
+        ) : !n.measured_at ? (
           <span className="text-slate-400">
             {n.error || "nog niet nagekeken"}
           </span>

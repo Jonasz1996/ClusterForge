@@ -206,7 +206,7 @@ func (s *Service) runAsk(ctx context.Context, st Settings, g Gate, j Job) error 
 	msgs := append([]Message{{Role: "system", Content: sys}}, prev...)
 	msgs = append(msgs, Message{Role: "user", Content: clip(question.Content, MaxQuestion*4)})
 
-	meta := MessageMeta{Model: st.Model}
+	meta := MessageMeta{Model: st.ModelName()}
 	final := false
 	var answer string
 	for round := 1; round <= maxRounds; round++ {

@@ -101,7 +101,7 @@ func TestWhatIf(t *testing.T) {
 	pve.AddGuest(pvefake.Guest{Type: "lxc", VMID: 300, Name: "clusterforge", Node: "pve2", Status: "running", MaxMem: 2 << 30, HAState: "started",
 		Config: map[string]string{"rootfs": "ceph:vm-300-disk-0,size=16G", "net0": "name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:03:00,ip=dhcp,type=veth"},
 		Inet:   map[string]string{"eth0": "192.168.1.50/24"}})
-	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 300, Type: "lxc", Time: now.Add(-40 * time.Hour), Size: 1 << 30})
+	pve.AddBackup(pvefake.Backup{Storage: "pbs", VMID: 300, Type: "lxc", Time: now.Add(-200 * time.Hour), Size: 1 << 30})
 	pve.SetBackupJobs(300)
 
 	var conn pveConn
@@ -241,7 +241,7 @@ func TestWhatIf(t *testing.T) {
 	}
 
 	// De score: same_host staat er al, dus geen dubbele SPOF-bevinding; de
-	// back-up van ClusterForge zelf is 40 uur oud.
+	// back-up van ClusterForge zelf is 200 uur oud.
 	e.risk.Warmup = 0
 	if err := e.risk.Compute(ctx); err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestWhatIf(t *testing.T) {
 	c.do("GET", "/api/v1/risk", nil, &ov)
 	i := slices.IndexFunc(ov.Platform.Findings, func(f riskFinding) bool { return f.Check == "platform.self_backup" })
 	if i < 0 || ov.Platform.Findings[i].Severity != "medium" ||
-		ov.Platform.Findings[i].Text != "De nieuwste back-up van de VM van ClusterForge, clusterforge (300), is 40 u oud; het beleid is 30 uur" {
+		ov.Platform.Findings[i].Text != "De nieuwste back-up van de VM van ClusterForge, clusterforge (300), is 8 dagen oud; het beleid is 192 uur" {
 		t.Fatalf("platform: %+v", ov.Platform)
 	}
 

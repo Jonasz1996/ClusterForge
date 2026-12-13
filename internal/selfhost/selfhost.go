@@ -1499,3 +1499,24 @@ func (s *Service) ServeExport(w http.ResponseWriter, r *http.Request, token, wha
 		http.NotFound(w, r)
 	}
 }
+
+// HostReady zegt of bijwerken met één klik kan (plugin over-updates): op
+// één server een online agent op de host, als cluster een online node.
+func (s *Service) HostReady(ctx context.Context) (bool, error) {
+	in, err := s.Info(ctx)
+	if err != nil {
+		return false, err
+	}
+	if s.Mode() == ModeCluster {
+		if in.Cluster == nil {
+			return false, nil
+		}
+		for _, n := range in.Cluster.Nodes {
+			if n.Online {
+				return true, nil
+			}
+		}
+		return false, nil
+	}
+	return in.Host != nil, nil
+}

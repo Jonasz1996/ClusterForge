@@ -391,7 +391,15 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 			if !isManaged {
 				return Plan{}, invalid("ClusterForge beheert deze host niet; neem hem eerst over")
 			}
-			want = m.Desired
+			want = map[string]any{}
+			for k, v := range m.Desired {
+				// Nooit uitzetten wat aan staat (8/12): SSL afdwingen,
+				// websockets, HTTP/2.
+				if onlyUp[k] && have[k] == true && v != true {
+					continue
+				}
+				want[k] = v
+			}
 			p.Title = "Terugzetten zoals ClusterForge hem wil: " + h.DomainNames[0]
 		default:
 			if a.ForwardHost != "" {
@@ -475,6 +483,20 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 				}
 				if certID == 0 && !certNew {
 					want["ssl_forced"], want["http2_support"], want["hsts_enabled"] = false, false, false
+				}
+				// Krijgt een host zonder certificaat er een, dan volgen SSL
+				// afdwingen, HTTP/2 en HSTS de standaard, zoals bij een nieuwe
+				// host (8/12: anders bleef SSL afdwingen uit).
+				if (certID > 0 || certNew) && h.CertID() == 0 {
+					if a.SSLForced == nil {
+						want["ssl_forced"] = st.Defaults.SSLForced
+					}
+					if a.HTTP2 == nil {
+						want["http2_support"] = true
+					}
+					if a.HSTS == nil {
+						want["hsts_enabled"] = st.Defaults.HSTS
+					}
 				}
 			}
 			p.Title = "Wijzigen: " + h.DomainNames[0]
@@ -672,6 +694,15 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 		if len(names) > 1 {
 			sort.Strings(names)
 			p.Warnings = append(p.Warnings, fmt.Sprintf("%s zouden allemaal naar %s wijzen; maar één ervan is waarschijnlijk juist. Pas ze liever per host toe", strings.Join(names, ", "), k))
+		}
+	}
+	if s.DNS != nil && s.DNS.Active() {
+		var names []string
+		for i := range p.Hosts {
+			names = append(names, dnsNames(&p.Hosts[i])...)
+		}
+		if len(names) > 0 {
+			p.Lines = append(p.Lines, "Cloudflare: proxied record (oranje wolk) voor "+strings.Join(names, ", ")+" maken of controleren, vóór NPM; mislukt dat, dan verandert er niets")
 		}
 	}
 	if innerPlan(ctx) {
@@ -1130,6 +1161,21 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 	created := false
 	var ak akCreated
 	var hostID = ph.HostID
+	// 0. Cloudflare (13/12): WAN 80/443 komt alleen nog van Cloudflare, dus
+	// eerst het proxied record; zonder record komt ook Let's Encrypt (HTTP)
+	// er niet bij. Mislukt het, dan verandert er niets in NPM.
+	if names := dnsNames(ph); len(names) > 0 && s.DNS != nil && s.DNS.Active() {
+		if err := j.Step(ctx, "Cloudflare: "+strings.Join(names, ", "), func(ctx context.Context, step *jobs.Step) error {
+			for _, n := range names {
+				if err := s.DNS.Ensure(ctx, events.System(), n, step.Logf); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
 	// 1. De wijziging.
 	err := j.Step(ctx, "NPM: "+ph.Domain, func(ctx context.Context, step *jobs.Step) error {
 		s.lookBefore(ctx, step, node, ph)
@@ -1168,6 +1214,12 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 					step.Logf("Opruimen in Authentik mislukt: %v", uerr)
 				}
 				return err
+			}
+			if o := s.pickOutpost(ctx, step, st, node, ph.Domain, ph.Outpost); o != ph.Outpost {
+				if adv, ok := ph.Body["advanced_config"].(string); ok {
+					ph.Body["advanced_config"] = withOutpost(adv, ph.Outpost, o)
+				}
+				ph.Outpost = o
 			}
 			if _, err := s.npmWrite(ctx, st, node, hostID, ph.Body, false); err != nil {
 				if uerr := s.akUndo(ctx, st, akNode, ak, step.Logf); uerr != nil {
@@ -1224,9 +1276,16 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 				}
 			}
 			adv = decorate(adv, ph.OpenPaths, ph.Fallback)
+			if o := s.pickOutpost(ctx, step, st, node, ph.Domain, ph.Outpost); o != ph.Outpost {
+				adv = withOutpost(adv, ph.Outpost, o)
+				ph.Outpost = o
+			}
 			if _, err := s.npmWrite(ctx, st, node, hostID, map[string]any{"advanced_config": adv}, false); err != nil {
 				return err
 			}
+			// Bug 13/12 (modlab): de controle vergeleek NPM nog met de
+			// Advanced van vóór de forward auth en draaide alles terug.
+			ph.Body["advanced_config"] = adv
 			step.Logf("Forward auth in NPM gezet (outpost %s)", ph.Outpost)
 			return s.check(ctx, step, st, node, hostID, ph, true)
 		})
@@ -1279,6 +1338,13 @@ func (s *Service) verify(ctx context.Context, step *jobs.Step, st Settings, node
 			if k == "domain_names" {
 				// NPM zet de namen op alfabet.
 				if !sameValue(sortedNames(have[k]), sortedNames(v)) {
+					diff = append(diff, k)
+				}
+				continue
+			}
+			if k == "advanced_config" {
+				// NPM kan witruimte en regeleinden anders terugsturen.
+				if !sameAdvanced(have[k], v) {
 					diff = append(diff, k)
 				}
 				continue
@@ -1402,6 +1468,36 @@ func (s *Service) checkTargetFrom(ctx context.Context, step *jobs.Step, node nod
 	}
 	return fmt.Sprintf("doel %s onbereikbaar vanaf NPM-node %s (%s). Firewall? Voorstel voor OPNsense: sta %s toe naar %s poort %d (TCP)",
 		u, from, trimText(msg, 120), src, host, port)
+}
+
+// dnsNames zijn de namen die in Cloudflare moeten staan: van een nieuwe
+// host, of de namen die een wijziging zet. Weghalen en uitschakelen niet.
+func dnsNames(ph *PlannedHost) []string {
+	if ph.Delete || ph.Disable || ph.AK != nil {
+		return nil
+	}
+	var names []string
+	switch v := ph.Body["domain_names"].(type) {
+	case []string:
+		names = v
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				names = append(names, s)
+			}
+		}
+	}
+	if len(names) == 0 && ph.HostID == 0 && ph.Domain != "" && ph.Body != nil {
+		names = []string{ph.Domain}
+	}
+	var out []string
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func firstName(ph *PlannedHost) string {
@@ -1622,6 +1718,38 @@ func (s *Service) Adopt(ctx context.Context, actor events.Actor, userID *uuid.UU
 		s.event(ctx, actor, "publish.adopted", map[string]any{"count": n, "domains": names})
 	}
 	return n, nil
+}
+
+// raiseDesired legt bij beheerde hosts vast wat in NPM aan staat van de
+// velden die ClusterForge alleen aanzet (SSL afdwingen, websockets, HTTP/2):
+// de gewenste staat volgt, zodat Terugzetten ze later weer aanzet (8/12).
+func (s *Service) raiseDesired(ctx context.Context, npm *NPMRead) {
+	if npm == nil {
+		return
+	}
+	managed, err := s.managed(ctx)
+	if err != nil {
+		return
+	}
+	for _, h := range npm.Hosts {
+		m, ok := managed[h.ID]
+		if !ok || m.Desired == nil {
+			continue
+		}
+		have, changed := h.fields(), false
+		for k := range onlyUp {
+			if have[k] == true && m.Desired[k] != true {
+				m.Desired[k], changed = true, true
+			}
+		}
+		if !changed {
+			continue
+		}
+		desired, _ := json.Marshal(m.Desired)
+		if _, err := s.pool.Exec(ctx, `UPDATE publish_hosts SET desired = $2, updated_at = now() WHERE npm_host_id = $1`, h.ID, desired); err != nil {
+			s.log.Warn("publicatie: gewenste staat bijwerken", "host", h.ID, "err", err)
+		}
+	}
 }
 
 // Accept neemt de waarden van nu in NPM over als gewenst (drift aanvaarden).

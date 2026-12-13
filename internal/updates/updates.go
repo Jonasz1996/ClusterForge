@@ -78,7 +78,12 @@ type Service struct {
 	// terugkomen; RebootTimeout na een herstart.
 	ReadyTimeout  time.Duration
 	RebootTimeout time.Duration
-	Now           func() time.Time
+	// ContainerTimeout is hoe lang containers na de update mogen doen over
+	// draaien en gezond worden (minstens ReadyTimeout). Een healthcheck
+	// zoals die van de Authentik-worker staat soms minuten op "starting"
+	// (bug 13/12): standaard 10 minuten.
+	ContainerTimeout time.Duration
+	Now              func() time.Time
 	// HTTPGet haalt een pagina op voor de webtest na de VIP-wissel; nil
 	// gebruikt HTTP.
 	HTTPGet func(ctx context.Context, url string) (int, string, error)
@@ -102,7 +107,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus 
 	s := &Service{
 		pool: pool, q: store.New(pool), ev: ev, runner: runner, bus: bus,
 		Run: &noderun.Runner{Bus: bus}, Gate: health.NewGate(pool),
-		ReadyTimeout: 3 * time.Minute, RebootTimeout: 10 * time.Minute, MoveTimeout: 2 * time.Minute, Now: time.Now,
+		ReadyTimeout: 3 * time.Minute, RebootTimeout: 10 * time.Minute, ContainerTimeout: 10 * time.Minute, MoveTimeout: 2 * time.Minute, Now: time.Now,
 	}
 	if runner != nil {
 		runner.Register(Kind, s.run)
@@ -218,6 +223,9 @@ func (s *Service) clusterVIPs(ctx context.Context, clusterID uuid.UUID) ([]strin
 type Apt struct {
 	Full       bool `json:"full,omitempty"`
 	Autoremove bool `json:"autoremove,omitempty"`
+	// Only werkt alleen deze pakketten bij (beveiligingsupdates, 13/12;
+	// agentprotocol AptOnlySince). Leeg is alles.
+	Only []string `json:"only,omitempty"`
 }
 
 // Docker zegt welke Compose-projecten; nil is niet.
@@ -292,6 +300,8 @@ func (s *Service) Select(ctx context.Context, req Request) ([]Node, error) {
 			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d en kent updates nog niet (vanaf %d); werk de agents eerst bij", n.Hostname, n.Protocol, protocol.RunSince)}
 		case !n.Online:
 			return nil, &ConflictError{"de agent op " + n.Hostname + " is niet verbonden"}
+		case req.Apt != nil && len(req.Apt.Only) > 0 && n.Protocol < protocol.AptOnlySince:
+			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d; alleen beveiligingspakketten bijwerken vraagt protocol %d. Werk de agents eerst bij", n.Hostname, n.Protocol, protocol.AptOnlySince)}
 		case !n.Smart && req.Docker.needsSmart():
 			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d; nieuwe tags, de test en terugzetten vragen protocol %d. Werk de agents eerst bij", n.Hostname, n.Protocol, protocol.UpdatesSince)}
 		}
@@ -509,6 +519,15 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if n.VIPHolder {
 			name += " (VIP-houder)"
 		}
+		if p.Auto && len(p.Nodes) > 1 {
+			skip, err := s.leaderSkip(ctx, j, name, n)
+			if err != nil {
+				return stop(ctx, err, n)
+			}
+			if skip {
+				continue
+			}
+		}
 		snap, err := s.snapshotStep(ctx, j, p, i, name, n)
 		if err != nil {
 			return stop(ctx, err, n)
@@ -521,6 +540,50 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		}
 	}
 	return nil
+}
+
+// leaderSkip (incident 13/12): automatisch bijwerken laat de node met een
+// VIP (ook dat van de database, dat de primary volgt) staan. Anders gaan zijn
+// VIP's en de leider van de database naar een node die net bijgewerkt is,
+// en valt die (of zijn host) daarna uit, dan verhuist alles een tweede keer
+// (media 13/12: VIP en Patroni-leider naar media1, daarna viel I9 uit). De
+// houder werk je bij met Bijwerken, met failover, als je erbij bent.
+func (s *Service) leaderSkip(ctx context.Context, j *jobs.Job, name string, n jobNode) (bool, error) {
+	var skip bool
+	step := name + ": VIP-/DB-leider niet automatisch bijwerken"
+	j.Done(step, &skip)
+	err := j.Step(ctx, step, func(ctx context.Context, st *jobs.Step) error {
+		rt, err := s.q.GetNodeRuntime(ctx, n.ID)
+		if err != nil {
+			return err
+		}
+		var held []string
+		if rt.ClusterID != nil {
+			if held, err = s.heldVIPs(ctx, *rt.ClusterID, n.ID); err != nil {
+				return err
+			}
+		}
+		if len(held) == 0 && !n.VIPHolder {
+			st.Logf("%s houdt geen VIP: gewoon bijwerken", n.Hostname)
+			return st.SetState(ctx, false)
+		}
+		skip = true
+		what := strings.Join(held, ", ")
+		if what == "" {
+			what = "een VIP"
+		}
+		st.Logf("%s houdt %s: automatisch bijwerken slaat deze node over, zodat de VIP's en de leider van de database niet naar een net bijgewerkte node verhuizen. Werk hem bij met Bijwerken (met failover) als je erbij bent.", n.Hostname, what)
+		if s.ev != nil && rt.ClusterID != nil {
+			id := *rt.ClusterID
+			_ = s.ev.Write(ctx, nil, events.Event{
+				Actor: events.System(), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
+				Action: "cluster.auto_update_skipped", Payload: map[string]any{"title": j.Title, "hostname": n.Hostname, "job_id": j.ID,
+					"reason": n.Hostname + " houdt " + what + " (VIP-/DB-leider): niet automatisch bijgewerkt"},
+			})
+		}
+		return st.SetState(ctx, true)
+	})
+	return skip, err
 }
 
 // updateNode werkt één node bij. Een fout geeft de beller terug, die met
@@ -550,7 +613,7 @@ func (s *Service) updateNode(ctx context.Context, j *jobs.Job, p params, i int, 
 		spec := protocol.RunSpec{
 			ID: runID(j, i, "apt"), Kind: protocol.RunApt, Title: "Pakketten bijwerken op " + n.Hostname,
 			TimeoutSeconds: int((time.Hour).Seconds()),
-			Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart},
+			Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart, Only: p.Apt.Only},
 		}
 		if n.HasDatabase {
 			spec.Apt.Hold = DatabasePackages
@@ -937,13 +1000,24 @@ func (s *Service) settle(ctx context.Context, st *jobs.Step, n jobNode, pr prep)
 	}
 	st.Logf("wachten op twee gezonde heartbeats van %s", n.Hostname)
 	_ = st.Flush(ctx)
+	services, containers := pr.Services, pr.Containers
+	if len(services) > 0 || len(containers) > 0 {
+		// Eerst de node terug, dan zien wat met de VIP mee verhuisde.
+		rctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
+		err := s.Gate.NodeReady(rctx, n.ID, since, nil, progress)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("%s komt niet gezond terug: %w; de taak stopt hier", n.Hostname, err)
+		}
+		services, containers = s.vipBound(ctx, n, services, containers, since, progress)
+	}
 	rctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
-	err := s.Gate.NodeReady(rctx, n.ID, since, pr.Services, progress)
+	err := s.Gate.NodeReady(rctx, n.ID, since, services, progress)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("%s komt niet gezond terug: %w; de taak stopt hier", n.Hostname, err)
 	}
-	if err := s.waitContainers(ctx, n, pr.Containers, progress); err != nil {
+	if err := s.waitContainers(ctx, n, containers, progress); err != nil {
 		return err
 	}
 	if rt, err := s.q.GetNodeRuntime(ctx, n.ID); err == nil && rt.ClusterID != nil {
@@ -968,6 +1042,101 @@ func (s *Service) settle(ctx context.Context, st *jobs.Step, n jobNode, pr prep)
 	cancel()
 	st.Logf("%s is gezond", n.Hostname)
 	return nil
+}
+
+// vipBound haalt uit de diensten en containers van vóór de update wat
+// alleen op de VIP-houder draait: een worker of stack die keepalived met de
+// VIP start en stopt (cf-cssthema-worker, cf-homepage-worker, wger; bug
+// 13/12). Heeft de node na de update geen VIP van zijn cluster, en staat
+// een dienst hier netjes uit (inactive) of een container weg of gestopt
+// terwijl hij op de nieuwe VIP-houder draait, dan verhuisde hij mee en
+// wacht de gate er niet op. Een dienst die faalt of een container die
+// (her)start, blijft gewoon meetellen.
+func (s *Service) vipBound(ctx context.Context, n jobNode, services, containers []string, since time.Time, progress func(string)) ([]string, []string) {
+	rt, err := s.q.GetNodeRuntime(ctx, n.ID)
+	if err != nil || rt.ClusterID == nil {
+		return services, containers
+	}
+	vips, err := s.clusterVIPs(ctx, *rt.ClusterID)
+	if err != nil || len(vips) == 0 {
+		return services, containers
+	}
+	sctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
+	snap, err := s.Gate.Settled(sctx, *rt.ClusterID, vips, since, nil, progress)
+	cancel()
+	if err != nil {
+		return services, containers
+	}
+	var holders []health.Holder
+	for _, v := range vips {
+		for _, h := range snap.Holders[v] {
+			if h.ID == n.ID {
+				return services, containers
+			}
+			if !slices.ContainsFunc(holders, func(x health.Holder) bool { return x.ID == h.ID }) {
+				holders = append(holders, h)
+			}
+		}
+	}
+	if len(holders) == 0 {
+		return services, containers
+	}
+	here := health.ServiceStates(rt.Services)
+	var keepSvc []string
+	for _, svc := range services {
+		moved := ""
+		if here[svc] == "inactive" {
+			for _, h := range holders {
+				if hrt, err := s.q.GetNodeRuntime(ctx, h.ID); err == nil && health.ServiceStates(hrt.Services)[svc] == "active" {
+					moved = h.Hostname
+					break
+				}
+			}
+		}
+		if moved != "" {
+			progress(fmt.Sprintf("%s draait alleen op de VIP-houder (nu %s); daar wacht ClusterForge niet op %s op", svc, moved, n.Hostname))
+			continue
+		}
+		keepSvc = append(keepSvc, svc)
+	}
+	keepCont := containers
+	if len(containers) > 0 && s.Containers != nil {
+		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		mine, err := s.Containers(cctx, n.ID)
+		cancel()
+		if err == nil {
+			keepCont = nil
+			var moved []string
+			holder := ""
+			theirs := map[string]bool{}
+			for _, h := range holders {
+				cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+				m, err := s.Containers(cctx, h.ID)
+				cancel()
+				if err != nil {
+					continue
+				}
+				for name, st := range m {
+					if st == "running" || st == "healthy" {
+						theirs[name] = true
+						holder = h.Hostname
+					}
+				}
+			}
+			for _, c := range containers {
+				st := mine[c]
+				if (st == "" || st == "exited" || st == "created") && theirs[c] {
+					moved = append(moved, c)
+					continue
+				}
+				keepCont = append(keepCont, c)
+			}
+			if len(moved) > 0 {
+				progress(fmt.Sprintf("%d containers draaien alleen op de VIP-houder (nu %s): %s; daar wacht ClusterForge niet op %s op", len(moved), holder, strings.Join(moved, ", "), n.Hostname))
+			}
+		}
+	}
+	return keepSvc, keepCont
 }
 
 // runningContainers zijn de containers die nu draaien en niet ongezond
@@ -1009,7 +1178,8 @@ func (s *Service) waitContainers(ctx context.Context, n jobNode, want []string, 
 		poll = 5 * time.Second
 	}
 	progress(fmt.Sprintf("wachten tot de %d containers op %s weer draaien en gezond zijn", len(want), n.Hostname))
-	deadline := s.Now().Add(s.ReadyTimeout)
+	limit := max(s.ContainerTimeout, s.ReadyTimeout)
+	deadline := s.Now().Add(limit)
 	var last string
 	for {
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -1038,7 +1208,7 @@ func (s *Service) waitContainers(ctx context.Context, n jobNode, want []string, 
 			last = msg
 		}
 		if !s.Now().Before(deadline) {
-			return fmt.Errorf("de containers op %s zijn na %s nog niet gezond: %s; de taak stopt hier, de volgende nodes blijven ongemoeid", n.Hostname, s.ReadyTimeout, strings.Join(waiting, ", "))
+			return fmt.Errorf("de containers op %s zijn na %s nog niet gezond: %s; de taak stopt hier, de volgende nodes blijven ongemoeid", n.Hostname, limit, strings.Join(waiting, ", "))
 		}
 		select {
 		case <-ctx.Done():
