@@ -59,11 +59,12 @@ stoppen en verwijderen (nooit `down -v`; de data is een bind mount). Bestaat
 de datamap niet maar `overnemen_van/data` wel, dan stopt de stap met uitleg:
 ModLab start nooit met een lege datamap.
 
-## Later: Lokale AI op dezelfde host
+## Lokale AI op dezelfde host (modlab 1.1.0)
 
-Geen tweede rol (een rol is een eigen node) maar een extra onderdeel van de
-rol `modlab`, zoals Moonlight Web bij rustdesk: parameters `ai_*`, een eigen
-compose-project `cf-modlab-ai` (Ollama + ModLab-AI-worker, GPU-passthrough
-zoals `upscaler/docker-compose.nodriver.yaml`), eigen script en dienst, en
-`ollama_url`/`ai_worker_url` standaard naar `127.0.0.1`. ClusterForge beheert
-Ollama op CT 151 nooit; dat blijft zo tot Jonas verhuist.
+Gebouwd als parameter `lokale_ai` van modlab 1.1.0, met hetzelfde script en
+dezelfde paden als de template `lokale-ai` (plugin lokale-ai): zie
+`lokale-ai.md`. Het eerdere plan (compose-project `cf-modlab-ai` met Ollama
+in Docker) is vervallen: Lokale AI installeert zichzelf met install.sh en
+Ollama staat al op de host. ClusterForge beheert Ollama nooit. Zet
+`ollama_url` van ModLab dan op het IP van de host (niet 127.0.0.1: ModLab
+draait in Docker).

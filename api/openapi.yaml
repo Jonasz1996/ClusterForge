@@ -2327,6 +2327,59 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Error" }
+  /lokale-ai:
+    get:
+      operationId: getLokaleAI
+      summary: De hosts met Lokale AI (template lokale-ai, of modlab met lokale_ai) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin lokale-ai)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LokaleAIView" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /lokale-ai/clusters/{clusterId}/secrets/{name}:
+    put:
+      operationId: setLokaleAISecret
+      summary: Een geheim van Lokale AI zetten, zoals LAI_OIDC_CLIENT_SECRET (versleuteld bewaard, daarna in /etc/lokale-ai.env op de host); de waarde komt nooit terug (admin, plugin lokale-ai)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LokaleAISecretInput" }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteLokaleAISecret
+      summary: Een geheim van Lokale AI weghalen, ook van de host (admin, plugin lokale-ai)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "204": { description: Weg }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /lokale-ai/clusters/{clusterId}/push:
+    post:
+      operationId: pushLokaleAISecrets
+      summary: De geheimen nu opnieuw op de host zetten (admin, plugin lokale-ai)
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: Op de host }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /cloudflare:
     get:
       operationId: getCloudflare
@@ -23833,6 +23886,38 @@ components:
       required: [value]
       properties:
         value: { type: string, maxLength: 4096, description: "De waarde; komt nooit terug" }
+    LokaleAIView:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/LokaleAIHost" }
+    LokaleAIHost:
+      type: object
+      required: [cluster_id, cluster, slug, template, version, ref, node_id, hostname, node_status, secrets, pushed_at, push_error, in_sync, has_master_key]
+      properties:
+        cluster_id: { type: string, format: uuid }
+        cluster: { type: string }
+        slug: { type: string }
+        template: { type: string, description: "lokale-ai, of modlab met Lokale AI op dezelfde host" }
+        version: { type: string, description: De versie van de template }
+        ref: { type: string, description: "De Versie van Lokale AI, parameter lai_version" }
+        node_id: { type: string, format: uuid, nullable: true }
+        hostname: { type: string }
+        node_status: { type: string }
+        secrets:
+          type: array
+          items: { $ref: "#/components/schemas/ModlabSecret" }
+        pushed_at: { type: string, format: date-time, nullable: true, description: Wanneer de geheimen het laatst op de host gezet zijn }
+        push_error: { type: string, description: De laatste fout bij het neerzetten, zonder waarden }
+        in_sync: { type: boolean, description: De host heeft de huidige geheimen }
+        has_master_key: { type: boolean }
+    LokaleAISecretInput:
+      type: object
+      required: [value]
+      properties:
+        value: { type: string, maxLength: 4096, description: "De waarde; komt nooit terug. Geen regeleinde, aanhalingstekens of backslash" }
     SeaweedFsckStarted:
       type: object
       required: [id]

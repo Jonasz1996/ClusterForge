@@ -301,6 +301,7 @@ var sampleParams = map[string]map[string]any{
 	"docker-ha":           {"vip": "10.0.20.130", "vrid": 62, "auth_pass": "geheim12"},
 	"clusterforge":        {"vip": "10.0.20.130", "db_vip": "10.0.20.131", "vrid": 62, "auth_pass": "geheim12", "db_password": "Wachtwoord-123"},
 	"modlab":              {"modlab_ref": "a7e0fc6", "data_dir": "/srv/modlab/data", "overnemen_van": "/srv/modlab"},
+	"lokale-ai":           {"lai_version": "0.2.3"},
 }
 
 func renderBuiltin(t *testing.T, tpl *templates.Template, role string) []templates.Step {

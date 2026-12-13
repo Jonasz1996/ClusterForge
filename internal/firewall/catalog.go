@@ -228,7 +228,14 @@ var Templates = map[string][]portSpec{
 		lbl("TURN (Gesprekken, van buiten)", tcp(ClassAny, "3478")), lbl("TURN (Gesprekken, van buiten)", udp(ClassAny, "3478", "49160:49200"))),
 	// ModLab (plugin modlab, 13/12): de webinterface voor NPM en de LAN, de
 	// telemetrie van de game-pc (FH6 Data Out), standaardpoorten.
-	"modlab": slices.Concat(lbl("ModLab", tcp(ClassLAN, "8000")), lbl("ModLab: telemetrie (FH6 Data Out)", udp(ClassLAN, "5685"))),
+	// Vanaf modlab 1.1.0 kan Lokale AI op dezelfde host (parameter
+	// lokale_ai): er luistert pas iets als die aan staat.
+	"modlab": slices.Concat(lbl("ModLab", tcp(ClassLAN, "8000")), lbl("ModLab: telemetrie (FH6 Data Out)", udp(ClassLAN, "5685")),
+		lbl("Lokale AI (als aan)", tcp(ClassLAN, "8095")), lbl("Lokale AI: meetproxy naar Ollama (als aan)", tcp(ClassLAN, "11435"))),
+	// Lokale AI (plugin lokale-ai, 13/12): de webinterface voor NPM en de
+	// LAN, de meetproxy (alleen als LAI_PROXY_ENABLED). Ollama zelf (11434)
+	// hoort niet bij de rol.
+	"lokale-ai": slices.Concat(lbl("Lokale AI", tcp(ClassLAN, "8095")), lbl("Lokale AI: meetproxy naar Ollama", tcp(ClassLAN, "11435"))),
 	"kubernetes": slices.Concat(lbl("k3s API", tcp(ClassLAN, "6443")), lbl("k3s", tcp(ClassCluster, "10250", "2379", "2380")),
 		lbl("flannel", udp(ClassCluster, "8472", "51820"))),
 }
