@@ -340,6 +340,19 @@ func (b *builder) finish() Plan {
 			b.warnings = append(b.warnings, fmt.Sprintf("%s/%s (%s): onbekende software, open voor het LAN", e.Port, e.Proto, orDash(e.Process)))
 		}
 	}
+	// Zonder beheernetwerk valt "beheer" terug op het hele LAN: dan is
+	// bv. de NPM-beheer-UI op 81 vanaf elk VLAN bereikbaar (pentest 13/12).
+	if len(b.in.Settings.Admin) == 0 {
+		var admin []string
+		for _, e := range b.entries {
+			if e.Class == ClassAdmin && e.State == "open" && !slices.Contains(admin, e.Port+"/"+e.Proto) {
+				admin = append(admin, e.Port+"/"+e.Proto)
+			}
+		}
+		if len(admin) > 0 {
+			b.warnings = append(b.warnings, fmt.Sprintf("geen beheernetwerk ingesteld: de beheerpoorten %s staan open voor het hele LAN. Stel het beheer-VLAN in bij Firewall → Instellingen → Beheernetwerken (admin)", strings.Join(admin, ", ")))
+		}
+	}
 	// Regels per proto/poort: een bron die binnen een andere valt, vervalt.
 	type group struct {
 		proto, port string
