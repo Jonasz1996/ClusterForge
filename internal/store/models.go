@@ -361,6 +361,18 @@ func (ns NullUserRole) Value() (driver.Value, error) {
 	return string(ns.UserRole), nil
 }
 
+type AboutSetting struct {
+	ID          bool
+	ReleaseUrl  string
+	ImageRepo   string
+	DocsUrl     string
+	CoffeeUrl   string
+	Prereleases bool
+	NotifiedTag string
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
 type Agent struct {
 	ID                    uuid.UUID
 	NodeID                uuid.UUID
@@ -1776,6 +1788,12 @@ type KubeWorkload struct {
 	NoMemoryLimit []string
 }
 
+type LocaleSetting struct {
+	ID            bool
+	DefaultLocale string
+	UpdatedAt     time.Time
+}
+
 type LogView struct {
 	ID        uuid.UUID
 	Name      string
@@ -2964,6 +2982,12 @@ type User struct {
 	KnownIps              []string
 	BreakGlass            bool
 	Note                  string
+}
+
+type UserPref struct {
+	UserID    uuid.UUID
+	Locale    *string
+	UpdatedAt time.Time
 }
 
 type Vip struct {

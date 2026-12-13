@@ -2202,6 +2202,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Release-URL, image, documentatie- en koffielink instellen (admin) */
+        put: operations["putAboutSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nu bij de releases kijken (admin) */
+        post: operations["checkAboutReleases"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/about/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin) */
+        post: operations["updateToRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina) */
+        get: operations["getLocale"];
+        /** De standaardtaal van deze installatie instellen (admin) */
+        put: operations["putLocale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/locale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Je eigen taal kiezen; leeg = de standaardtaal van de installatie */
+        put: operations["putMyLocale"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/self": {
         parameters: {
             query?: never;
@@ -15918,6 +16021,59 @@ export interface components {
         ResetPasswordRequest: {
             new_password: string;
         };
+        AboutSettings: {
+            /** @description https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken */
+            release_url: string;
+            /** @description Image zonder tag waarin de releases staan; leeg = de repository van het huidige image */
+            image_repo: string;
+            docs_url: string;
+            coffee_url: string;
+            prereleases: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        AboutRelease: {
+            tag: string;
+            name: string;
+            /** @description Release-notes (Markdown) */
+            notes: string;
+            url: string;
+            /** Format: date-time */
+            published_at: string;
+            prerelease: boolean;
+            /** @description De branch of commit waarop de release getagd is */
+            branch: string;
+            /** @description Nieuwer dan deze installatie */
+            newer: boolean;
+        };
+        AboutStatus: {
+            build: {
+                version: string;
+                commit: string;
+                build_date: string;
+                image: string;
+            };
+            settings: components["schemas"]["AboutSettings"];
+            /** @description compose (een server) of cluster (ClusterForge-cluster) */
+            mode: string;
+            /** @description Beheerd door ClusterForge (draait als ClusterForge-cluster) */
+            managed: boolean;
+            releases: components["schemas"]["AboutRelease"][];
+            latest?: components["schemas"]["AboutRelease"];
+            /** @description Er is een nieuwere release */
+            update: boolean;
+            /** Format: date-time */
+            checked_at?: string;
+            check_error?: string;
+            can_update: boolean;
+            /** @description Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen) */
+            blocked?: string;
+            target_image?: string;
+        };
+        LocaleSettings: {
+            default_locale: string;
+            available: string[];
+        };
         Me: {
             user: components["schemas"]["User"];
             csrf_token: string;
@@ -15932,6 +16088,10 @@ export interface components {
             mfa: boolean;
             /** @description Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288) */
             authentik_linked?: boolean;
+            /** @description Je eigen taal (13/12); leeg = de standaardtaal */
+            locale?: string;
+            /** @description De standaardtaal van deze installatie */
+            default_locale?: string;
         };
         Attention: {
             items: components["schemas"]["AttentionItem"][];
@@ -26791,6 +26951,190 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putAboutSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AboutSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    checkAboutReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutStatus"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateToRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tag: string;
+                    /**
+                     * Format: uuid
+                     * @description Op een server de node met de agent op de host; leeg = de herkende host
+                     */
+                    host_node_id?: string;
+                    totp_code?: string;
+                    /** @description Alleen zonder tweestapsverificatie */
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gestart */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleSettings"];
+                };
+            };
+        };
+    };
+    putLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    default_locale: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocaleSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    putMyLocale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    locale?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     getSelfHost: {
