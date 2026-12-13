@@ -160,6 +160,7 @@ func (e AiActionRisk) Valid() bool {
 const (
 	AiActionSourceApi       AiActionSource = "api"
 	AiActionSourceAssistant AiActionSource = "assistant"
+	AiActionSourceDiagnose  AiActionSource = "diagnose"
 	AiActionSourceScan      AiActionSource = "scan"
 )
 
@@ -169,6 +170,8 @@ func (e AiActionSource) Valid() bool {
 	case AiActionSourceApi:
 		return true
 	case AiActionSourceAssistant:
+		return true
+	case AiActionSourceDiagnose:
 		return true
 	case AiActionSourceScan:
 		return true
@@ -209,17 +212,23 @@ func (e AiActionStatus) Valid() bool {
 
 // Defines values for AiAuditEntryKind.
 const (
-	AiAuditEntryKindExecute AiAuditEntryKind = "execute"
-	AiAuditEntryKindModel   AiAuditEntryKind = "model"
-	AiAuditEntryKindPropose AiAuditEntryKind = "propose"
-	AiAuditEntryKindRead    AiAuditEntryKind = "read"
-	AiAuditEntryKindReject  AiAuditEntryKind = "reject"
+	AiAuditEntryKindExecute    AiAuditEntryKind = "execute"
+	AiAuditEntryKindGuard      AiAuditEntryKind = "guard"
+	AiAuditEntryKindKillswitch AiAuditEntryKind = "killswitch"
+	AiAuditEntryKindModel      AiAuditEntryKind = "model"
+	AiAuditEntryKindPropose    AiAuditEntryKind = "propose"
+	AiAuditEntryKindRead       AiAuditEntryKind = "read"
+	AiAuditEntryKindReject     AiAuditEntryKind = "reject"
 )
 
 // Valid indicates whether the value is a known member of the AiAuditEntryKind enum.
 func (e AiAuditEntryKind) Valid() bool {
 	switch e {
 	case AiAuditEntryKindExecute:
+		return true
+	case AiAuditEntryKindGuard:
+		return true
+	case AiAuditEntryKindKillswitch:
 		return true
 	case AiAuditEntryKindModel:
 		return true
@@ -238,6 +247,7 @@ func (e AiAuditEntryKind) Valid() bool {
 const (
 	AiAuditEntrySourceApi       AiAuditEntrySource = "api"
 	AiAuditEntrySourceAssistant AiAuditEntrySource = "assistant"
+	AiAuditEntrySourceDiagnose  AiAuditEntrySource = "diagnose"
 	AiAuditEntrySourceGui       AiAuditEntrySource = "gui"
 	AiAuditEntrySourceScan      AiAuditEntrySource = "scan"
 )
@@ -248,6 +258,8 @@ func (e AiAuditEntrySource) Valid() bool {
 	case AiAuditEntrySourceApi:
 		return true
 	case AiAuditEntrySourceAssistant:
+		return true
+	case AiAuditEntrySourceDiagnose:
 		return true
 	case AiAuditEntrySourceGui:
 		return true
@@ -261,6 +273,7 @@ func (e AiAuditEntrySource) Valid() bool {
 // Defines values for AiFindingSeverity.
 const (
 	AiFindingSeverityHoog    AiFindingSeverity = "hoog"
+	AiFindingSeverityInfo    AiFindingSeverity = "info"
 	AiFindingSeverityKritiek AiFindingSeverity = "kritiek"
 	AiFindingSeverityLaag    AiFindingSeverity = "laag"
 	AiFindingSeverityMiddel  AiFindingSeverity = "middel"
@@ -270,6 +283,8 @@ const (
 func (e AiFindingSeverity) Valid() bool {
 	switch e {
 	case AiFindingSeverityHoog:
+		return true
+	case AiFindingSeverityInfo:
 		return true
 	case AiFindingSeverityKritiek:
 		return true
@@ -284,14 +299,17 @@ func (e AiFindingSeverity) Valid() bool {
 
 // Defines values for AiJobKind.
 const (
-	AiJobKindAsk  AiJobKind = "ask"
-	AiJobKindScan AiJobKind = "scan"
+	AiJobKindAsk      AiJobKind = "ask"
+	AiJobKindDiagnose AiJobKind = "diagnose"
+	AiJobKindScan     AiJobKind = "scan"
 )
 
 // Valid indicates whether the value is a known member of the AiJobKind enum.
 func (e AiJobKind) Valid() bool {
 	switch e {
 	case AiJobKindAsk:
+		return true
+	case AiJobKindDiagnose:
 		return true
 	case AiJobKindScan:
 		return true
@@ -342,6 +360,60 @@ func (e AiMessageRole) Valid() bool {
 	case AiMessageRoleAssistant:
 		return true
 	case AiMessageRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiScanKind.
+const (
+	AiScanKindDiagnose AiScanKind = "diagnose"
+	AiScanKindScan     AiScanKind = "scan"
+)
+
+// Valid indicates whether the value is a known member of the AiScanKind enum.
+func (e AiScanKind) Valid() bool {
+	switch e {
+	case AiScanKindDiagnose:
+		return true
+	case AiScanKindScan:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiSettingsProvider.
+const (
+	AiSettingsProviderAnthropic AiSettingsProvider = "anthropic"
+	AiSettingsProviderOllama    AiSettingsProvider = "ollama"
+)
+
+// Valid indicates whether the value is a known member of the AiSettingsProvider enum.
+func (e AiSettingsProvider) Valid() bool {
+	switch e {
+	case AiSettingsProviderAnthropic:
+		return true
+	case AiSettingsProviderOllama:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiSettingsInputProvider.
+const (
+	AiSettingsInputProviderAnthropic AiSettingsInputProvider = "anthropic"
+	AiSettingsInputProviderOllama    AiSettingsInputProvider = "ollama"
+)
+
+// Valid indicates whether the value is a known member of the AiSettingsInputProvider enum.
+func (e AiSettingsInputProvider) Valid() bool {
+	switch e {
+	case AiSettingsInputProviderAnthropic:
+		return true
+	case AiSettingsInputProviderOllama:
 		return true
 	default:
 		return false
@@ -5327,19 +5399,19 @@ func (e TestRunResult) Valid() bool {
 
 // Defines values for TimelineEntryClass.
 const (
-	Change  TimelineEntryClass = "change"
-	Info    TimelineEntryClass = "info"
-	Symptom TimelineEntryClass = "symptom"
+	TimelineEntryClassChange  TimelineEntryClass = "change"
+	TimelineEntryClassInfo    TimelineEntryClass = "info"
+	TimelineEntryClassSymptom TimelineEntryClass = "symptom"
 )
 
 // Valid indicates whether the value is a known member of the TimelineEntryClass enum.
 func (e TimelineEntryClass) Valid() bool {
 	switch e {
-	case Change:
+	case TimelineEntryClassChange:
 		return true
-	case Info:
+	case TimelineEntryClassInfo:
 		return true
-	case Symptom:
+	case TimelineEntryClassSymptom:
 		return true
 	default:
 		return false
@@ -6636,8 +6708,11 @@ type AgentUpgradeStarted struct {
 
 // AiAction defines model for AiAction.
 type AiAction struct {
-	Args map[string]interface{}                    `json:"args"`
-	Body nullable.Nullable[map[string]interface{}] `json:"body"`
+	Args map[string]interface{} `json:"args"`
+
+	// Backup De snapshot vóór de fix ({snapshot, node}) of {skipped: reden}; null als er geen nodig was
+	Backup interface{}                               `json:"backup,omitempty"`
+	Body   nullable.Nullable[map[string]interface{}] `json:"body"`
 
 	// ConfirmFields Bevestigingen die de knop kan vragen: confirm (slug), password, totp_code
 	ConfirmFields  []string                              `json:"confirm_fields"`
@@ -6646,14 +6721,20 @@ type AiAction struct {
 	DecidedAt      nullable.Nullable[time.Time]          `json:"decided_at"`
 
 	// DecidedBy Wie bevestigde of weigerde
-	DecidedBy string             `json:"decided_by"`
-	ExpiresAt time.Time          `json:"expires_at"`
-	Id        openapi_types.UUID `json:"id"`
+	DecidedBy string `json:"decided_by"`
+
+	// Disruptive Kan een dienst even stilleggen: eerst een snapshot en de vangrails (nooit twee clusterleden tegelijk)
+	Disruptive *bool              `json:"disruptive,omitempty"`
+	ExpiresAt  time.Time          `json:"expires_at"`
+	Id         openapi_types.UUID `json:"id"`
 
 	// JobId De taak die de actie startte
-	JobId  nullable.Nullable[openapi_types.UUID] `json:"job_id"`
-	Label  string                                `json:"label"`
-	Method string                                `json:"method"`
+	JobId nullable.Nullable[openapi_types.UUID] `json:"job_id"`
+	Label string                                `json:"label"`
+
+	// Lockout Firewall of SSH: de AI voert dit nooit uit
+	Lockout *bool  `json:"lockout,omitempty"`
+	Method  string `json:"method"`
 
 	// Path De aanroep van de API van ClusterForge (zonder /api/v1)
 	Path   string `json:"path"`
@@ -6731,7 +6812,10 @@ type AiConversationDetail struct {
 // AiExecuteInput defines model for AiExecuteInput.
 type AiExecuteInput struct {
 	// Confirm De slug van een prodcluster
-	Confirm  *string `json:"confirm,omitempty"`
+	Confirm *string `json:"confirm,omitempty"`
+
+	// NoBackup Uitvoeren zonder snapshot vooraf (alleen als de server no_backup antwoordde: geen Proxmox-gast of een heel cluster)
+	NoBackup *bool   `json:"no_backup,omitempty"`
 	Password *string `json:"password,omitempty"`
 	TotpCode *string `json:"totp_code,omitempty"`
 }
@@ -6739,6 +6823,9 @@ type AiExecuteInput struct {
 // AiExecuteResult defines model for AiExecuteResult.
 type AiExecuteResult struct {
 	Action AiAction `json:"action"`
+
+	// Backup De naam van de snapshot vóór de fix, of leeg
+	Backup *string `json:"backup,omitempty"`
 
 	// Result Het antwoord van de API
 	Result interface{} `json:"result"`
@@ -6749,8 +6836,11 @@ type AiExecuteResult struct {
 
 // AiFinding defines model for AiFinding.
 type AiFinding struct {
-	Actions  []string          `json:"actions"`
-	Cause    string            `json:"cause"`
+	Actions []string `json:"actions"`
+	Cause   string   `json:"cause"`
+
+	// Command Diagnose: het exacte commando of de diff van de fix (om te lezen; uitvoeren alleen via een voorstel met Ja)
+	Command  *string           `json:"command,omitempty"`
 	Fix      string            `json:"fix"`
 	Impact   string            `json:"impact"`
 	Link     string            `json:"link"`
@@ -6878,15 +6968,38 @@ type AiScan struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// InputChars Hoeveel tekens van de toestand het model kreeg
-	InputChars int    `json:"input_chars"`
-	Model      string `json:"model"`
-	Summary    string `json:"summary"`
+	InputChars int        `json:"input_chars"`
+	Kind       AiScanKind `json:"kind"`
+	Model      string     `json:"model"`
+	Summary    string     `json:"summary"`
 }
+
+// AiScanKind defines model for AiScan.Kind.
+type AiScanKind string
 
 // AiSettings defines model for AiSettings.
 type AiSettings struct {
 	// AllowCommands De AI mag shellcommando's voorstellen (altijd met bevestiging)
-	AllowCommands  bool `json:"allow_commands"`
+	AllowCommands bool `json:"allow_commands"`
+
+	// CloudKeyLast4 De laatste 4 tekens van de sleutel; de sleutel zelf komt nooit terug
+	CloudKeyLast4 string `json:"cloud_key_last4"`
+
+	// CloudKeySet Er is een API-sleutel van Anthropic bewaard (versleuteld)
+	CloudKeySet bool `json:"cloud_key_set"`
+
+	// CloudModel Het model van Anthropic, zoals claude-opus-5-5
+	CloudModel string `json:"cloud_model"`
+
+	// KillSwitch Kill-switch aan: de AI vraagt, stelt voor en voert niets uit
+	KillSwitch   bool                         `json:"kill_switch"`
+	KillSwitchAt nullable.Nullable[time.Time] `json:"kill_switch_at"`
+
+	// KillSwitchBy Wie de kill-switch het laatst omzette
+	KillSwitchBy string `json:"kill_switch_by"`
+
+	// KillSwitchEnv De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH)
+	KillSwitchEnv  bool `json:"kill_switch_env"`
 	MaxWaitMinutes int  `json:"max_wait_minutes"`
 
 	// Model Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander
@@ -6897,6 +7010,9 @@ type AiSettings struct {
 
 	// OllamaUrl Het adres van Ollama, zoals http://192.168.10.151:11434
 	OllamaUrl string `json:"ollama_url"`
+
+	// Provider Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+	Provider AiSettingsProvider `json:"provider"`
 
 	// ReleaseAtEnd Het model niet langer in de GPU houden dan het venster (keep_alive tot het einde), tenzij het al langer geladen was; nooit korter dan het al had
 	ReleaseAtEnd          bool                         `json:"release_at_end"`
@@ -6911,20 +7027,36 @@ type AiSettings struct {
 	WindowsLabel string `json:"windows_label"`
 }
 
+// AiSettingsProvider Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+type AiSettingsProvider string
+
 // AiSettingsInput defines model for AiSettingsInput.
 type AiSettingsInput struct {
-	AllowCommands         bool    `json:"allow_commands"`
-	MaxWaitMinutes        int     `json:"max_wait_minutes"`
-	Model                 string  `json:"model"`
-	NumCtx                int     `json:"num_ctx"`
-	OllamaUrl             string  `json:"ollama_url"`
-	Password              *string `json:"password,omitempty"`
-	ReleaseAtEnd          bool    `json:"release_at_end"`
-	RequestTimeoutSeconds int     `json:"request_timeout_seconds"`
-	TotpCode              *string `json:"totp_code,omitempty"`
-	ViewerAccess          bool    `json:"viewer_access"`
-	Windows               string  `json:"windows"`
+	AllowCommands bool `json:"allow_commands"`
+
+	// ClearCloudKey De bewaarde sleutel wissen
+	ClearCloudKey *bool `json:"clear_cloud_key,omitempty"`
+
+	// CloudKey Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden
+	CloudKey       *string `json:"cloud_key,omitempty"`
+	CloudModel     *string `json:"cloud_model,omitempty"`
+	MaxWaitMinutes int     `json:"max_wait_minutes"`
+	Model          string  `json:"model"`
+	NumCtx         int     `json:"num_ctx"`
+	OllamaUrl      string  `json:"ollama_url"`
+	Password       *string `json:"password,omitempty"`
+
+	// Provider Leeg = ollama
+	Provider              *AiSettingsInputProvider `json:"provider,omitempty"`
+	ReleaseAtEnd          bool                     `json:"release_at_end"`
+	RequestTimeoutSeconds int                      `json:"request_timeout_seconds"`
+	TotpCode              *string                  `json:"totp_code,omitempty"`
+	ViewerAccess          bool                     `json:"viewer_access"`
+	Windows               string                   `json:"windows"`
 }
+
+// AiSettingsInputProvider Leeg = ollama
+type AiSettingsInputProvider string
 
 // AiStatus defines model for AiStatus.
 type AiStatus struct {
@@ -20369,6 +20501,13 @@ type AskAiJSONBody struct {
 	Question       string                                `json:"question"`
 }
 
+// SetAiKillSwitchJSONBody defines parameters for SetAiKillSwitch.
+type SetAiKillSwitchJSONBody struct {
+	On       bool    `json:"on"`
+	Password *string `json:"password,omitempty"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // TestAiJSONBody defines parameters for TestAi.
 type TestAiJSONBody struct {
 	// Model Leeg = het bewaarde model
@@ -21775,6 +21914,9 @@ type RejectAiActionJSONRequestBody RejectAiActionJSONBody
 // AskAiJSONRequestBody defines body for AskAi for application/json ContentType.
 type AskAiJSONRequestBody AskAiJSONBody
 
+// SetAiKillSwitchJSONRequestBody defines body for SetAiKillSwitch for application/json ContentType.
+type SetAiKillSwitchJSONRequestBody SetAiKillSwitchJSONBody
+
 // UpdateAiSettingsJSONRequestBody defines body for UpdateAiSettings for application/json ContentType.
 type UpdateAiSettingsJSONRequestBody = AiSettingsInput
 
@@ -22677,12 +22819,21 @@ type ServerInterface interface {
 	// GetAiConversation Een gesprek met de berichten, de voorgestelde acties en de vraag die nog wacht
 	// (GET /ai/conversations/{conversationId})
 	GetAiConversation(w http.ResponseWriter, r *http.Request, conversationId openapi_types.UUID)
+	// ListAiDiagnoses De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)
+	// (GET /ai/diagnose)
+	ListAiDiagnoses(w http.ResponseWriter, r *http.Request)
+	// StartAiDiagnose Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt.
+	// (POST /ai/diagnose)
+	StartAiDiagnose(w http.ResponseWriter, r *http.Request)
 	// GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
 	// (GET /ai/jobs/{jobId})
 	GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// CancelAiJob Een wachtende of lopende vraag of scan annuleren
 	// (POST /ai/jobs/{jobId}/cancel)
 	CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// SetAiKillSwitch De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code.
+	// (POST /ai/kill-switch)
+	SetAiKillSwitch(w http.ResponseWriter, r *http.Request)
 	// ListAiScans De laatste AI-scans en de scan die nog wacht of loopt (admin)
 	// (GET /ai/scans)
 	ListAiScans(w http.ResponseWriter, r *http.Request)
@@ -24861,6 +25012,18 @@ func (_ Unimplemented) GetAiConversation(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAiDiagnoses De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose)
+// (GET /ai/diagnose)
+func (_ Unimplemented) ListAiDiagnoses(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartAiDiagnose Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt.
+// (POST /ai/diagnose)
+func (_ Unimplemented) StartAiDiagnose(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetAiJob Een vraag of scan in de wachtrij, met zijn plaats en wat hij nu doet
 // (GET /ai/jobs/{jobId})
 func (_ Unimplemented) GetAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
@@ -24870,6 +25033,12 @@ func (_ Unimplemented) GetAiJob(w http.ResponseWriter, r *http.Request, jobId op
 // CancelAiJob Een wachtende of lopende vraag of scan annuleren
 // (POST /ai/jobs/{jobId}/cancel)
 func (_ Unimplemented) CancelAiJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetAiKillSwitch De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code.
+// (POST /ai/kill-switch)
+func (_ Unimplemented) SetAiKillSwitch(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -29412,6 +29581,34 @@ func (siw *ServerInterfaceWrapper) GetAiConversation(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListAiDiagnoses operation middleware
+func (siw *ServerInterfaceWrapper) ListAiDiagnoses(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAiDiagnoses(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartAiDiagnose operation middleware
+func (siw *ServerInterfaceWrapper) StartAiDiagnose(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartAiDiagnose(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAiJob operation middleware
 func (siw *ServerInterfaceWrapper) GetAiJob(w http.ResponseWriter, r *http.Request) {
 
@@ -29455,6 +29652,20 @@ func (siw *ServerInterfaceWrapper) CancelAiJob(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelAiJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAiKillSwitch operation middleware
+func (siw *ServerInterfaceWrapper) SetAiKillSwitch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAiKillSwitch(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47510,6 +47721,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ai/scans", wrapper.StartAiScan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ai/diagnose", wrapper.ListAiDiagnoses)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/diagnose", wrapper.StartAiDiagnose)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ai/kill-switch", wrapper.SetAiKillSwitch)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ai/scans/{scanId}", wrapper.GetAiScan)

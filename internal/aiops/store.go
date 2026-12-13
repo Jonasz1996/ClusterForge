@@ -60,6 +60,9 @@ func (s *Service) enqueue(ctx context.Context, kind string, user *uuid.UUID, con
 	if err != nil {
 		return Job{}, err
 	}
+	if st.Killed() {
+		return Job{}, ErrKilled
+	}
 	var n int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM ai_jobs WHERE status IN ('queued', 'running')`).Scan(&n); err != nil {
 		return Job{}, err
@@ -284,6 +287,11 @@ func (s *Service) Ask(ctx context.Context, c assistant.Caller, conv *uuid.UUID, 
 	if err := s.CanAsk(ctx, c); err != nil {
 		return Conversation{}, err
 	}
+	if st, err := s.Settings(ctx); err != nil {
+		return Conversation{}, err
+	} else if st.Killed() {
+		return Conversation{}, ErrKilled
+	}
 	var id uuid.UUID
 	if conv == nil {
 		if err := s.pool.QueryRow(ctx, `INSERT INTO ai_conversations (user_id, title) VALUES ($1, $2) RETURNING id`,
@@ -314,17 +322,27 @@ func (s *Service) Ask(ctx context.Context, c assistant.Caller, conv *uuid.UUID, 
 
 // StartScan zet een AI-scan in de wachtrij (alleen beheerders).
 func (s *Service) StartScan(ctx context.Context, c assistant.Caller) (Job, error) {
+	return s.startScan(ctx, c, "scan")
+}
+
+// StartDiagnose zet een AI-diagnose van het hele systeem in de wachtrij
+// (plugin ai-diagnose, alleen beheerders).
+func (s *Service) StartDiagnose(ctx context.Context, c assistant.Caller) (Job, error) {
+	return s.startScan(ctx, c, "diagnose")
+}
+
+func (s *Service) startScan(ctx context.Context, c assistant.Caller, kind string) (Job, error) {
 	if !admin(c) {
 		return Job{}, ErrForbidden
 	}
 	var busy bool
-	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_jobs WHERE kind = 'scan' AND status IN ('queued', 'running'))`).Scan(&busy); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_jobs WHERE kind = $1 AND status IN ('queued', 'running'))`, kind).Scan(&busy); err != nil {
 		return Job{}, err
 	}
 	if busy {
 		return Job{}, ErrBusy
 	}
-	return s.enqueue(ctx, "scan", userOf(c), nil, "")
+	return s.enqueue(ctx, kind, userOf(c), nil, "")
 }
 
 // --- voorstellen ---
@@ -356,21 +374,28 @@ type Action struct {
 	JobID          *uuid.UUID
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
+	// Backup: de snapshot vóór de fix ({"snapshot", "node"}), of
+	// {"skipped": reden}; nil als er geen nodig was.
+	Backup json.RawMessage
+	// Disruptive en Lockout uit de catalogus, voor de webinterface.
+	Disruptive bool
+	Lockout    bool
 }
 
 const actionCols = `a.id, a.source, a.tool, a.title, a.reason, a.risk, a.args, a.method, a.path, a.body, a.user_id, a.token_id,
 	coalesce(t.name, ''), a.conversation_id, a.scan_id, a.status, a.decided_by, coalesce(u.username, ''), a.decided_at, a.result_status, a.result, a.job_id,
-	a.created_at, a.expires_at`
+	a.created_at, a.expires_at, a.backup`
 
 func scanAction(row pgx.Row) (Action, error) {
 	var a Action
-	var args, body, result []byte
+	var args, body, result, backup []byte
 	err := row.Scan(&a.ID, &a.Source, &a.Tool, &a.Title, &a.Reason, &a.Risk, &args, &a.Method, &a.Path, &body, &a.UserID, &a.TokenID,
 		&a.TokenName, &a.ConversationID, &a.ScanID, &a.Status, &a.DecidedBy, &a.DecidedByName, &a.DecidedAt, &a.ResultStatus, &result, &a.JobID,
-		&a.CreatedAt, &a.ExpiresAt)
-	a.Args, a.Body, a.Result = args, body, result
+		&a.CreatedAt, &a.ExpiresAt, &backup)
+	a.Args, a.Body, a.Result, a.Backup = args, body, result, backup
 	if spec, ok := FindAction(a.Tool); ok {
 		a.ConfirmFields = spec.ConfirmFields
+		a.Disruptive, a.Lockout = disruptive(spec, a), spec.Lockout
 	}
 	return a, err
 }
@@ -478,6 +503,29 @@ func (s *Service) Propose(ctx context.Context, src Source, c assistant.Caller, p
 		s.audit(ctx, AuditEntry{Source: src.Kind, Kind: "propose", Tool: spec.Name, Args: p.Args, Error: err.Error(), UserID: src.UserID,
 			TokenID: src.TokenID, TokenName: src.TokenName, JobID: src.JobID, IP: src.IP})
 		return Action{}, err
+	}
+	// De vangrails die al bij het voorstellen gelden (kill-switch, firewall
+	// en SSH, een storende fix op een heel cluster).
+	{
+		var cb []byte
+		if call.Body != nil {
+			cb, _ = json.Marshal(call.Body)
+		}
+		ca, _ := json.Marshal(p.Args)
+		probe := Action{Tool: spec.Name, Method: call.Method, Path: call.Path, Body: cb, Args: ca}
+		st, err := s.Settings(ctx)
+		if err != nil {
+			return Action{}, err
+		}
+		t, err := s.targets(ctx, probe)
+		if err != nil {
+			return Action{}, err
+		}
+		if err := s.guardStatic(st, spec, probe, t); err != nil {
+			s.audit(ctx, AuditEntry{Source: src.Kind, Kind: "guard", Tool: spec.Name, Args: p.Args, Error: err.Error(), UserID: src.UserID,
+				TokenID: src.TokenID, TokenName: src.TokenName, JobID: src.JobID, IP: src.IP})
+			return Action{}, ArgError{err.Error()}
+		}
 	}
 	reason := strings.TrimSpace(p.Reason)
 	if utf8.RuneCountInString(reason) > 500 {
@@ -616,27 +664,37 @@ type Scan struct {
 	Dropped    []string
 	CreatedAt  time.Time
 	Actions    []Action
+	// Kind: scan of diagnose.
+	Kind string
 }
 
 // Finding is een bevinding van de scan.
 type Finding struct {
-	Title    string   `json:"title"`
-	Severity string   `json:"severity"`
-	Impact   string   `json:"impact"`
-	Cause    string   `json:"cause"`
-	Fix      string   `json:"fix"`
-	Link     string   `json:"link,omitempty"`
-	Actions  []string `json:"actions,omitempty"`
-	Notes    []string `json:"notes,omitempty"`
+	Title    string `json:"title"`
+	Severity string `json:"severity"`
+	Impact   string `json:"impact"`
+	Cause    string `json:"cause"`
+	Fix      string `json:"fix"`
+	Link     string `json:"link,omitempty"`
+	// Command: het exacte commando of de diff van de fix (diagnose), om te
+	// lezen; uitvoeren gebeurt alleen via een voorstel met Ja.
+	Command string   `json:"command,omitempty"`
+	Actions []string `json:"actions,omitempty"`
+	Notes   []string `json:"notes,omitempty"`
 }
 
 // Scans geeft de laatste scans (zonder acties).
 func (s *Service) Scans(ctx context.Context, limit int) ([]Scan, error) {
+	return s.ScansOf(ctx, "scan", limit)
+}
+
+// ScansOf geeft de laatste scans of diagnoses (kind scan of diagnose).
+func (s *Service) ScansOf(ctx context.Context, kind string, limit int) ([]Scan, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id, job_id, user_id, model, summary, findings, input_chars, dropped, created_at
-		FROM ai_scans ORDER BY created_at DESC LIMIT $1`, limit)
+	rows, err := s.pool.Query(ctx, `SELECT id, job_id, user_id, model, summary, findings, input_chars, dropped, created_at, kind
+		FROM ai_scans WHERE kind = $2 ORDER BY created_at DESC LIMIT $1`, limit, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -645,7 +703,7 @@ func (s *Service) Scans(ctx context.Context, limit int) ([]Scan, error) {
 	for rows.Next() {
 		var sc Scan
 		var f []byte
-		if err := rows.Scan(&sc.ID, &sc.JobID, &sc.UserID, &sc.Model, &sc.Summary, &f, &sc.InputChars, &sc.Dropped, &sc.CreatedAt); err != nil {
+		if err := rows.Scan(&sc.ID, &sc.JobID, &sc.UserID, &sc.Model, &sc.Summary, &f, &sc.InputChars, &sc.Dropped, &sc.CreatedAt, &sc.Kind); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(f, &sc.Findings)
@@ -683,8 +741,8 @@ func (s *Service) Scans(ctx context.Context, limit int) ([]Scan, error) {
 func (s *Service) ScanByID(ctx context.Context, id uuid.UUID) (Scan, error) {
 	var sc Scan
 	var f []byte
-	err := s.pool.QueryRow(ctx, `SELECT id, job_id, user_id, model, summary, findings, input_chars, dropped, created_at
-		FROM ai_scans WHERE id = $1`, id).Scan(&sc.ID, &sc.JobID, &sc.UserID, &sc.Model, &sc.Summary, &f, &sc.InputChars, &sc.Dropped, &sc.CreatedAt)
+	err := s.pool.QueryRow(ctx, `SELECT id, job_id, user_id, model, summary, findings, input_chars, dropped, created_at, kind
+		FROM ai_scans WHERE id = $1`, id).Scan(&sc.ID, &sc.JobID, &sc.UserID, &sc.Model, &sc.Summary, &f, &sc.InputChars, &sc.Dropped, &sc.CreatedAt, &sc.Kind)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Scan{}, ErrNotFound
 	}
@@ -697,8 +755,11 @@ func (s *Service) ScanByID(ctx context.Context, id uuid.UUID) (Scan, error) {
 }
 
 // ScanJob geeft de laatste scan in de wachtrij, of nil.
-func (s *Service) ScanJob(ctx context.Context) (*Job, error) {
-	j, err := scanJob(s.pool.QueryRow(ctx, `SELECT `+jobCols+` FROM ai_jobs WHERE kind = 'scan' ORDER BY created_at DESC LIMIT 1`))
+func (s *Service) ScanJob(ctx context.Context) (*Job, error) { return s.JobOf(ctx, "scan") }
+
+// JobOf geeft de laatste scan of diagnose in de wachtrij, of nil.
+func (s *Service) JobOf(ctx context.Context, kind string) (*Job, error) {
+	j, err := scanJob(s.pool.QueryRow(ctx, `SELECT `+jobCols+` FROM ai_jobs WHERE kind = $1 ORDER BY created_at DESC LIMIT 1`, kind))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
