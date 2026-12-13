@@ -172,6 +172,11 @@ var Templates = map[string][]portSpec{
 	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassLAN, "80", "443"))),
 	"media-platform": slices.Concat(lbl("web", tcp(ClassLAN, "80", "443")),
 		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),
+		// Security 13/12: PostgreSQL (Patroni op de nodes zelf) alleen van de
+		// clusternodes en de containers van het platform, zoals pg_hba; etcd
+		// en de REST van Patroni alleen van de clusternodes.
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
+		lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		// /beheer → Systeemstatus vraagt elke node na, ook de eigen node: dat
 		// verkeer komt van het Docker-netwerk van de app, niet van een clusterlid.
 		lbl("Systeemstatus van de app (eigen node)", tcp(ClassContainers, "2379", "8008", "9333", "8081")),

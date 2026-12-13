@@ -49,8 +49,14 @@ else
 fi
 rev=$(git -C "$SRC" rev-parse HEAD)
 S=$SRC/infra/single
-docker compose -p cf-platform --project-directory "$S" --env-file /etc/clusterforge/platform.env \
-  -f "$S/compose.yaml" -f "$S/compose.office.yaml" -f "$S/compose.media.yaml" \
-  -f /etc/clusterforge/platform-cluster.yaml build platform
+bouw() {
+  docker compose -p cf-platform --project-directory "$S" --env-file /etc/clusterforge/platform.env \
+    -f "$S/compose.yaml" -f "$S/compose.office.yaml" -f "$S/compose.media.yaml" \
+    -f /etc/clusterforge/platform-cluster.yaml build "$@" platform
+}
+# Security 13/12: cf-platform:local had kritieke CVE's uit een oude basis
+# (python:3.12-slim bleef in de cache staan). --pull haalt de nieuwste basis;
+# lukt dat niet (Docker Hub weg of rate limit), dan met de basis die er is.
+bouw --pull || { echo "Let op: de nieuwste basis ophalen lukte niet; bouwen met de basis in de cache" >&2; bouw; }
 echo "$rev" > "$STATE"
 echo "platform $REF op $rev gebouwd"

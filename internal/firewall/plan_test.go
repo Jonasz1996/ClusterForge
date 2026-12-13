@@ -199,3 +199,41 @@ func TestPlanMediaPlatformClamd(t *testing.T) {
 		t.Error("poort 3310 (clamd) ontbreekt in de template media-platform")
 	}
 }
+
+// Security 13/12: op een node van het mediaplatform staat PostgreSQL (Patroni)
+// alleen open voor de clusterleden en de containers, niet voor het LAN, ook
+// al luistert postgres op alle adressen en draait de unit patroni.
+func TestBuildMediaPlatformPostgres(t *testing.T) {
+	st := &protocol.FirewallStatus{Listeners: []protocol.FirewallListener{
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 22, Process: "sshd", Unit: "ssh"},
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 5432, Process: "postgres", Unit: "patroni"},
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 8008, Process: "patroni", Unit: "patroni"},
+	}}
+	in := Input{Template: "media-platform", Status: st, Units: []string{"patroni", "etcd", "keepalived", "cf-platform", "ssh"},
+		Keepalived: true, Peers: []string{"192.168.10.147", "192.168.10.148"}, VIPs: []string{"192.168.10.145", "192.168.10.149"}, Settings: testSettings}
+	for _, l := range st.Listeners {
+		in.Ports = append(in.Ports, Port{Proto: l.Proto, Port: l.Port, Addr: l.Addr, Process: l.Process, Unit: l.Unit, Listening: true})
+	}
+	p := Build(in)
+	rules := ruleStrings(p)
+	for _, want := range []string{
+		"allow proto tcp from 192.168.10.147 to any port 5432",
+		"allow proto tcp from 192.168.10.149 to any port 5432",
+		"allow proto tcp from 172.16.0.0/12 to any port 5432",
+		"allow proto tcp from 192.168.0.0/16 to any port 80",
+	} {
+		if !slices.Contains(rules, want) {
+			t.Errorf("geen %q in\n%s", want, strings.Join(rules, "\n"))
+		}
+	}
+	for _, r := range rules {
+		for _, port := range []string{"port 5432", "port 8008", "port 2379"} {
+			if strings.HasSuffix(r, port) && (strings.Contains(r, "192.168.0.0/16") || strings.Contains(r, "10.0.0.0/8")) {
+				t.Errorf("voor het hele LAN: %s", r)
+			}
+		}
+	}
+	if e := findEntry(p, "tcp", "5432"); e == nil || e.Software != "PostgreSQL" && e.Software != "Patroni" {
+		t.Errorf("5432 hoort bij PostgreSQL/Patroni: %+v", e)
+	}
+}
