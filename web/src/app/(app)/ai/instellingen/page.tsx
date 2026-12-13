@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { AiStatusLine } from "@/components/ai/parts";
+import { AiStatusLine, KillSwitch } from "@/components/ai/parts";
 import { toast } from "@/components/Toast";
 import { QueryState } from "@/components/inventory/bits";
-import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import {
   bytes,
@@ -19,6 +19,7 @@ import {
   type AiSettings,
   type AiSettingsInput,
 } from "@/lib/ai";
+import { useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
 // De instellingen van de AI (plugin ai): waar Ollama staat, welk model,
@@ -47,6 +48,7 @@ export default function AiSettingsPage() {
         <Alert kind="info">De instellingen van de AI zijn voor beheerders.</Alert>
       ) : (
         <QueryState q={q}>
+          {q.data && <KillSwitch st={q.data} />}
           {q.data && <SettingsForm key={q.data.updated_at ?? "standaard"} cur={q.data} />}
           <ToolsCard />
         </QueryState>
@@ -69,7 +71,12 @@ function SettingsForm({ cur }: { cur: AiSettings }) {
     release_at_end: cur.release_at_end,
     allow_commands: cur.allow_commands,
     viewer_access: cur.viewer_access,
+    provider: cur.provider,
+    cloud_model: cur.cloud_model,
   });
+  const t = useT();
+  const [cloudKey, setCloudKey] = useState("");
+  const [clearKey, setClearKey] = useState(false);
   const [secret, setSecret] = useState("");
   const [needSecret, setNeedSecret] = useState(false);
   const [hint, setHint] = useState("");
@@ -81,11 +88,17 @@ function SettingsForm({ cur }: { cur: AiSettings }) {
   const submit = () => {
     setErr("");
     save.mutate(
-      { ...f, ...(secret ? (/^\d{6,8}$/.test(secret) ? { totp_code: secret } : { password: secret }) : {}) },
+      {
+        ...f,
+        ...(cloudKey ? { cloud_key: cloudKey } : {}),
+        ...(clearKey ? { clear_cloud_key: true } : {}),
+        ...(secret ? (/^\d{6,8}$/.test(secret) ? { totp_code: secret } : { password: secret }) : {}) },
       {
         onSuccess: () => {
           toast("Instellingen van de AI bewaard.");
           setSecret("");
+          setCloudKey("");
+          setClearKey(false);
           setNeedSecret(false);
           setHint("");
         },
@@ -146,6 +159,35 @@ function SettingsForm({ cur }: { cur: AiSettings }) {
         <Field label="Maximaal wachten in de wachtrij (minuten)" htmlFor="ai-wait" hint="Een vraag of scan die zo lang op een venster wacht, vervalt met een melding.">
           <Input id="ai-wait" type="number" min={1} max={1440} value={f.max_wait_minutes} onChange={(e) => set("max_wait_minutes", Number(e.target.value))} />
         </Field>
+      </div>
+      <div className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-800">
+        <h3 className="mb-1 text-sm font-semibold">{t("aidiag.cloud.title")}</h3>
+        <p className="mb-3 text-xs text-slate-500">{t("aidiag.cloud.text")}</p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label={t("aidiag.cloud.provider")} htmlFor="ai-provider">
+            <Select id="ai-provider" value={f.provider ?? "ollama"} onChange={(e) => set("provider", e.target.value as "ollama" | "anthropic")}>
+              <option value="ollama">{t("aidiag.cloud.ollama")}</option>
+              <option value="anthropic">{t("aidiag.cloud.anthropic")}</option>
+            </Select>
+          </Field>
+          <Field label={t("aidiag.cloud.model")} htmlFor="ai-cloud-model" hint={t("aidiag.cloud.modelHint")}>
+            <Input id="ai-cloud-model" value={f.cloud_model ?? ""} onChange={(e) => set("cloud_model", e.target.value)} placeholder="claude-opus-5-5" />
+          </Field>
+          <Field
+            label={t("aidiag.cloud.key")}
+            htmlFor="ai-cloud-key"
+            hint={cur.cloud_key_set ? t("aidiag.cloud.keySet", { last4: cur.cloud_key_last4 }) : t("aidiag.cloud.keyNone")}
+          >
+            <Input id="ai-cloud-key" type="password" autoComplete="off" value={cloudKey} onChange={(e) => setCloudKey(e.target.value)} placeholder="sk-ant-…" />
+          </Field>
+        </div>
+        {cur.cloud_key_set && (
+          <div className="mt-2 text-sm">
+            <Check id="ai-cloud-clear" checked={clearKey} onChange={setClearKey}>
+              {t("aidiag.cloud.clear")}
+            </Check>
+          </div>
+        )}
       </div>
       <div className="mt-4 space-y-2 text-sm">
         <Check id="ai-release" checked={f.release_at_end} onChange={(v) => set("release_at_end", v)}>

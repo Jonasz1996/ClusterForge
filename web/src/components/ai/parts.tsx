@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button } from "@/components/ui";
-import { bytes, clock, jobLive, jobStatusLabel, useAiStatus, useCancelAiJob, type AiJob, type AiStatus } from "@/lib/ai";
+import { useState } from "react";
+import { toast } from "@/components/Toast";
+import { Alert, Badge, Button, Field, Input } from "@/components/ui";
+import { ApiError } from "@/lib/api/client";
+import { bytes, clock, jobLive, jobStatusLabel, useAiStatus, useCancelAiJob, useSetKillSwitch, type AiJob, type AiSettings, type AiStatus } from "@/lib/ai";
+import { useT } from "@/lib/i18n";
 
 // AiStatusBar toont of de AI nu kan antwoorden en waarom niet: het venster
 // op de GPU, Ollama, het model, wat er in de GPU staat en de wachtrij. Een
@@ -14,9 +18,10 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-2">
+        {st.kill_switch && <Badge tone="red">kill-switch aan</Badge>}
         {g.ok ? <Badge tone="green">klaar voor een vraag</Badge> : <Badge tone="amber">vragen wachten</Badge>}
         <span className="text-slate-700 dark:text-slate-300">
-          {st.model} op {st.ollama_url}
+          {st.provider === "anthropic" ? `${st.cloud_model} (cloud-API)` : `${st.model} op ${st.ollama_url}`}
           {g.version ? ` (Ollama ${g.version})` : ""}
         </span>
         {s.queued + s.running > 0 && (
@@ -90,6 +95,83 @@ export function JobProgress({ job, canCancel }: { job: AiJob; canCancel: boolean
         <Button variant="ghost" className="px-2 py-1 text-xs" disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>
           Annuleren
         </Button>
+      )}
+    </div>
+  );
+}
+
+// KillSwitch zet alle AI in één klik stil: geen vragen, scans, diagnoses
+// of uitvoeringen meer, lopende werk stopt. Uitzetten vraagt je wachtwoord
+// of code; staat CF_AI_KILL_SWITCH in de omgeving, dan kan het hier niet.
+export function KillSwitch({ st }: { st: AiSettings }) {
+  const t = useT();
+  const set = useSetKillSwitch();
+  const [secret, setSecret] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [err, setErr] = useState("");
+  const on = st.kill_switch;
+  const off = () => {
+    setErr("");
+    set.mutate(
+      { on: false, ...(secret ? (/^\d{6,8}$/.test(secret) ? { totp_code: secret } : { password: secret }) : {}) },
+      {
+        onSuccess: () => {
+          toast(t("aidiag.kill.offDone"));
+          setAsking(false);
+          setSecret("");
+        },
+        onError: (e) => {
+          if (e instanceof ApiError && ["needs_confirmation", "totp_required", "invalid_totp", "invalid_credentials"].includes(e.code)) {
+            setAsking(true);
+            setSecret("");
+          }
+          setErr(e.message);
+        },
+      },
+    );
+  };
+  return (
+    <div
+      className={
+        on
+          ? "rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm dark:border-red-900 dark:bg-red-950/40"
+          : "rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900"
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={on ? "red" : "green"}>{on ? t("aidiag.kill.on") : t("aidiag.kill.off")}</Badge>
+        <span className="min-w-0 flex-1 text-slate-700 dark:text-slate-300">
+          {on
+            ? t("aidiag.kill.onText", { by: st.kill_switch_env ? "CF_AI_KILL_SWITCH" : st.kill_switch_by || "?", at: st.kill_switch_at ? new Date(st.kill_switch_at).toLocaleString() : "" })
+            : t("aidiag.kill.offText")}
+        </span>
+        {!on && (
+          <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={set.isPending} onClick={() => set.mutate({ on: true }, { onSuccess: () => toast(t("aidiag.kill.onDone")) })}>
+            {t("aidiag.kill.stop")}
+          </Button>
+        )}
+        {on && !st.kill_switch_env && !asking && (
+          <Button variant="secondary" className="px-2.5 py-1 text-xs" onClick={() => setAsking(true)}>
+            {t("aidiag.kill.resume")}
+          </Button>
+        )}
+      </div>
+      {on && asking && (
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="w-64">
+            <Field label={t("aidiag.secret")} htmlFor="ai-kill-secret">
+              <Input id="ai-kill-secret" type="password" autoComplete="one-time-code" value={secret} onChange={(e) => setSecret(e.target.value)} autoFocus />
+            </Field>
+          </div>
+          <Button onClick={off} disabled={set.isPending || secret === ""}>
+            {t("aidiag.kill.resume")}
+          </Button>
+        </div>
+      )}
+      {err && (
+        <div className="mt-2">
+          <Alert>{err}</Alert>
+        </div>
       )}
     </div>
   );

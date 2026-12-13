@@ -126,6 +126,35 @@ export function useStartAiScan() {
   });
 }
 
+// De AI-diagnose (plugin ai-diagnose, Jonas 13/12): alleen lezen,
+// bevindingen in vijf niveaus, per fix Ja of Nee.
+export function useAiDiagnoses(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "diagnoses"],
+    queryFn: async () => unwrap(await api.GET("/ai/diagnose")),
+    refetchInterval: (q) => (jobLive(q.state.data?.job) ? 3_000 : false),
+    enabled,
+  });
+}
+
+export function useStartAiDiagnose() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/ai/diagnose")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+// useSetKillSwitch: aanzetten mag meteen, uitzetten vraagt je wachtwoord
+// of code.
+export function useSetKillSwitch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { on: boolean; password?: string; totp_code?: string }) => unwrap(await api.POST("/ai/kill-switch", { body })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
 export function useAiActions(status: string, enabled = true) {
   return useQuery({
     queryKey: ["ai", "actions", status],
@@ -206,7 +235,11 @@ export function useSyncOllamaAccess() {
 
 export const riskTone = { laag: "green", middel: "amber", hoog: "red" } as const;
 
-export const severityTone = { kritiek: "red", hoog: "red", middel: "amber", laag: "slate" } as const;
+export const severityTone = { kritiek: "red", hoog: "red", middel: "amber", laag: "slate", info: "blue" } as const;
+
+// De vijf niveaus van de diagnose, zwaarste eerst.
+export const severities = ["kritiek", "hoog", "middel", "laag", "info"] as const;
+export const severityOrder: Record<string, number> = { kritiek: 0, hoog: 1, middel: 2, laag: 3, info: 4 };
 
 export const actionStatusLabel: Record<string, string> = {
   pending: "wacht op bevestiging",
@@ -229,6 +262,7 @@ export const jobStatusLabel: Record<string, string> = {
 export const sourceLabel: Record<string, string> = {
   assistant: "AI-assistent",
   scan: "AI-scan",
+  diagnose: "AI-diagnose",
   api: "AI-API",
   gui: "webinterface",
 };
@@ -239,6 +273,8 @@ export const auditKindLabel: Record<string, string> = {
   propose: "voorgesteld",
   execute: "uitgevoerd",
   reject: "geweigerd",
+  guard: "tegengehouden",
+  killswitch: "kill-switch",
 };
 
 // bytes schrijft een grootte als GB of MB.

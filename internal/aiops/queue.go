@@ -68,6 +68,13 @@ func (s *Service) Tick(ctx context.Context) bool {
 		s.log.WarnContext(ctx, "AI: instellingen lezen", "err", err)
 		return false
 	}
+	if st.Killed() {
+		// De kill-switch: niets nemen (SetKillSwitch annuleerde al wat
+		// wachtte; met CF_AI_KILL_SWITCH blijft het gewoon liggen tot de
+		// wachttijd voorbij is).
+		s.setGate(s.Check(ctx, st))
+		return false
+	}
 	g := s.Check(ctx, st)
 	s.setGate(g)
 	if !g.OK {
@@ -147,7 +154,7 @@ func (s *Service) run(ctx context.Context, st Settings, g Gate, j Job) {
 	switch j.Kind {
 	case "ask":
 		err = s.runAsk(jctx, st, g, j)
-	case "scan":
+	case "scan", "diagnose":
 		var id uuid.UUID
 		id, err = s.runScan(jctx, st, g, j)
 		if err == nil {
@@ -222,6 +229,9 @@ func (s *Service) addMessage(ctx context.Context, conv uuid.UUID, content string
 // chat stelt één vraag aan het model. Hij stopt uiterlijk als het venster
 // sluit; dan is de fout errWindowClosed.
 func (s *Service) chat(ctx context.Context, src Source, st Settings, g Gate, kind string, msgs []Message, format any, predict int) (ChatResponse, error) {
+	if st.Cloud() {
+		return s.chatCloud(ctx, src, st, kind, msgs, format)
+	}
 	now := s.Now()
 	timeout := st.RequestTimeout
 	windowCut := false

@@ -55,7 +55,21 @@ type ActionSpec struct {
 	// Commands: alleen als de instelling "AI mag commando's voorstellen"
 	// aan staat.
 	Commands bool
-	Build    func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error)
+	// Vangrails (Jonas 13/12, zie guard.go). Disruptive: de actie kan een
+	// dienst op een clusterlid even stilleggen; dan nooit als een ander lid
+	// van het cluster niet gezond is of er al een fix van de AI loopt, en
+	// eerst een snapshot. Rolling: de knop zelf werkt het cluster lid per
+	// lid af (en neemt zelf een snapshot), dus een heel cluster mag.
+	// Lockout: firewall of SSH; de AI stelt dat nooit voor.
+	Disruptive bool
+	Rolling    bool
+	Lockout    bool
+	// OwnBackup: de knop neemt zelf een snapshot vooraf (updates).
+	OwnBackup bool
+	// Repairs: de actie herstelt juist leden die niet gezond zijn (het
+	// herstelplan van Zelfherstel); dan geldt "andere leden gezond" niet.
+	Repairs bool
+	Build   func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error)
 }
 
 // Call is de aanroep van een actie.
@@ -215,12 +229,12 @@ var Catalog = []ActionSpec{
 		Params:      []Param{pNode}, Build: nodeAction("refresh_facts", "facts verversen"),
 	},
 	{
-		Name: "node_herstarten", Label: "Node herstarten", Risk: RiskHigh, Route: "/nodes/{nodeId}/actions",
+		Name: "node_herstarten", Disruptive: true, Label: "Node herstarten", Risk: RiskHigh, Route: "/nodes/{nodeId}/actions",
 		Description: "De node herstarten; de VIP's gaan eerst naar een andere node.",
 		Params:      []Param{pNode, pReden}, Build: nodeAction("reboot", "herstarten"),
 	},
 	{
-		Name: "node_onderhoud", Label: "Node in of uit onderhoud", Risk: RiskMedium, Route: "/nodes/{nodeId}/actions",
+		Name: "node_onderhoud", Disruptive: true, Label: "Node in of uit onderhoud", Risk: RiskMedium, Route: "/nodes/{nodeId}/actions",
 		Description: "Met aan=true gaat de node in onderhoud (geen alarmen, geen VIP); met aan=false komt hij terug.",
 		Params:      []Param{pNode, {Name: "aan", Type: "boolean", Description: "true: in onderhoud, false: uit onderhoud", Required: true}, pReden},
 		Build: func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error) {
@@ -264,7 +278,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "taak_opnieuw", Label: "Mislukte taak opnieuw", Risk: RiskMedium, Route: "/jobs/{jobId}/retry",
+		Name: "taak_opnieuw", Disruptive: true, Rolling: true, Label: "Mislukte taak opnieuw", Risk: RiskMedium, Route: "/jobs/{jobId}/retry",
 		Description: "Een mislukte uitrol opnieuw proberen vanaf de mislukte stap.",
 		Params:      []Param{{Name: "taak", Type: "string", Description: "id van de taak", Required: true}},
 		Build: func(_ context.Context, _ Resolver, _ assistant.Caller, in Args) (Call, error) {
@@ -303,7 +317,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "database_herstellen", Label: "Database herstellen (Zelfherstel)", Risk: RiskHigh, Route: "/heal/run",
+		Name: "database_herstellen", Disruptive: true, Rolling: true, Repairs: true, Label: "Database herstellen (Zelfherstel)", Risk: RiskHigh, Route: "/heal/run",
 		Description: "Het herstelplan van Zelfherstel voor de database van een cluster uitvoeren (gestopte servers starten, Galera opnieuw beginnen).",
 		Params:      []Param{pCluster}, ConfirmFields: []string{"confirm"},
 		Build: func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error) {
@@ -341,7 +355,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "updates_installeren", Label: "Pakketupdates installeren", Risk: RiskHigh, Route: "/updates",
+		Name: "updates_installeren", Disruptive: true, Rolling: true, OwnBackup: true, Label: "Pakketupdates installeren", Risk: RiskHigh, Route: "/updates",
 		Description: "apt-updates op een node of een heel cluster (eerst failover van het VIP, met snapshot vooraf); herstarten alleen met herstarten=true.",
 		Params: []Param{optional(pNode), optional(pCluster),
 			{Name: "herstarten", Type: "boolean", Description: "herstarten als de node erom vraagt"}},
@@ -367,7 +381,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "container_herstarten", Label: "Docker-container herstarten", Risk: RiskMedium, Route: "/docker/nodes/{nodeId}/calls",
+		Name: "container_herstarten", Disruptive: true, Label: "Docker-container herstarten", Risk: RiskMedium, Route: "/docker/nodes/{nodeId}/calls",
 		Description:   "Een Docker-container op een node herstarten.",
 		Params:        []Param{pNode, {Name: "container", Type: "string", Description: "naam of id van de container", Required: true}},
 		ConfirmFields: []string{"confirm"},
@@ -390,7 +404,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "crowdsec_toepassen", Label: "CrowdSec toepassen", Risk: RiskMedium, Route: "/crowdsec/nodes/{nodeId}/apply",
+		Name: "crowdsec_toepassen", Lockout: true, Label: "CrowdSec toepassen", Risk: RiskMedium, Route: "/crowdsec/nodes/{nodeId}/apply",
 		Description: "Het plan van CrowdSec (collecties, bouncer) op een node nu toepassen.",
 		Params:      []Param{pNode},
 		Build: func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error) {
@@ -403,7 +417,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "firewall_toepassen", Label: "Firewall toepassen", Risk: RiskMedium, Route: "/firewall/nodes/{nodeId}/apply",
+		Name: "firewall_toepassen", Lockout: true, Label: "Firewall toepassen", Risk: RiskMedium, Route: "/firewall/nodes/{nodeId}/apply",
 		Description: "Het firewallplan (ufw) van een node toepassen, met terugdraaitimer.",
 		Params:      []Param{pNode},
 		Build: func(ctx context.Context, r Resolver, c assistant.Caller, in Args) (Call, error) {
@@ -480,7 +494,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "commando_uitvoeren", Label: "Shellcommando uitvoeren", Risk: RiskHigh, Route: "/commands/once", Commands: true,
+		Name: "commando_uitvoeren", Disruptive: true, Label: "Shellcommando uitvoeren", Risk: RiskHigh, Route: "/commands/once", Commands: true,
 		Description: "Een eenmalig shellcommando (bash, als root) op een node of alle nodes van een cluster; alleen voor diagnose of een kleine fix die niet met een andere actie kan.",
 		Params: []Param{optional(pNode), optional(pCluster), {Name: "script", Type: "string", Description: "het commando", Required: true},
 			{Name: "titel", Type: "string", Description: "korte titel"}},
@@ -552,7 +566,7 @@ var Catalog = []ActionSpec{
 		},
 	},
 	{
-		Name: "failovertest_starten", Label: "Failovertest starten", Risk: RiskHigh, Route: "/failover-tests/{testId}/runs",
+		Name: "failovertest_starten", Disruptive: true, Label: "Failovertest starten", Risk: RiskHigh, Route: "/failover-tests/{testId}/runs",
 		Description:   "Een bestaande failovertest nu uitvoeren (legt bewust een dienst stil om de overname te meten).",
 		Params:        []Param{{Name: "test", Type: "string", Description: "id van de failovertest", Required: true}},
 		ConfirmFields: []string{"confirm"},
