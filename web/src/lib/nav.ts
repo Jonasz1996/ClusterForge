@@ -208,7 +208,7 @@ export const navGroups: NavGroup[] = [
         href: "/publicatie",
         label: "Publicatie",
         keywords:
-          "npm nginx proxy manager authentik subdomein domein jbogaert publiceren ssl certificaat forward auth",
+          "npm nginx proxy manager authentik subdomein domein publiceren ssl certificaat forward auth",
         tabs: [
           {
             href: "/publicatie",

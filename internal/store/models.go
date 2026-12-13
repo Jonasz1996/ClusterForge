@@ -693,6 +693,41 @@ type CapacitySetting struct {
 	UpdatedAt time.Time
 }
 
+type CloudflareRealip struct {
+	NodeID    uuid.UUID
+	Hostname  string
+	Hash      string
+	State     string
+	Detail    string
+	CheckedAt time.Time
+}
+
+type CloudflareRecord struct {
+	Name       string
+	State      string
+	Detail     string
+	RecordType string
+	Content    string
+	CheckedAt  time.Time
+}
+
+type CloudflareSetting struct {
+	ID           bool
+	Zone         string
+	RecordTarget string
+	Realip       bool
+	TokenEnc     []byte
+	TokenKeyID   string
+	ZoneID       string
+	RangesV4     []string
+	RangesV6     []string
+	RangesAt     *time.Time
+	RangesError  string
+	RecordsAt    *time.Time
+	UpdatedAt    time.Time
+	UpdatedBy    *uuid.UUID
+}
+
 type Cluster struct {
 	ID               uuid.UUID
 	Slug             string

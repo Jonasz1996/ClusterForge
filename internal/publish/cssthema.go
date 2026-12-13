@@ -411,7 +411,7 @@ func cleanStartPaths(in map[string]string) (map[string]string, error) {
 			p = "/" + p
 		}
 		if !cssDomainRe.MatchString(d) {
-			return nil, invalid("%q is geen domein (zoals plex.jbogaert.be)", d)
+			return nil, invalid("%q is geen domein (zoals plex.example.com)", d)
 		}
 		if !cssPathRe.MatchString(p) || strings.Contains(p, "..") {
 			return nil, invalid("%q is geen geldig startpad (zoals /web, zonder ? of #)", p)
@@ -434,7 +434,7 @@ func cleanHostPaths(in map[string][]string) (map[string][]string, error) {
 			continue
 		}
 		if !cssDomainRe.MatchString(d) {
-			return nil, invalid("%q is geen domein (zoals grafana.jbogaert.be)", d)
+			return nil, invalid("%q is geen domein (zoals grafana.example.com)", d)
 		}
 		clean, err := cleanExtraPaths(paths)
 		if err != nil {

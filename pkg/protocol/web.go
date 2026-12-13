@@ -186,7 +186,7 @@ type WebHTTP struct {
 
 // WebCheck is een controle van een gepubliceerd adres.
 type WebCheck struct {
-	// URL zoals https://homepage.jbogaert.be/.
+	// URL zoals https://homepage.example.com/.
 	URL string `json:"url"`
 	// Connect is het IP waarmee de agent verbindt in plaats van DNS, zoals
 	// 127.0.0.1 op de NPM-node; leeg is gewoon DNS.

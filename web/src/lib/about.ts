@@ -38,3 +38,15 @@ export function useUpdateToRelease() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
+
+// Alleen http(s)-links naar buiten; safeHref uit Markdown laat enkel interne paden toe.
+export function externalHref(href: string | undefined | null): string | null {
+  const h = (href ?? "").trim();
+  if (!/^https?:\/\/[^\s<>"'/]+/i.test(h) || /[\s<>"']/.test(h)) return null;
+  try {
+    const u = new URL(h);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
