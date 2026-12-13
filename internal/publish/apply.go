@@ -1273,6 +1273,9 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 			if _, err := s.npmWrite(ctx, st, node, hostID, map[string]any{"advanced_config": adv}, false); err != nil {
 				return err
 			}
+			// Bug 13/12 (modlab): de controle vergeleek NPM nog met de
+			// Advanced van vóór de forward auth en draaide alles terug.
+			ph.Body["advanced_config"] = adv
 			step.Logf("Forward auth in NPM gezet (outpost %s)", ph.Outpost)
 			return s.check(ctx, step, st, node, hostID, ph, true)
 		})
@@ -1325,6 +1328,13 @@ func (s *Service) verify(ctx context.Context, step *jobs.Step, st Settings, node
 			if k == "domain_names" {
 				// NPM zet de namen op alfabet.
 				if !sameValue(sortedNames(have[k]), sortedNames(v)) {
+					diff = append(diff, k)
+				}
+				continue
+			}
+			if k == "advanced_config" {
+				// NPM kan witruimte en regeleinden anders terugsturen.
+				if !sameAdvanced(have[k], v) {
 					diff = append(diff, k)
 				}
 				continue
