@@ -145,7 +145,7 @@ blijft `clamav`. Na een failover gebruikt de app de clamd van zijn nieuwe node.
 - Nakijken op een node: `systemctl status clamav-daemon`, `ss -ltn | grep 3310`.
 - Uit: de parameter uit en Toepassen. clamd en freshclam stoppen; de definities blijven staan.
 
-## Webpoort alleen vanaf NPM (security 13/12)
+## Webpoort alleen vanaf NPM en NAS-poorten beperken (security 13/12)
 
 De pentest van 13/12 vond de app over gewone http op het VIP. TLS eindigt bij
 Nginx Proxy Manager; daarachter hoort alleen NPM de app te bereiken.
@@ -166,3 +166,13 @@ Nginx Proxy Manager; daarachter hoort alleen NPM de app te bereiken.
 - Toestellen in het LAN die de app rechtstreeks op het VIP gebruikten (apps,
   tv), gaan dan via het domein van NPM. Zet je toch een LAN-net in de lijst,
   dan blijft http zonder TLS voor dat net open.
+
+### NAS-poorten (ronde 2 van de pentest)
+
+De NAS-plugins van de app (portmapper 111, SMB 445, NFS 2049, SFTP 2222, FTP 2121
+en 30000-30009) publiceert Docker ook buiten ufw om, op elke node. Zet
+**NAS-poorten alleen vanaf** (`nas_alleen_van`) op de toestellen die de shares
+gebruiken (bijv. de pc's die SMB mounten, de Proxmox-host die NFS mount). Dezelfde
+tabel `inet cf_platform_web` krijgt dan een keten `nas`; `check` zet hem op elke
+node. Leeg = uit. Antwoorden op verbindingen die de node zelf opent (de NAS-share
+als client) gaan altijd door.
