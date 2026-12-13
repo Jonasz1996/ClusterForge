@@ -519,6 +519,15 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		if n.VIPHolder {
 			name += " (VIP-houder)"
 		}
+		if p.Auto && len(p.Nodes) > 1 {
+			skip, err := s.leaderSkip(ctx, j, name, n)
+			if err != nil {
+				return stop(ctx, err, n)
+			}
+			if skip {
+				continue
+			}
+		}
 		snap, err := s.snapshotStep(ctx, j, p, i, name, n)
 		if err != nil {
 			return stop(ctx, err, n)
@@ -531,6 +540,50 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 		}
 	}
 	return nil
+}
+
+// leaderSkip (incident 13/12): automatisch bijwerken laat de node met een
+// VIP (ook dat van de database, dat de primary volgt) staan. Anders gaan zijn
+// VIP's en de leider van de database naar een node die net bijgewerkt is,
+// en valt die (of zijn host) daarna uit, dan verhuist alles een tweede keer
+// (media 13/12: VIP en Patroni-leider naar media1, daarna viel I9 uit). De
+// houder werk je bij met Bijwerken, met failover, als je erbij bent.
+func (s *Service) leaderSkip(ctx context.Context, j *jobs.Job, name string, n jobNode) (bool, error) {
+	var skip bool
+	step := name + ": VIP-/DB-leider niet automatisch bijwerken"
+	j.Done(step, &skip)
+	err := j.Step(ctx, step, func(ctx context.Context, st *jobs.Step) error {
+		rt, err := s.q.GetNodeRuntime(ctx, n.ID)
+		if err != nil {
+			return err
+		}
+		var held []string
+		if rt.ClusterID != nil {
+			if held, err = s.heldVIPs(ctx, *rt.ClusterID, n.ID); err != nil {
+				return err
+			}
+		}
+		if len(held) == 0 && !n.VIPHolder {
+			st.Logf("%s houdt geen VIP: gewoon bijwerken", n.Hostname)
+			return st.SetState(ctx, false)
+		}
+		skip = true
+		what := strings.Join(held, ", ")
+		if what == "" {
+			what = "een VIP"
+		}
+		st.Logf("%s houdt %s: automatisch bijwerken slaat deze node over, zodat de VIP's en de leider van de database niet naar een net bijgewerkte node verhuizen. Werk hem bij met Bijwerken (met failover) als je erbij bent.", n.Hostname, what)
+		if s.ev != nil && rt.ClusterID != nil {
+			id := *rt.ClusterID
+			_ = s.ev.Write(ctx, nil, events.Event{
+				Actor: events.System(), SubjectType: "cluster", SubjectID: id.String(), ClusterID: &id,
+				Action: "cluster.auto_update_skipped", Payload: map[string]any{"title": j.Title, "hostname": n.Hostname, "job_id": j.ID,
+					"reason": n.Hostname + " houdt " + what + " (VIP-/DB-leider): niet automatisch bijgewerkt"},
+			})
+		}
+		return st.SetState(ctx, true)
+	})
+	return skip, err
 }
 
 // updateNode werkt één node bij. Een fout geeft de beller terug, die met

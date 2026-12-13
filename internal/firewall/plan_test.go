@@ -35,6 +35,7 @@ func TestBuildAuthentik(t *testing.T) {
 		{Proto: "tcp", Addr: "127.0.0.1", Port: 8080, Process: "crowdsec", Unit: "crowdsec"},
 		{Proto: "tcp", Addr: "0.0.0.0", Port: 9000, Process: "authentik", Container: "authentik-server-1", Image: "ghcr.io/goauthentik/server:2025.6.2"},
 		{Proto: "tcp", Addr: "0.0.0.0", Port: 6379, Process: "redis-server", Image: "docker.io/library/redis:7-alpine"},
+		{Proto: "tcp", Addr: "0.0.0.0", Port: 5432, Process: "postgres", Unit: "patroni"},
 	}}
 	in := Input{Template: "authentik", Status: st, Units: []string{"patroni", "etcd", "keepalived", "cf-authentik", "ssh"},
 		Keepalived: true, Peers: []string{"192.168.103.242", "192.168.103.241"}, VIPs: []string{"192.168.103.244"}, Settings: testSettings}
@@ -48,7 +49,7 @@ func TestBuildAuthentik(t *testing.T) {
 		"allow proto tcp from 192.168.103.242 to any port 2379",
 		"allow proto tcp from 192.168.103.244 to any port 2380",
 		"allow proto tcp from 192.168.103.241 to any port 8008",
-		"allow proto tcp from 192.168.0.0/16 to any port 5432",
+		"allow proto tcp from 192.168.103.242 to any port 5432",
 		"allow proto tcp from 192.168.103.242 to any port 6379",
 		"allow proto tcp from 192.168.0.0/16 to any port 9000",
 		"allow proto vrrp from 192.168.103.241 to any",
@@ -63,6 +64,11 @@ func TestBuildAuthentik(t *testing.T) {
 		}
 		if strings.Contains(r, "port 2379") && strings.Contains(r, "192.168.0.0/16") {
 			t.Errorf("etcd voor het hele LAN: %s", r)
+		}
+		// Pentest 13/12: Patroni (unit) en postgres zetten 5432 niet meer
+		// voor het LAN open; het template houdt het bij de clusternodes.
+		if strings.HasSuffix(r, "port 5432") && strings.Contains(r, "192.168.0.0/16") {
+			t.Errorf("PostgreSQL voor het hele LAN: %s", r)
 		}
 	}
 	// 172.16.0.0/12 voor PostgreSQL vanuit de containers valt al onder het LAN.
@@ -85,8 +91,18 @@ func TestBuildAuthentik(t *testing.T) {
 	if e := findEntry(p, "tcp", "6379"); e == nil || e.Software != "Redis" || e.Class != ClassCluster {
 		t.Errorf("redis: %+v", e)
 	}
-	if len(p.Warnings) != 0 || p.Hash == "" {
+	if e := findEntry(p, "tcp", "5432"); e == nil || e.Class != ClassCluster || e.Origin != "listening" || e.Process != "postgres" {
+		t.Errorf("postgresql: %+v", e)
+	}
+	// Zonder beheernetwerk: de beheerpoort (metrics 9300) staat open voor
+	// het hele LAN, en dat zegt het plan (pentest 13/12).
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "geen beheernetwerk ingesteld: de beheerpoorten 9300/tcp") || p.Hash == "" {
 		t.Errorf("waarschuwingen %v, hash %q", p.Warnings, p.Hash)
+	}
+	withAdmin := in
+	withAdmin.Settings.Admin = []string{"192.168.90.0/24"}
+	if w := Build(withAdmin).Warnings; len(w) != 0 {
+		t.Errorf("met beheernetwerk: %v", w)
 	}
 	if Build(in).Hash != p.Hash {
 		t.Error("hash niet stabiel")

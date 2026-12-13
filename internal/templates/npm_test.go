@@ -563,3 +563,103 @@ func TestNPMCheckFailedStandby(t *testing.T) {
 		t.Error("de VIP-node wist de fout zelf (moet eerst het VIP afgeven)")
 	}
 }
+
+// TestNPMAdminFirewall: de beheer-UI (81, zonder TLS) alleen vanaf de
+// toegelaten netwerken, in DOCKER-USER want Docker omzeilt ufw (pentest
+// 13/12). Een nagespeelde iptables onthoudt de regels.
+func TestNPMAdminFirewall(t *testing.T) {
+	tpl, c := npmContext(t, nil)
+	if c.Params["admin_allow"] != "192.168.90.0/24 192.168.113.0/24 192.168.115.0/24" {
+		t.Fatalf("standaard: %v", c.Params["admin_allow"])
+	}
+	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.50", "admin_allow": "10.0.0.0/8; rm -rf /"}); err == nil {
+		t.Fatal("shell in admin_allow aanvaard")
+	}
+	files, _ := npmFiles(t, tpl, c)
+	script := files["/usr/local/lib/clusterforge/npm-adminfw.sh"]
+	if !strings.Contains(script, "ALLOW='127.0.0.0/8 192.0.2.51 192.0.2.50 192.0.2.52 192.168.90.0/24 192.168.113.0/24 192.168.115.0/24'") {
+		t.Fatalf("allowlist:\n%s", script)
+	}
+	if !strings.Contains(files["/etc/systemd/system/cf-npm.service"], "ExecStartPre=-/usr/local/lib/clusterforge/npm-adminfw.sh apply") {
+		t.Error("cf-npm zet de regels niet bij de start")
+	}
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	state := filepath.Join(dir, "rules")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Een iptables met ketens in bestanden: -N, -F, -A, -I, -C en -S.
+	fake := fakeIptables(state)
+	if err := os.WriteFile(filepath.Join(bin, "iptables"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(dir, "npm-adminfw.sh")
+	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(arg string) (string, error) {
+		cmd := exec.Command("sh", p, arg)
+		cmd.Env = append(os.Environ(), "PATH="+bin+":/usr/bin:/bin")
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	// Zonder DOCKER-USER: niets te doen, en ok.
+	if out, err := run("apply"); err != nil || !strings.Contains(out, "DOCKER-USER nog niet") {
+		t.Fatalf("zonder Docker: %v %s", err, out)
+	}
+	if err := os.MkdirAll(state, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "DOCKER-USER"), []byte("-A DOCKER-USER -j RETURN\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("ok"); err == nil {
+		t.Fatal("ok zonder regels")
+	}
+	if out, err := run("apply"); err != nil {
+		t.Fatalf("apply: %v %s", err, out)
+	}
+	if out, err := run("ok"); err != nil {
+		t.Fatalf("ok na apply: %v %s", err, out)
+	}
+	du, _ := os.ReadFile(filepath.Join(state, "DOCKER-USER"))
+	if !strings.HasPrefix(string(du), "-A DOCKER-USER -p tcp -m conntrack --ctorigdstport 81 --ctdir ORIGINAL -j CF-NPM-ADMIN\n") {
+		t.Fatalf("DOCKER-USER:\n%s", du)
+	}
+	chain, _ := os.ReadFile(filepath.Join(state, "CF-NPM-ADMIN"))
+	lines := strings.Split(strings.TrimSpace(string(chain)), "\n")
+	if len(lines) != 8 || lines[0] != "-A CF-NPM-ADMIN -s 127.0.0.0/8 -j RETURN" || lines[7] != "-A CF-NPM-ADMIN -j DROP" {
+		t.Fatalf("keten:\n%s", chain)
+	}
+	// Nog eens: geen dubbele haak in DOCKER-USER.
+	if _, err := run("apply"); err != nil {
+		t.Fatal(err)
+	}
+	du, _ = os.ReadFile(filepath.Join(state, "DOCKER-USER"))
+	if strings.Count(string(du), "CF-NPM-ADMIN") != 1 {
+		t.Fatalf("dubbel:\n%s", du)
+	}
+}
+
+// fakeIptables is een iptables met ketens in bestanden onder state: -N, -F,
+// -A, -I, -C en -S (een host-adres krijgt /32, zoals iptables -S toont).
+func fakeIptables(state string) string {
+	return `#!/bin/sh
+S=` + state + `
+mkdir -p "$S"
+op=$1; chain=$2; shift 2
+[ "$op" = -I ] && shift
+f="$S/$chain"
+rule=$(echo "$*" | sed 's#-s \([0-9.]*\) #-s \1/32 #')
+case $op in
+  -N) [ -e "$f" ] && exit 1; : > "$f" ;;
+  -F) [ -e "$f" ] || exit 1; : > "$f" ;;
+  -A) echo "-A $chain $rule" >> "$f" ;;
+  -I) echo "-A $chain $rule" > "$f.new"; cat "$f" >> "$f.new" 2>/dev/null; mv "$f.new" "$f" ;;
+  -C) grep -qxF -- "-A $chain $rule" "$f" 2>/dev/null ;;
+  -S) [ -e "$f" ] || exit 1; echo "-N $chain"; cat "$f" ;;
+esac
+`
+}

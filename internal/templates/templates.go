@@ -1009,7 +1009,7 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		out = append(out, s)
 	}
 	peers, db := t.isolationTarget(c, data)
-	out = withDockerMirror(withIsolationCheck(withKeepalivedInclude(out), peers, db))
+	out = withDockerMirror(withIsolationCheck(withGARP(withKeepalivedInclude(out)), peers, db))
 	if t.ClusterType == ComponentType {
 		// Een onderdeel draait op een node die de verharding al via haar
 		// eigen template krijgt.
