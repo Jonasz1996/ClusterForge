@@ -286,7 +286,7 @@ func (s *Service) fetch(ctx context.Context, api string) ([]Release, error) {
 	if err != nil {
 		return nil, fmt.Errorf("releases niet bereikbaar: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 300))
 		return nil, fmt.Errorf("releases: HTTP %d %s", res.StatusCode, strings.TrimSpace(string(b)))
