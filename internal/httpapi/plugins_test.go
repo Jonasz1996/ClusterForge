@@ -124,6 +124,13 @@ func TestPluginPublicatie(t *testing.T) {
 	if s := c.do("GET", "/api/v1/publish/settings", nil, nil); s != 200 {
 		t.Fatalf("aan: %d", s)
 	}
+	// cloudflare (13/12) heeft publicatie nodig: eerst die uit.
+	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 409 {
+		t.Fatalf("uitzetten met cloudflare aan: %d", s)
+	}
+	if s := c.do("PUT", "/api/v1/plugins/cloudflare", map[string]any{"enabled": false}, nil); s != 200 {
+		t.Fatalf("cloudflare uitzetten: %d", s)
+	}
 	if s := c.do("PUT", "/api/v1/plugins/publicatie", map[string]any{"enabled": false}, nil); s != 200 {
 		t.Fatalf("uitzetten: %d", s)
 	}
