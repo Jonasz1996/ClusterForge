@@ -315,6 +315,7 @@ export const classLabel: Record<string, string> = {
   admin: "beheer",
   containers: "containers",
   ssh: "SSH",
+  zabbix: "Zabbix-server/proxy",
   docker: "via Docker",
   closed: "dicht",
 };

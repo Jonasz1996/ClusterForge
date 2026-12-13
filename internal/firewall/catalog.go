@@ -17,6 +17,15 @@ const (
 	ClassContainers = "containers"
 	// ClassSSH volgt de instelling "SSH vanaf".
 	ClassSSH = "ssh"
+	// ClassZabbix: de Zabbix-server en -proxy's (pentest 13/12: 10050 alleen
+	// van wie de agent bevraagt). Dat zijn de adressen bij Server van
+	// Zabbix-agents en de nodes van clusters met het template zabbix; zonder
+	// die adressen het eigen netwerk.
+	ClassZabbix = "zabbix"
+	// ClassParamPrefix: "param:<naam>" opent een poort voor de adressen in
+	// die parameter van het cluster (spaties of komma's), zoals mynetworks
+	// van de Postfix-relay. Leeg of onbekend = het eigen netwerk.
+	ClassParamPrefix = "param:"
 	// ClassIgnore: niet openzetten en niet als onbekend tonen (ufw laat
 	// het zelf toe, zoals DHCP en mDNS, of het is uitgaand).
 	ClassIgnore = "ignore"
@@ -115,7 +124,7 @@ var Catalog = []Software{
 	{Key: "zabbix-server", Name: "Zabbix-server", Procs: []string{"zabbix_server", "zabbix_proxy"}, Units: []string{"zabbix-server", "cf-zabbix-server", "zabbix-proxy", "cf-zabbix-proxy"},
 		Ports: tcp(ClassLAN, "10051"), Fixed: true, Default: ClassLAN},
 	{Key: "zabbix-agent", Name: "Zabbix-agent", Procs: []string{"zabbix_agentd", "zabbix_agent2"}, Units: []string{"zabbix-agent", "zabbix-agent2"},
-		Ports: tcp(ClassLAN, "10050"), Fixed: true, Default: ClassLAN},
+		Ports: tcp(ClassZabbix, "10050"), Fixed: true, Default: ClassZabbix},
 	{Key: "grafana", Name: "Grafana", Procs: []string{"grafana", "grafana-server"}, Units: []string{"grafana-server"}, Images: []string{"grafana/grafana"}, Ports: tcp(ClassLAN, "3000"), Default: ClassLAN},
 	{Key: "prometheus", Name: "Prometheus / exporters", Procs: []string{"prometheus", "node_exporter", "prometheus-node"}, Ports: tcp(ClassLAN, "9090", "9100"), Default: ClassLAN},
 	{Key: "victoriametrics", Name: "VictoriaMetrics", Procs: []string{"victoria-metrics"}, Images: []string{"victoria-metrics"}, Ports: tcp(ClassLAN, "8428"), Default: ClassLAN},
@@ -153,8 +162,12 @@ var Templates = map[string][]portSpec{
 		lbl("LDAP-outpost", tcp(ClassCluster, "3389", "6636")), lbl("LDAP-outpost", tcp("192.168.10.0/24", "3389", "6636"))),
 	"keepalived-nginx":    lbl("web", tcp(ClassAny, "80", "443")),
 	"nginx-proxy-manager": slices.Concat(lbl("web", tcp(ClassAny, "80", "443")), lbl("NPM-beheer", tcp(ClassAdmin, "81"))),
-	"home-assistant":      lbl("Home Assistant", tcp(ClassLAN, "8123")),
-	"postfix-relay":       slices.Concat(lbl("SMTP (relay)", tcp(ClassLAN, "25")), lbl("ntfy", tcp(ClassLAN, "80"))),
+	// Pentest 13/12: MariaDB (Galera op de nodes) alleen van de clusternodes;
+	// Home Assistant draait in het hostnetwerk en verbindt via het VIP.
+	"home-assistant": slices.Concat(lbl("Home Assistant", tcp(ClassLAN, "8123")), lbl("MariaDB", tcp(ClassCluster, "3306"))),
+	// Pentest 13/12: SMTP alleen van de netwerken die mogen relayen
+	// (mynetworks); al de rest weigert Postfix toch.
+	"postfix-relay": slices.Concat(lbl("SMTP (relay)", tcp(ClassParamPrefix+"mynetworks", "25")), lbl("ntfy", tcp(ClassLAN, "80"))),
 	"rustdesk": slices.Concat(lbl("RustDesk", tcp(ClassAny, "21115", "21116", "21117")), lbl("RustDesk", udp(ClassAny, "21116")),
 		lbl("websocket (webclient)", tcp(ClassLAN, "21118", "21119")), lbl("RustDesk-API", tcp(ClassLAN, "21114")), lbl("SSH (syncs)", tcp(ClassCluster, "22")),
 		// Remote & Gaming (1.1.0): Moonlight Web en de RustDesk-webclient
@@ -169,7 +182,11 @@ var Templates = map[string][]portSpec{
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("Homepage", tcp(ClassLAN, "80")),
 		// Hardening 13/12: syslog alleen van de clusternodes.
 		lbl("syslog", tcp(ClassCluster, "514")), lbl("syslog", udp(ClassCluster, "514"))),
-	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassLAN, "80", "443"))),
+	// Pentest 13/12: MariaDB (Galera, server en webinterface via het VIP)
+	// alleen van de clusternodes; de webinterface alleen vanaf web_toegang
+	// (leeg = het eigen netwerk). De agents sturen naar 10051.
+	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassParamPrefix+"web_toegang", "80", "443")),
+		lbl("MariaDB", tcp(ClassCluster, "3306"))),
 	"media-platform": slices.Concat(lbl("web", tcp(ClassLAN, "80", "443")),
 		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),
 		// Security 13/12: PostgreSQL (Patroni op de nodes zelf) alleen van de

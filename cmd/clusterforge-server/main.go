@@ -398,6 +398,19 @@ func serve() error {
 	// Fase 16: ufw op de nodes, via agentprotocol 30.
 	fw := firewall.NewService(pool, ev, runner, bus, log)
 	fw.Brake = brake
+	// Pentest 13/12: poorten met de bron "param:<naam>" (mynetworks van de
+	// Postfix-relay, web_toegang van Zabbix) volgen die parameter.
+	fw.Params = func(ctx context.Context, cluster uuid.UUID) (map[string]any, error) {
+		d, err := dep.Desired(ctx, cluster)
+		if err != nil {
+			return nil, err
+		}
+		c, err := d.Context()
+		if err != nil {
+			return nil, err
+		}
+		return c.Params, nil
+	}
 	// Fase 25: het beveiligingsoverzicht (SOC) over CrowdSec, de firewall
 	// en de logins heen; elk kwartier een momentopname voor de trend.
 	socs := soc.NewService(pool, log)
