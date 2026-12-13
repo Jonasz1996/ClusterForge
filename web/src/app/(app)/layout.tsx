@@ -21,13 +21,17 @@ import { useReadOnly, useReloadOnStaleChunks, useServerUpdated } from "@/lib/ver
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
 import { PluginOffNotice } from "@/components/settings/PluginsCard";
 import { offPluginFor, usePlugins } from "@/lib/plugins";
+import { useLocaleSync, useT } from "@/lib/i18n";
 
 const themeNext: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-const themeLabel: Record<Theme, string> = { system: "Thema: zoals het systeem", light: "Thema: licht", dark: "Thema: donker" };
 const themeIcon: Record<Theme, ReactNode> = { system: <SystemIcon />, light: <SunIcon />, dark: <MoonIcon /> };
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const me = useRequireMe();
+  // Meertaligheid (13/12): de taal van deze gebruiker, ook voor het menu.
+  useLocaleSync();
+  const t = useT();
+  const themeLabel: Record<Theme, string> = { system: t("shell.theme.system"), light: t("shell.theme.light"), dark: t("shell.theme.dark") };
   // Na een reset gaat de gebruiker eerst naar /login om zijn account in te stellen.
   const ready = !!me.data && !setupPending(me.data);
   // Het adres voor agents, voor elk installcommando in de interface.
@@ -86,13 +90,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         {title}
         {me.isError ? (
           <>
-            <p>De server is niet bereikbaar.</p>
+            <p>{t("shell.serverDown")}</p>
             <Button variant="secondary" onClick={() => void me.refetch()}>
-              Opnieuw proberen
+              {t("shell.retry")}
             </Button>
           </>
         ) : (
-          "Laden…"
+          t("shell.loading")
         )}
       </div>
     );
@@ -102,11 +106,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <button
       type="button"
       onClick={() => setSearchOpen(true)}
-      aria-label="Zoeken"
+      aria-label={t("shell.searchLabel")}
       className="flex min-w-0 items-center gap-2 rounded-md p-1.5 text-sm text-slate-500 hover:bg-slate-100 sm:border sm:border-slate-300 sm:bg-white sm:px-3 sm:hover:border-slate-400 sm:hover:bg-white dark:hover:bg-slate-800 sm:dark:border-slate-700 sm:dark:bg-slate-900 sm:dark:hover:border-slate-500"
     >
       <SearchIcon />
-      <span className="hidden truncate sm:inline">Zoeken…</span>
+      <span className="hidden truncate sm:inline">{t("shell.search")}</span>
       <kbd className="ml-4 hidden rounded border border-slate-200 px-1 text-[10px] text-slate-400 sm:inline dark:border-slate-700">Ctrl K</kbd>
     </button>
   );
@@ -128,12 +132,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
       {/* Menu als lade op mobiel. */}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="fixed inset-0 z-40 md:hidden print:hidden" role="dialog" aria-modal="true" aria-label={t("shell.menu")}>
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900">
             <div className="flex items-center justify-between px-5 py-4">
               <span className="text-lg font-semibold tracking-tight">ClusterForge</span>
-              <button type="button" onClick={() => setMenuOpen(false)} aria-label="Menu sluiten" className="rounded p-1 text-xl leading-none text-slate-500">
+              <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("shell.closeMenu")} className="rounded p-1 text-xl leading-none text-slate-500">
                 ×
               </button>
             </div>
@@ -145,7 +149,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 {me.data.user.username} <span className="text-slate-400">· {me.data.user.role}</span>
               </span>
               <Button variant="secondary" onClick={() => void logout()}>
-                Uitloggen
+                {t("shell.logout")}
               </Button>
             </div>
           </div>
@@ -157,7 +161,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
-            aria-label="Menu openen"
+            aria-label={t("shell.openMenu")}
             className="relative rounded-md p-1.5 text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <MenuIcon />
@@ -211,7 +215,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </Link>
             <span className="hidden sm:block">
               <Button variant="secondary" onClick={() => void logout()}>
-                Uitloggen
+                {t("shell.logout")}
               </Button>
             </span>
           </div>

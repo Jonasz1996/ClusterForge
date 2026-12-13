@@ -216,6 +216,8 @@ jobs:
       - name: API-types zijn actueel
         run: pnpm generate:api && git diff --exit-code -- src/lib/api/schema.ts
       - run: pnpm lint
+      - name: Vertalingen (en/nl) zijn volledig
+        run: pnpm lint:locales
       - run: pnpm typecheck
       - run: pnpm build
 
@@ -249,6 +251,7 @@ jobs:
           short=${SHA:0:7}
           image=ghcr.io/jonasz1996/clusterforge-server
           echo "version=$short" >> "$GITHUB_OUTPUT"
+          echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           {
             echo "list<<EOF"
             echo "$image:$short"
@@ -267,7 +270,10 @@ jobs:
           file: deploy/Dockerfile
           push: ${{ env.PUSH == 'true' }}
           load: true
-          build-args: VERSION=${{ steps.tags.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.tags.outputs.version }}
+            COMMIT=${{ github.event.pull_request.head.sha || github.sha }}
+            BUILD_DATE=${{ steps.tags.outputs.date }}
           tags: ${{ steps.tags.outputs.list }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha

@@ -17,10 +17,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
+
 	// De tijdzones zitten in de binary, ook in een image zonder tzdata: het
 	// testvenster rekent met zomer- en wintertijd.
 	_ "time/tzdata"
@@ -29,6 +31,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/term"
 
+	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
@@ -75,6 +78,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/kubenodes"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
 	"github.com/Jonasz1996/clusterforge/internal/live"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
@@ -120,6 +124,41 @@ import (
 
 // version wordt bij het bouwen gezet met -ldflags "-X main.version=...".
 var version = "dev"
+
+// commit en buildDate (RFC 3339) zet de build mee (-X main.commit=...,
+// -X main.buildDate=...); zonder vult buildInfo ze aan (Over & updates).
+var (
+	commit    = ""
+	buildDate = ""
+)
+
+// buildInfo geeft versie, commit en builddatum voor Over & updates.
+func buildInfo() about.Build {
+	b := about.Build{Version: version, Commit: commit, BuildDate: buildDate}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, st := range bi.Settings {
+			switch {
+			case st.Key == "vcs.revision" && b.Commit == "":
+				b.Commit = st.Value
+			case st.Key == "vcs.time" && b.BuildDate == "":
+				b.BuildDate = st.Value
+			}
+		}
+	}
+	if b.Commit == "" && commitLike.MatchString(version) {
+		b.Commit = version
+	}
+	if b.BuildDate == "" {
+		if exe, err := os.Executable(); err == nil {
+			if st, err := os.Stat(exe); err == nil {
+				b.BuildDate = st.ModTime().UTC().Format(time.RFC3339)
+			}
+		}
+	}
+	return b
+}
+
+var commitLike = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -312,6 +351,11 @@ func serve() error {
 	self.Version, self.Image, self.Cluster, self.Advertise = version, os.Getenv("CF_IMAGE"), os.Getenv("CF_SELF_CLUSTER"), cfg.NATSAdvertise
 	self.MasterKey, self.VMURL = cfg.MasterKey, cfg.VictoriaMetricsURL
 	self.LoadSettings()
+	// Jonas 13/12: Instellingen → Over & updates (plugin over-updates).
+	abt := about.NewService(pool, ev, log, buildInfo())
+	abt.Build.Image = self.CurrentImage()
+	abt.Self = self
+	loc := locale.NewService(pool)
 	go self.WatchStandbys(ctx, 2*time.Minute, roMon.ReadOnly)
 	// Fase 10: pakketten en Docker bijwerken, en eigen commando's draaien.
 	upd := updates.NewService(pool, ev, runner, bus)
@@ -684,6 +728,7 @@ func serve() error {
 		plg.Go(ctx, plugins.LoopOwner(name), name, startLoop, run)
 	}
 	loop("hub", hub.Run)
+	loop("releasecheck", abt.Loop)
 	loop("eval", eval.Run)
 	loop("ingest", ingest.Run)
 	loop("pve", pve.Run)
@@ -782,7 +827,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

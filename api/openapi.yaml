@@ -2524,6 +2524,122 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /about:
+    get:
+      operationId: getAbout
+      summary: Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /about/settings:
+    put:
+      operationId: putAboutSettings
+      summary: Release-URL, image, documentatie- en koffielink instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AboutSettings" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /about/check:
+    post:
+      operationId: checkAboutReleases
+      summary: Nu bij de releases kijken (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AboutStatus" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /about/update:
+    post:
+      operationId: updateToRelease
+      summary: Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tag]
+              properties:
+                tag: { type: string }
+                host_node_id: { type: string, format: uuid, description: Op een server de node met de agent op de host; leeg = de herkende host }
+                totp_code: { type: string }
+                password: { type: string, description: Alleen zonder tweestapsverificatie }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /locale:
+    get:
+      operationId: getLocale
+      summary: De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocaleSettings" }
+    put:
+      operationId: putLocale
+      summary: De standaardtaal van deze installatie instellen (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [default_locale]
+              properties:
+                default_locale: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocaleSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /auth/me/locale:
+    put:
+      operationId: putMyLocale
+      summary: Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                locale: { type: string, nullable: true }
+      responses:
+        "204": { description: Bewaard }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
   /self:
     get:
       operationId: getSelfHost
@@ -17132,6 +17248,61 @@ components:
       required: [new_password]
       properties:
         new_password: { type: string }
+    AboutSettings:
+      type: object
+      required: [release_url, image_repo, docs_url, coffee_url, prereleases]
+      properties:
+        release_url: { type: string, description: "https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken" }
+        image_repo: { type: string, description: Image zonder tag waarin de releases staan; leeg = de repository van het huidige image }
+        docs_url: { type: string }
+        coffee_url: { type: string }
+        prereleases: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    AboutRelease:
+      type: object
+      required: [tag, name, notes, url, published_at, prerelease, branch, newer]
+      properties:
+        tag: { type: string }
+        name: { type: string }
+        notes: { type: string, description: Release-notes (Markdown) }
+        url: { type: string }
+        published_at: { type: string, format: date-time }
+        prerelease: { type: boolean }
+        branch: { type: string, description: De branch of commit waarop de release getagd is }
+        newer: { type: boolean, description: Nieuwer dan deze installatie }
+    AboutStatus:
+      type: object
+      required: [build, settings, mode, managed, releases, update, can_update]
+      properties:
+        build:
+          type: object
+          required: [version, commit, build_date, image]
+          properties:
+            version: { type: string }
+            commit: { type: string }
+            build_date: { type: string }
+            image: { type: string }
+        settings: { $ref: "#/components/schemas/AboutSettings" }
+        mode: { type: string, description: "compose (een server) of cluster (ClusterForge-cluster)" }
+        managed: { type: boolean, description: Beheerd door ClusterForge (draait als ClusterForge-cluster) }
+        releases:
+          type: array
+          items: { $ref: "#/components/schemas/AboutRelease" }
+        latest: { $ref: "#/components/schemas/AboutRelease" }
+        update: { type: boolean, description: Er is een nieuwere release }
+        checked_at: { type: string, format: date-time }
+        check_error: { type: string }
+        can_update: { type: boolean }
+        blocked: { type: string, description: "Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen)" }
+        target_image: { type: string }
+    LocaleSettings:
+      type: object
+      required: [default_locale, available]
+      properties:
+        default_locale: { type: string }
+        available:
+          type: array
+          items: { type: string }
     Me:
       type: object
       required: [user, csrf_token, session_expires_at, auth_method, mfa]
@@ -17142,6 +17313,8 @@ components:
         auth_method: { type: string, enum: [password, oidc], description: "password = lokale login, oidc = via Authentik" }
         mfa: { type: boolean, description: "Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)" }
         authentik_linked: { type: boolean, description: "Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)" }
+        locale: { type: string, description: "Je eigen taal (13/12); leeg = de standaardtaal" }
+        default_locale: { type: string, description: De standaardtaal van deze installatie }
     Attention:
       type: object
       required: [items, badges]

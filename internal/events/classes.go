@@ -108,6 +108,7 @@ var classes = map[string]Class{
 	"settings.agent_upgrade_auto": ClassChange, "cluster.agent_upgrade_auto": ClassChange,
 	"settings.agent_upgrade_prod_auto": ClassChange, "settings.agent_upgrade_night_only": ClassChange, "agents.prod_upgrade_queued": ClassChange, "agents.prod_upgrade_stopped": ClassChange,
 	"docker.action_requested": ClassChange, "docker.console_opened": ClassInfo,
+	"about.release_available": ClassInfo, "about.settings_changed": ClassChange, "locale.default_changed": ClassChange,
 	"clusterforge.update_started": ClassInfo, "clusterforge.updated": ClassChange, "clusterforge.update_failed": ClassSymptom,
 	"clusterforge.move_started": ClassInfo, "clusterforge.moved": ClassChange, "clusterforge.move_failed": ClassSymptom,
 	"clusterforge.standby_not_ready": ClassSymptom, "clusterforge.standby_ready": ClassChange, "clusterforge.standby_fixed": ClassChange,
