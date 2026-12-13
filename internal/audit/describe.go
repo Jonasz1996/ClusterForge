@@ -1131,6 +1131,18 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Agents vanzelf bijwerken aangezet op cluster " + name
 		}
 		return "Agents vanzelf bijwerken uitgezet op cluster " + name
+	case "cloudflare.settings_changed":
+		return "Instellingen van Cloudflare gewijzigd (zone " + or(str(p, "zone"), "leeg") + ")"
+	case "cloudflare.record_created":
+		return "DNS-record " + str(p, "name") + " bij Cloudflare gemaakt, proxied"
+	case "cloudflare.record_proxied":
+		return "DNS-record " + str(p, "name") + " bij Cloudflare op proxied gezet"
+	case "cloudflare.records_fixed":
+		return "DNS-records bij Cloudflare rechtgezet"
+	case "cloudflare.ranges_changed":
+		return "IP-reeksen van Cloudflare gewijzigd"
+	case "cloudflare.realip_applied":
+		return "Echt bezoekers-IP achter Cloudflare toegepast op " + or(str(p, "node"), "?")
 	case "about.release_available":
 		return "Nieuwe release van ClusterForge beschikbaar: " + or(str(p, "tag"), "?") + " (nu " + or(str(p, "from_version"), "?") + ")"
 	case "about.settings_changed":

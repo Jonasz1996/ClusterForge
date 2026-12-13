@@ -108,6 +108,8 @@ var classes = map[string]Class{
 	"settings.agent_upgrade_auto": ClassChange, "cluster.agent_upgrade_auto": ClassChange,
 	"settings.agent_upgrade_prod_auto": ClassChange, "settings.agent_upgrade_night_only": ClassChange, "agents.prod_upgrade_queued": ClassChange, "agents.prod_upgrade_stopped": ClassChange,
 	"docker.action_requested": ClassChange, "docker.console_opened": ClassInfo,
+	"cloudflare.settings_changed": ClassChange, "cloudflare.record_created": ClassChange, "cloudflare.record_proxied": ClassChange,
+	"cloudflare.records_fixed": ClassChange, "cloudflare.ranges_changed": ClassInfo, "cloudflare.realip_applied": ClassChange,
 	"about.release_available": ClassInfo, "about.settings_changed": ClassChange, "locale.default_changed": ClassChange,
 	"clusterforge.update_started": ClassInfo, "clusterforge.updated": ClassChange, "clusterforge.update_failed": ClassSymptom,
 	"clusterforge.move_started": ClassInfo, "clusterforge.moved": ClassChange, "clusterforge.move_failed": ClassSymptom,
