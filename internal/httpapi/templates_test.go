@@ -240,7 +240,8 @@ func TestTemplatesFleet(t *testing.T) {
 				t.Fatalf("driftcontrole: %d %+v", s, rep)
 			}
 			for _, n := range rep.Nodes {
-				if n.Status != "in_sync" || len(n.Findings) != 0 || len(n.Unchecked) != tc.unchecked || n.Error != "" {
+				// +1: de verhardingsstap (13/12) is een commando met unless.
+				if n.Status != "in_sync" || len(n.Findings) != 0 || len(n.Unchecked) != tc.unchecked+1 || n.Error != "" {
 					t.Fatalf("%s na de uitrol: %+v", n.Hostname, n)
 				}
 			}

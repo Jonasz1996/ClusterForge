@@ -17860,16 +17860,25 @@ type SocCount struct {
 // SocCoverage defines model for SocCoverage.
 type SocCoverage struct {
 	// Bouncer Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
-	Bouncer         string                                `json:"bouncer"`
-	ClusterId       nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
-	ClusterName     string                                `json:"cluster_name"`
-	Crowdsec        SocState                              `json:"crowdsec"`
-	Firewall        SocState                              `json:"firewall"`
-	Gaps            []string                              `json:"gaps"`
-	Hostname        string                                `json:"hostname"`
-	NodeId          openapi_types.UUID                    `json:"node_id"`
-	Online          bool                                  `json:"online"`
-	SecurityUpdates int                                   `json:"security_updates"`
+	Bouncer string `json:"bouncer"`
+
+	// BouncerCause Waarom de bouncer niet draait.
+	BouncerCause *string                               `json:"bouncer_cause,omitempty"`
+	ClusterId    nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName  string                                `json:"cluster_name"`
+	Crowdsec     SocState                              `json:"crowdsec"`
+
+	// CrowdsecCause Waarom CrowdSec fout, uit of onbekend is.
+	CrowdsecCause *string  `json:"crowdsec_cause,omitempty"`
+	Firewall      SocState `json:"firewall"`
+
+	// FirewallCause Waarom de firewall fout, uit of onbekend is (hardening 13/12).
+	FirewallCause   *string            `json:"firewall_cause,omitempty"`
+	Gaps            []string           `json:"gaps"`
+	Hostname        string             `json:"hostname"`
+	NodeId          openapi_types.UUID `json:"node_id"`
+	Online          bool               `json:"online"`
+	SecurityUpdates int                `json:"security_updates"`
 
 	// Zabbix Fase 33: on (bewaakt en bereikbaar), down (Zabbix ziet de node niet), missing (geen Zabbix-host); leeg zonder Zabbix. Telt niet mee in de score.
 	Zabbix string `json:"zabbix"`

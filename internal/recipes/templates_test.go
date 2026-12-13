@@ -57,7 +57,7 @@ SERVICE app ENABLE START
 	for _, s := range out {
 		kinds = append(kinds, s.Kind())
 	}
-	if got := strings.Join(kinds, " "); got != "repo_deb repo package user directory file ini_set command service" {
+	if got := strings.Join(kinds, " "); got != "repo_deb repo package user directory file ini_set command service command" { // laatste: verharding
 		t.Fatalf("soorten: %s", got)
 	}
 	if f := out[5].File; f.Content != "NODE=app-01\nPW=abcdefgh12345678\n" || f.Mode != "0600" {
