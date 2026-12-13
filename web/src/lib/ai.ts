@@ -155,6 +155,35 @@ export function useSetKillSwitch() {
   });
 }
 
+// De AI-CVE-check (plugin ai-diagnose, Jonas 13/12): het advies bij de
+// open kwetsbaarheden en de knop Oplossen.
+export type AiCveNote = components["schemas"]["AiCveNote"];
+
+export function useAiCve(enabled = true) {
+  return useQuery({
+    queryKey: ["ai", "cve"],
+    queryFn: async () => unwrap(await api.GET("/ai/cve")),
+    refetchInterval: (q) => (jobLive(q.state.data?.job) ? 5_000 : false),
+    enabled,
+  });
+}
+
+export function useStartAiCve() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await api.POST("/ai/cve")),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
+export function useProposeCveFix() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (findingId: string) => unwrap(await api.POST("/ai/cve/{findingId}/fix", { params: { path: { findingId } } })),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["ai"] }),
+  });
+}
+
 export function useAiActions(status: string, enabled = true) {
   return useQuery({
     queryKey: ["ai", "actions", status],
@@ -263,6 +292,7 @@ export const sourceLabel: Record<string, string> = {
   assistant: "AI-assistent",
   scan: "AI-scan",
   diagnose: "AI-diagnose",
+  cve: "AI-CVE-check",
   api: "AI-API",
   gui: "webinterface",
 };

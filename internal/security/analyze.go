@@ -89,7 +89,7 @@ var (
 	reOldTLS   = regexp.MustCompile(`(?m)^\s*(SSLv2|SSLv3|TLSv1\.0|TLSv1\.1):`)
 	reWeakTLS  = regexp.MustCompile(`least strength: ([D-F])`)
 	reNotAfter = regexp.MustCompile(`Not valid after:\s*(\S+)`)
-	weakSSH    = []string{"diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1", "ssh-dss", "arcfour", "-cbc", "hmac-md5", "hmac-sha1-96"}
+	weakSSH    = []string{"diffie-hellman-group1-sha1", "diffie-hellman-group-exchange-sha1", "ssh-dss", "arcfour", "-cbc", "hmac-md5", "hmac-sha1", "umac-64"}
 )
 
 // portDrafts zijn de bevindingen voor één open poort.
@@ -174,7 +174,7 @@ func portDrafts(p protocol.ScanPort, kn *knownNode, known string, now time.Time)
 		if len(weak) > 0 {
 			out = append(out, Draft{Kind: KindNetwork, Key: "ssh-algos:" + pp, Severity: SevLow, Title: "Zwakke SSH-algoritmen (" + pp + ")",
 				Summary: "De SSH-server biedt nog: " + strings.Join(weak, ", ") + ".",
-				Fix:     "Beperk Ciphers, MACs en KexAlgorithms in sshd_config tot moderne algoritmen.", Detail: detail})
+				Fix:     "Kwetsbaarheden → Verharding: regel ssh-weak-crypto (haalt ook hmac-sha1 en umac-64 uit de MACs), of beperk Ciphers, MACs en KexAlgorithms in sshd_config tot moderne algoritmen.", Detail: detail})
 		}
 	}
 	return out

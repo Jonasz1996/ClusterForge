@@ -585,6 +585,10 @@ func (s *Server) Handler() http.Handler {
 		// 'pentest' is verplicht (allowUnscoped=false): zo kan geen enkel
 		// ongescoped of dashboard-token de inventaris lezen.
 		api.With(s.requireAPIToken, s.requireScope("pentest", false)).Get("/pentest/nodes", s.pentestNodesAPI)
+		// Jonas 13/12: de pentest-interface stuurt zijn bevindingen met
+		// hetzelfde soort token (scope pentest, nu ook schrijven, alleen
+		// dit endpoint); de AI-CVE-check weegt ze mee.
+		api.With(s.apiToken(true), s.requireScope("pentest", false)).Post("/pentest/findings", s.pentestFindingsAPI)
 		// Backlog 45: metrics van ClusterForge zelf voor een scraper; enkel
 		// met de scope 'metrics' (ook een ongescoped token mag niet).
 		api.With(s.requireAPIToken, s.requireScope("metrics", false)).Get("/metrics", s.promMetrics)

@@ -170,6 +170,9 @@ func (s *Server) StartUpdates(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Apt != nil {
 		req.Apt = &updates.Apt{Full: in.Apt.Full != nil && *in.Apt.Full, Autoremove: in.Apt.Autoremove != nil && *in.Apt.Autoremove}
+		if in.Apt.Only != nil {
+			req.Apt.Only = *in.Apt.Only
+		}
 	}
 	if in.Docker != nil {
 		req.Docker = &updates.Docker{Prune: in.Docker.Prune != nil && *in.Docker.Prune}

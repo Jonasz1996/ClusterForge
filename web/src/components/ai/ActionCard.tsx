@@ -90,7 +90,7 @@ export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction;
 // ExecuteDialog vraagt de bevestiging. Een actie met hoog risico vraagt je
 // wachtwoord of code; vraagt de knop zelf nog iets (de slug van een
 // prodcluster), dan zegt de server dat en verschijnt dat veld.
-function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
+export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
   const t = useT();
   const exec = useExecuteAiAction();
   const [askBackup, setAskBackup] = useState(false);

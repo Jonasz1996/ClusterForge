@@ -20,3 +20,19 @@ Bouwt op de plugin `ai` (zie ai-ollama.md). Standaard uit.
 - AI onbereikbaar: de taak wacht of faalt met een nette fout; de kern importeert aiops niet.
 
 Migratie 00251.
+
+## AI-CVE-check (13/12, migratie 00252)
+- Elke nacht (instelling `cve_nightly`, uur `cve_hour` UTC, standaard 2) en met "Nu controleren": de AI weegt de open bevindingen van Kwetsbaarheden die nog geen (actueel) advies hebben: `cve` (apt, Debian Security Tracker + KEV), `tools` image:/app: (Trivy: images en pip/npm in /opt, /srv, /var/www), `pentest`, `netwerk`. Per bevinding: uitbuitbaar (ja/nee/onbekend), prioriteit (5 niveaus, KEV minstens hoog), fix_soort (apt/image/config/niets), fix en commando. Tabel `ai_cve_notes`, digest = vingerafdruk van de bevinding (verandert ze, dan opnieuw wegen). Max 240 per ronde in stukken van 12; gaat het GPU-venster dicht, dan volgt een nieuwe ronde.
+- Nieuwe kritieke: event `security.cve_critical` (altijd een melding; centrale meldingen sturen alle `security.*` naar het kanaal `beveiliging`, eigen keuze via Topics["beveiliging"]).
+- Kwetsbaarheden → AI-advies: KEV en kritiek bovenaan. Oplossen = `ProposeCVEFix`: voorstel `updates_installeren` met `apt.only` (de binaire pakketten van alle leden samen) of Docker, `cluster_id` als dezelfde bevinding op meer leden open staat (rolling, VIP-houder laatst), `snapshot: true`, `failover: true`. Uitvoeren na Ja via /ai/actions/{id}/execute met alle vangrails. Proxmox-hosts, PBS, OPNsense, TrueNAS: geen knop (`host_only`), en de vangrail weigert elke verstorende AI-actie daar.
+- Automatisch zonder klik: alleen wat de bestaande plugin beveiligingsupdates al doet (per cluster met automatisch bijwerken aan, alleen CVE-pakketten); de AI zelf past nooit iets toe.
+
+## Pentest als bron
+`POST /api/v1/pentest/findings` met een API-token (cfa_) met scope `pentest` (Jonas maakt het zelf aan; het token komt nooit in een log):
+
+```json
+{"source": "pentest-ronde-2", "full": true,
+ "findings": [{"host": "192.168.10.41", "port": 22, "proto": "tcp", "title": "Zwakke SSH-MAC's",
+   "severity": "medium", "cve": "", "description": "hmac-sha1, umac-64", "fix": "", "evidence": "", "id": "ssh-mac", "kev": false}]}
+```
+host = IP of hostnaam (ook FQDN) van een node; anders staat de bevinding bij het adres (`unmatched`). severity: critical/high/medium/low/info (of NL). `full: true` = de hele ronde voor de hosts erin (wat ontbreekt, is opgelost). Antwoord: `{accepted, nodes, unmatched, skipped}`.

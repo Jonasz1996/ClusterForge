@@ -338,6 +338,21 @@ func AppOf(template string) string {
 	return ""
 }
 
+// SecurityTopic is het kanaal voor beveiligingsmeldingen (eigen keuze
+// onder Topics["beveiliging"]).
+const SecurityTopic = "beveiliging"
+
+// SecurityEvent: een melding over beveiliging (Kwetsbaarheden, de
+// AI-CVE-check).
+func SecurityEvent(ev string) bool { return strings.HasPrefix(ev, "security.") }
+
+func (r *router) securityTopic() string {
+	if t := r.st.Topics[SecurityTopic]; t != "" {
+		return t
+	}
+	return SecurityTopic
+}
+
 // topic geeft het kanaal van een cluster: eigen keuze, de app, of de rest.
 func (r *router) topic(cluster string) string {
 	if t := r.st.Topics[cluster]; t != "" {
@@ -374,6 +389,11 @@ func (s *Service) Prepare(ctx context.Context, msgs []notify.Message) (keep, rep
 		}
 		if relayOK {
 			m.Topic, m.TopicHost = r.topic(cluster), relay.Host
+			// Beveiliging (Jonas 13/12): een eigen kanaal, welke app het
+			// ook raakt.
+			if SecurityEvent(m.Event) {
+				m.Topic = r.securityTopic()
+			}
 		}
 		if digests[m.Event] {
 			keep = append(keep, m)

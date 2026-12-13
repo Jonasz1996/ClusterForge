@@ -33,7 +33,7 @@ import (
 // Elke weigering staat in het auditlog (kind guard) en in het logboek.
 
 // GuardError is een fix die een vangrail tegenhoudt. Code: killed, lockout,
-// cluster_wide, peer_unhealthy, busy.
+// cluster_wide, peer_unhealthy, busy, host_only.
 type GuardError struct{ Code, Msg string }
 
 func (e GuardError) Error() string { return e.Msg }
@@ -212,6 +212,21 @@ func (s *Service) checkAction(ctx context.Context, a Action) error {
 	}
 	if err := s.guardStatic(st, spec, a, t); err != nil {
 		return err
+	}
+	if disruptive(spec, a) {
+		// Proxmox-hosts, PBS, OPNsense en TrueNAS beheert Jonas zelf: daar
+		// alleen voorstellen, nooit een fix van de AI (Jonas 13/12).
+		var host, kind string
+		err := s.pool.QueryRow(ctx, `SELECT n.hostname, `+hostKindSQL+` AS kind FROM nodes n LEFT JOIN node_facts nf ON nf.node_id = n.id
+			WHERE (n.id = ANY($1) OR ($2::uuid IS NOT NULL AND $3 AND n.cluster_id = $2)) AND n.lifecycle::text <> 'decommissioned'
+			AND (`+hostKindSQL+`) = ANY($4) ORDER BY n.hostname LIMIT 1`,
+			append([]uuid.UUID{}, t.Nodes...), t.Cluster, t.Whole, hostOnlyKinds).Scan(&host, &kind)
+		switch {
+		case err == nil:
+			return GuardError{"host_only", host + " is een " + kind + "-machine: die beheert Jonas zelf. De AI stelt daar alleen voor; voer het zelf uit als je akkoord bent."}
+		case !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
 	}
 	if !disruptive(spec, a) || t.Cluster == nil {
 		return nil
