@@ -74,6 +74,9 @@ type Service struct {
 	// Run voert scripts uit op nodes (outposts van Authentik herladen);
 	// nil slaat dat over.
 	Run *noderun.Runner
+	// DNS maakt of controleert het record van een naam voordat die in NPM
+	// komt (plugin cloudflare, 13/12); nil slaat dat over.
+	DNS DNS
 
 	mu       sync.Mutex
 	npmToken npmToken
@@ -90,6 +93,13 @@ type Service struct {
 	// SettleTime is hoe lang de taak na een wijziging wacht voor de
 	// controle; nil is twee seconden. Tests zetten hem op nul.
 	SettleTime *time.Duration
+}
+
+// DNS is de plugin cloudflare: sinds 13/12 komt WAN 80/443 alleen nog via
+// Cloudflare binnen, dus een naam moet daar proxied staan.
+type DNS interface {
+	Active() bool
+	Ensure(ctx context.Context, actor events.Actor, name string, logf func(string, ...any)) error
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, bus Bus, box *secrets.Box) *Service {

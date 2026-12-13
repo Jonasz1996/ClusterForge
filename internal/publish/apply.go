@@ -696,6 +696,15 @@ func (s *Service) Plan(ctx context.Context, a Action) (Plan, error) {
 			p.Warnings = append(p.Warnings, fmt.Sprintf("%s zouden allemaal naar %s wijzen; maar één ervan is waarschijnlijk juist. Pas ze liever per host toe", strings.Join(names, ", "), k))
 		}
 	}
+	if s.DNS != nil && s.DNS.Active() {
+		var names []string
+		for i := range p.Hosts {
+			names = append(names, dnsNames(&p.Hosts[i])...)
+		}
+		if len(names) > 0 {
+			p.Lines = append(p.Lines, "Cloudflare: proxied record (oranje wolk) voor "+strings.Join(names, ", ")+" maken of controleren, vóór NPM; mislukt dat, dan verandert er niets")
+		}
+	}
 	if innerPlan(ctx) {
 		// Een regel van een scan: de algemene regels komen in het plan van de scan.
 		return p, nil
@@ -1152,6 +1161,21 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 	created := false
 	var ak akCreated
 	var hostID = ph.HostID
+	// 0. Cloudflare (13/12): WAN 80/443 komt alleen nog van Cloudflare, dus
+	// eerst het proxied record; zonder record komt ook Let's Encrypt (HTTP)
+	// er niet bij. Mislukt het, dan verandert er niets in NPM.
+	if names := dnsNames(ph); len(names) > 0 && s.DNS != nil && s.DNS.Active() {
+		if err := j.Step(ctx, "Cloudflare: "+strings.Join(names, ", "), func(ctx context.Context, step *jobs.Step) error {
+			for _, n := range names {
+				if err := s.DNS.Ensure(ctx, events.System(), n, step.Logf); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
 	// 1. De wijziging.
 	err := j.Step(ctx, "NPM: "+ph.Domain, func(ctx context.Context, step *jobs.Step) error {
 		s.lookBefore(ctx, step, node, ph)
@@ -1424,6 +1448,36 @@ func (s *Service) checkTargetFrom(ctx context.Context, step *jobs.Step, node nod
 	}
 	return fmt.Sprintf("doel %s onbereikbaar vanaf NPM-node %s (%s). Firewall? Voorstel voor OPNsense: sta %s toe naar %s poort %d (TCP)",
 		u, from, trimText(msg, 120), src, host, port)
+}
+
+// dnsNames zijn de namen die in Cloudflare moeten staan: van een nieuwe
+// host, of de namen die een wijziging zet. Weghalen en uitschakelen niet.
+func dnsNames(ph *PlannedHost) []string {
+	if ph.Delete || ph.Disable || ph.AK != nil {
+		return nil
+	}
+	var names []string
+	switch v := ph.Body["domain_names"].(type) {
+	case []string:
+		names = v
+	case []any:
+		for _, x := range v {
+			if s, ok := x.(string); ok {
+				names = append(names, s)
+			}
+		}
+	}
+	if len(names) == 0 && ph.HostID == 0 && ph.Domain != "" && ph.Body != nil {
+		names = []string{ph.Domain}
+	}
+	var out []string
+	for _, n := range names {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func firstName(ph *PlannedHost) string {

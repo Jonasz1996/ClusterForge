@@ -211,5 +211,6 @@
   "shell.showUsed": "Alleen wat in gebruik is",
   "shell.theme.dark": "Thema: donker",
   "shell.theme.light": "Thema: licht",
-  "shell.theme.system": "Thema: zoals het systeem"
+  "shell.theme.system": "Thema: zoals het systeem",
+  "nav.Cloudflare": "Cloudflare"
 }
