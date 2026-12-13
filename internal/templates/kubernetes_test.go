@@ -83,7 +83,7 @@ func TestRenderKubernetes(t *testing.T) {
 	}
 	if got := titles(steps); got != "pakketten: curl, ca-certificates; map /usr/local/lib/clusterforge; bestand /usr/local/lib/clusterforge/install-k3s.sh; commando; "+
 		"map /etc/rancher/k3s; bestand /etc/rancher/k3s/config.yaml; bestand /etc/systemd/system/k3s.service; service k3s; commando; "+
-		"pakketten: keepalived, iputils-arping; bestand /etc/keepalived/check-k3s.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.list; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+		"pakketten: keepalived, iputils-arping; bestand /etc/keepalived/check-k3s.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.sh; bestand /usr/local/lib/clusterforge/cf-vip-garp.list; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen van een server: %s", got)
 	}
 	for _, s := range steps {

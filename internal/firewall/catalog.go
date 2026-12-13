@@ -144,7 +144,8 @@ var Catalog = []Software{
 // vormt).
 var Templates = map[string][]portSpec{
 	"authentik": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
-		lbl("PostgreSQL", tcp(ClassLAN, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
+		// Hardening 13/12: PostgreSQL alleen van de clusternodes en de eigen containers.
+		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("PostgreSQL vanuit de containers", tcp(ClassContainers, "5432")),
 		lbl("Redis", tcp(ClassCluster, "6379")), lbl("Authentik", tcp(ClassLAN, "9000", "9443"))),
 	"keepalived-nginx":    lbl("web", tcp(ClassAny, "80", "443")),
 	"nginx-proxy-manager": slices.Concat(lbl("web", tcp(ClassAny, "80", "443")), lbl("NPM-beheer", tcp(ClassAdmin, "81"))),
@@ -162,7 +163,8 @@ var Templates = map[string][]portSpec{
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("cssthema", tcp(ClassLAN, "80"))),
 	"homepage": slices.Concat(lbl("etcd", tcp(ClassCluster, "2379", "2380")), lbl("Patroni", tcp(ClassCluster, "8008")),
 		lbl("PostgreSQL", tcp(ClassCluster, "5432")), lbl("SSH (syncs)", tcp(ClassCluster, "22")), lbl("Homepage", tcp(ClassLAN, "80")),
-		lbl("syslog", tcp(ClassLAN, "514")), lbl("syslog", udp(ClassLAN, "514"))),
+		// Hardening 13/12: syslog alleen van de clusternodes.
+		lbl("syslog", tcp(ClassCluster, "514")), lbl("syslog", udp(ClassCluster, "514"))),
 	"zabbix": slices.Concat(lbl("Zabbix-server", tcp(ClassLAN, "10051")), lbl("Zabbix-web", tcp(ClassLAN, "80", "443"))),
 	"media-platform": slices.Concat(lbl("web", tcp(ClassLAN, "80", "443")),
 		lbl("SeaweedFS", tcp(ClassCluster, "9333", "19333", "8080", "18080", "8888", "18888", "8081")),

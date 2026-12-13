@@ -761,6 +761,9 @@ func (s *Service) Tick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := s.enrollTemplates(ctx); err != nil {
+		s.log.Warn("firewallbeheer standaard aanzetten op template-nodes mislukt", "err", err)
+	}
 	nodes, err := s.Nodes(ctx)
 	if err != nil {
 		return err

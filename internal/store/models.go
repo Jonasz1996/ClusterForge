@@ -2821,6 +2821,24 @@ type SecurityToolOff struct {
 	CreatedAt time.Time
 }
 
+type SecurityUpdateRun struct {
+	GroupKey  string
+	StartedAt time.Time
+	JobID     *uuid.UUID
+	Kev       bool
+	Packages  []string
+	Docker    bool
+	Note      string
+}
+
+type SecurityUpdateSetting struct {
+	ID          bool
+	KevNow      bool
+	DockerMedia bool
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
 type SelfLocation struct {
 	Singleton    bool
 	ConnectionID uuid.UUID

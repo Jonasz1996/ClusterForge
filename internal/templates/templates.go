@@ -1009,7 +1009,13 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		out = append(out, s)
 	}
 	peers, db := t.isolationTarget(c, data)
-	return withDockerMirror(withIsolationCheck(withGARP(withKeepalivedInclude(out)), peers, db)), nil
+	out = withDockerMirror(withIsolationCheck(withGARP(withKeepalivedInclude(out)), peers, db))
+	if t.ClusterType == ComponentType {
+		// Een onderdeel draait op een node die de verharding al via haar
+		// eigen template krijgt.
+		return out, nil
+	}
+	return withHardening(t.Name, out), nil
 }
 
 // KeepalivedConf is het configbestand van keepalived, en KeepalivedConfDir

@@ -275,6 +275,39 @@ var aptOpts = []string{
 	"-o", "DPkg::Lock::Timeout=600", "-o", "APT::Get::Assume-Yes=true",
 }
 
+// aptOnly werkt alleen de gevraagde pakketten bij die geïnstalleerd zijn
+// (beveiligingsupdates, 13/12).
+func (r *RunExecutor) aptOnly(ctx context.Context, out io.Writer, names []string) (int, error) {
+	var valid []string
+	for _, n := range names {
+		if n != "" && !strings.HasPrefix(n, "-") && !strings.ContainsAny(n, " \t\n;&|$`'\"") {
+			valid = append(valid, n)
+		}
+	}
+	installed := map[string]bool{}
+	if len(valid) > 0 {
+		b, _, _ := r.capture(ctx, append([]string{"dpkg-query", "-W", "-f=${db:Status-Abbrev}\t${Package}\n"}, valid...)...)
+		for _, line := range strings.Split(string(b), "\n") {
+			st, name, ok := strings.Cut(line, "\t")
+			if ok && strings.HasPrefix(st, "ii") {
+				installed[name] = true
+			}
+		}
+	}
+	var pkgs []string
+	for _, n := range valid {
+		if installed[n] && !slices.Contains(pkgs, n) {
+			pkgs = append(pkgs, n)
+		}
+	}
+	if len(pkgs) == 0 {
+		_, _ = fmt.Fprintf(out, "ClusterForge: geen van de gevraagde pakketten staat op deze node; niets bij te werken\n")
+		return 0, nil
+	}
+	_, _ = fmt.Fprintf(out, "ClusterForge: alleen beveiligingsupdates: %s\n", strings.Join(pkgs, " "))
+	return r.step(ctx, out, aptEnv, aptGet(append([]string{"install", "--only-upgrade", "-q"}, pkgs...)...)...)
+}
+
 func aptGet(args ...string) []string {
 	return append(append([]string{"apt-get"}, args...), aptOpts...)
 }
@@ -344,6 +377,9 @@ func (r *RunExecutor) apt(ctx context.Context, id string, a *protocol.AptRun, ou
 	verb := "upgrade"
 	if a.Full {
 		verb = "full-upgrade"
+	}
+	if len(a.Only) > 0 {
+		return r.aptOnly(ctx, out, a.Only)
 	}
 	if !a.Smart {
 		if code, err := r.step(ctx, out, aptEnv, "apt-get", verb, "-y", "-q",

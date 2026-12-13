@@ -322,6 +322,8 @@ func (s *Service) coverage(ctx context.Context, now time.Time) ([]CoverageRow, e
 		cs.supported = int(proto) >= protocol.CrowdSecSince
 		r.Firewall = fw.state()
 		r.CrowdSec, r.Bouncer = cs.state()
+		r.FirewallCause = fw.cause(r.Firewall)
+		r.CrowdSecCause, r.BouncerCause = cs.cause(r.CrowdSec, r.Bouncer)
 		r.Gaps = gaps(r)
 		out = append(out, r)
 	}
@@ -354,6 +356,87 @@ func (f coverageFirewall) state() string {
 		return StateDown
 	}
 	return StateOn
+}
+
+// cause zegt waarom de firewall niet in orde is.
+func (f coverageFirewall) cause(state string) string {
+	switch state {
+	case StateError:
+		return firstLine(f.applyError)
+	case StateDown:
+		if f.status != nil && !f.status.Installed {
+			return "ufw is niet geïnstalleerd"
+		}
+		return "ufw staat uit (ufw status: inactive)"
+	case StateUnknown:
+		return "nog geen stand van de agent ontvangen"
+	case StateMissing:
+		return "nog niet beheerd: Firewall → Nodes → Beheren"
+	}
+	return ""
+}
+
+// firstLine houdt een foutmelding kort voor de tabel.
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) > 200 {
+		s = s[:197] + "…"
+	}
+	return s
+}
+
+// cause zegt waarom CrowdSec of de bouncer niet in orde is.
+func (c coverageCrowdSec) cause(state, bouncer string) (cs, b string) {
+	switch state {
+	case StateError:
+		cs = firstLine(c.applyError)
+	case StateDown:
+		cs = "crowdsec.service is " + orDash(statusActive(c.status))
+	case StateUnknown:
+		if c.status != nil && !c.status.Installed {
+			cs = "CrowdSec is (nog) niet geïnstalleerd"
+		} else {
+			cs = "nog geen stand van de agent ontvangen"
+		}
+	}
+	if cs != "" && c.status != nil && len(c.status.Errors) > 0 {
+		cs += "; " + firstLine(c.status.Errors[0])
+	}
+	switch bouncer {
+	case StateDown:
+		st := ""
+		if c.status != nil {
+			st = c.status.Bouncer
+		}
+		if st == "" {
+			b = "crowdsec-firewall-bouncer is niet geïnstalleerd"
+		} else {
+			b = "crowdsec-firewall-bouncer is " + st
+		}
+		if c.applyError != "" {
+			b += "; laatste toepassen: " + firstLine(c.applyError)
+		}
+	case StateUnknown:
+		b = "CrowdSec staat er nog niet op"
+	}
+	return cs, b
+}
+
+func statusActive(s *protocol.CrowdSecStatus) string {
+	if s == nil {
+		return ""
+	}
+	return s.Active
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "–"
+	}
+	return s
 }
 
 type coverageCrowdSec struct {

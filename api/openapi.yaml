@@ -11284,6 +11284,53 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /security/updates:
+    get:
+      operationId: getSecurityUpdates
+      summary: Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setSecurityUpdates
+      summary: Instellingen van de beveiligingsupdates bewaren (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityUpdatesInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /security/updates/run:
+    post:
+      operationId: runSecurityUpdates
+      summary: Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityUpdatesRunInput" }
+      responses:
+        "202":
+          description: Gestart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /security/tools:
     get:
       operationId: getSecurityTools
@@ -24240,6 +24287,17 @@ components:
       type: object
       description: Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security.
       additionalProperties: true
+    SecurityUpdatesInput:
+      type: object
+      required: [kev_now, docker_media]
+      properties:
+        kev_now: { type: boolean, description: KEV-pakketten meteen bijwerken, niet pas in het venster }
+        docker_media: { type: boolean, description: Op media-clusters in het venster ook de Docker-images bijwerken }
+    SecurityUpdatesRunInput:
+      type: object
+      required: [group]
+      properties:
+        group: { type: string, description: "cluster:<uuid> of node:<uuid>" }
     SecurityBaselineInput:
       type: object
       description: Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard.
@@ -24514,6 +24572,9 @@ components:
         bouncer:
           type: string
           description: Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
+        firewall_cause: { type: string, description: "Waarom de firewall fout, uit of onbekend is (hardening 13/12)." }
+        crowdsec_cause: { type: string, description: "Waarom CrowdSec fout, uit of onbekend is." }
+        bouncer_cause: { type: string, description: "Waarom de bouncer niet draait." }
         security_updates: { type: integer }
         zabbix:
           type: string

@@ -108,7 +108,15 @@ type AptRun struct {
 	// Smart (vanaf UpdatesSince): wachten op het slot, dpkg herstellen en
 	// na een dpkg-fout één keer opnieuw, nieuwe .dpkg-dist melden.
 	Smart bool `json:"smart,omitempty"`
+	// Only (vanaf AptOnlySince): alleen deze pakketten bijwerken
+	// (apt-get install --only-upgrade), zoals de beveiligingsupdates van
+	// de plugin beveiligingsupdates. Wat niet geïnstalleerd is, slaat de
+	// agent over.
+	Only []string `json:"only,omitempty"`
 }
+
+// AptOnlySince is de eerste protocolversie die AptRun.Only kent (13/12).
+const AptOnlySince = 69
 
 // DockerRun zegt welke Compose-projecten bijgewerkt worden.
 type DockerRun struct {

@@ -17595,6 +17595,21 @@ type SecurityToolSchedule struct {
 // SecurityToolScheduleSchedule defines model for SecurityToolSchedule.Schedule.
 type SecurityToolScheduleSchedule string
 
+// SecurityUpdatesInput defines model for SecurityUpdatesInput.
+type SecurityUpdatesInput struct {
+	// DockerMedia Op media-clusters in het venster ook de Docker-images bijwerken
+	DockerMedia bool `json:"docker_media"`
+
+	// KevNow KEV-pakketten meteen bijwerken
+	KevNow bool `json:"kev_now"`
+}
+
+// SecurityUpdatesRunInput defines model for SecurityUpdatesRunInput.
+type SecurityUpdatesRunInput struct {
+	// Group cluster:<uuid> of node:<uuid>
+	Group string `json:"group"`
+}
+
 // SelfGuest defines model for SelfGuest.
 type SelfGuest struct {
 	Connection   string             `json:"connection"`
@@ -17860,16 +17875,25 @@ type SocCount struct {
 // SocCoverage defines model for SocCoverage.
 type SocCoverage struct {
 	// Bouncer Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
-	Bouncer         string                                `json:"bouncer"`
-	ClusterId       nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
-	ClusterName     string                                `json:"cluster_name"`
-	Crowdsec        SocState                              `json:"crowdsec"`
-	Firewall        SocState                              `json:"firewall"`
-	Gaps            []string                              `json:"gaps"`
-	Hostname        string                                `json:"hostname"`
-	NodeId          openapi_types.UUID                    `json:"node_id"`
-	Online          bool                                  `json:"online"`
-	SecurityUpdates int                                   `json:"security_updates"`
+	Bouncer string `json:"bouncer"`
+
+	// BouncerCause Waarom de bouncer niet draait.
+	BouncerCause *string                               `json:"bouncer_cause,omitempty"`
+	ClusterId    nullable.Nullable[openapi_types.UUID] `json:"cluster_id"`
+	ClusterName  string                                `json:"cluster_name"`
+	Crowdsec     SocState                              `json:"crowdsec"`
+
+	// CrowdsecCause Waarom CrowdSec fout, uit of onbekend is.
+	CrowdsecCause *string  `json:"crowdsec_cause,omitempty"`
+	Firewall      SocState `json:"firewall"`
+
+	// FirewallCause Waarom de firewall fout, uit of onbekend is (hardening 13/12).
+	FirewallCause   *string            `json:"firewall_cause,omitempty"`
+	Gaps            []string           `json:"gaps"`
+	Hostname        string             `json:"hostname"`
+	NodeId          openapi_types.UUID `json:"node_id"`
+	Online          bool               `json:"online"`
+	SecurityUpdates int                `json:"security_updates"`
 
 	// Zabbix Fase 33: on (bewaakt en bereikbaar), down (Zabbix ziet de node niet), missing (geen Zabbix-host); leeg zonder Zabbix. Telt niet mee in de score.
 	Zabbix string `json:"zabbix"`
@@ -22474,6 +22498,12 @@ type SetSecurityToolOffJSONRequestBody SetSecurityToolOffJSONBody
 // SetSecurityToolScheduleJSONRequestBody defines body for SetSecurityToolSchedule for application/json ContentType.
 type SetSecurityToolScheduleJSONRequestBody = SecurityToolSchedule
 
+// SetSecurityUpdatesJSONRequestBody defines body for SetSecurityUpdates for application/json ContentType.
+type SetSecurityUpdatesJSONRequestBody = SecurityUpdatesInput
+
+// RunSecurityUpdatesJSONRequestBody defines body for RunSecurityUpdates for application/json ContentType.
+type RunSecurityUpdatesJSONRequestBody = SecurityUpdatesRunInput
+
 // SetSelfLocationJSONRequestBody defines body for SetSelfLocation for application/json ContentType.
 type SetSelfLocationJSONRequestBody = SelfLocationInput
 
@@ -24417,6 +24447,15 @@ type ServerInterface interface {
 	// SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 	// (POST /security/tools/{nodeId}/{tool}/{action})
 	SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string)
+	// GetSecurityUpdates Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+	// (GET /security/updates)
+	GetSecurityUpdates(w http.ResponseWriter, r *http.Request)
+	// SetSecurityUpdates Instellingen van de beveiligingsupdates bewaren (admin)
+	// (PUT /security/updates)
+	SetSecurityUpdates(w http.ResponseWriter, r *http.Request)
+	// RunSecurityUpdates Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+	// (POST /security/updates/run)
+	RunSecurityUpdates(w http.ResponseWriter, r *http.Request)
 	// GetSelfHost ClusterForge zelf, versie, image, waar het draait en waarheen het kan verhuizen (fase 45)
 	// (GET /self)
 	GetSelfHost(w http.ResponseWriter, r *http.Request)
@@ -28359,6 +28398,24 @@ func (_ Unimplemented) SetSecurityToolSchedule(w http.ResponseWriter, r *http.Re
 // SecurityToolAction Een tool installeren, draaien, de basislijn opnieuw maken of verwijderen (admin); loopt op de achtergrond
 // (POST /security/tools/{nodeId}/{tool}/{action})
 func (_ Unimplemented) SecurityToolAction(w http.ResponseWriter, r *http.Request, nodeId openapi_types.UUID, tool string, action string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSecurityUpdates Beveiligingsupdates (plugin, 13/12) - rolling-rondes per cluster, KEV eerst, Proxmox-hosts als voorstel
+// (GET /security/updates)
+func (_ Unimplemented) GetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSecurityUpdates Instellingen van de beveiligingsupdates bewaren (admin)
+// (PUT /security/updates)
+func (_ Unimplemented) SetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RunSecurityUpdates Een ronde beveiligingsupdates nu starten, buiten het venster (admin)
+// (POST /security/updates/run)
+func (_ Unimplemented) RunSecurityUpdates(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44918,6 +44975,48 @@ func (siw *ServerInterfaceWrapper) SecurityToolAction(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) SetSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecurityUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunSecurityUpdates operation middleware
+func (siw *ServerInterfaceWrapper) RunSecurityUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunSecurityUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSelfHost operation middleware
 func (siw *ServerInterfaceWrapper) GetSelfHost(w http.ResponseWriter, r *http.Request) {
 
@@ -48779,6 +48878,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/security/baseline", wrapper.SetSecurityBaseline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/security/updates", wrapper.GetSecurityUpdates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/security/updates", wrapper.SetSecurityUpdates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/security/updates/run", wrapper.RunSecurityUpdates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/security/tools", wrapper.GetSecurityTools)
