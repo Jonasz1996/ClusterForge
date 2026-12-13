@@ -46,9 +46,14 @@
 #                                    de oorzaak van zijn geheugengroei te zien; geheugen
 #                                    toont dan wat de heap vasthoudt
 #   platform-ctl.sh webfilter [--stil]
-#                                    poort 80/443 alleen vanaf WEB_ALLEEN_VAN en de
-#                                    NAS-poorten alleen vanaf NAS_ALLEEN_VAN, plus de
-#                                    clusternodes (nftables; leeg = voor iedereen)
+#                                    poort 80/443 alleen vanaf WEB_ALLEEN_VAN, de
+#                                    NAS-poorten alleen vanaf NAS_ALLEEN_VAN en de
+#                                    printerpoorten alleen vanaf PRINT_ALLEEN_VAN, plus
+#                                    de clusternodes (nftables; leeg = voor iedereen)
+#   platform-ctl.sh printserver [--check|--opnieuw]
+#                                    het image van de printserver (CUPS, plugin
+#                                    printserver) met PRINTSERVER=aan; --opnieuw bouwt
+#                                    het met de nieuwste basis en zet de container opnieuw
 #   platform-ctl.sh verfris          weed mount (en het platform als het hier draait)
 #                                    netjes herstarten; check doet het zelf als de
 #                                    mount te veel geheugen gebruikt
@@ -202,6 +207,27 @@ youtube_on() { [ "$(env_get YOUTUBE)" = aan ] && [ -f "$SRC/compose.youtube.yaml
 # De share van de NAS in de app op /nas (NAS-sync, bibliotheken op de NAS):
 # met NAS_DIR in platform.env en een versie met compose.nas.yaml.
 nas_on() { [ -n "$(env_get NAS_DIR)" ] && [ -f "$SRC/compose.nas.yaml" ]; }
+# De printserver (plugin printserver, 13/12): CUPS in een eigen container naast
+# de app, met PRINTSERVER=aan en een versie met compose.printserver.yaml en
+# infra/printserver; mee in compose pas als het image er is (platform-ctl.sh
+# printserver bouwt het op elke node). PRINTSERVER_UIT: up vond een poort van
+# de printserver bezet; de app start dan zonder.
+PRINT_SRC=$SRC/../printserver
+PRINT_IMAGE=cf-printserver:local
+PRINT_STAND=/var/lib/clusterforge/printserver-image.rev
+printserver_wil() { [ "$(env_get PRINTSERVER)" = aan ] && [ -f "$SRC/compose.printserver.yaml" ] && [ -f "$PRINT_SRC/Dockerfile" ]; }
+printserver_klaar() { printserver_wil && docker image inspect "$PRINT_IMAGE" >/dev/null 2>&1; }
+printserver_on() { printserver_klaar && [ -z "${PRINTSERVER_UIT:-}" ]; }
+# De poorten van de printserver die op deze node al van een andere dienst zijn
+# (CUPS van Debian op 631, node_exporter op 9100): de app publiceert ze en zou
+# dan niet starten. docker-proxy (Docker zelf, voor de app die al draait) telt
+# niet. Zonder ss: niets bezet.
+printserver_bezet() {
+  command -v ss >/dev/null 2>&1 || return 0
+  ss -Hltnp 2>/dev/null | grep -v docker-proxy |
+    awk '{ n = split($4, a, ":"); p = a[n] + 0; if (p == 631 || p == 515 || (p >= 9100 && p <= 9109)) print p }' |
+    sort -un | paste -sd' ' -
+}
 # Staat de share er (een map die antwoordt; NFS kan blijven hangen)? 0 ja,
 # 1 de map ontbreekt, 2 geen mountpoint (de share is niet gemount).
 nas_stand() {
@@ -226,6 +252,9 @@ limits_use() { [ -n "$limits" ] && [ -f "$1" ] && limits_fit "$1"; }
 compose() {
   if youtube_on; then
     set -- -f "$SRC/compose.youtube.yaml" -f /etc/clusterforge/platform-youtube.yaml "$@"
+  fi
+  if printserver_on; then
+    set -- -f "$SRC/compose.printserver.yaml" -f /etc/clusterforge/platform-printserver.yaml "$@"
   fi
   # NAS_UIT: up vond de map van de share niet; de app start dan zonder /nas.
   if nas_on && [ -z "${NAS_UIT:-}" ]; then
@@ -321,6 +350,49 @@ virusscan() {
   fi
   echo "Virusscan: aan (clamd op poort 3310, voor de app als clamav)"
 }
+# De printserver (plugin printserver, 13/12): het image cf-printserver:local uit
+# infra/printserver van de versie van het platform, op elke node (elke node kan
+# het VIP krijgen). Opnieuw bouwen alleen als die bestanden veranderden
+# (PRINT_STAND: hun sha256); --opnieuw bouwt zonder cache met de nieuwste
+# basis (de updates van Ubuntu). Bestaat de container hier al (het platform
+# draait hier), dan zet een nieuw image alleen hem opnieuw, niet de app. Lukt
+# het bouwen niet, dan geen fout: de app start zonder printserver tot de
+# volgende poging (Toepassen).
+print_bron() {
+  ( cd "$PRINT_SRC" 2>/dev/null && find . -type f ! -path '*/__pycache__/*' -exec sha256sum {} + | LC_ALL=C sort -k2 ) |
+    sha256sum | cut -d' ' -f1
+}
+printserver() {
+  if [ "${1:-}" = --check ]; then
+    printserver_wil || return 0
+    [ "$(cat "$PRINT_STAND" 2>/dev/null)" = "$(print_bron)" ] && docker image inspect "$PRINT_IMAGE" >/dev/null 2>&1
+    return $?
+  fi
+  if ! printserver_wil; then
+    # Uit (of een versie zonder printserver): de container verdwijnt bij de
+    # volgende start van de app (--remove-orphans); het image blijft.
+    echo "Printserver: uit"
+    return 0
+  fi
+  if [ "${1:-}" = --opnieuw ] || ! printserver --check; then
+    bron=$(print_bron)
+    opts=""
+    [ "${1:-}" = --opnieuw ] && opts="--pull --no-cache"
+    # shellcheck disable=SC2086
+    if ! docker build $opts -t "$PRINT_IMAGE" "$PRINT_SRC" </dev/null; then
+      echo "Let op: het image van de printserver bouwen lukte niet; de app start zonder printserver tot de volgende poging (Toepassen)" >&2
+      return 0
+    fi
+    mkdir -p "$(dirname "$PRINT_STAND")"
+    echo "$bron" >"$PRINT_STAND"
+    echo "Printserver: image $PRINT_IMAGE gebouwd"
+  else
+    echo "Printserver: image is bij"
+  fi
+  if has_vip && [ -n "$(docker ps -aq --filter label=com.docker.compose.project=cf-platform --filter label=com.docker.compose.service=printserver)" ]; then
+    compose up -d --no-build --no-deps printserver </dev/null || echo "Let op: de container van de printserver opnieuw zetten lukte niet" >&2
+  fi
+}
 fingerprint() {
   { cat "$ENV" /etc/clusterforge/platform-cluster.yaml
     if analyse_on; then
@@ -331,6 +403,9 @@ fingerprint() {
     if lidarr_on; then cat /etc/clusterforge/platform-lidarr.yaml; fi
     if youtube_on; then cat /etc/clusterforge/platform-youtube.yaml; fi
     if nas_on; then cat /etc/clusterforge/platform-nas.yaml; fi
+    # Het image van de printserver zelf niet: een nieuw image zet printserver
+    # alleen die container opnieuw, zonder de app te herstarten.
+    if printserver_klaar; then echo printserver; cat /etc/clusterforge/platform-printserver.yaml; fi
     docker image inspect -f '{{"{{"}}.Id{{"}}"}}' cf-platform:local 2>/dev/null; } | sha256sum | cut -d' ' -f1
 }
 has_vip() { ip -o addr show | grep -q " $VIP/"; }
@@ -2055,6 +2130,7 @@ status() {
     fi
     if analyse_on; then modellen_ready || mis="$mis modellen ontbreken;"; fi
     if nas_on; then nas_stand || mis="$mis NAS-share niet gemount op deze node;"; fi
+    if printserver_wil; then printserver_klaar || mis="$mis image van de printserver ontbreekt (platform-ctl.sh printserver);"; fi
     chk overname "Klaar om het platform over te nemen" "$([ -z "$mis" ] && echo 1 || echo 0)" amber "${mis:-ja}"
   fi
   # Alleen de node met het VIP: het platform zelf.
@@ -2063,8 +2139,21 @@ status() {
     chk platform "Platform draait (cf-platform)" "$app" red "$(systemctl is-active cf-platform 2>/dev/null)"
     if [ "$app" = 1 ]; then
       bad=$(docker ps -a --filter label=com.docker.compose.project=cf-platform --format '{{"{{"}}.Names{{"}}"}} {{"{{"}}.Status{{"}}"}}' |
-        grep -v ' (healthy)' | grep -v '^[^ ]* Up [^(]*$' | grep -v 'analyse-omzetten' | cut -d' ' -f1 | tr '\n' ' ')
+        grep -v ' (healthy)' | grep -v '^[^ ]* Up [^(]*$' | grep -v -e 'analyse-omzetten' -e 'printserver' | cut -d' ' -f1 | tr '\n' ' ')
       chk containers "Containers gezond" "$([ -z "$bad" ] && echo 1 || echo 0)" red "${bad:-alle containers gezond}"
+      # De printserver (plugin printserver): niet rood, de app werkt zonder.
+      # Gestopt (een fout van CUPS): status --stil zet hem terug.
+      if printserver_klaar; then
+        pst=$(docker inspect -f '{{"{{"}}.State.Status{{"}}"}}' cf-platform-printserver-1 2>/dev/null)
+        bezet=""
+        [ -n "$pst" ] || bezet=$(printserver_bezet)
+        if [ -n "$STIL" ] && [ -n "$pst" ] && [ "$pst" != running ] &&
+          compose up -d --no-build --no-deps printserver >/dev/null 2>&1 </dev/null; then
+          pst="opnieuw gestart"
+        fi
+        chk printserver "Printserver (CUPS)" "$(case $pst in running | "opnieuw gestart") echo 1 ;; *) echo 0 ;; esac)" amber \
+          "$(if [ -n "$bezet" ]; then echo "start niet: poort $bezet is al van een andere dienst op deze node"; else echo "${pst:-niet gestart (platform-ctl.sh printserver, dan het platform herstarten)}"; fi)"
+      fi
       code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health/ready)
       [ "$code" = 404 ] && code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://127.0.0.1:80/health)
       chk http "App werkt (/health/ready: database en bestanden)" "$([ "$code" = 200 ] && echo 1 || echo 0)" red "http $code"
@@ -2143,18 +2232,23 @@ status() {
 # - web: 80 en 443 alleen vanaf WEB_ALLEEN_VAN (bijv. NPM);
 # - nas: de NAS-plugins (portmapper 111, NFS 2049, SMB 445, SFTP 2222, FTP 2121
 #   en 30000-30009) alleen vanaf NAS_ALLEEN_VAN (de toestellen die ze gebruiken).
+# - print: de printserver (IPP 631, LPD 515, raw 9100-9109) alleen vanaf
+#   PRINT_ALLEEN_VAN (de toestellen die printen).
 # Altijd toegelaten: loopback, de bruggen van Docker (containers), de nodes van
 # het cluster en de VIP's (WEB_CLUSTER). Een lege lijst = dat deel uit (voor
-# iedereen, zoals vroeger); allebei leeg = de tabel weg. Na een herstart van de
+# iedereen, zoals vroeger); alle drie leeg = de tabel weg. Na een herstart van de
 # CT is de tabel weg: check (elke node, om de 3 s) en up zetten hem opnieuw.
 WEB_TABEL=cf_platform_web
 NAS_TCP="111, 445, 2049, 2121, 2222, 30000-30009"
 NAS_UDP="111"
+# De printserver (plugin printserver, 13/12): IPP 631, LPD 515, raw 9100-9109.
+# mDNS (5353/udp) niet: dat blijft in het eigen netwerksegment.
+PRINT_TCP="515, 631, 9100-9109"
 bronnen_van() {
   printf '%s,%s\n' "$(env_get WEB_CLUSTER)" "$(env_get "$1")" | tr ', ' '\n\n' |
     grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$' | sort -u | paste -sd, -
 }
-web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)" ]; }
+web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)$(env_get PRINT_ALLEEN_VAN)" ]; }
 # deel <naam> <variabele>: de set en de keten van één deel, of niets als het uit staat.
 filter_deel() {
   [ -n "$(env_get "$2")" ] || return 0
@@ -2179,12 +2273,12 @@ NFT
 webfilter() {
   if ! web_filter_aan; then
     command -v nft >/dev/null 2>&1 && nft delete table inet "$WEB_TABEL" >/dev/null 2>&1
-    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_ALLEEN_VAN en NAS_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
+    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_ALLEEN_VAN, NAS_ALLEEN_VAN en PRINT_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
     return 0
   fi
   command -v nft >/dev/null 2>&1 || { echo "LET OP: nft ontbreekt (apt install nftables); de poorten blijven voor iedereen open" >&2; return 1; }
   uitleg=$(mktemp)
-  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; } 3>"$uitleg")
+  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; filter_deel print PRINT_ALLEEN_VAN; } 3>"$uitleg")
   fwd=""; inp=""
   case "$delen" in *"chain web "*)
     fwd="$fwd
@@ -2199,6 +2293,12 @@ webfilter() {
     inp="$inp
     tcp dport { $NAS_TCP } goto nas
     udp dport { $NAS_UDP } goto nas" ;;
+  esac
+  case "$delen" in *"chain print "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $PRINT_TCP } goto print"
+    inp="$inp
+    tcp dport { $PRINT_TCP } goto print" ;;
   esac
   # Eén transactie: de oude tabel weg en de nieuwe erin, zonder gat.
   if ! nft -f - <<NFT
@@ -2271,6 +2371,13 @@ case "${1:-}" in
            export NAS_UIT=1 ;;
         2) echo "Let op: $(env_get NAS_DIR) is geen mountpoint (de share van de NAS is niet gemount); de NAS-sync van de app staat dan stil" >&2 ;;
       esac
+    fi
+    if printserver_klaar; then
+      bezet=$(printserver_bezet)
+      if [ -n "$bezet" ]; then
+        echo "Let op: poort $bezet is op deze node al van een andere dienst (CUPS van Debian, node_exporter?); de app start zonder printserver" >&2
+        export PRINTSERVER_UIT=1
+      fi
     fi
     fingerprint > "$HASH"
     limits_note
@@ -2386,6 +2493,7 @@ case "${1:-}" in
   verfris) verfris ;;
   mount-debug) shift; mount_debug "$@" ;;
   webfilter) shift; webfilter "$@" ;;
+  printserver) shift; printserver "$@" ;;
   backup-pauze) shift; backup_pauze "$@" ;;
   backup-hervat) backup_hervat ;;
   mappen)
@@ -2398,7 +2506,7 @@ case "${1:-}" in
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
     exit 2
     ;;
 esac

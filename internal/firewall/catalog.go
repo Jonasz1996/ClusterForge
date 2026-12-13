@@ -186,6 +186,12 @@ var Templates = map[string][]portSpec{
 		// pas iets als de plugin aan staat. Alleen het eigen netwerk.
 		lbl("SFTP (plugin)", tcp(ClassLAN, "2222")), lbl("FTP en FTPS (plugin)", tcp(ClassLAN, "2121", "30000:30009")),
 		lbl("NFS (plugin)", tcp(ClassLAN, "2049")), lbl("SMB (plugin)", tcp(ClassLAN, "445")),
+		// De printserver (plugin printserver, parameter printserver, 13/12): de
+		// app publiceert IPP 631, LPD 515 en raw 9100-9109 (alleen met de
+		// parameter); de aankondiger van AirPrint (mDNS) draait in het
+		// hostnetwerk op 5353/udp. Alleen het eigen netwerk.
+		lbl("Printserver: IPP en AirPrint (plugin)", tcp(ClassLAN, "631")), lbl("Printserver: LPD (plugin)", tcp(ClassLAN, "515")),
+		lbl("Printserver: raw/JetDirect (plugin)", tcp(ClassLAN, "9100:9109")), lbl("Printserver: mDNS (plugin)", udp(ClassLAN, "5353")),
 		// Synchroniseren (plugin sync, Syncthing-protocol): de app publiceert
 		// 22000/tcp op elke node, dus ook op het VIP. 21027/udp is de lokale
 		// ontdekking (broadcast, alleen hetzelfde VLAN; testronde media 8/12).

@@ -184,6 +184,29 @@ func TestPlanMediaPlatformNasPorts(t *testing.T) {
 	}
 }
 
+// TestPlanMediaPlatformPrintPorts: de poorten van de printserver (plugin
+// printserver) staan open voor het eigen netwerk, niet voor iedereen.
+func TestPlanMediaPlatformPrintPorts(t *testing.T) {
+	want := map[string]bool{"tcp 631": false, "tcp 515": false, "tcp 9100:9109": false, "udp 5353": false}
+	for _, p := range Templates["media-platform"] {
+		key := p.Proto + " " + p.Port
+		if _, ok := want[key]; ok {
+			if p.Class != ClassLAN {
+				t.Errorf("poort %s: klasse %s, wil %s", key, p.Class, ClassLAN)
+			}
+			want[key] = true
+		}
+	}
+	for key, seen := range want {
+		if !seen {
+			t.Errorf("poort %s ontbreekt in de template media-platform", key)
+		}
+		if err := protocol.ValidPort(strings.Fields(key)[1]); err != nil {
+			t.Errorf("poort %s: %v", key, err)
+		}
+	}
+}
+
 // clamd (plugin virusscan) is er alleen voor de app op de eigen node: nooit open voor het LAN.
 func TestPlanMediaPlatformClamd(t *testing.T) {
 	seen := false
