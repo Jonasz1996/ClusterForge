@@ -104,7 +104,7 @@ var Catalog = []Plugin{
 	{Key: "docker-subnetten", Name: "Docker-subnetten buiten 192.168", Description: "Op elke node met Docker default-address-pools buiten 192.168.0.0/16 in daemon.json (samengevoegd met de rest), ongebruikte bridges in 192.168 opruimen en gebruikte opnieuw maken in een vrij subnet. Docker herstart alleen als het veilig is (geen containers, live-restore) of in het updatevenster; anders met een knop.",
 		Default: true, Requires: []string{"docker"}, Loops: []string{"dockernet"}, API: []string{"/docker-subnets"}, Web: []string{"/docker/subnetten"}, Events: []string{"dockernet."}},
 	{Key: "ntfy", Name: "ntfy", Description: "Een ntfy-server op de Postfix-relay voor pushmeldingen, en de meldingen van ClusterForge erheen sturen.",
-		Default: true, Loops: []string{"ntfyenv"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
+		Default: true, Loops: []string{"ntfyenv", "ntfysync"}, API: []string{"/ntfy"}, Events: []string{"ntfy."}},
 	// Plan Jonas 8/12: één centraal meldingsysteem (ntfy op de relay).
 	{Key: "centrale-meldingen", Name: "Centrale meldingen", Description: "Elke inframelding gaat naar het ntfy-kanaal van de app waar ze over gaat (media plat naar media), als probleem met een vaste ID: herhalingen tellen, Opgelost vervangt de melding. Vaste prioriteiten 1-5, mail via de relay als vangnet, ntfy zelf bewaakt, en van Zabbix alleen wat ClusterForge niet ziet.",
 		Default: false, Requires: []string{"ntfy"}, Loops: []string{"centralemeldingen"}, API: []string{"/notify-central"}, Web: []string{"/instellingen/meldingen"}, Events: []string{"meldcentrum."}},

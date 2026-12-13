@@ -576,6 +576,9 @@ var Known = map[string]Spec{
 	// Plugin vip-bereik (incident 13/12).
 	"vipreach.garp_fixed":       {CategoryStatus, "VIP van buiten onbereikbaar, met een gratuitous ARP hersteld"},
 	"vipreach.unreachable":      {CategoryStatus, "VIP intern bereikbaar, van buiten niet"},
+	"ntfy.auth_synced":          {CategoryStatus, "ntfy-gebruikers gelijkgezet op de relay-nodes"},
+	"ntfy.auth_drift":           {CategoryStatus, "ntfy-gebruikers verschillen tussen de relay-nodes"},
+	"ntfy.auth_ok":              {CategoryStatus, "ntfy-gebruikers weer gelijk op de relay-nodes"},
 	"vipreach.reachable":        {CategoryStatus, "VIP van buiten weer bereikbaar"},
 	"vipreach.arping_installed": {CategoryStatus, "arping geïnstalleerd op een VIP-node"},
 
