@@ -371,6 +371,8 @@ for a in "$@"; do last=$a; done
 case "$last" in
   root@10.0.0.3:*|root@10.0.0.4:*) echo "ssh: connect to host ${last%%:*} port 22: No route to host" >&2
     echo "rsync: connection unexpectedly closed (0 bytes received so far) [sender]" >&2; exit 255 ;;
+  root@10.0.0.7:*) echo "ssh: connect to host 10.0.0.7 port 22: Connection timed out" >&2
+    echo "rsync error: error in rsync protocol data stream (code 12) at io.c(232) [sender=3.4.1]" >&2; exit 12 ;;
   root@10.0.0.5:*) echo "rsync: [receiver] mkstemp failed: Permission denied (13)" >&2; exit 23 ;;
 esac
 echo 'Number of regular files transferred: 1'
@@ -387,12 +389,16 @@ echo 'Number of regular files transferred: 1'
 		name    string
 		targets []string
 		exit    bool
+		skipped bool
 	}{
-		{"alle doelen bereikbaar", []string{"10.0.0.2", "10.0.0.6"}, false},
-		{"één van drie uit", []string{"10.0.0.2", "10.0.0.3"}, false},
-		{"twee van drie uit", []string{"10.0.0.3", "10.0.0.4"}, true},
-		{"één van twee uit", []string{"10.0.0.3"}, true},
-		{"echte fout plus één uit", []string{"10.0.0.5", "10.0.0.3", "10.0.0.2", "10.0.0.6"}, true},
+		{"alle doelen bereikbaar", []string{"10.0.0.2", "10.0.0.6"}, false, false},
+		{"één van drie uit", []string{"10.0.0.2", "10.0.0.3"}, false, false},
+		// Bug 13/12: meer doelen uit dan de meerderheid toelaat, verder
+		// niets mis: overslaan met een waarschuwing, niet falen.
+		{"twee van drie uit", []string{"10.0.0.3", "10.0.0.4"}, false, true},
+		{"één van twee uit", []string{"10.0.0.3"}, false, true},
+		{"rsync code 12 bij een node die uit staat", []string{"10.0.0.7"}, false, true},
+		{"echte fout plus één uit", []string{"10.0.0.5", "10.0.0.3", "10.0.0.2", "10.0.0.6"}, true, false},
 	} {
 		var ts []protocol.SyncTarget
 		for _, a := range c.targets {
@@ -400,9 +406,12 @@ echo 'Number of regular files transferred: 1'
 		}
 		job := protocol.ManagedCron{ID: jobA, Kind: protocol.CronKindSync, Sync: &protocol.SyncSpec{Source: "/data/", Target: "/data/", Targets: ts}}
 		var out strings.Builder
-		code, res, _, err := r.runSync(context.Background(), job, &out)
+		code, res, skipped, err := r.runSync(context.Background(), job, &out)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if skipped != c.skipped {
+			t.Errorf("%s: overgeslagen %v, wil %v\n%s", c.name, skipped, c.skipped, out.String())
 		}
 		if (code != 0) != c.exit {
 			t.Errorf("%s: exit %d, wil fout=%v\n%s", c.name, code, c.exit, out.String())

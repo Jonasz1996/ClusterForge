@@ -254,7 +254,7 @@ WITH targets AS (
     WHERE NOT EXISTS (SELECT 1 FROM nodes n WHERE n.proxmox_id = w.connection_id AND n.pve_vmid = w.vmid)
 )
 SELECT c.id AS connection_id, t.vmid::integer AS vmid, t.watched::boolean AS watched, t.label::text AS label,
-       c.name AS connection_name, coalesce(bp.max_age_hours, 30)::integer AS max_age_hours,
+       c.name AS connection_name, coalesce(bp.max_age_hours, 192)::integer AS max_age_hours,
        c.backup_checked_at, c.backup_error, c.last_error,
        n.id AS node_id, n.hostname AS node_hostname, n.cluster_id, cl.name AS cluster_name,
        r.name AS guest_name, r.type AS guest_type,
