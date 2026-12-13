@@ -48,7 +48,7 @@ func TestBuildAuthentik(t *testing.T) {
 		"allow proto tcp from 192.168.103.242 to any port 2379",
 		"allow proto tcp from 192.168.103.244 to any port 2380",
 		"allow proto tcp from 192.168.103.241 to any port 8008",
-		"allow proto tcp from 192.168.0.0/16 to any port 5432",
+		"allow proto tcp from 192.168.103.242 to any port 5432",
 		"allow proto tcp from 192.168.103.242 to any port 6379",
 		"allow proto tcp from 192.168.0.0/16 to any port 9000",
 		"allow proto vrrp from 192.168.103.241 to any",
@@ -63,6 +63,11 @@ func TestBuildAuthentik(t *testing.T) {
 		}
 		if strings.Contains(r, "port 2379") && strings.Contains(r, "192.168.0.0/16") {
 			t.Errorf("etcd voor het hele LAN: %s", r)
+		}
+		// Hardening 13/12: de template zegt PostgreSQL alleen voor de clusternodes;
+		// Patroni uit de catalogus zet het niet meer voor het LAN open.
+		if strings.HasSuffix(r, "port 5432") && (strings.Contains(r, "192.168.0.0/16") || strings.Contains(r, "10.0.0.0/8")) {
+			t.Errorf("PostgreSQL voor het hele LAN: %s", r)
 		}
 	}
 	// 172.16.0.0/12 voor PostgreSQL vanuit de containers valt al onder het LAN.
@@ -90,6 +95,39 @@ func TestBuildAuthentik(t *testing.T) {
 	}
 	if Build(in).Hash != p.Hash {
 		t.Error("hash niet stabiel")
+	}
+}
+
+// Pentest 13/12: op een cssthema-node PostgreSQL alleen van de clusternodes en
+// poort 80 (nginx, in de catalogus voor iedereen) alleen voor het LAN, zoals
+// de template zegt.
+func TestBuildCssthemaTemplateWins(t *testing.T) {
+	in := Input{Template: "cssthema", Units: []string{"patroni", "etcd", "keepalived", "cf-cssthema-api", "nginx", "ssh"},
+		Keepalived: true, Peers: []string{"192.168.114.155", "192.168.114.156"}, VIPs: []string{"192.168.114.160", "192.168.114.161"}, Settings: testSettings,
+		Ports: []Port{
+			{Proto: "tcp", Port: 80, Addr: "0.0.0.0", Process: "nginx", Unit: "nginx", Listening: true},
+			{Proto: "tcp", Port: 5432, Addr: "0.0.0.0", Process: "postgres", Unit: "patroni", Listening: true},
+			{Proto: "tcp", Port: 5433, Addr: "127.0.0.1", Process: "postgres", Unit: "postgresql@17-cssthemaoud", Listening: true},
+		}}
+	p := Build(in)
+	rules := ruleStrings(p)
+	for _, want := range []string{
+		"allow proto tcp from 192.168.114.155 to any port 5432",
+		"allow proto tcp from 192.168.114.161 to any port 5432",
+		"allow proto tcp from 192.168.0.0/16 to any port 80",
+	} {
+		if !slices.Contains(rules, want) {
+			t.Errorf("geen %q in\n%s", want, strings.Join(rules, "\n"))
+		}
+	}
+	for _, r := range rules {
+		if strings.HasSuffix(r, "port 5432") && strings.Contains(r, "192.168.0.0/16") || strings.Contains(r, "from any to any port 80") ||
+			strings.Contains(r, "port 5433") {
+			t.Errorf("te ruim: %s", r)
+		}
+	}
+	if e := findEntry(p, "tcp", "80"); e == nil || e.Class != ClassLAN || e.Process != "nginx" {
+		t.Errorf("poort 80: %+v", e)
 	}
 }
 

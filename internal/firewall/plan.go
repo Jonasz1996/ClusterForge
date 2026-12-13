@@ -115,9 +115,13 @@ func Build(in Input) Plan {
 }
 
 type builder struct {
-	in       Input
-	entries  []Entry
-	seen     map[string]int // proto/port/class → index
+	in      Input
+	entries []Entry
+	seen    map[string]int // proto/port/class → index
+	// tmpl: de klasse die de template voor een proto/poort opgeeft. Die wint
+	// van de catalogus (hardening 13/12): Patroni en PostgreSQL zetten 5432
+	// anders ook voor het hele LAN open, naast de clusterregel van de template.
+	tmpl     map[string]string
 	warnings []string
 	closed   map[string]string // proto/port → reden
 	// vrrpMissing: zie Plan.VRRPMissing.
@@ -160,6 +164,9 @@ func (b *builder) resolve(class string) ([]string, string) {
 // add zet een poort open (of noteert waarom niet). Een poort met dezelfde
 // klasse komt één keer.
 func (b *builder) add(e Entry) {
+	if c, ok := b.tmpl[e.Proto+"/"+e.Port]; ok && (e.Origin == "unit" || e.Origin == "listening" || e.Origin == "remembered") && !e.Unknown && e.State == "" {
+		e.Class = c
+	}
 	key := e.Proto + "/" + e.Port + "/" + e.Class
 	if i, ok := b.seen[key]; ok {
 		cur := &b.entries[i]
@@ -209,7 +216,11 @@ func (b *builder) ssh() {
 }
 
 func (b *builder) template() {
+	b.tmpl = map[string]string{}
 	for _, p := range Templates[b.in.Template] {
+		if _, ok := b.tmpl[p.Proto+"/"+p.Port]; !ok {
+			b.tmpl[p.Proto+"/"+p.Port] = p.Class
+		}
 		b.add(Entry{Proto: p.Proto, Port: p.Port, Software: "template " + b.in.Template, Label: p.Label, Class: p.Class, Origin: "template"})
 	}
 }
