@@ -22,6 +22,9 @@ type RelayNode = {
   growing: boolean;
   ntfy?: "" | "off" | "ok" | "down";
   ntfy_version?: string;
+  ntfy_auth?: string;
+  ntfy_tokens?: number;
+  ntfy_auth_drift?: boolean;
   at: string;
   error?: string;
 };
@@ -82,6 +85,13 @@ export function MailRelayCard({ clusterId, isAdmin }: { clusterId: string; isAdm
                 </Badge>
                 {n.ntfy === "ok" && <Badge tone="green">ntfy {n.ntfy_version}</Badge>}
                 {n.ntfy === "down" && <Badge tone="red">ntfy draait niet</Badge>}
+                {n.ntfy === "ok" && n.ntfy_auth && (
+                  <span title={`Hash van de ntfy-gebruikers, tokens en rechten: ${n.ntfy_auth}`}>
+                    <Badge tone={n.ntfy_auth_drift ? "amber" : "slate"}>
+                      {n.ntfy_auth_drift ? "ntfy-gebruikers wijken af" : "ntfy-gebruikers gelijk"} · {n.ntfy_tokens ?? 0} tokens · {n.ntfy_auth}
+                    </Badge>
+                  </span>
+                )}
               </>
             )}
           </li>

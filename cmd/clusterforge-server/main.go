@@ -799,6 +799,8 @@ func serve() error {
 	loop("aiverslag", aivSvc.Watch)
 	loop("mailrelay", mrl.Watch)
 	loop("ntfyenv", mrl.WatchEnv)
+	// Bug 13/12: gebruikers en tokens van ntfy gelijk op elke relay-node.
+	loop("ntfysync", mrl.WatchAuth)
 	loop("centralemeldingen", mcs.Loop)
 	loop("zfstune", zfs.Watch)
 	loop("dockernet", dnet.Watch)

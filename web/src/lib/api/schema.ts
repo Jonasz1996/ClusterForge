@@ -12680,6 +12680,12 @@ export interface components {
             /** @description ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down */
             ntfy?: string;
             ntfy_version?: string;
+            /** @description Hash (12 tekens) over de ntfy-gebruikers, tokens en rechten op deze node; nooit een token */
+            ntfy_auth?: string;
+            /** @description Aantal ntfy-tokens op deze node */
+            ntfy_tokens?: number;
+            /** @description De ntfy-gebruikers wijken af van de VIP-node, ook na het gelijkzetten */
+            ntfy_auth_drift?: boolean;
             /** Format: date-time */
             at: string;
             error?: string;

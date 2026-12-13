@@ -106,6 +106,23 @@ Het wachtwoord van de ntfy-beheerder (`ntfy_user`, standaard beheer) toont
 **Wachtwoord tonen…** op de kaart ntfy, ook na je code of wachtwoord en met een
 regel in het logboek (`ntfy.password_revealed`).
 
+### Gebruikers en tokens gelijk op elke node (lus ntfysync)
+
+Wat ClusterForge zelf zet (de beheerder, `clusterforge`, `app-<naam>`,
+`read-<naam>`) is op elke node gelijk. Wat je met de hand maakt (in de webapp
+van ntfy of met `ntfy token add`) komt alleen in de `user.db` van die ene node.
+Om de 5 minuten (en bij **Opnieuw meten**) leest ClusterForge de `user.db` van
+elke relay-node en zet de handgemaakte gebruikers, tokens en rechten op elke
+node; daarna herstart `cf-ntfy` daar. Wat bij de vorige ronde overal stond en nu
+op de VIP-node weg is, verdwijnt overal. Wijkt wat ClusterForge zet af terwijl
+`ntfy.conf` gelijk is, dan herstart `cf-ntfy` op die node (hoogstens één keer
+per uur); bij een andere `ntfy.conf` vraagt de melding om **Toepassen**. Elke
+node toont op de kaart een hash van zijn gebruikers en tokens; verschillen
+geven `ntfy.auth_drift` (prio 4, Wat moet ik doen) en `ntfy.auth_ok` zodra ze
+weer gelijk zijn. Tokens staan nooit in het logboek of een melding: alleen de
+gebruiker en de laatste 4 tekens. Voor elke wijziging blijft een kopie
+`user.db.cf-voor-sync` naast de `user.db`.
+
 ## Centrale meldingen (plugin centrale-meldingen)
 
 Plan van 8/12: één centraal meldingsysteem (ntfy op de Postfix-relay) waarop

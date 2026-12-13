@@ -14008,6 +14008,9 @@ components:
         growing: { type: boolean, description: De wachtrij groeide de laatste drie metingen }
         ntfy: { type: string, description: "ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down" }
         ntfy_version: { type: string }
+        ntfy_auth: { type: string, description: "Hash (12 tekens) over de ntfy-gebruikers, tokens en rechten op deze node; nooit een token" }
+        ntfy_tokens: { type: integer, description: Aantal ntfy-tokens op deze node }
+        ntfy_auth_drift: { type: boolean, description: "De ntfy-gebruikers wijken af van de VIP-node, ook na het gelijkzetten" }
         at: { type: string, format: date-time }
         error: { type: string }
     NtfyInfo:

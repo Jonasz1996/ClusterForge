@@ -802,6 +802,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	actions = append(actions, SeaweedActions...)
 	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
 	actions = append(actions, VIPReachActions...)
+	// ntfy-gebruikers per relay-node gelijkgezet of verschillend (bug 13/12):
+	// altijd.
+	actions = append(actions, NtfyAuthActions...)
 	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check (Jonas
 	// 13/12): altijd, één melding per bevinding.
 	actions = append(actions, "security.cve_critical")
@@ -1142,6 +1145,15 @@ func (s *Service) eventMessage(ctx context.Context, r Rules, e audit.Entry, envs
 		m.Body = e.Summary + ". Was jij het niet, kijk dan in het logboek vanaf welk adres en blokkeer het in de firewall of CrowdSec."
 		m.Tags = []string{"lock"}
 		return m, true
+	}
+	if strings.HasPrefix(e.Action, "ntfy.auth_") {
+		if mm, ok := ntfyAuthMessage(e); ok {
+			mm.At, mm.Event, mm.Cluster, mm.Node = m.At, m.Event, m.Cluster, m.Node
+			if r.Link != "" {
+				mm.Link = r.Link + "/logboek"
+			}
+			return mm, true
+		}
 	}
 	if strings.HasPrefix(e.Action, "vipreach.") {
 		if mm, ok := vipReachMessage(e); ok {

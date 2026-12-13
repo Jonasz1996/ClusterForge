@@ -121,6 +121,8 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "seaweedlost:" + cluster, true, e.Action == "seaweed.fsck_lost_resolved"
 	case "seaweed.fsck_partial", "seaweed.fsck_partial_resolved":
 		return "seaweedpartial:" + cluster, true, e.Action == "seaweed.fsck_partial_resolved"
+	case "ntfy.auth_drift", "ntfy.auth_ok":
+		return "ntfyauth:" + cluster, true, e.Action == "ntfy.auth_ok"
 	case "vipreach.unreachable", "vipreach.reachable", "vipreach.garp_fixed":
 		return "vipreach:" + e.Subject.ID, true, e.Action != "vipreach.unreachable"
 	case "seaweed.mount_404_storm", "seaweed.mount_404_ok":

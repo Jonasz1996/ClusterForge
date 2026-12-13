@@ -15260,7 +15260,16 @@ type MailRelayNode struct {
 	NodeId   openapi_types.UUID `json:"node_id"`
 
 	// Ntfy ntfy op deze node (template 1.1.0): leeg (geen ntfy-ctl.sh), off, ok of down
-	Ntfy        *string `json:"ntfy,omitempty"`
+	Ntfy *string `json:"ntfy,omitempty"`
+
+	// NtfyAuth Hash (12 tekens) over de ntfy-gebruikers, tokens en rechten op deze node; nooit een token
+	NtfyAuth *string `json:"ntfy_auth,omitempty"`
+
+	// NtfyAuthDrift De ntfy-gebruikers wijken af van de VIP-node, ook na het gelijkzetten
+	NtfyAuthDrift *bool `json:"ntfy_auth_drift,omitempty"`
+
+	// NtfyTokens Aantal ntfy-tokens op deze node
+	NtfyTokens  *int    `json:"ntfy_tokens,omitempty"`
 	NtfyVersion *string `json:"ntfy_version,omitempty"`
 	Online      bool    `json:"online"`
 	Queue       int     `json:"queue"`

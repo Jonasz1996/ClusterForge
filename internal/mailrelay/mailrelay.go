@@ -61,10 +61,17 @@ type NodeStatus struct {
 	Growing bool `json:"growing"`
 	// Ntfy (template 1.1.0): "" zonder ntfy-ctl.sh (1.0.0), "off", "ok" of
 	// "down".
-	Ntfy        string    `json:"ntfy"`
-	NtfyVersion string    `json:"ntfy_version,omitempty"`
-	At          time.Time `json:"at"`
-	Error       string    `json:"error,omitempty"`
+	Ntfy        string `json:"ntfy"`
+	NtfyVersion string `json:"ntfy_version,omitempty"`
+	// NtfyAuth is de hash over de gebruikers, tokens en rechten van ntfy op
+	// deze node (bug 13/12: user.db verschilde per node); NtfyTokens het
+	// aantal tokens; NtfyAuthDrift: anders dan de VIP-node na het
+	// gelijkzetten (lus ntfysync).
+	NtfyAuth      string    `json:"ntfy_auth,omitempty"`
+	NtfyTokens    int       `json:"ntfy_tokens,omitempty"`
+	NtfyAuthDrift bool      `json:"ntfy_auth_drift,omitempty"`
+	At            time.Time `json:"at"`
+	Error         string    `json:"error,omitempty"`
 }
 
 // Notice is een melding voor "Wat moet ik doen".
@@ -99,6 +106,13 @@ type Service struct {
 	hist   map[uuid.UUID][]int
 	// measuring: clusters waarvan een meting op de achtergrond loopt.
 	measuring map[uuid.UUID]bool
+
+	// authMu: één ronde ntfy-gebruikers gelijkzetten tegelijk; auth is de
+	// stand per cluster (onder mu). AuthSettle is de wachttijd na een
+	// herstart van ntfy (tests: kort).
+	authMu     sync.Mutex
+	auth       map[uuid.UUID]*authState
+	AuthSettle time.Duration
 }
 
 func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner *jobs.Runner, run Runner) *Service {
@@ -260,6 +274,9 @@ func (s *Service) Refresh(ctx context.Context, cluster *uuid.UUID) ([]NodeStatus
 			s.hist[n.id] = h
 			st.Growing = Growing(h)
 		}
+		if prev, ok := s.status[n.id]; ok && st.Ntfy == "ok" {
+			st.NtfyAuth, st.NtfyTokens, st.NtfyAuthDrift = prev.NtfyAuth, prev.NtfyTokens, prev.NtfyAuthDrift
+		}
 		s.status[n.id] = st
 		s.mu.Unlock()
 		out = append(out, st)
@@ -321,7 +338,19 @@ func (s *Service) Status(ctx context.Context, cluster uuid.UUID, fresh bool) ([]
 	// Nu meten, maar nooit langer dan de browser wacht.
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
-	return s.Refresh(ctx, &cluster)
+	out, err := s.Refresh(ctx, &cluster)
+	if err != nil {
+		return out, err
+	}
+	// Ook de ntfy-gebruikers vergelijken en gelijkzetten (bug 13/12).
+	if auth, err := s.SyncAuth(ctx, cluster); err == nil {
+		for i := range out {
+			if a, ok := auth[out[i].NodeID]; ok {
+				out[i].NtfyAuth, out[i].NtfyTokens, out[i].NtfyAuthDrift = a.Fingerprint, a.Tokens, a.Drift
+			}
+		}
+	}
+	return out, nil
 }
 
 // measureLater meet een cluster op de achtergrond, één keer tegelijk.
@@ -404,6 +433,7 @@ func (s *Service) Notices() []Notice {
 				Text: fmt.Sprintf("De wachtrij op %s (%s) groeit: nu %d mails", st.Hostname, st.Cluster, st.Queue)})
 		}
 	}
+	out = append(out, s.authNotices()...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Text < out[j].Text })
 	return out
 }

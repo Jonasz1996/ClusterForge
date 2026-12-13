@@ -64,6 +64,7 @@ var eventPriority = map[string]int{
 	"clusterforge.standby_image_failed":      PrioDegraded,
 	"zfs.arc_prune_alarm":                    PrioDegraded,
 	"vip.flapping":                           PrioDegraded,
+	"ntfy.auth_drift":                        PrioDegraded,
 	"node.service_crashloop":                 PrioDegraded,
 	"backup.db_dump_failed":                  PrioDegraded,
 	"configbackup.failed":                    PrioDegraded,
