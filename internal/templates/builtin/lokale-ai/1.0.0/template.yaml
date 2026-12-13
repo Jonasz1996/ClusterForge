@@ -204,7 +204,7 @@ checks:
 services:
   # Bewust zonder Ollama en Docker: die mag ClusterForge hier niet herstarten.
   - { name: lokale-ai, kind: web, unit: lokale-ai, port: "{{ .params.lai_port }}", depends_on: [lokale-ai-helper], strength: soft }
-  - { name: lokale-ai-helper, kind: worker, unit: lokale-ai-helper }
+  - { name: lokale-ai-helper, kind: app, unit: lokale-ai-helper }
 
 runbook:
   restart: >-
