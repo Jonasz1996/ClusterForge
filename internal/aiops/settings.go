@@ -39,8 +39,12 @@ type Settings struct {
 	ReleaseAtEnd  bool
 	AllowCommands bool
 	ViewerAccess  bool
-	UpdatedAt     *time.Time
-	UpdatedBy     *uuid.UUID
+	// CVENightly: elke nacht de AI-CVE-check (plugin ai-diagnose) rond
+	// CVEHour (uur van de server).
+	CVENightly bool
+	CVEHour    int
+	UpdatedAt  *time.Time
+	UpdatedBy  *uuid.UUID
 
 	// Provider is het model: ProviderOllama (de lokale Ollama, standaard)
 	// of ProviderAnthropic (de API van Anthropic, alleen als een beheerder
@@ -97,7 +101,7 @@ func Defaults() Settings {
 	return Settings{
 		OllamaURL: DefaultURL, Model: DefaultModel, NumCtx: DefaultNumCtx, Windows: DefaultWindows,
 		RequestTimeout: DefaultTimeout * time.Second, MaxWait: DefaultMaxWait * time.Minute, ReleaseAtEnd: true,
-		Provider: ProviderOllama, CloudModel: DefaultCloudModel, KillSwitchEnv: killEnv(),
+		Provider: ProviderOllama, CloudModel: DefaultCloudModel, KillSwitchEnv: killEnv(), CVENightly: true, CVEHour: 2,
 	}
 }
 
@@ -172,6 +176,9 @@ func (s *Settings) Validate() error {
 	if s.MaxWait < time.Minute || s.MaxWait > 24*time.Hour {
 		return ValidationError{"max_wait_minutes", "de wachttijd in de wachtrij ligt tussen 1 en 1440 minuten"}
 	}
+	if s.CVEHour < 0 || s.CVEHour > 23 {
+		return ValidationError{"cve_hour", "het uur van de CVE-check ligt tussen 0 en 23"}
+	}
 	if s.Provider == "" {
 		s.Provider = ProviderOllama
 	}
@@ -201,10 +208,10 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	err := s.pool.QueryRow(ctx, `SELECT ollama_url, model, num_ctx, windows, request_timeout_s, max_wait_min, release_at_end,
 		allow_commands, viewer_access, updated_at, updated_by, kill_switch, kill_switch_at, kill_switch_by, provider, cloud_model,
 		cloud_key_enc, cloud_key_id, cloud_key_last4,
-		coalesce((SELECT username FROM users WHERE users.id = ai_settings.kill_switch_by), '') FROM ai_settings WHERE id`).Scan(
+		coalesce((SELECT username FROM users WHERE users.id = ai_settings.kill_switch_by), ''), cve_nightly, cve_hour FROM ai_settings WHERE id`).Scan(
 		&st.OllamaURL, &st.Model, &st.NumCtx, &st.Windows, &timeout, &wait, &st.ReleaseAtEnd, &st.AllowCommands, &st.ViewerAccess,
 		&st.UpdatedAt, &st.UpdatedBy, &st.KillSwitch, &st.KillSwitchAt, &st.KillSwitchBy, &st.Provider, &st.CloudModel,
-		&st.cloudKeyEnc, &st.cloudKeyID, &st.CloudKeyLast4, &st.KillSwitchByName)
+		&st.cloudKeyEnc, &st.cloudKeyID, &st.CloudKeyLast4, &st.KillSwitchByName, &st.CVENightly, &st.CVEHour)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Defaults(), nil
 	}
@@ -250,13 +257,15 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, by *uuid
 		return Settings{}, ValidationError{"cloud_key", "vul een API-sleutel van Anthropic in om het cloudmodel te gebruiken"}
 	}
 	_, err = s.pool.Exec(ctx, `INSERT INTO ai_settings (id, ollama_url, model, num_ctx, windows, request_timeout_s, max_wait_min,
-		release_at_end, allow_commands, viewer_access, updated_at, updated_by, provider, cloud_model, cloud_key_enc, cloud_key_id, cloud_key_last4)
-		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12, $13, $14, $15)
+		release_at_end, allow_commands, viewer_access, updated_at, updated_by, provider, cloud_model, cloud_key_enc, cloud_key_id, cloud_key_last4,
+		cve_nightly, cve_hour)
+		VALUES (true, $1, $2, $3, $4, $5, $6, $7, $8, $9, now(), $10, $11, $12, $13, $14, $15, $16, $17)
 		ON CONFLICT (id) DO UPDATE SET ollama_url = $1, model = $2, num_ctx = $3, windows = $4, request_timeout_s = $5,
 		max_wait_min = $6, release_at_end = $7, allow_commands = $8, viewer_access = $9, updated_at = now(), updated_by = $10,
-		provider = $11, cloud_model = $12, cloud_key_enc = $13, cloud_key_id = $14, cloud_key_last4 = $15`,
+		provider = $11, cloud_model = $12, cloud_key_enc = $13, cloud_key_id = $14, cloud_key_last4 = $15,
+		cve_nightly = $16, cve_hour = $17`,
 		in.OllamaURL, in.Model, in.NumCtx, in.Windows, int(in.RequestTimeout/time.Second), int(in.MaxWait/time.Minute),
-		in.ReleaseAtEnd, in.AllowCommands, in.ViewerAccess, by, in.Provider, in.CloudModel, enc, keyID, l4)
+		in.ReleaseAtEnd, in.AllowCommands, in.ViewerAccess, by, in.Provider, in.CloudModel, enc, keyID, l4, in.CVENightly, in.CVEHour)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -277,6 +286,8 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, by *uuid
 	change("viewer_access", cur.ViewerAccess, in.ViewerAccess)
 	change("provider", cur.Provider, in.Provider)
 	change("cloud_model", cur.CloudModel, in.CloudModel)
+	change("cve_nightly", cur.CVENightly, in.CVENightly)
+	change("cve_hour", cur.CVEHour, in.CVEHour)
 	if keyChanged != "" {
 		diff["cloud_key"] = keyChanged
 	}

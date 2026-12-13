@@ -13,6 +13,7 @@ const sections = [
   { key: "/kwetsbaarheden/verharding", label: "Verharding" },
   { key: "/kwetsbaarheden/baseline", label: "Baseline" },
   { key: "/kwetsbaarheden/updates", label: "Updates" },
+  { key: "/kwetsbaarheden/ai", label: "AI-advies" },
   { key: "/kwetsbaarheden/scans", label: "Scans" },
   { key: "/kwetsbaarheden/tools", label: "Tools" },
   { key: "/kwetsbaarheden/scopes", label: "Eigen scopes" },

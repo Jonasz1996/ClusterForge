@@ -59,6 +59,9 @@ func (s *Service) Tick(ctx context.Context) bool {
 		s.log.WarnContext(ctx, "AI: verlopen vragen", "err", err)
 	}
 	s.prune(ctx, now)
+	if st, err := s.Settings(ctx); err == nil {
+		s.cveSchedule(ctx, st)
+	}
 	var waiting bool
 	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ai_jobs WHERE status = 'queued')`).Scan(&waiting); err != nil || !waiting {
 		return false
@@ -154,6 +157,8 @@ func (s *Service) run(ctx context.Context, st Settings, g Gate, j Job) {
 	switch j.Kind {
 	case "ask":
 		err = s.runAsk(jctx, st, g, j)
+	case "cve":
+		err = s.runCVE(jctx, st, g, j)
 	case "scan", "diagnose":
 		var id uuid.UUID
 		id, err = s.runScan(jctx, st, g, j)

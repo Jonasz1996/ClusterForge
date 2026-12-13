@@ -3101,6 +3101,54 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
+  /ai/cve:
+    get:
+      operationId: listAiCve
+      summary: "Het advies van de AI-CVE-check bij de open kwetsbaarheden: KEV en kritiek eerst (admin, plugin ai-diagnose)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiCveOverview" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startAiCve
+      summary: >-
+        De AI-CVE-check nu starten (admin): de AI weegt de bevindingen zonder
+        actueel advies (uitbuitbaar, prioriteit, fix). Loopt ook elke nacht.
+      responses:
+        "202":
+          description: In de wachtrij
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiJob" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /ai/cve/{findingId}/fix:
+    post:
+      operationId: proposeAiCveFix
+      summary: >-
+        Oplossen (admin): maakt van het advies een voorstel dat op Ja wacht, een
+        gewone update (rolling per cluster als de bevinding op meer leden open
+        staat, snapshot vooraf). Uitvoeren gaat via /ai/actions/{actionId}/execute.
+        Proxmox-hosts, PBS, OPNsense en TrueNAS krijgen geen knop (409 host_only).
+      parameters:
+        - { name: findingId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Het voorstel
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiAction" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
   /ai/kill-switch:
     post:
       operationId: setAiKillSwitch
@@ -13392,7 +13440,7 @@ components:
         since: { type: integer, format: int64, description: Unix-seconden }
     AiSettings:
       type: object
-      required: [ollama_url, model, num_ctx, windows, windows_label, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access, updated_at, provider, cloud_model, cloud_key_set, cloud_key_last4, kill_switch, kill_switch_env, kill_switch_at, kill_switch_by]
+      required: [ollama_url, model, num_ctx, windows, windows_label, request_timeout_seconds, max_wait_minutes, release_at_end, allow_commands, viewer_access, updated_at, provider, cloud_model, cloud_key_set, cloud_key_last4, kill_switch, kill_switch_env, kill_switch_at, kill_switch_by, cve_nightly, cve_hour]
       properties:
         provider: { type: string, enum: [ollama, anthropic], description: "Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)" }
         cloud_model: { type: string, description: "Het model van Anthropic, zoals claude-opus-5-5" }
@@ -13402,6 +13450,8 @@ components:
         kill_switch_env: { type: boolean, description: "De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH)" }
         kill_switch_at: { type: string, format: date-time, nullable: true }
         kill_switch_by: { type: string, description: "Wie de kill-switch het laatst omzette" }
+        cve_nightly: { type: boolean, description: "Elke nacht de AI-CVE-check (plugin ai-diagnose)" }
+        cve_hour: { type: integer, description: "Het uur van de nachtelijke CVE-check (servertijd, 0-23)" }
         ollama_url: { type: string, description: "Het adres van Ollama, zoals http://192.168.10.151:11434" }
         model: { type: string, description: "Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander" }
         num_ctx: { type: integer, description: "De contextgrootte; dezelfde als de andere gebruikers van het model, anders laadt Ollama het opnieuw" }
@@ -13430,6 +13480,8 @@ components:
         cloud_model: { type: string, maxLength: 64 }
         cloud_key: { type: string, maxLength: 300, description: "Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden" }
         clear_cloud_key: { type: boolean, description: De bewaarde sleutel wissen }
+        cve_nightly: { type: boolean, description: "De nachtelijke AI-CVE-check aan of uit" }
+        cve_hour: { type: integer, minimum: 0, maximum: 23, description: "Het uur van de nachtelijke CVE-check (servertijd)" }
         password: { type: string }
         totp_code: { type: string }
     AiModel:
@@ -13477,7 +13529,7 @@ components:
       required: [id, kind, status, attempts, error, result_id, created_at, deadline, started_at, finished_at, position, waiting, progress]
       properties:
         id: { type: string, format: uuid }
-        kind: { type: string, enum: [ask, scan, diagnose] }
+        kind: { type: string, enum: [ask, scan, diagnose, cve] }
         status: { type: string, enum: [queued, running, done, failed, timeout, canceled] }
         attempts: { type: integer }
         error: { type: string }
@@ -13556,7 +13608,7 @@ components:
       required: [id, source, tool, label, title, reason, risk, args, method, path, body, confirm_fields, status, created_at, expires_at, decided_by, decided_at, result_status, result, job_id, conversation_id, scan_id]
       properties:
         id: { type: string, format: uuid }
-        source: { type: string, enum: [assistant, scan, api, diagnose] }
+        source: { type: string, enum: [assistant, scan, api, diagnose, cve] }
         tool: { type: string }
         label: { type: string }
         title: { type: string }
@@ -13622,13 +13674,49 @@ components:
         input_chars: { type: integer, description: Hoeveel tekens van de toestand het model kreeg }
         dropped: { type: array, items: { type: string }, description: Delen die niet in de context pasten }
         actions: { type: array, items: { $ref: "#/components/schemas/AiAction" } }
+    AiCveNote:
+      type: object
+      description: Het advies van de AI-CVE-check bij één open bevinding van Kwetsbaarheden.
+      required: [finding_id, kind, key, severity, title, summary, node_id, hostname, cluster, host_kind, kev, priority, exploitable, reason, fix_kind, fix, command, model, analyzed_at, stale, action_id, fixable]
+      properties:
+        finding_id: { type: string, format: uuid }
+        kind: { type: string, description: "cve (apt), tools (image of app-map), pentest of netwerk" }
+        key: { type: string }
+        severity: { type: string, description: De ernst volgens Kwetsbaarheden }
+        title: { type: string }
+        summary: { type: string }
+        node_id: { type: string, format: uuid, nullable: true }
+        hostname: { type: string }
+        cluster: { type: string }
+        host_kind: { type: string, description: "lxc, vm, proxmox, pbs, opnsense, truenas of leeg" }
+        kev: { type: boolean, description: Actief misbruikt (CISA KEV) }
+        priority: { type: string, enum: [kritiek, hoog, middel, laag, info] }
+        exploitable: { type: string, enum: [ja, nee, onbekend] }
+        reason: { type: string }
+        fix_kind: { type: string, enum: [apt, image, config, niets] }
+        fix: { type: string }
+        command: { type: string }
+        model: { type: string }
+        analyzed_at: { type: string, format: date-time }
+        stale: { type: boolean, description: De bevinding veranderde sinds het advies; de volgende ronde weegt ze opnieuw }
+        action_id: { type: string, format: uuid, nullable: true, description: Het voorstel dat nog wacht of loopt }
+        fixable: { type: boolean, description: Er is een knop Oplossen }
+    AiCveOverview:
+      type: object
+      required: [items, stale, job]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AiCveNote" } }
+        stale: { type: integer, description: Open bevindingen zonder actueel advies }
+        job:
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/AiJob" }]
     AiAuditEntry:
       type: object
       required: [id, at, source, kind, tool, args, ok, status, error, duration_ms, username, token_name, job_id, action_id, ip]
       properties:
         id: { type: integer, format: int64 }
         at: { type: string, format: date-time }
-        source: { type: string, enum: [assistant, scan, api, gui, diagnose] }
+        source: { type: string, enum: [assistant, scan, api, gui, diagnose, cve] }
         kind: { type: string, enum: [read, model, propose, execute, reject, guard, killswitch] }
         tool: { type: string }
         args: { description: De invoer (bij model de tellers) }
@@ -14573,7 +14661,7 @@ components:
           description: >-
             Leeg of weg = alle lees-routes (zoals voorheen). Anders mag het
             token alleen die capabilities lezen: 'pentest' = enkel de
-            pentest-inventaris (/api/v1/pentest/nodes), 'dashboard' = enkel de
+            pentest-inventaris (GET /api/v1/pentest/nodes) en de bevindingen sturen (POST /api/v1/pentest/findings), 'dashboard' = enkel de
             dashboard-API, 'metrics' = enkel /api/v1/metrics (Prometheus-
             formaat) en /api/v1/data (tabellen voor Power BI), alleen voor een token voor alle clusters. Least-privilege.
             De AI-API (/api/ai/v1, plugin ai, alleen voor een token voor alle clusters): 'ai.read' = alles lezen
@@ -20975,6 +21063,11 @@ components:
           properties:
             full: { type: boolean, description: full-upgrade in plaats van upgrade }
             autoremove: { type: boolean }
+            only:
+              type: array
+              maxItems: 200
+              items: { type: string, pattern: "^[a-z0-9][a-z0-9+.-]{0,99}$" }
+              description: "Alleen deze pakketten bijwerken (beveiligingsupdates; agentprotocol 69). Leeg is alles."
         docker:
           type: object
           properties:

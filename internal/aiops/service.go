@@ -141,6 +141,8 @@ type Service struct {
 	tags      []ModelInfo
 	tagsAt    time.Time
 	lastPrune time.Time
+	// cveAt: de laatste keer dat de planning van de CVE-check keek.
+	cveAt time.Time
 	// Het cloudmodel: laatst gecontroleerd (model, tijd) en zijn context.
 	cloudOK  string
 	cloudAt  time.Time

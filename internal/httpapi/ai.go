@@ -64,6 +64,10 @@ func (s *Server) aiError(w http.ResponseWriter, r *http.Request, err error) bool
 		writeError(w, http.StatusConflict, "not_pending", err.Error())
 	case errors.Is(err, aiops.ErrKilled):
 		writeError(w, http.StatusConflict, "killed", err.Error())
+	case errors.As(err, new(aiops.GuardError)):
+		var ge aiops.GuardError
+		errors.As(err, &ge)
+		writeError(w, http.StatusConflict, ge.Code, ge.Msg)
 	default:
 		s.internalError(w, r, err)
 	}
@@ -94,7 +98,7 @@ func aiSettingsOut(st aiops.Settings) gen.AiSettings {
 		RequestTimeoutSeconds: int(st.RequestTimeout / time.Second), MaxWaitMinutes: int(st.MaxWait / time.Minute),
 		ReleaseAtEnd: st.ReleaseAtEnd, AllowCommands: st.AllowCommands, ViewerAccess: st.ViewerAccess, UpdatedAt: nullTime(st.UpdatedAt),
 		Provider: gen.AiSettingsProvider(st.Provider), CloudModel: st.CloudModel, CloudKeySet: st.CloudKeySet, CloudKeyLast4: st.CloudKeyLast4,
-		KillSwitch: st.Killed(), KillSwitchEnv: st.KillSwitchEnv, KillSwitchAt: nullTime(st.KillSwitchAt), KillSwitchBy: st.KillSwitchByName,
+		KillSwitch: st.Killed(), KillSwitchEnv: st.KillSwitchEnv, KillSwitchAt: nullTime(st.KillSwitchAt), KillSwitchBy: st.KillSwitchByName, CveNightly: st.CVENightly, CveHour: st.CVEHour,
 	}
 }
 
@@ -357,7 +361,14 @@ func (s *Server) UpdateAiSettings(w http.ResponseWriter, r *http.Request) {
 	next := aiops.Settings{OllamaURL: in.OllamaUrl, Model: in.Model, NumCtx: in.NumCtx, Windows: in.Windows,
 		RequestTimeout: time.Duration(in.RequestTimeoutSeconds) * time.Second, MaxWait: time.Duration(in.MaxWaitMinutes) * time.Minute,
 		ReleaseAtEnd: in.ReleaseAtEnd, AllowCommands: in.AllowCommands, ViewerAccess: in.ViewerAccess,
-		Provider: cur.Provider, CloudModel: cur.CloudModel, CloudKey: deref(in.CloudKey), ClearCloudKey: deref(in.ClearCloudKey)}
+		Provider: cur.Provider, CloudModel: cur.CloudModel, CloudKey: deref(in.CloudKey), ClearCloudKey: deref(in.ClearCloudKey),
+		CVENightly: cur.CVENightly, CVEHour: cur.CVEHour}
+	if in.CveNightly != nil {
+		next.CVENightly = *in.CveNightly
+	}
+	if in.CveHour != nil {
+		next.CVEHour = *in.CveHour
+	}
 	if in.Provider != nil {
 		next.Provider = string(*in.Provider)
 	}

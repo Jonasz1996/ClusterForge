@@ -802,6 +802,9 @@ func (s *Service) fromEvents(ctx context.Context, st Settings) ([]Message, error
 	actions = append(actions, SeaweedActions...)
 	// VIP van buiten onbereikbaar (plugin vip-bereik, incident 13/12): altijd.
 	actions = append(actions, VIPReachActions...)
+	// Een nieuwe kritieke kwetsbaarheid volgens de AI-CVE-check (Jonas
+	// 13/12): altijd, één melding per bevinding.
+	actions = append(actions, "security.cve_critical")
 	if len(actions) == 0 {
 		return nil, nil
 	}

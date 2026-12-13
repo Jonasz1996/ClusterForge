@@ -53,7 +53,7 @@ var ToolInfos = []ToolInfo{
 	{ID: protocol.ToolAuditd, Name: "auditd", NoLXC: true,
 		Description: "Kernel-audit: logt wijzigingen aan accounts, sudo, SSH, cron en systemd en commando's als root. Te lezen onder Logs (/var/log/audit/audit.log)."},
 	{ID: protocol.ToolTrivy, Name: "Trivy", Run: true, Docker: true,
-		Description: "Scant de images van de draaiende containers op hoge en kritieke kwetsbaarheden (apt-bron van Aqua Security)."},
+		Description: "Scant de images van de draaiende containers en de pip/npm-pakketten in de app-mappen (/opt, /srv, /var/www) op hoge en kritieke kwetsbaarheden (apt-bron van Aqua Security)."},
 }
 
 // ToolRow is één tool op één node.
@@ -425,6 +425,15 @@ func ToolDrafts(states []protocol.ToolState) []Draft {
 				ids := make([]string, 0, 3)
 				for _, v := range firstNVulns(img.Vulns, 3) {
 					ids = append(ids, v.ID+" ("+v.Pkg+")")
+				}
+				if dir, ok := strings.CutPrefix(img.Image, "app:"); ok {
+					// Een app-map (pip, npm): de pakketten van de app zelf.
+					out = append(out, Draft{Kind: KindTools, Key: "app:" + dir, Severity: sev,
+						Detail:  map[string]any{"tool": st.Tool, "image": img.Image, "dir": dir, "counts": img.Counts, "vulns": img.Vulns, "ended": run.Ended},
+						Title:   fmt.Sprintf("App-map %s: %d kritieke en %d hoge kwetsbaarheden (pip/npm)", dir, crit, high),
+						Summary: strings.Join(ids, " · "),
+						Fix:     "Werk de pakketten van de app bij (requirements of lockfile naar de opgeloste versie, opnieuw installeren en de dienst herstarten), of werk de app zelf bij naar een versie die ze al meebrengt."})
+					continue
 				}
 				out = append(out, Draft{Kind: KindTools, Key: "image:" + img.Image, Severity: sev,
 					Detail:  map[string]any{"tool": st.Tool, "image": img.Image, "counts": img.Counts, "vulns": img.Vulns, "ended": run.Ended},

@@ -316,13 +316,24 @@ var toolDefs = map[string]toolDef{
 			"curl -fsSL https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor --yes -o /etc/apt/keyrings/trivy.gpg && " +
 			"echo 'deb [signed-by=/etc/apt/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb generic main' > /etc/apt/sources.list.d/trivy.list && " +
 			toolApt + " update && " + toolApt + " install trivy",
-		run: "command -v docker >/dev/null || { echo 'geen Docker op deze node'; exit 2; }\n" +
-			"d=" + toolsDir + "/trivy/images; rm -rf $d; mkdir -p $d\n" +
+		// Ook de app-mappen (AI-CVE-check 13/12): pip- en npm-pakketten in
+		// /opt, /srv en /var/www met een lockfile of requirements, als
+		// "app:<map>".
+		run: "d=" + toolsDir + "/trivy/images; rm -rf $d; mkdir -p $d\n" +
 			"trivy image --download-db-only -q || true\n" +
+			"if command -v docker >/dev/null; then\n" +
 			"docker ps --format '{{.Image}}' | sort -u | head -n 50 | while read -r img; do\n" +
 			"  f=$d/$(printf %s \"$img\" | tr -c 'A-Za-z0-9._-' '_')\n" +
 			"  printf '%s' \"$img\" > \"$f.name\"\n" +
 			"  trivy image -q --scanners vuln --severity HIGH,CRITICAL --format json -o \"$f.json\" \"$img\" 2> \"$f.err\"\n" +
+			"done\n" +
+			"fi\n" +
+			"for dir in /opt/* /srv/* /var/www/*; do\n" +
+			"  [ -d \"$dir\" ] || continue\n" +
+			"  find \"$dir\" -maxdepth 3 -not -path '*/node_modules/*' \\( -name 'requirements*.txt' -o -name 'Pipfile.lock' -o -name 'poetry.lock' -o -name 'package-lock.json' -o -name 'yarn.lock' -o -name 'pnpm-lock.yaml' \\) -print -quit 2>/dev/null | grep -q . || continue\n" +
+			"  f=$d/app_$(printf %s \"$dir\" | tr -c 'A-Za-z0-9._-' '_')\n" +
+			"  printf 'app:%s' \"$dir\" > \"$f.name\"\n" +
+			"  trivy fs -q --scanners vuln --pkg-types library --severity HIGH,CRITICAL --skip-dirs '**/node_modules/**/node_modules' --format json -o \"$f.json\" \"$dir\" 2> \"$f.err\"\n" +
 			"done",
 		remove: toolApt + " remove trivy && rm -f /etc/apt/sources.list.d/trivy.list /etc/apt/keyrings/trivy.gpg"},
 }
