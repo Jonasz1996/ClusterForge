@@ -4563,6 +4563,27 @@ func (e SeaweedFsckRunTrigger) Valid() bool {
 	}
 }
 
+// Defines values for SecurityBaselineInputMode.
+const (
+	SecurityBaselineInputModeAuto     SecurityBaselineInputMode = "auto"
+	SecurityBaselineInputModeUit      SecurityBaselineInputMode = "uit"
+	SecurityBaselineInputModeVoorstel SecurityBaselineInputMode = "voorstel"
+)
+
+// Valid indicates whether the value is a known member of the SecurityBaselineInputMode enum.
+func (e SecurityBaselineInputMode) Valid() bool {
+	switch e {
+	case SecurityBaselineInputModeAuto:
+		return true
+	case SecurityBaselineInputModeUit:
+		return true
+	case SecurityBaselineInputModeVoorstel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityScanInputProfile.
 const (
 	Snel      SecurityScanInputProfile = "snel"
@@ -17485,6 +17506,22 @@ type SecurityAcceptInput struct {
 	Note string `json:"note"`
 }
 
+// SecurityBaselineInput Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard.
+type SecurityBaselineInput struct {
+	ClusterId    *openapi_types.UUID        `json:"cluster_id,omitempty"`
+	Files        *bool                      `json:"files,omitempty"`
+	Mode         *SecurityBaselineInputMode `json:"mode,omitempty"`
+	PasswordAuth *bool                      `json:"password_auth,omitempty"`
+	Reset        *bool                      `json:"reset,omitempty"`
+	Scope        *string                    `json:"scope,omitempty"`
+	Services     *bool                      `json:"services,omitempty"`
+	Ssh          *bool                      `json:"ssh,omitempty"`
+	Sysctl       *bool                      `json:"sysctl,omitempty"`
+}
+
+// SecurityBaselineInputMode defines model for SecurityBaselineInput.Mode.
+type SecurityBaselineInputMode string
+
 // SecurityFixInput defines model for SecurityFixInput.
 type SecurityFixInput struct {
 	NodeId openapi_types.UUID `json:"node_id"`
@@ -22386,6 +22423,9 @@ type AcceptRiskFindingJSONRequestBody = RiskAcceptanceInput
 // RiskWhatIfJSONRequestBody defines body for RiskWhatIf for application/json ContentType.
 type RiskWhatIfJSONRequestBody = RiskWhatIfInput
 
+// SetSecurityBaselineJSONRequestBody defines body for SetSecurityBaseline for application/json ContentType.
+type SetSecurityBaselineJSONRequestBody = SecurityBaselineInput
+
 // AcceptSecurityFindingJSONRequestBody defines body for AcceptSecurityFinding for application/json ContentType.
 type AcceptSecurityFindingJSONRequestBody = SecurityAcceptInput
 
@@ -24260,6 +24300,12 @@ type ServerInterface interface {
 	// GetSecurity Kwetsbaarheden en verharding (fase 27)
 	// (GET /security)
 	GetSecurity(w http.ResponseWriter, r *http.Request)
+	// GetSecurityBaseline Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+	// (GET /security/baseline)
+	GetSecurityBaseline(w http.ResponseWriter, r *http.Request)
+	// SetSecurityBaseline Profiel van de verharding-baseline bewaren of terugzetten (admin)
+	// (PUT /security/baseline)
+	SetSecurityBaseline(w http.ResponseWriter, r *http.Request)
 	// ListSecurityFindings Bevindingen, ernstigste eerst
 	// (GET /security/findings)
 	ListSecurityFindings(w http.ResponseWriter, r *http.Request, params ListSecurityFindingsParams)
@@ -28079,6 +28125,18 @@ func (_ Unimplemented) GetSeaweedFsckRun(w http.ResponseWriter, r *http.Request,
 // GetSecurity Kwetsbaarheden en verharding (fase 27)
 // (GET /security)
 func (_ Unimplemented) GetSecurity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSecurityBaseline Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+// (GET /security/baseline)
+func (_ Unimplemented) GetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetSecurityBaseline Profiel van de verharding-baseline bewaren of terugzetten (admin)
+// (PUT /security/baseline)
+func (_ Unimplemented) SetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -44031,6 +44089,34 @@ func (siw *ServerInterfaceWrapper) GetSecurity(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetSecurityBaseline operation middleware
+func (siw *ServerInterfaceWrapper) GetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecurityBaseline(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSecurityBaseline operation middleware
+func (siw *ServerInterfaceWrapper) SetSecurityBaseline(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecurityBaseline(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSecurityFindings operation middleware
 func (siw *ServerInterfaceWrapper) ListSecurityFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -48687,6 +48773,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/security/fixes/{fixId}/rollback", wrapper.RollbackSecurityFix)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/security/baseline", wrapper.GetSecurityBaseline)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/security/baseline", wrapper.SetSecurityBaseline)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/security/tools", wrapper.GetSecurityTools)

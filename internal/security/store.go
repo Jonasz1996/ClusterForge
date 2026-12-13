@@ -52,7 +52,12 @@ type Node struct {
 	auditErrorAt   *time.Time
 	HardeningScore *int   `json:"hardening_score"`
 	Virtualization string `json:"virtualization"`
+	// Kind is het soort node voor het baseline-profiel: lxc, vm,
+	// pvehost of appliance (OPNsense, TrueNAS).
+	Kind           string `json:"kind"`
 	docker, router bool
+	freebsd, pve   bool
+	appliance      bool
 }
 
 const nodesSQL = `
@@ -64,7 +69,10 @@ SELECT n.id, n.hostname, coalesce(host(n.primary_ip), ''), n.cluster_id, coalesc
        h.collected_at, coalesce(h.error, ''), h.error_at, h.score, coalesce(f.facts->>'virtualization', ''),
        coalesce(jsonb_typeof(f.facts->'docker') = 'object', false),
        coalesce(jsonb_typeof(f.facts->'keepalived') = 'object', false)
-         OR coalesce(f.facts->'services' @> '[{"name":"k3s"}]', false) OR coalesce(f.facts->'services' @> '[{"name":"k3s-agent"}]', false)
+         OR coalesce(f.facts->'services' @> '[{"name":"k3s"}]', false) OR coalesce(f.facts->'services' @> '[{"name":"k3s-agent"}]', false),
+       coalesce(f.facts->'os'->>'id', '') = 'freebsd' OR f.facts->'opnsense' IS NOT NULL,
+       coalesce(f.facts->'proxmox' IS NOT NULL AND f.facts->'proxmox'->>'node' <> '', false),
+       f.facts->'opnsense' IS NOT NULL OR f.facts->'truenas' IS NOT NULL
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -89,7 +97,7 @@ func (s *Service) nodes(ctx context.Context, where string, args ...any) ([]Node,
 		var factsOS, factsCode string
 		if err := rows.Scan(&n.NodeID, &n.Hostname, &n.Address, &n.ClusterID, &n.ClusterName, &n.ClusterSlug, &proto, &hb,
 			&n.OS, &n.Codename, &n.Kernel, &n.Dpkg, &n.Packages, &n.CollectedAt, &n.Error, &n.ErrorAt, &factsOS, &factsCode,
-			&n.AuditAt, &n.AuditError, &n.auditErrorAt, &n.HardeningScore, &n.Virtualization, &n.docker, &n.router); err != nil {
+			&n.AuditAt, &n.AuditError, &n.auditErrorAt, &n.HardeningScore, &n.Virtualization, &n.docker, &n.router, &n.freebsd, &n.pve, &n.appliance); err != nil {
 			return nil, err
 		}
 		n.Protocol = int(proto)
@@ -99,6 +107,7 @@ func (s *Service) nodes(ctx context.Context, where string, args ...any) ([]Node,
 		if n.OS == "" {
 			n.OS, n.Codename = factsOS, factsCode
 		}
+		n.Kind = nodeKind(n)
 		n.Counts = map[string]int{}
 		out = append(out, n)
 	}

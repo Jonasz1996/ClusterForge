@@ -771,6 +771,7 @@ func serve() error {
 	loop("zabbixmon", zbm.Loop)
 	loop("firewall", fw.Loop)
 	loop("security", secs.Loop)
+	loop("baseline", secs.BaselineLoop)
 	loop("soc", socs.Run)
 	loop("docker", dkr.Loop)
 	loop("pbs", pbsSvc.Watch)

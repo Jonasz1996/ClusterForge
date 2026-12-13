@@ -80,6 +80,9 @@ var Catalog = []Plugin{
 		Web:        []string{"/kwetsbaarheden"},
 		Events:     []string{"security.import_token", "security.scope", "security.finding", "security.kev", "security.scan"},
 		Containers: []string{"scanner (compose-profiel scanner)"}},
+	// Jonas 13/12: "kan je dat laten fixen door clusterforge? default door alle agents".
+	{Key: "verharding-baseline", Name: "Verharding-baseline", Description: "Elke agent dwingt de veilige verhardingsregels (sysctl, bestandsrechten, SSH: root alleen met sleutel, moderne crypto, MaxAuthTries 3, X11 uit) standaard af en herstelt drift, ook op nieuwe nodes. Profiel per soort node (LXC, VM, Proxmox-host) of per cluster. SSH met terugdraaitimer en automatische controle (sshd -t, agent bereikbaar, poort 22). Wachtwoorden uitzetten is een aparte opt-in; Proxmox-hosts standaard alleen als voorstel; OPNsense en TrueNAS nooit.",
+		Default: true, Requires: []string{"kwetsbaarheden"}, Loops: []string{"baseline"}, API: []string{"/security/baseline"}, Web: []string{"/kwetsbaarheden/baseline"}, Events: []string{"security.baseline"}},
 	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
 		Default: true, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
 	// Jonas 13/12: WAN 80/443 naar NPM alleen nog vanaf Cloudflare.

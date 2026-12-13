@@ -10271,6 +10271,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security/baseline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node */
+        get: operations["getSecurityBaseline"];
+        /** Profiel van de verharding-baseline bewaren of terugzetten (admin) */
+        put: operations["setSecurityBaseline"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/tools": {
         parameters: {
             query?: never;
@@ -23015,6 +23033,20 @@ export interface components {
         /** @description Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security. */
         SecurityObject: {
             [key: string]: unknown;
+        };
+        /** @description Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard. */
+        SecurityBaselineInput: {
+            scope?: string;
+            /** Format: uuid */
+            cluster_id?: string;
+            /** @enum {string} */
+            mode?: "auto" | "voorstel" | "uit";
+            ssh?: boolean;
+            sysctl?: boolean;
+            files?: boolean;
+            services?: boolean;
+            password_auth?: boolean;
+            reset?: boolean;
         };
         SecurityRefreshInput: {
             /** @description Feeds opnieuw ophalen */
@@ -40109,6 +40141,55 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getSecurityBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    setSecurityBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityBaselineInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityObject"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getSecurityTools: {
