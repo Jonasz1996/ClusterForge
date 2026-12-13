@@ -228,6 +228,10 @@ func (s *Service) AvailableActions(ctx context.Context) []ActionSpec {
 		if a.Commands && !st.AllowCommands {
 			continue
 		}
+		// Firewall en SSH: nooit (vangrail, guard.go).
+		if a.Lockout {
+			continue
+		}
 		if s.RouteOff != nil && s.RouteOff(a.Route) {
 			continue
 		}

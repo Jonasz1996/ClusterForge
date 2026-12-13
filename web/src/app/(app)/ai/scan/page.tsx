@@ -7,11 +7,9 @@ import { AiStatusLine, JobProgress } from "@/components/ai/parts";
 import { Markdown } from "@/components/Markdown";
 import { Empty, QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, cx, PageHeader } from "@/components/ui";
-import { jobLive, severityTone, useAiScans, useStartAiScan, type AiAction, type AiFinding, type AiScan } from "@/lib/ai";
+import { jobLive, severityOrder, severityTone, useAiScans, useStartAiScan, type AiAction, type AiFinding, type AiScan } from "@/lib/ai";
 import { auditTimeFmt } from "@/lib/audit";
 import { useIsAdmin } from "@/lib/inventory";
-
-const order = { kritiek: 0, hoog: 1, middel: 2, laag: 3 } as const;
 
 // De AI-scan (plugin ai, Jonas 7/12): het lokale model leest de hele
 // toestand van ClusterForge (clusters, agents, alarmen, logs, versies),
@@ -83,7 +81,7 @@ function ScanView({ scan }: { scan: AiScan }) {
   const byId = new Map(scan.actions.map((a) => [a.id, a]));
   const used = new Set(scan.findings.flatMap((f) => f.actions));
   const loose = scan.actions.filter((a) => !used.has(a.id));
-  const findings = [...scan.findings].sort((a, b) => order[a.severity] - order[b.severity]);
+  const findings = [...scan.findings].sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]);
   return (
     <div className="min-w-0 space-y-4">
       <Card title="Samenvatting">

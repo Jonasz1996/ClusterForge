@@ -209,6 +209,7 @@ var classes = map[string]Class{
 	"aiverslag.ext_install_requested": ClassChange,
 	"ai.settings_updated":             ClassChange, "ai.action_proposed": ClassInfo, "ai.action_executed": ClassChange,
 	"ai.action_failed": ClassInfo, "ai.action_rejected": ClassInfo, "ai.scan_finished": ClassInfo,
+	"ai.diagnose_finished": ClassInfo, "ai.action_blocked": ClassInfo, "ai.kill_switch_on": ClassChange, "ai.kill_switch_off": ClassChange,
 	"ollama_access.settings_updated": ClassChange,
 	"pbs.token_created":              ClassChange,
 	"pbs.linked":                     ClassChange,

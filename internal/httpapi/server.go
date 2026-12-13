@@ -530,6 +530,13 @@ func New(d Deps) *Server {
 		s.ai.Brief = s.aiBrief
 		s.ai.CallerOf = s.aiCallerOf
 		s.ai.RouteOff = s.aiRouteOff
+		// Plugin ai-diagnose (13/12): de sleutel van het cloudmodel, de
+		// taal van de tekst en de snapshot vóór een fix.
+		s.ai.Box = s.box
+		s.ai.Language = s.aiLanguage
+		if s.pvehosts != nil {
+			s.ai.TakeSnapshot = s.aiTakeSnapshot
+		}
 	}
 	if s.ollamaAccess != nil && s.ollamaAccess.Kick == nil && s.firewall != nil {
 		s.ollamaAccess.Kick = s.kickFirewall

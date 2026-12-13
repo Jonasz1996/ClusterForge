@@ -8,24 +8,30 @@ import { Alert, Badge, Button, Field, Input } from "@/components/ui";
 import { ago } from "@/components/inventory/bits";
 import { ApiError } from "@/lib/api/client";
 import { actionStatusLabel, riskTone, sourceLabel, useExecuteAiAction, useRejectAiAction, type AiAction } from "@/lib/ai";
+import { useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
 // ActionCard is één voorstel van de AI: wat het doet, waarom, met welk
 // risico. Een beheerder voert het uit of weigert het; pas dan gebeurt er
 // iets, via dezelfde knop van de API als in de webinterface.
-export function ActionCard({ a, compact = false }: { a: AiAction; compact?: boolean }) {
+// yesNo: de knoppen heten Ja en Nee (de AI-diagnose).
+export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction; compact?: boolean; yesNo?: boolean }) {
+  const t = useT();
   const admin = useIsAdmin();
   const [open, setOpen] = useState(false);
   const reject = useRejectAiAction();
   const pending = a.status === "pending";
   const tone = a.status === "done" ? "green" : a.status === "failed" ? "red" : a.status === "pending" ? "blue" : "slate";
   const result = a.result as { message?: string } | null;
+  const backup = a.backup as { snapshot?: string; own?: string; skipped?: string } | null | undefined;
   return (
     <div className="rounded-md border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{a.title}</span>
         <Badge tone={riskTone[a.risk as keyof typeof riskTone] ?? "slate"}>risico {a.risk}</Badge>
         <Badge tone={tone}>{actionStatusLabel[a.status] ?? a.status}</Badge>
+        {a.disruptive && <Badge tone="amber">{t("aidiag.action.disruptive")}</Badge>}
+        {a.lockout && <Badge tone="red">{t("aidiag.action.lockout")}</Badge>}
         {!compact && <span className="text-xs text-slate-500">{sourceLabel[a.source] ?? a.source}{a.token_name ? ` (${a.token_name})` : ""}</span>}
       </div>
       {a.reason && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Waarom: {a.reason}</p>}
@@ -54,11 +60,16 @@ export function ActionCard({ a, compact = false }: { a: AiAction; compact?: bool
           )}
         </p>
       )}
+      {backup && (backup.snapshot || backup.own || backup.skipped) && (
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          {backup.snapshot ? t("aidiag.action.snapshot", { name: backup.snapshot }) : (backup.own ?? backup.skipped)}
+        </p>
+      )}
       {a.status === "rejected" && <p className="mt-1 text-xs text-slate-500">Geweigerd{a.decided_by ? ` door ${a.decided_by}` : ""}{result?.message ? `: ${result.message}` : ""}</p>}
       {pending && admin && (
         <div className="mt-2 flex flex-wrap gap-2">
           <Button onClick={() => setOpen(true)} className="px-2.5 py-1 text-xs">
-            Uitvoeren…
+            {yesNo ? t("aidiag.yes") : "Uitvoeren…"}
           </Button>
           <Button
             variant="secondary"
@@ -66,7 +77,7 @@ export function ActionCard({ a, compact = false }: { a: AiAction; compact?: bool
             disabled={reject.isPending}
             onClick={() => reject.mutate({ id: a.id }, { onSuccess: () => toast("Voorstel geweigerd.") })}
           >
-            Weigeren
+            {yesNo ? t("aidiag.no") : "Weigeren"}
           </Button>
         </div>
       )}
@@ -80,7 +91,10 @@ export function ActionCard({ a, compact = false }: { a: AiAction; compact?: bool
 // wachtwoord of code; vraagt de knop zelf nog iets (de slug van een
 // prodcluster), dan zegt de server dat en verschijnt dat veld.
 function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
+  const t = useT();
   const exec = useExecuteAiAction();
+  const [askBackup, setAskBackup] = useState(false);
+  const [noBackup, setNoBackup] = useState(false);
   const high = a.risk === "hoog";
   const [secret, setSecret] = useState("");
   const [slug, setSlug] = useState("");
@@ -98,11 +112,13 @@ function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
         body: {
           ...(secret ? (/^\d{6,8}$/.test(secret) ? { totp_code: secret } : { password: secret }) : {}),
           ...(slug ? { confirm: slug } : {}),
+          ...(noBackup ? { no_backup: true } : {}),
         },
       },
       {
         onSuccess: (res) => {
-          toast(res.status < 300 ? "Uitgevoerd." : `Uitgevoerd, maar de knop gaf HTTP ${res.status}.`, res.status < 300 ? "success" : "error");
+          const snap = res.backup ? " " + t("aidiag.action.snapshot", { name: res.backup }) : "";
+          toast((res.status < 300 ? "Uitgevoerd." : `Uitgevoerd, maar de knop gaf HTTP ${res.status}.`) + snap, res.status < 300 ? "success" : "error");
           onClose();
         },
         onError: (e) => {
@@ -122,6 +138,11 @@ function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
               setNeedSecret(true);
               setSecret("");
               setHint(e.message);
+              break;
+            case "no_backup":
+            case "backup_failed":
+              setAskBackup(true);
+              setErr(e.message);
               break;
             default:
               setErr(e.message);
@@ -155,6 +176,13 @@ function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void }) {
           <Field label="Wachtwoord of code" htmlFor="ai-exec-secret">
             <Input id="ai-exec-secret" type="password" autoComplete="one-time-code" value={secret} onChange={(e) => setSecret(e.target.value)} autoFocus />
           </Field>
+        )}
+        {(a.disruptive || a.lockout) && <Alert kind="info">{t("aidiag.action.guards")}</Alert>}
+        {askBackup && (
+          <label htmlFor="ai-exec-nobackup" className="flex items-start gap-2">
+            <input id="ai-exec-nobackup" type="checkbox" className="mt-0.5" checked={noBackup} onChange={(e) => setNoBackup(e.target.checked)} />
+            <span>{t("aidiag.action.noBackup")}</span>
+          </label>
         )}
         {hint && <Alert kind="info">{hint}</Alert>}
         {err && <Alert>{err}</Alert>}

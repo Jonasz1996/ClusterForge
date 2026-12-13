@@ -139,6 +139,12 @@ var Catalog = []Plugin{
 	// Standaard uit; ClusterForge werkt volledig zonder.
 	{Key: "ai", Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
 		Default: false, Loops: []string{"aiqueue"}, API: []string{"/ai"}, Web: []string{"/ai"}, Events: []string{"ai."}},
+	// Jonas 13/12: diagnose van het hele systeem met vijf ernstniveaus en
+	// een Ja/Nee per fix. De AI leest alleen; de vangrails (kill-switch,
+	// nooit firewall of SSH, nooit twee clusterleden tegelijk, snapshot
+	// vooraf) gelden voor elke fix van de AI.
+	{Key: "ai-diagnose", Name: "AI-diagnose (alleen lezen, Ja/Nee per fix)", Description: "Een diagnose van het hele systeem door de AI (lokale Ollama, of optioneel de API van Anthropic): bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek) met oorzaak, impact en een fix met het exacte commando of de diff. De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak met een snapshot vooraf, nooit op twee clusterleden tegelijk en nooit aan firewall of SSH. Met kill-switch.",
+		Default: false, Requires: []string{"ai"}, API: []string{"/ai/diagnose"}, Web: []string{"/ai/diagnose"}, Events: []string{"ai.diagnose_"}},
 	{Key: "ollama-toegang", Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
 		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
 }
