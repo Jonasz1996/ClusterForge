@@ -21819,6 +21819,9 @@ type ComposeBlueprintJSONRequestBody = Composition
 // SetCapacitySettingsJSONRequestBody defines body for SetCapacitySettings for application/json ContentType.
 type SetCapacitySettingsJSONRequestBody SetCapacitySettingsJSONBody
 
+// SetCloudflareSettingsJSONRequestBody defines body for SetCloudflareSettings for application/json ContentType.
+type SetCloudflareSettingsJSONRequestBody = PveObject
+
 // CreateClusterJSONRequestBody defines body for CreateCluster for application/json ContentType.
 type CreateClusterJSONRequestBody = ClusterInput
 
@@ -22877,6 +22880,18 @@ type ServerInterface interface {
 	// ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
 	// (POST /certificates/probe)
 	ProbeCertificates(w http.ResponseWriter, r *http.Request)
+	// GetCloudflare Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+	// (GET /cloudflare)
+	GetCloudflare(w http.ResponseWriter, r *http.Request)
+	// FixCloudflareRecords Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+	// (POST /cloudflare/records/fix)
+	FixCloudflareRecords(w http.ResponseWriter, r *http.Request)
+	// RefreshCloudflare Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+	// (POST /cloudflare/refresh)
+	RefreshCloudflare(w http.ResponseWriter, r *http.Request)
+	// SetCloudflareSettings Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+	// (PUT /cloudflare/settings)
+	SetCloudflareSettings(w http.ResponseWriter, r *http.Request)
 	// ListClusters Alle clusters met aantallen nodes en VIP's
 	// (GET /clusters)
 	ListClusters(w http.ResponseWriter, r *http.Request)
@@ -25304,6 +25319,30 @@ func (_ Unimplemented) GetCertificates(w http.ResponseWriter, r *http.Request) {
 // ProbeCertificates Live nakijken welk certificaat NPM echt toont voor elke proxy host (admin)
 // (POST /certificates/probe)
 func (_ Unimplemented) ProbeCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCloudflare Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+// (GET /cloudflare)
+func (_ Unimplemented) GetCloudflare(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FixCloudflareRecords Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+// (POST /cloudflare/records/fix)
+func (_ Unimplemented) FixCloudflareRecords(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RefreshCloudflare Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+// (POST /cloudflare/refresh)
+func (_ Unimplemented) RefreshCloudflare(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetCloudflareSettings Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+// (PUT /cloudflare/settings)
+func (_ Unimplemented) SetCloudflareSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31280,6 +31319,62 @@ func (siw *ServerInterfaceWrapper) ProbeCertificates(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ProbeCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCloudflare operation middleware
+func (siw *ServerInterfaceWrapper) GetCloudflare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCloudflare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FixCloudflareRecords operation middleware
+func (siw *ServerInterfaceWrapper) FixCloudflareRecords(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FixCloudflareRecords(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RefreshCloudflare operation middleware
+func (siw *ServerInterfaceWrapper) RefreshCloudflare(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RefreshCloudflare(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCloudflareSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetCloudflareSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCloudflareSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -47101,6 +47196,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/seaweed-check/runs/{runId}", wrapper.GetSeaweedFsckRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/cloudflare", wrapper.GetCloudflare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/cloudflare/settings", wrapper.SetCloudflareSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/cloudflare/refresh", wrapper.RefreshCloudflare)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/cloudflare/records/fix", wrapper.FixCloudflareRecords)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/zfs", wrapper.GetZfsTuning)

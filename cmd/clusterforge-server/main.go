@@ -45,6 +45,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
 	"github.com/Jonasz1996/clusterforge/internal/certs"
+	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -495,6 +496,14 @@ func serve() error {
 	hap := haproxymon.NewService(pool, &noderun.Runner{Bus: bus}, log)
 	pub.Sync = crons
 	pub.Run = &noderun.Runner{Bus: bus}
+	// Extern publiceren via Cloudflare (plugin cloudflare, 13/12): WAN
+	// 80/443 komt alleen nog van Cloudflare. Publiceren maakt eerst het
+	// proxied record; NPM krijgt de real_ip (CF-Connecting-IP); CrowdSec
+	// bant op de NPM-nodes nooit een adres van Cloudflare.
+	cfl := cloudflare.NewService(pool, ev, log, box, &noderun.Runner{Bus: bus})
+	cfl.Enabled = func() bool { return plg.Enabled(cloudflare.Plugin) }
+	pub.DNS = cfl
+	csec.ExtraWhitelist = func(ctx context.Context, n crowdsec.Node) []string { return cfl.Whitelist(ctx, n.NodeID) }
 	// Fase 48: een losse installatie vervangen door een cluster en de oude
 	// later opruimen.
 	rpl := replace.NewService(pool, ev, log, runner, &noderun.Runner{Bus: bus})
@@ -779,9 +788,11 @@ func serve() error {
 	loop("precopy", pcs.Loop)
 	loop("aiqueue", aiSvc.Loop)
 	loop("ollamatoegang", oac.Loop)
+	loop("cloudflare", cfl.Loop)
 	// Stond de plugin ollama-toegang uit terwijl de server niet draaide,
 	// dan kunnen er nog regels van hem staan.
 	go oac.CleanupIfOff()
+	go cfl.CleanupIfOff()
 	// SSD-slijtage van de Proxmox-hosts (testronde 30/11, punt 15).
 	loop("diskwear", pvh.DiskWearLoop)
 	// Backlog 43: de datastores van de Proxmox Backup Servers.
@@ -825,7 +836,7 @@ func serve() error {
 		Config:         cfg, Log: log, Pool: pool, Auth: authSvc, Bus: bus, Hub: hub, Proxmox: pve, Jobs: runner,
 		Lifecycle: life, Deploy: dep, Backups: bk, Drift: drf, Failover: fo, Disaster: dis, Deps: dps, Rollout: ro,
 		GitOps: git, Assistant: asst, Risk: rsk, Topo: tp, Docs: dcs, Reports: rep, Kube: kub, KubeNodes: kn, Databases: dbs, Cronjobs: crons, Heal: hl,
-		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Docker: dkr, Box: box, Version: version,
+		Components: cmps, Upgrades: upg, AgentConf: acf, SelfHost: self, About: abt, Locale: loc, Replace: rpl, MailRelay: mrl, MeldCentrum: mcs, ZFS: zfs, DockerNet: dnet, SeaweedCheck: swc, NetReqs: nrq, ConfigBackup: cfb, Updates: upd, Commands: cmds, CrowdSec: csec, Notify: ntf, Archive: arch, Seal: seal, Disk: dsk, Upkeep: upk, ZabbixAgents: zba, ZabbixPacks: zbp, ZabbixMon: zbm, SOC: socs, Security: secs, Stacks: stk, Logs: lgs, Firewall: fw, PVEHosts: pvh, Capacity: capa, Syslog: sfw, HAProxy: hap, PBS: pbsSvc, TrueNAS: tnSvc, AIVerslag: aivSvc, AI: aiSvc, OllamaAccess: oac, OPNsense: opnSvc, Publish: pub, Cloudflare: cfl, Docker: dkr, Box: box, Version: version,
 	})
 	srv := &http.Server{
 		Addr:              cfg.Listen,

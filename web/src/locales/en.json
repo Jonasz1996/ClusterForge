@@ -211,5 +211,6 @@
   "shell.showUsed": "Only what is in use",
   "shell.theme.dark": "Theme: dark",
   "shell.theme.light": "Theme: light",
-  "shell.theme.system": "Theme: follow the system"
+  "shell.theme.system": "Theme: follow the system",
+  "nav.Cloudflare": "Cloudflare"
 }

@@ -60,6 +60,13 @@ type Settings struct {
 	// bijzet (Docker Hub op AWS, CrowdSec, GitHub), hoeft dat niet ook in
 	// ClusterForge te doen. Leeg = niets overnemen.
 	BaseFrom string `json:"base_from"`
+	// Extern publiceren (Jonas 13/12): WAN 80/443 naar NPM mag alleen nog
+	// van Cloudflare komen (alias CloudflareAlias, bij Jonas Cloudflare_IPs:
+	// cloudflare.com/ips-v4 + ips-v6, dagelijks bijgewerkt). ClusterForge
+	// zet die regel niet (80/443 stuurt het nooit door) maar controleert hem
+	// en zet hem op de checklist.
+	ExternCloudflare bool   `json:"extern_cloudflare"`
+	CloudflareAlias  string `json:"cloudflare_alias"`
 	// Notify: ontbrekende vereisten in Aandacht nodig.
 	Notify  bool     `json:"notify"`
 	Ignored []string `json:"ignored"`
@@ -87,8 +94,10 @@ func DefaultSettings() Settings {
 			// FQDN-alias mist.
 			EgressNets: []string{"140.82.112.0/20", "143.55.64.0/20", "185.199.108.0/22", "192.30.252.0/22", "104.16.0.0/19"},
 		},
-		Notify:  true,
-		Ignored: []string{},
+		ExternCloudflare: true,
+		CloudflareAlias:  "Cloudflare_IPs",
+		Notify:           true,
+		Ignored:          []string{},
 	}
 }
 
@@ -425,6 +434,9 @@ func Build(in Input) Plan {
 	sort.Slice(apps, func(i, j int) bool { return apps[i].Name < apps[j].Name })
 	for i := range apps {
 		p.app(&apps[i])
+	}
+	if in.Settings.ExternCloudflare && p.npm != nil {
+		p.externCloudflare()
 	}
 	return p.finish()
 }
@@ -952,4 +964,127 @@ func (pl Plan) Checklist(firewall string) string {
 		b.WriteString("Alles staat er al.\n")
 	}
 	return b.String()
+}
+
+// --- Extern publiceren (13/12) --------------------------------------------------
+
+// ExternKey is de sleutel van het punt Extern publiceren.
+const ExternKey = "extern:cloudflare"
+
+func firstOf(f map[string]string, keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(f[k]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// webPort zegt of een poortveld 80 of 443 raakt (getal, bereik, http/https).
+func webPort(v string) bool {
+	if v == "" {
+		return false
+	}
+	for _, part := range strings.FieldsFunc(strings.ToLower(v), func(r rune) bool { return r == ',' || r == ' ' }) {
+		switch part {
+		case "http", "https", "80", "443":
+			return true
+		}
+		if lo, hi, ok := strings.Cut(strings.ReplaceAll(part, ":", "-"), "-"); ok {
+			l, e1 := strconv.Atoi(lo)
+			h, e2 := strconv.Atoi(hi)
+			if e1 == nil && e2 == nil && ((l <= 80 && 80 <= h) || (l <= 443 && 443 <= h)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// externCloudflare controleert dat WAN 80/443 naar NPM alleen van de alias
+// van Cloudflare komt. ClusterForge zet die regel nooit zelf.
+func (p *planner) externCloudflare() {
+	app := p.npm
+	alias := p.in.Settings.CloudflareAlias
+	if alias == "" {
+		alias = "Cloudflare_IPs"
+	}
+	var npmIPs []string
+	npmIPs = append(npmIPs, app.VIPs...)
+	for _, r := range app.Roles {
+		for _, h := range r.Hosts {
+			npmIPs = append(npmIPs, h.IP)
+		}
+	}
+	dst := strings.Join(app.VIPs, ", ")
+	if dst == "" {
+		dst = strings.Join(npmIPs, ", ")
+	}
+	title := "Extern publiceren: WAN 80/443 naar NPM alleen vanaf Cloudflare"
+	check := fmt.Sprintf("WAN TCP 80 en 443 naar NPM (%s) alleen met bron alias %s (URL-tabel cloudflare.com/ips-v4 + ips-v6, dagelijks bijgewerkt), nergens met bron any. "+
+		"Een app gaat alleen online via een proxied naam (oranje wolk) in Cloudflare; NPM haalt het echte client-IP uit CF-Connecting-IP. RustDesk, TURN en torrent blijven rechtstreeks.", dst, alias)
+	it := Item{Key: ExternKey, Cluster: app.Name, Kind: "filter", Title: title, Check: check}
+	if p.wan == nil {
+		it.Op, it.Detail = "skip", "de firewall heeft geen interface wan"
+		p.items = append(p.items, it)
+		return
+	}
+	if !slices.ContainsFunc(p.in.Have.Aliases, func(o Obj) bool { return strings.EqualFold(o.F["name"], alias) }) {
+		it.Op, it.Detail = "manual", fmt.Sprintf("de alias %s bestaat niet op deze firewall; maak hem (type URL Table (IPs), cloudflare.com/ips-v4 en ips-v6, elke dag)", alias)
+		p.items = append(p.items, it)
+		return
+	}
+	isNPM := func(v string) bool {
+		for _, x := range splitList(v) {
+			if slices.Contains(npmIPs, x) {
+				return true
+			}
+		}
+		return false
+	}
+	var good, open []string
+	look := func(src, srcNot, name string) {
+		if src == "" || strings.EqualFold(src, "any") || srcNot == "1" || !strings.EqualFold(src, alias) {
+			if src == "" {
+				src = "any"
+			}
+			open = append(open, fmt.Sprintf("%s (bron %s)", name, src))
+			return
+		}
+		good = append(good, name)
+	}
+	if p.in.Have.DNATOK {
+		for _, o := range p.in.Have.DNAT {
+			if o.F["enabled"] == "0" || o.F["disabled"] == "1" || !strings.Contains(strings.ToLower(o.F["interface"]), "wan") {
+				continue
+			}
+			if !isNPM(o.F["target"]) || !webPort(firstOf(o.F, "destination.port", "destination_port", "dstport", "local-port")) {
+				continue
+			}
+			look(firstOf(o.F, "source.network", "source_net", "source"), firstOf(o.F, "source.not", "source_not"),
+				"port forward "+firstOf(o.F, "descr", "description", "target"))
+		}
+	}
+	if p.in.Have.FilterOK {
+		for _, o := range p.in.Have.Filter {
+			if o.F["enabled"] == "0" || (o.F["action"] != "" && o.F["action"] != "pass") || !strings.Contains(strings.ToLower(o.F["interface"]), "wan") {
+				continue
+			}
+			if !isNPM(o.F["destination_net"]) || !webPort(o.F["destination_port"]) {
+				continue
+			}
+			look(o.F["source_net"], o.F["source_not"], "regel "+firstOf(o.F, "description", "descr", "destination_net"))
+		}
+	}
+	switch {
+	case len(open) > 0:
+		it.Op = "manual"
+		it.Detail = "staat open voor meer dan Cloudflare: " + strings.Join(open, "; ") + ". Zet de bron op " + alias
+	case len(good) > 0:
+		it.Op, it.Detail = "ok", "bron "+alias+": "+strings.Join(good, "; ")
+	default:
+		it.Op = "skip"
+		it.Detail = "geen regel naar NPM op WAN 80/443 te zien via de API (staat hij in de oude regelset?); controleer hem zelf"
+	}
+	p.items = append(p.items, it)
 }

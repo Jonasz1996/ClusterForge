@@ -231,6 +231,11 @@ export const navGroups: NavGroup[] = [
             keywords: "npm logs verkeer aanvragen bezoekers ip crowdsec ban verbindingen 5xx",
           },
           {
+            href: "/publicatie/cloudflare",
+            label: "Cloudflare",
+            keywords: "cloudflare proxied oranje wolk dns record real ip cf-connecting-ip extern wan",
+          },
+          {
             href: "/publicatie/logins",
             label: "Logins",
             keywords: "authentik logins mislukte aanmeldingen brute force gebruikers",

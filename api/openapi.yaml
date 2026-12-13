@@ -2274,6 +2274,62 @@ paths:
               schema: { $ref: "#/components/schemas/SeaweedFsckRun" }
         "401": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /cloudflare:
+    get:
+      operationId: getCloudflare
+      summary: Extern publiceren via Cloudflare - instellingen, reeksen, real_ip per NPM-node en de stand van de gepubliceerde namen (plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /cloudflare/settings:
+    put:
+      operationId: setCloudflareSettings
+      summary: Zone, doel van nieuwe records, real_ip aan/uit en het API-token bewaren (admin, plugin cloudflare)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PveObject" }
+      responses:
+        "200":
+          description: Bewaard
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /cloudflare/refresh:
+    post:
+      operationId: refreshCloudflare
+      summary: Reeksen nu ophalen, real_ip op alle NPM-nodes zetten en de records nakijken (admin, plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /cloudflare/records/fix:
+    post:
+      operationId: fixCloudflareRecords
+      summary: Gepubliceerde namen zonder oranje wolk proxied zetten en ontbrekende records maken (admin, plugin cloudflare)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PveObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
   /zfs:
     get:
       operationId: getZfsTuning

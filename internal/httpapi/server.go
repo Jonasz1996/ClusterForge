@@ -26,6 +26,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/auth"
 	"github.com/Jonasz1996/clusterforge/internal/backups"
 	"github.com/Jonasz1996/clusterforge/internal/capacity"
+	"github.com/Jonasz1996/clusterforge/internal/cloudflare"
 	"github.com/Jonasz1996/clusterforge/internal/commands"
 	"github.com/Jonasz1996/clusterforge/internal/components"
 	"github.com/Jonasz1996/clusterforge/internal/config"
@@ -149,6 +150,7 @@ type Server struct {
 	zfs          *zfstune.Service
 	dockerNet    *dockernet.Service
 	seaweedCheck *seaweedcheck.Service
+	cloudflare   *cloudflare.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
 	updates      *updates.Service
@@ -318,6 +320,8 @@ type Deps struct {
 	DockerNet *dockernet.Service
 	// SeaweedCheck: kapotte bestanden in SeaweedFS (plugin seaweed-controle, 8/12).
 	SeaweedCheck *seaweedcheck.Service
+	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
+	Cloudflare *cloudflare.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
 	NetReqs *netreqs.Service
 	// ConfigBackup: config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -440,6 +444,7 @@ func New(d Deps) *Server {
 		zfs:          d.ZFS,
 		dockerNet:    d.DockerNet,
 		seaweedCheck: d.SeaweedCheck,
+		cloudflare:   d.Cloudflare,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,
 		updates:      d.Updates,

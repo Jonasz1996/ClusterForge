@@ -104,6 +104,13 @@ func (st *Settings) validate() error {
 	if st.BaseFrom != "" && !templates.ValidAliasName(st.BaseFrom) {
 		return &FieldError{"basis overnemen uit: de naam van een alias, of leeg"}
 	}
+	st.CloudflareAlias = strings.TrimSpace(st.CloudflareAlias)
+	if st.CloudflareAlias == "" {
+		st.CloudflareAlias = "Cloudflare_IPs"
+	}
+	if !templates.ValidAliasName(st.CloudflareAlias) {
+		return &FieldError{"alias van Cloudflare: de naam van een alias (zoals Cloudflare_IPs)"}
+	}
 	if st.Ignored == nil {
 		st.Ignored = []string{}
 	}
@@ -131,6 +138,7 @@ func (s *Service) SetSettings(ctx context.Context, actor events.Actor, user *uui
 	}
 	s.event(ctx, actor, "plugin", "firewallvereisten", "netreqs.settings_changed", map[string]any{
 		"lan_source": in.LANSource, "protected": in.Protected, "no_forward": in.NoForward, "base_on": in.BaseOn, "base_from": in.BaseFrom, "notify": in.Notify,
+		"extern_cloudflare": in.ExternCloudflare, "cloudflare_alias": in.CloudflareAlias,
 	})
 	return in, nil
 }
