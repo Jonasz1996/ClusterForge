@@ -2702,6 +2702,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/diagnose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De laatste AI-diagnoses van het hele systeem en de diagnose die nog wacht of loopt (admin, plugin ai-diagnose) */
+        get: operations["listAiDiagnoses"];
+        put?: never;
+        /** Een AI-diagnose starten (admin): de AI leest de hele toestand (alleen lezen) en geeft bevindingen in vijf ernstniveaus met per fix het exacte commando of de diff en een voorstel dat pas na Ja gebeurt. */
+        post: operations["startAiDiagnose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/kill-switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De kill-switch van de AI (admin). Aanzetten kan altijd en meteen: alle vragen, scans en diagnoses stoppen en geen enkele fix van de AI kan nog uitgevoerd worden. Uitzetten vraagt je wachtwoord of code. */
+        post: operations["setAiKillSwitch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/scans/{scanId}": {
         parameters: {
             query?: never;
@@ -11969,6 +12004,25 @@ export interface components {
             since?: number;
         };
         AiSettings: {
+            /**
+             * @description Het model: de lokale Ollama (standaard) of de API van Anthropic (plugin ai-diagnose, 13/12)
+             * @enum {string}
+             */
+            provider: "ollama" | "anthropic";
+            /** @description Het model van Anthropic, zoals claude-opus-5-5 */
+            cloud_model: string;
+            /** @description Er is een API-sleutel van Anthropic bewaard (versleuteld) */
+            cloud_key_set: boolean;
+            /** @description De laatste 4 tekens van de sleutel; de sleutel zelf komt nooit terug */
+            cloud_key_last4: string;
+            /** @description Kill-switch aan: de AI vraagt, stelt voor en voert niets uit */
+            kill_switch: boolean;
+            /** @description De kill-switch staat vast aan op de server (CF_AI_KILL_SWITCH) */
+            kill_switch_env: boolean;
+            /** Format: date-time */
+            kill_switch_at: string | null;
+            /** @description Wie de kill-switch het laatst omzette */
+            kill_switch_by: string;
             /** @description Het adres van Ollama, zoals http://192.168.10.151:11434 */
             ollama_url: string;
             /** @description Het model op de AI-machine; ClusterForge laadt of haalt nooit een ander */
@@ -11999,6 +12053,16 @@ export interface components {
             release_at_end: boolean;
             allow_commands: boolean;
             viewer_access: boolean;
+            /**
+             * @description Leeg = ollama
+             * @enum {string}
+             */
+            provider?: "ollama" | "anthropic";
+            cloud_model?: string;
+            /** @description Een nieuwe API-sleutel van Anthropic; leeg = de bewaarde houden */
+            cloud_key?: string;
+            /** @description De bewaarde sleutel wissen */
+            clear_cloud_key?: boolean;
             password?: string;
             totp_code?: string;
         };
@@ -12048,7 +12112,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "ask" | "scan";
+            kind: "ask" | "scan" | "diagnose";
             /** @enum {string} */
             status: "queued" | "running" | "done" | "failed" | "timeout" | "canceled";
             attempts: number;
@@ -12127,7 +12191,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api";
+            source: "assistant" | "scan" | "api" | "diagnose";
             tool: string;
             label: string;
             title: string;
@@ -12169,12 +12233,20 @@ export interface components {
             scan_id: string | null;
             /** @description Het API-token dat de actie voorstelde */
             token_name?: string;
+            /** @description Kan een dienst even stilleggen: eerst een snapshot en de vangrails (nooit twee clusterleden tegelijk) */
+            disruptive?: boolean;
+            /** @description Firewall of SSH: de AI voert dit nooit uit */
+            lockout?: boolean;
+            /** @description De snapshot vóór de fix ({snapshot, node}) of {skipped: reden}; null als er geen nodig was */
+            backup?: unknown;
         };
         AiExecuteInput: {
             /** @description De slug van een prodcluster */
             confirm?: string;
             password?: string;
             totp_code?: string;
+            /** @description Uitvoeren zonder snapshot vooraf (alleen als de server no_backup antwoordde: geen Proxmox-gast of een heel cluster) */
+            no_backup?: boolean;
         };
         AiExecuteResult: {
             action: components["schemas"]["AiAction"];
@@ -12182,19 +12254,25 @@ export interface components {
             status: number;
             /** @description Het antwoord van de API */
             result: unknown;
+            /** @description De naam van de snapshot vóór de fix, of leeg */
+            backup?: string;
         };
         AiFinding: {
             title: string;
             /** @enum {string} */
-            severity: "kritiek" | "hoog" | "middel" | "laag";
+            severity: "kritiek" | "hoog" | "middel" | "laag" | "info";
             impact: string;
             cause: string;
             fix: string;
+            /** @description Diagnose: het exacte commando of de diff van de fix (om te lezen; uitvoeren alleen via een voorstel met Ja) */
+            command?: string;
             link: string;
             actions: string[];
             notes: string[];
         };
         AiScan: {
+            /** @enum {string} */
+            kind: "scan" | "diagnose";
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -12214,9 +12292,9 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            source: "assistant" | "scan" | "api" | "gui";
+            source: "assistant" | "scan" | "api" | "gui" | "diagnose";
             /** @enum {string} */
-            kind: "read" | "model" | "propose" | "execute" | "reject";
+            kind: "read" | "model" | "propose" | "execute" | "reject" | "guard" | "killswitch";
             tool: string;
             /** @description De invoer (bij model de tellers) */
             args: unknown;
@@ -28036,6 +28114,87 @@ export interface operations {
             403: components["responses"]["Error"];
             409: components["responses"]["Error"];
             429: components["responses"]["Error"];
+        };
+    };
+    listAiDiagnoses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AiScan"][];
+                        job: components["schemas"]["AiJob"] | null;
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    startAiDiagnose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In de wachtrij */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiJob"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    setAiKillSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    password?: string;
+                    totp_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getAiScan: {

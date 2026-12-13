@@ -15,6 +15,7 @@ A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for 
 - Automatic updates no longer update the node that holds a VIP (or the database VIP), so the VIP and the database leader never move to a freshly updated node.
 
 ### Added
+- Plugin `ai-diagnose` (off by default, needs plugin `ai`): AI → Diagnosis reads the whole system (read-only) and reports findings in five levels (critical, high, medium, low, info), each with cause, impact and the exact command or diff. Every fix has a Yes/No button; after Yes ClusterForge runs it as a normal task with a snapshot first where possible. Guard rails for every AI action: never more than one cluster member at a time, never while other members are unhealthy or busy, never firewall, SSH, user or network changes, and a kill switch (also `CF_AI_KILL_SWITCH=1`). Optional cloud API (Anthropic) next to the local Ollama; the key is stored encrypted and only its last 4 characters are shown.
 - Plugin `vip-bereik`: the server probes every VIP over TCP each minute; when it answers on its holder but not from outside, the holder sends a gratuitous ARP, and an alarm follows if that does not help. It also installs arping on all nodes of clusters with a VIP.
 
 ## [0.9.0] - unreleased

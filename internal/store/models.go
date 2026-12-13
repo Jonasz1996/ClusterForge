@@ -445,6 +445,7 @@ type AiAction struct {
 	JobID          *uuid.UUID
 	CreatedAt      time.Time
 	ExpiresAt      time.Time
+	Backup         []byte
 }
 
 type AiAudit struct {
@@ -511,6 +512,7 @@ type AiScan struct {
 	InputChars int32
 	Dropped    []string
 	CreatedAt  time.Time
+	Kind       string
 }
 
 type AiSetting struct {
@@ -526,6 +528,14 @@ type AiSetting struct {
 	ViewerAccess    bool
 	UpdatedAt       time.Time
 	UpdatedBy       *uuid.UUID
+	KillSwitch      bool
+	KillSwitchAt    *time.Time
+	KillSwitchBy    *uuid.UUID
+	Provider        string
+	CloudModel      string
+	CloudKeyEnc     []byte
+	CloudKeyID      string
+	CloudKeyLast4   string
 }
 
 type ApiToken struct {

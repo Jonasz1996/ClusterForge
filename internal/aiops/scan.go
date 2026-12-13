@@ -27,14 +27,18 @@ const (
 	maxScanProposals = 12
 )
 
-// severities in volgorde van ernst.
+// severities in volgorde van ernst (de scan); de diagnose heeft er vijf,
+// met info (Jonas 13/12: "5 categorieën licht zwaar").
 var severities = []string{"kritiek", "hoog", "middel", "laag"}
 
+// Severities5 zijn de ernstniveaus van de diagnose, ernstigste eerst.
+var Severities5 = []string{"kritiek", "hoog", "middel", "laag", "info"}
+
 func severityRank(s string) int {
-	if i := slices.Index(severities, s); i >= 0 {
+	if i := slices.Index(Severities5, s); i >= 0 {
 		return i
 	}
-	return len(severities)
+	return len(Severities5)
 }
 
 // Render schrijft de toestand als tekst van hoogstens budget tekens. De
@@ -88,6 +92,7 @@ func (sn Snapshot) Render(budget int) (string, []string) {
 type scanAnswer struct {
 	Samenvatting string `json:"samenvatting"`
 	Bevindingen  []struct {
+		Commando   string         `json:"commando"`
 		Titel      string         `json:"titel"`
 		Ernst      string         `json:"ernst"`
 		Impact     string         `json:"impact"`
@@ -108,6 +113,18 @@ func safeLink(l string) string {
 	return l
 }
 
+// cutRaw kort een commando of diff in zonder de regels aan te raken.
+func cutRaw(s string, n int) string {
+	s = strings.Trim(s, "\n")
+	if strings.TrimSpace(s) == "" {
+		return ""
+	}
+	if utf8.RuneCountInString(s) > n {
+		return string([]rune(s)[:n-1]) + "…"
+	}
+	return s
+}
+
 func cut(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if utf8.RuneCountInString(s) > n {
@@ -116,8 +133,15 @@ func cut(s string, n int) string {
 	return s
 }
 
-// runScan doet een AI-scan en geeft het id van het resultaat.
+// runScan doet een AI-scan of een AI-diagnose (j.Kind) en geeft het id van
+// het resultaat. De diagnose is de scan met vijf ernstniveaus, het exacte
+// commando of de diff bij elke fix en de vangrails van guard.go.
 func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid.UUID, error) {
+	diag := j.Kind == "diagnose"
+	levels := severities
+	if diag {
+		levels = Severities5
+	}
 	c, err := s.callerFor(ctx, j.UserID)
 	if err != nil {
 		return uuid.Nil, permanent{"de gebruiker van deze scan bestaat niet meer"}
@@ -128,7 +152,7 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 	if s.Snapshot == nil {
 		return uuid.Nil, permanent{"de toestand van ClusterForge is niet te lezen"}
 	}
-	src := Source{Kind: "scan", UserID: j.UserID, JobID: &j.ID}
+	src := Source{Kind: j.Kind, UserID: j.UserID, JobID: &j.ID}
 	s.progress(ctx, j.ID, Progress{Phase: "lezen"})
 	start := time.Now()
 	snap, err := s.Snapshot(ctx)
@@ -138,10 +162,13 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 		}
 		return uuid.Nil, fmt.Errorf("toestand lezen: %w", err)
 	}
-	s.audit(ctx, AuditEntry{Source: "scan", Kind: "read", Tool: "toestand", OK: true, Duration: time.Since(start), UserID: j.UserID, JobID: &j.ID,
+	s.audit(ctx, AuditEntry{Source: j.Kind, Kind: "read", Tool: "toestand", OK: true, Duration: time.Since(start), UserID: j.UserID, JobID: &j.ID,
 		Args: map[string]any{"delen": len(snap.Sections)}})
 	actions := s.AvailableActions(ctx)
-	sys := scanSystem(actions)
+	sys, format := scanSystem(actions), any(scanFormat(actions))
+	if diag {
+		sys, format = diagnoseSystem(actions, s.language(ctx)), diagnoseFormat(actions)
+	}
 	if snap.Taken.IsZero() {
 		snap.Taken = s.Now()
 	}
@@ -153,7 +180,7 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 			"\nGeef nu je analyse als JSON."},
 	}
 	s.progress(ctx, j.ID, Progress{Phase: "denken"})
-	resp, err := s.chat(ctx, src, st, g, "scan", msgs, scanFormat(actions), scanPredict)
+	resp, err := s.chat(ctx, src, st, g, j.Kind, msgs, format, scanPredict)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -168,13 +195,20 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 			continue
 		}
 		sev := strings.ToLower(strings.TrimSpace(f.Ernst))
-		if !slices.Contains(severities, sev) {
+		if !slices.Contains(levels, sev) {
 			sev = "middel"
 		}
-		findings = append(findings, Finding{
+		fd := Finding{
 			Title: cut(f.Titel, 200), Severity: sev, Impact: cut(f.Impact, 2000), Cause: cut(f.Oorzaak, 2000), Fix: cut(f.Oplossing, 3000),
 			Link: safeLink(f.Verwijzing),
-		})
+		}
+		if diag {
+			fd.Command = cutRaw(f.Commando, 4000)
+			if why := LockoutCommand(fd.Command); why != "" && fd.Command != "" {
+				fd.Notes = append(fd.Notes, "let op: "+why)
+			}
+		}
+		findings = append(findings, fd)
 		props = append(props, f.Acties)
 	}
 	// De ernstigste eerst (stabiel: de volgorde van het model binnen een
@@ -203,8 +237,8 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 	}
 	var id uuid.UUID
 	bg := context.WithoutCancel(ctx)
-	if err := s.pool.QueryRow(bg, `INSERT INTO ai_scans (job_id, user_id, model, summary, findings, input_chars, dropped)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, j.ID, j.UserID, st.Model, summary, fj, len(text), dropped).Scan(&id); err != nil {
+	if err := s.pool.QueryRow(bg, `INSERT INTO ai_scans (job_id, user_id, model, summary, findings, input_chars, dropped, kind)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, j.ID, j.UserID, st.ModelName(), summary, fj, len(text), dropped, j.Kind).Scan(&id); err != nil {
 		return uuid.Nil, err
 	}
 	// De voorstellen bij de bevindingen.
@@ -246,8 +280,8 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 	for _, f := range sorted {
 		counts[f.Severity]++
 	}
-	payload := map[string]any{"findings": len(sorted), "proposals": made, "model": st.Model, "seconds": int(time.Since(start).Seconds())}
-	for _, sev := range severities {
+	payload := map[string]any{"findings": len(sorted), "proposals": made, "model": st.ModelName(), "seconds": int(time.Since(start).Seconds())}
+	for _, sev := range levels {
 		if counts[sev] > 0 {
 			payload[sev] = counts[sev]
 		}
@@ -259,7 +293,7 @@ func (s *Service) runScan(ctx context.Context, st Settings, g Gate, j Job) (uuid
 	if j.UserID != nil {
 		actor = events.User(*j.UserID)
 	}
-	if err := s.ev.Write(bg, nil, events.Event{Actor: actor, SubjectType: "ai", SubjectID: id.String(), Action: "ai.scan_finished", Payload: payload}); err != nil {
+	if err := s.ev.Write(bg, nil, events.Event{Actor: actor, SubjectType: "ai", SubjectID: id.String(), Action: "ai." + j.Kind + "_finished", Payload: payload}); err != nil {
 		s.log.WarnContext(ctx, "AI-scan: logboek", "err", err)
 	}
 	return id, nil

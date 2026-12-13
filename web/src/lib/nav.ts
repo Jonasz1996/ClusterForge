@@ -72,6 +72,12 @@ export const navGroups: NavGroup[] = [
           { href: "/ai", label: "Vragen" },
           { href: "/ai/scan", label: "Scan", adminOnly: true, keywords: "ai scan analyse impact fix toestand" },
           {
+            href: "/ai/diagnose",
+            label: "Diagnose",
+            adminOnly: true,
+            keywords: "ai diagnose systeem bevindingen kritiek hoog middel laag info fix ja nee kill-switch alleen lezen",
+          },
+          {
             href: "/ai/acties",
             label: "Voorstellen",
             adminOnly: true,

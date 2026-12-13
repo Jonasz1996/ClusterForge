@@ -62,6 +62,8 @@ func (s *Server) aiError(w http.ResponseWriter, r *http.Request, err error) bool
 		writeError(w, http.StatusTooManyRequests, "queue_full", err.Error())
 	case errors.Is(err, aiops.ErrNotPending):
 		writeError(w, http.StatusConflict, "not_pending", err.Error())
+	case errors.Is(err, aiops.ErrKilled):
+		writeError(w, http.StatusConflict, "killed", err.Error())
 	default:
 		s.internalError(w, r, err)
 	}
@@ -91,6 +93,8 @@ func aiSettingsOut(st aiops.Settings) gen.AiSettings {
 		OllamaUrl: st.OllamaURL, Model: st.Model, NumCtx: st.NumCtx, Windows: st.Windows, WindowsLabel: st.ParsedWindows().Label(),
 		RequestTimeoutSeconds: int(st.RequestTimeout / time.Second), MaxWaitMinutes: int(st.MaxWait / time.Minute),
 		ReleaseAtEnd: st.ReleaseAtEnd, AllowCommands: st.AllowCommands, ViewerAccess: st.ViewerAccess, UpdatedAt: nullTime(st.UpdatedAt),
+		Provider: gen.AiSettingsProvider(st.Provider), CloudModel: st.CloudModel, CloudKeySet: st.CloudKeySet, CloudKeyLast4: st.CloudKeyLast4,
+		KillSwitch: st.Killed(), KillSwitchEnv: st.KillSwitchEnv, KillSwitchAt: nullTime(st.KillSwitchAt), KillSwitchBy: st.KillSwitchByName,
 	}
 }
 
@@ -177,6 +181,10 @@ func aiActionOut(a aiops.Action) gen.AiAction {
 		Status: gen.AiActionStatus(a.Status), CreatedAt: a.CreatedAt, ExpiresAt: a.ExpiresAt, DecidedBy: a.DecidedByName,
 		DecidedAt: nullTime(a.DecidedAt), Result: rawAny(a.Result), JobId: nullUUID(a.JobID), ConversationId: nullUUID(a.ConversationID),
 		ScanId: nullUUID(a.ScanID), ResultStatus: nullable.NewNullNullable[int](),
+		Disruptive: &a.Disruptive, Lockout: &a.Lockout,
+	}
+	if len(a.Backup) > 0 {
+		out.Backup = rawAny(a.Backup)
 	}
 	if a.ResultStatus != nil {
 		out.ResultStatus = nullable.NewNullableWithValue(int(*a.ResultStatus))
@@ -239,7 +247,11 @@ func aiConversationOut(cv aiops.Conversation) gen.AiConversationDetail {
 }
 
 func aiScanOut(sc aiops.Scan) gen.AiScan {
-	out := gen.AiScan{Id: sc.ID, CreatedAt: sc.CreatedAt, Model: sc.Model, Summary: sc.Summary, InputChars: sc.InputChars,
+	kind := sc.Kind
+	if kind == "" {
+		kind = "scan"
+	}
+	out := gen.AiScan{Id: sc.ID, Kind: gen.AiScanKind(kind), CreatedAt: sc.CreatedAt, Model: sc.Model, Summary: sc.Summary, InputChars: sc.InputChars,
 		Dropped: sc.Dropped, Findings: []gen.AiFinding{}, Actions: aiActionsOut(sc.Actions)}
 	if out.Dropped == nil {
 		out.Dropped = []string{}
@@ -252,8 +264,12 @@ func aiScanOut(sc aiops.Scan) gen.AiScan {
 		if notes == nil {
 			notes = []string{}
 		}
-		out.Findings = append(out.Findings, gen.AiFinding{Title: f.Title, Severity: gen.AiFindingSeverity(f.Severity), Impact: f.Impact,
-			Cause: f.Cause, Fix: f.Fix, Link: f.Link, Actions: acts, Notes: notes})
+		fo := gen.AiFinding{Title: f.Title, Severity: gen.AiFindingSeverity(f.Severity), Impact: f.Impact,
+			Cause: f.Cause, Fix: f.Fix, Link: f.Link, Actions: acts, Notes: notes}
+		if f.Command != "" {
+			fo.Command = &f.Command
+		}
+		out.Findings = append(out.Findings, fo)
 	}
 	return out
 }
@@ -340,15 +356,23 @@ func (s *Server) UpdateAiSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	next := aiops.Settings{OllamaURL: in.OllamaUrl, Model: in.Model, NumCtx: in.NumCtx, Windows: in.Windows,
 		RequestTimeout: time.Duration(in.RequestTimeoutSeconds) * time.Second, MaxWait: time.Duration(in.MaxWaitMinutes) * time.Minute,
-		ReleaseAtEnd: in.ReleaseAtEnd, AllowCommands: in.AllowCommands, ViewerAccess: in.ViewerAccess}
+		ReleaseAtEnd: in.ReleaseAtEnd, AllowCommands: in.AllowCommands, ViewerAccess: in.ViewerAccess,
+		Provider: cur.Provider, CloudModel: cur.CloudModel, CloudKey: deref(in.CloudKey), ClearCloudKey: deref(in.ClearCloudKey)}
+	if in.Provider != nil {
+		next.Provider = string(*in.Provider)
+	}
+	if in.CloudModel != nil {
+		next.CloudModel = *in.CloudModel
+	}
 	if err := next.Validate(); s.aiError(w, r, err) {
 		return
 	}
-	// Waar de gegevens heen gaan (het adres), commando's toelaten en viewers
-	// toelaten vragen wie je bent.
-	if next.OllamaURL != cur.OllamaURL || (next.AllowCommands && !cur.AllowCommands) || (next.ViewerAccess && !cur.ViewerAccess) {
+	// Waar de gegevens heen gaan (het adres, de cloud, een sleutel),
+	// commando's toelaten en viewers toelaten vragen wie je bent.
+	if next.OllamaURL != cur.OllamaURL || (next.AllowCommands && !cur.AllowCommands) || (next.ViewerAccess && !cur.ViewerAccess) ||
+		next.Provider != cur.Provider || next.CloudKey != "" || (next.Cloud() && next.CloudModel != cur.CloudModel) {
 		if s.confirmMissing(w, r, p, deref(in.Password), deref(in.TotpCode),
-			"een ander adres van Ollama, commando's of viewers toelaten: bevestig met je wachtwoord (of de code van je tweestapsverificatie)") {
+			"een ander adres van Ollama, het cloudmodel, een API-sleutel, commando's of viewers toelaten: bevestig met je wachtwoord (of de code van je tweestapsverificatie)") {
 			return
 		}
 		if s.authError(w, r, s.auth.Confirm(ctx, p, deref(in.Password), deref(in.TotpCode), "ai_settings")) {
@@ -625,9 +649,41 @@ func (s *Server) ExecuteAiAction(w http.ResponseWriter, r *http.Request, id uuid
 			return
 		}
 	}
+	// De vangrails (kill-switch, firewall en SSH, nooit twee clusterleden
+	// tegelijk), vlak voor het uitvoeren met de stand van nu.
+	src := aiops.Source{Kind: "gui", IP: clientIP(r)}
+	uid := p.User.ID
+	if err := s.ai.CheckAction(ctx, src, &uid, a); err != nil {
+		var ge aiops.GuardError
+		if errors.As(err, &ge) {
+			writeError(w, http.StatusConflict, ge.Code, ge.Msg)
+			return
+		}
+		s.internalError(w, r, err)
+		return
+	}
 	claimed, err := s.ai.ClaimAction(ctx, id, p.User.ID)
 	if s.aiError(w, r, err) {
 		return
+	}
+	// Eerst een snapshot (een storende fix). Een snapshot die bij een
+	// eerdere poging al genomen werd (de knop vroeg toen nog de slug), telt.
+	snapName := ""
+	if prev := rawObject(a.Backup); prev != nil && prev["snapshot"] != nil {
+		snapName, _ = prev["snapshot"].(string)
+	} else {
+		name, info, ok := s.aiBackup(w, r, claimed, deref(in.NoBackup))
+		if !ok {
+			if err := s.ai.ReleaseAction(context.WithoutCancel(ctx), id); err != nil {
+				s.log.Warn("AI: actie terugzetten", "err", err)
+			}
+			return
+		}
+		snapName = name
+		if info != nil {
+			s.ai.SetBackup(context.WithoutCancel(ctx), id, info)
+			claimed.Backup, _ = json.Marshal(info)
+		}
 	}
 	body := map[string]any(nil)
 	if m := rawObject(claimed.Body); m != nil {
@@ -679,7 +735,11 @@ func (s *Server) ExecuteAiAction(w http.ResponseWriter, r *http.Request, id uuid
 	if s.aiError(w, r, err) {
 		return
 	}
-	writeJSON(w, http.StatusOK, gen.AiExecuteResult{Action: aiActionOut(out), Status: status, Result: rawAny(result)})
+	res := gen.AiExecuteResult{Action: aiActionOut(out), Status: status, Result: rawAny(result)}
+	if snapName != "" {
+		res.Backup = &snapName
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 // jobIDOf haalt de taak uit het antwoord van een knop: een Job ({"id"}),
