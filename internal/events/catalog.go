@@ -190,6 +190,8 @@ var Known = map[string]Spec{
 	"node.upkeep_failed":          {CategoryLifecycle, "Onderhoud op node deels mislukt"},
 	"cluster.update_policy":       {CategoryLifecycle, "Beleid voor automatisch bijwerken van cluster gewijzigd"},
 	"cluster.auto_update_skipped": {CategoryLifecycle, "Automatisch bijwerken overgeslagen"},
+	"updates.security_started":    {CategoryLifecycle, "Rolling-ronde beveiligingsupdates gestart"},
+	"updates.security_settings":   {CategoryLifecycle, "Instellingen van de beveiligingsupdates gewijzigd"},
 	"node.command_ran":            {CategoryLifecycle, "Eigen commando gedraaid op node"},
 
 	"logs.view_saved":                {CategoryInventory, "Logweergave bewaard"},

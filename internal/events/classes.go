@@ -88,6 +88,7 @@ var classes = map[string]Class{
 	"plugin.enabled": ClassChange, "plugin.disabled": ClassChange,
 	"settings.upkeep_policy": ClassChange, "node.upkeep_done": ClassChange, "node.upkeep_failed": ClassInfo,
 	"settings.update_policy": ClassChange, "cluster.update_policy": ClassChange, "cluster.auto_update_skipped": ClassInfo,
+	"updates.security_started": ClassChange, "updates.security_settings": ClassChange,
 	"cluster.secret_revealed":      ClassInfo,
 	"ntfy.token_revealed":          ClassInfo,
 	"ntfy.password_revealed":       ClassInfo,

@@ -12,6 +12,7 @@ const sections = [
   { key: "/kwetsbaarheden", label: "Pakketten" },
   { key: "/kwetsbaarheden/verharding", label: "Verharding" },
   { key: "/kwetsbaarheden/baseline", label: "Baseline" },
+  { key: "/kwetsbaarheden/updates", label: "Updates" },
   { key: "/kwetsbaarheden/scans", label: "Scans" },
   { key: "/kwetsbaarheden/tools", label: "Tools" },
   { key: "/kwetsbaarheden/scopes", label: "Eigen scopes" },

@@ -81,6 +81,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/rollout"
 	"github.com/Jonasz1996/clusterforge/internal/seaweedcheck"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/internal/secupdates"
 	"github.com/Jonasz1996/clusterforge/internal/security"
 	"github.com/Jonasz1996/clusterforge/internal/selfhost"
 	"github.com/Jonasz1996/clusterforge/internal/soc"
@@ -167,6 +168,7 @@ type Server struct {
 	zabbixMon    *zabbixmon.Service
 	soc          *soc.Service
 	security     *security.Service
+	secUpdates   *secupdates.Service
 	stacks       *stacks.Service
 	logs         *logs.Service
 	firewall     *firewall.Service
@@ -357,6 +359,8 @@ type Deps struct {
 	SOC *soc.Service
 	// Security is de kwetsbaarheids- en verhardingsmodule (fase 27).
 	Security *security.Service
+	// SecUpdates is de plugin beveiligingsupdates (13/12).
+	SecUpdates *secupdates.Service
 	// Stacks beheert de Docker-stacks van de clusters (fase 21).
 	Stacks *stacks.Service
 	// Logs leest de logs op de nodes (fase 23).
@@ -465,6 +469,7 @@ func New(d Deps) *Server {
 		logs:         d.Logs,
 		firewall:     d.Firewall,
 		security:     d.Security,
+		secUpdates:   d.SecUpdates,
 		pvehosts:     d.PVEHosts,
 		capacity:     d.Capacity,
 		syslog:       d.Syslog,

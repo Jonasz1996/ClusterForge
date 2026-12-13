@@ -223,6 +223,9 @@ func (s *Service) clusterVIPs(ctx context.Context, clusterID uuid.UUID) ([]strin
 type Apt struct {
 	Full       bool `json:"full,omitempty"`
 	Autoremove bool `json:"autoremove,omitempty"`
+	// Only werkt alleen deze pakketten bij (beveiligingsupdates, 13/12;
+	// agentprotocol AptOnlySince). Leeg is alles.
+	Only []string `json:"only,omitempty"`
 }
 
 // Docker zegt welke Compose-projecten; nil is niet.
@@ -297,6 +300,8 @@ func (s *Service) Select(ctx context.Context, req Request) ([]Node, error) {
 			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d en kent updates nog niet (vanaf %d); werk de agents eerst bij", n.Hostname, n.Protocol, protocol.RunSince)}
 		case !n.Online:
 			return nil, &ConflictError{"de agent op " + n.Hostname + " is niet verbonden"}
+		case req.Apt != nil && len(req.Apt.Only) > 0 && n.Protocol < protocol.AptOnlySince:
+			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d; alleen beveiligingspakketten bijwerken vraagt protocol %d. Werk de agents eerst bij", n.Hostname, n.Protocol, protocol.AptOnlySince)}
 		case !n.Smart && req.Docker.needsSmart():
 			return nil, &ConflictError{fmt.Sprintf("de agent op %s heeft protocol %d; nieuwe tags, de test en terugzetten vragen protocol %d. Werk de agents eerst bij", n.Hostname, n.Protocol, protocol.UpdatesSince)}
 		}
@@ -555,7 +560,7 @@ func (s *Service) updateNode(ctx context.Context, j *jobs.Job, p params, i int, 
 		spec := protocol.RunSpec{
 			ID: runID(j, i, "apt"), Kind: protocol.RunApt, Title: "Pakketten bijwerken op " + n.Hostname,
 			TimeoutSeconds: int((time.Hour).Seconds()),
-			Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart},
+			Apt:            &protocol.AptRun{Full: p.Apt.Full, Autoremove: p.Apt.Autoremove, Smart: n.Smart, Only: p.Apt.Only},
 		}
 		if n.HasDatabase {
 			spec.Apt.Hold = DatabasePackages

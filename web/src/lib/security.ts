@@ -413,6 +413,55 @@ export function useSaveBaseline() {
   });
 }
 
+// Beveiligingsupdates (plugin, 13/12).
+
+export type SecUpdateRun = { started_at: string; job_id?: string; kev: boolean; packages: string[]; docker: boolean; note: string };
+export type SecUpdateGroup = {
+  key: string;
+  cluster_id?: string;
+  name: string;
+  env?: string;
+  nodes: string[];
+  packages: string[];
+  kev_packages: string[];
+  cves: number;
+  docker: boolean;
+  state: "nu" | "klaar" | "wacht" | "uit" | "voorstel";
+  reason?: string;
+  next_start?: string;
+  last?: SecUpdateRun;
+};
+export type SecUpdatesOverview = {
+  settings: { kev_now: boolean; docker_media: boolean; updated_at?: string };
+  groups: SecUpdateGroup[];
+  proposals: SecUpdateGroup[];
+};
+
+export function useSecUpdates() {
+  return useQuery({
+    queryKey: [...key, "updates"],
+    queryFn: async () => unwrap(await api.GET("/security/updates")) as unknown as SecUpdatesOverview,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useSaveSecUpdates() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (body: components["schemas"]["SecurityUpdatesInput"]) =>
+      unwrap(await api.PUT("/security/updates", { body })) as unknown as SecUpdatesOverview,
+    onSuccess: done,
+  });
+}
+
+export function useRunSecUpdates() {
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: async (group: string) => unwrap(await api.POST("/security/updates/run", { body: { group } })) as unknown as { started: boolean; job_id?: string },
+    onSuccess: done,
+  });
+}
+
 // Tools op de nodes (M7).
 
 export type ToolID = "clamav" | "aide" | "rkhunter" | "chkrootkit" | "lynis" | "auditd" | "trivy";
