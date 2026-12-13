@@ -1,0 +1,46 @@
+name: Documentatie
+
+# Bouwt de documentatiesite (website/, mkdocs, EN en NL) bij elke wijziging.
+# Publiceren naar GitHub Pages gebeurt alleen in een publieke repository
+# met Pages aan (Settings → Pages → Source: GitHub Actions).
+
+on:
+  push:
+    branches: [main]
+    paths: ["website/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["website/**", ".github/workflows/docs.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r website/requirements.txt
+      - run: mkdocs build --strict -f website/mkdocs.yml -d "$GITHUB_WORKSPACE/site"
+        env:
+          CF_DOCS_REPO_URL: https://github.com/${{ github.repository }}
+      - if: github.event_name == 'push' && !github.event.repository.private
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

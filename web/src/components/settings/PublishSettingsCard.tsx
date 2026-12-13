@@ -12,7 +12,7 @@ import {
   type PublishSettings,
 } from "@/lib/publish";
 
-// PublishSettingsCard: het hoofddomein (jbogaert.be), de standaarden voor
+// PublishSettingsCard: het hoofddomein (example.com), de standaarden voor
 // nieuwe proxy hosts en de koppeling met NPM en Authentik (fase 35). De
 // geheimen gaan versleuteld naar de server en komen nooit terug.
 export function PublishSettingsCard({ isAdmin }: { isAdmin: boolean }) {
@@ -137,7 +137,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
     <Card title="Domeinen en publicatie">
       <div className="space-y-5 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
-          Nieuwe diensten krijgen een naam onder het hoofddomein, zoals homepage.{domain || "jbogaert.be"}. ClusterForge praat met NPM en Authentik
+          Nieuwe diensten krijgen een naam onder het hoofddomein, zoals homepage.{domain || "example.com"}. ClusterForge praat met NPM en Authentik
           via de agent op hun node, nooit rechtstreeks.
         </p>
         <Field

@@ -4,7 +4,7 @@ ClusterForge geeft zijn eigen stand op `GET /api/v1/metrics`, in het tekstformaa
 
 Wat er allemaal in staat, met uitleg per metriek, toont ClusterForge zelf onder **Instellingen → API → Metrics (Prometheus)**. Die lijst blijft bij: een test in de code faalt zodra er een metriek bijkomt die daar niet uitgelegd wordt.
 
-> De metrics van de nodes zelf (CPU, geheugen, schijven, netwerk) staan niet op `/metrics`. Die stuurt de agent naar de VictoriaMetrics van ClusterForge, met de namen van node_exporter; zie [Monitoring in de README](../README.md#monitoring).
+> De metrics van de nodes zelf (CPU, geheugen, schijven, netwerk) staan niet op `/metrics`. Die stuurt de agent naar de VictoriaMetrics van ClusterForge, met de namen van node_exporter; zie [Monitoring in de handleiding](handleiding.md#monitoring).
 
 ## 1. Een token met scope metrics
 

@@ -236,7 +236,7 @@ func (s *Service) SaveSettings(ctx context.Context, actor events.Actor, userID *
 		in.Domain = cur.Domain
 	}
 	if !protocol.ValidDomain(in.Domain) || strings.HasPrefix(in.Domain, "*.") {
-		return Settings{}, invalid("%q is geen geldig domein (zoals jbogaert.be)", in.Domain)
+		return Settings{}, invalid("%q is geen geldig domein (zoals example.com)", in.Domain)
 	}
 	defaults := cur.Defaults
 	if in.Defaults != nil {

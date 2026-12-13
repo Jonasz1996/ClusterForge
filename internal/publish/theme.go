@@ -255,7 +255,7 @@ func checkCSS(css string) error {
 		return nil
 	}
 	if !cssRe.MatchString(strings.NewReplacer("{naam}", "x", "{label}", "x").Replace(css)) {
-		return invalid("%q is geen adres van een css-bestand (zoals https://css.jbogaert.be/{naam}.css)", css)
+		return invalid("%q is geen adres van een css-bestand (zoals https://css.example.com/{naam}.css)", css)
 	}
 	return nil
 }

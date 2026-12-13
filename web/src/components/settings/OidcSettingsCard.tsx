@@ -111,7 +111,7 @@ function Form({ initial }: { initial: OidcSettings }) {
         </p>
       </div>
       {check("oidc-enabled", "enabled", "Inloggen via Authentik aan")}
-      <Field label="Issuer" htmlFor="oidc-issuer" hint="De OpenID Configuration Issuer uit Authentik, bv. https://auth.jbogaert.be/application/o/clusterforge/">
+      <Field label="Issuer" htmlFor="oidc-issuer" hint="De OpenID Configuration Issuer uit Authentik, bv. https://auth.example.com/application/o/clusterforge/">
         <div className="flex gap-2">
           <Input id="oidc-issuer" value={v.issuer} onChange={(e) => set("issuer", e.target.value)} placeholder="https://…/application/o/clusterforge/" />
           <Button type="button" variant="secondary" onClick={() => void runTest()} disabled={!v.issuer}>

@@ -58,6 +58,12 @@ services:
       # Het eigen image: Instellingen → ClusterForge zelf toont het en
       # bijwerken kiest de tag ernaast (fase 45).
       CF_IMAGE: ${CF_IMAGE:-}
+      # Over & updates en taal (13/12); ook instelbaar in de webinterface.
+      CF_DEFAULT_LANGUAGE: ${CF_DEFAULT_LANGUAGE:-}
+      CF_RELEASES_URL: ${CF_RELEASES_URL:-}
+      CF_RELEASES_IMAGE: ${CF_RELEASES_IMAGE:-}
+      CF_DOCS_URL: ${CF_DOCS_URL:-}
+      CF_COFFEE_URL: ${CF_COFFEE_URL:-}
       # Het testvenster rekent op deze klok, met zomer- en wintertijd.
       TZ: ${TZ:-Europe/Brussels}
     volumes:

@@ -177,6 +177,15 @@ func run(args []string) error {
 		return migrateOnly()
 	case "healthcheck":
 		return healthcheck()
+	case "update-script":
+		// Installaties zonder agent (deploy/install.sh update): het script
+		// van de zelfupdate (back-up, nieuw image, healthcheck,
+		// terugdraaien), om op de host met sh te draaien.
+		if len(args) != 2 {
+			return errors.New("gebruik: clusterforge-server update-script <image>")
+		}
+		fmt.Print(selfhost.UpdateScript(args[1], 7*time.Minute, false))
+		return nil
 	case "admin":
 		if len(args) < 2 || args[1] != "create" {
 			return usage()
@@ -211,7 +220,7 @@ func run(args []string) error {
 }
 
 func usage() error {
-	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|version>`)
+	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|update-script <image>|version>`)
 }
 
 func newLogger(level string) *slog.Logger {

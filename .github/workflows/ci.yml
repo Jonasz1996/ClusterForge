@@ -247,11 +247,13 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR: ${{ github.event.pull_request.number }}
           REF: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           short=${SHA:0:7}
-          image=ghcr.io/jonasz1996/clusterforge-server
+          image=ghcr.io/${OWNER,,}/clusterforge-server
           echo "version=$short" >> "$GITHUB_OUTPUT"
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "owner=${OWNER,,}" >> "$GITHUB_OUTPUT"
           {
             echo "list<<EOF"
             echo "$image:$short"
@@ -293,7 +295,7 @@ jobs:
       # amd64 (OPNsense) aan; die moeten in elk image zitten.
       - name: Agents in het image
         env:
-          IMAGE: ghcr.io/jonasz1996/clusterforge-server:${{ steps.tags.outputs.version }}
+          IMAGE: ghcr.io/${{ steps.tags.outputs.owner }}/clusterforge-server:${{ steps.tags.outputs.version }}
         run: |
           id=$(docker create "$IMAGE")
           docker cp "$id:/usr/share/clusterforge/agents" agents
