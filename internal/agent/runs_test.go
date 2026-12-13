@@ -307,3 +307,32 @@ func TestRunSpecValidate(t *testing.T) {
 		}
 	}
 }
+
+// TestRunAptOnly: beveiligingsupdates (13/12) werken alleen de gevraagde
+// pakketten bij die geïnstalleerd zijn, nooit een vastgehouden pakket of een
+// rare naam.
+func TestRunAptOnly(t *testing.T) {
+	h := &fakeHost{reply: func(c string) (string, int) {
+		switch {
+		case strings.HasPrefix(c, "dpkg-query -W -f=${db:Status-Abbrev}"):
+			return "ii \topenssl\nii \tlibssl3\nhi \tcurl\n", 0
+		case strings.HasPrefix(c, "dpkg-query"):
+			return "", 1
+		}
+		return "", 0
+	}}
+	a, _ := runAgent(t, h)
+	spec := protocol.RunSpec{ID: "sec-1", Kind: protocol.RunApt, Title: "Beveiligingsupdates",
+		Apt: &protocol.AptRun{Smart: true, Only: []string{"openssl", "libssl3", "curl", "-o", "x;rm", "nietop"}}}
+	res := a.runStart(context.Background(), spec)
+	if res.Status == nil || res.Status.State != protocol.RunOK {
+		t.Fatalf("%+v", res)
+	}
+	got := h.called("apt-get ")
+	if len(got) != 2 || !strings.HasPrefix(got[1], "apt-get install --only-upgrade -q openssl libssl3 -o") {
+		t.Fatalf("apt-get: %v", got)
+	}
+	if q := h.called("dpkg-query -W"); len(q) != 1 || strings.Contains(q[0], "x;rm") || strings.Contains(q[0], " -o ") {
+		t.Fatalf("dpkg-query: %v", q)
+	}
+}

@@ -90,12 +90,15 @@ func TestAttentionWithoutOffPlugins(t *testing.T) {
 // (kern) blijven werken.
 func TestPluginKwetsbaarhedenKeepsCoreSecurity(t *testing.T) {
 	_, c := adminClient(t)
-	// verharding-baseline (13/12) heeft kwetsbaarheden nodig: eerst die uit.
+	// verharding-baseline en beveiligingsupdates (13/12) hebben
+	// kwetsbaarheden nodig: eerst die uit.
 	if s := c.do("PUT", "/api/v1/plugins/kwetsbaarheden", map[string]any{"enabled": false}, nil); s != 409 {
 		t.Fatalf("uitzetten met baseline aan: %d", s)
 	}
-	if s := c.do("PUT", "/api/v1/plugins/verharding-baseline", map[string]any{"enabled": false}, nil); s != 200 {
-		t.Fatalf("baseline uitzetten: %d", s)
+	for _, p := range []string{"verharding-baseline", "beveiligingsupdates"} {
+		if s := c.do("PUT", "/api/v1/plugins/"+p, map[string]any{"enabled": false}, nil); s != 200 {
+			t.Fatalf("%s uitzetten: %d", p, s)
+		}
 	}
 	if s := c.do("PUT", "/api/v1/plugins/kwetsbaarheden", map[string]any{"enabled": false}, nil); s != 200 {
 		t.Fatalf("uitzetten: %d", s)
