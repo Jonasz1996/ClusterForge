@@ -176,3 +176,42 @@ gebruiken (bijv. de pc's die SMB mounten, de Proxmox-host die NFS mount). Dezelf
 tabel `inet cf_platform_web` krijgt dan een keten `nas`; `check` zet hem op elke
 node. Leeg = uit. Antwoorden op verbindingen die de node zelf opent (de NAS-share
 als client) gaan altijd door.
+
+### Printerpoorten
+
+**Printerpoorten alleen vanaf** (`print_alleen_van`) doet hetzelfde voor de
+printserver (IPP en AirPrint 631, LPD 515, raw 9100-9109): een keten `print` in
+dezelfde tabel. Zet er de toestellen of netten in die printen. Printen via SMB
+(445) valt onder de NAS-poorten. mDNS (5353/udp, AirPrint en Bonjour) blijft
+open: dat komt alleen uit het eigen netwerksegment.
+
+## Printserver (plugin printserver, 13/12)
+
+CUPS met de drivers draait in een eigen container (`infra/printserver` van het
+platform) naast de app, alleen op de node met het VIP. De app is de voordeur
+(IPP/IPPS en AirPrint 631, LPD 515, raw 9100-9109, SMB-printshares via 445);
+CUPS zelf luistert alleen op een socket. Zie `docs/printserver.md` van het
+platform.
+
+- Aanzetten: parameter **Printserver** aan en Toepassen. Elke node bouwt het
+  image `cf-printserver:local` (`platform-ctl.sh printserver`; alleen opnieuw
+  als `infra/printserver` verandert), en de node met het VIP herstart het
+  platform met de container erbij. Daarna in de app: Beheer, Plugins,
+  Printserver aan.
+- Een poort al bezet door een andere dienst op de node (CUPS van Debian op 631,
+  node_exporter op 9100): de app start zonder printserver (zie het log van
+  `cf-platform` en `platform-ctl.sh status`). Zet die dienst uit en herstart het
+  platform.
+- Gestopt (een fout van CUPS): `status --stil` (elke minuut) zet hem terug; de
+  rode check "Containers gezond" telt hem niet, hij heeft een eigen gele check.
+- Updates van Ubuntu in het image: draaiboek "Printserver: image opnieuw
+  bouwen" (`platform-ctl.sh printserver --opnieuw` op elke node); alleen de
+  container van CUPS start opnieuw, de app niet.
+- Na een failover zet de app de wachtrijen zelf opnieuw in CUPS van de nieuwe
+  node (binnen enkele seconden); opdrachten die nog wachtten op de oude node,
+  gaan verloren.
+- mDNS gaat niet over VLAN's heen: toestellen in een ander VLAN zien de printers
+  niet vanzelf (een mDNS-repeater op OPNsense, of het adres met de hand:
+  `ipp://<VIP>:631/printers/<naam>`).
+- Uit: de parameter uit en Toepassen. De container verdwijnt bij de volgende
+  start van het platform; het image en de printers in de app blijven.

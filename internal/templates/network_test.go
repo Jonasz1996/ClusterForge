@@ -62,6 +62,15 @@ func TestNetworkBuiltin(t *testing.T) {
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
 		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
 	}
+	// De printserver (13/12): alleen met de parameter; een cluster zonder die
+	// parameter (van vóór 13/12) leest gewoon zonder (de eerste Render hierboven).
+	if n, err = media.Render(map[string]any{"arr": false, "turn": false, "gaming": false, "gaming_poort": 8080.0, "printserver": true}); err != nil || len(n.IngressLAN) != 5 ||
+		n.IngressLAN[2].Port != "631" || n.IngressLAN[3].Port != "515" || n.IngressLAN[4].Port != "9100-9109" {
+		t.Fatalf("media met printserver: %+v %v", n.IngressLAN, err)
+	}
+	if n, err = media.Render(map[string]any{"arr": false, "turn": false, "gaming": false, "gaming_poort": 8080.0, "printserver": false}); err != nil || len(n.IngressLAN) != 2 {
+		t.Fatalf("media zonder printserver: %+v %v", n.IngressLAN, err)
+	}
 	cam := r.NetworkFor("media-platform", "1.0.0", "camera")
 	if cam == nil {
 		t.Fatal("camera zonder network")

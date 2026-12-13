@@ -178,6 +178,20 @@ params:
       poort 3310 alleen voor de containers. Zet daarna de plugin aan in Beheer,
       Plugins; het ClamAV-adres blijft clamav. Uit stopt clamd en wist niets.
     default: false
+  - name: printserver
+    type: bool
+    label: Printserver (CUPS)
+    help: >-
+      Voor de plugin Printserver van het platform (13/12): het image
+      cf-printserver:local (CUPS met de drivers, infra/printserver) op elke
+      node, en de container naast de app op de node met het VIP, alleen met
+      een versie die compose.printserver.yaml heeft. De app publiceert dan
+      IPP en AirPrint 631, LPD 515 en raw 9100-9109; de aankondiger (mDNS,
+      5353/udp) draait in het hostnetwerk. Zet daarna de plugin aan in Beheer,
+      Plugins; toestellen krijgen het adres van het platform in het LAN (het
+      VIP). Is een van die poorten al van een andere dienst op de node, dan
+      start de app zonder printserver. Uit stopt de container en wist niets.
+    default: false
   - name: nas_dir
     type: string
     label: NAS-share (map in de CT)
@@ -590,6 +604,21 @@ params:
       eigen nftables-tabel op elke node. Leeg = uit (iedereen, zoals vroeger).
     default: ""
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: print_alleen_van
+    type: string
+    label: Printerpoorten alleen vanaf
+    help: >-
+      Wie de printserver van het platform (parameter Printserver: IPP en
+      AirPrint 631, LPD 515, raw 9100-9109) op de nodes mag bereiken,
+      komma-gescheiden IPv4-adressen of netten: de toestellen die printen,
+      bijv. het LAN of het VLAN van de pc's en telefoons. De nodes van dit
+      cluster en de containers mogen altijd. Printen via SMB (445) valt onder
+      NAS-poorten alleen vanaf; mDNS (5353/udp, het aankondigen) blijft
+      open, het is alleen het eigen netwerksegment. Docker zet de poorten
+      buiten ufw om open; daarom de nftables-tabel van het poortfilter op
+      elke node. Leeg = uit (iedereen).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
   - name: cpu
     type: int
     label: vCPU per node
@@ -658,6 +687,11 @@ roles:
         - {proto: udp, port: 40000-40100, target: nodes, when: "{{ .params.gaming }}", note: "Gaming: Moonlight WebRTC (alleen LAN, client-VLAN's)"}
         - {proto: tcp, port: 22000, note: "Synchroniseren (Syncthing), alleen LAN"}
         - {proto: udp, port: 21027, note: "Synchroniseren: lokale ontdekking (Syncthing), alleen LAN"}
+        # Printserver (parameter printserver, 13/12): index, zodat een cluster
+        # waarvan de parameters van vóór deze parameter zijn, gewoon zonder leest.
+        - {proto: tcp, port: 631, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: IPP en AirPrint (ook ipps), alleen LAN"}
+        - {proto: tcp, port: 515, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: LPD, alleen LAN"}
+        - {proto: tcp, port: 9100-9109, when: '{{ if index .params "printserver" }}true{{ end }}', note: "Printserver: raw (JetDirect), een poort per printer, alleen LAN"}
       # Browser: TCP 3000 alleen tussen de medianodes (zelfde VLAN, ufw: klasse
       # cluster); browser.<domein> gaat via NPM naar VIP:80.
       # Egress 80/443 (hierboven) dekt de Debian-bronnen voor Thunar bij een nieuwe container.
@@ -750,6 +784,16 @@ roles:
           title: code en image van het platform
           run: /usr/local/lib/clusterforge/platform-src.sh
           unless: /usr/local/lib/clusterforge/platform-src.sh --check
+      # De printserver (plugin printserver, 13/12): het image op elke node (elke
+      # node kan het VIP krijgen), alleen met de parameter en een versie die
+      # infra/printserver heeft. De container start met de app (platform-ctl.sh).
+      - file:
+          path: /etc/clusterforge/platform-printserver.yaml
+          template: platform-printserver.yaml.tmpl
+      - command:
+          title: printserver (CUPS)
+          run: /usr/local/lib/clusterforge/platform-ctl.sh printserver
+          unless: /usr/local/lib/clusterforge/platform-ctl.sh printserver --check
       # De GPU-helpers (upscaler, ondertitelaar) op de node met de kaart (bug 3 van 6/12).
       - command:
           title: GPU-helpers (upscaler en ondertitels)
@@ -1071,7 +1115,8 @@ runbook:
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
     - { title: "Stand van Moonlight Web (Gaming)", run: "if [ -x /usr/local/lib/clusterforge/gaming-ctl.sh ]; then /usr/local/lib/clusterforge/gaming-ctl.sh status; else echo geen Gaming; fi", on: all }
-    - { title: "Poortfilter (Webpoort en NAS-poorten alleen vanaf) opnieuw zetten", run: "/usr/local/lib/clusterforge/platform-ctl.sh webfilter", on: all }
+    - { title: "Poortfilter (Webpoort, NAS- en printerpoorten alleen vanaf) opnieuw zetten", run: "/usr/local/lib/clusterforge/platform-ctl.sh webfilter", on: all }
+    - { title: "Printserver: image opnieuw bouwen (nieuwste updates van Ubuntu)", run: "/usr/local/lib/clusterforge/platform-ctl.sh printserver --opnieuw", on: all }
     - { title: "Stand van de browser (Chromium)", run: "if [ -x /usr/local/lib/clusterforge/browser-ctl.sh ]; then /usr/local/lib/clusterforge/browser-ctl.sh status; else echo geen browser; fi", on: all }
     - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
     - { title: "Stand van de camera-opnemer", run: "if [ -x /usr/local/lib/clusterforge/camera-ctl.sh ]; then /usr/local/lib/clusterforge/camera-ctl.sh status; else echo geen camera-node; fi", on: all }

@@ -171,7 +171,11 @@ func TestMediaPlatformSyncs(t *testing.T) {
 // (compose up van de app stopt meteen met 1), koppel-blocks (arr-koppel
 // wacht op koppel-go), arrup-blocks (up -d van qBittorrent en Prowlarr wacht
 // op arrup-go), health-drops-vip en koppel-drops-vip (die stap neemt het VIP
-// weg). Elk nep-commando schrijft zijn argumenten in log.
+// weg). De printserver: print-image (het image cf-printserver:local bestaat;
+// docker build maakt het), print-build-fails, print-state (de stand van zijn
+// container; zonder bestand bestaat hij niet) en ss (wat ss -ltnp toont).
+// nft -f schrijft zijn invoer in nft-in. Elk nep-commando schrijft zijn
+// argumenten in log.
 // weedStub is weed shell: het schrijft zijn invoer in weed-in en doet
 // fs.configure na op fs-conf (een regel per map: "map collectie replicatie",
 // - voor leeg), met de JSON van fs.configure zoals protojson die schrijft
@@ -271,9 +275,11 @@ case "$*" in
 "start --no-block cf-platform-mount") : > "$CF_TEST_DIR/mounted";;
 esac
 echo "systemctl $*" >> "$CF_TEST_DIR/log"`,
-		"hostname":    `echo media-02`,
-		"pg_isready":  `[ -f "$CF_TEST_DIR/db-weg" ] && exit 2; exit 0`,
-		"nft":         `cat > /dev/null; echo "nft $*" >> "$CF_TEST_DIR/log"; [ ! -f "$CF_TEST_DIR/nft-fails" ]`,
+		"hostname":   `echo media-02`,
+		"pg_isready": `[ -f "$CF_TEST_DIR/db-weg" ] && exit 2; exit 0`,
+		"nft": `case "$*" in *-f*) cat > "$CF_TEST_DIR/nft-in";; *) cat > /dev/null;; esac
+echo "nft $*" >> "$CF_TEST_DIR/log"; [ ! -f "$CF_TEST_DIR/nft-fails" ]`,
+		"ss":          `cat "$CF_TEST_DIR/ss" 2>/dev/null; exit 0`,
 		"systemd-run": `echo "systemd-run $*" >> "$CF_TEST_DIR/log"`,
 		"sha256sum": `case "$*" in */geo/*) [ -f "$CF_TEST_DIR/geo-sha-hangs" ] && exec ` + realSleep + ` 60;; esac
 exec ` + realSha + ` "$@"`,
@@ -311,8 +317,11 @@ w() { i=0; while [ ! -f "$CF_TEST_DIR/$1" ] && [ $i -lt 400 ]; do ` + realSleep 
 case "$1" in
 info) cat "$CF_TEST_DIR/docker-info" 2>/dev/null;;
 network) case "$2" in inspect) eval "n=\${$#}"; cat "$CF_TEST_DIR/net-$n" 2>/dev/null || exit 1;; rm) rm -f "$CF_TEST_DIR/net-$3";; esac;;
-inspect) cat "$CF_TEST_DIR/app-state" 2>/dev/null;;
-ps) case "$*" in *project=cf-upscaler*|*project=cf-ondertitelaar*) [ -f "$CF_TEST_DIR/gpu-running" ] && echo gpu1; exit 0;; esac
+inspect) case "$*" in *printserver*) cat "$CF_TEST_DIR/print-state" 2>/dev/null;; *) cat "$CF_TEST_DIR/app-state" 2>/dev/null;; esac;;
+image) case "$*" in *cf-printserver*) [ -f "$CF_TEST_DIR/print-image" ]; exit $?;; esac;;
+build) case "$*" in *cf-printserver*) [ -f "$CF_TEST_DIR/print-build-fails" ] && exit 1; : > "$CF_TEST_DIR/print-image";; esac;;
+ps) case "$*" in *project=cf-upscaler*|*project=cf-ondertitelaar*) [ -f "$CF_TEST_DIR/gpu-running" ] && echo gpu1; exit 0;;
+  *service=printserver*) [ -f "$CF_TEST_DIR/print-state" ] && echo print1; exit 0;; esac
   [ -f "$CF_TEST_DIR/arr-running" ] || exit 0
   case "$*" in *service=qbittorrent*) echo qbit1;; *service=prowlarr*) echo prowl1;; esac;;
 compose) case "$*" in
@@ -2693,5 +2702,137 @@ func TestMediaPlatformLanAdres(t *testing.T) {
 	files, _ = npmFiles(t, tpl, c)
 	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "\nPLATFORM_LAN_ADDRESS=media.lan\n") {
 		t.Fatalf("platform.env met lan_adres:\n%s", env)
+	}
+}
+
+// TestMediaPlatformPrintserver (plugin printserver, 13/12): het image op elke
+// node alleen met de parameter en een versie die infra/printserver heeft, en
+// opnieuw bouwen alleen als die bestanden veranderen (of met --opnieuw). De
+// container komt pas mee met de app als het image er is, en niet als een poort
+// op de node al van een andere dienst is; status zet een gestopte printserver
+// terug. Het poortfilter krijgt een deel print.
+func TestMediaPlatformPrintserver(t *testing.T) {
+	versie := map[string]*string{"src/infra/single/compose.printserver.yaml": on("services: {}\n"),
+		"src/infra/printserver/Dockerfile": on("FROM ubuntu:24.04\n")}
+
+	// Uit (standaard): niets bouwen, niet in compose.
+	tpl, c := mpContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "\nPRINTSERVER=uit\n") || !strings.Contains(env, "\nPRINT_ALLEEN_VAN=\n") {
+		t.Errorf("platform.env: %s", env)
+	}
+	n := newMPNode(t, files)
+	n.set(versie)
+	n.set(map[string]*string{"print-image": on("")})
+	if out, err := n.run("printserver", "--check"); err != nil {
+		t.Errorf("uit: --check %v %s", err, out)
+	}
+	if out, err := n.run("printserver"); err != nil || !strings.Contains(out, "Printserver: uit") || strings.Contains(n.log(), "docker build") {
+		t.Errorf("uit: %v %s\n%s", err, out, n.log())
+	}
+	if out, err := n.run("compose", "config"); err != nil || strings.Contains(n.composeFiles(), "printserver") {
+		t.Errorf("uit in compose: %v %s %s", err, out, n.composeFiles())
+	}
+
+	// Aan, met printerpoorten alleen vanaf twee bronnen.
+	tpl, c = mpContext(t, map[string]any{"printserver": true, "print_alleen_van": "192.168.10.0/24,192.168.20.5"})
+	files, _ = npmFiles(t, tpl, c)
+	if env := files["/etc/clusterforge/platform.env"]; !strings.Contains(env, "\nPRINTSERVER=aan\n") ||
+		!strings.Contains(env, "\nPRINT_ALLEEN_VAN=192.168.10.0/24,192.168.20.5\n") {
+		t.Errorf("platform.env: %s", env)
+	}
+	if got := files["/etc/clusterforge/platform-printserver.yaml"]; !strings.Contains(got, "  printserver:\n    image: cf-printserver:local\n    restart: \"no\"\n") {
+		t.Errorf("platform-printserver.yaml:\n%s", got)
+	}
+	n = newMPNode(t, files)
+	// Een versie zonder printserver: niets te doen.
+	if out, err := n.run("printserver", "--check"); err != nil {
+		t.Errorf("versie zonder printserver: --check %v %s", err, out)
+	}
+	n.set(versie)
+	// Nog geen image: niet in compose; --check faalt.
+	if out, err := n.run("compose", "config"); err != nil || strings.Contains(n.composeFiles(), "printserver") {
+		t.Errorf("zonder image in compose: %v %s %s", err, out, n.composeFiles())
+	}
+	if _, err := n.run("printserver", "--check"); err == nil {
+		t.Error("--check zonder image")
+	}
+	// Bouwen mislukt: geen fout (de app start zonder), en de volgende keer opnieuw.
+	n.set(map[string]*string{"print-build-fails": on("")})
+	if out, err := n.run("printserver"); err != nil || !strings.Contains(out, "bouwen lukte niet") {
+		t.Errorf("bouwen mislukt: %v %s", err, out)
+	}
+	if _, err := n.run("printserver", "--check"); err == nil {
+		t.Error("--check na een mislukte bouw")
+	}
+	n.set(map[string]*string{"print-build-fails": nil})
+	if out, err := n.run("printserver"); err != nil || !strings.Contains(n.log(), "docker build -t cf-printserver:local "+n.dir+"/src/infra/single/../printserver") {
+		t.Fatalf("bouwen: %v %s\n%s", err, out, n.log())
+	}
+	if out, err := n.run("printserver", "--check"); err != nil {
+		t.Errorf("--check na bouwen: %v %s", err, out)
+	}
+	// Ongewijzigd: niet opnieuw bouwen; een gewijzigd bestand in infra/printserver wel.
+	if out, err := n.run("printserver"); err != nil || strings.Contains(n.log(), "docker build") || !strings.Contains(out, "image is bij") {
+		t.Errorf("zonder wijziging: %v %s\n%s", err, out, n.log())
+	}
+	n.set(map[string]*string{"src/infra/printserver/cupsd.conf": on("Listen /run/cups/cups.sock\n")})
+	if _, err := n.run("printserver", "--check"); err == nil {
+		t.Error("--check na een wijziging in infra/printserver")
+	}
+	// --opnieuw: zonder cache met de nieuwste basis; draait de container hier
+	// (het VIP), dan alleen hem opnieuw, niet de app.
+	n.set(map[string]*string{"vip": on(""), "print-state": on("running\n")})
+	if out, err := n.run("printserver", "--opnieuw"); err != nil || !strings.Contains(n.log(), "docker build --pull --no-cache -t cf-printserver:local") ||
+		!strings.Contains(n.log(), " up -d --no-build --no-deps printserver") || strings.Contains(n.log(), "systemctl restart cf-platform") {
+		t.Errorf("--opnieuw: %v %s\n%s", err, out, n.log())
+	}
+	// Met het image: in compose.
+	if out, err := n.run("compose", "config"); err != nil || !strings.Contains(n.composeFiles(), "compose.printserver.yaml platform-printserver.yaml") {
+		t.Errorf("met image in compose: %v %s %s", err, out, n.composeFiles())
+	}
+	// Up met een poort die al van een andere dienst is (docker-proxy telt niet):
+	// de app start zonder printserver, en de vingerafdruk blijft dezelfde.
+	t.Setenv("DB_WACHT", "0")
+	must(t, os.WriteFile(filepath.Join(n.dir, "data/.cf-platform-active"), []byte("x\n"), 0o644))
+	n.set(map[string]*string{"mounted": on(""), "services": on("platform\nprintserver\n"),
+		"ss": on("LISTEN 0 128 0.0.0.0:631 0.0.0.0:* users:((\"cupsd\",pid=99,fd=7))\n" +
+			"LISTEN 0 4096 0.0.0.0:9100 0.0.0.0:* users:((\"docker-proxy\",pid=12,fd=4))\n")})
+	out, err := n.run("up")
+	if err != nil || !strings.Contains(out, "poort 631 is op deze node al van een andere dienst") || strings.Contains(n.composeFiles(), "printserver") {
+		t.Fatalf("up met 631 bezet: %v %s\n%s", err, out, n.log())
+	}
+	if out, err := n.run("unchanged"); err != nil {
+		t.Errorf("unchanged na up zonder printserver: %v %s", err, out)
+	}
+	n.set(map[string]*string{"ss": nil})
+	out, err = n.run("up")
+	if err != nil || strings.Contains(out, "andere dienst") || !strings.Contains(n.composeFiles(), "compose.printserver.yaml platform-printserver.yaml") {
+		t.Fatalf("up: %v %s\n%s", err, out, n.log())
+	}
+	// Status: gestopt wordt opnieuw gestart (status --stil), geel, niet rood.
+	n.set(map[string]*string{"active-cf-platform": on(""), "print-state": on("exited\n")})
+	st := n.mpStatus()
+	if p := st["printserver"]; p == nil || p["ok"] != true || p["severity"] != "amber" || p["detail"] != "opnieuw gestart" ||
+		!strings.Contains(n.log(), " up -d --no-build --no-deps printserver") {
+		t.Errorf("status met een gestopte printserver: %v\n%s", p, n.log())
+	}
+	if c := st["containers"]; c != nil && strings.Contains(fmt.Sprint(c["detail"]), "printserver") {
+		t.Errorf("de printserver telt bij de rode check: %v", c)
+	}
+	// Het poortfilter: een deel print met de printerpoorten, de andere delen uit.
+	if out, err := n.run("webfilter"); err != nil || !strings.Contains(out, "print: alleen vanaf") {
+		t.Errorf("webfilter: %v %s", err, out)
+	}
+	nft, err := os.ReadFile(filepath.Join(n.dir, "nft-in"))
+	must(t, err)
+	for _, w := range []string{"set print_bronnen {", "chain print {", "192.168.10.0/24", "192.168.20.5",
+		"ct original proto-dst { 515, 631, 9100-9109 } goto print", "tcp dport { 515, 631, 9100-9109 } goto print"} {
+		if !strings.Contains(string(nft), w) {
+			t.Errorf("nftables mist %q:\n%s", w, nft)
+		}
+	}
+	if strings.Contains(string(nft), "chain nas {") || strings.Contains(string(nft), "chain web {") {
+		t.Errorf("alleen het deel print:\n%s", nft)
 	}
 }
