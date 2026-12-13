@@ -25,6 +25,9 @@ First public release. ClusterForge manages clusters of Proxmox containers and VM
 ### Fixed
 - About & updates: the documentation, coffee and release links were never shown (only internal links were accepted).
 
+### Legal
+- Licensed under the GNU Affero General Public License v3.0 (`LICENSE`).
+
 ### Privacy
 - No telemetry. The only outgoing call is the optional release check to the configured GitHub Releases URL.
 

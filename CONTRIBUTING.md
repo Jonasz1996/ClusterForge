@@ -32,3 +32,7 @@ Add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 - Keep a pull request to one topic, with a short test list in the description.
 - CI must be green.
 - Database changes are new migrations in `migrations/` (never edit a released one) and must have a `-- +goose Down`.
+
+## License
+
+By contributing you agree that your contribution is licensed under the [GNU Affero General Public License v3.0](LICENSE), the same license as ClusterForge.
