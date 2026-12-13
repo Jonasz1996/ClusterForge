@@ -27,6 +27,7 @@ import { OidcSettingsCard } from "@/components/settings/OidcSettingsCard";
 import { AuthentikLinkCard } from "@/components/settings/AuthentikLinkCard";
 import { AccountsCard } from "@/components/settings/AccountsCard";
 import { PluginsCard } from "@/components/settings/PluginsCard";
+import { LanguageCard } from "@/components/settings/LanguageCard";
 import { usePluginOff } from "@/lib/plugins";
 
 const sections: { id: string; label: string }[] = [
@@ -37,6 +38,7 @@ const sections: { id: string; label: string }[] = [
   { id: "login-blokkades", label: "Login-blokkades" },
   { id: "wachtwoord", label: "Wachtwoord" },
   { id: "sessies", label: "Sessies" },
+  { id: "taal", label: "Taal / Language" },
   { id: "weergave", label: "Weergave" },
   { id: "assistent", label: "Assistent" },
   { id: "documentatie-github", label: "Documentatie naar GitHub" },
@@ -111,6 +113,11 @@ export default function SettingsPage() {
         <Tile>
           <div id="sessies" className="scroll-mt-20">
             <SessionsCard />
+          </div>
+        </Tile>
+        <Tile>
+          <div id="taal" className="scroll-mt-20">
+            <LanguageCard isAdmin={isAdmin} />
           </div>
         </Tile>
         <Tile>

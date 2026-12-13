@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
-import { useMe, useOidcSession } from "@/lib/auth";
+import { useOidcSession } from "@/lib/auth";
+import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { SelfHealth } from "@/components/settings/SelfHealth";
 import { useCheckImage, useMetricsImport, useSelfInfo, useSelfMove, useSelfUpdate, type SelfJob, type SelfTarget } from "@/lib/selfhost";
 
@@ -29,33 +30,7 @@ function JobLine({ j }: { j: SelfJob }) {
   );
 }
 
-// Confirm vraagt de code van tweestapsverificatie, of zonder het wachtwoord.
-// Via Authentik: geen veld, ClusterForge laat zo nodig opnieuw aanmelden.
-function Confirm({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const me = useMe();
-  const viaOidc = useOidcSession();
-  const totp = me.data?.user.totp_enabled ?? false;
-  if (viaOidc) return <p className="text-xs text-slate-500 dark:text-slate-400">Je bevestigt via Authentik.</p>;
-  return (
-    <Field label={totp ? "Code van je tweestapsverificatie" : "Je wachtwoord"} htmlFor="self-confirm">
-      <Input
-        id="self-confirm"
-        type={totp ? "text" : "password"}
-        inputMode={totp ? "numeric" : undefined}
-        autoComplete={totp ? "one-time-code" : "current-password"}
-        className="max-w-xs font-mono"
-        value={value}
-        onChange={(e) => onChange(e.target.value.trim())}
-      />
-    </Field>
-  );
-}
-
-function useConfirmBody() {
-  const me = useMe();
-  const totp = me.data?.user.totp_enabled ?? false;
-  return (v: string) => (totp ? { totp_code: v } : { password: v });
-}
+const Confirm = ConfirmCode;
 
 // SelfHostCard: ClusterForge zelf bijwerken (tag kiezen, back-up, herstart,
 // gezondheidscontrole, terugdraaien) en verhuizen naar een eigen cluster.
@@ -114,7 +89,10 @@ function UpdateSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof 
   const check = useCheckImage();
   const upd = useSelfUpdate();
   const body = useConfirmBody();
-  const [tag, setTag] = useState("");
+  // Over & updates linkt hierheen met ?tag=<release> (beheerd door ClusterForge).
+  const [tag, setTag] = useState(() =>
+    typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("tag") ?? "").trim(),
+  );
   const [host, setHost] = useState("");
   const [code, setCode] = useState("");
   const running = info.jobs.some((j) => (j.status === "running" || j.status === "queued") && j.kind === "clusterforge.update");

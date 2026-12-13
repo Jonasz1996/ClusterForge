@@ -6384,6 +6384,65 @@ func (e GetZabbixOverviewParamsWindow) Valid() bool {
 	}
 }
 
+// AboutRelease defines model for AboutRelease.
+type AboutRelease struct {
+	// Branch De branch of commit waarop de release getagd is
+	Branch string `json:"branch"`
+	Name   string `json:"name"`
+
+	// Newer Nieuwer dan deze installatie
+	Newer bool `json:"newer"`
+
+	// Notes Release-notes (Markdown)
+	Notes       string    `json:"notes"`
+	Prerelease  bool      `json:"prerelease"`
+	PublishedAt time.Time `json:"published_at"`
+	Tag         string    `json:"tag"`
+	Url         string    `json:"url"`
+}
+
+// AboutSettings defines model for AboutSettings.
+type AboutSettings struct {
+	CoffeeUrl string `json:"coffee_url"`
+	DocsUrl   string `json:"docs_url"`
+
+	// ImageRepo Image zonder tag waarin de releases staan; leeg = de repository van het huidige image
+	ImageRepo   string `json:"image_repo"`
+	Prereleases bool   `json:"prereleases"`
+
+	// ReleaseUrl https://github.com/<org>/<repo>, <org>/<repo> of de API-URL die op /releases eindigt; leeg = nooit naar buiten kijken
+	ReleaseUrl string     `json:"release_url"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+}
+
+// AboutStatus defines model for AboutStatus.
+type AboutStatus struct {
+	// Blocked Waarom bijwerken met een klik niet kan; managed = beheerd door ClusterForge (stappen tonen)
+	Blocked *string `json:"blocked,omitempty"`
+	Build   struct {
+		BuildDate string `json:"build_date"`
+		Commit    string `json:"commit"`
+		Image     string `json:"image"`
+		Version   string `json:"version"`
+	} `json:"build"`
+	CanUpdate  bool          `json:"can_update"`
+	CheckError *string       `json:"check_error,omitempty"`
+	CheckedAt  *time.Time    `json:"checked_at,omitempty"`
+	Latest     *AboutRelease `json:"latest,omitempty"`
+
+	// Managed Beheerd door ClusterForge (draait als ClusterForge-cluster)
+	Managed bool `json:"managed"`
+
+	// Mode compose (een server) of cluster (ClusterForge-cluster)
+	Mode        string         `json:"mode"`
+	Releases    []AboutRelease `json:"releases"`
+	Settings    AboutSettings  `json:"settings"`
+	TargetImage *string        `json:"target_image,omitempty"`
+
+	// Update Er is een nieuwere release
+	Update bool `json:"update"`
+}
+
 // AgentConnection online bij een heartbeat in de laatste 30 s, late tot 90 s, daarna offline
 type AgentConnection string
 
@@ -14722,6 +14781,12 @@ type KubeWorkloadKind string
 // KubeWorkloadState defines model for KubeWorkload.State.
 type KubeWorkloadState string
 
+// LocaleSettings defines model for LocaleSettings.
+type LocaleSettings struct {
+	Available     []string `json:"available"`
+	DefaultLocale string   `json:"default_locale"`
+}
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	// Inherited Geen eigen tijd; die van de regel ervoor
@@ -15155,6 +15220,12 @@ type Me struct {
 	// AuthentikLinked Dit account is aan een Authentik-gebruiker gekoppeld (backlog 288)
 	AuthentikLinked *bool  `json:"authentik_linked,omitempty"`
 	CsrfToken       string `json:"csrf_token"`
+
+	// DefaultLocale De standaardtaal van deze installatie
+	DefaultLocale *string `json:"default_locale,omitempty"`
+
+	// Locale Je eigen taal (13/12); leeg = de standaardtaal
+	Locale *string `json:"locale,omitempty"`
 
 	// Mfa Deze sessie telt als tweestapsverificatie (lokale TOTP, of MFA bij Authentik)
 	Mfa              bool      `json:"mfa"`
@@ -20164,6 +20235,17 @@ type JobsStarted struct {
 	JobIds []openapi_types.UUID `json:"job_ids"`
 }
 
+// UpdateToReleaseJSONBody defines parameters for UpdateToRelease.
+type UpdateToReleaseJSONBody struct {
+	// HostNodeId Op een server de node met de agent op de host; leeg = de herkende host
+	HostNodeId *openapi_types.UUID `json:"host_node_id,omitempty"`
+
+	// Password Alleen zonder tweestapsverificatie
+	Password *string `json:"password,omitempty"`
+	Tag      string  `json:"tag"`
+	TotpCode *string `json:"totp_code,omitempty"`
+}
+
 // SetAgentEndpointsJSONBody defines parameters for SetAgentEndpoints.
 type SetAgentEndpointsJSONBody struct {
 	// NatsUrl host:poort, bijvoorbeeld 192.168.113.153:4222; leeg is de standaard
@@ -20429,6 +20511,11 @@ type UnblockLoginJSONBody struct {
 
 	// Key Gebruikersnaam of adres
 	Key string `json:"key"`
+}
+
+// PutMyLocaleJSONBody defines parameters for PutMyLocale.
+type PutMyLocaleJSONBody struct {
+	Locale nullable.Nullable[string] `json:"locale,omitempty"`
 }
 
 // UnlinkOidcAccountJSONBody defines parameters for UnlinkOidcAccount.
@@ -21038,6 +21125,11 @@ type ListKubeWorkloadsParams struct {
 	System *KubeSystem `form:"system,omitempty" json:"system,omitempty"`
 }
 
+// PutLocaleJSONBody defines parameters for PutLocale.
+type PutLocaleJSONBody struct {
+	DefaultLocale string `json:"default_locale"`
+}
+
 // GetMapParams defines parameters for GetMap.
 type GetMapParams struct {
 	Layer       GetMapParamsLayer   `form:"layer" json:"layer"`
@@ -21583,6 +21675,12 @@ type SetZfsHostTuningJSONBody struct {
 	Mode ZfsMode `json:"mode"`
 }
 
+// PutAboutSettingsJSONRequestBody defines body for PutAboutSettings for application/json ContentType.
+type PutAboutSettingsJSONRequestBody = AboutSettings
+
+// UpdateToReleaseJSONRequestBody defines body for UpdateToRelease for application/json ContentType.
+type UpdateToReleaseJSONRequestBody UpdateToReleaseJSONBody
+
 // SetAgentEndpointsJSONRequestBody defines body for SetAgentEndpoints for application/json ContentType.
 type SetAgentEndpointsJSONRequestBody SetAgentEndpointsJSONBody
 
@@ -21681,6 +21779,9 @@ type LoginJSONRequestBody = LoginRequest
 
 // UnblockLoginJSONRequestBody defines body for UnblockLogin for application/json ContentType.
 type UnblockLoginJSONRequestBody UnblockLoginJSONBody
+
+// PutMyLocaleJSONRequestBody defines body for PutMyLocale for application/json ContentType.
+type PutMyLocaleJSONRequestBody PutMyLocaleJSONBody
 
 // UnlinkOidcAccountJSONRequestBody defines body for UnlinkOidcAccount for application/json ContentType.
 type UnlinkOidcAccountJSONRequestBody UnlinkOidcAccountJSONBody
@@ -22075,6 +22176,9 @@ type RemoveKubeNodeJSONRequestBody = KubeRemoveNodeInput
 // RestoreKubeSnapshotJSONRequestBody defines body for RestoreKubeSnapshot for application/json ContentType.
 type RestoreKubeSnapshotJSONRequestBody = KubeRestoreInput
 
+// PutLocaleJSONRequestBody defines body for PutLocale for application/json ContentType.
+type PutLocaleJSONRequestBody PutLocaleJSONBody
+
 // QueryLogsJSONRequestBody defines body for QueryLogs for application/json ContentType.
 type QueryLogsJSONRequestBody = LogQueryInput
 
@@ -22425,6 +22529,18 @@ type SetZfsHostTuningJSONRequestBody SetZfsHostTuningJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAbout Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+	// (GET /about)
+	GetAbout(w http.ResponseWriter, r *http.Request)
+	// CheckAboutReleases Nu bij de releases kijken (admin)
+	// (POST /about/check)
+	CheckAboutReleases(w http.ResponseWriter, r *http.Request)
+	// PutAboutSettings Release-URL, image, documentatie- en koffielink instellen (admin)
+	// (PUT /about/settings)
+	PutAboutSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateToRelease Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+	// (POST /about/update)
+	UpdateToRelease(w http.ResponseWriter, r *http.Request)
 	// GetAgentEndpoints Op welk adres agents de server bereiken, en welke agents nog naar een ander adres wijzen
 	// (GET /agent-endpoints)
 	GetAgentEndpoints(w http.ResponseWriter, r *http.Request)
@@ -22668,6 +22784,9 @@ type ServerInterface interface {
 	// GetMe De ingelogde gebruiker en de CSRF-token van de sessie
 	// (GET /auth/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// PutMyLocale Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+	// (PUT /auth/me/locale)
+	PutMyLocale(w http.ResponseWriter, r *http.Request)
 	// GetOidcLogin Of inloggen via Authentik (OIDC) aanstaat, voor de loginpagina
 	// (GET /auth/oidc)
 	GetOidcLogin(w http.ResponseWriter, r *http.Request)
@@ -23598,6 +23717,12 @@ type ServerInterface interface {
 	// ListKubeSnapshotClusters Per Kubernetes-cluster hoe het met de etcd-snapshots staat, voor Back-ups
 	// (GET /kubernetes/snapshots)
 	ListKubeSnapshotClusters(w http.ResponseWriter, r *http.Request)
+	// GetLocale De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+	// (GET /locale)
+	GetLocale(w http.ResponseWriter, r *http.Request)
+	// PutLocale De standaardtaal van deze installatie instellen (admin)
+	// (PUT /locale)
+	PutLocale(w http.ResponseWriter, r *http.Request)
 	// ListLogNodes De nodes met een agent, voor de logpagina (admin)
 	// (GET /logs/nodes)
 	ListLogNodes(w http.ResponseWriter, r *http.Request)
@@ -24486,6 +24611,30 @@ type ServerInterface interface {
 
 type Unimplemented struct{}
 
+// GetAbout Over & updates (plugin over-updates, 13/12) - versie, releases, documentatie, koffielink en of bijwerken met een klik kan
+// (GET /about)
+func (_ Unimplemented) GetAbout(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckAboutReleases Nu bij de releases kijken (admin)
+// (POST /about/check)
+func (_ Unimplemented) CheckAboutReleases(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutAboutSettings Release-URL, image, documentatie- en koffielink instellen (admin)
+// (PUT /about/settings)
+func (_ Unimplemented) PutAboutSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateToRelease Bijwerken naar een release met de zelfupdate (back-up, healthcheck, terugdraaien); vraagt je code (admin)
+// (POST /about/update)
+func (_ Unimplemented) UpdateToRelease(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetAgentEndpoints Op welk adres agents de server bereiken, en welke agents nog naar een ander adres wijzen
 // (GET /agent-endpoints)
 func (_ Unimplemented) GetAgentEndpoints(w http.ResponseWriter, r *http.Request) {
@@ -24969,6 +25118,12 @@ func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request) {
 // GetMe De ingelogde gebruiker en de CSRF-token van de sessie
 // (GET /auth/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutMyLocale Je eigen taal kiezen; leeg = de standaardtaal van de installatie
+// (PUT /auth/me/locale)
+func (_ Unimplemented) PutMyLocale(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -26832,6 +26987,18 @@ func (_ Unimplemented) ListKubeSnapshotClusters(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetLocale De standaardtaal van deze installatie en de beschikbare talen (ook voor de loginpagina)
+// (GET /locale)
+func (_ Unimplemented) GetLocale(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutLocale De standaardtaal van deze installatie instellen (admin)
+// (PUT /locale)
+func (_ Unimplemented) PutLocale(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListLogNodes De nodes met een agent, voor de logpagina (admin)
 // (GET /logs/nodes)
 func (_ Unimplemented) ListLogNodes(w http.ResponseWriter, r *http.Request) {
@@ -28604,6 +28771,62 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAbout operation middleware
+func (siw *ServerInterfaceWrapper) GetAbout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAbout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckAboutReleases operation middleware
+func (siw *ServerInterfaceWrapper) CheckAboutReleases(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAboutReleases(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAboutSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAboutSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAboutSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateToRelease operation middleware
+func (siw *ServerInterfaceWrapper) UpdateToRelease(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateToRelease(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAgentEndpoints operation middleware
 func (siw *ServerInterfaceWrapper) GetAgentEndpoints(w http.ResponseWriter, r *http.Request) {
@@ -30497,6 +30720,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMyLocale operation middleware
+func (siw *ServerInterfaceWrapper) PutMyLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMyLocale(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39399,6 +39636,34 @@ func (siw *ServerInterfaceWrapper) ListKubeSnapshotClusters(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetLocale operation middleware
+func (siw *ServerInterfaceWrapper) GetLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLocale(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutLocale operation middleware
+func (siw *ServerInterfaceWrapper) PutLocale(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutLocale(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLogNodes operation middleware
 func (siw *ServerInterfaceWrapper) ListLogNodes(w http.ResponseWriter, r *http.Request) {
 
@@ -46863,6 +47128,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/nodes/{nodeId}/pentest", wrapper.SetNodePentest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/about", wrapper.GetAbout)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/about/settings", wrapper.PutAboutSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/about/check", wrapper.CheckAboutReleases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/about/update", wrapper.UpdateToRelease)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/locale", wrapper.GetLocale)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/locale", wrapper.PutLocale)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/auth/me/locale", wrapper.PutMyLocale)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/self", wrapper.GetSelfHost)

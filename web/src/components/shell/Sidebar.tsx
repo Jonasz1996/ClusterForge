@@ -7,6 +7,7 @@ import { cx } from "@/components/ui";
 import { activeHref, groupOf, inUse, itemHrefs, navGroups, navPlatforms, type NavItem } from "@/lib/nav";
 import { useNavUsage, useShowAll } from "@/lib/navUsage";
 import { usePluginOff } from "@/lib/plugins";
+import { useT } from "@/lib/i18n";
 
 // Welke hoofditems je zelf openklapte; de groep van de pagina waar je bent
 // staat altijd open, de rest is standaard dicht (fase 47).
@@ -62,6 +63,7 @@ export function Sidebar({
   badges?: BadgeMap;
   onNavigate?: () => void;
 }) {
+  const t = useT();
   const active = activeHref(pathname);
   const activeGroup = groupOf(active);
   const usage = useNavUsage().data;
@@ -142,7 +144,7 @@ export function Sidebar({
   };
 
   return (
-    <nav aria-label="Hoofdmenu" className="space-y-0.5 px-3 pb-4">
+    <nav aria-label={t("shell.mainMenu")} className="space-y-0.5 px-3 pb-4">
       {navGroups.map((g) => {
         const items = g.items.filter(visible);
         if (items.length === 0) return null;
@@ -199,7 +201,7 @@ export function Sidebar({
           onClick={() => setShowAll(!showAll)}
           className="mt-3 w-full rounded px-3 py-1 text-left text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
         >
-          {showAll ? "Alleen wat in gebruik is" : `Alles tonen (${hidden} niet in gebruik)`}
+          {showAll ? t("shell.showUsed") : t("shell.showAll", { count: hidden })}
         </button>
       )}
     </nav>

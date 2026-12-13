@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
 	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
@@ -56,6 +57,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/kubenodes"
 	"github.com/Jonasz1996/clusterforge/internal/lifecycle"
 	"github.com/Jonasz1996/clusterforge/internal/live"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
@@ -139,6 +141,8 @@ type Server struct {
 	upgrades     *agentupgrade.Service
 	agentConf    *agentconf.Service
 	selfHost     *selfhost.Service
+	about        *about.Service
+	locale       *locale.Service
 	replace      *replace.Service
 	mailrelay    *mailrelay.Service
 	meldcentrum  *meldcentrum.Service
@@ -298,6 +302,10 @@ type Deps struct {
 	AgentConf *agentconf.Service
 	// SelfHost: ClusterForge zelf bijwerken en verhuizen (fase 45).
 	SelfHost *selfhost.Service
+	// About: Instellingen → Over & updates (plugin over-updates, 13/12).
+	About *about.Service
+	// Locale: de taal per gebruiker en de standaardtaal (13/12).
+	Locale *locale.Service
 	// Replace: losse installatie vervangen en later opruimen (fase 48).
 	Replace *replace.Service
 	// MailRelay: de Postfix-relayclusters (testlijst 3, N30).
@@ -424,6 +432,8 @@ func New(d Deps) *Server {
 		upgrades:     d.Upgrades,
 		agentConf:    d.AgentConf,
 		selfHost:     d.SelfHost,
+		about:        d.About,
+		locale:       d.Locale,
 		replace:      d.Replace,
 		mailrelay:    d.MailRelay,
 		meldcentrum:  d.MeldCentrum,

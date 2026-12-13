@@ -403,6 +403,11 @@ export const navGroups: NavGroup[] = [
             label: "API-handleiding",
             keywords: "api import cfi cfa token sleutel dashboard pentest curl python powershell voorbeelden",
           },
+          {
+            href: "/instellingen/over",
+            label: "Over & updates",
+            keywords: "about versie version release updates bijwerken update github documentatie docs koffie coffee",
+          },
         ],
       },
       {
@@ -934,4 +939,32 @@ export function titleFor(pathname: string): string {
 export function groupOf(href: string | null): string | null {
   if (!href) return null;
   return navGroups.find((g) => g.items.some((i) => i.href === href))?.id ?? null;
+}
+
+// localizeNav vertaalt de labels van het menu in place (meertaligheid
+// 13/12): de sleutel is "nav." + het Nederlandse label, zodat elke lijst
+// hierboven (zijbalk, tabbladen, Ctrl K, titel) vanzelf meevertaalt. De
+// Nederlandse tekst blijft bewaard, zodat terugwisselen kan.
+const navOriginal = new WeakMap<object, string>();
+export function localizeNav(lookup: (key: string) => string | undefined) {
+  const fix = (o: { label: string }) => {
+    const orig = navOriginal.get(o) ?? o.label;
+    navOriginal.set(o, orig);
+    o.label = lookup("nav." + orig) ?? orig;
+  };
+  fix(navHome);
+  const items = (list: NavItem[]) => {
+    for (const i of list) {
+      fix(i);
+      i.tabs?.forEach(fix);
+    }
+  };
+  for (const g of navGroups) {
+    fix(g);
+    items(g.items);
+  }
+  for (const p of navPlatforms) {
+    fix(p);
+    items(p.items);
+  }
 }
