@@ -144,3 +144,25 @@ blijft `clamav`. Na een failover gebruikt de app de clamd van zijn nieuwe node.
   clamd in de plugin op "onbereikbaar" en wacht de scan (er wordt niets overgeslagen).
 - Nakijken op een node: `systemctl status clamav-daemon`, `ss -ltn | grep 3310`.
 - Uit: de parameter uit en Toepassen. clamd en freshclam stoppen; de definities blijven staan.
+
+## Webpoort alleen vanaf NPM (security 13/12)
+
+De pentest van 13/12 vond de app over gewone http op het VIP. TLS eindigt bij
+Nginx Proxy Manager; daarachter hoort alleen NPM de app te bereiken.
+
+- Zet bij het cluster de parameter **Webpoort alleen vanaf** (`web_alleen_van`)
+  op de adressen van NPM, komma-gescheiden (bijv. de drie NPM-nodes). Voeg ook
+  toe wat de app zonder NPM aanspreekt: Home Assistant, de server van
+  ClusterForge (publicatiescan). De nodes van het cluster, de VIP's en de
+  containers mogen altijd.
+- Docker publiceert 80/443 buiten ufw om. Daarom zet `platform-ctl.sh up` op de
+  node met het VIP een eigen nftables-tabel `inet cf_platform_web`; `check`
+  zet hem terug als hij weg is (herstart van de CT, flush van de firewall).
+- Leeg = uit: de tabel verdwijnt bij de volgende start en de app is weer voor
+  iedereen open.
+- Nakijken: `platform-ctl.sh webfilter` (zet hem en toont de bronnen),
+  `nft list table inet cf_platform_web` (de teller bij `drop` toont geweigerde
+  pogingen).
+- Toestellen in het LAN die de app rechtstreeks op het VIP gebruikten (apps,
+  tv), gaan dan via het domein van NPM. Zet je toch een LAN-net in de lijst,
+  dan blijft http zonder TLS voor dat net open.
