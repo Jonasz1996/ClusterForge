@@ -280,7 +280,9 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
   const [apt, setApt] = useState(!tags);
   const [full, setFull] = useState(true);
   const [autoremove, setAutoremove] = useState(false);
-  const [docker, setDocker] = useState(hasDocker || !!tags);
+  // Docker alleen standaard aan bij nieuwe tags: per node en per cluster
+  // dezelfde standaard (bug 13/12: per node stond Compose pull standaard aan).
+  const [docker, setDocker] = useState(!!tags);
   const [prune, setPrune] = useState(false);
   const [rollback, setRollback] = useState(true);
   const [always, setAlways] = useState(false);
@@ -293,7 +295,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
   const backups = target.nodes.filter((n) => !n.vip_holder);
   const masters = target.nodes.filter((n) => n.vip_holder);
   // De standaarden van Veilig; elke afwijking is "Eigen keuzes".
-  const safe = { apt: !tags, full: true, autoremove: false, docker: hasDocker || !!tags, prune: false, rollback: true, always: false, health: "120", reboot: false, failover: true, snapshot: false };
+  const safe = { apt: !tags, full: true, autoremove: false, docker: !!tags, prune: false, rollback: true, always: false, health: "120", reboot: false, failover: true, snapshot: false };
   const custom =
     apt !== safe.apt ||
     full !== safe.full ||
@@ -435,6 +437,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
               <Check checked={docker} onChange={setDocker}>
                 Docker Compose (pull; bij een nieuw image down en up -d)
               </Check>
+              {hasDocker && !docker && <p className="text-xs text-slate-500">Er draaien Compose-projecten; vink Docker Compose aan om ook de images bij te werken.</p>}
               {docker && (
                 <div className="ml-6 space-y-1">
                   {smart ? (

@@ -78,7 +78,12 @@ type Service struct {
 	// terugkomen; RebootTimeout na een herstart.
 	ReadyTimeout  time.Duration
 	RebootTimeout time.Duration
-	Now           func() time.Time
+	// ContainerTimeout is hoe lang containers na de update mogen doen over
+	// draaien en gezond worden (minstens ReadyTimeout). Een healthcheck
+	// zoals die van de Authentik-worker staat soms minuten op "starting"
+	// (bug 13/12): standaard 10 minuten.
+	ContainerTimeout time.Duration
+	Now              func() time.Time
 	// HTTPGet haalt een pagina op voor de webtest na de VIP-wissel; nil
 	// gebruikt HTTP.
 	HTTPGet func(ctx context.Context, url string) (int, string, error)
@@ -102,7 +107,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, runner *jobs.Runner, bus 
 	s := &Service{
 		pool: pool, q: store.New(pool), ev: ev, runner: runner, bus: bus,
 		Run: &noderun.Runner{Bus: bus}, Gate: health.NewGate(pool),
-		ReadyTimeout: 3 * time.Minute, RebootTimeout: 10 * time.Minute, MoveTimeout: 2 * time.Minute, Now: time.Now,
+		ReadyTimeout: 3 * time.Minute, RebootTimeout: 10 * time.Minute, ContainerTimeout: 10 * time.Minute, MoveTimeout: 2 * time.Minute, Now: time.Now,
 	}
 	if runner != nil {
 		runner.Register(Kind, s.run)
@@ -937,13 +942,24 @@ func (s *Service) settle(ctx context.Context, st *jobs.Step, n jobNode, pr prep)
 	}
 	st.Logf("wachten op twee gezonde heartbeats van %s", n.Hostname)
 	_ = st.Flush(ctx)
+	services, containers := pr.Services, pr.Containers
+	if len(services) > 0 || len(containers) > 0 {
+		// Eerst de node terug, dan zien wat met de VIP mee verhuisde.
+		rctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
+		err := s.Gate.NodeReady(rctx, n.ID, since, nil, progress)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("%s komt niet gezond terug: %w; de taak stopt hier", n.Hostname, err)
+		}
+		services, containers = s.vipBound(ctx, n, services, containers, since, progress)
+	}
 	rctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
-	err := s.Gate.NodeReady(rctx, n.ID, since, pr.Services, progress)
+	err := s.Gate.NodeReady(rctx, n.ID, since, services, progress)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("%s komt niet gezond terug: %w; de taak stopt hier", n.Hostname, err)
 	}
-	if err := s.waitContainers(ctx, n, pr.Containers, progress); err != nil {
+	if err := s.waitContainers(ctx, n, containers, progress); err != nil {
 		return err
 	}
 	if rt, err := s.q.GetNodeRuntime(ctx, n.ID); err == nil && rt.ClusterID != nil {
@@ -968,6 +984,101 @@ func (s *Service) settle(ctx context.Context, st *jobs.Step, n jobNode, pr prep)
 	cancel()
 	st.Logf("%s is gezond", n.Hostname)
 	return nil
+}
+
+// vipBound haalt uit de diensten en containers van vóór de update wat
+// alleen op de VIP-houder draait: een worker of stack die keepalived met de
+// VIP start en stopt (cf-cssthema-worker, cf-homepage-worker, wger; bug
+// 13/12). Heeft de node na de update geen VIP van zijn cluster, en staat
+// een dienst hier netjes uit (inactive) of een container weg of gestopt
+// terwijl hij op de nieuwe VIP-houder draait, dan verhuisde hij mee en
+// wacht de gate er niet op. Een dienst die faalt of een container die
+// (her)start, blijft gewoon meetellen.
+func (s *Service) vipBound(ctx context.Context, n jobNode, services, containers []string, since time.Time, progress func(string)) ([]string, []string) {
+	rt, err := s.q.GetNodeRuntime(ctx, n.ID)
+	if err != nil || rt.ClusterID == nil {
+		return services, containers
+	}
+	vips, err := s.clusterVIPs(ctx, *rt.ClusterID)
+	if err != nil || len(vips) == 0 {
+		return services, containers
+	}
+	sctx, cancel := context.WithTimeout(ctx, s.ReadyTimeout)
+	snap, err := s.Gate.Settled(sctx, *rt.ClusterID, vips, since, nil, progress)
+	cancel()
+	if err != nil {
+		return services, containers
+	}
+	var holders []health.Holder
+	for _, v := range vips {
+		for _, h := range snap.Holders[v] {
+			if h.ID == n.ID {
+				return services, containers
+			}
+			if !slices.ContainsFunc(holders, func(x health.Holder) bool { return x.ID == h.ID }) {
+				holders = append(holders, h)
+			}
+		}
+	}
+	if len(holders) == 0 {
+		return services, containers
+	}
+	here := health.ServiceStates(rt.Services)
+	var keepSvc []string
+	for _, svc := range services {
+		moved := ""
+		if here[svc] == "inactive" {
+			for _, h := range holders {
+				if hrt, err := s.q.GetNodeRuntime(ctx, h.ID); err == nil && health.ServiceStates(hrt.Services)[svc] == "active" {
+					moved = h.Hostname
+					break
+				}
+			}
+		}
+		if moved != "" {
+			progress(fmt.Sprintf("%s draait alleen op de VIP-houder (nu %s); daar wacht ClusterForge niet op %s op", svc, moved, n.Hostname))
+			continue
+		}
+		keepSvc = append(keepSvc, svc)
+	}
+	keepCont := containers
+	if len(containers) > 0 && s.Containers != nil {
+		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		mine, err := s.Containers(cctx, n.ID)
+		cancel()
+		if err == nil {
+			keepCont = nil
+			var moved []string
+			holder := ""
+			theirs := map[string]bool{}
+			for _, h := range holders {
+				cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+				m, err := s.Containers(cctx, h.ID)
+				cancel()
+				if err != nil {
+					continue
+				}
+				for name, st := range m {
+					if st == "running" || st == "healthy" {
+						theirs[name] = true
+						holder = h.Hostname
+					}
+				}
+			}
+			for _, c := range containers {
+				st := mine[c]
+				if (st == "" || st == "exited" || st == "created") && theirs[c] {
+					moved = append(moved, c)
+					continue
+				}
+				keepCont = append(keepCont, c)
+			}
+			if len(moved) > 0 {
+				progress(fmt.Sprintf("%d containers draaien alleen op de VIP-houder (nu %s): %s; daar wacht ClusterForge niet op %s op", len(moved), holder, strings.Join(moved, ", "), n.Hostname))
+			}
+		}
+	}
+	return keepSvc, keepCont
 }
 
 // runningContainers zijn de containers die nu draaien en niet ongezond
@@ -1009,7 +1120,8 @@ func (s *Service) waitContainers(ctx context.Context, n jobNode, want []string, 
 		poll = 5 * time.Second
 	}
 	progress(fmt.Sprintf("wachten tot de %d containers op %s weer draaien en gezond zijn", len(want), n.Hostname))
-	deadline := s.Now().Add(s.ReadyTimeout)
+	limit := max(s.ContainerTimeout, s.ReadyTimeout)
+	deadline := s.Now().Add(limit)
 	var last string
 	for {
 		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
@@ -1038,7 +1150,7 @@ func (s *Service) waitContainers(ctx context.Context, n jobNode, want []string, 
 			last = msg
 		}
 		if !s.Now().Before(deadline) {
-			return fmt.Errorf("de containers op %s zijn na %s nog niet gezond: %s; de taak stopt hier, de volgende nodes blijven ongemoeid", n.Hostname, s.ReadyTimeout, strings.Join(waiting, ", "))
+			return fmt.Errorf("de containers op %s zijn na %s nog niet gezond: %s; de taak stopt hier, de volgende nodes blijven ongemoeid", n.Hostname, limit, strings.Join(waiting, ", "))
 		}
 		select {
 		case <-ctx.Done():

@@ -106,12 +106,17 @@ func (s *Service) failoverStep(ctx context.Context, j *jobs.Job, name string, n 
 			err = errors.New(res.Error)
 		}
 		if err != nil {
-			s.undoFailover(ctx, st, j, n, fs)
-			return fmt.Errorf("keepalived uitzetten: %w", err)
+			// De exitcode alleen zegt niet genoeg (bug 13/12: exit 1 terwijl
+			// de VIP wel verhuisde): wat telt is of de VIP's verhuizen.
+			st.Logf("keepalived uitzetten op %s gaf een fout (%v); ClusterForge kijkt of de VIP's toch verhuizen", n.Hostname, err)
+			_ = st.Flush(ctx)
 		}
-		if err := s.waitMoved(ctx, st, n, vips, updated, sent); err != nil {
+		if merr := s.waitMoved(ctx, st, n, vips, updated, sent); merr != nil {
 			s.undoFailover(ctx, st, j, n, fs)
-			return err
+			if err != nil {
+				return fmt.Errorf("keepalived uitzetten: %w; %w", err, merr)
+			}
+			return merr
 		}
 		return nil
 	})

@@ -130,6 +130,20 @@ func TestUpdatesFailoverMaster(t *testing.T) {
 		t.Fatalf("upgrades %d %d", a1.count, a2.count)
 	}
 
+	// "disable --now" geeft exit 1 maar keepalived stopt wel (bug 13/12):
+	// de VIP verhuist, dus de update gaat gewoon door.
+	k1.setFailDisableOnly(true)
+	c.do("POST", "/api/v1/updates", map[string]any{"cluster_id": cl.ID, "apt": map[string]any{}}, &started)
+	j = waitJob(t, c, started.Jobs[0].ID)
+	if j.Status != "succeeded" {
+		t.Fatalf("disable faalt, stop lukt: %+v", j)
+	}
+	k1.setFailDisableOnly(false)
+	ownerIs("VIP terug op lb01 na disable-fout", "lb01")
+	if a1.count != 2 || a2.count != 2 {
+		t.Fatalf("upgrades na disable-fout %d %d", a1.count, a2.count)
+	}
+
 	// De master faalt: keepalived blijft uit, het VIP blijft op lb02 en de
 	// node staat op onderhoud.
 	a1.setFail(true)
