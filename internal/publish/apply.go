@@ -1215,6 +1215,12 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 				}
 				return err
 			}
+			if o := s.pickOutpost(ctx, step, st, node, ph.Domain, ph.Outpost); o != ph.Outpost {
+				if adv, ok := ph.Body["advanced_config"].(string); ok {
+					ph.Body["advanced_config"] = withOutpost(adv, ph.Outpost, o)
+				}
+				ph.Outpost = o
+			}
 			if _, err := s.npmWrite(ctx, st, node, hostID, ph.Body, false); err != nil {
 				if uerr := s.akUndo(ctx, st, akNode, ak, step.Logf); uerr != nil {
 					step.Logf("Opruimen in Authentik mislukt: %v", uerr)
@@ -1270,6 +1276,10 @@ func (s *Service) applyHost(ctx context.Context, j *jobs.Job, st Settings, node 
 				}
 			}
 			adv = decorate(adv, ph.OpenPaths, ph.Fallback)
+			if o := s.pickOutpost(ctx, step, st, node, ph.Domain, ph.Outpost); o != ph.Outpost {
+				adv = withOutpost(adv, ph.Outpost, o)
+				ph.Outpost = o
+			}
 			if _, err := s.npmWrite(ctx, st, node, hostID, map[string]any{"advanced_config": adv}, false); err != nil {
 				return err
 			}
