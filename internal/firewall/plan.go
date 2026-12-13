@@ -103,7 +103,7 @@ type Plan struct {
 
 // Build rekent het plan uit.
 func Build(in Input) Plan {
-	b := builder{in: in, seen: map[string]int{}}
+	b := builder{in: in, seen: map[string]int{}, tmpl: map[string]int{}}
 	b.ssh()
 	b.template()
 	b.units()
@@ -115,9 +115,11 @@ func Build(in Input) Plan {
 }
 
 type builder struct {
-	in       Input
-	entries  []Entry
-	seen     map[string]int // proto/port/class → index
+	in      Input
+	entries []Entry
+	seen    map[string]int // proto/port/class → index
+	// tmpl: proto/poort die het template vastlegt → index (zie add).
+	tmpl     map[string]int
 	warnings []string
 	closed   map[string]string // proto/port → reden
 	// vrrpMissing: zie Plan.VRRPMissing.
@@ -160,6 +162,26 @@ func (b *builder) resolve(class string) ([]string, string) {
 // add zet een poort open (of noteert waarom niet). Een poort met dezelfde
 // klasse komt één keer.
 func (b *builder) add(e Entry) {
+	// Een poort die het template vastlegt, houdt de klasse van het
+	// template: Patroni en een luisterende postgres zouden 5432 anders
+	// alsnog voor het hele LAN openzetten (pentest 13/12: 5432 bereikbaar
+	// vanaf VLAN 10 op authentik, homepage, cssthema en Vault-X). Alleen
+	// een eigen regel (custom) mag er nog iets bij zetten.
+	if e.Origin == "unit" || e.Origin == "listening" || e.Origin == "remembered" {
+		if i, ok := b.tmpl[e.Proto+"/"+e.Port]; ok {
+			cur := &b.entries[i]
+			if e.Software != "" && cur.Origin == "template" {
+				cur.Software, cur.Unknown = e.Software, false
+			}
+			if cur.Process == "" {
+				cur.Process = e.Process
+			}
+			if e.Origin == "listening" {
+				cur.Origin = "listening"
+			}
+			return
+		}
+	}
 	key := e.Proto + "/" + e.Port + "/" + e.Class
 	if i, ok := b.seen[key]; ok {
 		cur := &b.entries[i]
@@ -188,6 +210,11 @@ func (b *builder) add(e Entry) {
 		e.From = []string{}
 	}
 	b.seen[key] = len(b.entries)
+	if e.Origin == "template" {
+		if _, ok := b.tmpl[e.Proto+"/"+e.Port]; !ok {
+			b.tmpl[e.Proto+"/"+e.Port] = len(b.entries)
+		}
+	}
 	b.entries = append(b.entries, e)
 }
 

@@ -10,6 +10,8 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
+# Na een herstart: de LDAP-outpost opnieuw afschermen (DOCKER-USER).
+ExecStartPre=-/usr/local/lib/clusterforge/ldapfw.sh apply
 ExecStart=/usr/local/lib/clusterforge/authentik-ctl.sh up
 ExecStop=/usr/local/lib/clusterforge/authentik-ctl.sh down
 Restart=always
