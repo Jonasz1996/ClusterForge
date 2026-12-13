@@ -34,7 +34,7 @@ func TestNetworkBuiltin(t *testing.T) {
 	if media == nil {
 		t.Fatal("media zonder network")
 	}
-	n, err := media.Render(map[string]any{"arr": false, "turn": true})
+	n, err := media.Render(map[string]any{"arr": false, "turn": true, "gaming": false, "gaming_poort": 8080.0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,6 +47,17 @@ func TestNetworkBuiltin(t *testing.T) {
 	}
 	if len(n.IngressLAN) != 2 || n.IngressLAN[0].Port != "22000" || n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "21027" || len(n.PublishNPM) != 1 || n.PublishNPM[0].Port != "80" {
 		t.Fatalf("media Syncthing/Browser: %+v %+v", n.IngressLAN, n.PublishNPM)
+	}
+	// Gaming aan: 8080 naar het VIP, de WebRTC-reeks naar de nodes (LAN_ADDRESS is het node-IP).
+	if n, err = media.Render(map[string]any{"arr": false, "turn": false, "gaming": true, "gaming_poort": 8080.0}); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.IngressLAN) != 4 || n.IngressLAN[0].Port != "8080" || n.IngressLAN[0].Target != "" ||
+		n.IngressLAN[1].Proto != "udp" || n.IngressLAN[1].Port != "40000-40100" || n.IngressLAN[1].Target != "nodes" {
+		t.Fatalf("media gaming: %+v", n.IngressLAN)
+	}
+	if len(n.PublishNPM) != 2 || n.PublishNPM[1].Port != "8080" {
+		t.Fatalf("media gaming via NPM: %+v", n.PublishNPM)
 	}
 	if n, _ = media.Render(map[string]any{"arr": false, "turn": false}); len(n.WANForward) != 0 {
 		t.Fatalf("zonder turn geen forwards: %+v", n.WANForward)
@@ -98,5 +109,34 @@ func TestNetworkCheck(t *testing.T) {
 	got, err := ParseNetwork([]byte("\"*\": {egress_fqdn: [example.org], egress_nets: [1.2.3.0/24]}\nnode: {ingress_lan: [{proto: udp, port: 40000-40100, from: Prive_netten}]}"))
 	if err != nil || len(got) != 2 {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+// TestNetworkParamsDefaults: een cluster dat een nieuwe parameter nog niet
+// in zijn spec heeft (media zonder gaming, rustdesk 1.0.0 zonder
+// moonlight), krijgt de standaardwaarde, zodat zijn firewall-vereisten
+// niet verdwijnen.
+func TestNetworkParamsDefaults(t *testing.T) {
+	r := BuiltinRegistry()
+	for _, c := range []struct {
+		name, version string
+		params        map[string]any
+	}{
+		{"media-platform", "1.0.0", map[string]any{"arr": true, "turn": true}},
+		{"rustdesk", "1.0.0", map[string]any{"vip": "192.0.2.50"}},
+	} {
+		n := r.NetworkFor(c.name, c.version, "node")
+		if n == nil {
+			t.Fatalf("%s zonder network", c.name)
+		}
+		if _, err := n.Render(c.params); err == nil {
+			t.Fatalf("%s: zonder aanvullen zou Render moeten falen", c.name)
+		}
+		if _, err := n.Render(r.NetworkParams(c.name, c.params)); err != nil {
+			t.Fatalf("%s aangevuld: %v", c.name, err)
+		}
+	}
+	if p := r.NetworkParams("media-platform", map[string]any{"gaming": true}); p["gaming"] != true || p["gaming_poort"] == nil {
+		t.Fatalf("eigen waarde overschreven of standaard ontbreekt: %+v", p)
 	}
 }
