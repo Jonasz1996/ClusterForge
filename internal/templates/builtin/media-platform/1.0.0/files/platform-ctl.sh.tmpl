@@ -2236,9 +2236,12 @@ status() {
 #   en 30000-30009) alleen vanaf NAS_ALLEEN_VAN (de toestellen die ze gebruiken).
 # - print: de printserver (IPP 631, LPD 515, raw 9100-9109) alleen vanaf
 #   PRINT_ALLEEN_VAN (de toestellen die printen).
+# - beheer: de webinterfaces van mediabeheer (Prowlarr 9696, Lidarr 8686)
+#   alleen vanaf BEHEER_ALLEEN_VAN (pentest ronde 3: *arr-UI's open op het LAN;
+#   de app zelf praat met ze over het Docker-netwerk).
 # Altijd toegelaten: loopback, de bruggen van Docker (containers), de nodes van
 # het cluster en de VIP's (WEB_CLUSTER). Een lege lijst = dat deel uit (voor
-# iedereen, zoals vroeger); alle drie leeg = de tabel weg. Na een herstart van de
+# iedereen, zoals vroeger); alle lijsten leeg = de tabel weg. Na een herstart van de
 # CT is de tabel weg: check (elke node, om de 3 s) en up zetten hem opnieuw.
 WEB_TABEL=cf_platform_web
 NAS_TCP="111, 445, 2049, 2121, 2222, 30000-30009"
@@ -2246,11 +2249,12 @@ NAS_UDP="111"
 # De printserver (plugin printserver, 13/12): IPP 631, LPD 515, raw 9100-9109.
 # mDNS (5353/udp) niet: dat blijft in het eigen netwerksegment.
 PRINT_TCP="515, 631, 9100-9109"
+BEHEER_TCP="8686, 9696"
 bronnen_van() {
   printf '%s,%s\n' "$(env_get WEB_CLUSTER)" "$(env_get "$1")" | tr ', ' '\n\n' |
     grep -E '^[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?$' | sort -u | paste -sd, -
 }
-web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)$(env_get PRINT_ALLEEN_VAN)" ]; }
+web_filter_aan() { [ -n "$(env_get WEB_ALLEEN_VAN)$(env_get NAS_ALLEEN_VAN)$(env_get PRINT_ALLEEN_VAN)$(env_get BEHEER_ALLEEN_VAN)" ]; }
 # deel <naam> <variabele>: de set en de keten van één deel, of niets als het uit staat.
 filter_deel() {
   [ -n "$(env_get "$2")" ] || return 0
@@ -2275,12 +2279,12 @@ NFT
 webfilter() {
   if ! web_filter_aan; then
     command -v nft >/dev/null 2>&1 && nft delete table inet "$WEB_TABEL" >/dev/null 2>&1
-    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_ALLEEN_VAN, NAS_ALLEEN_VAN en PRINT_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
+    [ "${1:-}" = --stil ] || echo "poortfilter uit (WEB_, NAS_, PRINT_ en BEHEER_ALLEEN_VAN leeg): alle poorten zoals Docker ze publiceert"
     return 0
   fi
   command -v nft >/dev/null 2>&1 || { echo "LET OP: nft ontbreekt (apt install nftables); de poorten blijven voor iedereen open" >&2; return 1; }
   uitleg=$(mktemp)
-  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; filter_deel print PRINT_ALLEEN_VAN; } 3>"$uitleg")
+  delen=$( { filter_deel web WEB_ALLEEN_VAN; filter_deel nas NAS_ALLEEN_VAN; filter_deel print PRINT_ALLEEN_VAN; filter_deel beheer BEHEER_ALLEEN_VAN; } 3>"$uitleg")
   fwd=""; inp=""
   case "$delen" in *"chain web "*)
     fwd="$fwd
@@ -2301,6 +2305,12 @@ webfilter() {
     meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $PRINT_TCP } goto print"
     inp="$inp
     tcp dport { $PRINT_TCP } goto print" ;;
+  esac
+  case "$delen" in *"chain beheer "*)
+    fwd="$fwd
+    meta l4proto tcp ct status dnat ct direction original ct original proto-dst { $BEHEER_TCP } goto beheer"
+    inp="$inp
+    tcp dport { $BEHEER_TCP } goto beheer" ;;
   esac
   # Eén transactie: de oude tabel weg en de nieuwe erin, zonder gat.
   if ! nft -f - <<NFT

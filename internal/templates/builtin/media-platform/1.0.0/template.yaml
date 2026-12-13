@@ -592,6 +592,17 @@ params:
       (iedereen, zoals vroeger).
     default: ""
     pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
+  - name: beheer_alleen_van
+    type: string
+    label: Mediabeheer-UI's alleen vanaf
+    help: >-
+      Security 13/12 (pentest ronde 3): wie de webinterfaces van mediabeheer
+      (Prowlarr 9696, Lidarr 8686) op de nodes rechtstreeks mag openen,
+      komma-gescheiden IPv4-adressen of netten, bijv. de pc van de beheerder of
+      het beheer-VLAN. De app zelf, de clusternodes en de containers mogen
+      altijd. Leeg = uit (iedereen, zoals vroeger).
+    default: ""
+    pattern: '([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?(,[0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?)*)?'
   - name: nas_alleen_van
     type: string
     label: NAS-poorten alleen vanaf
@@ -1115,7 +1126,7 @@ runbook:
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }
     - { title: "Stand van Moonlight Web (Gaming)", run: "if [ -x /usr/local/lib/clusterforge/gaming-ctl.sh ]; then /usr/local/lib/clusterforge/gaming-ctl.sh status; else echo geen Gaming; fi", on: all }
-    - { title: "Poortfilter (Webpoort, NAS- en printerpoorten alleen vanaf) opnieuw zetten", run: "/usr/local/lib/clusterforge/platform-ctl.sh webfilter", on: all }
+    - { title: "Poortfilter (Webpoort, NAS-, printer- en beheerpoorten alleen vanaf) opnieuw zetten", run: "/usr/local/lib/clusterforge/platform-ctl.sh webfilter", on: all }
     - { title: "Printserver: image opnieuw bouwen (nieuwste updates van Ubuntu)", run: "/usr/local/lib/clusterforge/platform-ctl.sh printserver --opnieuw", on: all }
     - { title: "Stand van de browser (Chromium)", run: "if [ -x /usr/local/lib/clusterforge/browser-ctl.sh ]; then /usr/local/lib/clusterforge/browser-ctl.sh status; else echo geen browser; fi", on: all }
     - { title: "Stand van de TURN-server (Gesprekken)", run: "if [ -x /usr/local/lib/clusterforge/turn-ctl.sh ]; then /usr/local/lib/clusterforge/turn-ctl.sh status; else echo geen TURN; fi", on: all }
