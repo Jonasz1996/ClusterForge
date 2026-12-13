@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -75,13 +76,50 @@ func (s *Service) check(ctx context.Context, step *jobs.Step, st Settings, node 
 		err = s.verify(ctx, step, st, node, hostID, ph, protected)
 	}
 	if !akTransient(err) || s.Run == nil {
+		s.logNPMErrors(ctx, step, node, hostID, err)
 		return err
 	}
 	if rerr := s.reloadOutposts(ctx, step, st); rerr != nil {
 		step.Logf("✗ outposts herladen: %v", rerr)
+		s.logNPMErrors(ctx, step, node, hostID, err)
 		return err
 	}
-	return s.verify(ctx, step, st, node, hostID, ph, protected)
+	err = s.verify(ctx, step, st, node, hostID, ph, protected)
+	s.logNPMErrors(ctx, step, node, hostID, err)
+	return err
+}
+
+// npmErrorLogScript toont het einde van de error.log van één proxy host in
+// de NPM-container, met een uitleg bij de bekende fouten van forward auth.
+const npmErrorLogScript = `set -u
+id="{host_id}"
+ctr=$(docker ps --format '{{.Names}} {{.Image}}' 2>/dev/null | awk '$2 ~ /nginx-proxy-manager/ {print $1; exit}')
+if [ -z "$ctr" ]; then echo "NPM draait niet op deze node; geen error.log"; exit 0; fi
+f="/data/logs/proxy-host-${id}_error.log"
+out=$(docker exec "$ctr" sh -c "tail -n 12 '$f' 2>/dev/null" || true)
+if [ -z "$out" ]; then echo "error.log van host $id is leeg"; exit 0; fi
+printf '%s\n' "$out" | cut -c1-400 | sed 's/^/error.log: /'
+case "$out" in
+  *"auth request unexpected status"*) echo "Uitleg: de outpost gaf geen 2xx/401/403 op /outpost.goauthentik.io/auth/nginx (meestal: kent de provider voor deze naam nog niet, of verkeerde outpost-URL)";;
+esac
+case "$out" in
+  *"outpost.goauthentik.io"*"connect() failed"*|*"connect() failed"*"outpost.goauthentik.io"*) echo "Uitleg: NPM bereikt de outpost niet (firewall/VIP/poort 9000)";;
+esac
+exit 0
+`
+
+// logNPMErrors zet bij een mislukte controle achter Authentik de laatste
+// regels van de error.log van de host in de taak (bug 13/12, host 133).
+func (s *Service) logNPMErrors(ctx context.Context, step *jobs.Step, node nodeRow, hostID int, err error) {
+	if err == nil || s.Run == nil || hostID <= 0 {
+		return
+	}
+	step.Logf("· error.log van NPM-host %d (laatste regels):", hostID)
+	spec := protocol.RunSpec{ID: "cf-npm-errlog-" + uuid.NewString(), Kind: protocol.RunScript, Title: "NPM error.log",
+		Script: strings.ReplaceAll(npmErrorLogScript, "{host_id}", strconv.Itoa(hostID)), TimeoutSeconds: 30}
+	if _, rerr := s.Run.DoWith(ctx, step, &memState{}, node.ID, spec); rerr != nil {
+		step.Logf("! error.log lezen lukte niet: %v", rerr)
+	}
 }
 
 // akHTTP5xx herkent de melding van verify voor een 5xx op het adres.
