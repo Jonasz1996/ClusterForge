@@ -2115,6 +2115,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lokale-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De hosts met Lokale AI (template lokale-ai, of modlab met lokale_ai) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin lokale-ai) */
+        get: operations["getLokaleAI"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lokale-ai/clusters/{clusterId}/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Een geheim van Lokale AI zetten, zoals LAI_OIDC_CLIENT_SECRET (versleuteld bewaard, daarna in /etc/lokale-ai.env op de host); de waarde komt nooit terug (admin, plugin lokale-ai) */
+        put: operations["setLokaleAISecret"];
+        post?: never;
+        /** Een geheim van Lokale AI weghalen, ook van de host (admin, plugin lokale-ai) */
+        delete: operations["deleteLokaleAISecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lokale-ai/clusters/{clusterId}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** De geheimen nu opnieuw op de host zetten (admin, plugin lokale-ai) */
+        post: operations["pushLokaleAISecrets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cloudflare": {
         parameters: {
             query?: never;
@@ -22617,6 +22669,40 @@ export interface components {
             /** @description De waarde; komt nooit terug */
             value: string;
         };
+        LokaleAIView: {
+            items: components["schemas"]["LokaleAIHost"][];
+        };
+        LokaleAIHost: {
+            /** Format: uuid */
+            cluster_id: string;
+            cluster: string;
+            slug: string;
+            /** @description lokale-ai, of modlab met Lokale AI op dezelfde host */
+            template: string;
+            /** @description De versie van de template */
+            version: string;
+            /** @description De Versie van Lokale AI, parameter lai_version */
+            ref: string;
+            /** Format: uuid */
+            node_id: string | null;
+            hostname: string;
+            node_status: string;
+            secrets: components["schemas"]["ModlabSecret"][];
+            /**
+             * Format: date-time
+             * @description Wanneer de geheimen het laatst op de host gezet zijn
+             */
+            pushed_at: string | null;
+            /** @description De laatste fout bij het neerzetten */
+            push_error: string;
+            /** @description De host heeft de huidige geheimen */
+            in_sync: boolean;
+            has_master_key: boolean;
+        };
+        LokaleAISecretInput: {
+            /** @description De waarde; komt nooit terug. Geen regeleinde, aanhalingstekens of backslash */
+            value: string;
+        };
         SeaweedFsckStarted: {
             /** Format: uuid */
             id: string;
@@ -27172,6 +27258,105 @@ export interface operations {
         };
     };
     pushModlabSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Op de host */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    getLokaleAI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LokaleAIView"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    setLokaleAISecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LokaleAISecretInput"];
+            };
+        };
+        responses: {
+            /** @description Bewaard */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteLokaleAISecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Weg */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    pushLokaleAISecrets: {
         parameters: {
             query?: never;
             header?: never;

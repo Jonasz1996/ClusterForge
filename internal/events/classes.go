@@ -153,6 +153,7 @@ var classes = map[string]Class{
 	"dockernet.network_replaced":          ClassChange,
 	"dockernet.conflict_alarm":            ClassSymptom,
 	"modlab.secret_set":                   ClassChange, "modlab.secret_deleted": ClassChange,
+	"lokale_ai.secret_set": ClassChange, "lokale_ai.secret_deleted": ClassChange,
 	"seaweed.fsck_lost": ClassSymptom, "seaweed.fsck_lost_resolved": ClassInfo, "seaweed.fsck_partial": ClassSymptom, "seaweed.fsck_partial_resolved": ClassInfo,
 	"seaweed.fsck_failed": ClassSymptom, "seaweed.fsck_clean": ClassInfo, "seaweed.fsck_requested": ClassInfo,
 	"seaweed.mount_404_storm": ClassSymptom, "seaweed.mount_404_ok": ClassInfo, "seaweed.mount_restarted": ClassSymptom,

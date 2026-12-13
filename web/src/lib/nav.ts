@@ -260,6 +260,12 @@ export const navGroups: NavGroup[] = [
         keywords: "modlab game modding forza fh6 geheimen env smb freesound commit ghcr",
       },
       {
+        href: "/apps/lokale-ai",
+        label: "Lokale AI",
+        adminOnly: true,
+        keywords: "lokale ai ollama gpu oidc geheimen install.sh release",
+      },
+      {
         href: "/homepage-apps",
         label: "Homepage-apps",
         keywords:

@@ -15245,6 +15245,47 @@ type LogoutResult struct {
 	EndSessionUrl *string `json:"end_session_url,omitempty"`
 }
 
+// LokaleAIHost defines model for LokaleAIHost.
+type LokaleAIHost struct {
+	Cluster      string             `json:"cluster"`
+	ClusterId    openapi_types.UUID `json:"cluster_id"`
+	HasMasterKey bool               `json:"has_master_key"`
+	Hostname     string             `json:"hostname"`
+
+	// InSync De host heeft de huidige geheimen
+	InSync     bool                                  `json:"in_sync"`
+	NodeId     nullable.Nullable[openapi_types.UUID] `json:"node_id"`
+	NodeStatus string                                `json:"node_status"`
+
+	// PushError De laatste fout bij het neerzetten
+	PushError string `json:"push_error"`
+
+	// PushedAt Wanneer de geheimen het laatst op de host gezet zijn
+	PushedAt nullable.Nullable[time.Time] `json:"pushed_at"`
+
+	// Ref De Versie van Lokale AI, parameter lai_version
+	Ref     string         `json:"ref"`
+	Secrets []ModlabSecret `json:"secrets"`
+	Slug    string         `json:"slug"`
+
+	// Template lokale-ai, of modlab met Lokale AI op dezelfde host
+	Template string `json:"template"`
+
+	// Version De versie van de template
+	Version string `json:"version"`
+}
+
+// LokaleAISecretInput defines model for LokaleAISecretInput.
+type LokaleAISecretInput struct {
+	// Value De waarde; komt nooit terug. Geen regeleinde, aanhalingstekens of backslash
+	Value string `json:"value"`
+}
+
+// LokaleAIView defines model for LokaleAIView.
+type LokaleAIView struct {
+	Items []LokaleAIHost `json:"items"`
+}
+
 // MailRelayNode defines model for MailRelayNode.
 type MailRelayNode struct {
 	Active    bool               `json:"active"`
@@ -22603,6 +22644,9 @@ type CreateLogViewJSONRequestBody = LogViewInput
 // UpdateLogViewJSONRequestBody defines body for UpdateLogView for application/json ContentType.
 type UpdateLogViewJSONRequestBody = LogViewInput
 
+// SetLokaleAISecretJSONRequestBody defines body for SetLokaleAISecret for application/json ContentType.
+type SetLokaleAISecretJSONRequestBody = LokaleAISecretInput
+
 // SetModlabSecretJSONRequestBody defines body for SetModlabSecret for application/json ContentType.
 type SetModlabSecretJSONRequestBody = ModlabSecretInput
 
@@ -24198,6 +24242,18 @@ type ServerInterface interface {
 	// UpdateLogView Een logweergave aanpassen (admin)
 	// (PUT /logs/views/{viewId})
 	UpdateLogView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID)
+	// GetLokaleAI De hosts met Lokale AI (template lokale-ai, of modlab met lokale_ai) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin lokale-ai)
+	// (GET /lokale-ai)
+	GetLokaleAI(w http.ResponseWriter, r *http.Request)
+	// PushLokaleAISecrets De geheimen nu opnieuw op de host zetten (admin, plugin lokale-ai)
+	// (POST /lokale-ai/clusters/{clusterId}/push)
+	PushLokaleAISecrets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID)
+	// DeleteLokaleAISecret Een geheim van Lokale AI weghalen, ook van de host (admin, plugin lokale-ai)
+	// (DELETE /lokale-ai/clusters/{clusterId}/secrets/{name})
+	DeleteLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
+	// SetLokaleAISecret Een geheim van Lokale AI zetten, zoals LAI_OIDC_CLIENT_SECRET (versleuteld bewaard, daarna in /etc/lokale-ai.env op de host); de waarde komt nooit terug (admin, plugin lokale-ai)
+	// (PUT /lokale-ai/clusters/{clusterId}/secrets/{name})
+	SetLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string)
 	// GetMap Een laag van de infrastructuurkaart
 	// (GET /map)
 	GetMap(w http.ResponseWriter, r *http.Request, params GetMapParams)
@@ -27576,6 +27632,30 @@ func (_ Unimplemented) DeleteLogView(w http.ResponseWriter, r *http.Request, vie
 // UpdateLogView Een logweergave aanpassen (admin)
 // (PUT /logs/views/{viewId})
 func (_ Unimplemented) UpdateLogView(w http.ResponseWriter, r *http.Request, viewId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLokaleAI De hosts met Lokale AI (template lokale-ai, of modlab met lokale_ai) met hun geheimen, alleen naam en laatste 4 tekens (admin, plugin lokale-ai)
+// (GET /lokale-ai)
+func (_ Unimplemented) GetLokaleAI(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PushLokaleAISecrets De geheimen nu opnieuw op de host zetten (admin, plugin lokale-ai)
+// (POST /lokale-ai/clusters/{clusterId}/push)
+func (_ Unimplemented) PushLokaleAISecrets(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteLokaleAISecret Een geheim van Lokale AI weghalen, ook van de host (admin, plugin lokale-ai)
+// (DELETE /lokale-ai/clusters/{clusterId}/secrets/{name})
+func (_ Unimplemented) DeleteLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetLokaleAISecret Een geheim van Lokale AI zetten, zoals LAI_OIDC_CLIENT_SECRET (versleuteld bewaard, daarna in /etc/lokale-ai.env op de host); de waarde komt nooit terug (admin, plugin lokale-ai)
+// (PUT /lokale-ai/clusters/{clusterId}/secrets/{name})
+func (_ Unimplemented) SetLokaleAISecret(w http.ResponseWriter, r *http.Request, clusterId openapi_types.UUID, name string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -40522,6 +40602,116 @@ func (siw *ServerInterfaceWrapper) UpdateLogView(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetLokaleAI operation middleware
+func (siw *ServerInterfaceWrapper) GetLokaleAI(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLokaleAI(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PushLokaleAISecrets operation middleware
+func (siw *ServerInterfaceWrapper) PushLokaleAISecrets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PushLokaleAISecrets(w, r, clusterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLokaleAISecret operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLokaleAISecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLokaleAISecret(w, r, clusterId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetLokaleAISecret operation middleware
+func (siw *ServerInterfaceWrapper) SetLokaleAISecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "clusterId" -------------
+	var clusterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "clusterId", chi.URLParam(r, "clusterId"), &clusterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "clusterId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLokaleAISecret(w, r, clusterId, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMap operation middleware
 func (siw *ServerInterfaceWrapper) GetMap(w http.ResponseWriter, r *http.Request) {
 
@@ -48043,6 +48233,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/modlab/clusters/{clusterId}/push", wrapper.PushModlabSecrets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/lokale-ai", wrapper.GetLokaleAI)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/lokale-ai/clusters/{clusterId}/secrets/{name}", wrapper.DeleteLokaleAISecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/lokale-ai/clusters/{clusterId}/secrets/{name}", wrapper.SetLokaleAISecret)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/lokale-ai/clusters/{clusterId}/push", wrapper.PushLokaleAISecrets)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/cloudflare", wrapper.GetCloudflare)

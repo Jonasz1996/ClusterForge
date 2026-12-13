@@ -60,6 +60,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/live"
 	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"github.com/Jonasz1996/clusterforge/internal/logs"
+	"github.com/Jonasz1996/clusterforge/internal/lokaleai"
 	"github.com/Jonasz1996/clusterforge/internal/mailrelay"
 	"github.com/Jonasz1996/clusterforge/internal/meldcentrum"
 	"github.com/Jonasz1996/clusterforge/internal/metrics"
@@ -153,6 +154,7 @@ type Server struct {
 	dockerNet    *dockernet.Service
 	seaweedCheck *seaweedcheck.Service
 	modlab       *modlab.Service
+	lokaleai     *lokaleai.Service
 	cloudflare   *cloudflare.Service
 	netreqs      *netreqs.Service
 	configBackup *configbackup.Service
@@ -326,6 +328,8 @@ type Deps struct {
 	SeaweedCheck *seaweedcheck.Service
 	// ModLab: de geheimen van ModLab op één host (plugin modlab, 13/12).
 	ModLab *modlab.Service
+	// LokaleAI: de geheimen van Lokale AI op één host (plugin lokale-ai, 13/12).
+	LokaleAI *lokaleai.Service
 	// Cloudflare: extern publiceren via Cloudflare (plugin cloudflare, 13/12).
 	Cloudflare *cloudflare.Service
 	// NetReqs: de firewall-vereisten per rol (plugin firewallvereisten, 7/12).
@@ -453,6 +457,7 @@ func New(d Deps) *Server {
 		dockerNet:    d.DockerNet,
 		seaweedCheck: d.SeaweedCheck,
 		modlab:       d.ModLab,
+		lokaleai:     d.LokaleAI,
 		cloudflare:   d.Cloudflare,
 		netreqs:      d.NetReqs,
 		configBackup: d.ConfigBackup,

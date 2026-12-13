@@ -297,6 +297,8 @@ var aiReadDeny = []string{
 	"/audit/export", "/audit/archive", "/docs/download", "/publish/logins", "/ai", "/assistant", "/stream",
 	// De geheimen van ModLab (naam en laatste 4 tekens; plugin modlab).
 	"/modlab",
+	// De geheimen van Lokale AI (plugin lokale-ai).
+	"/lokale-ai",
 }
 
 // aiReadDenySegments: een deel van een pad dat een console, een download

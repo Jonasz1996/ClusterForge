@@ -378,6 +378,8 @@ var Known = map[string]Spec{
 	"dockernet.conflict_resolved":   {CategoryInventory, "Botsing van Docker-subnet opgelost"},
 	"modlab.secret_set":             {CategoryInventory, "ModLab: geheim gezet (alleen de naam)"},
 	"modlab.secret_deleted":         {CategoryInventory, "ModLab: geheim weggehaald"},
+	"lokale_ai.secret_set":          {CategoryInventory, "Lokale AI: geheim gezet (alleen de naam)"},
+	"lokale_ai.secret_deleted":      {CategoryInventory, "Lokale AI: geheim weggehaald"},
 	"seaweed.fsck_lost":             {CategoryBackups, "SeaweedFS: bestanden missen chunks op alle kopieën"},
 	"seaweed.fsck_lost_resolved":    {CategoryBackups, "SeaweedFS: geen bestanden meer met verloren chunks"},
 	"seaweed.fsck_partial":          {CategoryBackups, "SeaweedFS: bestanden missen chunks op een deel van de kopieën"},
