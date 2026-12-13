@@ -6,7 +6,15 @@
 
 > **Status:** pre-1.0. ClusterForge runs a real homelab every day, but APIs and templates can still change between minor versions. Read the [changelog](CHANGELOG.md) before you update.
 
-<!-- Screenshots: add demo screenshots (no real data) to website/docs/assets/screenshots/ and list them here. -->
+![ClusterForge demo](website/docs/assets/screenshots/demo.gif)
+
+| Overview | Clusters |
+|---|---|
+| ![Overview](website/docs/assets/screenshots/overview.en.png) | ![Clusters](website/docs/assets/screenshots/clusters.en.png) |
+| **Nodes** | **About & updates** |
+| ![Nodes](website/docs/assets/screenshots/nodes.en.png) | ![About & updates](website/docs/assets/screenshots/about-updates.en.png) |
+
+<sub>Screenshots use made-up demo data (`web/demo`), not a real environment. Parts of the interface are still being translated from Dutch.</sub>
 
 ## Why ClusterForge
 

@@ -6,7 +6,15 @@
 
 > **Stand:** vóór 1.0. ClusterForge beheert elke dag een echt homelab, maar API's en templates kunnen nog veranderen tussen kleine versies. Lees de [wijzigingen](CHANGELOG.md) voor je bijwerkt.
 
-<!-- Schermafbeeldingen: demo-schermen (zonder echte gegevens) in website/docs/assets/screenshots/ en hier tonen. -->
+![ClusterForge demo](website/docs/assets/screenshots/demo.gif)
+
+| Overzicht | Clusters |
+|---|---|
+| ![Overzicht](website/docs/assets/screenshots/overview.nl.png) | ![Clusters](website/docs/assets/screenshots/clusters.nl.png) |
+| **Nodes** | **Over & updates** |
+| ![Nodes](website/docs/assets/screenshots/nodes.nl.png) | ![Over & updates](website/docs/assets/screenshots/about-updates.nl.png) |
+
+<sub>De schermafbeeldingen tonen verzonnen demogegevens (`web/demo`), geen echte omgeving.</sub>
 
 ## Waarom ClusterForge
 

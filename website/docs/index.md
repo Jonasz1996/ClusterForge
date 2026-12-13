@@ -2,6 +2,8 @@
 
 ClusterForge manages, monitors, deploys and maintains classic Linux high-availability clusters — Proxmox, Debian/Ubuntu, Keepalived, Galera and Patroni databases, Docker and cron clusters — from one web interface. It is not a Kubernetes clone: it works with the clusters you already have.
 
+![ClusterForge demo](assets/screenshots/demo.gif)
+
 ## How it works
 
 - **Server**: one Go binary (`clusterforge-server`) with PostgreSQL, an embedded NATS and VictoriaMetrics for metrics. Runs with Docker Compose on one machine, or as its own HA cluster.

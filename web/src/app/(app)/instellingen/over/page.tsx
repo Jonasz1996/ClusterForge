@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Markdown, safeHref } from "@/components/Markdown";
+import { Markdown } from "@/components/Markdown";
 import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
-import { useAbout, useCheckReleases, useSaveAbout, useUpdateToRelease, type AboutRelease, type AboutSettings, type AboutStatus } from "@/lib/about";
+import { externalHref, useAbout, useCheckReleases, useSaveAbout, useUpdateToRelease, type AboutRelease, type AboutSettings, type AboutStatus } from "@/lib/about";
 import { useOidcSession } from "@/lib/auth";
 import { useLocale, useT } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
@@ -74,8 +74,8 @@ function VersionCard({ d }: { d: AboutStatus }) {
 
 function LinksCard({ s }: { s: AboutSettings }) {
   const t = useT();
-  const docs = safeHref(s.docs_url);
-  const coffee = safeHref(s.coffee_url);
+  const docs = externalHref(s.docs_url);
+  const coffee = externalHref(s.coffee_url);
   return (
     <Card title={t("about.links.title")}>
       <div className="space-y-4 text-sm">
@@ -169,7 +169,7 @@ function UpdatesCard({ d, isAdmin }: { d: AboutStatus; isAdmin: boolean }) {
 function ReleaseMeta({ r }: { r: AboutRelease }) {
   const t = useT();
   const when = useWhen();
-  const href = safeHref(r.url);
+  const href = externalHref(r.url);
   return (
     <p className="flex flex-wrap gap-x-3 text-xs text-slate-500">
       <span>{t("about.updates.published", { when: when(r.published_at) })}</span>

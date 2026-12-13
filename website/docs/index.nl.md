@@ -2,6 +2,8 @@
 
 ClusterForge beheert, bewaakt, rolt uit en onderhoudt klassieke Linux-HA-clusters (Proxmox, Debian/Ubuntu, Keepalived, Galera- en Patroni-databases, Docker en cronclusters) vanuit één webinterface. Het is geen Kubernetes-kloon: het werkt met de clusters die je al hebt.
 
+![ClusterForge demo](assets/screenshots/demo.gif)
+
 ## Hoe het werkt
 
 - **Server**: één Go-binary (`clusterforge-server`) met PostgreSQL, een ingebouwde NATS en VictoriaMetrics voor metrics. Draait met Docker Compose op één machine, of als eigen HA-cluster.
