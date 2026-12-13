@@ -263,7 +263,7 @@ func (s *Service) coverage(ctx context.Context, now time.Time) ([]CoverageRow, e
 	rows, err := s.pool.Query(ctx, `
 		SELECT n.id, n.hostname, n.cluster_id, coalesce(c.name, ''), a.protocol_version, a.last_seen_at, f.facts,
 		       fn.node_id IS NOT NULL, coalesce(fn.mode, ''), fn.status, coalesce(fn.apply_error, ''),
-		       cn.node_id IS NOT NULL, coalesce(cn.managed, false), coalesce(cn.bouncer, false), cn.status, coalesce(cn.apply_error, '')
+		       cn.node_id IS NOT NULL, coalesce(cn.managed, false), coalesce(cn.bouncer, false), cn.status, coalesce(cn.apply_error, ''), cn.status_at
 		FROM nodes n
 		JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 		LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -286,7 +286,7 @@ func (s *Service) coverage(ctx context.Context, now time.Time) ([]CoverageRow, e
 		var cs coverageCrowdSec
 		if err := rows.Scan(&r.NodeID, &r.Hostname, &r.ClusterID, &r.ClusterName, &proto, &hb, &facts,
 			&fw.row, &fw.mode, &fwStatus, &fw.applyError,
-			&cs.row, &cs.managed, &cs.bouncer, &csStatus, &cs.applyError); err != nil {
+			&cs.row, &cs.managed, &cs.bouncer, &csStatus, &cs.applyError, &cs.statusAt); err != nil {
 			return nil, err
 		}
 		// Zoals de pagina Nodes: offline na HeartbeatDown zonder teken van leven.
@@ -411,9 +411,12 @@ func (c coverageCrowdSec) cause(state, bouncer string) (cs, b string) {
 		if c.status != nil {
 			st = c.status.Bouncer
 		}
-		if st == "" {
+		switch idle := c.bouncerIdle(); {
+		case st == "":
 			b = "crowdsec-firewall-bouncer is niet geïnstalleerd"
-		} else {
+		case idle != "":
+			b = idle
+		default:
 			b = "crowdsec-firewall-bouncer is " + st
 		}
 		if c.applyError != "" {
@@ -447,6 +450,20 @@ type coverageCrowdSec struct {
 	applyError    string
 	supported     bool
 	serviceActive bool
+	// statusAt is wanneer de agent de stand las.
+	statusAt *time.Time
+}
+
+// bouncerIdle: de bouncer draait maar bant niets (pentest 13/12).
+func (c coverageCrowdSec) bouncerIdle() string {
+	if c.status == nil {
+		return ""
+	}
+	var at time.Time
+	if c.statusAt != nil {
+		at = *c.statusAt
+	}
+	return c.status.BouncerIdle(at)
 }
 
 // state geeft de stand van CrowdSec en van de bouncer; de bouncer is leeg
@@ -468,7 +485,7 @@ func (c coverageCrowdSec) state() (string, string) {
 		bouncer = StateOff
 	case c.status == nil || !c.status.Installed:
 		bouncer = StateUnknown
-	case c.status.Bouncer != "active":
+	case c.status.Bouncer != "active", c.bouncerIdle() != "":
 		bouncer = StateDown
 	}
 	switch {

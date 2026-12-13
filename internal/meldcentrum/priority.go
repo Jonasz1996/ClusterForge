@@ -53,6 +53,7 @@ var eventPriority = map[string]int{
 	"seaweed.mount_restarted":       PrioWarning,
 	"seaweed.fsck_partial":          PrioWarning,
 	"seaweed.fsck_failed":           PrioWarning,
+	"vipreach.unreachable":          PrioDown,
 
 	"auth.break_glass_login":                 PrioDown,
 	"zabbix.problem_escalated":               PrioDown,

@@ -355,6 +355,7 @@ var Known = map[string]Spec{
 	"pvehost.action_requested":            {CategoryProxmox, "Actie op Proxmox-host gevraagd"},
 	"pvehost.snapshot_rollback_requested": {CategoryProxmox, "Terugzetten naar een snapshot gevraagd"},
 	"publish.settings_changed":            {CategoryInventory, "Instellingen van de publicatie (domein, NPM, Authentik) gewijzigd"},
+	"publish.default_site":                {CategoryInventory, "Standaardsite van NPM op 444 gezet (onbekende host krijgt geen antwoord)"},
 	"publish.requested":                   {CategoryInventory, "Publicatie in NPM of Authentik gevraagd"},
 	"publish.adopted":                     {CategoryInventory, "Proxy hosts van NPM overgenomen in ClusterForge"},
 	"publish.released":                    {CategoryInventory, "Proxy host niet meer beheerd door ClusterForge"},
@@ -565,6 +566,11 @@ var Known = map[string]Spec{
 	"cluster.status_changed":      {CategoryStatus, "Status van cluster gewijzigd"},
 	"vip.flapping":                {CategoryStatus, "VIP wisselt vaak van eigenaar"},
 	"vip.owner_changed":           {CategoryStatus, "VIP verhuisd"},
+	// Plugin vip-bereik (incident 13/12).
+	"vipreach.garp_fixed":       {CategoryStatus, "VIP van buiten onbereikbaar, met een gratuitous ARP hersteld"},
+	"vipreach.unreachable":      {CategoryStatus, "VIP intern bereikbaar, van buiten niet"},
+	"vipreach.reachable":        {CategoryStatus, "VIP van buiten weer bereikbaar"},
+	"vipreach.arping_installed": {CategoryStatus, "arping geïnstalleerd op een VIP-node"},
 
 	"cluster.database_down":           {CategoryStatus, "Database van cluster weg"},
 	"cluster.database_up":             {CategoryStatus, "Database van cluster draait weer"},
