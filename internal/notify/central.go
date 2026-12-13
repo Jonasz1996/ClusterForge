@@ -121,6 +121,8 @@ func ProblemKey(e audit.Entry) (key string, resolvable, resolve bool) {
 		return "seaweedlost:" + cluster, true, e.Action == "seaweed.fsck_lost_resolved"
 	case "seaweed.fsck_partial", "seaweed.fsck_partial_resolved":
 		return "seaweedpartial:" + cluster, true, e.Action == "seaweed.fsck_partial_resolved"
+	case "vipreach.unreachable", "vipreach.reachable", "vipreach.garp_fixed":
+		return "vipreach:" + e.Subject.ID, true, e.Action != "vipreach.unreachable"
 	case "seaweed.mount_404_storm", "seaweed.mount_404_ok":
 		return "seaweed404:" + node + ":" + str("unit"), true, e.Action == "seaweed.mount_404_ok"
 	case "cluster.database_stuck_alarm", "cluster.database_orphan_alarm", "cluster.database_conns_alarm",

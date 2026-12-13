@@ -565,6 +565,11 @@ var Known = map[string]Spec{
 	"cluster.status_changed":      {CategoryStatus, "Status van cluster gewijzigd"},
 	"vip.flapping":                {CategoryStatus, "VIP wisselt vaak van eigenaar"},
 	"vip.owner_changed":           {CategoryStatus, "VIP verhuisd"},
+	// Plugin vip-bereik (incident 13/12).
+	"vipreach.garp_fixed":       {CategoryStatus, "VIP van buiten onbereikbaar, met een gratuitous ARP hersteld"},
+	"vipreach.unreachable":      {CategoryStatus, "VIP intern bereikbaar, van buiten niet"},
+	"vipreach.reachable":        {CategoryStatus, "VIP van buiten weer bereikbaar"},
+	"vipreach.arping_installed": {CategoryStatus, "arping geïnstalleerd op een VIP-node"},
 
 	"cluster.database_down":           {CategoryStatus, "Database van cluster weg"},
 	"cluster.database_up":             {CategoryStatus, "Database van cluster draait weer"},

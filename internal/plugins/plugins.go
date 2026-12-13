@@ -112,6 +112,10 @@ var Catalog = []Plugin{
 	// kopieën (EIO bij lezen). Zien voor een app het merkt; nooit wissen.
 	{Key: "seaweed-controle", Name: "SeaweedFS-controle", Description: "Elke week (zondag 10:00) per SeaweedFS-cluster een read-only volume.fsck die bestanden zoekt waarvan chunks ontbreken, met de lijst en een melding (Opgelost zodra ze weg zijn). Elke 5 min het journal van weed mount: een storm van 404's of een harde herstart van de mount is een alarm, met een extra controle. ClusterForge wist of herstelt nooit zelf iets (geen purge, geen reallyDelete).",
 		Default: true, Loops: []string{"seaweedfsck", "seaweedmount"}, API: []string{"/seaweed-check"}, Web: []string{"/back-ups/seaweed"}, Events: []string{"seaweed."}},
+	// Incident 13/12: media-VIP na een failover van buiten onbereikbaar
+	// (verouderde ARP-entry op OPNsense).
+	{Key: "vip-bereik", Name: "VIP van buiten bereikbaar", Description: "Elke minuut vraagt de server elk VIP op via TCP (de poorten die ooit antwoordden). Antwoordt het twee keer niet terwijl het op de houder wel antwoordt, dan stuurt de houder een gratuitous ARP (arping wordt zo nodig geïnstalleerd); helpt dat niet, dan volgt een alarm tot het VIP weer bereikbaar is. Elke 6 uur ook arping op alle nodes van een cluster met een VIP.",
+		Default: true, Loops: []string{"vipbereik"}, Events: []string{"vipreach."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",
 		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
 	{Key: "firewallvereisten", Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",

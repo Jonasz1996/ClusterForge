@@ -13,7 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Jonasz1996/clusterforge/internal/agent"
+	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 )
 
@@ -304,5 +307,70 @@ func TestReleaseNotesSources(t *testing.T) {
 		if reg+" "+repo != want {
 			t.Errorf("%s: %s %s", in, reg, repo)
 		}
+	}
+}
+
+// TestAutoUpdateSkipsLeader (incident 13/12): automatisch bijwerken laat de
+// VIP-houder staan; zijn VIP verhuist niet naar de net bijgewerkte node.
+func TestAutoUpdateSkipsLeader(t *testing.T) {
+	e, c := adminClient(t)
+	var cl cluster
+	c.do("POST", "/api/v1/clusters", map[string]any{"slug": "media", "name": "Media", "type": "keepalived", "environment": "lab"}, &cl)
+	c.do("POST", "/api/v1/clusters/"+cl.ID+"/vips", map[string]any{"address": "10.99.0.45"}, nil)
+	var m1, m2 node
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "media1", "cluster_id": cl.ID}, &m1)
+	c.do("POST", "/api/v1/nodes", map[string]any{"hostname": "media2", "cluster_id": cl.ID}, &m2)
+	sim := &keepalivedSim{vip: "10.99.0.45"}
+	k1, k2 := sim.add("media1", "192.0.2.45"), sim.add("media2", "192.0.2.46")
+	a1 := startUpdateSimAgent(t, e, c, m1.ID, strings.Repeat("5", 32), k1)
+	a2 := startUpdateSimAgent(t, e, c, m2.ID, strings.Repeat("6", 32), k2)
+	var d statusView
+	eventually(t, "VIP op media1", func() bool {
+		c.do("GET", "/api/v1/clusters/"+cl.ID, nil, &d)
+		return d.Vips[0].OwnerHostname != nil && *d.Vips[0].OwnerHostname == "media1"
+	})
+	eventually(t, "agents met protocol 29", func() bool {
+		var ov struct {
+			Nodes []struct {
+				Smart  bool `json:"smart"`
+				Online bool `json:"online"`
+			} `json:"nodes"`
+		}
+		c.do("GET", "/api/v1/updates", nil, &ov)
+		return len(ov.Nodes) == 2 && ov.Nodes[0].Smart && ov.Nodes[1].Smart && ov.Nodes[0].Online && ov.Nodes[1].Online
+	})
+	ctx := context.Background()
+	id := uuid.MustParse(cl.ID)
+	req := updates.Request{ClusterID: &id, Apt: &updates.Apt{Full: true}, Auto: true}
+	nodes, err := e.upd.Select(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, _, err := e.upd.Start(ctx, events.System(), req, nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := waitJob(t, c, started[0].ID.String())
+	if j.Status != "succeeded" {
+		t.Fatalf("taak: %+v", j)
+	}
+	var names []string
+	for _, st := range j.Steps {
+		names = append(names, st.Name)
+	}
+	want := "media2: VIP-/DB-leider niet automatisch bijwerken|media2: voorbereiden|media2: pakketten (apt)|media2: gezond terug|" +
+		"media1 (VIP-houder): VIP-/DB-leider niet automatisch bijwerken"
+	if got := strings.Join(names, "|"); got != want {
+		t.Fatalf("stappen:\n%s\nwil\n%s", got, want)
+	}
+	if a1.count != 0 || a2.count != 1 {
+		t.Fatalf("upgrades %d %d", a1.count, a2.count)
+	}
+	if en, ac := k1.keepalived(); !en || !ac {
+		t.Fatal("keepalived op de VIP-houder aangeraakt")
+	}
+	c.do("GET", "/api/v1/clusters/"+cl.ID, nil, &d)
+	if d.Vips[0].OwnerHostname == nil || *d.Vips[0].OwnerHostname != "media1" {
+		t.Fatalf("VIP verhuisd: %+v", d.Vips[0])
 	}
 }
