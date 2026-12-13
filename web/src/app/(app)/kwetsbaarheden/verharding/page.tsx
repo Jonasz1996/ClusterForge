@@ -371,7 +371,7 @@ function FixHistory({ o }: { o: HardeningOverview }) {
                 <td className={tdClass}>
                   <Badge tone={fixStatusTone[r.status]}>{r.status}</Badge>
                 </td>
-                <td className={tdClass}>{r.created_by || "–"}</td>
+                <td className={tdClass}>{r.auto ? "baseline (automatisch)" : r.created_by || "–"}</td>
               </tr>
             ))}
           </tbody>

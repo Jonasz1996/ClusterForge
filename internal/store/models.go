@@ -1584,6 +1584,19 @@ type GitRepo struct {
 	ServerUrl  string
 }
 
+type HardeningBaseline struct {
+	Scope        string
+	ClusterID    *uuid.UUID
+	Mode         string
+	Ssh          bool
+	Sysctl       bool
+	Files        bool
+	Services     bool
+	PasswordAuth bool
+	UpdatedBy    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
 type HealAuto struct {
 	ClusterID    uuid.UUID
 	Enabled      bool
@@ -2675,6 +2688,8 @@ type SecurityFixRun struct {
 	RolledBackAt *time.Time
 	CreatedBy    *uuid.UUID
 	CreatedAt    time.Time
+	Auto         bool
+	CheckNote    string
 }
 
 type SecurityHardening struct {

@@ -55,6 +55,21 @@ type Service struct {
 	SelfCluster string
 	queueMu     sync.Mutex
 
+	// Baseline (plugin verharding-baseline): BaselineEvery is hoe vaak de
+	// ronde draait, BaselineAuditEvery hoe vers de controle moet zijn,
+	// BaselineBatch hoeveel nodes per ronde aangepast worden,
+	// BaselineRollback de terugdraaitimer voor SSH en BaselineSettle hoe
+	// lang na het herladen van sshd de controle wacht. DialSSH leest de
+	// banner van sshd (vervangbaar in tests).
+	BaselineEvery      time.Duration
+	BaselineAuditEvery time.Duration
+	BaselineBatch      int
+	BaselineRollback   time.Duration
+	BaselineSettle     time.Duration
+	DialSSH            func(ctx context.Context, addr, port string) (string, error)
+	baseMu             sync.Mutex
+	baselineNow        bool
+
 	tick sync.Mutex
 	mu   sync.Mutex
 	// catalogs per release, tot de volgende feedverversing.
@@ -79,6 +94,8 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, bus Bus, log *slog.Logger
 		FeedEvery: 24 * time.Hour, FeedRetry: time.Hour,
 		InventoryEvery: 6 * time.Hour, InventoryRetry: time.Hour,
 		TickEvery: time.Minute, Now: time.Now,
+		BaselineEvery: 5 * time.Minute, BaselineAuditEvery: time.Hour, BaselineBatch: 5, BaselineRollback: 5 * time.Minute,
+		BaselineSettle: 5 * time.Second, DialSSH: dialSSH,
 		catalogs: map[string]*Catalog{}, forceNodes: map[uuid.UUID]bool{}, running: map[uuid.UUID]bool{}}
 }
 
@@ -303,7 +320,7 @@ func (s *Service) harden(ctx context.Context, n Node) error {
 		}
 		return err
 	}
-	results, drafts, score := EvaluateHardening(HardeningContext{Audit: res.Audit, LXC: n.Virtualization == "lxc", Docker: n.docker, Router: n.router})
+	results, drafts, score := EvaluateHardening(n.hardeningContext(res.Audit))
 	if err := s.saveAudit(ctx, n.NodeID, res.Audit, results, score); err != nil {
 		return err
 	}

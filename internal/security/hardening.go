@@ -32,6 +32,11 @@ type HardeningContext struct {
 	Docker bool
 	// Router: keepalived of k3s; doorsturen kan nodig zijn.
 	Router bool
+	// FreeBSD: OPNsense (of een andere FreeBSD); toor, auditd, timesync en
+	// AppArmor zijn daar niet van toepassing (baseline 13/12).
+	FreeBSD bool
+	// PVEHost: een Proxmox-host; rpcbind is daar nodig (NFS-opslag).
+	PVEHost bool
 }
 
 // Rule is één verhardingsregel.
@@ -226,8 +231,14 @@ var Rules = []Rule{
 		}},
 
 	{ID: "acc-uid0", Category: "Accounts", Title: "Een ander account dan root heeft uid 0", Severity: SevCritical,
-		Fix:   "Geef dat account een eigen uid of verwijder het (`usermod -u` of `userdel`). Uid 0 is root.",
-		check: listRule(func(a *protocol.SecurityAudit) []string { return a.UID0 }, []string{"root"}, "alleen root")},
+		Fix: "Geef dat account een eigen uid of verwijder het (`usermod -u` of `userdel`). Uid 0 is root.",
+		check: func(h HardeningContext) (string, string, string) {
+			allowed := []string{"root"}
+			if h.FreeBSD {
+				allowed = append(allowed, "toor") // FreeBSD: reserve-root, standaard zonder wachtwoord vergrendeld
+			}
+			return listRule(func(a *protocol.SecurityAudit) []string { return a.UID0 }, allowed, "alleen root")(h)
+		}},
 	{ID: "acc-empty-password", Category: "Accounts", Title: "Account zonder wachtwoord", Severity: SevCritical,
 		Fix:   "Vergrendel het account met `passwd -l <naam>` of geef het een wachtwoord.",
 		check: listRule(func(a *protocol.SecurityAudit) []string { return a.EmptyPasswords }, nil, "geen")},
@@ -328,6 +339,9 @@ var Rules = []Rule{
 			if h.LXC {
 				return ResultSkip, "geregeld door de Proxmox-host", "Y"
 			}
+			if h.FreeBSD {
+				return ResultSkip, "geen AppArmor op FreeBSD", "Y"
+			}
 			if h.Audit.AppArmor == "Y" {
 				return ResultPass, "Y", "Y"
 			}
@@ -337,14 +351,22 @@ var Rules = []Rule{
 	{ID: "mnt-tmp", Category: "Opslag", Title: "/tmp zonder nodev en nosuid", Severity: SevLow,
 		Fix: "Mount /tmp met `nodev,nosuid` (tmpfs: `systemctl edit tmp.mount` of /etc/fstab).", check: mountRule("/tmp", "nodev", "nosuid")},
 	{ID: "mnt-shm", Category: "Opslag", Title: "/dev/shm zonder nodev, nosuid en noexec", Severity: SevLow,
-		Fix:   "Voeg in /etc/fstab toe: `tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0` en `mount -o remount /dev/shm`.",
-		check: mountRule("/dev/shm", "nodev", "nosuid", "noexec")},
+		Fix: "Voeg in /etc/fstab toe: `tmpfs /dev/shm tmpfs defaults,nodev,nosuid,noexec 0 0` en `mount -o remount /dev/shm`.",
+		check: func(h HardeningContext) (string, string, string) {
+			if h.LXC {
+				return ResultSkip, "/dev/shm komt van de Proxmox-host", "nodev,nosuid,noexec"
+			}
+			return mountRule("/dev/shm", "nodev", "nosuid", "noexec")(h)
+		}},
 
 	{ID: "svc-timesync", Category: "Diensten", Title: "Geen tijdsynchronisatie", Severity: SevMedium,
 		Fix: "`apt install systemd-timesyncd` (of chrony). Een juiste klok is nodig voor logs, TLS en TOTP.",
 		check: func(h HardeningContext) (string, string, string) {
 			if h.LXC {
 				return ResultSkip, "de klok komt van de Proxmox-host", "actief"
+			}
+			if h.FreeBSD {
+				return ResultSkip, "FreeBSD/OPNsense regelt de tijd zelf (ntpd)", "actief"
 			}
 			for _, s := range []string{"systemd-timesyncd", "chrony", "ntpsec"} {
 				if h.Audit.Services[s] == "active" {
@@ -358,6 +380,9 @@ var Rules = []Rule{
 		check: func(h HardeningContext) (string, string, string) {
 			if h.LXC {
 				return ResultSkip, "kan niet in een container", "actief"
+			}
+			if h.FreeBSD {
+				return ResultSkip, "geen auditd op FreeBSD", "actief"
 			}
 			if h.Audit.Services["auditd"] == "active" {
 				return ResultPass, "actief", "actief"
@@ -405,7 +430,11 @@ var Rules = []Rule{
 		Fix: "Zet uit wat je niet gebruikt: `systemctl disable --now avahi-daemon cups rpcbind`.",
 		check: func(h HardeningContext) (string, string, string) {
 			var on []string
-			for _, u := range []string{"avahi-daemon", "cups", "rpcbind"} {
+			units := []string{"avahi-daemon", "cups", "rpcbind"}
+			if h.PVEHost {
+				units = units[:2] // Proxmox-host: rpcbind is nodig (NFS-opslag)
+			}
+			for _, u := range units {
 				if h.Audit.Services[u] == "active" {
 					on = append(on, u)
 				}

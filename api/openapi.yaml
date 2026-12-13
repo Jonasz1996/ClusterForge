@@ -11255,6 +11255,35 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+  /security/baseline:
+    get:
+      operationId: getSecurityBaseline
+      summary: Verharding-baseline (plugin, 13/12) - profielen per soort node en cluster, stand per node
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "401": { $ref: "#/components/responses/Error" }
+    put:
+      operationId: setSecurityBaseline
+      summary: Profiel van de verharding-baseline bewaren of terugzetten (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecurityBaselineInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecurityObject" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
   /security/tools:
     get:
       operationId: getSecurityTools
@@ -24211,6 +24240,19 @@ components:
       type: object
       description: Een object van de beveiligingsmodule (fase 27); de velden staan in web/src/lib/security.ts en internal/security.
       additionalProperties: true
+    SecurityBaselineInput:
+      type: object
+      description: Een profiel van de verharding-baseline. scope is lxc, vm of pvehost; of cluster_id voor een cluster. reset zet het terug op de standaard.
+      properties:
+        scope: { type: string }
+        cluster_id: { type: string, format: uuid }
+        mode: { type: string, enum: [auto, voorstel, uit] }
+        ssh: { type: boolean }
+        sysctl: { type: boolean }
+        files: { type: boolean }
+        services: { type: boolean }
+        password_auth: { type: boolean }
+        reset: { type: boolean }
     SecurityRefreshInput:
       type: object
       properties:
