@@ -136,10 +136,10 @@ func TestRenderCssthema(t *testing.T) {
 
 	// Een nieuw cluster: sleutel en hostnamen in base.env.
 	tplN, cN := ctContext(t, map[string]any{"nieuw": true, "dashboard_host": "cssthema.example.be",
-		"public_base_url": "https://css.example.be", "trusted_proxies": "192.0.2.10"})
+		"public_base_url": "https://css.example.be", "trusted_proxies": "192.0.2.10", "http_toegang": "192.0.2.0/24,198.51.100.7"})
 	filesN, _ := npmFiles(t, tplN, cN)
 	for _, w := range []string{"SECRET_KEY=sleutel-van-de-template", "DASHBOARD_HOST=cssthema.example.be",
-		"PUBLIC_BASE_URL=https://css.example.be", "TRUSTED_PROXIES=192.0.2.10"} {
+		"PUBLIC_BASE_URL=https://css.example.be", "TRUSTED_PROXIES=192.0.2.10", "HTTP_ALLOW_FROM=192.0.2.0/24,198.51.100.7"} {
 		if !strings.Contains(filesN[ctBase], w) {
 			t.Errorf("nieuw cluster: base.env mist %q:\n%s", w, filesN[ctBase])
 		}
@@ -379,6 +379,60 @@ func TestCssthemaCheckDatabaseHapert(t *testing.T) {
 	_ = os.Remove(readyz)
 	if _, err := n.run("check"); err == nil {
 		t.Error("geen antwoord van nginx: check bleef gezond")
+	}
+}
+
+// TestCssthemaOudOpruimen (CF-hardening 13/12): cssthemaoud gaat pas weg na
+// de overname en een gecontroleerde back-up; mislukt de back-up, dan blijft
+// alles staan.
+func TestCssthemaOudOpruimen(t *testing.T) {
+	tpl, c := ctContext(t, nil)
+	files, _ := npmFiles(t, tpl, c)
+	n := newCTNode(t, files[ctCtl], files[ctBase], "SECRET_KEY="+ctSecret+"\n", "abc123", "cssthema", 5433)
+	bin := filepath.Join(n.dir, "bin")
+	stub := func(name, body string) {
+		write(t, map[string]string{filepath.Join(bin, name): "#!/bin/sh\n" + body + "\n"})
+		if err := os.Chmod(filepath.Join(bin, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub("psql", `[ -f "$CF_TEST_DIR/niet-overgenomen" ] && { echo ''; exit 0; }; echo 'cf-cssthema key=k ready=1'`)
+	stub("pg_dump", `[ -f "$CF_TEST_DIR/dump-faalt" ] && exit 1; echo "pg_dump $*" >> "$CF_TEST_DIR/log"; echo DUMP`)
+	stub("pg_restore", `exit 0`)
+	stub("pg_dropcluster", `echo "pg_dropcluster $*" >> "$CF_TEST_DIR/log"`)
+	log := func() string {
+		b, _ := os.ReadFile(filepath.Join(n.dir, "log"))
+		_ = os.Remove(filepath.Join(n.dir, "log"))
+		return string(b)
+	}
+
+	// De oude cssthema draait nog: niets doen.
+	if out, err := n.run("oud-opruimen"); err == nil || strings.Contains(log(), "pg_dropcluster") {
+		t.Fatalf("opgeruimd terwijl de oude cssthema nog draait: %s", out)
+	}
+	_ = os.Remove(filepath.Join(n.dir, "oud-actief"))
+	write(t, map[string]string{filepath.Join(n.dir, "niet-overgenomen"): ""})
+	if out, err := n.run("oud-opruimen"); err == nil || !strings.Contains(out, "nog niet overgenomen") || strings.Contains(log(), "pg_dropcluster") {
+		t.Fatalf("opgeruimd zonder overname: %v %s", err, out)
+	}
+	_ = os.Remove(filepath.Join(n.dir, "niet-overgenomen"))
+	write(t, map[string]string{filepath.Join(n.dir, "dump-faalt"): ""})
+	if out, err := n.run("oud-opruimen"); err == nil || strings.Contains(log(), "pg_dropcluster") {
+		t.Fatalf("opgeruimd zonder back-up: %s", out)
+	}
+	_ = os.Remove(filepath.Join(n.dir, "dump-faalt"))
+	out, err := n.run("oud-opruimen")
+	if err != nil {
+		t.Fatalf("oud-opruimen: %v %s", err, out)
+	}
+	l := log()
+	if !strings.Contains(l, "pg_dump -p 5433 -Fc cssthema") || !strings.Contains(l, "pg_dropcluster 17 cssthemaoud") ||
+		strings.Index(l, "pg_dump") > strings.Index(l, "pg_dropcluster") {
+		t.Fatalf("volgorde back-up en opruimen:\n%s", l)
+	}
+	dumps, _ := filepath.Glob(filepath.Join(n.dir, "oud", "backups", "cssthemaoud-opruimen-*.dump"))
+	if len(dumps) != 1 {
+		t.Fatalf("back-up: %v\n%s", dumps, out)
 	}
 }
 
