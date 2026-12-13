@@ -127,6 +127,9 @@ func TestOverview(t *testing.T) {
 	if g := cov["web2"].Gaps; !slices.Contains(g, "bouncer draait niet") || !slices.Contains(g, "3 beveiligingsupdates") {
 		t.Errorf("gaten web2 = %v", g)
 	}
+	if c := cov["web2"].BouncerCause; c != "crowdsec-firewall-bouncer is failed" {
+		t.Errorf("oorzaak bouncer web2 = %q", c)
+	}
 
 	byIP := map[string]Attacker{}
 	for _, a := range o.Attackers {

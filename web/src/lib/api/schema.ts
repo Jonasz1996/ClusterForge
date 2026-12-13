@@ -23281,6 +23281,12 @@ export interface components {
             crowdsec: components["schemas"]["SocState"];
             /** @description Leeg als CrowdSec er niet (beheerd) staat; anders een SocState. */
             bouncer: string;
+            /** @description Waarom de firewall fout, uit of onbekend is (hardening 13/12). */
+            firewall_cause?: string;
+            /** @description Waarom CrowdSec fout, uit of onbekend is. */
+            crowdsec_cause?: string;
+            /** @description Waarom de bouncer niet draait. */
+            bouncer_cause?: string;
             security_updates: number;
             /** @description Fase 33: on (bewaakt en bereikbaar), down (Zabbix ziet de node niet), missing (geen Zabbix-host); leeg zonder Zabbix. Telt niet mee in de score. */
             zabbix: string;

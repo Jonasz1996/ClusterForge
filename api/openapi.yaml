@@ -24514,6 +24514,9 @@ components:
         bouncer:
           type: string
           description: Leeg als CrowdSec er niet (beheerd) staat; anders een SocState.
+        firewall_cause: { type: string, description: "Waarom de firewall fout, uit of onbekend is (hardening 13/12)." }
+        crowdsec_cause: { type: string, description: "Waarom CrowdSec fout, uit of onbekend is." }
+        bouncer_cause: { type: string, description: "Waarom de bouncer niet draait." }
         security_updates: { type: integer }
         zabbix:
           type: string

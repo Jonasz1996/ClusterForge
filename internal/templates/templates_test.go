@@ -97,7 +97,7 @@ func TestRenderKeepalivedNginx(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(steps) != 6 || steps[0].Package == nil || steps[4].File == nil || steps[3].File.Path != IsolationScript {
+	if len(steps) != 7 || steps[6].Title != HardeningTitle || steps[0].Package == nil || steps[4].File == nil || steps[3].File.Path != IsolationScript {
 		t.Fatalf("stappen: %+v", steps)
 	}
 	conf := steps[4].File.Content
@@ -249,7 +249,7 @@ func TestBuiltinList(t *testing.T) {
 func TestRenderDocker(t *testing.T) {
 	tpl, _ := Latest("docker")
 	steps, c := render(t, tpl, map[string]any{"log_max_size": "100M", "node_count": 1})
-	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; Docker: registry-mirror mirror.gcr.io; map /opt/stacks" {
+	if got := titles(steps); got != "map /usr/local/lib/clusterforge; Docker; bestand /usr/local/lib/clusterforge/docker-daemon.json; daemon.json van Docker; Docker: registry-mirror mirror.gcr.io; map /opt/stacks; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
 	steps = steps[1:]
@@ -285,7 +285,7 @@ func TestRenderDocker(t *testing.T) {
 func TestRenderCron(t *testing.T) {
 	tpl, _ := Latest("cron")
 	steps, c := render(t, tpl, map[string]any{"vip": "10.0.30.100", "vrid": 61, "auth_pass": "geheim12"})
-	if got := titles(steps); got != "pakketten: cron, keepalived; bestand /usr/local/bin/cf-leader; service cron; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+	if got := titles(steps); got != "pakketten: cron, keepalived; bestand /usr/local/bin/cf-leader; service cron; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
 	leader := steps[1].File
@@ -317,7 +317,8 @@ func TestRenderGeneric(t *testing.T) {
 		"health_path": "/health",
 	})
 	if got := titles(steps); got != "pakketten: docker.io, keepalived; bestand /etc/docker/daemon.json; Docker: registry-mirror mirror.gcr.io; service docker; map /etc/cf-app; "+
-		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived" {
+		"bestand /etc/systemd/system/cf-app.service; service cf-app; bestand /usr/local/lib/clusterforge/cf-vip-isolatie.sh; bestand /etc/keepalived/keepalived.conf; service keepalived"+
+		"; Verharding: resolv.conf, Postfix-banner, PostgreSQL-rechten, rkhunter, unattended-upgrades" {
 		t.Fatalf("stappen: %s", got)
 	}
 	unit := steps[5]
@@ -431,7 +432,7 @@ func TestRenderZabbix(t *testing.T) {
 	// geen zabbix-sql-scripts.
 	// Daarna: de pakketdienst maskeren, herstarten na een pakketupdate en
 	// de link naar de webinterface.
-	if len(cmds) != 4 || cmds[0].Run != "true" || cmds[0].Creates != "/etc/debian_version" || slices.Contains(pkgs, "zabbix-sql-scripts") ||
+	if len(cmds) != 5 || cmds[4].Run != HardeningScript(hardeningOptions("zabbix", steps[:len(steps)-1])) || cmds[0].Run != "true" || cmds[0].Creates != "/etc/debian_version" || slices.Contains(pkgs, "zabbix-sql-scripts") ||
 		!strings.Contains(cmds[1].Run, "systemctl mask zabbix-server") || !strings.Contains(cmds[1].Unless, "masked") ||
 		cmds[2].Run != "/usr/local/lib/clusterforge/zabbix-restart.sh" || cmds[2].Unless != "/usr/local/lib/clusterforge/zabbix-restart.sh --check" ||
 		!strings.Contains(cmds[3].Run, "ln -sfn") || cmds[3].Unless == "" {

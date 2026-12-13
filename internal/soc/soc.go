@@ -205,15 +205,20 @@ const (
 
 // CoverageRow is de bescherming van één actieve node met een agent.
 type CoverageRow struct {
-	NodeID          uuid.UUID  `json:"node_id"`
-	Hostname        string     `json:"hostname"`
-	ClusterID       *uuid.UUID `json:"cluster_id"`
-	ClusterName     string     `json:"cluster_name"`
-	Online          bool       `json:"online"`
-	Firewall        string     `json:"firewall"`
-	CrowdSec        string     `json:"crowdsec"`
-	Bouncer         string     `json:"bouncer"`
-	SecurityUpdates int        `json:"security_updates"`
+	NodeID      uuid.UUID  `json:"node_id"`
+	Hostname    string     `json:"hostname"`
+	ClusterID   *uuid.UUID `json:"cluster_id"`
+	ClusterName string     `json:"cluster_name"`
+	Online      bool       `json:"online"`
+	Firewall    string     `json:"firewall"`
+	CrowdSec    string     `json:"crowdsec"`
+	Bouncer     string     `json:"bouncer"`
+	// Oorzaak bij fout, draait niet of onbekend (hardening 13/12: een
+	// firewall- of bouncer-"fout" toont waarom).
+	FirewallCause   string `json:"firewall_cause,omitempty"`
+	CrowdSecCause   string `json:"crowdsec_cause,omitempty"`
+	BouncerCause    string `json:"bouncer_cause,omitempty"`
+	SecurityUpdates int    `json:"security_updates"`
 	// Zabbix (fase 33): on (bewaakt en bereikbaar), down (Zabbix ziet de node
 	// niet) of missing (geen Zabbix-host); leeg zonder Zabbix-API. Telt niet
 	// mee als gat of in de score.

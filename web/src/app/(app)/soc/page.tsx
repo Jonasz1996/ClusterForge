@@ -597,6 +597,12 @@ function State({ s }: { s: string }) {
   );
 }
 
+// Cause toont waarom een stand fout, uit of onbekend is (hardening 13/12).
+function Cause({ text }: { text?: string }) {
+  if (!text) return null;
+  return <div className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">{text}</div>;
+}
+
 function CoverageCard({ rows }: { rows: SocCoverage[] }) {
   const [gapsOnly, setGapsOnly] = useState(false);
   // Zabbix (fase 33) staat er alleen bij als ClusterForge Zabbix leest.
@@ -651,14 +657,17 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
                       <Link href="/firewall?tab=nodes">
                         <State s={r.firewall} />
                       </Link>
+                      <Cause text={r.firewall_cause} />
                     </td>
                     <td className={tdClass}>
                       <Link href="/crowdsec?tab=nodes">
                         <State s={r.crowdsec} />
                       </Link>
+                      <Cause text={r.crowdsec_cause} />
                     </td>
                     <td className={tdClass}>
                       <State s={r.bouncer} />
+                      <Cause text={r.bouncer_cause} />
                     </td>
                     <td className={cx(tdClass, "tabular-nums")}>
                       {r.security_updates > 0 ? (
