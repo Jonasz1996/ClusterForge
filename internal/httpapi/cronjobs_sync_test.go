@@ -196,7 +196,10 @@ func TestCronSync(t *testing.T) {
 	// Het doel laat alleen de sleutel van nc1 toe, vanaf zijn adressen.
 	eventually(t, "authorized_keys op bk1", func() bool {
 		auth, _ := os.ReadFile(filepath.Join(bk1.root, protocol.SyncAuthorizedKeys))
-		return strings.Contains(string(auth), `restrict,from="10.0.20.185,192.0.2.1",command="/usr/local/bin/cf-agent sync-receive --from `+ids["nc1"]+`"`)
+		// Het pad van de agent is /usr/local/bin/cf-agent, of de binary die
+		// draait als dat er niet is (#712): in de test is dat httpapi.test.
+		return strings.Contains(string(auth), `restrict,from="10.0.20.185,192.0.2.1",command="`) &&
+			strings.Contains(string(auth), ` sync-receive --from `+ids["nc1"]+`"`)
 	})
 
 	// Het plan: nc1 is bron, bk1 doel, en alles klopt.
