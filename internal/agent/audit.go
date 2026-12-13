@@ -32,6 +32,7 @@ func (a *Agent) audit(ctx context.Context) *protocol.SecurityAudit {
 		WorldWritable: []string{}, SUID: []string{}}
 	fail := func(what string, err error) { au.Errors = append(au.Errors, what+": "+err.Error()) }
 
+	a.ensureRunSSHD() // zonder /run/sshd weigert sshd -T (socket-activatie, bug 13/12)
 	if out, err := a.exec(ctx, "sshd", "-T"); err == nil {
 		au.SSHD = parseSSHD(out)
 	} else {

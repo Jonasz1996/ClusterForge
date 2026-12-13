@@ -281,7 +281,7 @@ func TestSecurityEndToEnd(t *testing.T) {
 		fr.Status != "wacht op bevestiging" || len(fr.Outcomes) != 2 || !fr.Outcomes[0].OK || !fr.Outcomes[1].OK {
 		t.Fatalf("oplossen: %d %+v", s, fr)
 	}
-	if b, err := os.ReadFile(filepath.Join(root, "etc/ssh/sshd_config.d/01-clusterforge.conf")); err != nil || !strings.Contains(string(b), "PermitRootLogin prohibit-password") {
+	if b, err := os.ReadFile(filepath.Join(root, "etc/ssh/sshd_config.d/00-clusterforge.conf")); err != nil || !strings.Contains(string(b), "PermitRootLogin prohibit-password") {
 		t.Fatalf("drop-in: %q %v", b, err)
 	}
 	if s := c.do("GET", "/api/v1/security/hardening", nil, &h); s != 200 || h.Nodes[0].Results[0].Result != "ok" {

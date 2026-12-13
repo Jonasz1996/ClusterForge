@@ -55,7 +55,7 @@ type RuleResult struct {
 	Expected string `json:"expected"`
 }
 
-const sshdDropIn = "Zet het in /etc/ssh/sshd_config.d/01-clusterforge.conf (ClusterForge doet dat met Oplossen) en controleer met `sshd -t && systemctl reload ssh`."
+const sshdDropIn = "Zet het in /etc/ssh/sshd_config.d/00-clusterforge.conf (ClusterForge doet dat met Oplossen) en controleer met `sshd -t && systemctl reload ssh`."
 
 func sshdRule(key string, ok func(v string) bool, expected string) func(h HardeningContext) (string, string, string) {
 	return func(h HardeningContext) (string, string, string) {

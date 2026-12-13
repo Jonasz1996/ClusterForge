@@ -10,7 +10,13 @@ import (
 
 // Version is de protocolversie. Een agent meldt die bij elke heartbeat, zodat
 // de server geen berichten stuurt die de agent niet kent.
-const Version = 67
+const Version = 68
+
+// SSHFixMergeSince: vanaf deze versie voegt de agent een SSH-oplossing bij
+// een wachtende (één timer), werkt hij met socket-activatie (ssh.socket),
+// maakt hij /run/sshd en zet hij een waarde die een ander bestand eerder
+// zet uit (00-clusterforge.conf; bug 13/12).
+const SSHFixMergeSince = 68
 
 // SelfExeSince: vanaf deze versie start de agent run-exec, cron-run en
 // sync-receive met het pad van zijn eigen binary als /usr/local/bin/cf-agent
