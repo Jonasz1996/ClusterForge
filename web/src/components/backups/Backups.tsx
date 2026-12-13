@@ -280,7 +280,7 @@ function PolicyForm({ clusterId, maxAge, onDone }: { clusterId: string; maxAge: 
       <div className="max-w-xs">
         <Label htmlFor={`maxage-${clusterId}`}>Maximale leeftijd in uren</Label>
         <Input id={`maxage-${clusterId}`} type="number" min={1} max={720} value={value} onChange={(e) => setValue(e.target.value)} />
-        <p className="mt-1 text-xs text-slate-500">30 uur past bij een dagelijkse back-upjob.</p>
+        <p className="mt-1 text-xs text-slate-500">192 uur (8 dagen) past bij een wekelijkse back-upjob; 30 uur bij een dagelijkse.</p>
       </div>
       {error && <Alert>{error}</Alert>}
       <div className="flex gap-2">

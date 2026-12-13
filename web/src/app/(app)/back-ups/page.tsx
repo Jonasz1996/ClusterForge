@@ -224,7 +224,7 @@ function WatchSection({ c, items, isAdmin }: { c: BackupConnection; items: Backu
       <h3 className="mb-1 font-medium">Ook bewaken</h3>
       <p className="mb-2 text-slate-500">
         VM&apos;s zonder node waarvan de back-up toch bewaakt wordt, zoals de container van ClusterForge zelf. Ze vallen
-        onder de standaard van 30 uur.
+        onder de standaard van 8 dagen (192 uur).
       </p>
       {c.watch.length === 0 ? (
         <p className="text-slate-500">Geen.</p>
