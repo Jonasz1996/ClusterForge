@@ -1009,7 +1009,7 @@ func (t *Template) Steps(role string, c Context) ([]Step, error) {
 		out = append(out, s)
 	}
 	peers, db := t.isolationTarget(c, data)
-	return withDockerMirror(withIsolationCheck(withKeepalivedInclude(out), peers, db)), nil
+	return withDockerMirror(withIsolationCheck(withGARP(withKeepalivedInclude(out)), peers, db)), nil
 }
 
 // KeepalivedConf is het configbestand van keepalived, en KeepalivedConfDir

@@ -930,6 +930,14 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 			return "Weekmelding meteen gestuurd"
 		}
 		return "Dagoverzicht meteen gestuurd"
+	case "vipreach.garp_fixed":
+		return fmt.Sprintf("VIP %s was van buiten onbereikbaar; een gratuitous ARP vanaf %s herstelde het", str(p, "address"), str(p, "hostname"))
+	case "vipreach.unreachable":
+		return fmt.Sprintf("VIP %s antwoordt op %s, maar niet van buiten (poorten %s)", str(p, "address"), str(p, "hostname"), str(p, "ports"))
+	case "vipreach.reachable":
+		return fmt.Sprintf("VIP %s is van buiten weer bereikbaar", str(p, "address"))
+	case "vipreach.arping_installed":
+		return "arping geïnstalleerd op " + str(p, "hostname")
 	case "vip.flapping":
 		return fmt.Sprintf("VIP %s wisselde %s keer van eigenaar in %s minuten", str(p, "address"), num(p["changes"]), num(p["minutes"]))
 	case "zabbix.settings_changed":

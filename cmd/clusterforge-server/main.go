@@ -114,6 +114,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/unitfail"
 	"github.com/Jonasz1996/clusterforge/internal/updates"
 	"github.com/Jonasz1996/clusterforge/internal/upkeep"
+	"github.com/Jonasz1996/clusterforge/internal/vipreach"
 	"github.com/Jonasz1996/clusterforge/internal/whatbroke"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixagent"
 	"github.com/Jonasz1996/clusterforge/internal/zabbixmon"
@@ -528,6 +529,9 @@ func serve() error {
 	// Kapotte bestanden in SeaweedFS (plugin seaweed-controle, Jonas 8/12):
 	// wekelijks een read-only volume.fsck en het journal van weed mount.
 	swc := seaweedcheck.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
+	// VIP van buiten bereikbaar (plugin vip-bereik, incident 13/12): GARP
+	// vanaf de houder als het VIP intern wel en extern niet antwoordt.
+	vrb := vipreach.NewService(pool, ev, log, &noderun.Runner{Bus: bus})
 	// Firewall-vereisten per rol op OPNsense (plugin firewallvereisten, 7/12).
 	nrq := netreqs.NewService(pool, ev, opnSvc, nil, log)
 	// Config-back-up van nodes en OPNsense (plugin configbackup, 8/12).
@@ -784,6 +788,7 @@ func serve() error {
 	loop("dockernet", dnet.Watch)
 	loop("seaweedfsck", swc.FsckLoop)
 	loop("seaweedmount", swc.MountLoop)
+	loop("vipbereik", vrb.Loop)
 	loop("netreqs", nrq.Loop)
 	loop("configbackup", cfb.Loop)
 	loop("precopy", pcs.Loop)

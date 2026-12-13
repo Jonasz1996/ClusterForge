@@ -256,6 +256,7 @@ var classes = map[string]Class{
 	"cluster.git_linked": ClassInfo, "cluster.git_unlinked": ClassInfo,
 
 	"node.status_changed": ClassSymptom, "cluster.status_changed": ClassSymptom, "vip.owner_changed": ClassSymptom, "vip.flapping": ClassSymptom,
+	"vipreach.garp_fixed": ClassChange, "vipreach.unreachable": ClassSymptom, "vipreach.reachable": ClassInfo, "vipreach.arping_installed": ClassChange,
 
 	"incident.opened": ClassInfo, "incident.escalated": ClassInfo, "incident.resolved": ClassInfo,
 	"incident.reopened": ClassInfo, "incident.note_updated": ClassInfo, "incident.analyzed": ClassInfo,
