@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -43,11 +42,8 @@ func (h pveHost) exec(ctx context.Context, name string, args ...string) ([]byte,
 	if h.run != nil {
 		return h.run(ctx, name, args...)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	return cmd.Output()
+	out, _, err := statusOutput(ctx, 60*time.Second, name, args...)
+	return out, err
 }
 
 // isHost zegt of dit een Proxmox-host is.
