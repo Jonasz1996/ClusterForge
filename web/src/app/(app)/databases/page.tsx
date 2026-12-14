@@ -18,6 +18,7 @@ import {
   type DatabaseUser,
 } from "@/lib/databases";
 import { useHeal, type HealReport } from "@/lib/heal";
+import { tr } from "@/lib/tr";
 
 export default function DatabasesPage() {
   const groups = useDatabases();
@@ -29,16 +30,14 @@ export default function DatabasesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Databases"
-        description="De MariaDB- en PostgreSQL-servers op je nodes, per cluster: een Galera-cluster, een primary met replica's of een losse server."
+        title={tr("common.databases")}
+        description={tr("p.databases.de_mariadb_en_postgresql_servers")}
       />
 
       {oldAgents.length > 0 && (
-        <Card title="Agent bijwerken">
+        <Card title={tr("p.databases.agent_bijwerken")}>
           <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-            Op {oldAgents.join(", ")} draait een agent die de databases nog niet kan lezen. Werk hem bij met deze regel op elke
-            node; de databases verschijnen binnen een minuut.
-          </p>
+            {tr("p.databases.op_draait_een_agent_die", { oldAgents: oldAgents.join(", ") })}</p>
           <CopyBlock text={upgradeCommand()} />
         </Card>
       )}
@@ -48,9 +47,7 @@ export default function DatabasesPage() {
       <QueryState q={groups}>
         {groups.data?.length === 0 ? (
           <Empty>
-            Nog geen databaseserver gevonden. ClusterForge ziet MariaDB en PostgreSQL op elke node met cf-agent; de lijst vult
-            zich binnen een minuut nadat de agent verbonden is.
-          </Empty>
+            {tr("p.databases.nog_geen_databaseserver_gevonden_cluster")}</Empty>
         ) : (
           <div className="space-y-6">
             {(groups.data ?? []).map((g) => (
@@ -75,11 +72,11 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
       <span>
         {engineLabel[g.engine]}
         {/* Een losse server in een cluster, zoals een MariaDB op de scheidsrechter, heet naar zijn node. */}
-        {(g.node_id || !g.cluster_id) && <> op {g.servers[0]?.hostname}</>}
+        {(g.node_id || !g.cluster_id) && <> {" "}{tr("p.databases.op", { hostname: g.servers[0]?.hostname })}</>}
         {g.cluster_id && (
           <>
             {" "}
-            {g.node_id ? "in" : "van"}{" "}
+            {g.node_id ? "in" : tr("p.databases.van")}{" "}
             <Link href={`/clusters/detail?id=${g.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
               {g.cluster_name}
             </Link>
@@ -89,7 +86,7 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
       <Badge tone={health.tone}>{health.label}</Badge>
       <Badge>{kindLabel[g.kind]}</Badge>
       {g.cluster_environment && <EnvBadge env={g.cluster_environment} />}
-      {g.version && <span className="text-sm font-normal text-slate-500">versie {g.version}</span>}
+      {g.version && <span className="text-sm font-normal text-slate-500">{tr("p.databases.versie", { version: g.version })}</span>}
     </span>
   );
   return (
@@ -100,11 +97,11 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Toestand</th>
-              <th className={thClass}>Unit</th>
-              <th className={`${thClass} text-right`}>Verbindingen</th>
-              <th className={thClass}>Gelezen</th>
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.toestand")}</th>
+              <th className={thClass}>{tr("common.unit")}</th>
+              <th className={`${thClass} text-right`}>{tr("common.verbindingen")}</th>
+              <th className={thClass}>{tr("p.databases.gelezen")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -116,14 +113,13 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
       </div>
 
       <h3 className="mt-6 mb-2 text-sm font-semibold">
-        Databases
-        {g.databases_from && g.servers.length > 1 && (
-          <span className="ml-1 font-normal text-slate-500">volgens {g.databases_from}</span>
+        {tr("common.databases")}{g.databases_from && g.servers.length > 1 && (
+          <span className="ml-1 font-normal text-slate-500">{tr("p.databases.volgens", { databases_from: g.databases_from })}</span>
         )}
       </h3>
       {g.databases.length === 0 ? (
         <p className="text-sm text-slate-500">
-          {g.databases_from ? "Geen databases buiten die van het systeem." : "Geen server antwoordt, dus geen lijst."}
+          {g.databases_from ? tr("p.databases.geen_databases_buiten_die_van") : tr("p.databases.geen_server_antwoordt_dus_geen")}
         </p>
       ) : (
         // relative: anders maakt de onzichtbare kop de pagina op een telefoon breder dan het scherm.
@@ -131,13 +127,13 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Naam</th>
-                <th className={`${thClass} text-right`}>Grootte</th>
-                <th className={`${thClass} text-right`}>Tabellen</th>
-                <th className={thClass}>Gebruikt door</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={`${thClass} text-right`}>{tr("common.grootte")}</th>
+                <th className={`${thClass} text-right`}>{tr("common.tabellen")}</th>
+                <th className={thClass}>{tr("common.gebruikt_door")}</th>
                 {movable(g) && (
                   <th className={thClass}>
-                    <span className="sr-only">Verhuizen</span>
+                    <span className="sr-only">{tr("p.databases.verhuizen")}</span>
                   </th>
                 )}
               </tr>
@@ -149,7 +145,7 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
                     {d.name}
                     {d.shared && (
                       <div className="mt-1 font-sans">
-                        <Badge tone="amber">gedeeld</Badge>
+                        <Badge tone="amber">{tr("p.databases.gedeeld")}</Badge>
                       </div>
                     )}
                   </td>
@@ -163,10 +159,9 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
                       <Link
                         href={`/databases/verhuizen?source=${encodeURIComponent(g.key)}&db=${encodeURIComponent(d.name)}`}
                         className="text-brand-700 hover:underline dark:text-sky-300"
-                        title="Toon wat er mee moet om deze database naar de nodes van een app te verhuizen, en doe een proef."
+                        title={tr("p.databases.toon_wat_er_mee_moet")}
                       >
-                        Verhuizen…
-                      </Link>
+                        {tr("p.databases.verhuizen_2")}</Link>
                     </td>
                   )}
                 </tr>
@@ -175,8 +170,7 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
           </table>
           {g.databases_total > g.databases.length && (
             <p className="mt-2 text-xs text-slate-500">
-              {g.databases.length} van de {g.databases_total} databases getoond.
-            </p>
+              {tr("p.databases.van_de_databases_getoond", { count: g.databases.length, databases_total: g.databases_total })}</p>
           )}
         </div>
       )}
@@ -188,7 +182,7 @@ function GroupCard({ g, heal }: { g: DatabaseGroup; heal?: HealReport }) {
 // dertig dagen gebruikte.
 function Users({ d, g }: { d: DatabaseInfo; g: DatabaseGroup }) {
   if (d.users.length === 0) {
-    return <span className="text-slate-500">niemand in de laatste 30 dagen</span>;
+    return <span className="text-slate-500">{tr("p.databases.niemand_in_de_laatste_30")}</span>;
   }
   return (
     <ul className="space-y-1.5">
@@ -198,7 +192,7 @@ function Users({ d, g }: { d: DatabaseInfo; g: DatabaseGroup }) {
             <UserName u={u} />
             {u.kind === "cluster" && u.nodes.length > 0 && <span className="text-slate-500">{u.nodes.join(", ")}</span>}
             <span className="text-xs text-slate-500">
-              als {u.db_users.join(", ")} · {u.connections > 0 ? `${u.connections} verbonden` : `laatst ${ago(u.last_seen)}`}
+              {tr("p.databases.als", { db_users: u.db_users.join(", ") })}{" "}{u.connections > 0 ? `${u.connections} verbonden` : `laatst ${ago(u.last_seen)}`}
             </span>
             <Dependency u={u} g={g} />
           </span>
@@ -224,11 +218,11 @@ function UserName({ u }: { u: DatabaseUser }) {
         </Link>
       );
     case "local":
-      return <span title="via de socket of 127.0.0.1">op de databasenode zelf ({u.nodes.join(", ")})</span>;
+      return <span title={tr("p.databases.via_de_socket_of_127")}>{tr("p.databases.op_de_databasenode_zelf", { nodes: u.nodes.join(", ") })}</span>;
   }
   return (
-    <span title="Dit adres hoort bij geen enkele node in ClusterForge.">
-      onbekend adres <span className="font-mono text-xs">{u.name}</span>
+    <span title={tr("p.databases.dit_adres_hoort_bij_geen")}>
+      {tr("common.onbekend_adres")}{" "}<span className="font-mono text-xs">{u.name}</span>
     </span>
   );
 }
@@ -240,19 +234,19 @@ function Dependency({ u, g }: { u: DatabaseUser; g: DatabaseGroup }) {
   const href = "/afhankelijkheden";
   switch (u.dependency) {
     case "confirmed":
-      return <Badge tone="green">afhankelijkheid bevestigd</Badge>;
+      return <Badge tone="green">{tr("p.databases.afhankelijkheid_bevestigd")}</Badge>;
     case "suggested":
       return (
-        <Link href={href} title="Bevestig of negeer het voorstel bij Afhankelijkheden.">
-          <Badge tone="blue">afhankelijkheid voorgesteld</Badge>
+        <Link href={href} title={tr("p.databases.bevestig_of_negeer_het_voorstel")}>
+          <Badge tone="blue">{tr("p.databases.afhankelijkheid_voorgesteld")}</Badge>
         </Link>
       );
     case "ignored":
-      return <Badge>afhankelijkheid genegeerd</Badge>;
+      return <Badge>{tr("p.databases.afhankelijkheid_genegeerd")}</Badge>;
   }
   return (
-    <Link href={href} title="Voeg de afhankelijkheid toe bij Afhankelijkheden.">
-      <Badge tone="amber">niet in de afhankelijkheden</Badge>
+    <Link href={href} title={tr("p.databases.voeg_de_afhankelijkheid_toe_bij")}>
+      <Badge tone="amber">{tr("p.databases.niet_in_de_afhankelijkheden")}</Badge>
     </Link>
   );
 }
@@ -268,14 +262,14 @@ function ServerRow({ s }: { s: DatabaseServer }) {
       <td className={tdClass}>
         <span className="flex flex-wrap items-center gap-1" title={s.error || undefined}>
           <Badge tone={s.ok ? "green" : s.error_kind === "old_agent" ? "slate" : "red"}>{s.state}</Badge>
-          {s.read_only && !s.error_kind && <Badge>alleen lezen</Badge>}
+          {s.read_only && !s.error_kind && <Badge>{tr("p.databases.alleen_lezen")}</Badge>}
         </span>
         {s.error && !s.error_kind && <div className="mt-1 text-xs text-red-700 dark:text-red-300">{s.error}</div>}
       </td>
       <td className={`${tdClass} font-mono text-xs`}>{s.unit || "–"}</td>
       <td className={`${tdClass} text-right tabular-nums`}>
         {s.running ? (
-          <span title="verbindingen nu / maximum">
+          <span title={tr("p.databases.verbindingen_nu_maximum")}>
             {s.connections} / {s.max_connections}
           </span>
         ) : (
@@ -283,7 +277,7 @@ function ServerRow({ s }: { s: DatabaseServer }) {
         )}
       </td>
       <td className={`${tdClass} whitespace-nowrap text-slate-500`}>
-        {!s.error_kind ? ago(s.synced_at) : s.ok_at ? `laatst gelukt ${ago(s.ok_at)}` : "nog nooit"}
+        {!s.error_kind ? ago(s.synced_at) : s.ok_at ? `laatst gelukt ${ago(s.ok_at)}` : tr("p.databases.nog_nooit")}
       </td>
     </tr>
   );

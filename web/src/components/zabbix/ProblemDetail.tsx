@@ -10,6 +10,7 @@ import { Alert, Badge, Button, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
 import { severityLabel, type ZabbixProblem } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 // Probleemdetail (backlog 5): wat er met een Zabbix-probleem al gebeurde
 // (bevestigd, berichten, ernst, gesloten, door wie en wanneer) en wat
@@ -50,8 +51,7 @@ export function ProblemDetailButton({ p }: { p: Pick<ZabbixProblem, "eventid" | 
   return (
     <>
       <button type="button" className={btn} onClick={() => setOpen(true)}>
-        Details
-      </button>
+        {tr("common.details")}</button>
       {open && <ProblemDetail eventid={p.eventid} name={p.name} onClose={() => setOpen(false)} />}
     </>
   );
@@ -65,26 +65,25 @@ export function ProblemDetail({ eventid, name, onClose }: { eventid: string; nam
   const d = q.data;
   return (
     <Modal title={name} onClose={onClose}>
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {q.error && <Alert>{q.error instanceof Error ? q.error.message : "Het probleem kon niet geladen worden."}</Alert>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {q.error && <Alert>{q.error instanceof Error ? q.error.message : tr("c.zabbix.problemdetail.het_probleem_kon_niet_geladen")}</Alert>}
       {d && (
         <div className="space-y-5 text-sm">
           <p className="flex flex-wrap items-center gap-2">
             <Badge tone={d.problem.severity >= 4 ? "red" : d.problem.severity >= 2 ? "amber" : "slate"}>{severityLabel[d.problem.severity]}</Badge>
-            <span>begonnen {fmt.format(new Date(d.problem.since))}</span>
+            <span>{tr("c.zabbix.problemdetail.begonnen")}{" "}{fmt.format(new Date(d.problem.since))}</span>
             {d.resolved_at ? (
               <Badge tone="green">
-                opgelost {fmt.format(new Date(d.resolved_at))}, na {minutes(d.problem.since, d.resolved_at)}
-              </Badge>
+                {tr("c.zabbix.problemdetail.opgelost")}{" "}{fmt.format(new Date(d.resolved_at))}{tr("c.zabbix.problemdetail.na", { minutes: minutes(d.problem.since, d.resolved_at) })}</Badge>
             ) : (
-              <Badge tone="amber">open</Badge>
+              <Badge tone="amber">{tr("c.zabbix.problemdetail.open")}</Badge>
             )}
           </p>
 
           <section>
-            <h3 className="font-semibold">Wat er al gebeurde</h3>
+            <h3 className="font-semibold">{tr("c.zabbix.problemdetail.wat_er_al_gebeurde")}</h3>
             {d.history.length === 0 ? (
-              <p className="mt-1 text-slate-500">Niemand heeft dit probleem al bevestigd of er een bericht bij gezet.</p>
+              <p className="mt-1 text-slate-500">{tr("c.zabbix.problemdetail.niemand_heeft_dit_probleem_al")}</p>
             ) : (
               <ol className="mt-2 space-y-2 border-l border-slate-200 pl-3 dark:border-slate-700">
                 {d.history.map((h, i) => (
@@ -101,14 +100,14 @@ export function ProblemDetail({ eventid, name, onClose }: { eventid: string; nam
           {d.open && <Escalate eventid={eventid} name={name} />}
 
           <section>
-            <h3 className="font-semibold">Wat ClusterForge vlak ervoor veranderde</h3>
+            <h3 className="font-semibold">{tr("c.zabbix.problemdetail.wat_clusterforge_vlak_ervoor_veranderde")}</h3>
             <p className="text-xs text-slate-500">
-              Op de nodes van dit probleem, van {fmt.format(new Date(d.changes_from))} tot {fmt.format(new Date(d.changes_to))}.
+              {tr("c.zabbix.problemdetail.op_de_nodes_van_dit")}{" "}{fmt.format(new Date(d.changes_from))} {" "}{tr("common.tot_2")}{" "}{fmt.format(new Date(d.changes_to))}.
             </p>
             {d.problem.hosts.every((h) => !h.node) ? (
-              <p className="mt-1 text-slate-500">Deze host is niet aan een node van ClusterForge gekoppeld.</p>
+              <p className="mt-1 text-slate-500">{tr("c.zabbix.problemdetail.deze_host_is_niet_aan")}</p>
             ) : d.changes.length === 0 ? (
-              <p className="mt-1 text-slate-500">In die tijd veranderde ClusterForge niets op deze nodes.</p>
+              <p className="mt-1 text-slate-500">{tr("c.zabbix.problemdetail.in_die_tijd_veranderde_clusterforge")}</p>
             ) : (
               <ul className="mt-2 space-y-1">
                 {d.changes.map((c) => (
@@ -121,8 +120,7 @@ export function ProblemDetail({ eventid, name, onClose }: { eventid: string; nam
             )}
             {d.problem.hosts.some((h) => h.node) && (
               <Link href={`/logboek?node=${d.problem.hosts.find((h) => h.node)!.node!.node_id}`} className="mt-2 inline-block text-xs text-brand-700 underline dark:text-sky-300">
-                Volledig logboek van de node
-              </Link>
+                {tr("c.zabbix.problemdetail.volledig_logboek_van_de_node")}</Link>
             )}
           </section>
         </div>
@@ -140,7 +138,7 @@ function Escalate({ eventid, name }: { eventid: string; name: string }) {
   const esc = useMutation({
     mutationFn: () => call<void>("POST", "/zabbix-problem/escalate", { eventid, note }),
     onSuccess: () => {
-      toast("Geëscaleerd: de melding gaat naar alle kanalen.");
+      toast(tr("c.zabbix.problemdetail.geescaleerd_de_melding_gaat_naar"));
       setNote("");
       void qc.invalidateQueries({ queryKey: ["zabbix-problem", eventid] });
     },
@@ -148,29 +146,28 @@ function Escalate({ eventid, name }: { eventid: string; name: string }) {
   if (!admin) return null;
   const go = async () => {
     const ok = await askConfirm(`"${name}" escaleren?`, {
-      confirmLabel: "Escaleren",
-      what: "ClusterForge zet een bericht bij het probleem in Zabbix en stuurt een kritieke melding naar alle kanalen, ook in de stille uren. Het probleem zelf blijft open en onbevestigd.",
+      confirmLabel: tr("c.zabbix.problemdetail.escaleren"),
+      what: tr("c.zabbix.problemdetail.clusterforge_zet_een_bericht_bij"),
     });
     if (ok) esc.mutate();
   };
   return (
     <section className="rounded-md border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-      <h3 className="font-semibold">Escaleren</h3>
-      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Vraag hulp: iedereen die de meldingen krijgt, ziet het meteen.</p>
+      <h3 className="font-semibold">{tr("c.zabbix.problemdetail.escaleren")}</h3>
+      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{tr("c.zabbix.problemdetail.vraag_hulp_iedereen_die_de")}</p>
       <Textarea
         className="mt-2"
         rows={2}
         maxLength={500}
-        placeholder="Toelichting (optioneel), zoals wat je al probeerde"
+        placeholder={tr("c.zabbix.problemdetail.toelichting_optioneel_zoals_wat_je")}
         value={note}
         onChange={(e) => setNote(e.target.value)}
-        aria-label="Toelichting"
+        aria-label={tr("c.zabbix.problemdetail.toelichting")}
       />
-      {esc.error && <Alert>{esc.error instanceof Error ? esc.error.message : "Escaleren mislukte"}</Alert>}
+      {esc.error && <Alert>{esc.error instanceof Error ? esc.error.message : tr("c.zabbix.problemdetail.escaleren_mislukte")}</Alert>}
       <div className="mt-2 flex justify-end">
         <Button variant="secondary" disabled={esc.isPending} onClick={() => void go()}>
-          Escaleren…
-        </Button>
+          {tr("c.zabbix.problemdetail.escaleren_2")}</Button>
       </div>
     </section>
   );

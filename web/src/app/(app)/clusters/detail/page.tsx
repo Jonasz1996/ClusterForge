@@ -65,6 +65,7 @@ import { useJobs } from "@/lib/proxmox";
 import { RecentChangesCard } from "@/components/whatbroke/WhatBroke";
 import { ReplaceCard } from "@/components/replace/ReplaceCard";
 import { ClusterGrade, ClusterRiskCard } from "@/components/risk/Risk";
+import { tr } from "@/lib/tr";
 
 export default function ClusterDetailPage() {
   return (
@@ -86,7 +87,7 @@ function ClusterDetailInner() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  if (id === "") return <Alert>Geen cluster opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("common.geen_cluster_opgegeven")}</Alert>;
 
   return (
     <QueryState q={cluster}>
@@ -94,8 +95,7 @@ function ClusterDetailInner() {
         <div className="space-y-6">
           <div className="text-sm">
             <Link href="/clusters" className="text-slate-500 hover:underline">
-              ← Clusters
-            </Link>
+              {tr("p.clusters.detail.clusters")}</Link>
           </div>
           <PageHeader
             title={cluster.data.name}
@@ -114,19 +114,16 @@ function ClusterDetailInner() {
                 <>
                   {cluster.data.type === "kubernetes" && (
                     <Button variant="secondary" onClick={() => router.push(`/kubernetes/cluster?id=${id}`)}>
-                      Kubernetes-dashboard
-                    </Button>
+                      {tr("p.clusters.detail.kubernetes_dashboard")}</Button>
                   )}
                   <AskButton subject="cluster" id={id} />
                   {isAdmin && (
                     <>
                       <Button variant="secondary" onClick={() => setEditing(true)}>
-                        Bewerken
-                      </Button>
+                        {tr("common.bewerken")}</Button>
                       {!cluster.data.git_managed && (
                         <Button variant="danger" disabled={remove.isPending} onClick={() => setDeleting(true)}>
-                          Verwijderen
-                        </Button>
+                          {tr("common.verwijderen")}</Button>
                       )}
                     </>
                   )}
@@ -139,10 +136,10 @@ function ClusterDetailInner() {
 
           {deleting && (
             <ConfirmDelete
-              title={`Cluster ${cluster.data.name} verwijderen`}
-              text="De nodes blijven bestaan zonder cluster; de VIP's en de diensten van dit cluster verdwijnen."
+              title={tr("p.clusters.detail.cluster_verwijderen", { name: cluster.data.name })}
+              text={tr("p.clusters.detail.de_nodes_blijven_bestaan_zonder")}
               clusterId={id}
-              what="het cluster"
+              what={tr("p.clusters.detail.het_cluster")}
               pending={remove.isPending}
               error={remove.error}
               onClose={() => setDeleting(false)}
@@ -154,11 +151,11 @@ function ClusterDetailInner() {
           <FailoverBanner clusterId={id} isAdmin={isAdmin} />
 
           {editing && (
-            <Card title="Cluster bewerken">
+            <Card title={tr("p.clusters.detail.cluster_bewerken")}>
               <ClusterForm
                 initial={cluster.data}
                 gitManaged={cluster.data.git_managed}
-                submitLabel="Opslaan"
+                submitLabel={tr("common.opslaan")}
                 onCancel={() => setEditing(false)}
                 onSubmit={async (v) => {
                   await update.mutateAsync(v);
@@ -245,7 +242,7 @@ function ClusterDetailInner() {
             </Tile>
             {(jobs.data?.length ?? 0) > 0 && (
               <Tile wide>
-                <Card title="Taken">
+                <Card title={tr("common.taken")}>
                   <JobList jobs={jobs.data!} />
                 </Card>
               </Tile>
@@ -281,30 +278,30 @@ function ClusterDetailInner() {
 function Info({ c }: { c: ClusterDetail }) {
   const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
   const rows: [string, React.ReactNode][] = [
-    ["Beschrijving", c.description || <span className="text-slate-400">Geen</span>],
-    ["Owners", c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-400">Geen</span>],
-    ["Tags", c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-400">Geen</span>],
+    [tr("common.beschrijving"), c.description || <span className="text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.owners"), c.owners.length ? c.owners.map((o) => o.username).join(", ") : <span className="text-slate-400">{tr("common.geen")}</span>],
+    [tr("p.clusters.detail.tags"), c.tags.length ? <Tags tags={c.tags} /> : <span className="text-slate-400">{tr("common.geen")}</span>],
     ...(c.template_name
       ? ([
           [
-            "Template",
+            tr("p.clusters.detail.template"),
             <span key="t">
               <Link href="/templates" className="text-brand-700 hover:underline dark:text-sky-300">
                 {c.template_name}
               </Link>{" "}
-              {c.template_version} <span className="text-slate-500">· spec-revisie {c.spec_revision}</span>
+              {c.template_version} <span className="text-slate-500">{tr("p.clusters.detail.spec_revisie", { spec_revision: c.spec_revision })}</span>
             </span>,
           ],
         ] as [string, React.ReactNode][])
       : []),
     [
-      "Git-repository",
-      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-400">Geen</span>,
+      tr("p.clusters.detail.git_repository"),
+      c.git_repo_url ? <code className="text-xs break-all">{c.git_repo_url}</code> : <span className="text-slate-400">{tr("common.geen")}</span>,
     ],
-    ["Laatst gewijzigd", fmt.format(new Date(c.updated_at))],
+    [tr("p.clusters.detail.laatst_gewijzigd"), fmt.format(new Date(c.updated_at))],
   ];
   return (
-    <Card title="Over dit cluster">
+    <Card title={tr("p.clusters.detail.over_dit_cluster")}>
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -336,7 +333,7 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
       setPick("");
       setMode("none");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Toevoegen mislukt");
+      setError(err instanceof Error ? err.message : tr("p.clusters.detail.toevoegen_mislukt"));
     }
   }
 
@@ -344,15 +341,13 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
     <Card
       title={
         <span className="flex items-center justify-between gap-2">
-          <span>Nodes</span>
+          <span>{tr("common.nodes")}</span>
           {isAdmin && mode === "none" && (
             <span className="flex gap-2">
               <Button variant="secondary" onClick={() => setMode("existing")}>
-                Bestaande toevoegen
-              </Button>
+                {tr("p.clusters.detail.bestaande_toevoegen")}</Button>
               <Button variant="secondary" onClick={() => setMode("new")}>
-                Nieuwe node
-              </Button>
+                {tr("common.nieuwe_node")}</Button>
             </span>
           )}
         </span>
@@ -363,7 +358,7 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
           <div className="rounded-md border border-slate-200 p-4 dark:border-slate-800">
             <NodeForm
               clusterId={c.id}
-              submitLabel="Node aanmaken"
+              submitLabel={tr("p.clusters.detail.node_aanmaken")}
               onCancel={() => setMode("none")}
               onSubmit={async (v) => {
                 await createNode.mutateAsync(v);
@@ -379,10 +374,10 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
           >
             {error && <Alert>{error}</Alert>}
             {loose.length === 0 ? (
-              <p className="text-sm text-slate-500">Er zijn geen nodes zonder cluster.</p>
+              <p className="text-sm text-slate-500">{tr("p.clusters.detail.er_zijn_geen_nodes_zonder")}</p>
             ) : (
-              <Select className="w-auto" aria-label="Node" required value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">Kies een node zonder cluster</option>
+              <Select className="w-auto" aria-label={tr("common.node")} required value={pick} onChange={(e) => setPick(e.target.value)}>
+                <option value="">{tr("p.clusters.detail.kies_een_node_zonder_cluster")}</option>
                 {loose.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.hostname}
@@ -392,26 +387,24 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
             )}
             {loose.length > 0 && (
               <Button type="submit" disabled={pick === "" || updateNode.isPending}>
-                Toevoegen
-              </Button>
+                {tr("common.toevoegen")}</Button>
             )}
             <Button type="button" variant="secondary" onClick={() => setMode("none")}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
           </form>
         )}
         {c.nodes.length === 0 ? (
-          <Empty>Dit cluster heeft nog geen nodes.</Empty>
+          <Empty>{tr("p.clusters.detail.dit_cluster_heeft_nog_geen")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>Hostname</th>
-                  <th className={thClass}>Rol</th>
-                  <th className={thClass}>IP-adres</th>
-                  <th className={thClass}>Status</th>
-                  <th className={thClass}>Lifecycle</th>
+                  <th className={thClass}>{tr("p.clusters.detail.hostname")}</th>
+                  <th className={thClass}>{tr("common.rol")}</th>
+                  <th className={thClass}>{tr("p.clusters.detail.ip_adres")}</th>
+                  <th className={thClass}>{tr("common.status")}</th>
+                  <th className={thClass}>{tr("p.clusters.detail.lifecycle")}</th>
                   {isAdmin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -446,16 +439,15 @@ function NodesCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean }
                           className="px-2 py-1 text-xs"
                           onClick={async () => {
                             if (
-                              await askConfirm(`${n.hostname} uit dit cluster halen? De node zelf blijft bestaan.`, {
-                                what: "De node telt niet meer mee voor dit cluster en ClusterForge verwacht er geen clusterdiensten meer op. De machine en wat erop draait, blijven ongewijzigd.",
-                                undo: "Ja: open de node, klik Bewerken en kies het cluster opnieuw.",
+                              await askConfirm(tr("p.clusters.detail.uit_dit_cluster_halen_de", { hostname: n.hostname }), {
+                                what: tr("p.clusters.detail.de_node_telt_niet_meer"),
+                                undo: tr("p.clusters.detail.ja_open_de_node_klik"),
                               })
                             )
                               void updateNode.mutateAsync({ id: n.id, body: { cluster_id: null } });
                           }}
                         >
-                          Uit cluster
-                        </Button>
+                          {tr("p.clusters.detail.uit_cluster")}</Button>
                       </td>
                     )}
                   </tr>
@@ -478,11 +470,10 @@ function VipsCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean })
     <Card
       title={
         <span className="flex items-center justify-between gap-2">
-          <span>VIP&apos;s</span>
+          <span>{tr("common.vip_s")}</span>
           {isAdmin && !adding && (
             <Button variant="secondary" onClick={() => setAdding(true)}>
-              VIP toevoegen
-            </Button>
+              {tr("p.clusters.detail.vip_toevoegen")}</Button>
           )}
         </span>
       }
@@ -490,7 +481,7 @@ function VipsCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean })
       <div className="space-y-4">
         {adding && (
           <VipForm
-            submitLabel="Toevoegen"
+            submitLabel={tr("common.toevoegen")}
             onCancel={() => setAdding(false)}
             onSubmit={async (v) => {
               await create.mutateAsync(v);
@@ -499,17 +490,17 @@ function VipsCard({ c, isAdmin: admin }: { c: ClusterDetail; isAdmin: boolean })
           />
         )}
         {c.vips.length === 0 ? (
-          <Empty>Geen VIP&apos;s. Een VIP is een virtueel IP-adres dat tussen de nodes verhuist.</Empty>
+          <Empty>{tr("p.clusters.detail.geen_vip_s_een_vip")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>Adres</th>
-                  <th className={thClass}>Interface</th>
+                  <th className={thClass}>{tr("common.adres")}</th>
+                  <th className={thClass}>{tr("p.clusters.detail.interface")}</th>
                   <th className={thClass}>VRID</th>
-                  <th className={thClass}>Huidige eigenaar</th>
-                  <th className={thClass}>Beschrijving</th>
+                  <th className={thClass}>{tr("p.clusters.detail.huidige_eigenaar")}</th>
+                  <th className={thClass}>{tr("common.beschrijving")}</th>
                   {isAdmin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -536,7 +527,7 @@ function VipRow({ v, isAdmin }: { v: Vip; isAdmin: boolean }) {
         <td colSpan={6} className="py-3">
           <VipForm
             initial={v}
-            submitLabel="Opslaan"
+            submitLabel={tr("common.opslaan")}
             onCancel={() => setEditing(false)}
             onSubmit={async (body) => {
               await update.mutateAsync({ id: v.id, body });
@@ -552,27 +543,25 @@ function VipRow({ v, isAdmin }: { v: Vip; isAdmin: boolean }) {
       <td className={`${tdClass} font-mono text-xs`}>{v.address}</td>
       <td className={tdClass}>{v.interface || <span className="text-slate-400">–</span>}</td>
       <td className={`${tdClass} tabular-nums`}>{v.vrid ?? <span className="text-slate-400">–</span>}</td>
-      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-400">Onbekend</span>}</td>
+      <td className={tdClass}>{v.owner_hostname ?? <span className="text-slate-400">{tr("p.clusters.detail.onbekend")}</span>}</td>
       <td className={tdClass}>{v.description}</td>
       {isAdmin && (
         <td className={`${tdClass} whitespace-nowrap text-right`}>
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setEditing(true)}>
-            Bewerken
-          </Button>
+            {tr("common.bewerken")}</Button>
           <Button
             variant="ghost"
             className="px-2 py-1 text-xs text-red-600!"
             onClick={async () => {
               if (
-                await askConfirm(`VIP ${v.address} verwijderen?`, {
-                  what: "Keepalived zet dit gedeelde adres niet meer op de nodes. Wie dit adres gebruikt (gebruikers, DNS, de reverse proxy), bereikt de dienst er niet meer.",
-                  undo: "Ja, voeg het VIP opnieuw toe met hetzelfde adres; het staat er dan binnen enkele seconden weer.",
+                await askConfirm(tr("p.clusters.detail.vip_verwijderen", { address: v.address }), {
+                  what: tr("p.clusters.detail.keepalived_zet_dit_gedeelde_adres"),
+                  undo: tr("p.clusters.detail.ja_voeg_het_vip_opnieuw"),
                 })
               ) void remove.mutateAsync(v.id);
             }}
           >
-            Verwijderen
-          </Button>
+            {tr("common.verwijderen")}</Button>
         </td>
       )}
     </tr>
@@ -604,7 +593,7 @@ function VipForm({
     try {
       await onSubmit({ address, interface: iface, vrid: vrid === "" ? null : Number(vrid), description });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Opslaan mislukt");
+      setError(err instanceof Error ? err.message : tr("common.opslaan_mislukt"));
     } finally {
       setBusy(false);
     }
@@ -615,15 +604,15 @@ function VipForm({
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem_6rem_1fr]">
         <Input
-          aria-label="Adres"
+          aria-label={tr("common.adres")}
           required
           placeholder="10.0.10.100"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
         <Input
-          aria-label="Interface"
-          placeholder="eth0"
+          aria-label={tr("p.clusters.detail.interface")}
+          placeholder={tr("p.clusters.detail.eth0")}
           maxLength={15}
           value={iface}
           onChange={(e) => setIface(e.target.value)}
@@ -638,19 +627,18 @@ function VipForm({
           onChange={(e) => setVrid(e.target.value)}
         />
         <Input
-          aria-label="Beschrijving"
-          placeholder="Beschrijving"
+          aria-label={tr("common.beschrijving")}
+          placeholder={tr("common.beschrijving")}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
       </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={busy}>
-          {busy ? "Opslaan…" : submitLabel}
+          {busy ? tr("common.opslaan_2") : submitLabel}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </div>
     </form>
   );

@@ -21,15 +21,16 @@ import {
   type ZabbixTemplateFile,
   type ZabbixTemplateInput,
 } from "@/lib/zabbixTemplates";
+import { tr } from "@/lib/tr";
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 const targetLabel: Record<string, string> = {
-  scripts: "Nodes: /etc/zabbix/scripts/<pakket>/",
-  externalscripts: "Zabbix-server: externalscripts",
-  alertscripts: "Zabbix-server: alertscripts",
+  scripts: tr("p.zabbix.templates.nodes_etc_zabbix_scripts_pakket"),
+  externalscripts: tr("p.zabbix.templates.zabbix_server_externalscripts"),
+  alertscripts: tr("p.zabbix.templates.zabbix_server_alertscripts"),
 };
 
 export default function ZabbixTemplatesPage() {
@@ -39,28 +40,25 @@ export default function ZabbixTemplatesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Zabbix-templates"
-        description="Een pakket is een Zabbix-template met wat de nodes ervoor nodig hebben: UserParameters, eigen scripts en een collector. ClusterForge importeert de template via de Zabbix-API, zet de bestanden met de agent op de nodes die erbij horen, herstart zabbix-agent2 en koppelt de template aan hun host. Elke minuut, en meteen na bewaren."
+        title={tr("p.zabbix.templates.zabbix_templates")}
+        description={tr("p.zabbix.templates.een_pakket_is_een_zabbix")}
         actions={
           isAdmin && (
-            <Button onClick={() => setEdit({ packKey: "", pack: { ...emptyPack }, builtin: false, isNew: true })}>Nieuw pakket</Button>
+            <Button onClick={() => setEdit({ packKey: "", pack: { ...emptyPack }, builtin: false, isNew: true })}>{tr("p.zabbix.templates.nieuw_pakket")}</Button>
           )
         }
       />
       {q.isError && <Alert>{errText(q.error)}</Alert>}
       {q.data && !q.data.ready && (
         <Alert kind="info">
-          Vul eerst het adres en het API-token van Zabbix in bij{" "}
+          {tr("p.zabbix.templates.vul_eerst_het_adres_en")}{" "}
           <Link href="/zabbix" className="font-medium underline">
-            Zabbix → Agents
-          </Link>
-          . Een pakket komt alleen op nodes met een Zabbix-agent.
-        </Alert>
+            {tr("common.zabbix_agents")}</Link>
+          {tr("p.zabbix.templates.een_pakket_komt_alleen_op")}</Alert>
       )}
       {q.data && !q.data.auto_prod && (
         <Alert kind="info">
-          Productienodes krijgen een pakket automatisch alleen als &quot;Ook productie&quot; aan staat bij Zabbix → Agents. Met &quot;Nu toepassen&quot; kan het altijd.
-        </Alert>
+          {tr("p.zabbix.templates.productienodes_krijgen_een_pakket_automa")}</Alert>
       )}
       {q.data?.packs.map((p) => (
         <PackCard
@@ -87,39 +85,39 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
         <span className="flex flex-wrap items-center gap-2">
           {p.name}
           <span className="font-mono text-xs text-slate-500">{p.key}</span>
-          {p.builtin && <Badge tone="blue">ingebouwd</Badge>}
-          {!p.enabled ? <Badge>uit</Badge> : p.import_error ? <Badge tone="red">import mislukt</Badge> : p.imported ? <Badge tone="green">in Zabbix</Badge> : <Badge tone="amber">nog te importeren</Badge>}
+          {p.builtin && <Badge tone="blue">{tr("p.zabbix.templates.ingebouwd")}</Badge>}
+          {!p.enabled ? <Badge>{tr("common.uit")}</Badge> : p.import_error ? <Badge tone="red">{tr("p.zabbix.templates.import_mislukt")}</Badge> : p.imported ? <Badge tone="green">{tr("p.zabbix.templates.in_zabbix")}</Badge> : <Badge tone="amber">{tr("p.zabbix.templates.nog_te_importeren")}</Badge>}
         </span>
       }
-      summary={<p className="text-sm text-slate-500">{p.enabled ? `${ok} van ${want} nodes in orde` : "uit"}</p>}
+      summary={<p className="text-sm text-slate-500">{p.enabled ? tr("p.zabbix.templates.van_nodes_in_orde", { ok, want }) : tr("common.uit")}</p>}
     >
       <div className="space-y-3 text-sm">
         {p.description && <p className="text-slate-600 dark:text-slate-400">{p.description}</p>}
         <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]">
-          <dt className="text-slate-500">Templates</dt>
+          <dt className="text-slate-500">{tr("p.zabbix.templates.templates")}</dt>
           <dd>
             {p.templates.length === 0
-              ? "geen (alleen scripts)"
-              : p.templates.map((t) => (p.cluster_templates.includes(t) ? `${t} (hulphost per cluster)` : t)).join(", ")}
+              ? tr("p.zabbix.templates.geen_alleen_scripts")
+              : p.templates.map((t) => (p.cluster_templates.includes(t) ? tr("p.zabbix.templates.hulphost_per_cluster", { v: t }) : t)).join(", ")}
           </dd>
-          <dt className="text-slate-500">Op</dt>
+          <dt className="text-slate-500">{tr("common.op_2")}</dt>
           <dd>
             {p.match_all
-              ? "alle nodes met een Zabbix-agent"
-              : [p.match_templates.length > 0 && `clusters van template ${p.match_templates.join(", ")}`, p.match_clusters.length > 0 && `${p.match_clusters.length} gekozen cluster(s)`]
+              ? tr("p.zabbix.templates.alle_nodes_met_een_zabbix")
+              : [p.match_templates.length > 0 && tr("p.zabbix.templates.clusters_van_template", { match_templates: p.match_templates.join(", ") }), p.match_clusters.length > 0 && `${p.match_clusters.length} gekozen cluster(s)`]
                   .filter(Boolean)
-                  .join(" en ") || "nog niets gekozen"}
+                  .join(tr("common.en")) || tr("p.zabbix.templates.nog_niets_gekozen")}
           </dd>
-          <dt className="text-slate-500">Bestanden</dt>
+          <dt className="text-slate-500">{tr("p.zabbix.templates.bestanden")}</dt>
           <dd>
             {p.files.length === 0
-              ? "geen"
+              ? tr("common.geen_2")
               : p.files.map((f) => `${f.name} (${f.target})`).join(", ")}
-            {p.collector && <span className="text-slate-500"> · collector {p.collector} elke {p.collect_every} s</span>}
+            {p.collector && <span className="text-slate-500"> {" "}{tr("p.zabbix.templates.collector_elke_s", { collector: p.collector, collect_every: p.collect_every })}</span>}
           </dd>
           {p.imported_at && (
             <>
-              <dt className="text-slate-500">Geïmporteerd</dt>
+              <dt className="text-slate-500">{tr("p.zabbix.templates.geimporteerd")}</dt>
               <dd>{ago(p.imported_at)}</dd>
             </>
           )}
@@ -136,12 +134,11 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
                   </Link>
                   {n.cluster_name && <span className="text-xs text-slate-500">{n.cluster_name}</span>}
                   <Badge tone={st.tone}>{st.label}</Badge>
-                  {!n.agent && n.server_files.length > 0 && <span className="text-xs text-slate-500">alleen serverscripts</span>}
+                  {!n.agent && n.server_files.length > 0 && <span className="text-xs text-slate-500">{tr("p.zabbix.templates.alleen_serverscripts")}</span>}
                   {n.applied_at && <span className="text-xs text-slate-500">{ago(n.applied_at)}</span>}
                   {n.job_id && (
                     <Link href={`/jobs/detail?id=${n.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
-                      taak
-                    </Link>
+                      {tr("common.taak")}</Link>
                   )}
                   {n.error && n.pending && <span className="w-full text-xs break-words text-red-600 dark:text-red-400">{n.error}</span>}
                 </li>
@@ -151,7 +148,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
         )}
         {p.hosts.length > 0 && (
           <p className="text-xs text-slate-500">
-            Hulphosts:{" "}
+            {tr("p.zabbix.templates.hulphosts")}{" "}
             {p.hosts.map((h) => (
               <span key={h.cluster_id} className={h.error ? "text-red-600 dark:text-red-400" : undefined} title={h.error || undefined}>
                 {h.host}
@@ -165,22 +162,21 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={onEdit}>
-              {p.builtin ? "Instellen" : "Bewerken"}
+              {p.builtin ? tr("p.zabbix.templates.instellen") : tr("common.bewerken")}
             </Button>
             <Button
               variant="secondary"
               disabled={save.isPending}
               onClick={() => save.mutate({ key: p.key, body: { ...toInput(p), enabled: !p.enabled } })}
             >
-              {p.enabled ? "Uitzetten" : "Aanzetten"}
+              {p.enabled ? tr("common.uitzetten") : tr("common.aanzetten")}
             </Button>
             {p.enabled && (
               <Button
                 disabled={apply.isPending}
-                onClick={() => apply.mutate(p.key, { onSuccess: (r) => r.ok && toast("Template geïmporteerd; de nodes krijgen het pakket nu.") })}
+                onClick={() => apply.mutate(p.key, { onSuccess: (r) => r.ok && toast(tr("p.zabbix.templates.template_geimporteerd_de_nodes_krijgen")) })}
               >
-                Nu toepassen
-              </Button>
+                {tr("p.zabbix.templates.nu_toepassen")}</Button>
             )}
             {!p.builtin && (
               <Button
@@ -190,8 +186,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
                   if (window.confirm(`Pakket ${p.name} verwijderen? Het gaat eerst van de nodes en de template wordt ontkoppeld.`)) del.mutate(p.key);
                 }}
               >
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             )}
           </div>
         )}
@@ -231,22 +226,21 @@ function EditDialog({
       { key: key.trim(), body: f },
       {
         onSuccess: () => {
-          toast("Bewaard; ClusterForge importeert de template en zet het pakket op de nodes.");
+          toast(tr("p.zabbix.templates.bewaard_clusterforge_importeert_de_templ"));
           onClose();
         },
       },
     );
   const matchFields = (
     <fieldset>
-      <legend className="mb-1 font-medium">Op welke nodes</legend>
+      <legend className="mb-1 font-medium">{tr("p.zabbix.templates.op_welke_nodes")}</legend>
       <label className="mb-2 flex items-center gap-1.5">
         <input type="checkbox" checked={f.match_all} onChange={(e) => set("match_all", e.target.checked)} />
-        Alle nodes met een Zabbix-agent
-      </label>
+        {tr("p.zabbix.templates.alle_nodes_met_een_zabbix_2")}</label>
       {!f.match_all && (
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1 text-xs text-slate-500">Clusters van deze templates</p>
+            <p className="mb-1 text-xs text-slate-500">{tr("p.zabbix.templates.clusters_van_deze_templates")}</p>
             {(templates.data ?? []).map((t) => (
               <label key={t.name} className="flex items-center gap-1.5">
                 <input type="checkbox" checked={f.match_templates.includes(t.name)} onChange={() => set("match_templates", toggle(f.match_templates, t.name))} />
@@ -255,7 +249,7 @@ function EditDialog({
             ))}
           </div>
           <div>
-            <p className="mb-1 text-xs text-slate-500">Of deze clusters</p>
+            <p className="mb-1 text-xs text-slate-500">{tr("p.zabbix.templates.of_deze_clusters")}</p>
             {(clusters.data ?? []).map((c) => (
               <label key={c.id} className="flex items-center gap-1.5">
                 <input type="checkbox" checked={f.match_clusters.includes(c.id)} onChange={() => set("match_clusters", toggle(f.match_clusters, c.id))} />
@@ -265,30 +259,29 @@ function EditDialog({
           </div>
         </div>
       )}
-      <p className="mt-1 text-xs text-slate-500">Bestanden voor externalscripts en alertscripts gaan altijd naar de nodes van het Zabbix-cluster.</p>
+      <p className="mt-1 text-xs text-slate-500">{tr("p.zabbix.templates.bestanden_voor_externalscripts_en_alerts")}</p>
     </fieldset>
   );
   return (
-    <Modal title={builtin ? `${f.name} instellen` : isNew ? "Nieuw pakket" : `${f.name} bewerken`} onClose={onClose} wide>
+    <Modal title={builtin ? `${f.name} instellen` : isNew ? tr("p.zabbix.templates.nieuw_pakket") : `${f.name} bewerken`} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {builtin ? (
           <p className="text-slate-600 dark:text-slate-400">
-            Een ingebouwd pakket komt met ClusterForge mee. Je kiest hier of het aan staat, op welke nodes het komt (alles leeg = de standaard) en de extra variabelen (zoals CERT_HOST=clusterforge.example.com voor de certificaatcontrole).
-          </p>
+            {tr("p.zabbix.templates.een_ingebouwd_pakket_komt_met")}</p>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Sleutel" htmlFor="zt-key" hint="Kleine letters, cijfers en -. Wordt de map /etc/zabbix/scripts/<sleutel>/.">
+              <Field label={tr("p.zabbix.templates.sleutel")} htmlFor="zt-key" hint={tr("p.zabbix.templates.kleine_letters_cijfers_en_wordt")}>
                 <Input id="zt-key" value={key} disabled={!isNew} onChange={(e) => setKey(e.target.value)} placeholder="mijn-app" />
               </Field>
-              <Field label="Naam" htmlFor="zt-name">
+              <Field label={tr("common.naam")} htmlFor="zt-name">
                 <Input id="zt-name" value={f.name} onChange={(e) => set("name", e.target.value)} />
               </Field>
             </div>
-            <Field label="Omschrijving" htmlFor="zt-desc">
+            <Field label={tr("p.zabbix.templates.omschrijving")} htmlFor="zt-desc">
               <Input id="zt-desc" value={f.description} onChange={(e) => set("description", e.target.value)} />
             </Field>
-            <Field label="Template (export uit Zabbix, yaml)" htmlFor="zt-yaml" hint="Leeg laten kan: dan zet het pakket alleen scripts en UserParameters.">
+            <Field label={tr("p.zabbix.templates.template_export_uit_zabbix_yaml")} htmlFor="zt-yaml" hint={tr("p.zabbix.templates.leeg_laten_kan_dan_zet")}>
               <input
                 type="file"
                 accept=".yaml,.yml"
@@ -302,8 +295,8 @@ function EditDialog({
             </Field>
             {yamlTemplates.length > 0 && (
               <fieldset>
-                <legend className="mb-1 font-medium">Templates voor een hulphost per cluster</legend>
-                <p className="mb-1 text-xs text-slate-500">Aangevinkt: niet op de nodes, maar op een host &lt;cluster&gt;-cluster zonder agent, met de VIP&apos;s als macro&apos;s {"{$CF.PARAM.VIP}"}.</p>
+                <legend className="mb-1 font-medium">{tr("p.zabbix.templates.templates_voor_een_hulphost_per")}</legend>
+                <p className="mb-1 text-xs text-slate-500">{tr("p.zabbix.templates.aangevinkt_niet_op_de_nodes")}{" "}{"{$CF.PARAM.VIP}"}.</p>
                 {yamlTemplates.map((t) => (
                   <label key={t} className="mr-4 inline-flex items-center gap-1.5">
                     <input type="checkbox" checked={f.cluster_templates.includes(t)} onChange={() => set("cluster_templates", toggle(f.cluster_templates, t))} />
@@ -312,16 +305,16 @@ function EditDialog({
                 ))}
               </fieldset>
             )}
-            <Field label="UserParameters" htmlFor="zt-up" hint="Regels UserParameter=sleutel,commando. Scripts staan in /etc/zabbix/scripts/<sleutel>/.">
-              <Textarea id="zt-up" rows={4} className="font-mono text-xs" value={f.userparams} onChange={(e) => set("userparams", e.target.value)} placeholder="UserParameter=mijnapp.status,/etc/zabbix/scripts/mijn-app/status.sh" />
+            <Field label="UserParameters" htmlFor="zt-up" hint={tr("p.zabbix.templates.regels_userparameter_sleutel_commando_sc")}>
+              <Textarea id="zt-up" rows={4} className="font-mono text-xs" value={f.userparams} onChange={(e) => set("userparams", e.target.value)} placeholder={tr("p.zabbix.templates.userparameter_mijnapp_status_etc_zabbix")} />
             </Field>
             <fieldset className="space-y-2">
-              <legend className="font-medium">Scripts en bestanden</legend>
+              <legend className="font-medium">{tr("p.zabbix.templates.scripts_en_bestanden")}</legend>
               {f.files.map((file, i) => (
                 <div key={i} className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
                   <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                    <Input aria-label="Bestandsnaam" value={file.name} onChange={(e) => setFile(i, { name: e.target.value })} placeholder="status.sh" />
-                    <Select aria-label="Doel" value={file.target} onChange={(e) => setFile(i, { target: e.target.value as ZabbixTemplateFile["target"] })}>
+                    <Input aria-label={tr("p.zabbix.templates.bestandsnaam")} value={file.name} onChange={(e) => setFile(i, { name: e.target.value })} placeholder="status.sh" />
+                    <Select aria-label={tr("p.zabbix.templates.doel")} value={file.target} onChange={(e) => setFile(i, { target: e.target.value as ZabbixTemplateFile["target"] })}>
                       {Object.entries(targetLabel).map(([k, l]) => (
                         <option key={k} value={k}>
                           {l}
@@ -329,8 +322,7 @@ function EditDialog({
                       ))}
                     </Select>
                     <Button variant="secondary" onClick={() => set("files", f.files.filter((_, j) => j !== i))}>
-                      Weg
-                    </Button>
+                      {tr("p.zabbix.templates.weg")}</Button>
                   </div>
                   <input
                     type="file"
@@ -340,17 +332,16 @@ function EditDialog({
                       if (up) setFile(i, { content: await readFile(up), name: file.name || up.name });
                     }}
                   />
-                  <Textarea aria-label="Inhoud" rows={5} className="font-mono text-xs" value={file.content} onChange={(e) => setFile(i, { content: e.target.value })} />
+                  <Textarea aria-label={tr("p.zabbix.templates.inhoud")} rows={5} className="font-mono text-xs" value={file.content} onChange={(e) => setFile(i, { content: e.target.value })} />
                 </div>
               ))}
               <Button variant="secondary" onClick={() => set("files", [...f.files, { name: "", target: "scripts", content: "" }])}>
-                Script toevoegen
-              </Button>
+                {tr("p.zabbix.templates.script_toevoegen")}</Button>
             </fieldset>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Collector" htmlFor="zt-coll" hint="Een script dat als root op een timer draait (bv. een statusbestand voor de UserParameter).">
+              <Field label={tr("p.zabbix.templates.collector")} htmlFor="zt-coll" hint={tr("p.zabbix.templates.een_script_dat_als_root")}>
                 <Select id="zt-coll" value={f.collector} onChange={(e) => set("collector", e.target.value)}>
-                  <option value="">Geen</option>
+                  <option value="">{tr("common.geen")}</option>
                   {f.files
                     .filter((x) => x.target === "scripts" && x.name)
                     .map((x) => (
@@ -360,36 +351,33 @@ function EditDialog({
                     ))}
                 </Select>
               </Field>
-              <Field label="Elke (seconden)" htmlFor="zt-every">
+              <Field label={tr("p.zabbix.templates.elke_seconden")} htmlFor="zt-every">
                 <Input id="zt-every" type="number" min={10} max={3600} value={f.collect_every} onChange={(e) => set("collect_every", Number(e.target.value))} />
               </Field>
             </div>
             {matchFields}
-            <Field label="Extra hostgroep" htmlFor="zt-group" hint="De hosts van de nodes komen er ook in (handig voor tellingen over het cluster).">
+            <Field label={tr("p.zabbix.templates.extra_hostgroep")} htmlFor="zt-group" hint={tr("p.zabbix.templates.de_hosts_van_de_nodes")}>
               <Input id="zt-group" value={f.host_group} onChange={(e) => set("host_group", e.target.value)} />
             </Field>
           </>
         )}
         {builtin && matchFields}
         <Field
-          label="Variabelen"
+          label={tr("p.zabbix.templates.variabelen")}
           htmlFor="zt-conf"
-          hint="Regels SLEUTEL=waarde in /etc/zabbix/cf-zbx/<sleutel>.conf (de collector krijgt het pad in CF_ZBX_CONF). ClusterForge zet er zelf CF_NODE, CF_NODE_IP, CF_CLUSTER en PARAM_<VIP> bij."
+          hint={tr("p.zabbix.templates.regels_sleutel_waarde_in_etc")}
         >
-          <Textarea id="zt-conf" rows={3} className="font-mono text-xs" value={f.conf} onChange={(e) => set("conf", e.target.value)} placeholder="CERT_HOST=clusterforge.example.com" />
+          <Textarea id="zt-conf" rows={3} className="font-mono text-xs" value={f.conf} onChange={(e) => set("conf", e.target.value)} placeholder={tr("p.zabbix.templates.cert_host_clusterforge_example_com")} />
         </Field>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={f.enabled} onChange={(e) => set("enabled", e.target.checked)} />
-          Aan
-        </label>
+          {tr("common.aan")}</label>
         {save.isError && <Alert>{errText(save.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button onClick={submit} disabled={save.isPending || (isNew && !key.trim())}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>

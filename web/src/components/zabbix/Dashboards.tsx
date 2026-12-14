@@ -22,13 +22,14 @@ import {
   type ZabbixTopCount,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 export type DashKey = "infra" | "nodes" | "zabbix" | "problemen";
 export const dashboards: { key: DashKey; label: string; description: string }[] = [
-  { key: "infra", label: "Infrastructuur", description: "Alle hosts: toestand, zwaarste verbruikers en problemen over tijd." },
-  { key: "nodes", label: "ClusterForge-nodes", description: "Per cluster elke node met CPU, geheugen, schijf en open problemen." },
-  { key: "zabbix", label: "Zabbix zelf", description: "HA-cluster, proxy, nieuwe waarden per seconde, wachtrij en caches." },
-  { key: "problemen", label: "Problemen", description: "Hoeveel problemen, wanneer, hoe snel opgelost en waar." },
+  { key: "infra", label: tr("c.zabbix.dashboards.infrastructuur"), description: tr("c.zabbix.dashboards.alle_hosts_toestand_zwaarste_verbruikers") },
+  { key: "nodes", label: "ClusterForge-nodes", description: tr("c.zabbix.dashboards.per_cluster_elke_node_met") },
+  { key: "zabbix", label: tr("c.zabbix.dashboards.zabbix_zelf"), description: tr("c.zabbix.dashboards.ha_cluster_proxy_nieuwe_waarden") },
+  { key: "problemen", label: tr("common.problemen"), description: tr("c.zabbix.dashboards.hoeveel_problemen_wanneer_hoe_snel") },
 ];
 
 const dayFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short" });
@@ -130,10 +131,10 @@ export function StackedBars({ e, height = 160 }: { e: ZabbixEvents; height?: num
   const max = Math.max(1, ...b.map((_, i) => total(i)));
   const perDay = e.window !== "24h";
   const h = hover == null ? null : b[hover];
-  if (b.length === 0) return <p className="text-sm text-slate-500">Geen gegevens.</p>;
+  if (b.length === 0) return <p className="text-sm text-slate-500">{tr("c.zabbix.dashboards.geen_gegevens")}</p>;
   return (
     <div className="relative" onMouseLeave={() => setHover(null)}>
-      <div className="flex items-end gap-px" style={{ height }} role="img" aria-label="Nieuwe problemen per ernst over tijd">
+      <div className="flex items-end gap-px" style={{ height }} role="img" aria-label={tr("c.zabbix.dashboards.nieuwe_problemen_per_ernst_over")}>
         {b.map((x, i) => (
           <div key={x.at} className="flex h-full min-w-0 flex-1 flex-col justify-end" onMouseEnter={() => setHover(i)}>
             {stack.map((s) =>
@@ -150,7 +151,7 @@ export function StackedBars({ e, height = 160 }: { e: ZabbixEvents; height?: num
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-500">
         <span>{perDay ? dayFmt.format(new Date(b[0].at)) : hourFmt.format(new Date(b[0].at))}</span>
-        <span>nu</span>
+        <span>{tr("common.nu_2")}</span>
       </div>
       {h && hover != null && (
         <div
@@ -166,7 +167,7 @@ export function StackedBars({ e, height = 160 }: { e: ZabbixEvents; height?: num
                 <span className="tabular-nums">{h.severity[s]}</span>
               </div>
             ))}
-          {total(hover) === 0 && <div className="text-slate-500">geen nieuwe problemen</div>}
+          {total(hover) === 0 && <div className="text-slate-500">{tr("c.zabbix.dashboards.geen_nieuwe_problemen")}</div>}
         </div>
       )}
     </div>
@@ -272,25 +273,25 @@ export function InfraDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWindo
     <div className="space-y-4">
       <StateBand o={o} />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Open problemen" value={nf.format(open)} tone={o.counts.disaster + o.counts.high > 0 ? "red" : open > 0 ? "amber" : "green"} sub={`${o.counts.unacked} niet bevestigd`} />
-        <Stat label="Hosts bereikbaar" value={`${o.counts.hosts_ok}/${o.counts.hosts}`} tone={o.counts.hosts_down > 0 ? "red" : "green"} sub={`${o.counts.hosts_down} onbereikbaar`} />
-        <Stat label="Nieuwe problemen" value={e ? nf.format(e.total) : "…"} sub={`in ${win === "24h" ? "24 uur" : win === "7d" ? "7 dagen" : "30 dagen"}`} />
-        <Stat label="Gemiddelde hersteltijd" value={e?.mttr != null ? duration(e.mttr) : "—"} sub={e ? `${e.resolved} opgelost` : undefined} />
+        <Stat label={tr("common.open_problemen")} value={nf.format(open)} tone={o.counts.disaster + o.counts.high > 0 ? "red" : open > 0 ? "amber" : "green"} sub={tr("c.zabbix.dashboards.niet_bevestigd", { unacked: o.counts.unacked })} />
+        <Stat label={tr("c.zabbix.dashboards.hosts_bereikbaar")} value={`${o.counts.hosts_ok}/${o.counts.hosts}`} tone={o.counts.hosts_down > 0 ? "red" : "green"} sub={`${o.counts.hosts_down} onbereikbaar`} />
+        <Stat label={tr("c.zabbix.dashboards.nieuwe_problemen")} value={e ? nf.format(e.total) : "…"} sub={`in ${win === "24h" ? "24 uur" : win === "7d" ? "7 dagen" : "30 dagen"}`} />
+        <Stat label={tr("c.zabbix.dashboards.gemiddelde_hersteltijd")} value={e?.mttr != null ? duration(e.mttr) : "—"} sub={e ? `${e.resolved} opgelost` : undefined} />
       </div>
       <HostMap o={o} />
       <div className="grid gap-4 lg:grid-cols-3">
-        <Panel title="Top CPU" sub="laatste waarde">
-          <BarList rows={topBy(o, m, (x) => x.cpu)} empty={metrics.isLoading ? "Laden…" : "Geen CPU-items (template Linux by Zabbix agent)."} />
+        <Panel title={tr("c.zabbix.dashboards.top_cpu")} sub={tr("c.zabbix.dashboards.laatste_waarde")}>
+          <BarList rows={topBy(o, m, (x) => x.cpu)} empty={metrics.isLoading ? tr("common.laden") : tr("c.zabbix.dashboards.geen_cpu_items_template_linux")} />
         </Panel>
-        <Panel title="Top geheugen" sub="laatste waarde">
-          <BarList rows={topBy(o, m, (x) => x.memory)} empty={metrics.isLoading ? "Laden…" : "Geen geheugenitems."} />
+        <Panel title={tr("c.zabbix.dashboards.top_geheugen")} sub={tr("c.zabbix.dashboards.laatste_waarde")}>
+          <BarList rows={topBy(o, m, (x) => x.memory)} empty={metrics.isLoading ? tr("common.laden") : tr("c.zabbix.dashboards.geen_geheugenitems")} />
         </Panel>
-        <Panel title="Top schijf /" sub="gebruikt">
-          <BarList rows={topBy(o, m, (x) => x.disk)} empty={metrics.isLoading ? "Laden…" : "Geen schijfitems."} />
+        <Panel title={tr("c.zabbix.dashboards.top_schijf")} sub="gebruikt">
+          <BarList rows={topBy(o, m, (x) => x.disk)} empty={metrics.isLoading ? tr("common.laden") : tr("c.zabbix.dashboards.geen_schijfitems")} />
         </Panel>
       </div>
-      <Panel title="Nieuwe problemen over tijd" sub={win === "24h" ? "per uur" : "per dag"}>
-        {e ? <StackedBars e={e} /> : <p className="text-sm text-slate-500">{events.isError ? "Laden mislukte." : "Laden…"}</p>}
+      <Panel title={tr("c.zabbix.dashboards.nieuwe_problemen_over_tijd")} sub={win === "24h" ? tr("c.zabbix.dashboards.per_uur") : tr("c.zabbix.dashboards.per_dag")}>
+        {e ? <StackedBars e={e} /> : <p className="text-sm text-slate-500">{events.isError ? tr("common.laden_mislukte") : tr("common.laden")}</p>}
       </Panel>
     </div>
   );
@@ -310,7 +311,7 @@ export function NodesDashboard({ o }: { o: ZabbixOverview }) {
     }
     return [...g.entries()].sort((a, b) => (a[0] === "Losse nodes" ? 1 : b[0] === "Losse nodes" ? -1 : a[0].localeCompare(b[0], "nl")));
   }, [o.hosts]);
-  if (groups.length === 0) return <p className="text-sm text-slate-500">Nog geen ClusterForge-node gekoppeld aan een Zabbix-host.</p>;
+  if (groups.length === 0) return <p className="text-sm text-slate-500">{tr("c.zabbix.dashboards.nog_geen_clusterforge_node_gekoppeld")}</p>;
   return (
     <div className="space-y-4">
       {groups.map(([name, g]) => (
@@ -321,8 +322,7 @@ export function NodesDashboard({ o }: { o: ZabbixOverview }) {
           action={
             g.id ? (
               <Link href={`/clusters/detail?id=${g.id}`} className="text-xs font-medium text-brand-700 hover:underline dark:text-sky-300">
-                Cluster →
-              </Link>
+                {tr("c.zabbix.dashboards.cluster")}</Link>
             ) : undefined
           }
         >
@@ -340,15 +340,15 @@ export function NodesDashboard({ o }: { o: ZabbixOverview }) {
                       <AvailDot a={h.available} />
                       <span className="truncate">{h.node!.hostname}</span>
                     </span>
-                    {h.problems > 0 ? <SeverityBadge s={h.worst} /> : h.maintenance ? <span className="text-xs text-violet-600">onderhoud</span> : null}
+                    {h.problems > 0 ? <SeverityBadge s={h.worst} /> : h.maintenance ? <span className="text-xs text-violet-600">{tr("c.zabbix.dashboards.onderhoud")}</span> : null}
                   </div>
                   <div className="flex justify-between">
                     <Gauge value={x?.cpu} label="CPU" />
-                    <Gauge value={x?.memory} label="Geheugen" />
-                    <Gauge value={x?.disk} label="Schijf /" />
+                    <Gauge value={x?.memory} label={tr("common.geheugen")} />
+                    <Gauge value={x?.disk} label={tr("c.zabbix.dashboards.schijf")} />
                   </div>
                   <div className="mt-1 flex justify-between text-[11px] text-slate-500">
-                    <span>load {x?.load != null ? nf.format(x.load) : "—"}</span>
+                    <span>{tr("c.zabbix.dashboards.load")}{" "}{x?.load != null ? nf.format(x.load) : "—"}</span>
                     <span>{x?.uptime != null ? `up ${formatZabbix(x.uptime, "uptime")}` : ""}</span>
                   </div>
                 </Link>
@@ -396,18 +396,18 @@ export function ZabbixDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWind
 export function ProblemsDashboard({ win }: { win: ZabbixWindow }) {
   const events = useZabbixEvents(win);
   const e = events.data;
-  if (!e) return <p className="text-sm text-slate-500">{events.isError ? "Laden mislukte." : "Laden…"}</p>;
+  if (!e) return <p className="text-sm text-slate-500">{events.isError ? tr("common.laden_mislukte") : tr("common.laden")}</p>;
   const bySev = [0, 0, 0, 0, 0, 0];
   for (const b of e.buckets) b.severity.forEach((v, i) => (bySev[i] += v));
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Nieuwe problemen" value={nf.format(e.total)} sub={e.truncated ? "meer dan 10 000; de oudste ontbreken" : undefined} />
-        <Stat label="Ramp en hoog" value={nf.format(bySev[5] + bySev[4])} tone={bySev[5] + bySev[4] > 0 ? "red" : "green"} />
-        <Stat label="Opgelost" value={nf.format(e.resolved)} sub={e.total > 0 ? `${Math.round((e.resolved / e.total) * 100)} %` : undefined} />
-        <Stat label="Gemiddelde hersteltijd" value={e.mttr != null ? duration(e.mttr) : "—"} />
+        <Stat label={tr("c.zabbix.dashboards.nieuwe_problemen")} value={nf.format(e.total)} sub={e.truncated ? tr("c.zabbix.dashboards.meer_dan_10_000_de") : undefined} />
+        <Stat label={tr("c.zabbix.dashboards.ramp_en_hoog")} value={nf.format(bySev[5] + bySev[4])} tone={bySev[5] + bySev[4] > 0 ? "red" : "green"} />
+        <Stat label={tr("common.opgelost")} value={nf.format(e.resolved)} sub={e.total > 0 ? `${Math.round((e.resolved / e.total) * 100)} %` : undefined} />
+        <Stat label={tr("c.zabbix.dashboards.gemiddelde_hersteltijd")} value={e.mttr != null ? duration(e.mttr) : "—"} />
       </div>
-      <Panel title="Nieuwe problemen" sub={win === "24h" ? "per uur, gestapeld per ernst" : "per dag, gestapeld per ernst"}>
+      <Panel title={tr("c.zabbix.dashboards.nieuwe_problemen")} sub={win === "24h" ? tr("c.zabbix.dashboards.per_uur_gestapeld_per_ernst") : tr("c.zabbix.dashboards.per_dag_gestapeld_per_ernst")}>
         <StackedBars e={e} height={200} />
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
           {[5, 4, 3, 2, 1].map((s) => (
@@ -419,15 +419,15 @@ export function ProblemsDashboard({ win }: { win: ZabbixWindow }) {
         </div>
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Wanneer" sub="nieuwe problemen per weekdag en uur">
+        <Panel title={tr("common.wanneer")} sub={tr("c.zabbix.dashboards.nieuwe_problemen_per_weekdag_en")}>
           <Heatmap e={e} />
         </Panel>
-        <Panel title="Vaakst" sub="triggers met de meeste problemen">
-          <TopList rows={e.top_triggers} empty="Geen problemen in dit venster." />
+        <Panel title={tr("c.zabbix.dashboards.vaakst")} sub={tr("c.zabbix.dashboards.triggers_met_de_meeste_problemen")}>
+          <TopList rows={e.top_triggers} empty={tr("c.zabbix.dashboards.geen_problemen_in_dit_venster")} />
         </Panel>
       </div>
-      <Panel title="Hosts met de meeste problemen">
-        <TopList rows={e.top_hosts} empty="Geen problemen in dit venster." host />
+      <Panel title={tr("c.zabbix.dashboards.hosts_met_de_meeste_problemen")}>
+        <TopList rows={e.top_hosts} empty={tr("c.zabbix.dashboards.geen_problemen_in_dit_venster")} host />
       </Panel>
     </div>
   );
@@ -436,7 +436,7 @@ export function ProblemsDashboard({ win }: { win: ZabbixWindow }) {
 // --- verversen en kiosk ------------------------------------------------------------------------
 
 const refreshOptions = [
-  { v: 0, label: "uit" },
+  { v: 0, label: tr("common.uit") },
   { v: 30, label: "30 s" },
   { v: 60, label: "1 min" },
   { v: 300, label: "5 min" },
@@ -463,11 +463,11 @@ export function RefreshPicker({ value, onChange }: { value: number; onChange: (v
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-        aria-label="Automatisch verversen"
+        aria-label={tr("c.zabbix.dashboards.automatisch_verversen")}
       >
         {refreshOptions.map((o) => (
           <option key={o.v} value={o.v}>
-            {o.v ? `elke ${o.label}` : "niet verversen"}
+            {o.v ? tr("c.zabbix.dashboards.elke", { label: o.label }) : tr("c.zabbix.dashboards.niet_verversen")}
           </option>
         ))}
       </select>
@@ -493,8 +493,8 @@ export function useKiosk() {
 
 export function KioskButton({ on, toggle }: { on: boolean; toggle: () => void }) {
   return (
-    <Button variant="secondary" onClick={toggle} title="Volledig scherm, voor een tv of tweede scherm">
-      {on ? "Kiosk uit" : "Kiosk ⛶"}
+    <Button variant="secondary" onClick={toggle} title={tr("c.zabbix.dashboards.volledig_scherm_voor_een_tv")}>
+      {on ? tr("c.zabbix.dashboards.kiosk_uit") : tr("c.zabbix.dashboards.kiosk")}
     </Button>
   );
 }

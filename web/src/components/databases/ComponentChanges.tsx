@@ -18,6 +18,7 @@ import {
   type ComponentSettingParam,
 } from "@/lib/components";
 import type { ClusterDetail } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const pct = (n: number) => `${Math.round(n)}%`;
 
@@ -64,12 +65,12 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
   // Het plan hoort bij wat er nu in de velden staat.
   const current = JSON.stringify(settings) === JSON.stringify(changed(params, values));
   return (
-    <Modal title={`Instellingen van ${comp.title}`} onClose={onClose} wide>
+    <Modal title={tr("c.databases.componentchanges.instellingen_van", { title: comp.title })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p>
           {pg
-            ? "Nieuwe instellingen worden een nieuwe revisie. max_connections komt in etcd, waar Patroni het voor het hele cluster bewaart; daarna herstart PostgreSQL node voor node, de replica's eerst en de primary als laatste, zonder failover."
-            : "Nieuwe instellingen worden een nieuwe revisie. ClusterForge schrijft ze op elke node en herstart MariaDB node voor node, de node met het VIP als laatste; na elke node wacht het tot hij weer Synced is."}
+            ? tr("c.databases.componentchanges.nieuwe_instellingen_worden_een_nieuwe")
+            : tr("c.databases.componentchanges.nieuwe_instellingen_worden_een_nieuwe_2")}
         </p>
         <QueryState q={base}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -87,8 +88,7 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
                   onChange={(e) => setValues((v) => ({ ...v, [x.name]: e.target.value }))}
                 />
                 <span className="mt-1 block text-xs text-slate-500">
-                  Nu {x.value}
-                  {x.min && x.max && `; van ${x.min} tot ${x.max}`}. {x.help}
+                  {tr("c.databases.componentchanges.nu", { value: x.value })}{x.min && x.max && tr("c.databases.componentchanges.van_tot", { min: x.min, max: x.max })}. {x.help}
                 </span>
               </div>
             ))}
@@ -98,12 +98,11 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
         {p && !plan.isError && p.changes.length > 0 && (
           <>
             <div>
-              <p className="font-medium">Wat verandert</p>
+              <p className="font-medium">{tr("c.databases.componentchanges.wat_verandert")}</p>
               <ul className="list-disc pl-5">
                 {p.changes.map((ch) => (
                   <li key={ch.name}>
-                    {ch.label}: {ch.from} wordt {ch.to}
-                  </li>
+                    {tr("c.databases.componentchanges.wordt", { label: ch.label, from: ch.from, to: ch.to })}</li>
                 ))}
               </ul>
             </div>
@@ -111,9 +110,9 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Volgorde</th>
-                    <th className={thClass}>Nu</th>
-                    <th className={thClass}>Geheugen</th>
+                    <th className={thClass}>{tr("c.databases.componentchanges.volgorde")}</th>
+                    <th className={thClass}>{tr("common.nu")}</th>
+                    <th className={thClass}>{tr("common.geheugen")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -123,7 +122,7 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
                         <span className="font-medium">
                           {i + 1}. {n.hostname}
                         </span>{" "}
-                        {n.writer && <Badge tone="blue">{pg ? "primary" : "VIP"}</Badge>}
+                        {n.writer && <Badge tone="blue">{pg ? tr("c.databases.componentchanges.primary") : "VIP"}</Badge>}
                       </td>
                       <td className={tdClass}>
                         <span className={n.healthy ? "" : "text-amber-700 dark:text-amber-300"}>{n.state}</span>
@@ -132,17 +131,16 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
                         {n.memory_bytes > 0 ? (
                           <>
                             {formatBytes(n.memory_bytes)}
-                            {n.memory_used_pct !== null && `, tot ${pct(n.memory_used_pct)} gebruikt`}
+                            {n.memory_used_pct !== null && tr("c.databases.componentchanges.tot_gebruikt", { pct: pct(n.memory_used_pct) })}
                             {n.free_after_pct !== null && (
                               <span
                                 className={`block ${n.free_after_pct < 15 ? "text-amber-700 dark:text-amber-300" : "text-slate-500"}`}
                               >
-                                daarna {pct(Math.max(0, n.free_after_pct))} vrij
-                              </span>
+                                {tr("c.databases.componentchanges.daarna")}{" "}{pct(Math.max(0, n.free_after_pct))} {" "}{tr("c.databases.componentchanges.vrij")}</span>
                             )}
                           </>
                         ) : (
-                          <span className="text-slate-500">onbekend</span>
+                          <span className="text-slate-500">{tr("common.onbekend_2")}</span>
                         )}
                       </td>
                     </tr>
@@ -164,8 +162,7 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
         {change.isError && <Alert>{change.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={
               !p ||
@@ -184,7 +181,7 @@ export function SettingsDialog({ c, comp, onClose }: { c: ClusterDetail; comp: C
               if (j) router.push(`/taken/detail?id=${j.id}`);
             }}
           >
-            {change.isPending ? "Bezig…" : "Wijzigen"}
+            {change.isPending ? tr("common.bezig_3") : tr("common.wijzigen")}
           </Button>
         </div>
       </div>
@@ -218,9 +215,9 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Volgorde</th>
-                      <th className={thClass}>Versie</th>
-                      <th className={thClass}>Nieuwere pakketten</th>
+                      <th className={thClass}>{tr("c.databases.componentchanges.volgorde")}</th>
+                      <th className={thClass}>{tr("common.versie")}</th>
+                      <th className={thClass}>{tr("c.databases.componentchanges.nieuwere_pakketten")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -230,8 +227,8 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
                           <span className="font-medium">
                             {n.skip ? "–" : `${i + 1}.`} {n.hostname}
                           </span>{" "}
-                          {n.writer && <Badge tone="blue">{pg ? "primary" : "VIP"}</Badge>}
-                          {n.role === "arbiter" && <Badge tone="slate">scheidsrechter</Badge>}
+                          {n.writer && <Badge tone="blue">{pg ? tr("c.databases.componentchanges.primary") : "VIP"}</Badge>}
+                          {n.role === "arbiter" && <Badge tone="slate">{tr("c.databases.componentchanges.scheidsrechter")}</Badge>}
                           <span className={`block ${n.healthy ? "text-slate-500" : "text-amber-700 dark:text-amber-300"}`}>
                             {n.state}
                           </span>
@@ -239,11 +236,11 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
                         <td className={tdClass}>{n.version || <span className="text-slate-500">–</span>}</td>
                         <td className={tdClass}>
                           {n.skip ? (
-                            <span className="text-slate-500">niets bij te werken</span>
+                            <span className="text-slate-500">{tr("c.databases.componentchanges.niets_bij_te_werken")}</span>
                           ) : n.packages === null ? (
-                            <span className="text-slate-500">onbekend</span>
+                            <span className="text-slate-500">{tr("common.onbekend_2")}</span>
                           ) : n.packages.length === 0 ? (
-                            <span className="text-slate-500">geen, volgens de laatste apt update</span>
+                            <span className="text-slate-500">{tr("c.databases.componentchanges.geen_volgens_de_laatste_apt")}</span>
                           ) : (
                             <span className="font-mono text-xs">{n.packages.join(", ")}</span>
                           )}
@@ -261,8 +258,7 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
         {upgrade.isError && <Alert>{upgrade.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={!p || p.blocked || upgrade.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))}
             onClick={async () => {
@@ -273,7 +269,7 @@ export function UpgradeDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Cl
               if (j) router.push(`/taken/detail?id=${j.id}`);
             }}
           >
-            {upgrade.isPending ? "Bezig…" : "Bijwerken"}
+            {upgrade.isPending ? tr("common.bezig_3") : tr("c.databases.componentchanges.bijwerken")}
           </Button>
         </div>
       </div>
@@ -296,24 +292,22 @@ export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Clust
   const n = p?.node ?? null;
   const findings = p?.findings.filter((f) => f.code !== "choose") ?? [];
   return (
-    <Modal title={`Node toevoegen aan ${comp.title}`} onClose={onClose} wide>
+    <Modal title={tr("c.databases.componentchanges.node_toevoegen_aan", { title: comp.title })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p>
           {pg
-            ? "De nieuwe node wordt eerst lid van etcd en daarna een replica die alle data van de primary kopieert. Patroni op de andere nodes herlaadt alleen; PostgreSQL herstart daar niet."
-            : "De nieuwe node krijgt MariaDB en haalt alle data bij een node die meedoet. De andere nodes krijgen hem in hun configuratie, maar MariaDB herstart daar niet."}{" "}
-          Een node die je zelf maakte, zoals een CT, staat hier zodra de agent erop draait.
-        </p>
+            ? tr("c.databases.componentchanges.de_nieuwe_node_wordt_eerst")
+            : tr("c.databases.componentchanges.de_nieuwe_node_krijgt_mariadb")}{" "}
+          {tr("c.databases.componentchanges.een_node_die_je_zelf")}</p>
         <QueryState q={plan}>
           {p && (
             <>
               {p.candidates.length > 0 && (
                 <div>
                   <label htmlFor="join-node" className="mb-1 block font-medium text-slate-700 dark:text-slate-300">
-                    Node
-                  </label>
+                    {tr("common.node")}</label>
                   <Select id="join-node" value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-                    <option value="">Kies een node</option>
+                    <option value="">{tr("common.kies_een_node")}</option>
                     {p.candidates.map((x) => (
                       <option key={x.node_id} value={x.node_id}>
                         {x.hostname}
@@ -332,17 +326,16 @@ export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Clust
                       n.os,
                       n.pve_type === "lxc" ? `CT ${n.vmid}` : n.pve_type === "qemu" ? `VM ${n.vmid}` : "",
                       n.memory_bytes > 0
-                        ? `${formatBytes(n.memory_bytes)} geheugen, de database vraagt ${formatBytes(n.need_bytes)}`
+                        ? tr("c.databases.componentchanges.geheugen_de_database_vraagt", { formatBytes: formatBytes(n.memory_bytes), formatBytes2: formatBytes(n.need_bytes) })
                         : "",
-                      n.disk_free_bytes !== null ? `${formatBytes(n.disk_free_bytes)} vrij op ${n.disk_mount}` : "",
+                      n.disk_free_bytes !== null ? tr("c.databases.componentchanges.vrij_op", { formatBytes: formatBytes(n.disk_free_bytes), disk_mount: n.disk_mount }) : "",
                     ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
                   <details className="mt-2">
                     <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
-                      Stappen op {n.hostname} ({n.steps.length})
-                    </summary>
+                      {tr("c.databases.componentchanges.stappen_op", { hostname: n.hostname, count: n.steps.length })}</summary>
                     <ol className="mt-1 list-decimal pl-5">
                       {n.steps.map((s, i) => (
                         <li key={i}>{s}</li>
@@ -353,20 +346,20 @@ export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Clust
               )}
               {n && (
                 <div>
-                  <p className="font-medium text-slate-700 dark:text-slate-300">Wat er op de andere nodes verandert</p>
+                  <p className="font-medium text-slate-700 dark:text-slate-300">{tr("c.databases.componentchanges.wat_er_op_de_andere")}</p>
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800">
                     {p.members.map((m) => (
                       <li key={m.node_id} className="py-2 sm:grid sm:grid-cols-[12rem_1fr] sm:gap-4">
                         <div>
                           <span className="font-medium">{m.hostname}</span>{" "}
-                          {m.writer && <Badge tone="blue">{pg ? "primary" : "VIP"}</Badge>}
-                          {m.role === "arbiter" && <Badge tone="slate">scheidsrechter</Badge>}
+                          {m.writer && <Badge tone="blue">{pg ? tr("c.databases.componentchanges.primary") : "VIP"}</Badge>}
+                          {m.role === "arbiter" && <Badge tone="slate">{tr("c.databases.componentchanges.scheidsrechter")}</Badge>}
                           <span className={`block ${m.healthy ? "text-slate-500" : "text-amber-700 dark:text-amber-300"}`}>
                             {m.state}
                           </span>
                         </div>
                         {m.changes.length === 0 ? (
-                          <p className="text-slate-500">niets</p>
+                          <p className="text-slate-500">{tr("c.databases.componentchanges.niets")}</p>
                         ) : (
                           <ul className="mt-1 [overflow-wrap:anywhere] sm:mt-0">
                             {m.changes.map((x) => (
@@ -394,8 +387,7 @@ export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Clust
         {join.isError && <Alert>{join.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={
               !p || !n || plan.isFetching || p.blocked || join.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))
@@ -408,7 +400,7 @@ export function JoinDialog({ c, comp, onClose }: { c: ClusterDetail; comp: Clust
               if (j) router.push(`/taken/detail?id=${j.id}`);
             }}
           >
-            {join.isPending ? "Bezig…" : "Toevoegen"}
+            {join.isPending ? tr("common.bezig_3") : tr("common.toevoegen")}
           </Button>
         </div>
       </div>

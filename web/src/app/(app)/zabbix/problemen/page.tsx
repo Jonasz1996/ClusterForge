@@ -16,13 +16,14 @@ import {
   type ZabbixOverview,
   type ZabbixWindow,
 } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 export default function ZabbixProblemsPage() {
   return (
     <Suspense>
       <ZabbixPage
-        title="Zabbix-problemen"
-        description="De open problemen in Zabbix, met de ClusterForge-node en het cluster erbij, zwaarste eerst. Onder Opgelost zie je wat er de laatste 24 uur of 7 dagen gebeurde en hoe lang het duurde."
+        title={tr("p.zabbix.problemen.zabbix_problemen")}
+        description={tr("p.zabbix.problemen.de_open_problemen_in_zabbix")}
       >
         {(o) => <Problems o={o} />}
       </ZabbixPage>
@@ -127,7 +128,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
       <div
         className="flex flex-wrap items-center gap-2"
         role="tablist"
-        aria-label="Weergave"
+        aria-label={tr("p.zabbix.problemen.weergave")}
       >
         <button
           role="tab"
@@ -135,29 +136,26 @@ function Problems({ o }: { o: ZabbixOverview }) {
           className={tab(!resolvedTab)}
           onClick={() => set("weergave", "")}
         >
-          Open
-        </button>
+          {tr("p.zabbix.problemen.open")}</button>
         <button
           role="tab"
           aria-selected={resolvedTab}
           className={tab(resolvedTab)}
           onClick={() => set("weergave", "opgelost")}
         >
-          Opgelost
-        </button>
+          {tr("common.opgelost")}</button>
         {resolvedTab && (
           <Select
             value={win}
             onChange={(e) =>
               set("venster", e.target.value === "24h" ? "" : e.target.value)
             }
-            aria-label="Venster"
+            aria-label={tr("common.venster")}
             className="w-40"
           >
             {(["24h", "7d"] as const).map((w) => (
               <option key={w} value={w}>
-                laatste {windowLabel[w]}
-              </option>
+                {tr("p.zabbix.problemen.laatste", { v: windowLabel[w] })}</option>
             ))}
           </Select>
         )}
@@ -165,7 +163,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
       <div
         className="flex flex-wrap gap-2"
         role="group"
-        aria-label="Vanaf ernst"
+        aria-label={tr("p.zabbix.problemen.vanaf_ernst")}
       >
         {severities.map((s) => (
           <button
@@ -178,7 +176,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
                 ? "border-brand-500 bg-brand-50 dark:bg-slate-800"
                 : "border-slate-200 bg-white hover:border-brand-500 dark:border-slate-800 dark:bg-slate-900",
             )}
-            title={`Alleen vanaf ${severityLabel[s].toLowerCase()}`}
+            title={tr("p.zabbix.problemen.alleen_vanaf", { v: severityLabel[s].toLowerCase() })}
           >
             <span
               className={cx("size-2.5 rounded-full", severityStyle[s].dot)}
@@ -193,17 +191,17 @@ function Problems({ o }: { o: ZabbixOverview }) {
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <Input
             type="search"
-            placeholder="Zoeken op naam, host, tag…"
+            placeholder={tr("p.zabbix.problemen.zoeken_op_naam_host_tag")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Zoeken"
+            aria-label={tr("common.zoeken")}
           />
           <Select
             value={cluster}
             onChange={(e) => set("cluster", e.target.value)}
-            aria-label="Cluster"
+            aria-label={tr("common.cluster")}
           >
-            <option value="">Alle clusters</option>
+            <option value="">{tr("common.alle_clusters")}</option>
             {clusters.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -213,11 +211,11 @@ function Problems({ o }: { o: ZabbixOverview }) {
           <Select
             value={scope}
             onChange={(e) => set("hosts", e.target.value)}
-            aria-label="Hosts"
+            aria-label={tr("common.hosts")}
           >
-            <option value="">Alle hosts</option>
-            <option value="nodes">Alleen ClusterForge-nodes</option>
-            <option value="other">Alleen andere hosts</option>
+            <option value="">{tr("p.zabbix.problemen.alle_hosts")}</option>
+            <option value="nodes">{tr("p.zabbix.problemen.alleen_clusterforge_nodes")}</option>
+            <option value="other">{tr("p.zabbix.problemen.alleen_andere_hosts")}</option>
           </Select>
           <div
             className={cx(
@@ -232,8 +230,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
                 onChange={(e) => set("open", e.target.checked ? "1" : "")}
                 className="size-4 rounded border-slate-300"
               />
-              Niet bevestigd
-            </label>
+              {tr("p.zabbix.problemen.niet_bevestigd")}</label>
             <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
@@ -241,8 +238,7 @@ function Problems({ o }: { o: ZabbixOverview }) {
                 onChange={(e) => set("onderdrukt", e.target.checked ? "1" : "")}
                 className="size-4 rounded border-slate-300"
               />
-              Onderdrukte
-            </label>
+              {tr("p.zabbix.problemen.onderdrukte")}</label>
           </div>
         </div>
         {resolvedTab ? (
@@ -257,15 +253,14 @@ function Problems({ o }: { o: ZabbixOverview }) {
         ) : (
           <>
             <p className="mb-2 text-xs text-slate-500">
-              {list.length} van de {o.problems.length} problemen
-              {o.problems.length >= 2000 &&
-                " (Zabbix gaf er meer; de oudste ontbreken)"}
+              {tr("p.zabbix.problemen.van_de_problemen", { count: list.length, count2: o.problems.length })}{o.problems.length >= 2000 &&
+                tr("p.zabbix.problemen.zabbix_gaf_er_meer_de")}
             </p>
             {list.length === 0 ? (
               <p className="text-sm text-slate-500">
                 {o.problems.length === 0
-                  ? "Geen open problemen in Zabbix."
-                  : "Niets met deze filters."}
+                  ? tr("p.zabbix.problemen.geen_open_problemen_in_zabbix")
+                  : tr("p.zabbix.problemen.niets_met_deze_filters")}
               </p>
             ) : (
               <ul className="-mx-2 space-y-1">
@@ -318,26 +313,24 @@ function ResolvedList({
   truncated: boolean;
   win: ZabbixWindow;
 }) {
-  if (loading) return <p className="text-sm text-slate-500">Laden…</p>;
+  if (loading) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
   if (error)
     return (
       <p className="text-sm text-red-700 dark:text-red-300">
-        De opgeloste problemen konden niet geladen worden.
-      </p>
+        {tr("p.zabbix.problemen.de_opgeloste_problemen_konden_niet")}</p>
     );
   return (
     <>
       <p className="mb-2 text-xs text-slate-500">
-        {items.length} van de {total} problemen die de laatste{" "}
-        {windowLabel[win]} opgelost werden, het laatst opgeloste eerst
-        {(truncated || total >= 300) &&
-          " (Zabbix gaf er meer; de oudste ontbreken)"}
+        {tr("p.zabbix.problemen.van_de_problemen_die_de", { count: items.length, total })}{" "}
+        {tr("p.zabbix.problemen.opgelost_werden_het_laatst_opgeloste", { v: windowLabel[win] })}{(truncated || total >= 300) &&
+          tr("p.zabbix.problemen.zabbix_gaf_er_meer_de")}
       </p>
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">
           {total === 0
-            ? `Niets opgelost in de laatste ${windowLabel[win]}.`
-            : "Niets met deze filters."}
+            ? tr("p.zabbix.problemen.niets_opgelost_in_de_laatste", { v: windowLabel[win] })
+            : tr("p.zabbix.problemen.niets_met_deze_filters")}
         </p>
       ) : (
         <ul className="-mx-2 space-y-1">
@@ -359,7 +352,7 @@ function ResolvedList({
                 </span>
                 <span className="mt-0.5 block text-xs text-slate-600 dark:text-slate-400">
                   {p.hosts.length === 0
-                    ? "geen host"
+                    ? tr("common.geen_host")
                     : p.hosts.map((h, i) => (
                         <span key={h.hostid}>
                           {i > 0 && ", "}
@@ -368,8 +361,8 @@ function ResolvedList({
                       ))}
                 </span>
                 <span className="mt-0.5 block text-xs text-slate-500">
-                  {fmt.format(new Date(p.started))} tot{" "}
-                  {fmt.format(new Date(p.resolved_at))} · duurde{" "}
+                  {fmt.format(new Date(p.started))} {" "}{tr("common.tot_2")}{" "}
+                  {fmt.format(new Date(p.resolved_at))} {" "}{tr("p.zabbix.problemen.duurde")}{" "}
                   {took(p.seconds)}
                 </span>
               </span>

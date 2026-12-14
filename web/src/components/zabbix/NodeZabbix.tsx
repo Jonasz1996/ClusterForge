@@ -25,12 +25,13 @@ import {
   type ZabbixItem,
   type ZabbixRange,
 } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 const ranges: ZabbixRange[] = ["1h", "6h", "24h", "7d", "30d"];
 
 export function RangePicker({ value, onChange }: { value: ZabbixRange; onChange: (r: ZabbixRange) => void }) {
   return (
-    <div role="group" aria-label="Periode" className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
+    <div role="group" aria-label={tr("common.periode")} className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
       {ranges.map((r) => (
         <button
           key={r}
@@ -55,9 +56,9 @@ export function ItemChart({ itemid, range, height = 160, title }: { itemid: stri
   const s = q.data;
   const series = useMemo(() => {
     if (!s) return [];
-    const out = [{ label: s.source === "trends" ? "gemiddeld" : "waarde", values: s.avg }];
+    const out = [{ label: s.source === "trends" ? tr("c.zabbix.nodezabbix.gemiddeld") : tr("c.zabbix.nodezabbix.waarde"), values: s.avg }];
     // Trends hebben per uur een minimum en maximum; die tonen we erbij.
-    if (s.source === "trends") out.push({ label: "max", values: s.max }, { label: "min", values: s.min });
+    if (s.source === "trends") out.push({ label: tr("c.zabbix.nodezabbix.max"), values: s.max }, { label: tr("c.zabbix.nodezabbix.min"), values: s.min });
     return out;
   }, [s]);
   const units = s?.units ?? "";
@@ -65,10 +66,10 @@ export function ItemChart({ itemid, range, height = 160, title }: { itemid: stri
   return (
     <div className="min-w-0">
       {title && <div className="mb-1 text-xs font-medium text-slate-600 dark:text-slate-400">{title}</div>}
-      {q.isLoading && <div className="flex items-center justify-center text-xs text-slate-500" style={{ height }}>Laden…</div>}
+      {q.isLoading && <div className="flex items-center justify-center text-xs text-slate-500" style={{ height }}>{tr("common.laden")}</div>}
       {q.isError && (
         <div className="flex items-center justify-center text-xs text-red-600 dark:text-red-400" style={{ height }}>
-          {q.error instanceof ApiError ? q.error.message : "Grafiek laden mislukte."}
+          {q.error instanceof ApiError ? q.error.message : tr("c.zabbix.nodezabbix.grafiek_laden_mislukte")}
         </div>
       )}
       {s && (
@@ -98,19 +99,17 @@ export function NodeZabbixTile({ nodeId }: { nodeId: string }) {
   if (!o || !o.configured || !o.updated_at) return null;
   return (
     <Tile wide tall>
-      <Card title="Zabbix" summary={<NodeZabbixSummary host={host} />}>
+      <Card title={tr("common.zabbix")} summary={<NodeZabbixSummary host={host} />}>
         {host ? (
           <NodeZabbix host={host} base={o.frontend_url} problems={o.problems.filter((p) => p.hosts.some((h) => h.hostid === host.hostid))} />
         ) : (
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Deze node staat niet in Zabbix (of ClusterForge vindt de host niet). Zet zabbix-agent2 erop via{" "}
+            {tr("c.zabbix.nodezabbix.deze_node_staat_niet_in")}{" "}
             <Link href="/zabbix" className="font-medium text-brand-700 hover:underline dark:text-sky-300">
-              Zabbix → Agents
-            </Link>
-            , of koppel een bestaande host bij{" "}
+              {tr("common.zabbix_agents")}</Link>
+            {tr("c.zabbix.nodezabbix.of_koppel_een_bestaande_host")}{" "}
             <Link href="/zabbix/hosts?filter=other" className="font-medium text-brand-700 hover:underline dark:text-sky-300">
-              Zabbix → Hosts
-            </Link>
+              {tr("c.zabbix.nodezabbix.zabbix_hosts")}</Link>
             .
           </p>
         )}
@@ -120,7 +119,7 @@ export function NodeZabbixTile({ nodeId }: { nodeId: string }) {
 }
 
 function NodeZabbixSummary({ host }: { host: ZabbixHost | null }) {
-  if (!host) return <p className="text-sm text-slate-500">Niet in Zabbix.</p>;
+  if (!host) return <p className="text-sm text-slate-500">{tr("c.zabbix.nodezabbix.niet_in_zabbix")}</p>;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <AvailDot a={host.available} />
@@ -130,11 +129,11 @@ function NodeZabbixSummary({ host }: { host: ZabbixHost | null }) {
           <span className="text-slate-400">·</span>
           <SeverityBadge s={host.worst} />
           <span>
-            {host.problems} probleem{host.problems === 1 ? "" : "en"}
+            {tr("c.zabbix.nodezabbix.probleem", { problems: host.problems })}{host.problems === 1 ? "" : tr("common.en_2")}
           </span>
         </>
       ) : (
-        <span className="text-slate-500">· geen problemen</span>
+        <span className="text-slate-500">{tr("c.zabbix.nodezabbix.geen_problemen")}</span>
       )}
     </div>
   );
@@ -160,11 +159,11 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
             {availLabel[host.available]}
           </span>
           <span className="text-slate-500">
-            host <span className="font-mono">{host.host}</span>
-            {host.proxy ? ` via ${host.proxy}` : " via de server"}
+            {tr("c.zabbix.nodezabbix.host")}{" "}<span className="font-mono">{host.host}</span>
+            {host.proxy ? ` via ${host.proxy}` : tr("c.zabbix.nodezabbix.via_de_server")}
             {host.node && ` · ${sourceLabel[host.node.source] ?? host.node.source}`}
           </span>
-          {host.maintenance && <span className="text-violet-600 dark:text-violet-300">in onderhoud</span>}
+          {host.maintenance && <span className="text-violet-600 dark:text-violet-300">{tr("c.zabbix.nodezabbix.in_onderhoud")}</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {follow.map((b) => (
@@ -173,22 +172,19 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
               href={`/zabbix/dashboards?d=${encodeURIComponent(b.id)}&host=${encodeURIComponent(host.hostid)}`}
               className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300"
             >
-              Dashboard {b.name}
-            </Link>
+              {tr("c.zabbix.nodezabbix.dashboard", { name: b.name })}</Link>
           ))}
           {boards.isSuccess && follow.length === 0 && (
             <Link
               href="/zabbix/dashboards"
-              title="Maak een dashboard met Uit een sjabloon… → Eén host; daarna staat hier een link met deze host"
+              title={tr("c.zabbix.nodezabbix.maak_een_dashboard_met_uit")}
               className="text-sm text-slate-500 hover:underline"
             >
-              Dashboard per host maken
-            </Link>
+              {tr("c.zabbix.nodezabbix.dashboard_per_host_maken")}</Link>
           )}
           {links && (
             <a href={links.host(host.hostid)} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-              Open in Zabbix ↗
-            </a>
+              {tr("c.zabbix.nodezabbix.open_in_zabbix")}</a>
           )}
         </div>
       </div>
@@ -197,9 +193,9 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
       )}
 
       <div>
-        <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">Open problemen</h3>
+        <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">{tr("common.open_problemen")}</h3>
         {open.length === 0 ? (
-          <p className="text-sm text-emerald-700 dark:text-emerald-300">Geen open problemen.</p>
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">{tr("c.zabbix.nodezabbix.geen_open_problemen")}</p>
         ) : (
           <ul className="-mx-2 space-y-1">
             {open.map((p) => (
@@ -212,7 +208,7 @@ function NodeZabbix({ host, base, problems }: { host: ZabbixHost; base: string; 
       {key.length > 0 && (
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">Grafieken uit Zabbix</h3>
+            <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("c.zabbix.nodezabbix.grafieken_uit_zabbix")}</h3>
             <RangePicker value={range} onChange={setRange} />
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -250,15 +246,15 @@ function LatestData({
   const shown = list.slice(0, 200);
   return (
     <div>
-      <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">Laatste waarden</h3>
-      {loading && <p className="text-sm text-slate-500">Laden…</p>}
-      {error != null && <p className="text-sm text-red-600 dark:text-red-400">{error instanceof ApiError ? error.message : "Laden mislukte."}</p>}
+      <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500">{tr("c.zabbix.nodezabbix.laatste_waarden")}</h3>
+      {loading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {error != null && <p className="text-sm text-red-600 dark:text-red-400">{error instanceof ApiError ? error.message : tr("common.laden_mislukte")}</p>}
       {items && (
         <>
           <div className="mb-2 grid gap-2 sm:grid-cols-2">
-            <Input type="search" placeholder="Zoeken op naam of sleutel…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Items zoeken" />
-            <Select value={comp} onChange={(e) => setComp(e.target.value)} aria-label="Onderdeel">
-              <option value="">Alle onderdelen</option>
+            <Input type="search" placeholder={tr("c.zabbix.nodezabbix.zoeken_op_naam_of_sleutel")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tr("c.zabbix.nodezabbix.items_zoeken")} />
+            <Select value={comp} onChange={(e) => setComp(e.target.value)} aria-label={tr("c.zabbix.nodezabbix.onderdeel")}>
+              <option value="">{tr("c.zabbix.nodezabbix.alle_onderdelen")}</option>
               {comps.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -267,9 +263,8 @@ function LatestData({
             </Select>
           </div>
           <p className="mb-1 text-xs text-slate-500">
-            {list.length} van de {items.length} items{list.length > shown.length && `, de eerste ${shown.length} getoond`}
-            {truncated && " (de host heeft er meer)"}. Klik een getal voor de grafiek.
-          </p>
+            {tr("c.zabbix.nodezabbix.van_de_items", { count: list.length, count2: items.length })}{list.length > shown.length && tr("c.zabbix.nodezabbix.de_eerste_getoond", { count: shown.length })}
+            {truncated && tr("c.zabbix.nodezabbix.de_host_heeft_er_meer")}{tr("c.zabbix.nodezabbix.klik_een_getal_voor_de")}</p>
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {shown.map((i) => (
               <li key={i.itemid} className="py-1.5">
@@ -323,11 +318,11 @@ export function ClusterZabbixTile({ clusterId }: { clusterId: string }) {
   return (
     <Tile wide>
       <Card
-        title="Zabbix"
+        title={tr("common.zabbix")}
         summary={
           <p className="text-sm">
-            {hosts.filter((h) => h.available === "ok").length}/{hosts.length + missing.length} nodes bereikbaar in Zabbix ·{" "}
-            {problems.length === 0 ? "geen problemen" : `${problems.length} probleem${problems.length === 1 ? "" : "en"}, zwaarste ${severityLabel[worst]?.toLowerCase()}`}
+            {hosts.filter((h) => h.available === "ok").length}{tr("c.zabbix.nodezabbix.nodes_bereikbaar_in_zabbix", { v: hosts.length + missing.length })}{" "}
+            {problems.length === 0 ? tr("c.zabbix.nodezabbix.geen_problemen_2") : `${problems.length} probleem${problems.length === 1 ? "" : "en"}, zwaarste ${severityLabel[worst]?.toLowerCase()}`}
           </p>
         }
       >
@@ -350,15 +345,14 @@ export function ClusterZabbixTile({ clusterId }: { clusterId: string }) {
               <Link
                 href={`/nodes/detail?id=${n.node_id}`}
                 className="inline-flex items-center gap-2 rounded-md border border-dashed border-slate-300 px-2.5 py-1.5 text-sm text-slate-500 dark:border-slate-700"
-                title="Niet in Zabbix"
+                title={tr("c.zabbix.nodezabbix.niet_in_zabbix_2")}
               >
-                {n.hostname} · niet in Zabbix
-              </Link>
+                {tr("c.zabbix.nodezabbix.niet_in_zabbix_3", { hostname: n.hostname })}</Link>
             </li>
           ))}
         </ul>
         {problems.length === 0 ? (
-          <p className="text-sm text-emerald-700 dark:text-emerald-300">Geen open problemen op de nodes van dit cluster.</p>
+          <p className="text-sm text-emerald-700 dark:text-emerald-300">{tr("c.zabbix.nodezabbix.geen_open_problemen_op_de")}</p>
         ) : (
           <ul className="-mx-2 space-y-1">
             {problems.map((p) => (

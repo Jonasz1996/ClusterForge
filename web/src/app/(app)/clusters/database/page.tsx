@@ -24,6 +24,7 @@ import {
 } from "@/lib/components";
 import type { TemplateParam } from "@/lib/deploy";
 import { useCluster, useIsAdmin, type ClusterDetail } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function AddDatabasePage() {
   return (
@@ -39,27 +40,25 @@ function AddDatabaseInner() {
   const templates = useComponentTemplates();
   const comps = useClusterComponents(id);
   const isAdmin = useIsAdmin();
-  if (id === "") return <Alert>Geen cluster opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("common.geen_cluster_opgegeven")}</Alert>;
   return (
     <QueryState q={cluster}>
       <QueryState q={templates}>
         {cluster.data && templates.data && comps.data && (
           <div className="space-y-6">
             <PageHeader
-              title="Database toevoegen"
+              title={tr("p.clusters.database.database_toevoegen")}
               description={
                 <>
-                  Op{" "}
+                  {tr("common.op_2")}{" "}
                   <Link href={`/clusters/detail?id=${id}`} className="underline">
                     {cluster.data.name}
                   </Link>
-                  : de database komt op de nodes van het cluster zelf, zodat de app haar naast zich heeft. ClusterForge toont
-                  eerst wat het zou doen, per node.
-                </>
+                  {tr("p.clusters.database.de_database_komt_op_de")}</>
               }
             />
             {!isAdmin ? (
-              <Alert>Alleen een beheerder kan een database toevoegen.</Alert>
+              <Alert>{tr("p.clusters.database.alleen_een_beheerder_kan_een")}</Alert>
             ) : (
               <AddForm c={cluster.data} templates={templates.data} taken={comps.data.map((x) => x.engine)} />
             )}
@@ -155,9 +154,9 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
 
   return (
     <div className="space-y-6">
-      <Card title="Database">
+      <Card title={tr("common.database")}>
         <div className="space-y-4 text-sm">
-          <Field label="Soort" htmlFor="engine">
+          <Field label={tr("common.soort")} htmlFor="engine">
             <Select
               id="engine"
               value={form.engine}
@@ -173,19 +172,17 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
           {t && <p className="text-slate-600 dark:text-slate-400">{t.description}</p>}
           {pg && (
             <p className="text-slate-500">
-              Daarna maak je databases, gebruikers en dumps bij het cluster, en verhuis je een database van een andere PostgreSQL
-              bij Databases.
-            </p>
+              {tr("p.clusters.database.daarna_maak_je_databases_gebruikers")}</p>
           )}
         </div>
       </Card>
 
-      <Card title="Nodes">
+      <Card title={tr("common.nodes")}>
         <div className="space-y-4 text-sm">
           <p className="text-slate-600 dark:text-slate-400">
             {pg
-              ? "Elke gekozen node krijgt alle data: één is de primary en schrijft, de andere zijn replica's die alles meteen krijgen. Kies er drie, liefst een oneven aantal. Met twee nodes komt er een scheidsrechter bij: een derde node die alleen in etcd meestemt."
-              : "Elke gekozen node krijgt alle data en kan schrijven. Kies er drie of meer, liefst een oneven aantal. Met twee nodes komt er een scheidsrechter bij: een derde node die meestemt zonder data."}
+              ? tr("p.clusters.database.elke_gekozen_node_krijgt_alle")
+              : tr("p.clusters.database.elke_gekozen_node_krijgt_alle_2")}
           </p>
           <ul className="space-y-1">
             {c.nodes.map((n) => (
@@ -201,12 +198,12 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
           </ul>
           {form.nodes.length === 2 && (
             <Field
-              label="Scheidsrechter"
+              label={tr("p.clusters.database.scheidsrechter")}
               htmlFor="arbiter"
-              hint={`Een node van dit cluster die niet bij de twee hoort; hij krijgt ${pg ? "alleen etcd" : "garbd"}.`}
+              hint={tr("p.clusters.database.een_node_van_dit_cluster", { v: pg ? "alleen etcd" : "garbd" })}
             >
               <Select id="arbiter" value={form.arbiter} onChange={(e) => setForm((f) => ({ ...f, arbiter: e.target.value }))}>
-                <option value="">Geen</option>
+                <option value="">{tr("common.geen")}</option>
                 {others.map((n) => (
                   <option key={n.id} value={n.id}>
                     {n.hostname}
@@ -222,35 +219,29 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
         <div className="space-y-4 text-sm">
           {pg ? (
             <p className="text-slate-600 dark:text-slate-400">
-              PostgreSQL krijgt een eigen VIP: een vrij adres in het netwerk van de nodes. keepalived zet het altijd op de
-              primary. Valt die uit, dan maakt Patroni een replica primary en gaat het VIP mee, binnen een halve minuut. De app
-              verbindt met dit VIP.
-            </p>
+              {tr("p.clusters.database.postgresql_krijgt_een_eigen_vip")}</p>
           ) : (
             <p className="text-slate-600 dark:text-slate-400">
-              De app verbindt met het VIP, zodat ze altijd naar één node schrijft. keepalived zet het VIP dan alleen op een node
-              waarvan de database mag schrijven: valt MariaDB daar uit of loopt hij achter, dan gaat het VIP naar een andere node.
-              Kies het VIP van de app, zodat app en database één adres delen, of een eigen VIP voor de database.
-            </p>
+              {tr("p.clusters.database.de_app_verbindt_met_het")}</p>
           )}
           {!pg && (
             <Field label="VIP" htmlFor="vip">
               <Select id="vip" value={form.vip} onChange={(e) => setForm((f) => ({ ...f, vip: e.target.value }))}>
-                <option value="">Geen VIP</option>
+                <option value="">{tr("p.clusters.database.geen_vip")}</option>
                 {c.vips.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.address} (VIP van de app{v.owner_hostname && `, nu op ${v.owner_hostname}`})
+                    {tr("p.clusters.database.vip_van_de_app", { address: v.address })}{v.owner_hostname && tr("p.clusters.database.nu_op", { owner_hostname: v.owner_hostname })})
                   </option>
                 ))}
-                <option value="own">Een eigen VIP voor de database</option>
+                <option value="own">{tr("p.clusters.database.een_eigen_vip_voor_de")}</option>
               </Select>
             </Field>
           )}
           {own && (
             <Field
-              label="Eigen VIP"
+              label={tr("p.clusters.database.eigen_vip")}
               htmlFor="vip-address"
-              hint="Een vrij IPv4-adres in het netwerk van de nodes, zoals 10.0.20.190."
+              hint={tr("p.clusters.database.een_vrij_ipv4_adres_in")}
             >
               <Input
                 id="vip-address"
@@ -265,7 +256,7 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
       </Card>
 
       {t && t.params.some((p) => p.type !== "secret") && (
-        <Card title="Instellingen">
+        <Card title={tr("common.instellingen")}>
           <div className="grid gap-4 sm:grid-cols-2">
             {t.params
               .filter((p) => p.type !== "secret")
@@ -278,13 +269,13 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
         </Card>
       )}
 
-      <Card title="Plan">
+      <Card title={tr("p.clusters.database.plan")}>
         {form.nodes.length === 0 ? (
-          <p className="text-sm text-slate-500">Kies de nodes.</p>
+          <p className="text-sm text-slate-500">{tr("p.clusters.database.kies_de_nodes")}</p>
         ) : planErr ? (
           <Alert>{planErr.message}</Alert>
         ) : !shown ? (
-          <p className="text-sm text-slate-500">ClusterForge vraagt de nodes wat er nu staat…</p>
+          <p className="text-sm text-slate-500">{tr("p.clusters.database.clusterforge_vraagt_de_nodes_wat")}</p>
         ) : (
           <PlanView p={shown} />
         )}
@@ -294,39 +285,33 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
         <Card>
           <div className="space-y-4 text-sm">
             {shown.blocked ? (
-              <Alert>Dit kan nog niet: los eerst op wat hierboven rood staat.</Alert>
+              <Alert>{tr("p.clusters.database.dit_kan_nog_niet_los")}</Alert>
             ) : (
               <p>
                 {isPG(shown.engine) ? (
                   <>
-                    ClusterForge zet eerst etcd op alle {shown.nodes.length} nodes, en dan PostgreSQL met Patroni op de datanodes,
-                    een voor een: de eerste wordt de primary, de andere halen een kopie en worden replica. Daarna komt het eigen
-                    VIP in keepalived op elke datanode, en ClusterForge kijkt of het op de primary staat.
-                  </>
+                    {tr("p.clusters.database.clusterforge_zet_eerst_etcd_op", { count: shown.nodes.length })}</>
                 ) : (
                   <>
-                    ClusterForge zet {shown.title} op {shown.nodes.length} nodes, een voor een. Een node die al draait, blijft
-                    draaien tot zijn beurt; dan herstart MariaDB er een keer.
-                    {shown.vip?.own &&
-                      " Daarna komt het eigen VIP in keepalived op elke datanode, en ClusterForge kijkt of het op een node met de database staat."}
+                    {tr("p.clusters.database.clusterforge_zet_op_nodes_een", { title: shown.title, count: shown.nodes.length })}{shown.vip?.own &&
+                      tr("p.clusters.database.daarna_komt_het_eigen_vip")}
                     {shown.vip &&
                       !shown.vip.own &&
                       ` Daarna komt de controle van de database in keepalived, node voor node, met ${shown.vip.owner || "de node met het VIP"} laatst; het VIP verhuist daarbij niet.`}
                   </>
                 )}{" "}
-                De app verbindt nog met de oude database tot je haar verhuist (een latere stap).
-              </p>
+                {tr("p.clusters.database.de_app_verbindt_nog_met")}</p>
             )}
             {prod && !shown.blocked && <ProdConfirm slug={c.slug} value={confirm} onChange={setConfirm} />}
             {addErr && (
               <Alert>
                 {addErr.message}
-                {addErr.code === "plan_stale" && " Het plan hierboven is bijgewerkt."}
+                {addErr.code === "plan_stale" && tr("p.clusters.database.het_plan_hierboven_is_bijgewerkt")}
               </Alert>
             )}
             <div className="flex justify-end gap-2">
               <Link href={`/clusters/detail?id=${c.id}`}>
-                <Button variant="secondary">Annuleren</Button>
+                <Button variant="secondary">{tr("common.annuleren")}</Button>
               </Link>
               <Button
                 disabled={shown.blocked || add.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))}
@@ -340,7 +325,7 @@ function AddForm({ c, templates, taken }: { c: ClusterDetail; templates: Compone
                   if (j) router.push(`/taken/detail?id=${j.id}`);
                 }}
               >
-                {add.isPending ? "Bezig…" : "Database toevoegen"}
+                {add.isPending ? tr("common.bezig_3") : tr("p.clusters.database.database_toevoegen")}
               </Button>
             </div>
           </div>
@@ -359,26 +344,21 @@ function PlanView({ p }: { p: ComponentPlan }) {
       {general.length > 0 && <Findings list={general} />}
       {p.vip && p.vip.own && (
         <p>
-          Het eigen VIP <span className="font-mono">{p.vip.address}</span> (VRRP-id {p.vip.vrid}) komt op{" "}
+          {tr("p.clusters.database.het_eigen_vip")}{" "}<span className="font-mono">{p.vip.address}</span> {" "}{tr("p.clusters.database.vrrp_id_komt_op", { vrid: p.vip.vrid })}{" "}
           {p.nodes
             .filter((n) => n.role === "data")
             .map((n) => n.hostname)
             .join(", ")}
-          . ClusterForge zet er een vrrp_instance voor in <span className="font-mono">/etc/keepalived/conf.d</span>;
-          keepalived.conf krijgt alleen een include van die map, of een nieuw bestand als er nog geen is.
-        </p>
+          {tr("p.clusters.database.clusterforge_zet_er_een_vrrp")}{" "}<span className="font-mono">/etc/keepalived/conf.d</span>{tr("p.clusters.database.keepalived_conf_krijgt_alleen_een")}</p>
       )}
       {p.vip && !p.vip.own && (
         <p>
-          Het VIP <span className="font-mono">{p.vip.address}</span>
-          {p.vip.owner ? ` staat nu op ${p.vip.owner} en` : ""} volgt de database op{" "}
-          {p.nodes
+          {tr("p.clusters.database.het_vip")}{" "}<span className="font-mono">{p.vip.address}</span>
+          {p.vip.owner ? ` staat nu op ${p.vip.owner} en` : ""} {" "}{tr("p.clusters.database.volgt_de_database_op")}{" "}
+          {tr("p.clusters.database.clusterforge_zet_een_track_script", { v: p.nodes
             .filter((n) => n.vip_instance !== "")
             .map((n) => n.hostname)
-            .join(", ")}
-          . ClusterForge zet een track_script <span className="font-mono">cf_db</span> in keepalived.conf; de rest van het bestand
-          blijft zoals het is.
-        </p>
+            .join(", ") })}{" "}<span className="font-mono">cf_db</span> {" "}{tr("p.clusters.database.in_keepalived_conf_de_rest")}</p>
       )}
       {p.nodes.map((n) => (
         <NodeBlock
@@ -390,9 +370,9 @@ function PlanView({ p }: { p: ComponentPlan }) {
       ))}
       <p className="text-slate-500">
         {isPG(p.engine)
-          ? `${p.slug} wordt de naam van het Patroni-cluster. De eerste node maakt het; de andere halen een kopie bij de primary.`
-          : `${p.slug} wordt de naam van het Galera-cluster. De eerste node begint het; de andere halen alle data bij een node die al meedoet.`}{" "}
-        Instellingen:{" "}
+          ? tr("p.clusters.database.wordt_de_naam_van_het", { slug: p.slug })
+          : tr("p.clusters.database.wordt_de_naam_van_het_2", { slug: p.slug })}{" "}
+        {tr("p.clusters.database.instellingen")}{" "}
         {Object.entries(p.params)
           .filter(([k]) => k !== "vip")
           .map(([k, v]) => `${k} ${String(v)}`)
@@ -428,49 +408,48 @@ function NodeBlock({ n, server, findings }: { n: ComponentPlanNode; server: stri
         </span>
       </p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 lg:grid-cols-4">
-        <Fact label="Systeem">{n.os || "onbekend"}</Fact>
-        <Fact label="Geheugen">
+        <Fact label={tr("p.clusters.database.systeem")}>{n.os || tr("common.onbekend_2")}</Fact>
+        <Fact label={tr("common.geheugen")}>
           {n.memory_bytes > 0 ? (
             <>
               {formatBytes(n.memory_bytes)}
               {n.memory_used_pct !== null && `, ${pct(n.memory_used_pct)} in gebruik`}
               {n.need_bytes > 0 && (
                 <span className={cx("block text-slate-500", tight && "text-amber-700 dark:text-amber-300")}>
-                  + {formatBytes(n.need_bytes)} voor {server}
-                  {n.free_after_pct !== null && `, daarna ${pct(n.free_after_pct)} vrij`}
+                  {tr("p.clusters.database.voor", { formatBytes: formatBytes(n.need_bytes), server })}{n.free_after_pct !== null && `, daarna ${pct(n.free_after_pct)} vrij`}
                 </span>
               )}
             </>
           ) : (
-            "onbekend"
+            tr("common.onbekend_2")
           )}
         </Fact>
-        <Fact label="Schijf">
+        <Fact label={tr("common.schijf_2")}>
           {n.disk_free_bytes !== null ? (
             <>
-              {formatBytes(n.disk_free_bytes)} vrij <span className="text-slate-500">op {n.disk_mount}</span>
+              {tr("p.clusters.database.vrij", { formatBytes: formatBytes(n.disk_free_bytes) })}{" "}<span className="text-slate-500">{tr("p.clusters.database.op", { disk_mount: n.disk_mount })}</span>
             </>
           ) : n.role === "data" ? (
-            "onbekend"
+            tr("common.onbekend_2")
           ) : (
-            "niet nodig"
+            tr("p.clusters.database.niet_nodig")
           )}
         </Fact>
-        <Fact label="Proxmox">
+        <Fact label={tr("common.proxmox")}>
           {n.pve_node ? (
             <>
               {n.pve_node}, {n.pve_type === "lxc" ? "CT" : "VM"} {n.vmid}
             </>
           ) : (
-            <span className="text-slate-500">niet gekoppeld</span>
+            <span className="text-slate-500">{tr("p.clusters.database.niet_gekoppeld")}</span>
           )}
         </Fact>
       </dl>
-      {n.existing && <p className="text-slate-600 dark:text-slate-400">Nu: {n.existing}</p>}
+      {n.existing && <p className="text-slate-600 dark:text-slate-400">{tr("p.clusters.database.nu", { existing: n.existing })}</p>}
       {findings.length > 0 && <Findings list={findings} />}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setOpen((o) => !o)}>
-          {open ? "Stappen verbergen" : `${n.steps.length} stappen`}
+          {open ? tr("p.clusters.database.stappen_verbergen") : `${n.steps.length} stappen`}
         </button>
         {n.vip_diff && (
           <button type="button" className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setDiff((o) => !o)}>

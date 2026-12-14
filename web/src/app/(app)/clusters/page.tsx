@@ -13,6 +13,7 @@ import { DriftBadge } from "@/components/drift/Drift";
 import { GradeBadge } from "@/components/risk/Risk";
 import { useBackups } from "@/lib/backups";
 import { environments, typeLabel, useClusters, useCreateCluster, useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function ClustersPage() {
   const clusters = useClusters();
@@ -24,7 +25,7 @@ export default function ClustersPage() {
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [env, setEnv] = useState("");
-  useOpenFlag("nieuw", isAdmin, () => setAdding(true));
+  useOpenFlag(tr("p.clusters.nieuw"), isAdmin, () => setAdding(true));
 
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -42,25 +43,24 @@ export default function ClustersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Clusters"
-        description="Groepen nodes die samen één dienst leveren."
+        title={tr("common.clusters")}
+        description={tr("p.clusters.groepen_nodes_die_samen_een")}
         actions={
           isAdmin &&
           !adding && (
             <>
               <Button variant="secondary" onClick={() => setAdding(true)}>
-                Bestaand cluster toevoegen
-              </Button>
-              <Button onClick={() => router.push("/clusters/uitrollen")}>Cluster uitrollen</Button>
+                {tr("p.clusters.bestaand_cluster_toevoegen")}</Button>
+              <Button onClick={() => router.push("/clusters/uitrollen")}>{tr("p.clusters.cluster_uitrollen")}</Button>
             </>
           )
         }
       />
 
       {adding && (
-        <Card title="Bestaand cluster toevoegen">
+        <Card title={tr("p.clusters.bestaand_cluster_toevoegen")}>
           <ClusterForm
-            submitLabel="Aanmaken"
+            submitLabel={tr("p.clusters.aanmaken")}
             onCancel={() => setAdding(false)}
             onSubmit={async (v) => {
               const c = await create.mutateAsync(v);
@@ -73,20 +73,20 @@ export default function ClustersPage() {
       <QueryState q={clusters}>
         {clusters.data?.length === 0 ? (
           <Empty>
-            Nog geen clusters. {isAdmin ? "Maak er een aan met de knop hierboven." : "Een beheerder kan er een aanmaken."}
+            {tr("common.nog_geen_clusters")}{" "}{isAdmin ? tr("p.clusters.maak_er_een_aan_met") : tr("p.clusters.een_beheerder_kan_er_een")}
           </Empty>
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
               <Input
                 className="max-w-xs"
-                placeholder="Zoeken op naam, type of tag"
-                aria-label="Zoeken"
+                placeholder={tr("p.clusters.zoeken_op_naam_type_of")}
+                aria-label={tr("common.zoeken")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Select className="w-auto" aria-label="Omgeving" value={env} onChange={(e) => setEnv(e.target.value)}>
-                <option value="">Alle omgevingen</option>
+              <Select className="w-auto" aria-label={tr("common.omgeving")} value={env} onChange={(e) => setEnv(e.target.value)}>
+                <option value="">{tr("common.alle_omgevingen")}</option>
                 {environments.map((e) => (
                   <option key={e.value} value={e.value}>
                     {e.label}
@@ -98,13 +98,13 @@ export default function ClustersPage() {
               <table className={tableClass}>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Naam</th>
-                    <th className={thClass}>Status</th>
-                    <th className={thClass}>Type</th>
-                    <th className={thClass}>Omgeving</th>
-                    <th className={`${thClass} text-right`}>Nodes</th>
-                    <th className={`${thClass} text-right`}>VIP&apos;s</th>
-                    <th className={thClass}>Tags</th>
+                    <th className={thClass}>{tr("common.naam")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("p.clusters.type")}</th>
+                    <th className={thClass}>{tr("common.omgeving")}</th>
+                    <th className={`${thClass} text-right`}>{tr("common.nodes")}</th>
+                    <th className={`${thClass} text-right`}>{tr("common.vip_s")}</th>
+                    <th className={thClass}>{tr("p.clusters.tags")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -142,8 +142,7 @@ export default function ClustersPage() {
                   {filtered.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">
-                        Geen clusters gevonden met dit filter.
-                      </td>
+                        {tr("p.clusters.geen_clusters_gevonden_met_dit")}</td>
                     </tr>
                   )}
                 </tbody>

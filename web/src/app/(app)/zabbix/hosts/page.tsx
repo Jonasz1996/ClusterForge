@@ -10,13 +10,14 @@ import { AvailDot, HostLabel, SeverityBadge, ZabbixPage } from "@/components/zab
 import { ApiError } from "@/lib/api/client";
 import { useIsAdmin, useNodes } from "@/lib/inventory";
 import { availLabel, sourceLabel, useZabbixHostLink, zabbixLinks, type ZabbixHost, type ZabbixOverview } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 export default function ZabbixHostsPage() {
   return (
     <Suspense>
       <ZabbixPage
-        title="Zabbix-hosts"
-        description="Elke host in Zabbix met zijn bereikbaarheid, open problemen en de ClusterForge-node waar hij bij hoort. ClusterForge koppelt vanzelf (via Zabbix-agents, de naam of het IP-adres); je kunt het ook met de hand doen."
+        title={tr("p.zabbix.hosts.zabbix_hosts")}
+        description={tr("p.zabbix.hosts.elke_host_in_zabbix_met")}
       >
         {(o) => <Hosts o={o} />}
       </ZabbixPage>
@@ -75,7 +76,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Filter">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={tr("p.zabbix.hosts.filter")}>
           {filters.map((x) => (
             <button
               key={x.key}
@@ -91,20 +92,20 @@ function Hosts({ o }: { o: ZabbixOverview }) {
             </button>
           ))}
         </div>
-        <Input type="search" placeholder="Zoeken…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Zoeken" className="sm:ml-auto sm:w-64" />
+        <Input type="search" placeholder={tr("p.zabbix.hosts.zoeken")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={tr("common.zoeken")} className="sm:ml-auto sm:w-64" />
       </div>
       {list.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen hosts met dit filter.</p>
+        <p className="text-sm text-slate-500">{tr("p.zabbix.hosts.geen_hosts_met_dit_filter")}</p>
       ) : (
         <div className="-mx-5 overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800">
-                <th className={cx(thClass, "pl-5")}>Host</th>
-                <th className={thClass}>Bereikbaar</th>
-                <th className={thClass}>Problemen</th>
-                <th className={thClass}>Via</th>
-                <th className={cx(thClass, "pr-5")}>Koppeling</th>
+                <th className={cx(thClass, "pl-5")}>{tr("common.host")}</th>
+                <th className={thClass}>{tr("p.zabbix.hosts.bereikbaar")}</th>
+                <th className={thClass}>{tr("common.problemen")}</th>
+                <th className={thClass}>{tr("p.zabbix.hosts.via")}</th>
+                <th className={cx(thClass, "pr-5")}>{tr("p.zabbix.hosts.koppeling")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -124,8 +125,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                         h.groups.length > 0 && <span key="g">{h.groups.join(", ")}</span>,
                         h.maintenance && (
                           <span key="m" className="text-violet-600 dark:text-violet-300">
-                            in onderhoud
-                          </span>
+                            {tr("p.zabbix.hosts.in_onderhoud")}</span>
                         ),
                       ]
                         .filter(Boolean)
@@ -139,7 +139,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                   </td>
                   <td className={tdClass}>
                     {!h.enabled ? (
-                      <span className="text-xs text-slate-500">uitgeschakeld</span>
+                      <span className="text-xs text-slate-500">{tr("p.zabbix.hosts.uitgeschakeld")}</span>
                     ) : (
                       <div className="space-y-0.5">
                         {h.interfaces.map((i, n) => (
@@ -152,7 +152,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                         {h.active !== "unknown" && h.active !== "disabled" && (
                           <div className="flex items-center gap-1.5 text-xs">
                             <AvailDot a={h.active} />
-                            <span className="text-slate-500">actieve checks</span>
+                            <span className="text-slate-500">{tr("p.zabbix.hosts.actieve_checks")}</span>
                           </div>
                         )}
                         {h.interfaces.length === 0 && h.active === "unknown" && <span className="text-xs text-slate-500">{availLabel[h.available]}</span>}
@@ -169,7 +169,7 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 text-sm hover:underline"
-                        title="Problemen in Zabbix"
+                        title={tr("p.zabbix.hosts.problemen_in_zabbix")}
                       >
                         <SeverityBadge s={h.worst} />
                         <span className="tabular-nums">{h.problems}</span>
@@ -178,19 +178,17 @@ function Hosts({ o }: { o: ZabbixOverview }) {
                       <span className="text-slate-400">—</span>
                     )}
                   </td>
-                  <td className={cx(tdClass, "text-xs whitespace-nowrap")}>{h.proxy || <span className="text-slate-500">server</span>}</td>
+                  <td className={cx(tdClass, "text-xs whitespace-nowrap")}>{h.proxy || <span className="text-slate-500">{tr("p.zabbix.hosts.server")}</span>}</td>
                   <td className={cx(tdClass, "pr-5 text-xs")}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-slate-500">{h.node ? sourceLabel[h.node.source] ?? h.node.source : "geen node"}</span>
+                      <span className="text-slate-500">{h.node ? sourceLabel[h.node.source] ?? h.node.source : tr("p.zabbix.hosts.geen_node")}</span>
                       {isAdmin && (
                         <button onClick={() => setEdit(h)} className="font-medium text-brand-700 hover:underline dark:text-sky-300">
-                          Wijzigen
-                        </button>
+                          {tr("common.wijzigen")}</button>
                       )}
                       {links && (
                         <a href={links.host(h.hostid)} target="_blank" rel="noreferrer" className="text-slate-500 hover:underline">
-                          Zabbix ↗
-                        </a>
+                          {tr("p.zabbix.hosts.zabbix")}</a>
                       )}
                     </div>
                   </td>
@@ -221,7 +219,7 @@ function LinkDialog({ host, o, onClose }: { host: ZabbixHost; o: ZabbixOverview;
     const v = choice === "auto" ? { hostid: host.hostid, reset: true as const } : { hostid: host.hostid, node_id: choice === "none" ? null : choice };
     save.mutate(v, {
       onSuccess: () => {
-        toast("Koppeling bewaard; het overzicht wordt bijgewerkt.");
+        toast(tr("p.zabbix.hosts.koppeling_bewaard_het_overzicht_wordt"));
         onClose();
       },
       onError: (e) => {
@@ -231,15 +229,13 @@ function LinkDialog({ host, o, onClose }: { host: ZabbixHost; o: ZabbixOverview;
     });
   };
   return (
-    <Modal title={`Koppeling van ${host.name}`} onClose={onClose}>
+    <Modal title={tr("p.zabbix.hosts.koppeling_van", { name: host.name })} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Nu: {host.node ? `${host.node.hostname} (${sourceLabel[host.node.source] ?? host.node.source})` : "geen ClusterForge-node"}. Een node hoort bij hoogstens
-          één host; kies je een node die al bij een andere host hoort, dan verhuist hij.
-        </p>
-        <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label="Node">
-          <option value="auto">Automatisch (via Zabbix-agents, naam of IP-adres)</option>
-          <option value="none">Hoort bij geen enkele node</option>
+          {tr("p.zabbix.hosts.nu")}{" "}{host.node ? `${host.node.hostname} (${sourceLabel[host.node.source] ?? host.node.source})` : tr("p.zabbix.hosts.geen_clusterforge_node")}{tr("p.zabbix.hosts.een_node_hoort_bij_hoogstens")}</p>
+        <Select value={choice} onChange={(e) => setChoice(e.target.value)} aria-label={tr("common.node")}>
+          <option value="auto">{tr("p.zabbix.hosts.automatisch_via_zabbix_agents_naam")}</option>
+          <option value="none">{tr("p.zabbix.hosts.hoort_bij_geen_enkele_node")}</option>
           {sorted.map((n) => (
             <option key={n.id} value={n.id}>
               {n.hostname}
@@ -249,15 +245,13 @@ function LinkDialog({ host, o, onClose }: { host: ZabbixHost; o: ZabbixOverview;
           ))}
         </Select>
         {save.isError && !(save.error instanceof ApiError && save.error.status === 404) && (
-          <Alert>{save.error instanceof ApiError ? save.error.message : "Bewaren mislukte."}</Alert>
+          <Alert>{save.error instanceof ApiError ? save.error.message : tr("common.bewaren_mislukte_2")}</Alert>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button onClick={submit} disabled={save.isPending}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>
