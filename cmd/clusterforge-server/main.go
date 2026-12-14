@@ -382,6 +382,7 @@ func serve() error {
 	abt.Build.Image = self.CurrentImage()
 	abt.Self = self
 	loc := locale.NewService(pool)
+	go loc.Watch(ctx)
 	go self.WatchStandbys(ctx, 2*time.Minute, roMon.ReadOnly)
 	// Fase 10: pakketten en Docker bijwerken, en eigen commando's draaien.
 	upd := updates.NewService(pool, ev, runner, bus)

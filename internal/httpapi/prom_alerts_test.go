@@ -36,7 +36,11 @@ func TestPromAlertsUseRealMetrics(t *testing.T) {
 			names[m[1]] = true
 		}
 	}
-	used := regexp.MustCompile(`clusterforge_[a-z0-9_]+`).FindAllString(string(b), -1)
+	// Niet de vertaalsleutels (tr("l.promalerts.clusterforge_…")).
+	var used []string
+	for _, m := range regexp.MustCompile(`(?:^|[^.\w])(clusterforge_[a-z0-9_]+)`).FindAllStringSubmatch(string(b), -1) {
+		used = append(used, m[1])
+	}
 	if len(used) < 20 {
 		t.Fatalf("maar %d metrieken in de alarmen; klopt de zoekopdracht nog?", len(used))
 	}
