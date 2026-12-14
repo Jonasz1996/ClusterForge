@@ -21,6 +21,7 @@ func TestCheckSingleDatabase(t *testing.T) {
 		}
 		if name == "vaultx" {
 			in["public_url"] = "https://vaultx.example.be"
+			in["trusted_proxies"] = "192.0.2.10"
 		}
 		values, err := tpl.Validate(in)
 		if err != nil {
