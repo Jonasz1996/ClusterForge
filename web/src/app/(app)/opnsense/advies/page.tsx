@@ -6,13 +6,14 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { readNode, useOpnAdvice, useOpnAdviceApply, useOpnAdviceIgnore, type OpnAdviceItem, type OpnCluster } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnAdvicePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Regeladvies"
-        description="Voorstellen voor je firewallregels uit wat ClusterForge weet: verkeer dat geblokkeerd werd naar een poort waarop een node echt luistert, dubbele regels, regels die nooit raken omdat een eerdere alles al afvangt, regels zonder treffer in 30 dagen en regels die veel van internet doorlaten. Niets gebeurt vanzelf: je kiest, tikt de naam van het cluster over en de wijziging gaat met herstelpunt en terugdraaitimer."
+        title={tr("p.opnsense.advies.regeladvies")}
+        description={tr("p.opnsense.advies.voorstellen_voor_je_firewallregels_uit")}
       />
       <Suspense>
         <OpnGate>{(c) => <Advice key={c.key} c={c} />}</OpnGate>
@@ -24,13 +25,13 @@ export default function OpnAdvicePage() {
 type Result = { kind: "success"; job: Job } | { kind: "error"; message: string } | null;
 
 const groups: { kind: OpnAdviceItem["kind"]; title: string; tone: "green" | "blue" | "red" | "amber" | "slate" }[] = [
-  { kind: "wan", title: "Let op: open naar internet", tone: "red" },
-  { kind: "open", title: "Geblokkeerd, maar er luistert iets", tone: "green" },
-  { kind: "shadow", title: "Regels die nooit raken", tone: "amber" },
-  { kind: "dup", title: "Dubbele regels", tone: "amber" },
-  { kind: "unused", title: "Geen treffer in 30 dagen", tone: "slate" },
-  { kind: "vlan", title: "VLAN's zonder verkeer", tone: "slate" },
-  { kind: "vip", title: "Naar het VIP (na uitrol, overname of verhuizing)", tone: "blue" },
+  { kind: "wan", title: tr("p.opnsense.advies.let_op_open_naar_internet"), tone: "red" },
+  { kind: "open", title: tr("p.opnsense.advies.geblokkeerd_maar_er_luistert_iets"), tone: "green" },
+  { kind: "shadow", title: tr("p.opnsense.advies.regels_die_nooit_raken"), tone: "amber" },
+  { kind: "dup", title: tr("p.opnsense.advies.dubbele_regels"), tone: "amber" },
+  { kind: "unused", title: tr("p.opnsense.advies.geen_treffer_in_30_dagen"), tone: "slate" },
+  { kind: "vlan", title: tr("p.opnsense.advies.vlan_s_zonder_verkeer"), tone: "slate" },
+  { kind: "vip", title: tr("p.opnsense.advies.naar_het_vip_na_uitrol"), tone: "blue" },
 ];
 
 function Advice({ c }: { c: OpnCluster }) {
@@ -59,18 +60,17 @@ function Advice({ c }: { c: OpnCluster }) {
       {admin && items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Button disabled={picked.length === 0} onClick={() => setOpen(true)}>
-            Gekozen toepassen ({picked.length})
-          </Button>
-          <span className="text-slate-500">Kies de voorstellen die je wilt; hoogstens 50 tegelijk.</span>
+            {tr("common.gekozen_toepassen", { count: picked.length })}</Button>
+          <span className="text-slate-500">{tr("p.opnsense.advies.kies_de_voorstellen_die_je")}</span>
         </div>
       )}
       {!a.data ? (
-        <Card title="Regeladvies">
-          <p className="text-sm text-slate-500">Laden…</p>
+        <Card title={tr("p.opnsense.advies.regeladvies")}>
+          <p className="text-sm text-slate-500">{tr("common.laden")}</p>
         </Card>
       ) : items.length === 0 ? (
-        <Card title="Regeladvies">
-          <p className="text-sm text-slate-500">Geen voorstellen. De regels zien er netjes uit.</p>
+        <Card title={tr("p.opnsense.advies.regeladvies")}>
+          <p className="text-sm text-slate-500">{tr("p.opnsense.advies.geen_voorstellen_de_regels_zien")}</p>
         </Card>
       ) : (
         groups
@@ -86,7 +86,7 @@ function Advice({ c }: { c: OpnCluster }) {
                         <input
                           type="checkbox"
                           className="mt-1"
-                          aria-label={`Kies ${it.title}`}
+                          aria-label={tr("common.kies", { title: it.title })}
                           checked={picked.includes(it.key)}
                           onChange={(e) => setPicked((p) => (e.target.checked ? [...p, it.key] : p.filter((k) => k !== it.key)))}
                         />
@@ -96,7 +96,7 @@ function Advice({ c }: { c: OpnCluster }) {
                       <div className="min-w-0 flex-1">
                         <div>
                           <Badge tone={g.tone}>
-                            {it.op === "add" ? "nieuwe regel" : it.op === "del" ? "weg" : it.kind === "vip" ? "doel wijzigen" : it.op === "set" ? "uitzetten" : it.kind === "vlan" ? "lijkt ongebruikt" : "let op"}
+                            {it.op === "add" ? tr("p.opnsense.advies.nieuwe_regel") : it.op === "del" ? tr("common.weg") : it.kind === "vip" ? tr("p.opnsense.advies.doel_wijzigen") : it.op === "set" ? tr("common.uitzetten_2") : it.kind === "vlan" ? tr("p.opnsense.advies.lijkt_ongebruikt") : tr("p.opnsense.advies.let_op")}
                           </Badge>{" "}
                           {it.title}
                         </div>
@@ -108,7 +108,7 @@ function Advice({ c }: { c: OpnCluster }) {
                           className="text-xs whitespace-nowrap text-slate-500 underline"
                           onClick={() => ignore.mutate({ key: it.key, ignore: !it.ignored })}
                         >
-                          {it.ignored ? "niet meer negeren" : "negeren"}
+                          {it.ignored ? tr("common.niet_meer_negeren") : tr("p.opnsense.advies.negeren")}
                         </button>
                       )}
                     </li>
@@ -119,10 +119,10 @@ function Advice({ c }: { c: OpnCluster }) {
       )}
       {open && a.data && (
         <ActionDialog
-          title="Regeladvies toepassen"
+          title={tr("p.opnsense.advies.regeladvies_toepassen")}
           confirm={a.data.confirm}
           prod={c.environment === "prod"}
-          label="Toepassen"
+          label={tr("common.toepassen")}
           start={(b) => apply.mutateAsync({ keys: picked, ...b })}
           onClose={() => setOpen(false)}
           onDone={(j) => {
@@ -131,7 +131,7 @@ function Advice({ c }: { c: OpnCluster }) {
             setResult({ kind: "success", job: j });
           }}
         >
-          <p>Deze wijzigingen gaan als één wijziging naar {a.data.firewall}, met herstelpunt, terugdraaitimer en proeven:</p>
+          <p>{tr("p.opnsense.advies.deze_wijzigingen_gaan_als_een", { firewall: a.data.firewall })}</p>
           <ul className="list-disc pl-5">
             {chosen.map((i) => (
               <li key={i.key}>{i.title}</li>

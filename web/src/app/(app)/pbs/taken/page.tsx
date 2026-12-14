@@ -6,11 +6,12 @@ import { PbsGate } from "@/components/pbs/bits";
 import { PbsTaskTable } from "@/components/pbs/Tasks";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { pbsTaskLabel, pbsWorkerID, usePbsGet, type PbsServer, type PbsTask } from "@/lib/pbs";
+import { tr } from "@/lib/tr";
 
 export default function PbsTasksPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="PBS-taken" description="Wat de Backup Server deed: back-ups, verificaties, garbage collection, prune en sync. Klik een taak voor het volledige log; een lopende taak kun je stoppen." />
+      <PageHeader title={tr("p.pbs.taken.pbs_taken")} description={tr("p.pbs.taken.wat_de_backup_server_deed")} />
       <Suspense>
         <PbsGate>{(s) => <TasksView key={s.node_id} srv={s} />}</PbsGate>
       </Suspense>
@@ -41,9 +42,9 @@ function TasksView({ srv }: { srv: PbsServer }) {
     <Card>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <Field label="Soort" htmlFor="t-type">
+          <Field label={tr("common.soort")} htmlFor="t-type">
             <Select id="t-type" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Alle</option>
+              <option value="">{tr("common.alle_2")}</option>
               {types.map((t) => (
                 <option key={t} value={t}>
                   {pbsTaskLabel(t)}
@@ -51,9 +52,9 @@ function TasksView({ srv }: { srv: PbsServer }) {
               ))}
             </Select>
           </Field>
-          <Field label="Datastore" htmlFor="t-store">
+          <Field label={tr("common.datastore")} htmlFor="t-store">
             <Select id="t-store" value={store} onChange={(e) => setStore(e.target.value)}>
-              <option value="">Alle</option>
+              <option value="">{tr("common.alle_2")}</option>
               {srv.datastores.map((d) => (
                 <option key={d} value={d}>
                   {d}
@@ -61,17 +62,15 @@ function TasksView({ srv }: { srv: PbsServer }) {
               ))}
             </Select>
           </Field>
-          <Field label="Zoeken" htmlFor="t-search">
-            <Input id="t-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="VMID, gebruiker, soort" />
+          <Field label={tr("common.zoeken")} htmlFor="t-search">
+            <Input id="t-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("p.pbs.taken.vmid_gebruiker_soort")} />
           </Field>
           <label className="flex items-end gap-2 pb-2 text-sm">
             <input type="checkbox" checked={errors} onChange={(e) => setErrors(e.target.checked)} />
-            Alleen mislukte
-          </label>
+            {tr("p.pbs.taken.alleen_mislukte")}</label>
           <label className="flex items-end gap-2 pb-2 text-sm">
             <input type="checkbox" checked={running} onChange={(e) => setRunning(e.target.checked)} />
-            Alleen lopende
-          </label>
+            {tr("p.pbs.taken.alleen_lopende")}</label>
         </div>
         <QueryState q={q}>
           <PbsTaskTable id={srv.node_id} tasks={list} />

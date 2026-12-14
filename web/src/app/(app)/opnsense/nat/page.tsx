@@ -9,14 +9,12 @@ import { Button, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { readNode, useOpnGet, type OpnCluster, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnNatPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="NAT"
-        description="Port forwards, uitgaande NAT, 1:1 en NPT van OPNsense, gelezen op de master. Een wijziging raakt mogelijk de toegang, dus ze gaat altijd met herstelpunt, terugdraaitimer en proeven, en je tikt de naam van het cluster over."
-      />
+      <PageHeader title="NAT" description={tr("p.opnsense.nat.port_forwards_uitgaande_nat_1")} />
       <Suspense>
         <OpnGate>{(c) => <Nat key={c.key} c={c} />}</OpnGate>
       </Suspense>
@@ -52,48 +50,48 @@ const protocols: [string, string][] = [
 
 const sections: Section[] = [
   {
-    title: "Port forwards",
+    title: tr("p.opnsense.nat.port_forwards"),
     ctrl: "d_nat",
-    what: "port forward",
+    what: tr("p.opnsense.nat.port_forward"),
     descr: "descr",
     cols: [
-      ["interface", "Interface"],
-      ["protocol", "Protocol"],
-      ["destination.network", "Doel"],
-      ["destination.port", "Poort"],
-      ["target", "Naar"],
-      ["local-port", "Lokale poort"],
-      ["descr", "Omschrijving"],
+      ["interface", tr("common.interface")],
+      ["protocol", tr("common.protocol")],
+      ["destination.network", tr("common.doel")],
+      ["destination.port", tr("common.poort")],
+      ["target", tr("common.naar")],
+      ["local-port", tr("p.opnsense.nat.lokale_poort")],
+      ["descr", tr("common.omschrijving")],
     ],
     fields: (n, r) => [
-      { key: "interface", label: "Interface", kind: "select", options: ifaces(n, r?.interface) },
-      { key: "protocol", label: "Protocol", kind: "select", options: protocols },
-      { key: "destination.network", label: "Doel", hint: "Meestal wanip of een CARP-VIP" },
-      { key: "destination.port", label: "Poort", hint: "Bijvoorbeeld 443 of 8000-8010" },
-      { key: "target", label: "Naar adres", hint: "Intern adres of alias" },
-      { key: "local-port", label: "Lokale poort" },
-      { key: "descr", label: "Omschrijving", wide: true },
+      { key: "interface", label: tr("common.interface"), kind: "select", options: ifaces(n, r?.interface) },
+      { key: "protocol", label: tr("common.protocol"), kind: "select", options: protocols },
+      { key: "destination.network", label: tr("common.doel"), hint: tr("p.opnsense.nat.meestal_wanip_of_een_carp") },
+      { key: "destination.port", label: tr("common.poort"), hint: tr("p.opnsense.nat.bijvoorbeeld_443_of_8000_8010") },
+      { key: "target", label: tr("p.opnsense.nat.naar_adres"), hint: tr("p.opnsense.nat.intern_adres_of_alias") },
+      { key: "local-port", label: tr("p.opnsense.nat.lokale_poort") },
+      { key: "descr", label: tr("common.omschrijving"), wide: true },
     ],
     defaults: { protocol: "tcp", "destination.network": "wanip" },
   },
   {
-    title: "Uitgaande NAT",
+    title: tr("p.opnsense.nat.uitgaande_nat"),
     ctrl: "source_nat",
     what: "uitgaande NAT-regel",
     descr: "description",
     cols: [
-      ["interface", "Interface"],
-      ["source_net", "Bron"],
-      ["destination_net", "Doel"],
-      ["target", "Vertaling"],
-      ["description", "Omschrijving"],
+      ["interface", tr("common.interface")],
+      ["source_net", tr("common.bron")],
+      ["destination_net", tr("common.doel")],
+      ["target", tr("p.opnsense.nat.vertaling")],
+      ["description", tr("common.omschrijving")],
     ],
     fields: (n, r) => [
-      { key: "interface", label: "Interface", kind: "select", options: ifaces(n, r?.interface) },
-      { key: "source_net", label: "Bron" },
-      { key: "destination_net", label: "Doel" },
-      { key: "target", label: "Vertaling", hint: "Adres of CARP-VIP waarachter het verkeer naar buiten gaat" },
-      { key: "description", label: "Omschrijving", wide: true },
+      { key: "interface", label: tr("common.interface"), kind: "select", options: ifaces(n, r?.interface) },
+      { key: "source_net", label: tr("common.bron") },
+      { key: "destination_net", label: tr("common.doel") },
+      { key: "target", label: tr("p.opnsense.nat.vertaling"), hint: tr("p.opnsense.nat.adres_of_carp_vip_waarachter") },
+      { key: "description", label: tr("common.omschrijving"), wide: true },
     ],
     defaults: { source_net: "any", destination_net: "any" },
   },
@@ -103,22 +101,22 @@ const sections: Section[] = [
     what: "1:1-regel",
     descr: "description",
     cols: [
-      ["interface", "Interface"],
-      ["external", "Extern"],
-      ["source_net", "Intern"],
-      ["description", "Omschrijving"],
+      ["interface", tr("common.interface")],
+      ["external", tr("p.opnsense.nat.extern")],
+      ["source_net", tr("p.opnsense.nat.intern")],
+      ["description", tr("common.omschrijving")],
     ],
   },
   {
     title: "NPT",
     ctrl: "npt",
-    what: "NPT-regel",
+    what: tr("p.opnsense.nat.npt_regel"),
     descr: "description",
     cols: [
-      ["interface", "Interface"],
-      ["source_net", "Intern"],
-      ["destination_net", "Extern"],
-      ["description", "Omschrijving"],
+      ["interface", tr("common.interface")],
+      ["source_net", tr("p.opnsense.nat.intern")],
+      ["destination_net", tr("p.opnsense.nat.extern")],
+      ["description", tr("common.omschrijving")],
     ],
   },
 ];
@@ -174,18 +172,18 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
   return (
     <Card title={`${s.title}${q.data ? ` · ${rows.length}` : ""}`}>
       {q.isError ? (
-        <p className="text-sm text-slate-500">Niet beschikbaar via de API op deze OPNsense-versie ({(q.error as Error).message}).</p>
+        <p className="text-sm text-slate-500">{tr("p.opnsense.nat.niet_beschikbaar_via_de_api", { message: (q.error as Error).message })}</p>
       ) : (
         <>
           {admin && s.fields && (
             <div className="mb-3">
               <Button variant="secondary" onClick={() => setEdit("new")}>
-                {s.ctrl === "d_nat" ? "Port forward toevoegen" : "Regel toevoegen"}
+                {s.ctrl === "d_nat" ? tr("p.opnsense.nat.port_forward_toevoegen") : tr("common.regel_toevoegen")}
               </Button>
             </div>
           )}
           {rows.length === 0 ? (
-            <p className="text-sm text-slate-500">Geen regels.</p>
+            <p className="text-sm text-slate-500">{tr("p.opnsense.nat.geen_regels")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
@@ -212,7 +210,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
                           <span className="flex gap-2 text-slate-500">
                             {s.fields && (
                               <button type="button" className="underline" onClick={() => setEdit(r)}>
-                                wijzigen
+                                {tr("common.wijzigen_2")}
                               </button>
                             )}
                             <button
@@ -225,7 +223,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
                                 })
                               }
                             >
-                              {on(r) ? "uitzetten" : "aanzetten"}
+                              {on(r) ? tr("common.uitzetten_2") : tr("common.aanzetten_2")}
                             </button>
                             <button
                               type="button"
@@ -237,7 +235,7 @@ function SectionCard({ n, s, admin, onChange }: { n: OpnFirewall; s: Section; ad
                                 })
                               }
                             >
-                              verwijderen
+                              {tr("common.verwijderen_2")}
                             </button>
                           </span>
                         </td>

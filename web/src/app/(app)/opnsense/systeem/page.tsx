@@ -9,13 +9,14 @@ import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/
 import { useMe } from "@/lib/auth";
 import { readNode, roleLabel, useOpnSystem, type OpnCluster, type OpnLegacyEdit, type OpnSysIface, type OpnSysNode } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnSystemPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Interfaces en systeem"
-        description="Interfaces toewijzen en hun adres, en de systeeminstellingen (hostnaam, domein, DNS-servers, tijdservers, tijdzone) van elke firewall. Die gelden per firewall en gaan niet mee met de sync naar de backup. Elke wijziging gaat met herstelpunt en terugdraaitimer: verlies je de verbinding, dan zet de firewall zelf de oude configuratie terug."
+        title={tr("p.opnsense.systeem.interfaces_en_systeem")}
+        description={tr("p.opnsense.systeem.interfaces_toewijzen_en_hun_adres")}
       />
       <Suspense>
         <OpnGate>{(c) => <System key={c.key} c={c} />}</OpnGate>
@@ -35,7 +36,7 @@ function System({ c }: { c: OpnCluster }) {
   const [pick, setPick] = useState<string>("");
   const [pending, setPending] = useState<Pending>(null);
   const [result, setResult] = useState<Result>(null);
-  if (!admin) return <Alert kind="info">Alleen een beheerder ziet en wijzigt interfaces en systeem.</Alert>;
+  if (!admin) return <Alert kind="info">{tr("p.opnsense.systeem.alleen_een_beheerder_ziet_en")}</Alert>;
   const nodes = q.data?.nodes ?? [];
   const n = nodes.find((x) => x.node_id === pick) ?? nodes[0];
   return (
@@ -45,8 +46,8 @@ function System({ c }: { c: OpnCluster }) {
       {q.isError && <Alert>{(q.error as Error).message}</Alert>}
       {nodes.length > 1 && (
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-slate-500">Firewall</span>
-          <Select aria-label="Firewall" value={n?.node_id ?? ""} onChange={(e) => setPick(e.target.value)} className="w-auto">
+          <span className="text-slate-500">{tr("common.firewall")}</span>
+          <Select aria-label={tr("common.firewall")} value={n?.node_id ?? ""} onChange={(e) => setPick(e.target.value)} className="w-auto">
             {nodes.map((x) => (
               <option key={x.node_id} value={x.node_id}>
                 {x.hostname} ({roleLabel[x.role] ?? x.role})
@@ -56,13 +57,13 @@ function System({ c }: { c: OpnCluster }) {
         </div>
       )}
       {!q.data ? (
-        <p className="text-sm text-slate-500">Laden…</p>
+        <p className="text-sm text-slate-500">{tr("common.laden")}</p>
       ) : !n ? null : n.error ? (
         <Alert>{n.error}</Alert>
       ) : (
         <>
           {!n.legacy && (
-            <Alert kind="info">De agent op {n.hostname} is te oud om dit te wijzigen (protocol 56 nodig): Nodes → Agents bijwerken.</Alert>
+            <Alert kind="info">{tr("p.opnsense.systeem.de_agent_op_is_te", { hostname: n.hostname })}</Alert>
           )}
           <TileGrid>
             <Win>
@@ -85,7 +86,7 @@ function System({ c }: { c: OpnCluster }) {
               {pending.edits.map((e, i) => (
                 <li key={i}>
                   {e.section === "interfaces" ? `${e.key}: ` : ""}
-                  {e.field} {e.delete ? "weghalen" : `= ${e.value || "(leeg)"}`}
+                  {e.field} {e.delete ? tr("common.weghalen_2") : `= ${e.value || "(leeg)"}`}
                 </li>
               ))}
             </ul>
@@ -113,7 +114,7 @@ function SystemCard({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
     </Field>
   );
   return (
-    <Card title="Systeem">
+    <Card title={tr("common.systeem_2")}>
       <form
         className="space-y-3 text-sm"
         onSubmit={(e) => {
@@ -121,15 +122,14 @@ function SystemCard({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
           onChange(edits);
         }}
       >
-        {row("hostname", "Hostnaam")}
-        {row("domain", "Domein")}
-        {row("dnsserver", "DNS-servers", "Met komma's, zoals 9.9.9.9, 1.1.1.1")}
-        {row("timeservers", "Tijdservers", "Met spaties, zoals 0.be.pool.ntp.org 1.be.pool.ntp.org")}
-        {row("timezone", "Tijdzone", "Zoals Europe/Brussels")}
+        {row("hostname", tr("p.opnsense.systeem.hostnaam"))}
+        {row("domain", tr("p.opnsense.systeem.domein"))}
+        {row("dnsserver", tr("common.dns_servers"), tr("p.opnsense.systeem.met_komma_s_zoals_9"))}
+        {row("timeservers", tr("p.opnsense.systeem.tijdservers"), tr("p.opnsense.systeem.met_spaties_zoals_0_be"))}
+        {row("timezone", tr("p.opnsense.systeem.tijdzone"), tr("p.opnsense.systeem.zoals_europe_brussels"))}
         <div className="flex justify-end">
           <Button type="submit" disabled={!n.legacy || edits.length === 0}>
-            Wijzigen ({edits.length})
-          </Button>
+            {tr("p.opnsense.systeem.wijzigen", { count: edits.length })}</Button>
         </div>
       </form>
     </Card>
@@ -142,17 +142,17 @@ function Interfaces({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
   const [edit, setEdit] = useState<OpnSysIface | null>(null);
   const [assign, setAssign] = useState("");
   return (
-    <Card title={`Interfaces · ${n.interfaces.length}`}>
+    <Card title={tr("p.opnsense.systeem.interfaces", { count: n.interfaces.length })}>
       <div className="space-y-3">
         <div className="overflow-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Interface</th>
-                <th className={thClass}>Apparaat</th>
-                <th className={thClass}>IPv4</th>
-                <th className={thClass}>IPv6</th>
-                <th className={thClass}>Gateway</th>
+                <th className={thClass}>{tr("common.interface")}</th>
+                <th className={thClass}>{tr("common.apparaat")}</th>
+                <th className={thClass}>{tr("common.ipv4")}</th>
+                <th className={thClass}>{tr("common.ipv6")}</th>
+                <th className={thClass}>{tr("common.gateway")}</th>
                 <th className={thClass} />
               </tr>
             </thead>
@@ -161,7 +161,7 @@ function Interfaces({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
                 <tr key={i.key}>
                   <td className={tdClass}>
                     {i.descr || i.key.toUpperCase()} <span className="font-mono text-xs text-slate-500">{i.key}</span>{" "}
-                    {!i.enabled && <Badge tone="slate">uit</Badge>}
+                    {!i.enabled && <Badge tone="slate">{tr("common.uit")}</Badge>}
                   </td>
                   <td className={`${tdClass} font-mono text-xs`}>{i.device}</td>
                   <td className={`${tdClass} font-mono text-xs`}>{i.ipaddr ? `${i.ipaddr}${i.subnet ? "/" + i.subnet : ""}` : "–"}</td>
@@ -172,8 +172,7 @@ function Interfaces({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
                   <td className={`${tdClass} text-right`}>
                     {n.legacy && (
                       <button type="button" className="text-xs text-slate-500 underline" onClick={() => setEdit(i)}>
-                        wijzigen
-                      </button>
+                        {tr("common.wijzigen_2")}</button>
                     )}
                   </td>
                 </tr>
@@ -183,9 +182,9 @@ function Interfaces({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
         </div>
         {n.legacy && n.free.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-slate-500">Vrij apparaat toewijzen als {n.next_key}:</span>
-            <Select aria-label="Apparaat" value={assign} onChange={(e) => setAssign(e.target.value)} className="w-auto">
-              <option value="">Kies…</option>
+            <span className="text-slate-500">{tr("p.opnsense.systeem.vrij_apparaat_toewijzen_als", { next_key: n.next_key })}</span>
+            <Select aria-label={tr("common.apparaat")} value={assign} onChange={(e) => setAssign(e.target.value)} className="w-auto">
+              <option value="">{tr("common.kies_2")}</option>
               {n.free.map((d) => (
                 <option key={d} value={d}>
                   {d}
@@ -202,9 +201,8 @@ function Interfaces({ n, onChange }: { n: OpnSysNode; onChange: (e: OpnLegacyEdi
                 ])
               }
             >
-              Toewijzen
-            </Button>
-            <span className="text-xs text-slate-500">Daarna geef je het een naam, adres en zet je het aan.</span>
+              {tr("p.opnsense.systeem.toewijzen")}</Button>
+            <span className="text-xs text-slate-500">{tr("p.opnsense.systeem.daarna_geef_je_het_een")}</span>
           </div>
         )}
       </div>
@@ -257,27 +255,24 @@ function IfaceDialog({ i, onClose, onSave }: { i: OpnSysIface; onClose: () => vo
   );
   const wan = i.key === "wan";
   return (
-    <Modal title={`Interface ${i.descr || i.key} wijzigen`} onClose={onClose}>
+    <Modal title={tr("p.opnsense.systeem.interface_wijzigen", { descr: i.descr || i.key })} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        {wan && <Alert kind="info">Dit is de WAN. Een fout adres neemt internet weg; de terugdraaitimer zet het dan terug.</Alert>}
-        {txt("descr", "Naam")}
+        {wan && <Alert kind="info">{tr("p.opnsense.systeem.dit_is_de_wan_een")}</Alert>}
+        {txt("descr", tr("common.naam"))}
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={v.enable} onChange={(e) => setV({ ...v, enable: e.target.checked })} /> Aan
-        </label>
+          <input type="checkbox" checked={v.enable} onChange={(e) => setV({ ...v, enable: e.target.checked })} /> {" "}{tr("common.aan")}</label>
         <div className="grid grid-cols-2 gap-3">
-          {txt("ipaddr", "IPv4-adres", "Een adres, dhcp of leeg")}
-          {txt("subnet", "Prefix", "Zoals 24")}
-          {txt("ipaddrv6", "IPv6-adres", "Een adres, dhcp6, slaac of leeg")}
-          {txt("subnetv6", "IPv6-prefix", "Zoals 64")}
+          {txt("ipaddr", tr("p.opnsense.systeem.ipv4_adres"), tr("p.opnsense.systeem.een_adres_dhcp_of_leeg"))}
+          {txt("subnet", tr("p.opnsense.systeem.prefix"), tr("p.opnsense.systeem.zoals_24"))}
+          {txt("ipaddrv6", tr("p.opnsense.systeem.ipv6_adres"), tr("p.opnsense.systeem.een_adres_dhcp6_slaac_of"))}
+          {txt("subnetv6", tr("p.opnsense.systeem.ipv6_prefix"), tr("p.opnsense.systeem.zoals_64"))}
         </div>
-        {txt("gateway", "Gateway (naam)", "Zoals WAN_DHCP; leeg voor geen")}
+        {txt("gateway", tr("p.opnsense.systeem.gateway_naam"), tr("p.opnsense.systeem.zoals_wan_dhcp_leeg_voor"))}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button disabled={edits.length === 0} onClick={() => onSave(edits)}>
-            Verder ({edits.length})
-          </Button>
+            {tr("p.opnsense.systeem.verder", { count: edits.length })}</Button>
         </div>
       </div>
     </Modal>

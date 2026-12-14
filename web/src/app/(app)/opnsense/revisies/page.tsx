@@ -7,6 +7,7 @@ import { Alert, Button, Card, PageHeader, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { opnDiff, readNode, revisionTime, useOpnRevisions, type OpnCall, type OpnCluster, type OpnDiff } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 const noCalls: OpnCall[] = [];
 
@@ -14,8 +15,8 @@ export default function OpnRevisionsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Revisies"
-        description="Elke wijziging aan een OPNsense-firewall schrijft een revisie van config.xml. Vergelijk twee revisies, of de configuratie van de master met die van de backup. Wachtwoorden, sleutels en certificaten haalt de agent eruit voor ze de firewall verlaten."
+        title={tr("common.revisies")}
+        description={tr("p.opnsense.revisies.elke_wijziging_aan_een_opnsense")}
       />
       <Suspense>
         <OpnGate>{(c) => <Revisions key={c.key} c={c} />}</OpnGate>
@@ -48,7 +49,7 @@ function Revisions({ c }: { c: OpnCluster }) {
     try {
       setDiff(await opnDiff(nodeId, from, to, other));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Vergelijken mislukt");
+      setError(e instanceof Error ? e.message : tr("p.opnsense.revisies.vergelijken_mislukt"));
       setDiff(null);
     } finally {
       setBusy(false);
@@ -67,8 +68,7 @@ function Revisions({ c }: { c: OpnCluster }) {
           restore={restore}
           before={
             <p className="mt-2 text-slate-600 dark:text-slate-300">
-              De hele configuratie gaat terug naar die revisie, daarna herlaadt de firewall alle diensten.
-              {c.ha ? " De backup krijgt ze via de sync." : ""}
+              {tr("p.opnsense.revisies.de_hele_configuratie_gaat_terug")}{c.ha ? tr("p.opnsense.revisies.de_backup_krijgt_ze_via") : ""}
             </p>
           }
           onClose={() => setRestore(null)}
@@ -82,8 +82,7 @@ function Revisions({ c }: { c: OpnCluster }) {
         {c.nodes.length > 1 && (
           <>
             <label htmlFor="opn-rev-node" className="text-slate-500">
-              Firewall
-            </label>
+              {tr("common.firewall")}</label>
             <Select
               id="opn-rev-node"
               value={nodeId}
@@ -105,12 +104,10 @@ function Revisions({ c }: { c: OpnCluster }) {
         {admin && (
           <>
             <Button variant="secondary" disabled={pick.length !== 2 || busy} onClick={() => run(older(pick, q.data), newer(pick, q.data))}>
-              Vergelijk de twee gekozen
-            </Button>
+              {tr("p.opnsense.revisies.vergelijk_de_twee_gekozen")}</Button>
             {others.map((o) => (
               <Button key={o.node_id} variant="secondary" disabled={busy} onClick={() => run("current", "current", o.node_id)}>
-                Vergelijk met {o.hostname}
-              </Button>
+                {tr("p.opnsense.revisies.vergelijk_met", { hostname: o.hostname })}</Button>
             ))}
           </>
         )}
@@ -118,7 +115,7 @@ function Revisions({ c }: { c: OpnCluster }) {
       {error && <Alert>{error}</Alert>}
       {diff && (
         <Card
-          title={diff.changed === 0 ? "Geen verschil" : diff.changed < 0 ? "Te groot om te vergelijken" : `${diff.changed} regels anders`}
+          title={diff.changed === 0 ? tr("p.opnsense.revisies.geen_verschil") : diff.changed < 0 ? tr("p.opnsense.revisies.te_groot_om_te_vergelijken") : `${diff.changed} regels anders`}
         >
           {diff.changed > 0 && (
             <pre className="max-h-[32rem] overflow-auto rounded-md bg-slate-900 p-3 text-xs leading-relaxed text-slate-100 dark:bg-black">
@@ -136,13 +133,11 @@ function Revisions({ c }: { c: OpnCluster }) {
           )}
           {diff.from === "current" && diff.to === "current" && (
             <p className="mt-2 text-xs text-slate-500">
-              Het revisieblok en de hostname tellen niet mee. Onderdelen die OPNsense niet synchroniseert (interfaces, CARP-skew,
-              pfsync-instellingen) horen wel te verschillen.
-            </p>
+              {tr("p.opnsense.revisies.het_revisieblok_en_de_hostname")}</p>
           )}
         </Card>
       )}
-      <Card title={`Revisies van ${node?.hostname ?? ""}`}>
+      <Card title={tr("p.opnsense.revisies.revisies_van", { hostname: node?.hostname ?? "" })}>
         {node?.why ? (
           <Alert>{node.why}</Alert>
         ) : q.isError ? (
@@ -153,9 +148,9 @@ function Revisions({ c }: { c: OpnCluster }) {
               <thead>
                 <tr>
                   {admin && <th className={thClass} />}
-                  <th className={thClass}>Tijd</th>
-                  <th className={thClass}>Door</th>
-                  <th className={thClass}>Omschrijving</th>
+                  <th className={thClass}>{tr("common.tijd")}</th>
+                  <th className={thClass}>{tr("common.door")}</th>
+                  <th className={thClass}>{tr("common.omschrijving")}</th>
                   {canRestore && <th className={thClass} />}
                 </tr>
               </thead>
@@ -166,14 +161,14 @@ function Revisions({ c }: { c: OpnCluster }) {
                       <td className={tdClass}>
                         <input
                           type="checkbox"
-                          aria-label={`Kies ${r.file}`}
+                          aria-label={tr("p.opnsense.revisies.kies", { file: r.file })}
                           checked={pick.includes(r.file)}
                           onChange={() => toggle(r.file)}
                         />
                       </td>
                     )}
                     <td className={`${tdClass} whitespace-nowrap`}>
-                      {r.file === "current" ? <span className="font-medium">Nu</span> : revisionTime(r.time)}
+                      {r.file === "current" ? <span className="font-medium">{tr("common.nu")}</span> : revisionTime(r.time)}
                     </td>
                     <td className={tdClass}>{r.user || "–"}</td>
                     <td className={tdClass}>{r.description || "–"}</td>
@@ -181,8 +176,7 @@ function Revisions({ c }: { c: OpnCluster }) {
                       <td className={`${tdClass} text-xs whitespace-nowrap`}>
                         {r.file !== "current" && (
                           <button type="button" className="text-slate-500 underline" onClick={() => setRestore(r.file)}>
-                            terugzetten
-                          </button>
+                            {tr("p.opnsense.revisies.terugzetten")}</button>
                         )}
                       </td>
                     )}

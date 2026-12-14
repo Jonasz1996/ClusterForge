@@ -6,11 +6,12 @@ import { TrueNASGate, useTrueNASRunner } from "@/components/truenas-bits";
 import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { serviceLabel, useTrueNASGet, type TNNfsShare, type TNService, type TNSmbShare, type TrueNASServer } from "@/lib/truenas";
+import { tr } from "@/lib/tr";
 
 export default function TrueNASSharesPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Shares en diensten" description="De SMB- en NFS-shares van TrueNAS en de diensten erachter. Zet een share aan of uit en start, stop of herstart een dienst." />
+      <PageHeader title={tr("p.truenas.shares.shares_en_diensten")} description={tr("p.truenas.shares.de_smb_en_nfs_shares")} />
       <Suspense>
         <TrueNASGate>{(s) => <SharesView key={s.node_id} srv={s} />}</TrueNASGate>
       </Suspense>
@@ -30,23 +31,23 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
   const toggle = (method: string, s: { id: number; enabled: boolean }) =>
     admin && (
       <Button variant="ghost" disabled={runner.pending} onClick={() => runner.run({ method, args: [s.id, { enabled: !s.enabled }] })}>
-        {s.enabled ? "Uitzetten" : "Aanzetten"}
+        {s.enabled ? tr("common.uitzetten") : tr("common.aanzetten")}
       </Button>
     );
   return (
     <div className="space-y-6">
       {runner.banner}
-      <Card title="SMB-shares">
+      <Card title={tr("p.truenas.shares.smb_shares")}>
         <QueryState q={smb}>
           {(smb.data ?? []).length === 0 ? (
-            <Empty>Geen SMB-shares.</Empty>
+            <Empty>{tr("p.truenas.shares.geen_smb_shares")}</Empty>
           ) : (
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Pad</th>
-                  <th className={thClass}>Toestand</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.pad")}</th>
+                  <th className={thClass}>{tr("common.toestand")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -61,7 +62,7 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
                       <span className="font-mono text-xs">{s.path}</span>
                     </td>
                     <td className={tdClass}>
-                      <Badge tone={s.enabled ? "green" : "slate"}>{s.enabled ? "aan" : "uit"}</Badge> {s.ro && <Badge>alleen lezen</Badge>}
+                      <Badge tone={s.enabled ? "green" : "slate"}>{s.enabled ? tr("common.aan_2") : tr("common.uit")}</Badge> {s.ro && <Badge>{tr("common.alleen_lezen")}</Badge>}
                     </td>
                     <td className={tdClass}>{toggle("sharing.smb.update", s)}</td>
                   </tr>
@@ -71,17 +72,17 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
           )}
         </QueryState>
       </Card>
-      <Card title="NFS-shares">
+      <Card title={tr("p.truenas.shares.nfs_shares")}>
         <QueryState q={nfs}>
           {(nfs.data ?? []).length === 0 ? (
-            <Empty>Geen NFS-shares.</Empty>
+            <Empty>{tr("p.truenas.shares.geen_nfs_shares")}</Empty>
           ) : (
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Pad</th>
-                  <th className={thClass}>Wie</th>
-                  <th className={thClass}>Toestand</th>
+                  <th className={thClass}>{tr("common.pad")}</th>
+                  <th className={thClass}>{tr("common.wie")}</th>
+                  <th className={thClass}>{tr("common.toestand")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -92,9 +93,9 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
                       <span className="font-mono text-xs">{s.path}</span>
                       {s.comment && <div className="text-xs text-slate-500">{s.comment}</div>}
                     </td>
-                    <td className={tdClass}>{[...(s.networks ?? []), ...(s.hosts ?? [])].join(", ") || "iedereen"}</td>
+                    <td className={tdClass}>{[...(s.networks ?? []), ...(s.hosts ?? [])].join(", ") || tr("p.truenas.shares.iedereen")}</td>
                     <td className={tdClass}>
-                      <Badge tone={s.enabled ? "green" : "slate"}>{s.enabled ? "aan" : "uit"}</Badge> {s.ro && <Badge>alleen lezen</Badge>}
+                      <Badge tone={s.enabled ? "green" : "slate"}>{s.enabled ? tr("common.aan_2") : tr("common.uit")}</Badge> {s.ro && <Badge>{tr("common.alleen_lezen")}</Badge>}
                     </td>
                     <td className={tdClass}>{toggle("sharing.nfs.update", s)}</td>
                   </tr>
@@ -104,14 +105,14 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
           )}
         </QueryState>
       </Card>
-      <Card title="Diensten">
+      <Card title={tr("common.diensten")}>
         <QueryState q={svc}>
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Dienst</th>
-                <th className={thClass}>Toestand</th>
-                <th className={thClass}>Bij opstarten</th>
+                <th className={thClass}>{tr("common.dienst")}</th>
+                <th className={thClass}>{tr("common.toestand")}</th>
+                <th className={thClass}>{tr("p.truenas.shares.bij_opstarten")}</th>
                 {admin && <th className={thClass} />}
               </tr>
             </thead>
@@ -125,38 +126,34 @@ function SharesView({ srv }: { srv: TrueNASServer }) {
                     <tr key={s.id}>
                       <td className={tdClass}>{serviceLabel[s.service] ?? s.service}</td>
                       <td className={tdClass}>
-                        <Badge tone={running ? "green" : "slate"}>{running ? "draait" : "gestopt"}</Badge>
+                        <Badge tone={running ? "green" : "slate"}>{running ? tr("common.draait_2") : tr("common.gestopt_2")}</Badge>
                       </td>
-                      <td className={tdClass}>{s.enable ? "start automatisch" : "–"}</td>
+                      <td className={tdClass}>{s.enable ? tr("p.truenas.shares.start_automatisch") : "–"}</td>
                       {admin && (
                         <td className={tdClass}>
                           <div className="flex flex-wrap gap-1">
                             {running ? (
                               <>
                                 <Button variant="ghost" disabled={runner.pending} onClick={() => ctl("RESTART")}>
-                                  Herstarten
-                                </Button>
+                                  {tr("common.herstarten")}</Button>
                                 <Button variant="ghost" disabled={runner.pending} onClick={() => (s.service === "ssh" ? setStopSSH("ssh?") : ctl("STOP"))}>
-                                  Stoppen
-                                </Button>
+                                  {tr("common.stoppen")}</Button>
                               </>
                             ) : (
                               <Button variant="ghost" disabled={runner.pending} onClick={() => ctl("START")}>
-                                Starten
-                              </Button>
+                                {tr("common.starten")}</Button>
                             )}
                             <Button variant="ghost" disabled={runner.pending} onClick={() => runner.run({ method: "service.update", args: [s.id, { enable: !s.enable }] })}>
-                              {s.enable ? "Niet automatisch" : "Automatisch starten"}
+                              {s.enable ? tr("p.truenas.shares.niet_automatisch") : tr("p.truenas.shares.automatisch_starten")}
                             </Button>
                           </div>
                           {s.service === "ssh" && stopSSH && (
                             <div className="mt-2 space-y-2">
-                              <Alert kind="error">Zonder SSH kom je alleen nog via de webinterface van TrueNAS of ClusterForge binnen. Tik ssh over.</Alert>
+                              <Alert kind="error">{tr("p.truenas.shares.zonder_ssh_kom_je_alleen")}</Alert>
                               <div className="flex gap-2">
                                 <Input value={stopSSH === "ssh?" ? "" : stopSSH} onChange={(e) => setStopSSH(e.target.value)} aria-label="ssh overtikken" />
                                 <Button variant="danger" disabled={stopSSH !== "ssh"} onClick={() => void ctl("STOP", "ssh").then(() => setStopSSH(""))}>
-                                  Stoppen
-                                </Button>
+                                  {tr("common.stoppen")}</Button>
                               </div>
                             </div>
                           )}

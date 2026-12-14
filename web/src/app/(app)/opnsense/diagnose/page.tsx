@@ -9,13 +9,14 @@ import { ItemTiles } from "@/components/opnsense/ItemTable";
 import { Tile as Win } from "@/components/Tiles";
 import { Badge, Card, Input, PageHeader } from "@/components/ui";
 import { useOpnGet, type OpnFirewall, type OpnSearch } from "@/lib/opnsense";
+import { tr } from "@/lib/tr";
 
 export default function OpnDiagnosePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Diagnose"
-        description="Wat de OPNsense-master nu ziet: het firewalllog van de laatste minuten, de open verbindingen (pf-staten) en de ARP-tabel. Een verbinding wissen gaat als veilige wijziging."
+        title={tr("p.opnsense.diagnose.diagnose")}
+        description={tr("p.opnsense.diagnose.wat_de_opnsense_master_nu")}
       />
       <Suspense>
         <OpnGate>
@@ -67,39 +68,37 @@ function FirewallLog({ n }: { n: OpnFirewall }) {
     .filter((r) => !filter || JSON.stringify(r).toLowerCase().includes(filter.toLowerCase()))
     .slice(0, 200);
   return (
-    <Card title="Firewalllog (live)">
+    <Card title={tr("p.opnsense.diagnose.firewalllog_live")}>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
       ) : (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
             <Input
-              placeholder="Filter (adres, poort, regel)"
+              placeholder={tr("p.opnsense.diagnose.filter_adres_poort_regel")}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               className="max-w-xs"
             />
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={blocked} onChange={(e) => setBlocked(e.target.checked)} />
-              Alleen geblokkeerd
-            </label>
+              {tr("p.opnsense.diagnose.alleen_geblokkeerd")}</label>
             <Link
               href={`/logs?node=${n.node_id}&cluster=1&kind=file&name=${encodeURIComponent("/var/log/filter/latest.log")}`}
               className="text-slate-500 underline"
             >
-              Ouder en van beide firewalls: bij Logs
-            </Link>
+              {tr("p.opnsense.diagnose.ouder_en_van_beide_firewalls")}</Link>
           </div>
           <div className="max-h-[28rem] overflow-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Tijd</th>
-                  <th className={thClass}>Actie</th>
-                  <th className={thClass}>Interface</th>
-                  <th className={thClass}>Van</th>
-                  <th className={thClass}>Naar</th>
-                  <th className={thClass}>Regel</th>
+                  <th className={thClass}>{tr("common.tijd")}</th>
+                  <th className={thClass}>{tr("common.actie")}</th>
+                  <th className={thClass}>{tr("common.interface")}</th>
+                  <th className={thClass}>{tr("common.van_2")}</th>
+                  <th className={thClass}>{tr("common.naar")}</th>
+                  <th className={thClass}>{tr("common.regel")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-mono text-xs dark:divide-slate-800">
@@ -162,10 +161,9 @@ function States({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onChan
           setSearch(phrase);
         }}
       >
-        <Input placeholder="Zoek op adres of poort" value={phrase} onChange={(e) => setPhrase(e.target.value)} className="max-w-xs" />
+        <Input placeholder={tr("p.opnsense.diagnose.zoek_op_adres_of_poort")} value={phrase} onChange={(e) => setPhrase(e.target.value)} className="max-w-xs" />
         <button type="submit" className="text-sm text-slate-500 underline">
-          zoeken
-        </button>
+          {tr("p.opnsense.diagnose.zoeken")}</button>
       </form>
       {q.isError ? (
         <p className="text-sm text-red-700 dark:text-red-400">{(q.error as Error).message}</p>
@@ -174,11 +172,11 @@ function States({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onChan
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Interface</th>
-                <th className={thClass}>Proto</th>
-                <th className={thClass}>Van</th>
-                <th className={thClass}>Naar</th>
-                <th className={thClass}>Toestand</th>
+                <th className={thClass}>{tr("common.interface")}</th>
+                <th className={thClass}>{tr("p.opnsense.diagnose.proto")}</th>
+                <th className={thClass}>{tr("common.van_2")}</th>
+                <th className={thClass}>{tr("common.naar")}</th>
+                <th className={thClass}>{tr("common.toestand")}</th>
                 {admin && <th className={thClass} />}
               </tr>
             </thead>
@@ -214,8 +212,7 @@ function States({ n, admin, onChange }: { n: OpnFirewall; admin: boolean; onChan
                           })
                         }
                       >
-                        wissen
-                      </button>
+                        {tr("common.wissen_2")}</button>
                     </td>
                   )}
                 </tr>

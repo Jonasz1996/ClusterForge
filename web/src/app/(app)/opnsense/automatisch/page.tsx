@@ -19,13 +19,14 @@ import {
   type OpnCluster,
 } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnAutoPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Automatisch"
-        description="ClusterForge kent elke node, elk cluster en elk VIP en houdt daarmee aliassen, DNS-overrides en DHCP-reservaties op de firewall bij. Per soort kies je: uit, voorbeeld (alleen voorstellen) of beheerd (ClusterForge past zelf toe, elke 10 minuten, met herstelpunt en terugdraaitimer). ClusterForge raakt alleen aliassen die met cf_ beginnen en overrides en reservaties met een omschrijving die met cf: begint."
+        title={tr("common.automatisch_2")}
+        description={tr("p.opnsense.automatisch.clusterforge_kent_elke_node_elk")}
       />
       <Suspense>
         <OpnGate>{(c) => <Auto key={c.key} c={c} />}</OpnGate>
@@ -37,14 +38,14 @@ export default function OpnAutoPage() {
 type Result = { kind: "success"; job: Job } | { kind: "error"; message: string } | null;
 
 const kindLabel: Record<OpnAutoItem["kind"], string> = {
-  alias: "Alias",
+  alias: tr("p.opnsense.automatisch.alias"),
   dns: "DNS",
   dhcp: "DHCP",
 };
 const opLabel: Record<OpnAutoItem["op"], { text: string; tone: "green" | "blue" | "red" | "amber" }> = {
-  add: { text: "nieuw", tone: "green" },
-  set: { text: "bijwerken", tone: "blue" },
-  del: { text: "weg", tone: "red" },
+  add: { text: tr("common.nieuw_2"), tone: "green" },
+  set: { text: tr("p.opnsense.automatisch.bijwerken"), tone: "blue" },
+  del: { text: tr("common.weg"), tone: "red" },
   conflict: { text: "conflict", tone: "amber" },
 };
 
@@ -71,7 +72,7 @@ function Auto({ c }: { c: OpnCluster }) {
     } catch (e) {
       setResult({
         kind: "error",
-        message: e instanceof Error ? e.message : "Bewaren mislukt",
+        message: e instanceof Error ? e.message : tr("p.opnsense.automatisch.bewaren_mislukt"),
       });
     }
   };
@@ -81,7 +82,7 @@ function Auto({ c }: { c: OpnCluster }) {
       <ClusterStrip c={c} />
       <JobBanner result={result} />
       {a.isError && <Alert>{(a.error as Error).message}</Alert>}
-      {a.data?.last_error && <Alert>Laatste automatische ronde: {a.data.last_error}</Alert>}
+      {a.data?.last_error && <Alert>{tr("p.opnsense.automatisch.laatste_automatische_ronde", { last_error: a.data.last_error })}</Alert>}
       {a.data?.notes.map((n) => (
         <Alert key={n} kind="info">
           {n}
@@ -99,34 +100,31 @@ function Auto({ c }: { c: OpnCluster }) {
               id={node?.node_id ?? ""}
             />
           ) : (
-            <Card title="Stand">
-              <p className="text-sm text-slate-500">Laden…</p>
+            <Card title={tr("common.stand")}>
+              <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             </Card>
           )}
         </Win>
         <Win>
-          <Card title="Wat al klopt">
+          <Card title={tr("p.opnsense.automatisch.wat_al_klopt")}>
             {!a.data ? (
-              <p className="text-sm text-slate-500">Laden…</p>
+              <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             ) : (
               <ul className="space-y-1 text-sm">
                 {(["alias", "dns", "dhcp"] as const).map((k) => (
                   <li key={k} className="flex justify-between">
                     <span>{kindLabel[k]}</span>
                     <span className="text-slate-500">
-                      {a.data.in_order[k] ?? 0} in orde · {items.filter((i) => i.kind === k && !i.ignored).length} voorstellen
-                    </span>
+                      {tr("p.opnsense.automatisch.in_orde_voorstellen", { v: a.data.in_order[k] ?? 0, count: items.filter((i) => i.kind === k && !i.ignored).length })}</span>
                   </li>
                 ))}
                 <li className="pt-2 text-xs text-slate-500">
-                  Gelezen op {a.data.firewall || "–"}
-                  {a.data.last_run && ` · laatste automatische ronde ${ago(Math.floor(new Date(a.data.last_run).getTime() / 1000))}`}
+                  {tr("p.opnsense.automatisch.gelezen_op", { firewall: a.data.firewall || "–" })}{a.data.last_run && ` · laatste automatische ronde ${ago(Math.floor(new Date(a.data.last_run).getTime() / 1000))}`}
                   {a.data.last_job && (
                     <>
                       {" · "}
                       <Link className="underline" href={`/taken/detail?id=${a.data.last_job}`}>
-                        laatste wijziging
-                      </Link>
+                        {tr("p.opnsense.automatisch.laatste_wijziging")}</Link>
                     </>
                   )}
                 </li>
@@ -137,22 +135,19 @@ function Auto({ c }: { c: OpnCluster }) {
         <Win wide tall>
           <Card title={`Voorstellen${a.data ? ` · ${items.length}` : ""}`}>
             {!a.data ? (
-              <p className="text-sm text-slate-500">Laden…</p>
+              <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             ) : items.length === 0 ? (
-              <p className="text-sm text-slate-500">Alles klopt. Er is niets voor te stellen.</p>
+              <p className="text-sm text-slate-500">{tr("p.opnsense.automatisch.alles_klopt_er_is_niets")}</p>
             ) : (
               <div className="space-y-3">
                 {admin && (
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Button disabled={a.data.pending === 0} onClick={() => setApply([])}>
-                      Alles toepassen ({a.data.pending})
-                    </Button>
+                      {tr("p.opnsense.automatisch.alles_toepassen", { pending: a.data.pending })}</Button>
                     <Button variant="secondary" disabled={picked.length === 0} onClick={() => setApply(picked)}>
-                      Gekozen toepassen ({picked.length})
-                    </Button>
+                      {tr("common.gekozen_toepassen", { count: picked.length })}</Button>
                     <span className="text-slate-500">
-                      Genegeerde voorstellen en het weghalen van aliassen gebeuren alleen als je ze kiest.
-                    </span>
+                      {tr("p.opnsense.automatisch.genegeerde_voorstellen_en_het_weghalen")}</span>
                   </div>
                 )}
                 <div className="max-h-[36rem] overflow-auto">
@@ -160,9 +155,9 @@ function Auto({ c }: { c: OpnCluster }) {
                     <thead>
                       <tr>
                         {admin && <th className={thClass} />}
-                        <th className={thClass}>Soort</th>
-                        <th className={thClass}>Wat</th>
-                        <th className={thClass}>Uitleg</th>
+                        <th className={thClass}>{tr("common.soort")}</th>
+                        <th className={thClass}>{tr("common.wat")}</th>
+                        <th className={thClass}>{tr("common.uitleg")}</th>
                         {admin && <th className={thClass} />}
                       </tr>
                     </thead>
@@ -174,7 +169,7 @@ function Auto({ c }: { c: OpnCluster }) {
                               {it.op !== "conflict" && (
                                 <input
                                   type="checkbox"
-                                  aria-label={`Kies ${it.title}`}
+                                  aria-label={tr("common.kies", { title: it.title })}
                                   checked={picked.includes(it.key)}
                                   onChange={(e) => setPicked((p) => (e.target.checked ? [...p, it.key] : p.filter((k) => k !== it.key)))}
                                 />
@@ -186,13 +181,13 @@ function Auto({ c }: { c: OpnCluster }) {
                           </td>
                           <td className={tdClass}>
                             {it.title}
-                            {it.manual && <span className="ml-1 text-xs text-slate-500">(alleen met de hand)</span>}
+                            {it.manual && <span className="ml-1 text-xs text-slate-500">{tr("p.opnsense.automatisch.alleen_met_de_hand")}</span>}
                           </td>
                           <td className={`${tdClass} text-xs text-slate-500`}>{it.detail}</td>
                           {admin && (
                             <td className={`${tdClass} text-right`}>
                               <button type="button" className="text-xs text-slate-500 underline" onClick={() => toggleIgnore(it.key)}>
-                                {it.ignored ? "niet meer negeren" : "negeren"}
+                                {it.ignored ? tr("common.niet_meer_negeren") : tr("p.opnsense.automatisch.negeren")}
                               </button>
                             </td>
                           )}
@@ -201,7 +196,7 @@ function Auto({ c }: { c: OpnCluster }) {
                     </tbody>
                   </table>
                 </div>
-                {actionable.length === 0 && <p className="text-sm text-slate-500">Alleen conflicten: die past ClusterForge nooit aan.</p>}
+                {actionable.length === 0 && <p className="text-sm text-slate-500">{tr("p.opnsense.automatisch.alleen_conflicten_die_past_clusterforge")}</p>}
               </div>
             )}
           </Card>
@@ -209,9 +204,9 @@ function Auto({ c }: { c: OpnCluster }) {
       </TileGrid>
       {apply !== null && a.data && (
         <ActionDialog
-          title="Voorstellen toepassen"
+          title={tr("p.opnsense.automatisch.voorstellen_toepassen")}
           prod={prod}
-          label="Toepassen"
+          label={tr("common.toepassen")}
           start={(b) => applyM.mutateAsync({ keys: apply, ...b })}
           onClose={() => setApply(null)}
           onDone={(j) => {
@@ -221,10 +216,8 @@ function Auto({ c }: { c: OpnCluster }) {
           }}
         >
           <p>
-            {apply.length > 0 ? `${apply.length} gekozen voorstellen` : `${a.data.pending} voorstellen`} gaan als één wijziging naar{" "}
-            {a.data.firewall}: met herstelpunt, terugdraaitimer en proeven, daarna de sync naar de backup. Meer dan 50 tegelijk gaat in de
-            volgende ronde.
-          </p>
+            {apply.length > 0 ? `${apply.length} gekozen voorstellen` : `${a.data.pending} voorstellen`} {" "}{tr("p.opnsense.automatisch.gaan_als_een_wijziging_naar")}{" "}
+            {tr("p.opnsense.automatisch.met_herstelpunt_terugdraaitimer_en_proev", { firewall: a.data.firewall })}</p>
         </ActionDialog>
       )}
     </div>
@@ -242,14 +235,14 @@ function Settings({ s, domain, prod, admin, id }: { s: OpnAutoSettings; domain: 
   const row = (k: "aliases" | "dns" | "dhcp", label: string) => (
     <Field label={label} htmlFor={`auto-${k}`}>
       <Select id={`auto-${k}`} value={v[k]} disabled={!admin} onChange={(e) => setV({ ...v, [k]: e.target.value as OpnAutoMode })}>
-        <option value="uit">Uit</option>
-        <option value="voorbeeld">Voorbeeld (alleen voorstellen)</option>
-        <option value="beheerd">Beheerd (zelf toepassen)</option>
+        <option value="uit">{tr("common.uit_2")}</option>
+        <option value="voorbeeld">{tr("p.opnsense.automatisch.voorbeeld_alleen_voorstellen")}</option>
+        <option value="beheerd">{tr("p.opnsense.automatisch.beheerd_zelf_toepassen")}</option>
       </Select>
     </Field>
   );
   return (
-    <Card title="Stand">
+    <Card title={tr("common.stand")}>
       <form
         className="space-y-3 text-sm"
         onSubmit={async (e) => {
@@ -265,16 +258,16 @@ function Settings({ s, domain, prod, admin, id }: { s: OpnAutoSettings; domain: 
           } catch (err) {
             setMsg({
               kind: "error",
-              text: err instanceof Error ? err.message : "Bewaren mislukt",
+              text: err instanceof Error ? err.message : tr("p.opnsense.automatisch.bewaren_mislukt"),
             });
           }
         }}
       >
         {msg && <Alert kind={msg.kind === "ok" ? "success" : "error"}>{msg.text}</Alert>}
-        {row("aliases", "Aliassen (cf_nodes, cf_vips, cf_<cluster>)")}
-        {row("dns", "DNS-overrides in Unbound (node en VIP)")}
-        {row("dhcp", "DHCP-reservaties in Kea of Dnsmasq")}
-        <Field label="Domein van de DNS-overrides" htmlFor="auto-domain">
+        {row("aliases", tr("p.opnsense.automatisch.aliassen_cf_nodes_cf_vips"))}
+        {row("dns", tr("p.opnsense.automatisch.dns_overrides_in_unbound_node"))}
+        {row("dhcp", tr("p.opnsense.automatisch.dhcp_reservaties_in_kea_of"))}
+        <Field label={tr("p.opnsense.automatisch.domein_van_de_dns_overrides")} htmlFor="auto-domain">
           <Input
             id="auto-domain"
             value={v.domain}
@@ -284,15 +277,14 @@ function Settings({ s, domain, prod, admin, id }: { s: OpnAutoSettings; domain: 
           />
         </Field>
         {needCode && (
-          <Field label="Code van je tweestapsverificatie (of wachtwoord)" htmlFor="auto-code">
+          <Field label={tr("p.opnsense.automatisch.code_van_je_tweestapsverificatie_of")} htmlFor="auto-code">
             <Input id="auto-code" type="password" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
           </Field>
         )}
         {admin && (
           <div className="flex justify-end">
             <Button type="submit" disabled={!changed || save.isPending || (needCode && code === "")}>
-              Bewaren
-            </Button>
+              {tr("common.bewaren_2")}</Button>
           </div>
         )}
       </form>

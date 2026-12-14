@@ -6,14 +6,12 @@ import { TrueNASGate, tnTime, useTrueNASRunner } from "@/components/truenas-bits
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { scheduleText, tnDate, useTrueNASGet, type TNOtherTask, type TNSnapshotTask, type TNTaskState, type TrueNASServer } from "@/lib/truenas";
+import { tr } from "@/lib/tr";
 
 export default function TrueNASProtectionPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Bescherming"
-        description="De snapshot-taken, cloud-sync, rsync en replicatie van TrueNAS met hun laatste uitkomst. Zet ze aan of uit, of voer ze nu uit."
-      />
+      <PageHeader title={tr("p.truenas.bescherming.bescherming")} description={tr("p.truenas.bescherming.de_snapshot_taken_cloud_sync")} />
       <Suspense>
         <TrueNASGate>{(s) => <ProtectionView key={s.node_id} srv={s} />}</TrueNASGate>
       </Suspense>
@@ -32,7 +30,7 @@ function stateOf(t: { state?: TNTaskState; job?: TNOtherTask["job"] }) {
 
 function StateCell({ t }: { t: { state?: TNTaskState; job?: TNOtherTask["job"] } }) {
   const { st, at, err } = stateOf(t);
-  if (!st) return <span className="text-slate-500">nog niet gelopen</span>;
+  if (!st) return <span className="text-slate-500">{tr("p.truenas.bescherming.nog_niet_gelopen")}</span>;
   const tone = st === "FINISHED" || st === "SUCCESS" ? "green" : st === "RUNNING" ? "blue" : st === "PENDING" ? "slate" : "red";
   return (
     <div>
@@ -48,10 +46,10 @@ function Actions({ ns, t, admin, runner }: { ns: string; t: { id: number; enable
   return (
     <div className="flex gap-1">
       <Button variant="ghost" disabled={runner.pending} onClick={() => runner.run({ method: runMethod, args: [t.id] })}>
-        Nu uitvoeren
+        {tr("common.nu_uitvoeren")}
       </Button>
       <Button variant="ghost" disabled={runner.pending} onClick={() => runner.run({ method: `${ns}.update`, args: [t.id, { enabled: !t.enabled }] })}>
-        {t.enabled ? "Uitzetten" : "Aanzetten"}
+        {t.enabled ? tr("common.uitzetten") : tr("common.aanzetten")}
       </Button>
     </div>
   );
@@ -69,19 +67,19 @@ function ProtectionView({ srv }: { srv: TrueNASServer }) {
   return (
     <div className="space-y-6">
       {runner.banner}
-      <Card title="Snapshot-taken">
+      <Card title={tr("p.truenas.bescherming.snapshot_taken")}>
         <QueryState q={snaps}>
           {(snaps.data ?? []).length === 0 ? (
-            <Empty>Geen snapshot-taken. Zonder kun je een verwijderd bestand niet terughalen; maak er een in TrueNAS of vraag het in ClusterForge.</Empty>
+            <Empty>{tr("p.truenas.bescherming.geen_snapshot_taken_zonder_kun")}</Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Dataset</th>
-                    <th className={thClass}>Schema</th>
-                    <th className={thClass}>Bewaren</th>
-                    <th className={thClass}>Laatste</th>
+                    <th className={thClass}>{tr("p.truenas.bescherming.dataset")}</th>
+                    <th className={thClass}>{tr("common.schema")}</th>
+                    <th className={thClass}>{tr("common.bewaren_2")}</th>
+                    <th className={thClass}>{tr("common.laatste")}</th>
                     <th className={thClass} />
                   </tr>
                 </thead>
@@ -90,8 +88,8 @@ function ProtectionView({ srv }: { srv: TrueNASServer }) {
                     <tr key={t.id} className={t.enabled ? "" : "opacity-60"}>
                       <td className={tdClass}>
                         {t.dataset}
-                        {t.recursive && <span className="text-xs text-slate-500"> (recursief)</span>}
-                        {!t.enabled && <Badge>uit</Badge>}
+                        {t.recursive && <span className="text-xs text-slate-500"> {tr("p.truenas.bescherming.recursief")}</span>}
+                        {!t.enabled && <Badge>{tr("common.uit")}</Badge>}
                       </td>
                       <td className={tdClass}>
                         <span className="font-mono text-xs">{scheduleText(t.schedule)}</span>
@@ -113,9 +111,9 @@ function ProtectionView({ srv }: { srv: TrueNASServer }) {
           )}
         </QueryState>
       </Card>
-      <OtherCard title="Cloud-sync" ns="cloudsync" q={cloud} admin={admin} runner={runner} />
-      <OtherCard title="Rsync" ns="rsynctask" q={rsync} admin={admin} runner={runner} />
-      <OtherCard title="Replicatie" ns="replication" q={repl} admin={admin} runner={runner} />
+      <OtherCard title={tr("p.truenas.bescherming.cloud_sync")} ns="cloudsync" q={cloud} admin={admin} runner={runner} />
+      <OtherCard title={tr("p.truenas.bescherming.rsync")} ns="rsynctask" q={rsync} admin={admin} runner={runner} />
+      <OtherCard title={tr("p.truenas.bescherming.replicatie")} ns="replication" q={repl} admin={admin} runner={runner} />
     </div>
   );
 }
@@ -138,15 +136,15 @@ function OtherCard({
     <Card title={title}>
       <QueryState q={q}>
         {list.length === 0 ? (
-          <Empty>Geen taken.</Empty>
+          <Empty>{tr("p.truenas.bescherming.geen_taken")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Taak</th>
-                  <th className={thClass}>Schema</th>
-                  <th className={thClass}>Laatste</th>
+                  <th className={thClass}>{tr("common.taak_2")}</th>
+                  <th className={thClass}>{tr("common.schema")}</th>
+                  <th className={thClass}>{tr("common.laatste")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -157,7 +155,7 @@ function OtherCard({
                       {t.description || t.name || t.path || `#${t.id}`}
                       {t.direction && <span className="text-xs text-slate-500"> · {t.direction.toLowerCase()}</span>}
                       {t.remotehost && <span className="text-xs text-slate-500"> · {t.remotehost}</span>}
-                      {!t.enabled && <Badge>uit</Badge>}
+                      {!t.enabled && <Badge>{tr("common.uit")}</Badge>}
                     </td>
                     <td className={tdClass}>
                       <span className="font-mono text-xs">{scheduleText(t.schedule)}</span>

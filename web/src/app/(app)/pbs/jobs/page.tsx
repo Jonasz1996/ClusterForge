@@ -9,13 +9,14 @@ import { Tile as Win, TileGrid } from "@/components/Tiles";
 import { Badge, Button, Card, cx, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { usePbsGet, type PbsServer } from "@/lib/pbs";
+import { tr } from "@/lib/tr";
 
 export default function PbsJobsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Jobs"
-        description="Wat de Backup Server vanzelf doet: garbage collection, prune (oude back-ups weg), verificatie en sync naar of van een andere PBS. Met de laatste uitkomst, de volgende keer en Nu uitvoeren."
+        title={tr("p.pbs.jobs.jobs")}
+        description={tr("p.pbs.jobs.wat_de_backup_server_vanzelf")}
       />
       <Suspense>
         <PbsGate>{(s) => <JobsView key={s.node_id} srv={s} />}</PbsGate>
@@ -65,7 +66,7 @@ function JobsView({ srv }: { srv: PbsServer }) {
 
 function LastRun({ j }: { j: { "last-run-state"?: string; "last-run-endtime"?: number } }) {
   const st = j["last-run-state"];
-  if (!st) return <span className="text-slate-500">nog niet</span>;
+  if (!st) return <span className="text-slate-500">{tr("common.nog_niet")}</span>;
   const bad = st !== "OK" && !st.startsWith("WARNINGS");
   return (
     <span className="whitespace-nowrap">
@@ -82,22 +83,22 @@ function GCCard({ srv }: { srv: PbsServer }) {
   const { run, pending, banner } = usePbsRunner(id);
   const [edit, setEdit] = useState<Job | null>(null);
   return (
-    <Card title="Garbage collection">
+    <Card title={tr("p.pbs.jobs.garbage_collection")}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">Geeft de ruimte van verwijderde of geprunede back-ups terug. Per datastore één schema.</p>
+        <p className="text-sm text-slate-500">{tr("p.pbs.jobs.geeft_de_ruimte_van_verwijderde")}</p>
         {banner}
         <QueryState q={q}>
           {(q.data ?? []).length === 0 ? (
-            <Empty>Geen datastores.</Empty>
+            <Empty>{tr("p.pbs.jobs.geen_datastores")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Datastore</th>
-                    <th className={thClass}>Schema</th>
-                    <th className={thClass}>Laatste keer</th>
-                    <th className={cx(thClass, "hidden md:table-cell")}>Volgende</th>
+                    <th className={thClass}>{tr("common.datastore")}</th>
+                    <th className={thClass}>{tr("common.schema")}</th>
+                    <th className={thClass}>{tr("common.laatste_keer")}</th>
+                    <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.volgende")}</th>
                     {isAdmin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -105,7 +106,7 @@ function GCCard({ srv }: { srv: PbsServer }) {
                   {(q.data ?? []).map((j) => (
                     <tr key={j.store}>
                       <td className={cx(tdClass, "font-medium")}>{j.store}</td>
-                      <td className={cx(tdClass, "font-mono text-xs")}>{j.schedule || <span className="text-amber-600">geen</span>}</td>
+                      <td className={cx(tdClass, "font-mono text-xs")}>{j.schedule || <span className="text-amber-600">{tr("common.geen_2")}</span>}</td>
                       <td className={tdClass}>
                         <LastRun j={j} />
                       </td>
@@ -115,8 +116,8 @@ function GCCard({ srv }: { srv: PbsServer }) {
                           <ActionMenu
                             disabled={pending}
                             items={[
-                              { label: "Nu uitvoeren", onClick: () => void run({ method: "create", path: `/admin/datastore/${j.store}/gc` }) },
-                              { label: "Schema…", onClick: () => setEdit(j) },
+                              { label: tr("common.nu_uitvoeren"), onClick: () => void run({ method: "create", path: `/admin/datastore/${j.store}/gc` }) },
+                              { label: tr("p.pbs.jobs.schema"), onClick: () => setEdit(j) },
                             ]}
                           />
                         </td>
@@ -132,12 +133,12 @@ function GCCard({ srv }: { srv: PbsServer }) {
       {edit && (
         <CallForm
           id={id}
-          title={`Schema garbage collection ${edit.store}`}
-          fields={[{ key: "gc-schedule", label: "Schema", placeholder: "daily", hint: scheduleHint }]}
+          title={tr("p.pbs.jobs.schema_garbage_collection", { store: edit.store })}
+          fields={[{ key: "gc-schedule", label: tr("common.schema"), placeholder: tr("p.pbs.jobs.daily"), hint: scheduleHint }]}
           initial={{ "gc-schedule": edit.schedule ?? "" }}
           method="set"
           path={`/config/datastore/${edit.store}`}
-          submitLabel="Opslaan"
+          submitLabel={tr("common.opslaan")}
           onClose={() => setEdit(null)}
         />
       )}
@@ -146,46 +147,46 @@ function GCCard({ srv }: { srv: PbsServer }) {
 }
 
 const kindInfo: Record<Kind, { title: string; intro: string; word: string }> = {
-  prune: { title: "Prune-jobs", intro: "Halen oude snapshots weg volgens de bewaarregels.", word: "prune-job" },
-  verify: { title: "Verify-jobs", intro: "Lezen elke back-up terug en controleren de checksums, zodat een kapotte back-up opvalt voor je hem nodig hebt.", word: "verify-job" },
-  sync: { title: "Sync-jobs", intro: "Halen back-ups op van een andere PBS (pull) of sturen ze erheen (push), voor een kopie buiten huis.", word: "sync-job" },
+  prune: { title: tr("p.pbs.jobs.prune_jobs"), intro: tr("p.pbs.jobs.halen_oude_snapshots_weg_volgens"), word: "prune-job" },
+  verify: { title: tr("p.pbs.jobs.verify_jobs"), intro: tr("p.pbs.jobs.lezen_elke_back_up_terug"), word: "verify-job" },
+  sync: { title: tr("p.pbs.jobs.sync_jobs"), intro: tr("p.pbs.jobs.halen_back_ups_op_van"), word: "sync-job" },
 };
 
 function fieldsFor(kind: Kind, srv: PbsServer, remotes: string[]): FormField[] {
   const stores = srv.datastores.map((d) => ({ value: d, label: d }));
   const base: FormField[] = [
-    { key: "id", label: "Naam", required: true, createOnly: true, placeholder: `${kind}-1` },
-    { key: "store", label: kind === "sync" ? "Lokale datastore" : "Datastore", type: "select", options: stores, createOnly: true },
-    { key: "ns", label: "Namespace", placeholder: "leeg = hoofd" },
-    { key: "schedule", label: "Schema", placeholder: kind === "verify" ? "sat 05:00" : "daily", hint: scheduleHint },
+    { key: "id", label: tr("common.naam"), required: true, createOnly: true, placeholder: `${kind}-1` },
+    { key: "store", label: kind === "sync" ? tr("p.pbs.jobs.lokale_datastore") : tr("common.datastore"), type: "select", options: stores, createOnly: true },
+    { key: "ns", label: tr("common.namespace"), placeholder: "leeg = hoofd" },
+    { key: "schedule", label: tr("common.schema"), placeholder: kind === "verify" ? "sat 05:00" : tr("p.pbs.jobs.daily"), hint: scheduleHint },
   ];
-  if (kind === "prune") return [...base, { key: "max-depth", label: "Diepte namespaces", type: "number", hint: "Leeg = alle onderliggende" }, ...keepFields, { key: "comment", label: "Omschrijving" }];
+  if (kind === "prune") return [...base, { key: "max-depth", label: tr("p.pbs.jobs.diepte_namespaces"), type: "number", hint: tr("p.pbs.jobs.leeg_alle_onderliggende") }, ...keepFields, { key: "comment", label: tr("common.omschrijving") }];
   if (kind === "verify")
     return [
       ...base,
-      { key: "ignore-verified", label: "Al geverifieerde overslaan", type: "checkbox" },
-      { key: "outdated-after", label: "Toch opnieuw na (dagen)", type: "number", hint: "Een geverifieerde back-up opnieuw controleren na zoveel dagen" },
-      { key: "comment", label: "Omschrijving" },
+      { key: "ignore-verified", label: tr("p.pbs.jobs.al_geverifieerde_overslaan"), type: "checkbox" },
+      { key: "outdated-after", label: tr("p.pbs.jobs.toch_opnieuw_na_dagen"), type: "number", hint: tr("p.pbs.jobs.een_geverifieerde_back_up_opnieuw") },
+      { key: "comment", label: tr("common.omschrijving") },
     ];
   return [
     ...base,
-    { key: "remote", label: "Remote", type: "select", options: [{ value: "", label: "(lokaal: andere datastore op deze PBS)" }, ...remotes.map((r) => ({ value: r, label: r }))] },
-    { key: "remote-store", label: "Datastore op de remote", required: true },
-    { key: "remote-ns", label: "Namespace op de remote" },
+    { key: "remote", label: tr("p.pbs.jobs.remote"), type: "select", options: [{ value: "", label: tr("p.pbs.jobs.lokaal_andere_datastore_op_deze") }, ...remotes.map((r) => ({ value: r, label: r }))] },
+    { key: "remote-store", label: tr("p.pbs.jobs.datastore_op_de_remote"), required: true },
+    { key: "remote-ns", label: tr("p.pbs.jobs.namespace_op_de_remote") },
     {
       key: "sync-direction",
-      label: "Richting",
+      label: tr("p.pbs.jobs.richting"),
       type: "select",
       options: [
-        { value: "", label: "Ophalen (pull)" },
-        { value: "push", label: "Sturen (push, PBS 4)" },
+        { value: "", label: tr("p.pbs.jobs.ophalen_pull") },
+        { value: "push", label: tr("p.pbs.jobs.sturen_push_pbs_4") },
       ],
     },
-    { key: "remove-vanished", label: "Verdwenen back-ups ook hier weghalen", type: "checkbox" },
-    { key: "transfer-last", label: "Alleen de laatste N per groep", type: "number" },
-    { key: "group-filter", label: "Groepfilter", placeholder: "type:vm of group:vm/101 of regex:^vm/1" },
-    { key: "rate-in", label: "Bandbreedte (zoals 50MiB)" },
-    { key: "comment", label: "Omschrijving" },
+    { key: "remove-vanished", label: tr("p.pbs.jobs.verdwenen_back_ups_ook_hier"), type: "checkbox" },
+    { key: "transfer-last", label: tr("p.pbs.jobs.alleen_de_laatste_n_per"), type: "number" },
+    { key: "group-filter", label: tr("p.pbs.jobs.groepfilter"), placeholder: tr("p.pbs.jobs.type_vm_of_group_vm") },
+    { key: "rate-in", label: tr("p.pbs.jobs.bandbreedte_zoals_50mib") },
+    { key: "comment", label: tr("common.omschrijving") },
   ];
 }
 
@@ -201,12 +202,12 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
   // Testronde 30/11, punt 9: jobs voor een datastore die niet meer bestaat.
   const stale = (q.data ?? []).filter((j) => srv.datastores.length > 0 && j.store && !srv.datastores.includes(String(j.store)));
   const cleanup = async () => {
-    const ok = await askConfirm(`${stale.length} ${info.word}${stale.length === 1 ? "" : "s"} voor een datastore die niet meer bestaat verwijderen?`, {
-      title: "Oude jobs opruimen",
-      confirmLabel: "Verwijderen",
+    const ok = await askConfirm(tr("p.pbs.jobs.voor_een_datastore_die_niet", { count: stale.length, word: info.word, v: stale.length === 1 ? "" : "s" }), {
+      title: tr("p.pbs.jobs.oude_jobs_opruimen"),
+      confirmLabel: tr("common.verwijderen"),
       danger: true,
-      what: stale.map((j) => `${j.id} (${j.store})`).join(", ") + ". Alleen de job gaat weg; back-ups blijven.",
-      undo: "Maak de job opnieuw met Nieuwe " + info.word + ".",
+      what: stale.map((j) => `${j.id} (${j.store})`).join(", ") + tr("p.pbs.jobs.alleen_de_job_gaat_weg"),
+      undo: tr("p.pbs.jobs.maak_de_job_opnieuw_met") + info.word + ".",
     });
     if (!ok) return;
     for (const j of stale) {
@@ -231,26 +232,24 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
           <div className="flex flex-wrap justify-end gap-2">
             {stale.length > 0 && (
               <Button variant="danger" disabled={pending} onClick={() => void cleanup()}>
-                Oude jobs opruimen ({stale.length})
-              </Button>
+                {tr("p.pbs.jobs.oude_jobs_opruimen_2", { count: stale.length })}</Button>
             )}
             <Button variant="secondary" onClick={() => setDialog({})}>
-              Nieuwe {info.word}
-            </Button>
+              {tr("p.pbs.jobs.nieuwe", { word: info.word })}</Button>
           </div>
         )}
         <QueryState q={q}>
           {(q.data ?? []).length === 0 ? (
-            <Empty>Nog geen {info.word}.</Empty>
+            <Empty>{tr("p.pbs.jobs.nog_geen", { word: info.word })}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Job</th>
-                    <th className={cx(thClass, "hidden sm:table-cell")}>Schema</th>
-                    <th className={thClass}>Laatste keer</th>
-                    <th className={cx(thClass, "hidden md:table-cell")}>Volgende</th>
+                    <th className={thClass}>{tr("common.job")}</th>
+                    <th className={cx(thClass, "hidden sm:table-cell")}>{tr("common.schema")}</th>
+                    <th className={thClass}>{tr("common.laatste_keer")}</th>
+                    <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.volgende")}</th>
                     {isAdmin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -266,12 +265,12 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
                         </span>
                         {j.disable && (
                           <span className="ml-2">
-                            <Badge>uit</Badge>
+                            <Badge>{tr("common.uit")}</Badge>
                           </span>
                         )}
                         {stale.includes(j) && (
                           <span className="ml-2">
-                            <Badge tone="red">datastore bestaat niet meer</Badge>
+                            <Badge tone="red">{tr("p.pbs.jobs.datastore_bestaat_niet_meer")}</Badge>
                           </span>
                         )}
                         {j.comment && <span className="block text-xs text-slate-500">{j.comment}</span>}
@@ -286,17 +285,17 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
                           <ActionMenu
                             disabled={pending}
                             items={[
-                              { label: "Nu uitvoeren", onClick: () => void run({ method: "create", path: `/admin/${kind}/${j.id}/run` }) },
-                              { label: "Wijzigen…", onClick: () => setDialog({ job: j }) },
+                              { label: tr("common.nu_uitvoeren"), onClick: () => void run({ method: "create", path: `/admin/${kind}/${j.id}/run` }) },
+                              { label: tr("common.wijzigen_3"), onClick: () => setDialog({ job: j }) },
                               {
-                                label: j.disable ? "Aanzetten" : "Uitzetten",
+                                label: j.disable ? tr("common.aanzetten") : tr("common.uitzetten"),
                                 onClick: () => void run({ method: "set", path: `/config/${kind}/${j.id}`, params: { disable: j.disable ? "0" : "1" } }),
                               },
                               {
-                                label: "Verwijderen",
+                                label: tr("common.verwijderen"),
                                 danger: true,
                                 onClick: async () => {
-                                  if (await askConfirm(`${info.word} ${j.id} verwijderen? De back-ups zelf blijven.`, { danger: true, confirmLabel: "Verwijderen" }))
+                                  if (await askConfirm(tr("p.pbs.jobs.verwijderen_de_back_ups_zelf", { word: info.word, id: j.id }), { danger: true, confirmLabel: tr("common.verwijderen") }))
                                     void run({ method: "delete", path: `/config/${kind}/${j.id}` });
                                 },
                               },
@@ -315,7 +314,7 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
       {dialog && (
         <CallForm
           id={id}
-          title={dialog.job ? `${info.word} ${dialog.job.id} wijzigen` : `Nieuwe ${info.word}`}
+          title={dialog.job ? `${info.word} ${dialog.job.id} wijzigen` : tr("p.pbs.jobs.nieuwe", { word: info.word })}
           fields={fields}
           initial={
             dialog.job
@@ -330,7 +329,7 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
           }
           method={dialog.job ? "set" : "create"}
           path={dialog.job ? `/config/${kind}/${dialog.job.id}` : `/config/${kind}`}
-          submitLabel={dialog.job ? "Opslaan" : "Aanmaken"}
+          submitLabel={dialog.job ? tr("common.opslaan") : tr("common.aanmaken")}
           onClose={() => setDialog(null)}
         />
       )}
@@ -341,13 +340,13 @@ function JobCard({ srv, kind }: { srv: PbsServer; kind: Kind }) {
 type Remote = { name: string; host: string; port?: number; "auth-id": string; fingerprint?: string; comment?: string };
 
 const remoteFields: FormField[] = [
-  { key: "name", label: "Naam", required: true, createOnly: true, placeholder: "offsite" },
-  { key: "host", label: "Adres", required: true, placeholder: "pbs2.example.org of 10.0.0.9" },
-  { key: "port", label: "Poort", type: "number", placeholder: "8007" },
-  { key: "auth-id", label: "Gebruiker of API-token", required: true, placeholder: "sync@pbs of sync@pbs!cf" },
-  { key: "password", label: "Wachtwoord of geheim van het token", type: "password", hint: "Gaat versleuteld naar de taak en komt nooit in een log. Leeg bij wijzigen = ongewijzigd." },
-  { key: "fingerprint", label: "Fingerprint van het certificaat", hint: "Nodig bij een zelfondertekend certificaat; staat op het Overzicht van die PBS." },
-  { key: "comment", label: "Omschrijving" },
+  { key: "name", label: tr("common.naam"), required: true, createOnly: true, placeholder: tr("p.pbs.jobs.offsite") },
+  { key: "host", label: tr("common.adres"), required: true, placeholder: tr("p.pbs.jobs.pbs2_example_org_of_10") },
+  { key: "port", label: tr("common.poort"), type: "number", placeholder: "8007" },
+  { key: "auth-id", label: tr("p.pbs.jobs.gebruiker_of_api_token"), required: true, placeholder: tr("p.pbs.jobs.sync_pbs_of_sync_pbs") },
+  { key: "password", label: tr("p.pbs.jobs.wachtwoord_of_geheim_van_het"), type: "password", hint: tr("p.pbs.jobs.gaat_versleuteld_naar_de_taak") },
+  { key: "fingerprint", label: tr("p.pbs.jobs.fingerprint_van_het_certificaat"), hint: tr("p.pbs.jobs.nodig_bij_een_zelfondertekend_certificaa") },
+  { key: "comment", label: tr("common.omschrijving") },
 ];
 
 function RemotesCard({ srv }: { srv: PbsServer }) {
@@ -358,18 +357,17 @@ function RemotesCard({ srv }: { srv: PbsServer }) {
   const [dialog, setDialog] = useState<{ r?: Remote } | null>(null);
   if (!isAdmin) return null;
   return (
-    <Card title="Remotes">
+    <Card title={tr("p.pbs.jobs.remotes")}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">Andere Backup Servers waarmee sync-jobs praten.</p>
+        <p className="text-sm text-slate-500">{tr("p.pbs.jobs.andere_backup_servers_waarmee_sync")}</p>
         {banner}
         <div className="flex justify-end">
           <Button variant="secondary" onClick={() => setDialog({})}>
-            Remote toevoegen
-          </Button>
+            {tr("p.pbs.jobs.remote_toevoegen")}</Button>
         </div>
         <QueryState q={q}>
           {(q.data ?? []).length === 0 ? (
-            <Empty>Nog geen remote.</Empty>
+            <Empty>{tr("p.pbs.jobs.nog_geen_remote")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {(q.data ?? []).map((r) => (
@@ -384,12 +382,12 @@ function RemotesCard({ srv }: { srv: PbsServer }) {
                   <ActionMenu
                     disabled={pending}
                     items={[
-                      { label: "Wijzigen…", onClick: () => setDialog({ r }) },
+                      { label: tr("common.wijzigen_3"), onClick: () => setDialog({ r }) },
                       {
-                        label: "Verwijderen",
+                        label: tr("common.verwijderen"),
                         danger: true,
                         onClick: async () => {
-                          if (await askConfirm(`Remote ${r.name} verwijderen? Sync-jobs die hem gebruiken werken dan niet meer.`, { danger: true, confirmLabel: "Verwijderen" }))
+                          if (await askConfirm(tr("p.pbs.jobs.remote_verwijderen_sync_jobs_die", { name: r.name }), { danger: true, confirmLabel: tr("common.verwijderen") }))
                             void run({ method: "delete", path: `/config/remote/${r.name}` });
                         },
                       },
@@ -404,7 +402,7 @@ function RemotesCard({ srv }: { srv: PbsServer }) {
       {dialog && (
         <CallForm
           id={id}
-          title={dialog.r ? `Remote ${dialog.r.name} wijzigen` : "Remote toevoegen"}
+          title={dialog.r ? tr("p.pbs.jobs.remote_wijzigen", { name: dialog.r.name }) : tr("p.pbs.jobs.remote_toevoegen")}
           fields={remoteFields.map((f) => (f.key === "password" && !dialog.r ? { ...f, required: true } : f))}
           initial={
             dialog.r
@@ -413,7 +411,7 @@ function RemotesCard({ srv }: { srv: PbsServer }) {
           }
           method={dialog.r ? "set" : "create"}
           path={dialog.r ? `/config/remote/${dialog.r.name}` : "/config/remote"}
-          submitLabel={dialog.r ? "Opslaan" : "Toevoegen"}
+          submitLabel={dialog.r ? tr("common.opslaan") : tr("common.toevoegen")}
           onClose={() => setDialog(null)}
         />
       )}
@@ -430,20 +428,19 @@ function TrafficCard({ srv }: { srv: PbsServer }) {
   const { run, pending, banner } = usePbsRunner(id);
   const [open, setOpen] = useState(false);
   return (
-    <Card title="Bandbreedte">
+    <Card title={tr("p.pbs.jobs.bandbreedte")}>
       <div className="space-y-3">
-        <p className="text-sm text-slate-500">Beperk back-ups en sync per netwerk en tijdstip, zodat je internet overdag vrij blijft.</p>
+        <p className="text-sm text-slate-500">{tr("p.pbs.jobs.beperk_back_ups_en_sync")}</p>
         {banner}
         {isAdmin && (
           <div className="flex justify-end">
             <Button variant="secondary" onClick={() => setOpen(true)}>
-              Regel toevoegen
-            </Button>
+              {tr("common.regel_toevoegen")}</Button>
           </div>
         )}
         <QueryState q={q}>
           {(q.data ?? []).length === 0 ? (
-            <Empty>Geen regels: alles op volle snelheid.</Empty>
+            <Empty>{tr("p.pbs.jobs.geen_regels_alles_op_volle")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {(q.data ?? []).map((t) => (
@@ -451,20 +448,17 @@ function TrafficCard({ srv }: { srv: PbsServer }) {
                   <div className="min-w-0 flex-1">
                     <span className="font-medium">{t.name}</span>
                     <span className="ml-2 text-slate-500">
-                      in {t["rate-in"] ?? "∞"} · uit {t["rate-out"] ?? "∞"} · {(t.network ?? []).join(", ")}
-                      {t.timeframe?.length ? ` · ${t.timeframe.join(", ")}` : ""}
-                    </span>
+                      {tr("p.pbs.jobs.in_uit", { v: t["rate-in"] ?? "∞", v2: t["rate-out"] ?? "∞", network: (t.network ?? []).join(", "), v3: t.timeframe?.length ? ` · ${t.timeframe.join(", ")}` : "" })}</span>
                   </div>
                   {isAdmin && (
                     <Button
                       variant="secondary-danger"
                       disabled={pending}
                       onClick={async () => {
-                        if (await askConfirm(`Regel ${t.name} verwijderen?`, { danger: true, confirmLabel: "Verwijderen" })) void run({ method: "delete", path: `/config/traffic-control/${t.name}` });
+                        if (await askConfirm(tr("p.pbs.jobs.regel_verwijderen", { name: t.name }), { danger: true, confirmLabel: tr("common.verwijderen") })) void run({ method: "delete", path: `/config/traffic-control/${t.name}` });
                       }}
                     >
-                      Weg
-                    </Button>
+                      {tr("common.weg_2")}</Button>
                   )}
                 </li>
               ))}
@@ -475,19 +469,19 @@ function TrafficCard({ srv }: { srv: PbsServer }) {
       {open && (
         <CallForm
           id={id}
-          title="Bandbreedteregel"
+          title={tr("p.pbs.jobs.bandbreedteregel")}
           fields={[
-            { key: "name", label: "Naam", required: true, placeholder: "overdag" },
-            { key: "network", label: "Netwerk", required: true, placeholder: "0.0.0.0/0 of 192.168.10.0/24" },
-            { key: "rate-in", label: "Inkomend", placeholder: "50MiB" },
-            { key: "rate-out", label: "Uitgaand", placeholder: "20MiB" },
-            { key: "timeframe", label: "Tijdvenster", placeholder: "mon..fri 08:00-18:00", hint: "Leeg = altijd" },
-            { key: "comment", label: "Omschrijving" },
+            { key: "name", label: tr("common.naam"), required: true, placeholder: tr("p.pbs.jobs.overdag") },
+            { key: "network", label: tr("common.netwerk"), required: true, placeholder: tr("p.pbs.jobs.n0_0_0_0_0") },
+            { key: "rate-in", label: tr("p.pbs.jobs.inkomend"), placeholder: "50MiB" },
+            { key: "rate-out", label: tr("common.uitgaand"), placeholder: "20MiB" },
+            { key: "timeframe", label: tr("p.pbs.jobs.tijdvenster"), placeholder: "mon..fri 08:00-18:00", hint: tr("p.pbs.jobs.leeg_altijd") },
+            { key: "comment", label: tr("common.omschrijving") },
           ]}
           initial={{ network: "0.0.0.0/0" }}
           method="create"
           path="/config/traffic-control"
-          submitLabel="Toevoegen"
+          submitLabel={tr("common.toevoegen")}
           onClose={() => setOpen(false)}
         />
       )}

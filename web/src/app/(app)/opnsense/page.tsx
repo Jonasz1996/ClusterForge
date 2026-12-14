@@ -19,13 +19,14 @@ import {
   type OpnSearch,
 } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnsensePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Firewalls"
-        description="Je OPNsense-firewalls in één blik: welke node MASTER is voor elke CARP-VIP, pfsync en de configsync naar de backup, interfaces, gateways en diensten. Alles via de ClusterForge-agent op elke firewall; elke wijziging gaat met een herstelpunt en een terugdraaitimer op de firewall zelf."
+        title={tr("p.opnsense.firewalls")}
+        description={tr("p.opnsense.je_opnsense_firewalls_in_een")}
       />
       <Suspense>
         <OpnGate>{(c) => <Overview key={c.key} c={c} />}</OpnGate>
@@ -48,11 +49,11 @@ function Overview({ c }: { c: OpnCluster }) {
       <ClusterStrip c={c} />
       <JobBanner result={result} />
       {c.problems.length > 0 && (
-        <Card title="Aandacht nodig">
+        <Card title={tr("common.aandacht_nodig")}>
           <ul className="space-y-1.5 text-sm">
             {c.problems.map((p) => (
               <li key={p.text} className="flex items-start gap-2">
-                <Badge tone={p.level === "crit" ? "red" : "amber"}>{p.level === "crit" ? "Ernstig" : "Let op"}</Badge>
+                <Badge tone={p.level === "crit" ? "red" : "amber"}>{p.level === "crit" ? tr("common.ernstig") : tr("common.let_op")}</Badge>
                 <span>{p.text}</span>
               </li>
             ))}
@@ -77,14 +78,13 @@ function Overview({ c }: { c: OpnCluster }) {
                     } catch (e) {
                       setResult({
                         kind: "error",
-                        message: e instanceof Error ? e.message : "Mislukt",
+                        message: e instanceof Error ? e.message : tr("common.mislukt_2"),
                       });
                     }
                   }}
                 >
-                  Sync nu
-                </Button>
-                <span className="text-slate-500">Zet de configuratie van de master op de backup en laadt daar de diensten opnieuw.</span>
+                  {tr("p.opnsense.sync_nu")}</Button>
+                <span className="text-slate-500">{tr("p.opnsense.zet_de_configuratie_van_de")}</span>
               </div>
             )}
           </Card>
@@ -115,14 +115,14 @@ function Overview({ c }: { c: OpnCluster }) {
 const stateTone = (s: string) => (s === "MASTER" ? "green" : s === "BACKUP" ? "blue" : s ? "red" : "slate");
 
 function CarpTable({ c }: { c: OpnCluster }) {
-  if (c.vips.length === 0) return <p className="text-sm text-slate-500">Geen CARP- of andere VIP&apos;s met een VHID.</p>;
+  if (c.vips.length === 0) return <p className="text-sm text-slate-500">{tr("p.opnsense.geen_carp_of_andere_vip")}</p>;
   return (
     <div className="overflow-x-auto">
       <table className={tableClass}>
         <thead>
           <tr>
             <th className={thClass}>VIP</th>
-            <th className={thClass}>Interface</th>
+            <th className={thClass}>{tr("common.interface")}</th>
             <th className={thClass}>VHID</th>
             {c.nodes.map((n) => (
               <th key={n.node_id} className={thClass}>
@@ -180,53 +180,50 @@ function NodeCard({ n, admin, onJob }: { n: OpnFirewall; admin: boolean; onJob: 
         </div>
       )}
       <dl className="text-sm">
-        <Row k="Adres">{n.address || "–"}</Row>
-        <Row k="Versie">
-          OPNsense {f.version}
-          {f.freebsd ? ` · FreeBSD ${f.freebsd}` : ""}
+        <Row k={tr("common.adres")}>{n.address || "–"}</Row>
+        <Row k={tr("common.versie")}>
+          {tr("common.opnsense", { version: f.version })}{f.freebsd ? ` · FreeBSD ${f.freebsd}` : ""}
         </Row>
-        <Row k="Agent">
-          {n.agent_version || "?"} (protocol {n.protocol}) · {n.online ? "online" : "offline"}
+        <Row k={tr("common.agent")}>
+          {tr("p.opnsense.protocol", { agent_version: n.agent_version || "?", protocol: n.protocol })}{" "}{n.online ? tr("p.opnsense.online") : tr("common.offline")}
         </Row>
         <Row k="CARP">
-          {f.carp.maintenance ? "onderhoudsmodus" : f.carp.allow ? "aan" : "uit"}
+          {f.carp.maintenance ? tr("p.opnsense.onderhoudsmodus") : f.carp.allow ? tr("common.aan_2") : tr("common.uit")}
           {f.carp.demotion > 0 ? ` · demotion ${f.carp.demotion}` : ""}
         </Row>
         <Row k="pfsync">
           {f.ha.pfsync_interface ? (
             <>
               {f.ha.pfsync_interface}
-              {f.ha.pfsync_peer ? ` → ${f.ha.pfsync_peer}` : ""} · {f.ha.pfsync_up ? "actief" : "geen synchronisatie"}
+              {f.ha.pfsync_peer ? ` → ${f.ha.pfsync_peer}` : ""} · {f.ha.pfsync_up ? tr("common.actief_2") : tr("p.opnsense.geen_synchronisatie")}
             </>
           ) : (
-            "niet ingesteld"
+            tr("p.opnsense.niet_ingesteld")
           )}
         </Row>
-        <Row k="Configsync">
+        <Row k={tr("p.opnsense.configsync")}>
           {f.ha.sync_to ? `naar ${f.ha.sync_to}${f.ha.sync_items?.length ? ` (${f.ha.sync_items.length} onderdelen)` : ""}` : "–"}
         </Row>
-        <Row k="Laatste revisie">
+        <Row k={tr("p.opnsense.laatste_revisie")}>
           {f.config.time ? `${ago(f.config.time)}${f.config.description ? `: ${f.config.description}` : ""}` : "–"}
         </Row>
         <Row k="API">
           {f.api.ok ? (
             <>
-              ok, gebruiker {f.api.user}
+              {tr("p.opnsense.ok_gebruiker")}{" "}{f.api.user}
               {f.api.pasted ? " (geplakte sleutel)" : ""}
             </>
           ) : (
-            <span className="text-red-700 dark:text-red-400">{f.api.error || "werkt niet"}</span>
+            <span className="text-red-700 dark:text-red-400">{f.api.error || tr("p.opnsense.werkt_niet")}</span>
           )}
         </Row>
       </dl>
       {admin && !f.api.ok && n.online && (
         <div className="mt-3 text-sm">
           <Button variant="secondary" onClick={() => setPaste(true)}>
-            API-sleutel plakken
-          </Button>
+            {tr("p.opnsense.api_sleutel_plakken")}</Button>
           <p className="mt-1 text-xs text-slate-500">
-            Alleen nodig als de agent zelf geen API-gebruiker kan maken: System → Access → Users → een gebruiker met rechten → API keys.
-          </p>
+            {tr("p.opnsense.alleen_nodig_als_de_agent")}</p>
         </div>
       )}
       {paste && <PasteKey n={n} onClose={() => setPaste(false)} onJob={onJob} />}
@@ -239,7 +236,7 @@ function PasteKey({ n, onClose, onJob }: { n: OpnFirewall; onClose: () => void; 
   const [secret, setSecret] = useState("");
   const m = useOpnKey(n.node_id);
   return (
-    <Modal title={`API-sleutel voor ${n.hostname}`} onClose={onClose}>
+    <Modal title={tr("p.opnsense.api_sleutel_voor", { hostname: n.hostname })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -253,27 +250,24 @@ function PasteKey({ n, onClose, onJob }: { n: OpnFirewall; onClose: () => void; 
           } catch (err) {
             onJob({
               kind: "error",
-              message: err instanceof Error ? err.message : "Mislukt",
+              message: err instanceof Error ? err.message : tr("common.mislukt_2"),
             });
           }
         }}
       >
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          De sleutel gaat versleuteld naar de agent en blijft alleen op de firewall. ClusterForge bewaart hem nergens.
-        </p>
-        <Field label="Key" htmlFor="opn-key">
+          {tr("p.opnsense.de_sleutel_gaat_versleuteld_naar")}</p>
+        <Field label={tr("p.opnsense.key")} htmlFor="opn-key">
           <Input id="opn-key" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
         </Field>
-        <Field label="Secret" htmlFor="opn-secret">
+        <Field label={tr("p.opnsense.secret")} htmlFor="opn-secret">
           <Input id="opn-secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
         </Field>
         <div className="flex gap-2">
           <Button type="submit" disabled={!key || !secret || m.isPending}>
-            Testen en bewaren
-          </Button>
+            {tr("p.opnsense.testen_en_bewaren")}</Button>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         </div>
       </form>
     </Modal>
@@ -306,10 +300,10 @@ function GatewaysCard({ id }: { id: string }) {
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Gateway</th>
-              <th className={thClass}>Status</th>
-              <th className={thClass}>Vertraging</th>
-              <th className={thClass}>Verlies</th>
+              <th className={thClass}>{tr("common.gateway")}</th>
+              <th className={thClass}>{tr("common.status")}</th>
+              <th className={thClass}>{tr("p.opnsense.vertraging")}</th>
+              <th className={thClass}>{tr("p.opnsense.verlies")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -321,7 +315,7 @@ function GatewaysCard({ id }: { id: string }) {
                 </td>
                 <td className={tdClass}>
                   <Badge tone={g.status === "none" ? "green" : g.status === "down" || g.status === "force_down" ? "red" : "amber"}>
-                    {g.status_translated || (g.status === "none" ? "Online" : g.status)}
+                    {g.status_translated || (g.status === "none" ? tr("p.opnsense.online_2") : g.status)}
                   </Badge>
                 </td>
                 <td className={tdClass}>{g.delay ?? "–"}</td>
@@ -338,15 +332,15 @@ function GatewaysCard({ id }: { id: string }) {
 function InterfacesCard({ n }: { n: OpnFirewall }) {
   const list = n.facts.interfaces ?? [];
   return (
-    <Card title="Interfaces">
+    <Card title={tr("p.opnsense.interfaces")}>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Interface</th>
-              <th className={thClass}>Apparaat</th>
-              <th className={thClass}>Adressen</th>
-              <th className={thClass}>Link</th>
+              <th className={thClass}>{tr("common.interface")}</th>
+              <th className={thClass}>{tr("common.apparaat")}</th>
+              <th className={thClass}>{tr("common.adressen")}</th>
+              <th className={thClass}>{tr("p.opnsense.link")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -359,7 +353,7 @@ function InterfacesCard({ n }: { n: OpnFirewall }) {
                 <td className={`${tdClass} font-mono`}>{i.device}</td>
                 <td className={`${tdClass} font-mono text-xs`}>{(i.addresses ?? []).join(", ") || "–"}</td>
                 <td className={tdClass}>
-                  {!i.enabled ? <Badge>uit</Badge> : <Badge tone={i.up ? "green" : "red"}>{i.up ? "up" : "down"}</Badge>}
+                  {!i.enabled ? <Badge>{tr("common.uit")}</Badge> : <Badge tone={i.up ? "green" : "red"}>{i.up ? "up" : "down"}</Badge>}
                 </td>
               </tr>
             ))}
@@ -394,7 +388,7 @@ function ServicesCard({ id }: { id: string }) {
                 {s.description || s.name}
                 <span className="ml-2 text-xs text-slate-500">{s.name}</span>
               </span>
-              <Badge tone={s.running ? "green" : "red"}>{s.running ? "actief" : "gestopt"}</Badge>
+              <Badge tone={s.running ? "green" : "red"}>{s.running ? tr("common.actief_2") : tr("common.gestopt_2")}</Badge>
             </li>
           ))}
         </ul>

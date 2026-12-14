@@ -10,13 +10,14 @@ import { useMe } from "@/lib/auth";
 import { netLines, useNetReqs, useNetReqsApply, useNetReqsIgnore, useNetSettingsSave, type NetItem, type NetSettings } from "@/lib/netreqs";
 import { readNode, type OpnCluster } from "@/lib/opnsense";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function OpnRequirementsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Firewall-vereisten per app"
-        description="Elke rol van een cluster zegt in zijn template (network:) of in de extra vereisten op de clusterpagina wat hij op de firewall nodig heeft: uitgaande namen en poorten, LAN-toegang, port forwards op WAN en publiceren via NPM. Hier zie je wat er op deze firewall nog ontbreekt, als voorbeeld en als checklist. Niets gebeurt vanzelf: je kiest, tikt de naam van het cluster over en de wijziging gaat met herstelpunt, terugdraaitimer en proeven. ClusterForge maakt alleen pass-regels en raakt alleen wat van hem is (aliassen cfr_…, regels met cf-req:); anti-lockout, Proxmox, ClusterForge, SSH en de beschermde netten (standaard VLAN 90) nooit."
+        title={tr("p.opnsense.vereisten.firewall_vereisten_per_app")}
+        description={tr("p.opnsense.vereisten.elke_rol_van_een_cluster")}
       />
       <Suspense>
         <OpnGate>{(c) => <Requirements key={c.key} c={c} />}</OpnGate>
@@ -28,12 +29,12 @@ export default function OpnRequirementsPage() {
 type Result = { kind: "success"; job: Job } | { kind: "error"; message: string } | null;
 
 const opBadge: Record<NetItem["op"], { text: string; tone: "green" | "blue" | "red" | "amber" | "slate" }> = {
-  ok: { text: "staat er", tone: "green" },
-  add: { text: "nieuw", tone: "blue" },
-  set: { text: "bijwerken", tone: "amber" },
-  del: { text: "weghalen", tone: "red" },
-  skip: { text: "niet nodig / niet toegestaan", tone: "slate" },
-  manual: { text: "zelf doen", tone: "amber" },
+  ok: { text: tr("p.opnsense.vereisten.staat_er"), tone: "green" },
+  add: { text: tr("common.nieuw_2"), tone: "blue" },
+  set: { text: tr("p.opnsense.vereisten.bijwerken"), tone: "amber" },
+  del: { text: tr("common.weghalen_2"), tone: "red" },
+  skip: { text: tr("p.opnsense.vereisten.niet_nodig_niet_toegestaan"), tone: "slate" },
+  manual: { text: tr("p.opnsense.vereisten.zelf_doen"), tone: "amber" },
 };
 
 function Requirements({ c }: { c: OpnCluster }) {
@@ -50,7 +51,7 @@ function Requirements({ c }: { c: OpnCluster }) {
   const v = q.data;
   const items = v?.items ?? [];
   const chosen = items.filter((i) => picked.includes(i.key));
-  const clusters = Array.from(new Set(items.map((i) => i.cluster || "Opruimen")));
+  const clusters = Array.from(new Set(items.map((i) => i.cluster || tr("common.opruimen"))));
   const selectable = (it: NetItem) => admin && (it.op === "add" || it.op === "set" || it.op === "del");
   const pendingKeys = items.filter((i) => (i.op === "add" || i.op === "set") && !i.ignored).map((i) => i.key);
 
@@ -69,44 +70,40 @@ function Requirements({ c }: { c: OpnCluster }) {
           {admin && (
             <>
               <Button disabled={picked.length === 0} onClick={() => setOpen(true)}>
-                Gekozen toepassen ({picked.length})
-              </Button>
+                {tr("common.gekozen_toepassen", { count: picked.length })}</Button>
               <Button variant="secondary" disabled={pendingKeys.length === 0} onClick={() => setPicked(pendingKeys)}>
-                Alles wat ontbreekt kiezen ({pendingKeys.length})
-              </Button>
+                {tr("p.opnsense.vereisten.alles_wat_ontbreekt_kiezen", { count: pendingKeys.length })}</Button>
             </>
           )}
           <Button
             variant="secondary"
             onClick={() => {
               void navigator.clipboard?.writeText(v.checklist);
-              toast("Checklist gekopieerd (Markdown).");
+              toast(tr("p.opnsense.vereisten.checklist_gekopieerd_markdown"));
             }}
           >
-            Checklist kopiëren
-          </Button>
+            {tr("p.opnsense.vereisten.checklist_kopieren")}</Button>
           <label className="flex items-center gap-1 text-slate-500">
-            <input type="checkbox" checked={showOk} onChange={(e) => setShowOk(e.target.checked)} /> ook wat al klopt
-          </label>
-          <span className="text-slate-500">Gecontroleerd {new Date(v.checked_at).toLocaleString("nl-BE")}</span>
+            <input type="checkbox" checked={showOk} onChange={(e) => setShowOk(e.target.checked)} /> {" "}{tr("p.opnsense.vereisten.ook_wat_al_klopt")}</label>
+          <span className="text-slate-500">{tr("common.gecontroleerd")}{" "}{new Date(v.checked_at).toLocaleString("nl-BE")}</span>
         </div>
       )}
       {!v ? (
-        <Card title="Vereisten">
-          <p className="text-sm text-slate-500">{q.isLoading ? "Laden…" : "Kies een firewall."}</p>
+        <Card title={tr("p.opnsense.vereisten.vereisten")}>
+          <p className="text-sm text-slate-500">{q.isLoading ? tr("common.laden") : tr("p.opnsense.vereisten.kies_een_firewall")}</p>
         </Card>
       ) : items.length === 0 ? (
-        <Card title="Vereisten">
-          <p className="text-sm text-slate-500">Geen clusters met vereisten achter deze firewall.</p>
+        <Card title={tr("p.opnsense.vereisten.vereisten")}>
+          <p className="text-sm text-slate-500">{tr("p.opnsense.vereisten.geen_clusters_met_vereisten_achter")}</p>
         </Card>
       ) : (
         clusters.map((cl) => {
-          const list = items.filter((i) => (i.cluster || "Opruimen") === cl && (showOk || i.op !== "ok"));
+          const list = items.filter((i) => (i.cluster || tr("common.opruimen")) === cl && (showOk || i.op !== "ok"));
           const open = v.per_cluster[cl] ?? 0;
           return (
             <Card key={cl} title={`${cl} · ${open ? `${open} open` : "in orde"}`}>
               {list.length === 0 ? (
-                <p className="text-sm text-slate-500">Alles staat er.</p>
+                <p className="text-sm text-slate-500">{tr("p.opnsense.vereisten.alles_staat_er")}</p>
               ) : (
                 <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
                   {list.map((it) => (
@@ -115,7 +112,7 @@ function Requirements({ c }: { c: OpnCluster }) {
                         <input
                           type="checkbox"
                           className="mt-1"
-                          aria-label={`Kies ${it.title}`}
+                          aria-label={tr("common.kies", { title: it.title })}
                           checked={picked.includes(it.key)}
                           onChange={(e) => setPicked((p) => (e.target.checked ? [...p, it.key] : p.filter((k) => k !== it.key)))}
                         />
@@ -125,7 +122,7 @@ function Requirements({ c }: { c: OpnCluster }) {
                       <div className="min-w-0 flex-1">
                         <div>
                           <Badge tone={opBadge[it.op].tone}>{opBadge[it.op].text}</Badge>{" "}
-                          <span className="text-xs text-slate-500">{it.kind === "dnat" ? "port forward" : it.kind === "alias" ? "alias" : "regel"}</span>{" "}
+                          <span className="text-xs text-slate-500">{it.kind === "dnat" ? tr("p.opnsense.vereisten.port_forward") : it.kind === "alias" ? "alias" : tr("p.opnsense.vereisten.regel")}</span>{" "}
                           {it.role ? <span className="text-xs text-slate-500">· {it.role} · </span> : null}
                           {it.title}
                         </div>
@@ -138,7 +135,7 @@ function Requirements({ c }: { c: OpnCluster }) {
                           className="text-xs whitespace-nowrap text-slate-500 underline"
                           onClick={() => ignore.mutate({ key: it.key, ignore: !it.ignored })}
                         >
-                          {it.ignored ? "niet meer negeren" : "negeren (al geregeld)"}
+                          {it.ignored ? tr("common.niet_meer_negeren") : tr("p.opnsense.vereisten.negeren_al_geregeld")}
                         </button>
                       )}
                     </li>
@@ -150,21 +147,21 @@ function Requirements({ c }: { c: OpnCluster }) {
         })
       )}
       {v && v.apps.length > 0 && (
-        <Card title="Wat elke app vraagt">
+        <Card title={tr("p.opnsense.vereisten.wat_elke_app_vraagt")}>
           <ul className="space-y-2 text-sm">
             {v.apps.map((a) => (
               <li key={a.id}>
                 <Link className="font-medium underline" href={`/clusters/detail?id=${a.id}`}>
                   {a.name}
                 </Link>{" "}
-                <span className="text-xs text-slate-500">{a.template || "zonder template"}</span>
+                <span className="text-xs text-slate-500">{a.template || tr("p.opnsense.vereisten.zonder_template")}</span>
                 {a.error && <div className="text-xs text-red-600">{a.error}</div>}
                 {a.roles.map((r) => {
                   const lines = netLines(r.network);
                   return (
                     <div key={r.name} className="ml-3 text-xs text-slate-600 dark:text-slate-300">
-                      <b>{r.name}</b> ({r.hosts.map((h) => h.ip).join(", ") || "geen nodes"}){r.source ? ` · uit ${r.source}` : ""}:{" "}
-                      {lines.length ? lines.join(" · ") : "alleen de basis"}
+                      <b>{r.name}</b> ({r.hosts.map((h) => h.ip).join(", ") || tr("p.opnsense.vereisten.geen_nodes")}){r.source ? ` · uit ${r.source}` : ""}:{" "}
+                      {lines.length ? lines.join(" · ") : tr("p.opnsense.vereisten.alleen_de_basis")}
                     </div>
                   );
                 })}
@@ -175,16 +172,16 @@ function Requirements({ c }: { c: OpnCluster }) {
       )}
       {v && <SettingsCard s={v.settings} admin={admin} />}
       {v && (
-        <Card title="Checklist (Markdown)">
+        <Card title={tr("p.opnsense.vereisten.checklist_markdown")}>
           <pre className="max-h-96 overflow-auto text-xs whitespace-pre-wrap">{v.checklist}</pre>
         </Card>
       )}
       {open && v && (
         <ActionDialog
-          title="Firewall-vereisten toepassen"
+          title={tr("p.opnsense.vereisten.firewall_vereisten_toepassen")}
           confirm={v.confirm}
           prod={c.environment === "prod"}
-          label="Toepassen"
+          label={tr("common.toepassen")}
           start={(b) => apply.mutateAsync({ keys: picked, ...b })}
           onClose={() => setOpen(false)}
           onDone={(j) => {
@@ -194,9 +191,7 @@ function Requirements({ c }: { c: OpnCluster }) {
           }}
         >
           <p>
-            Dit gaat als één wijziging naar {v.firewall}, met herstelpunt, terugdraaitimer en proeven. Aliassen die een gekozen regel nodig heeft, gaan
-            vanzelf mee.
-          </p>
+            {tr("p.opnsense.vereisten.dit_gaat_als_een_wijziging", { firewall: v.firewall })}</p>
           <ul className="list-disc pl-5">
             {chosen.map((i) => (
               <li key={i.key}>
@@ -229,52 +224,45 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
       .map((x) => x.trim())
       .filter(Boolean);
   return (
-    <Card title="Instellingen">
+    <Card title={tr("common.instellingen")}>
       <div className="grid gap-3 text-sm md:grid-cols-2">
         <label className="space-y-1">
-          <span className="text-slate-500">LAN-bron (alias of net) voor LAN-toegang zonder from</span>
+          <span className="text-slate-500">{tr("p.opnsense.vereisten.lan_bron_alias_of_net")}</span>
           <Input value={lan} disabled={!admin} onChange={(e) => setLan(e.target.value)} />
         </label>
         <label className="space-y-1">
-          <span className="text-slate-500">Nooit doorsturen van WAN (poorten)</span>
+          <span className="text-slate-500">{tr("p.opnsense.vereisten.nooit_doorsturen_van_wan_poorten")}</span>
           <Input value={nofw} disabled={!admin} onChange={(e) => setNofw(e.target.value)} />
         </label>
         <label className="space-y-1">
-          <span className="text-slate-500">Beschermde netten (nooit regels op die interface, nooit een forward erheen)</span>
+          <span className="text-slate-500">{tr("p.opnsense.vereisten.beschermde_netten_nooit_regels_op")}</span>
           <Textarea rows={3} value={prot} disabled={!admin} onChange={(e) => setProt(e.target.value)} />
         </label>
         <div className="space-y-1">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={baseOn} disabled={!admin} onChange={(e) => setBaseOn(e.target.checked)} /> Basis voor elke rol (zoals
-            CT_basis_extern: CrowdSec, ClamAV, GitHub, registries, pypi, npm)
-          </label>
+            <input type="checkbox" checked={baseOn} disabled={!admin} onChange={(e) => setBaseOn(e.target.checked)} /> {" "}{tr("p.opnsense.vereisten.basis_voor_elke_rol_zoals")}</label>
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={notify} disabled={!admin} onChange={(e) => setNotify(e.target.checked)} /> Ontbrekende vereisten in
-            Aandacht nodig
-          </label>
+            <input type="checkbox" checked={notify} disabled={!admin} onChange={(e) => setNotify(e.target.checked)} /> {" "}{tr("p.opnsense.vereisten.ontbrekende_vereisten_in_aandacht_nodig")}</label>
         </div>
         <label className="space-y-1 md:col-span-2">
           <span className="text-slate-500">
-            Basis overnemen uit alias (bij elke controle: adressen, netten en namen van die alias, zoals de roterende IP&apos;s van Docker Hub en CrowdSec; leeg = niets overnemen)
-          </span>
+            {tr("p.opnsense.vereisten.basis_overnemen_uit_alias_bij")}</span>
           <Input value={baseFrom} disabled={!admin} onChange={(e) => setBaseFrom(e.target.value)} />
         </label>
         <div className="space-y-1 md:col-span-2">
           <label className="flex items-center gap-2">
-            <input type="checkbox" checked={cfOn} disabled={!admin} onChange={(e) => setCfOn(e.target.checked)} /> Extern publiceren: WAN 80/443
-            naar NPM alleen vanaf Cloudflare (ClusterForge controleert de regel; apps gaan alleen online via een proxied naam, oranje wolk)
-          </label>
+            <input type="checkbox" checked={cfOn} disabled={!admin} onChange={(e) => setCfOn(e.target.checked)} /> {" "}{tr("p.opnsense.vereisten.extern_publiceren_wan_80_443")}</label>
           <label className="block space-y-1">
-            <span className="text-slate-500">Alias met de adressen van Cloudflare (URL-tabel cloudflare.com/ips-v4 + ips-v6, dagelijks)</span>
+            <span className="text-slate-500">{tr("p.opnsense.vereisten.alias_met_de_adressen_van")}</span>
             <Input value={cfAlias} disabled={!admin || !cfOn} onChange={(e) => setCfAlias(e.target.value)} />
           </label>
         </div>
         <label className="space-y-1">
-          <span className="text-slate-500">Basis: namen (TCP 80/443)</span>
+          <span className="text-slate-500">{tr("p.opnsense.vereisten.basis_namen_tcp_80_443")}</span>
           <Textarea rows={6} value={fqdn} disabled={!admin} onChange={(e) => setFqdn(e.target.value)} />
         </label>
         <label className="space-y-1">
-          <span className="text-slate-500">Basis: vaste reeksen (roterende IP&apos;s die een FQDN-alias mist)</span>
+          <span className="text-slate-500">{tr("p.opnsense.vereisten.basis_vaste_reeksen_roterende_ip")}</span>
           <Textarea rows={6} value={nets} disabled={!admin} onChange={(e) => setNets(e.target.value)} />
         </label>
       </div>
@@ -298,13 +286,12 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
                 },
                 {
                   onSuccess: () => toast("Bewaard."),
-                  onError: (e) => toast(e instanceof ApiError ? e.message : "Bewaren mislukte.", "error"),
+                  onError: (e) => toast(e instanceof ApiError ? e.message : tr("common.bewaren_mislukte_2"), "error"),
                 },
               )
             }
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       )}
     </Card>

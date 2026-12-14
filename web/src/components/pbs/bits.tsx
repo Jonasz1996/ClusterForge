@@ -7,6 +7,7 @@ import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { usePbsCall, usePbsServerId, usePbsServers, type PbsCall, type PbsServer } from "@/lib/pbs";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // PbsGate kiest de Proxmox Backup Server en toont de kinderen alleen als
 // ClusterForge hem via de agent kan lezen.
@@ -19,24 +20,24 @@ export function PbsGate({ children }: { children: (s: PbsServer) => ReactNode })
     <QueryState q={q}>
       {list.length === 0 ? (
         <Alert kind="info">
-          Nog geen Proxmox Backup Server met een agent. Installeer de agent één keer op de PBS via{" "}
+          {tr("c.pbs.bits.nog_geen_proxmox_backup_server")}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agent installeren
+            {tr("common.nodes_agent_installeren")}
           </Link>
-          ; ClusterForge herkent een PBS vanzelf. Staat de agent er al, werk hem dan bij via Nodes → Agents bijwerken (protocol 49 nodig).
+          {tr("c.pbs.bits.clusterforge_herkent_een_pbs_vanzelf")}
         </Alert>
       ) : (
         <div className="space-y-4">
           {list.length > 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="pbs-srv" className="text-slate-500">
-                Backup Server
+                {tr("c.pbs.bits.backup_server")}
               </label>
               <Select id="pbs-srv" value={id} onChange={(e) => setId(e.target.value)} className="w-auto">
                 {list.map((s) => (
                   <option key={s.node_id} value={s.node_id}>
                     {s.hostname}
-                    {s.why ? " (niet bereikbaar)" : ""}
+                    {s.why ? tr("c.pbs.bits.niet_bereikbaar") : ""}
                   </option>
                 ))}
               </Select>
@@ -60,16 +61,16 @@ export function usePbsRunner(id: string) {
       setResult({ kind: "success", job });
       return true;
     } catch (e) {
-      setResult({ kind: "error", message: e instanceof Error ? e.message : "Mislukt" });
+      setResult({ kind: "error", message: e instanceof Error ? e.message : tr("common.mislukt_2") });
       return false;
     }
   };
   const banner =
     result?.kind === "success" ? (
       <Alert kind="success">
-        Taak gestart: {result.job.title}.{" "}
+        {tr("common.taak_gestart_2", { title: result.job.title })}{" "}
         <Link href={`/taken/detail?id=${result.job.id}`} className="underline">
-          Volgen
+          {tr("common.volgen")}
         </Link>
       </Alert>
     ) : result?.kind === "error" ? (
@@ -200,13 +201,13 @@ export function CallForm({
             );
           })}
         {!done && confirm && (
-          <Field label={`Tik ${confirm} over om te bevestigen`} htmlFor="pbsf-confirm">
+          <Field label={tr("c.pbs.bits.tik_over_om_te_bevestigen", { confirm })} htmlFor="pbsf-confirm">
             <Input id="pbsf-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />
           </Field>
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            {done ? "Sluiten" : "Annuleren"}
+            {done ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!done && (
             <Button type="submit" disabled={pending || (!!confirm && typed.trim() !== confirm)}>
@@ -221,13 +222,13 @@ export function CallForm({
 
 // keepFields zijn de bewaarregels van prune.
 export const keepFields: FormField[] = [
-  { key: "keep-last", label: "Laatste", type: "number", hint: "Zoveel nieuwste back-ups altijd houden" },
-  { key: "keep-hourly", label: "Per uur", type: "number" },
-  { key: "keep-daily", label: "Per dag", type: "number" },
-  { key: "keep-weekly", label: "Per week", type: "number" },
-  { key: "keep-monthly", label: "Per maand", type: "number" },
-  { key: "keep-yearly", label: "Per jaar", type: "number" },
+  { key: "keep-last", label: tr("common.laatste"), type: "number", hint: tr("c.pbs.bits.zoveel_nieuwste_back_ups_altijd") },
+  { key: "keep-hourly", label: tr("c.pbs.bits.per_uur"), type: "number" },
+  { key: "keep-daily", label: tr("c.pbs.bits.per_dag"), type: "number" },
+  { key: "keep-weekly", label: tr("c.pbs.bits.per_week"), type: "number" },
+  { key: "keep-monthly", label: tr("c.pbs.bits.per_maand"), type: "number" },
+  { key: "keep-yearly", label: tr("c.pbs.bits.per_jaar"), type: "number" },
 ];
 
 // scheduleHint legt de kalendernotatie van PBS uit.
-export const scheduleHint = "Kalendernotatie van systemd, zoals daily, 02:30, sat 03:00, mon..fri 21:00 of *:0/30. Leeg is geen schema.";
+export const scheduleHint = tr("c.pbs.bits.kalendernotatie_van_systemd_zoals_daily");
