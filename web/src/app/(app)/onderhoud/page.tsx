@@ -22,6 +22,7 @@ import {
   type UpkeepRow,
   type UpkeepScope,
 } from "@/lib/upkeep";
+import { tr } from "@/lib/tr";
 
 // Fase 46: de agents doen zelf het periodieke onderhoud, per cluster één
 // node tegelijk en afgesproken met de andere nodes.
@@ -34,13 +35,13 @@ function when(s?: string) {
   return s ? new Date(s).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" }) : "—";
 }
 
-const modeNames: Record<string, string> = { run: "beurt", urgent: "spoed (schijf vol)", preview: "voorbeeld" };
+const modeNames: Record<string, string> = { run: "beurt", urgent: tr("p.onderhoud.spoed_schijf_vol"), preview: tr("p.onderhoud.voorbeeld") };
 
 export default function UpkeepPage() {
   const data = useUpkeep();
   const [edit, setEdit] = useState<UpkeepScope | null>(null);
   const [open, setOpen] = useState<UpkeepScope | null>(null);
-  if (data.isError) return <Alert>{errText(data.error, "Het onderhoud laden mislukte.")}</Alert>;
+  if (data.isError) return <Alert>{errText(data.error, tr("p.onderhoud.het_onderhoud_laden_mislukte"))}</Alert>;
   if (!data.data) return null;
   const scopes = data.data.scopes;
   const envs = scopes.filter((s) => s.kind === "env");
@@ -50,37 +51,34 @@ export default function UpkeepPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Onderhoud"
-        description="De agents houden je servers zelf gezond: schijfruimte vrijhouden en databases onderhouden, in een venster dat jij kiest."
+        title={tr("p.onderhoud.onderhoud")}
+        description={tr("p.onderhoud.de_agents_houden_je_servers")}
       />
       <Alert kind="info">
-        Per cluster doet ClusterForge één node tegelijk: eerst de nodes zonder VIP of primary, dan de primary van de database, de VIP-houder als laatste.
-        Na elke node wacht het tot die gezond is. Een beurt houdt het clusterslot, dus nooit samen met een update of uitrol van hetzelfde cluster. Zwaar
-        databasewerk (OPTIMIZE, REINDEX) slaat het over zolang een node van het cluster niet verbonden is, en Galera alleen als het volledig Synced is: het
-        quorum blijft altijd heel. Met <b>Voorbeeld</b> zie je eerst wat er zou gebeuren, zonder iets te wijzigen. Tijden in {data.data.timezone === "Local" ? "de tijdzone van de server" : data.data.timezone}.
+        {tr("p.onderhoud.per_cluster_doet_clusterforge_een")}{" "}<b>{tr("p.onderhoud.voorbeeld_2")}</b> {" "}{tr("p.onderhoud.zie_je_eerst_wat_er")}{" "}{data.data.timezone === "Local" ? tr("p.onderhoud.de_tijdzone_van_de_server") : data.data.timezone}.
       </Alert>
       <TileGrid>
         <Tile>
-          <Card title="Beleid per omgeving">
+          <Card title={tr("p.onderhoud.beleid_per_omgeving")}>
             <div className="space-y-3">
               {envs.map((e) => (
                 <PolicyBox key={e.scope} s={e} onEdit={() => setEdit(e)} />
               ))}
-              <p className="text-xs text-slate-500">Een cluster volgt zijn omgeving, tenzij je bij het cluster een eigen beleid kiest of het uitzet.</p>
+              <p className="text-xs text-slate-500">{tr("p.onderhoud.een_cluster_volgt_zijn_omgeving")}</p>
             </div>
           </Card>
         </Tile>
         <Tile wide>
-          <Card title="Clusters en losse nodes">
+          <Card title={tr("p.onderhoud.clusters_en_losse_nodes")}>
             <GroupSummary groups={groups} />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-slate-500">
                   <tr>
-                    <th className="py-1 pr-3 font-medium">Waar</th>
-                    <th className="py-1 pr-3 font-medium">Beleid</th>
-                    <th className="py-1 pr-3 font-medium">Volgende</th>
-                    <th className="py-1 pr-3 font-medium">Laatst</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.waar")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("p.onderhoud.beleid")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.volgende")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.laatst")}</th>
                     <th className="py-1" />
                   </tr>
                 </thead>
@@ -91,7 +89,7 @@ export default function UpkeepPage() {
                 </tbody>
               </table>
             </div>
-            {empty.length > 0 && <p className="mt-3 text-xs text-slate-500">Zonder nodes met een agent: {empty.map((s) => s.name).join(", ")}.</p>}
+            {empty.length > 0 && <p className="mt-3 text-xs text-slate-500">{tr("p.onderhoud.zonder_nodes_met_een_agent", { empty: empty.map((s) => s.name).join(", ") })}</p>}
           </Card>
         </Tile>
         <Tile wide>
@@ -109,7 +107,7 @@ function GroupSummary({ groups }: { groups: UpkeepScope[] }) {
   const running = groups.filter((g) => g.running_job).length;
   return (
     <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-      {on} van {groups.length} met automatisch onderhoud{running > 0 ? `, ${running} bezig` : ""}.
+      {tr("p.onderhoud.van_met_automatisch_onderhoud", { on, count: groups.length })}{running > 0 ? `, ${running} bezig` : ""}.
     </p>
   );
 }
@@ -120,14 +118,13 @@ function PolicyBox({ s, onEdit }: { s: UpkeepScope; onEdit: () => void }) {
     <div className="space-y-1 rounded-md border border-slate-200 p-3 dark:border-slate-800">
       <p className="flex items-center justify-between font-medium">
         {s.name}
-        <Badge tone={s.effective.enabled ? "green" : "slate"}>{s.effective.enabled ? "aan" : "uit"}</Badge>
+        <Badge tone={s.effective.enabled ? "green" : "slate"}>{s.effective.enabled ? tr("common.aan_2") : tr("common.uit")}</Badge>
       </p>
       <p className="text-xs text-slate-600 dark:text-slate-400">{policyText(s.effective)}</p>
-      {s.updated_by && <p className="text-xs text-slate-500">gewijzigd door {s.updated_by}</p>}
+      {s.updated_by && <p className="text-xs text-slate-500">{tr("p.onderhoud.gewijzigd_door", { updated_by: s.updated_by })}</p>}
       {isAdmin && (
         <Button variant="secondary" onClick={onEdit}>
-          Wijzigen
-        </Button>
+          {tr("common.wijzigen")}</Button>
       )}
     </div>
   );
@@ -142,10 +139,10 @@ function GroupRow({ s, onOpen, onEdit }: { s: UpkeepScope; onOpen: () => void; o
           {s.name}
         </button>{" "}
         {s.environment && <Badge tone={s.environment === "prod" ? "red" : "slate"}>{s.environment}</Badge>}
-        <p className="text-xs text-slate-500">{s.nodes.length} nodes</p>
+        <p className="text-xs text-slate-500">{tr("p.onderhoud.nodes", { count: s.nodes.length })}</p>
       </td>
       <td className="py-2 pr-3 text-xs">
-        {s.kind === "cluster" && <span className="font-medium">{s.mode === "inherit" ? "zoals de omgeving" : s.mode === "own" ? "eigen beleid" : "uit"}</span>}
+        {s.kind === "cluster" && <span className="font-medium">{s.mode === "inherit" ? tr("p.onderhoud.zoals_de_omgeving") : s.mode === "own" ? tr("p.onderhoud.eigen_beleid") : tr("common.uit")}</span>}
         <br />
         <span className="text-slate-600 dark:text-slate-400">{policyText(s.effective)}</span>
       </td>
@@ -153,8 +150,7 @@ function GroupRow({ s, onOpen, onEdit }: { s: UpkeepScope; onOpen: () => void; o
       <td className="py-2 pr-3 text-xs">
         {s.running_job ? (
           <Link href={`/taken/detail?id=${s.running_job}`} className="text-brand-700 hover:underline dark:text-sky-300">
-            bezig…
-          </Link>
+            {tr("p.onderhoud.bezig")}</Link>
         ) : (
           <>
             {when(s.last_run?.started_at)}
@@ -162,8 +158,7 @@ function GroupRow({ s, onOpen, onEdit }: { s: UpkeepScope; onOpen: () => void; o
               <>
                 {" "}
                 <Link href={`/taken/detail?id=${s.last_run.job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                  taak
-                </Link>
+                  {tr("common.taak")}</Link>
               </>
             )}
             {s.last_run?.note && <p className="text-slate-500">{s.last_run.note}</p>}
@@ -172,12 +167,10 @@ function GroupRow({ s, onOpen, onEdit }: { s: UpkeepScope; onOpen: () => void; o
       </td>
       <td className="py-2 text-right whitespace-nowrap">
         <Button variant="secondary" onClick={onOpen}>
-          Volgorde en voorbeeld
-        </Button>{" "}
+          {tr("p.onderhoud.volgorde_en_voorbeeld")}</Button>{" "}
         {isAdmin && (
           <Button variant="secondary" onClick={onEdit}>
-            Wijzigen
-          </Button>
+            {tr("common.wijzigen")}</Button>
         )}
       </td>
     </tr>
@@ -197,25 +190,24 @@ function GroupDialog({ s, onClose, onEdit }: { s: UpkeepScope; onClose: () => vo
   const go = async (preview: boolean) => {
     if (!preview) {
       const ok = await askConfirm(
-        `Nu onderhoud doen in ${s.name}? ClusterForge doet de ${s.nodes.length} nodes één voor één, in de volgorde hieronder, en ruimt op volgens het beleid.`,
+        tr("p.onderhoud.nu_onderhoud_doen_in_clusterforge", { name: s.name, count: s.nodes.length }),
       );
       if (!ok) return;
     }
     start.mutate(
       { scope: s.scope, preview },
-      { onSuccess: () => toast(preview ? "Voorbeeld gestart; het resultaat komt per node hieronder." : "Onderhoud gestart.") },
+      { onSuccess: () => toast(preview ? tr("p.onderhoud.voorbeeld_gestart_het_resultaat_komt") : tr("p.onderhoud.onderhoud_gestart")) },
     );
   };
   return (
-    <Modal title={`Onderhoud: ${s.name}`} onClose={onClose} wide>
+    <Modal title={tr("p.onderhoud.onderhoud_2", { name: s.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">{policyText(s.effective)}</p>
         {s.running_job && (
           <Alert kind="info">
-            Er loopt een beurt of voorbeeld.{" "}
+            {tr("p.onderhoud.er_loopt_een_beurt_of")}{" "}
             <Link href={`/taken/detail?id=${s.running_job}`} className="underline">
-              Volg de taak
-            </Link>
+              {tr("common.volg_de_taak")}</Link>
             .
           </Alert>
         )}
@@ -227,7 +219,7 @@ function GroupDialog({ s, onClose, onEdit }: { s: UpkeepScope; onClose: () => vo
                 <Link href={`/nodes/detail?id=${n.node_id}`} className="font-medium hover:underline">
                   {n.hostname}
                 </Link>
-                {!n.online && <Badge tone="red">niet verbonden</Badge>}
+                {!n.online && <Badge tone="red">{tr("p.onderhoud.niet_verbonden")}</Badge>}
                 {n.lifecycle && n.lifecycle !== "active" && <Badge tone="amber">{n.lifecycle}</Badge>}
                 {roleText(n) && <Badge tone="blue">{roleText(n)}</Badge>}
               </p>
@@ -237,22 +229,18 @@ function GroupDialog({ s, onClose, onEdit }: { s: UpkeepScope; onClose: () => vo
             </li>
           ))}
         </ol>
-        {start.error && <Alert>{errText(start.error, "Starten mislukte")}</Alert>}
+        {start.error && <Alert>{errText(start.error, tr("p.onderhoud.starten_mislukte"))}</Alert>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
           {isAdmin && (
             <>
               <Button variant="secondary" onClick={onEdit}>
-                Beleid wijzigen
-              </Button>
+                {tr("p.onderhoud.beleid_wijzigen")}</Button>
               <Button variant="secondary" disabled={start.isPending || !!s.running_job} onClick={() => void go(true)}>
-                Voorbeeld
-              </Button>
+                {tr("p.onderhoud.voorbeeld_2")}</Button>
               <Button disabled={start.isPending || !!s.running_job} onClick={() => void go(false)}>
-                Nu uitvoeren
-              </Button>
+                {tr("p.onderhoud.nu_uitvoeren")}</Button>
             </>
           )}
         </div>
@@ -267,14 +255,14 @@ function ResultView({ row }: { row: UpkeepRow }) {
   return (
     <div className="mt-2 rounded bg-slate-50 p-2 text-xs dark:bg-slate-800/50">
       <p className="mb-1 font-medium">
-        {preview ? "Voorbeeld" : modeNames[row.mode] === "beurt" ? "Laatste beurt" : `Laatste ${modeNames[row.mode]}`} · {when(row.at)}{" "}
-        {!preview && <Badge tone={row.ok ? "green" : "red"}>{row.ok ? "gelukt" : "deels mislukt"}</Badge>}{" "}
+        {preview ? tr("p.onderhoud.voorbeeld_2") : modeNames[row.mode] === "beurt" ? tr("p.onderhoud.laatste_beurt") : tr("p.onderhoud.laatste", { v: modeNames[row.mode] })} · {when(row.at)}{" "}
+        {!preview && <Badge tone={row.ok ? "green" : "red"}>{row.ok ? tr("p.onderhoud.gelukt") : tr("p.onderhoud.deels_mislukt")}</Badge>}{" "}
         <span className="text-slate-500">
           {preview ? "komt vrij: ongeveer " : "vrijgemaakt: "}
           {human(row.freed)}
         </span>
       </p>
-      {r.skipped && <p>Overgeslagen: {r.skipped}</p>}
+      {r.skipped && <p>{tr("p.onderhoud.overgeslagen", { skipped: r.skipped })}</p>}
       <ul className="space-y-0.5">
         {r.items.map((it) => (
           <li key={it.id}>
@@ -291,7 +279,7 @@ function ResultView({ row }: { row: UpkeepRow }) {
       </ul>
       {r.tables.length > 0 && (
         <details className="mt-1">
-          <summary className="cursor-pointer text-slate-500">{r.tables.length} tabellen of indexen om opnieuw op te bouwen</summary>
+          <summary className="cursor-pointer text-slate-500">{tr("p.onderhoud.tabellen_of_indexen_om_opnieuw", { count: r.tables.length })}</summary>
           <ul className="mt-1 font-mono">
             {r.tables.map((t) => (
               <li key={t.engine + t.name}>
@@ -303,8 +291,7 @@ function ResultView({ row }: { row: UpkeepRow }) {
         </details>
       )}
       <Link href={`/taken/detail?id=${row.job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-        uitvoer
-      </Link>
+        {tr("p.onderhoud.uitvoer")}</Link>
     </div>
   );
 }
@@ -315,31 +302,31 @@ function History() {
   const rows = (h.data?.results ?? []).filter((r) => (mode ? r.mode === mode : true));
   const freed = rows.filter((r) => r.mode !== "preview").reduce((a, r) => a + r.freed, 0);
   return (
-    <Card title="Logboek">
+    <Card title={tr("p.onderhoud.logboek")}>
       <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-        {h.data ? `${h.data.results.length} beurten bewaard; samen ${human(freed)} vrijgemaakt.` : "Laden…"}
+        {h.data ? `${h.data.results.length} beurten bewaard; samen ${human(freed)} vrijgemaakt.` : tr("common.laden")}
       </p>
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Select value={mode} onChange={(e) => setMode(e.target.value)} className="max-w-xs">
-          <option value="">Alles</option>
-          <option value="run">Beurten</option>
-          <option value="urgent">Spoed (schijf vol)</option>
-          <option value="preview">Voorbeelden</option>
+          <option value="">{tr("p.onderhoud.alles")}</option>
+          <option value="run">{tr("p.onderhoud.beurten")}</option>
+          <option value="urgent">{tr("p.onderhoud.spoed_schijf_vol_2")}</option>
+          <option value="preview">{tr("p.onderhoud.voorbeelden")}</option>
         </Select>
-        <span className="text-xs text-slate-500">180 dagen bewaard</span>
+        <span className="text-xs text-slate-500">{tr("p.onderhoud.n180_dagen_bewaard")}</span>
       </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-slate-500">Nog niets.</p>
+        <p className="text-sm text-slate-500">{tr("p.onderhoud.nog_niets")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Wanneer</th>
-                <th className="py-1 pr-3 font-medium">Node</th>
-                <th className="py-1 pr-3 font-medium">Soort</th>
-                <th className="py-1 pr-3 font-medium">Vrij</th>
-                <th className="py-1 pr-3 font-medium">Wat</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.wanneer")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.node")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.soort")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("p.onderhoud.vrij")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.wat")}</th>
               </tr>
             </thead>
             <tbody>
@@ -357,7 +344,7 @@ function History() {
                   </td>
                   <td className="py-1.5 pr-3 text-xs">
                     {modeNames[r.mode] ?? r.mode}{" "}
-                    {r.mode !== "preview" && <Badge tone={r.ok ? "green" : "red"}>{r.ok ? "ok" : "fout"}</Badge>}
+                    {r.mode !== "preview" && <Badge tone={r.ok ? "green" : "red"}>{r.ok ? "ok" : tr("common.fout_2")}</Badge>}
                   </td>
                   <td className="py-1.5 pr-3 text-xs whitespace-nowrap">{human(r.freed)}</td>
                   <td className="py-1.5 pr-3 text-xs text-slate-600 dark:text-slate-400">
@@ -404,75 +391,62 @@ function PolicyForm({ p, onChange, showEnabled }: { p: UpkeepPolicy; onChange: (
     <div className="space-y-4">
       {showEnabled && (
         <Check checked={p.enabled} onChange={(v) => set({ enabled: v })}>
-          <b>Automatisch onderhoud aan</b>
+          <b>{tr("p.onderhoud.automatisch_onderhoud_aan")}</b>
         </Check>
       )}
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Schijf vrijhouden</legend>
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr("p.onderhoud.schijf_vrijhouden")}</legend>
         <Check checked={p.journal} onChange={(v) => set({ journal: v })}>
-          Systeemlogboek (journal) inkorten tot <Num value={p.journal_mb} onChange={(v) => set({ journal_mb: v })} unit="MB" min={50} max={10000} />
+          {tr("p.onderhoud.systeemlogboek_journal_inkorten_tot")}{" "}<Num value={p.journal_mb} onChange={(v) => set({ journal_mb: v })} unit="MB" min={50} max={10000} />
         </Check>
         <Check checked={p.logrotate} onChange={(v) => set({ logrotate: v })}>
-          Logbestanden roteren (logrotate, zoals ingesteld op de node)
-        </Check>
+          {tr("p.onderhoud.logbestanden_roteren_logrotate_zoals_ing")}</Check>
         <Check checked={p.old_logs} onChange={(v) => set({ old_logs: v })}>
-          Geroteerde logbestanden wissen na <Num value={p.old_logs_days} onChange={(v) => set({ old_logs_days: v })} unit="dagen" min={1} max={365} />
+          {tr("p.onderhoud.geroteerde_logbestanden_wissen_na")}{" "}<Num value={p.old_logs_days} onChange={(v) => set({ old_logs_days: v })} unit="dagen" min={1} max={365} />
         </Check>
         <Check checked={p.apt} onChange={(v) => set({ apt: v })}>
-          Gedownloade updates (apt-cache) wissen
-        </Check>
+          {tr("p.onderhoud.gedownloade_updates_apt_cache_wissen")}</Check>
         <Check checked={p.coredumps} onChange={(v) => set({ coredumps: v })}>
-          Crashbestanden (core dumps) wissen
-        </Check>
+          {tr("p.onderhoud.crashbestanden_core_dumps_wissen")}</Check>
         <Check checked={p.tmp} onChange={(v) => set({ tmp: v })}>
-          Tijdelijke bestanden in /tmp en /var/tmp wissen die <Num value={p.tmp_days} onChange={(v) => set({ tmp_days: v })} unit="dagen" min={1} max={365} />{" "}
-          niemand opende
-        </Check>
+          {tr("p.onderhoud.tijdelijke_bestanden_in_tmp_en")}{" "}<Num value={p.tmp_days} onChange={(v) => set({ tmp_days: v })} unit="dagen" min={1} max={365} />{" "}
+          {tr("p.onderhoud.niemand_opende")}</Check>
       </fieldset>
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Docker (volumes en data blijven altijd staan)</legend>
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr("p.onderhoud.docker_volumes_en_data_blijven")}</legend>
         <Check checked={p.docker_images} onChange={(v) => set({ docker_images: v })}>
-          Images die geen container gebruikt en ouder dan{" "}
-          <Num value={p.docker_image_days} onChange={(v) => set({ docker_image_days: v })} unit="dagen" min={1} max={365} /> wissen
-        </Check>
+          {tr("p.onderhoud.images_die_geen_container_gebruikt")}{" "}
+          <Num value={p.docker_image_days} onChange={(v) => set({ docker_image_days: v })} unit="dagen" min={1} max={365} /> {" "}{tr("p.onderhoud.wissen")}</Check>
         <Check checked={p.docker_build_cache} onChange={(v) => set({ docker_build_cache: v })}>
-          Bouwcache (docker build) wissen
-        </Check>
+          {tr("p.onderhoud.bouwcache_docker_build_wissen")}</Check>
         <Check checked={p.docker_logs_mb > 0} onChange={(v) => set({ docker_logs_mb: v ? 500 : 0 })}>
-          Containerlogs groter dan{" "}
-          <Num value={p.docker_logs_mb || 500} onChange={(v) => set({ docker_logs_mb: v })} unit="MB" min={50} max={100000} /> leegmaken (de oude regels zijn
-          dan weg)
-        </Check>
+          {tr("p.onderhoud.containerlogs_groter_dan")}{" "}
+          <Num value={p.docker_logs_mb || 500} onChange={(v) => set({ docker_logs_mb: v })} unit="MB" min={50} max={100000} /> {" "}{tr("p.onderhoud.leegmaken_de_oude_regels_zijn")}</Check>
       </fieldset>
       <fieldset className="space-y-1">
-        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Databases</legend>
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr("p.onderhoud.databases")}</legend>
         <Check checked={p.db_analyze} onChange={(v) => set({ db_analyze: v })}>
-          Statistieken bijwerken: MariaDB <code>ANALYZE</code> op elke node (niet gerepliceerd), PostgreSQL <code>VACUUM (ANALYZE)</code> op de primary
-        </Check>
+          {tr("p.onderhoud.statistieken_bijwerken_mariadb")}{" "}<code>ANALYZE</code> {" "}{tr("p.onderhoud.op_elke_node_niet_gerepliceerd")}{" "}<code>VACUUM (ANALYZE)</code> {" "}{tr("p.onderhoud.op_de_primary")}</Check>
         <Check checked={p.db_optimize} onChange={(v) => set({ db_optimize: v })}>
-          Opnieuw opbouwen: MariaDB <code>OPTIMIZE</code> van gefragmenteerde tabellen (Galera: de node gaat even uit de pool en haalt daarna in),
-          PostgreSQL <code>REINDEX CONCURRENTLY</code> van opgezwollen indexen (vraagt de extensie pgstattuple)
-        </Check>
+          {tr("p.onderhoud.opnieuw_opbouwen_mariadb")}{" "}<code>OPTIMIZE</code> {" "}{tr("p.onderhoud.van_gefragmenteerde_tabellen_galera_de")}{" "}<code>REINDEX CONCURRENTLY</code> {" "}{tr("p.onderhoud.van_opgezwollen_indexen_vraagt_de")}</Check>
         {p.db_optimize && (
           <p className="ml-6 text-xs">
-            Alleen vanaf <Num value={p.optimize_min_mb} onChange={(v) => set({ optimize_min_mb: v })} unit="MB" min={1} max={100000} /> en{" "}
+            {tr("p.onderhoud.alleen_vanaf")}{" "}<Num value={p.optimize_min_mb} onChange={(v) => set({ optimize_min_mb: v })} unit="MB" min={1} max={100000} /> {" "}{tr("common.en_2")}{" "}
             <Num value={p.optimize_min_pct} onChange={(v) => set({ optimize_min_pct: v })} unit="% verspilde ruimte" min={5} max={90} />
           </p>
         )}
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">Wanneer</legend>
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{tr("common.wanneer")}</legend>
         <label className="block">
-          <span className="text-xs text-slate-500">Venster, zoals “dagelijks 01:30-03:30”, “za,zo 02:00-04:00” of “zo 01:00-03:00”</span>
+          <span className="text-xs text-slate-500">{tr("p.onderhoud.venster_zoals_dagelijks_01_30")}</span>
           <Input className="font-mono" value={p.window} onChange={(e) => set({ window: e.target.value })} />
         </label>
         <p className="text-xs">
-          Pauze tussen twee nodes: <Num value={p.pause_seconds} onChange={(v) => set({ pause_seconds: v })} unit="seconden" min={0} max={3600} />
+          {tr("p.onderhoud.pauze_tussen_twee_nodes")}{" "}<Num value={p.pause_seconds} onChange={(v) => set({ pause_seconds: v })} unit="seconden" min={0} max={3600} />
         </p>
         <Check checked={p.urgent} onChange={(v) => set({ urgent: v })}>
-          Een node met een bijna volle schijf (boven de ernstige drempel) meteen opruimen, ook buiten het venster; alleen de schijfonderdelen, hoogstens
-          elke 6 uur
-        </Check>
+          {tr("p.onderhoud.een_node_met_een_bijna")}</Check>
       </fieldset>
     </div>
   );
@@ -484,26 +458,24 @@ function PolicyDialog({ s, defaults, onClose }: { s: UpkeepScope; defaults: Upke
   const [mode, setMode] = useState(s.mode);
   const [p, setP] = useState<UpkeepPolicy>(cluster ? (s.own ?? { ...s.effective, enabled: true }) : s.effective);
   return (
-    <Modal title={`Onderhoud: ${s.name}`} onClose={onClose} wide>
+    <Modal title={tr("p.onderhoud.onderhoud_2", { name: s.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {cluster && (
           <Select value={mode} onChange={(e) => setMode(e.target.value as UpkeepScope["mode"])}>
-            <option value="inherit">Zoals de omgeving ({s.environment})</option>
-            <option value="own">Eigen beleid</option>
-            <option value="off">Uit (nooit vanzelf)</option>
+            <option value="inherit">{tr("p.onderhoud.zoals_de_omgeving_2")}{s.environment})</option>
+            <option value="own">{tr("p.onderhoud.eigen_beleid_2")}</option>
+            <option value="off">{tr("p.onderhoud.uit_nooit_vanzelf")}</option>
           </Select>
         )}
         {(!cluster || mode === "own") && <PolicyForm p={p} onChange={setP} showEnabled={!cluster} />}
         {(!cluster || mode === "own") && (
           <button type="button" className="text-xs text-slate-500 underline" onClick={() => setP({ ...defaults, enabled: p.enabled })}>
-            Standaardwaarden terugzetten
-          </button>
+            {tr("p.onderhoud.standaardwaarden_terugzetten")}</button>
         )}
-        {save.error && <Alert>{errText(save.error, "Bewaren mislukte")}</Alert>}
+        {save.error && <Alert>{errText(save.error, tr("common.bewaren_mislukte"))}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={save.isPending}
             onClick={() =>
@@ -518,8 +490,7 @@ function PolicyDialog({ s, defaults, onClose }: { s: UpkeepScope; defaults: Upke
               )
             }
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>

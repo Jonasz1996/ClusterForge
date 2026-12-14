@@ -4,16 +4,21 @@ import type { ReactNode } from "react";
 import { ago } from "@/components/publish/bits";
 import { Alert } from "@/components/ui";
 import type { PublishFeed, TrafficWindow } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 export const windows: { v: TrafficWindow; label: string }[] = [
-  { v: "1h", label: "1 uur" },
-  { v: "24h", label: "24 uur" },
-  { v: "7d", label: "7 dagen" },
+  { v: "1h", label: tr("c.publish.feeds.n1_uur") },
+  { v: "24h", label: tr("c.publish.feeds.n24_uur") },
+  { v: "7d", label: tr("c.publish.feeds.n7_dagen") },
 ];
 
 export function WindowPicker({ value, onChange }: { value: TrafficWindow; onChange: (w: TrafficWindow) => void }) {
   return (
-    <div role="group" aria-label="Venster" className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm dark:border-slate-700">
+    <div
+      role="group"
+      aria-label={tr("c.publish.feeds.venster")}
+      className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm dark:border-slate-700"
+    >
       {windows.map((w) => (
         <button
           key={w.v}
@@ -52,12 +57,13 @@ export function Stat({ label, value, tone, hint }: { label: string; value: React
 }
 
 export function FeedLine({ feed, name }: { feed?: PublishFeed; name: string }) {
-  if (!feed) return <p className="text-xs text-slate-500">{name}: nog niet gelezen. ClusterForge leest elke minuut.</p>;
+  if (!feed) return <p className="text-xs text-slate-500">{tr("c.publish.feeds.nog_niet_gelezen_clusterforge_leest", { name })}</p>;
   return (
     <div className="space-y-2">
       <p className="text-xs text-slate-500">
         {name}
-        {feed.detail ? ` via ${feed.detail}` : ""}: laatst gelukt {ago(feed.ok_at)}, {feed.lines.toLocaleString("nl-BE")} regels sinds de start.
+        {feed.detail ? ` via ${feed.detail}` : ""}
+        {tr("c.publish.feeds.laatst_gelukt", { ago: ago(feed.ok_at) })} {feed.lines.toLocaleString("nl-BE")} {tr("c.publish.feeds.regels_sinds_de_start")}
       </p>
       {feed.error && (
         <Alert>

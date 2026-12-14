@@ -7,31 +7,32 @@ import { Badge, Card, Input, PageHeader, Select, cx } from "@/components/ui";
 import { ProbeCard } from "@/components/certificates/ProbeCard";
 import { useCertificates, type CertificateItem, type CertificateStatus } from "@/lib/certificates";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // Certificaten (module 18): alles wat ClusterForge kent in één lijst, eerst
 // wat het eerst verloopt. De agents vinden de servercertificaten op de
 // nodes; NPM en Proxmox komen uit wat ClusterForge laatst las.
 
 const statusInfo: Record<CertificateStatus, { label: string; tone: "red" | "amber" | "green" | "slate" }> = {
-  expired: { label: "Verlopen", tone: "red" },
-  urgent: { label: "Binnen 7 dagen", tone: "red" },
-  soon: { label: "Binnen 30 dagen", tone: "amber" },
-  ok: { label: "In orde", tone: "green" },
-  unknown: { label: "Onbekend", tone: "slate" },
+  expired: { label: tr("p.certificaten.verlopen"), tone: "red" },
+  urgent: { label: tr("p.certificaten.binnen_7_dagen"), tone: "red" },
+  soon: { label: tr("p.certificaten.binnen_30_dagen"), tone: "amber" },
+  ok: { label: tr("p.certificaten.in_orde"), tone: "green" },
+  unknown: { label: tr("p.certificaten.onbekend"), tone: "slate" },
 };
 
 const sourceLabel: Record<CertificateItem["source"], string> = {
-  node: "Node",
-  npm: "Proxy (NPM)",
-  proxmox: "Proxmox",
+  node: tr("common.node"),
+  npm: tr("p.certificaten.proxy_npm"),
+  proxmox: tr("common.proxmox"),
 };
 
 const order: CertificateStatus[] = ["expired", "urgent", "soon", "ok", "unknown"];
 
 function leftText(c: CertificateItem) {
-  if (!c.not_after) return "geen vervaldatum bekend";
+  if (!c.not_after) return tr("p.certificaten.geen_vervaldatum_bekend");
   if (c.days < 0) return `${-c.days === 1 ? "1 dag" : `${-c.days} dagen`} geleden verlopen`;
-  if (c.days === 0) return "verloopt vandaag";
+  if (c.days === 0) return tr("p.certificaten.verloopt_vandaag");
   return `nog ${c.days === 1 ? "1 dag" : `${c.days} dagen`}`;
 }
 
@@ -39,11 +40,11 @@ function advice(c: CertificateItem) {
   if (c.status === "ok" || c.status === "unknown") return null;
   if (c.lets_encrypt) {
     return c.source === "npm"
-      ? "Vernieuwt normaal vanzelf in NPM. Gebeurt dat niet, kijk dan bij Proxy hosts of de DNS- of HTTP-uitdaging nog werkt."
-      : "Vernieuwt normaal vanzelf (certbot of acme.sh op de node). Kijk of de timer draait: systemctl list-timers | grep -i -e certbot -e acme";
+      ? tr("p.certificaten.vernieuwt_normaal_vanzelf_in_npm")
+      : tr("p.certificaten.vernieuwt_normaal_vanzelf_certbot_of");
   }
-  if (c.self_signed) return "Zelfondertekend: maak een nieuw met dezelfde naam en herstart de dienst die het gebruikt.";
-  return "Vraag een nieuw certificaat aan bij de uitgever en zet het op dezelfde plek.";
+  if (c.self_signed) return tr("p.certificaten.zelfondertekend_maak_een_nieuw_met");
+  return tr("p.certificaten.vraag_een_nieuw_certificaat_aan");
 }
 
 export default function CertificatesPage() {
@@ -70,8 +71,8 @@ export default function CertificatesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Certificaten"
-        description="Alle certificaten die ClusterForge kent: op de nodes (gevonden door de agent), in Nginx Proxy Manager en van de Proxmox-koppelingen. Eerst wat het eerst verloopt."
+        title={tr("p.certificaten.certificaten")}
+        description={tr("p.certificaten.alle_certificaten_die_clusterforge_kent")}
       />
       <QueryState q={q}>
         {counts && (
@@ -93,26 +94,26 @@ export default function CertificatesPage() {
             ))}
           </div>
         )}
-        <Card title="Lijst">
+        <Card title={tr("p.certificaten.lijst")}>
           <div className="mb-3 flex flex-wrap gap-2">
             <Input
               className="w-full sm:w-64"
-              placeholder="Zoek naam, node, cluster, host…"
+              placeholder={tr("p.certificaten.zoek_naam_node_cluster_host")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Zoeken"
+              aria-label={tr("common.zoeken")}
             />
-            <Select className="w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
-              <option value="">Alle statussen</option>
-              <option value="attention">Vraagt aandacht (binnen 30 dagen)</option>
+            <Select className="w-auto" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label={tr("common.status")}>
+              <option value="">{tr("p.certificaten.alle_statussen")}</option>
+              <option value="attention">{tr("p.certificaten.vraagt_aandacht_binnen_30_dagen")}</option>
               {order.map((k) => (
                 <option key={k} value={k}>
                   {statusInfo[k].label}
                 </option>
               ))}
             </Select>
-            <Select className="w-auto" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Bron">
-              <option value="">Alle bronnen</option>
+            <Select className="w-auto" value={source} onChange={(e) => setSource(e.target.value)} aria-label={tr("common.bron")}>
+              <option value="">{tr("p.certificaten.alle_bronnen")}</option>
               {Object.entries(sourceLabel).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -123,19 +124,19 @@ export default function CertificatesPage() {
           {items.length === 0 ? (
             <Empty>
               {q.data?.items.length
-                ? "Geen certificaten met dit filter."
-                : "ClusterForge kent nog geen certificaten. De agent zoekt ze in /etc/ssl, /etc/nginx, /etc/letsencrypt en de mappen van de databases; NPM verschijnt na het lezen bij Publicatie."}
+                ? tr("p.certificaten.geen_certificaten_met_dit_filter")
+                : tr("p.certificaten.clusterforge_kent_nog_geen_certificaten")}
             </Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800">
-                    <th className={thClass}>Status</th>
-                    <th className={thClass}>Certificaat</th>
-                    <th className={thClass}>Waar</th>
-                    <th className={thClass}>Uitgever</th>
-                    <th className={thClass}>Vervalt</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("p.certificaten.certificaat")}</th>
+                    <th className={thClass}>{tr("common.waar")}</th>
+                    <th className={thClass}>{tr("p.certificaten.uitgever")}</th>
+                    <th className={thClass}>{tr("p.certificaten.vervalt")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -162,12 +163,12 @@ function Row({ c }: { c: CertificateItem }) {
         <Badge tone={statusInfo[c.status].tone}>{statusInfo[c.status].label}</Badge>
       </td>
       <td className={cx(tdClass, "min-w-0")}>
-        <div className="font-medium break-all">{c.name || "(zonder naam)"}</div>
-        {extra.length > 0 && <div className="text-xs break-all text-slate-500">ook {extra.join(", ")}</div>}
+        <div className="font-medium break-all">{c.name || tr("p.certificaten.zonder_naam")}</div>
+        {extra.length > 0 && <div className="text-xs break-all text-slate-500">{tr("p.certificaten.ook", { extra: extra.join(", ") })}</div>}
         {c.path && <div className="font-mono text-xs break-all text-slate-500">{c.path}</div>}
         {c.used_by.length > 0 && (
           <div className="text-xs text-slate-500">
-            gebruikt door {c.used_by.length === 1 ? c.used_by[0] : `${c.used_by.length} proxy hosts: ${c.used_by.join(", ")}`}
+            {tr("p.certificaten.gebruikt_door")}{" "}{c.used_by.length === 1 ? c.used_by[0] : `${c.used_by.length} proxy hosts: ${c.used_by.join(", ")}`}
           </div>
         )}
         {tip && <div className="mt-1 text-xs text-amber-800 dark:text-amber-300">{tip}</div>}
@@ -189,14 +190,14 @@ function Row({ c }: { c: CertificateItem }) {
       <td className={tdClass}>
         <div>{c.issuer || "—"}</div>
         <div className="flex flex-wrap gap-1">
-          {c.lets_encrypt && <Badge tone="blue">Let&apos;s Encrypt</Badge>}
-          {c.self_signed && <Badge>Zelfondertekend</Badge>}
+          {c.lets_encrypt && <Badge tone="blue">{tr("p.certificaten.let_s_encrypt")}</Badge>}
+          {c.self_signed && <Badge>{tr("p.certificaten.zelfondertekend")}</Badge>}
         </div>
       </td>
       <td className={cx(tdClass, "whitespace-nowrap")}>
         {c.not_after && <div>{new Date(c.not_after).toLocaleDateString("nl-BE", { day: "numeric", month: "long", year: "numeric" })}</div>}
         <div className="text-xs text-slate-500">{leftText(c)}</div>
-        {c.seen_at && <div className="text-xs text-slate-400">gelezen {ago(c.seen_at)}</div>}
+        {c.seen_at && <div className="text-xs text-slate-400">{tr("p.certificaten.gelezen", { ago: ago(c.seen_at) })}</div>}
       </td>
     </tr>
   );

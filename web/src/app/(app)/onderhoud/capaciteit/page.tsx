@@ -8,6 +8,7 @@ import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/in
 import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Capaciteitsplanning (backlog 4): per schijf de groei en wanneer hij vol
 // zit, met een drempel in weken voor het overzicht. Backlog 23: ook het
@@ -45,10 +46,10 @@ function size(b: number) {
 }
 
 function daysText(d: number) {
-  if (d < 1) return "binnen een dag";
-  if (d < 14) return Math.round(d) === 1 ? "over 1 dag" : `over ${Math.round(d)} dagen`;
-  if (d > 365 * 2) return "over meer dan twee jaar";
-  return `over ${Math.round(d / 7)} weken`;
+  if (d < 1) return tr("p.onderhoud.capaciteit.binnen_een_dag");
+  if (d < 14) return Math.round(d) === 1 ? tr("p.onderhoud.capaciteit.over_1_dag") : tr("p.onderhoud.capaciteit.over_dagen", { Math: Math.round(d) });
+  if (d > 365 * 2) return tr("p.onderhoud.capaciteit.over_meer_dan_twee_jaar");
+  return tr("p.onderhoud.capaciteit.over_weken", { Math: Math.round(d / 7) });
 }
 
 // Spark tekent de bezetting in procent over de metingen.
@@ -75,7 +76,7 @@ function cpuGrowth(perWeek: number) {
 }
 
 function kindLabel(kind: Item["kind"]) {
-  return kind === "node" ? "bestandssysteem" : kind === "memory" ? "geheugen" : kind === "cpu" ? "processor" : kind === "pbs" ? "PBS-datastore" : "Proxmox-opslag";
+  return kind === "node" ? "bestandssysteem" : kind === "memory" ? "geheugen" : kind === "cpu" ? "processor" : kind === "pbs" ? tr("p.onderhoud.capaciteit.pbs_datastore") : tr("p.onderhoud.capaciteit.proxmox_opslag");
 }
 
 function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
@@ -84,12 +85,12 @@ function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>{mode === "disk" ? "Schijf" : "Host"}</th>
-            <th className={thClass}>Waar</th>
-            <th className={thClass}>Bezet</th>
-            <th className={thClass}>Groei per week</th>
-            <th className={thClass}>Vol</th>
-            <th className={thClass}>Trend</th>
+            <th className={thClass}>{mode === "disk" ? tr("p.onderhoud.capaciteit.schijf") : tr("common.host")}</th>
+            <th className={thClass}>{tr("common.waar")}</th>
+            <th className={thClass}>{tr("p.onderhoud.capaciteit.bezet")}</th>
+            <th className={thClass}>{tr("p.onderhoud.capaciteit.groei_per_week")}</th>
+            <th className={thClass}>{tr("p.onderhoud.capaciteit.vol")}</th>
+            <th className={thClass}>{tr("p.onderhoud.capaciteit.trend")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -108,20 +109,18 @@ function ItemsTable({ items, mode }: { items: Item[]; mode: Mode }) {
                   it.vcpus !== undefined &&
                   it.cores !== undefined && (
                     <span className="block text-xs text-slate-500">
-                      {it.vcpus} vCPU op {it.cores} cores
-                      {it.cores > 0 && it.vcpus > it.cores && ` (${(it.vcpus / it.cores).toFixed(1).replace(".", ",")}×)`}
+                      {tr("p.onderhoud.capaciteit.vcpu_op_cores", { vcpus: it.vcpus, cores: it.cores })}{it.cores > 0 && it.vcpus > it.cores && ` (${(it.vcpus / it.cores).toFixed(1).replace(".", ",")}×)`}
                     </span>
                   )
                 ) : (
                   <span className="block text-xs text-slate-500">
-                    {size(it.used_bytes)} van {size(it.size_bytes)}
-                  </span>
+                    {tr("p.onderhoud.capaciteit.van", { size: size(it.used_bytes), size2: size(it.size_bytes) })}</span>
                 )}
               </td>
-              <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-400">nog te weinig metingen</span> : mode === "cpu" ? cpuGrowth(it.per_week_bytes) : size(it.per_week_bytes)}</td>
+              <td className={tdClass}>{it.per_week_bytes === null ? <span className="text-slate-400">{tr("p.onderhoud.capaciteit.nog_te_weinig_metingen")}</span> : mode === "cpu" ? cpuGrowth(it.per_week_bytes) : size(it.per_week_bytes)}</td>
               <td className={tdClass}>
                 {it.days_left === null ? (
-                  <span className="text-slate-400">{it.per_week_bytes === null ? "–" : "groeit niet"}</span>
+                  <span className="text-slate-400">{it.per_week_bytes === null ? "–" : tr("p.onderhoud.capaciteit.groeit_niet")}</span>
                 ) : (
                   <Badge tone={it.days_left <= 7 ? "red" : it.soon ? "amber" : "slate"}>{daysText(it.days_left)}</Badge>
                 )}
@@ -159,22 +158,22 @@ export default function CapacityPage() {
 
   const submit = async () => {
     const w = Number(shown);
-    if (await askConfirm(`Waarschuwen als een schijf binnen ${w} ${w === 1 ? "week" : "weken"} vol zit?`, { confirmLabel: "Bewaren" })) save.mutate(w);
+    if (await askConfirm(tr("p.onderhoud.capaciteit.waarschuwen_als_een_schijf_binnen", { w, v: w === 1 ? "week" : "weken" }), { confirmLabel: tr("common.bewaren_2") })) save.mutate(w);
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Capaciteit"
-        description="Per schijf hoe snel hij groeit en wanneer hij vol zit, volgens de trend van de laatste weken. ClusterForge meet elk uur de bestandssystemen van de nodes, de Proxmox-opslag, de datastores van de Backup Servers en het geheugen en de CPU van de Proxmox-hosts; na vijf dagen metingen komt er een voorspelling."
+        title={tr("p.onderhoud.capaciteit.capaciteit")}
+        description={tr("p.onderhoud.capaciteit.per_schijf_hoe_snel_hij")}
       />
       <QueryState q={q}>
         {data && (
           <>
-            <Card title="Drempel">
+            <Card title={tr("p.onderhoud.capaciteit.drempel")}>
               <div className="flex flex-wrap items-end gap-3 text-sm">
                 <label className="block">
-                  <span className="text-xs text-slate-500">Waarschuwen als een schijf vol zit binnen (weken)</span>
+                  <span className="text-xs text-slate-500">{tr("p.onderhoud.capaciteit.waarschuwen_als_een_schijf_vol")}</span>
                   <Input
                     type="number"
                     min={1}
@@ -191,49 +190,41 @@ export default function CapacityPage() {
                     disabled={save.isPending || weeks === null || Number(shown) === data.weeks || !(Number(shown) >= 1 && Number(shown) <= 52)}
                     onClick={() => void submit()}
                   >
-                    Bewaren…
-                  </Button>
+                    {tr("p.onderhoud.capaciteit.bewaren")}</Button>
                 )}
                 <span className="text-xs text-slate-500">
-                  Binnen een week is rood op het overzicht, binnen de drempel oranje. De trend gebruikt de laatste {data.window_days} dagen.
-                </span>
+                  {tr("p.onderhoud.capaciteit.binnen_een_week_is_rood", { window_days: data.window_days })}</span>
               </div>
-              {save.error && <Alert>{save.error instanceof Error ? save.error.message : "Bewaren mislukte"}</Alert>}
+              {save.error && <Alert>{save.error instanceof Error ? save.error.message : tr("common.bewaren_mislukte")}</Alert>}
             </Card>
             {soon.length > 0 && (
               <Alert>
-                {soon.length === 1 ? "Eén schijf zit" : `${soon.length} schijven zitten`} binnen {data.weeks} {data.weeks === 1 ? "week" : "weken"} vol. Maak ruimte vrij bij{" "}
+                {soon.length === 1 ? tr("p.onderhoud.capaciteit.een_schijf_zit") : `${soon.length} schijven zitten`} {" "}{tr("p.onderhoud.capaciteit.binnen", { weeks: data.weeks })}{" "}{data.weeks === 1 ? tr("p.onderhoud.capaciteit.week") : tr("p.onderhoud.capaciteit.weken")} {" "}{tr("p.onderhoud.capaciteit.vol_maak_ruimte_vrij_bij")}{" "}
                 <Link href="/onderhoud/resources" className="underline">
-                  Resources
-                </Link>{" "}
-                of vergroot de schijf.
-              </Alert>
+                  {tr("p.onderhoud.capaciteit.resources")}</Link>{" "}
+                {tr("p.onderhoud.capaciteit.of_vergroot_de_schijf")}</Alert>
             )}
             {data.items.length === 0 ? (
-              <Empty>Nog geen metingen. De eerste komt een minuut na het starten van de server, daarna elk uur.</Empty>
+              <Empty>{tr("p.onderhoud.capaciteit.nog_geen_metingen_de_eerste")}</Empty>
             ) : (
               <>
                 {disks.length > 0 && (
-                  <Card title="Schijven">
+                  <Card title={tr("p.onderhoud.capaciteit.schijven")}>
                     <ItemsTable items={disks} mode="disk" />
                   </Card>
                 )}
                 {mem.length > 0 && (
-                  <Card title="Geheugen van de Proxmox-hosts">
+                  <Card title={tr("p.onderhoud.capaciteit.geheugen_van_de_proxmox_hosts")}>
                     <p className="mb-2 text-xs text-slate-500">
-                      De hoogste bezetting van elke dag; vol is 90 %, daarboven begint de host te swappen of grijpt de OOM-killer in. Met een agent op de host komt de trend uit
-                      VictoriaMetrics, anders uit de Proxmox-sync.
-                    </p>
+                      {tr("p.onderhoud.capaciteit.de_hoogste_bezetting_van_elke")}</p>
                     <ItemsTable items={mem} mode="memory" />
                   </Card>
                 )}
                 {cpu.length > 0 && (
                   <div id="cpu">
-                    <Card title="CPU van de Proxmox-hosts">
+                    <Card title={tr("p.onderhoud.capaciteit.cpu_van_de_proxmox_hosts")}>
                       <p className="mb-2 text-xs text-slate-500">
-                        De hoogste belasting van elke dag, gemiddeld over een kwartier zodat één korte uitschieter niet telt; vol is 90 %. Naast de belasting staat hoeveel
-                        vCPU&apos;s de draaiende gasten samen hebben tegenover de cores van de host. Meer vCPU&apos;s dan cores is normaal, zolang de belasting laag blijft.
-                      </p>
+                        {tr("p.onderhoud.capaciteit.de_hoogste_belasting_van_elke")}</p>
                       <ItemsTable items={cpu} mode="cpu" />
                     </Card>
                   </div>

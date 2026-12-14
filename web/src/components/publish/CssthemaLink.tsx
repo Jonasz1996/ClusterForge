@@ -12,6 +12,7 @@ import {
   type CssthemaSettings,
   type CssthemaView,
 } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 // CssthemaLink (30/11): de koppeling met cssthema. De agent op de node van
 // elke gepubliceerde app haalt de pagina van die app op (rechtstreeks op de
@@ -33,24 +34,24 @@ export function roundText(round: Record<string, number>) {
     .filter((s) => round[s])
     .map((s) => `${round[s]} ${s}`);
   return parts.length
-    ? `Klaar: ${parts.join(", ")}.`
-    : "Klaar: geen pagina's om op te halen.";
+    ? tr("c.publish.cssthemalink.klaar", { parts: parts.join(", ") })
+    : tr("c.publish.cssthemalink.klaar_geen_pagina_s_om");
 }
 
 // nextText zegt wat de volgende automatische ronde (elke vijf minuten) doet.
 export function nextText(next: { due: number; sample: string[]; at?: string }, now = Date.now()) {
   if (next.due > 0) {
     const more = next.due > next.sample.length ? ", …" : "";
-    const round = next.due >= 20 ? " (20 per ronde)" : "";
-    return `Volgende ronde: ${next.due} pagina's aan de beurt${round}: ${next.sample.join(", ")}${more}.`;
+    const round = next.due >= 20 ? tr("c.publish.cssthemalink.n20_per_ronde") : "";
+    return tr("c.publish.cssthemalink.volgende_ronde_pagina_s_aan", { due: next.due, round, sample: next.sample.join(", "), more });
   }
-  if (!next.at) return "Volgende ronde: niets aan de beurt.";
+  if (!next.at) return tr("c.publish.cssthemalink.volgende_ronde_niets_aan_de");
   const at = Date.parse(next.at);
   const when =
     at <= now
-      ? "nu"
-      : `om ${new Date(at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}`;
-  return `Volgende ronde: niets aan de beurt; de eerste pagina komt ${when} terug.`;
+      ? tr("c.publish.cssthemalink.nu")
+      : tr("c.publish.cssthemalink.om", { v: new Date(at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) });
+  return tr("c.publish.cssthemalink.volgende_ronde_niets_aan_de_2", { when });
 }
 
 // pagesCsv maakt een CSV (puntkomma's, zoals Excel in België hem opent) van
@@ -62,7 +63,7 @@ export function pagesCsv(pages: CssthemaPage[]) {
     return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
   };
   const head = ["host", "pagina", "pad", "node", "app", "versie", "stand", "uitleg", "uit", "gecontroleerd", "verstuurd", "mislukt_sinds", "snapshot"];
-  const rows = pages.map((p) => [p.domain, p.page, p.path, p.node, p.app, p.version, p.status, p.detail, p.off ? "ja" : "", p.checked_at, p.sent_at, p.failing_since, p.snapshot_id]);
+  const rows = pages.map((p) => [p.domain, p.page, p.path, p.node, p.app, p.version, p.status, p.detail, p.off ? tr("common.ja") : "", p.checked_at, p.sent_at, p.failing_since, p.snapshot_id]);
   return [head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n") + "\r\n";
 }
 
@@ -109,9 +110,7 @@ function BadParts({ parts }: { parts: string[] }) {
   if (parts.length === 0) return null;
   return (
     <p role="alert" className="mt-1 text-xs text-red-600 dark:text-red-400">
-      Niet begrepen: {parts.map((p) => `"${p}"`).join(", ")}. Schrijf domein=pad, gescheiden
-      door komma&apos;s.
-    </p>
+      {tr("c.publish.cssthemalink.niet_begrepen_schrijf_domein_pad", { parts: parts.map((p) => `"${p}"`).join(", ") })}</p>
   );
 }
 
@@ -177,13 +176,13 @@ export function CssthemaLink({
 }) {
   const q = useCssthema();
   return (
-    <Modal title="Pagina's naar cssthema" onClose={onClose} wide>
+    <Modal title={tr("c.publish.cssthemalink.pagina_s_naar_cssthema")} onClose={onClose} wide>
       {q.data ? (
         <Body v={q.data} admin={admin} />
       ) : q.isError ? (
         <Alert>{(q.error as Error).message}</Alert>
       ) : (
-        <p className="text-sm text-slate-500">Laden…</p>
+        <p className="text-sm text-slate-500">{tr("common.laden")}</p>
       )}
     </Modal>
   );
@@ -223,16 +222,8 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
   return (
     <div className="space-y-4 text-sm">
       <p className="text-slate-600 dark:text-slate-400">
-        De agent op de node van elke gepubliceerde app haalt de pagina van die
-        app op, met de gelinkte CSS, rechtstreeks op de node en dus zonder
-        Authentik ervoor. ClusterForge levert hem aan cssthema; daar staat hij
-        bij Services met het label ClusterForge en test je je thema in de editor
-        op de echte pagina. Na een update van de app komt er binnen vijf minuten
-        een nieuwe pagina, anders elke zes uur. Ook herkende webdiensten zonder
-        proxy host gaan mee, als <code>dienst.node</code> (of{" "}
-        <code>dienst.cluster</code> als hij op elke node draait); zet er een uit
-        zoals een gewone host.
-      </p>
+        {tr("c.publish.cssthemalink.de_agent_op_de_node")}{" "}<code>dienst.node</code> {" "}{tr("c.publish.cssthemalink.of")}{" "}
+        <code>dienst.cluster</code> {" "}{tr("c.publish.cssthemalink.als_hij_op_elke_node")}</p>
       {admin && (
         <div className="space-y-3 rounded border border-slate-200 p-3 dark:border-slate-800">
           <label className="flex items-center gap-2">
@@ -241,12 +232,11 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
             />
-            Pagina&apos;s automatisch naar cssthema sturen
-          </label>
+            {tr("c.publish.cssthemalink.pagina_s_automatisch_naar_cssthema")}</label>
           <Field
-            label="Adres van cssthema"
+            label={tr("c.publish.cssthemalink.adres_van_cssthema")}
             htmlFor="ct-url"
-            hint="Het LAN-adres van het dashboard, zonder /api/v1."
+            hint={tr("c.publish.cssthemalink.het_lan_adres_van_het")}
           >
             <Input
               id="ct-url"
@@ -258,10 +248,10 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             label={
               st.has_key
                 ? `API-key (leeg laten = de bewaarde ${st.key_hint ? `${st.key_hint}… ` : ""}houden)`
-                : "API-key"
+                : tr("c.publish.cssthemalink.api_key")
             }
             htmlFor="ct-key"
-            hint="In cssthema: Beheer → API-keys → nieuwe key met alleen scope snapshots:push (kan enkel pagina's aanleveren). Begint met ct_."
+            hint={tr("c.publish.cssthemalink.in_cssthema_beheer_api_keys")}
           >
             <Input
               id="ct-key"
@@ -272,20 +262,20 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             />
           </Field>
           <Field
-            label="Niet ophalen (woorden in de host, komma's)"
+            label={tr("c.publish.cssthemalink.niet_ophalen_woorden_in_de")}
             htmlFor="ct-skip"
           >
             <Input
               id="ct-skip"
               value={skip}
-              placeholder="vault, test"
+              placeholder={tr("c.publish.cssthemalink.vault_test")}
               onChange={(e) => setSkip(e.target.value)}
             />
           </Field>
           <Field
-            label="Extra pagina's per host (paden, komma's)"
+            label={tr("c.publish.cssthemalink.extra_pagina_s_per_host")}
             htmlFor="ct-extra"
-            hint="Naast de startpagina, hoogstens vijf. Een app zonder dat pad slaat het over."
+            hint={tr("c.publish.cssthemalink.naast_de_startpagina_hoogstens_vijf")}
           >
             <Input
               id="ct-extra"
@@ -295,9 +285,9 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             />
           </Field>
           <Field
-            label="Startpad per host (domein=pad, komma's)"
+            label={tr("c.publish.cssthemalink.startpad_per_host_domein_pad")}
             htmlFor="ct-starts"
-            hint="Voor een app die niet op / staat, zoals Plex op /web. Andere hosts beginnen op /."
+            hint={tr("c.publish.cssthemalink.voor_een_app_die_niet")}
           >
             <Input
               id="ct-starts"
@@ -308,9 +298,9 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
             <BadParts parts={badStarts} />
           </Field>
           <Field
-            label="Extra pagina's voor één host (domein=pad, komma's)"
+            label={tr("c.publish.cssthemalink.extra_pagina_s_voor_een")}
             htmlFor="ct-hosts"
-            hint="Bovenop de extra pagina's hierboven, hoogstens vijf per host."
+            hint={tr("c.publish.cssthemalink.bovenop_de_extra_pagina_s")}
           >
             <Input
               id="ct-hosts"
@@ -322,26 +312,21 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
           </Field>
           {st.plain_public && (
             <Alert kind="info">
-              Het adres gebruikt gewoon http naar een host buiten het LAN: de key gaat dan
-              onversleuteld over het netwerk. Gebruik het LAN-adres van cssthema (bv.
-              http://192.168.114.154) of https.
-            </Alert>
+              {tr("c.publish.cssthemalink.het_adres_gebruikt_gewoon_http")}</Alert>
           )}
           {st.key_broad && (
             <Alert kind="info">
-              De bewaarde key mag meer dan pagina&apos;s aanleveren. Maak in cssthema een key met
-              alleen scope snapshots:push, plak die hier en trek de oude in.
-            </Alert>
+              {tr("c.publish.cssthemalink.de_bewaarde_key_mag_meer")}</Alert>
           )}
           {save.isError && <Alert>{(save.error as Error).message}</Alert>}
-          {save.isSuccess && !dirty && <Alert kind="success">Bewaard.</Alert>}
+          {save.isSuccess && !dirty && <Alert kind="success">{tr("c.publish.cssthemalink.bewaard")}</Alert>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="secondary"
               disabled={test.isPending || !url.trim()}
               onClick={() => test.mutate({ url: url.trim(), api_key: key.trim() })}
             >
-              {test.isPending ? "Testen…" : "Verbinding testen"}
+              {test.isPending ? tr("common.testen") : tr("c.publish.cssthemalink.verbinding_testen")}
             </Button>
             <Button
               variant="secondary"
@@ -363,13 +348,12 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
                 )
               }
             >
-              Bewaren
-            </Button>
+              {tr("common.bewaren_2")}</Button>
             <Button
               disabled={!st.enabled || dirty || sync.isPending}
               onClick={() => sync.mutate(undefined)}
             >
-              {sync.isPending ? "Bezig…" : "Nu ophalen"}
+              {sync.isPending ? tr("common.bezig_3") : tr("c.publish.cssthemalink.nu_ophalen")}
             </Button>
           </div>
           {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
@@ -388,7 +372,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
       )}
       {v.last_round && (
         <p className="text-xs text-slate-500" data-testid="cssthema-last-round">
-          Laatste ronde <When v={v.last_round.at} />, duurde{" "}
+          {tr("c.publish.cssthemalink.laatste_ronde")}{" "}<When v={v.last_round.at} />{tr("c.publish.cssthemalink.duurde")}{" "}
           {(v.last_round.ms / 1000).toLocaleString("nl-BE", { maximumFractionDigits: 1 })} s.{" "}
           {roundText(v.last_round.counts).replace(/^Klaar: /, "")}
         </p>
@@ -400,9 +384,8 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
       )}
       {(v.old_agents?.length ?? 0) > 0 && (
         <Alert kind="info">
-          {v.old_agents!.length} hosts wachten op een nieuwere agent (protocol 58 of hoger):{" "}
-          {[...new Set(v.old_agents!.map((a) => `${a.node} (${a.protocol})`))].join(", ")}. Werk ze
-          bij via Nodes → Agents bijwerken. Hosts:{" "}
+          {tr("c.publish.cssthemalink.hosts_wachten_op_een_nieuwere", { count: v.old_agents!.length })}{" "}
+          {[...new Set(v.old_agents!.map((a) => `${a.node} (${a.protocol})`))].join(", ")}{tr("c.publish.cssthemalink.werk_ze_bij_via_nodes")}{" "}
           {v.old_agents!
             .slice(0, 8)
             .map((a) => a.domain)
@@ -412,9 +395,7 @@ function Body({ v, admin }: { v: CssthemaView; admin: boolean }) {
       )}
       {v.waiting > 0 && (
         <p className="text-xs text-slate-500">
-          {v.waiting} hosts met een dienst op een node zijn nog niet gedaan; dat
-          gebeurt in de volgende rondes (20 per ronde van vijf minuten).
-        </p>
+          {tr("c.publish.cssthemalink.hosts_met_een_dienst_op", { waiting: v.waiting })}</p>
       )}
       <Pages pages={v.pages} admin={admin && st.enabled} base={st.url} settings={st} />
     </div>
@@ -482,11 +463,11 @@ function Pages({
         : settings.skip_hosts.filter((id) => id !== hostID),
     });
   if (pages.length === 0) {
-    return <p className="text-slate-500">Nog geen pagina&apos;s opgehaald.</p>;
+    return <p className="text-slate-500">{tr("c.publish.cssthemalink.nog_geen_pagina_s_opgehaald")}</p>;
   }
   return (
     <div className="overflow-x-auto">
-      <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Filter op stand">
+      <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label={tr("c.publish.cssthemalink.filter_op_stand")}>
         {filters.map(([f, label]) => {
           const n = pages.filter((p) => matches(p, f)).length;
           return (
@@ -510,8 +491,8 @@ function Pages({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Zoek op host, pad, node of status"
-          aria-label="Zoek in de pagina's"
+          placeholder={tr("c.publish.cssthemalink.zoek_op_host_pad_node")}
+          aria-label={tr("c.publish.cssthemalink.zoek_in_de_pagina_s")}
           className="ml-2 min-w-[12rem] flex-1 rounded border border-slate-200 bg-transparent px-2 py-0.5 text-xs dark:border-slate-700"
         />
         <button
@@ -525,12 +506,12 @@ function Pages({
       <table className="w-full text-left text-xs">
         <thead className="text-slate-500">
           <tr>
-            <th className="py-1 pr-3">Host</th>
-            <th className="py-1 pr-3">App</th>
-            <th className="py-1 pr-3">Node</th>
-            <th className="py-1 pr-3">Stand</th>
-            <th className="py-1 pr-3">Gecontroleerd</th>
-            <th className="py-1 pr-3">Verstuurd</th>
+            <th className="py-1 pr-3">{tr("common.host")}</th>
+            <th className="py-1 pr-3">{tr("c.publish.cssthemalink.app")}</th>
+            <th className="py-1 pr-3">{tr("common.node")}</th>
+            <th className="py-1 pr-3">{tr("common.stand")}</th>
+            <th className="py-1 pr-3">{tr("common.gecontroleerd")}</th>
+            <th className="py-1 pr-3">{tr("c.publish.cssthemalink.verstuurd")}</th>
             <th />
           </tr>
         </thead>
@@ -547,7 +528,7 @@ function Pages({
                     target="_blank"
                     rel="noreferrer"
                     className="text-sky-700 hover:underline dark:text-sky-400"
-                    title="Open deze dienst in cssthema"
+                    title={tr("c.publish.cssthemalink.open_deze_dienst_in_cssthema")}
                   >
                     {p.domain}
                   </a>
@@ -560,11 +541,10 @@ function Pages({
                 {p.host_id < 0 && (
                   <span
                     className="ml-1 text-xs text-slate-400"
-                    title="Herkende webdienst zonder proxy host in NPM"
+                    title={tr("c.publish.cssthemalink.herkende_webdienst_zonder_proxy_host")}
                     data-testid="cssthema-unpublished"
                   >
-                    (geen proxy host)
-                  </span>
+                    {tr("c.publish.cssthemalink.geen_proxy_host")}</span>
                 )}
               </td>
               <td className="py-1.5 pr-3">
@@ -576,7 +556,7 @@ function Pages({
               <td className="py-1.5 pr-3">{p.node}</td>
               <td className="py-1.5 pr-3">
                 {p.off ? (
-                  <Badge tone="slate">uit</Badge>
+                  <Badge tone="slate">{tr("common.uit")}</Badge>
                 ) : (
                   <Badge tone={tone[p.status as keyof typeof tone] ?? "slate"}>
                     {p.status}
@@ -584,7 +564,7 @@ function Pages({
                 )}
                 {p.failing_since && (
                   <span className="ml-1 text-slate-500">
-                    · begon <When v={p.failing_since} />
+                    {tr("c.publish.cssthemalink.begon")}{" "}<When v={p.failing_since} />
                   </span>
                 )}
                 {p.detail && (
@@ -604,23 +584,22 @@ function Pages({
                       <Button
                         variant="secondary"
                         disabled={sync.isPending}
-                        title="Deze pagina opnieuw ophalen"
+                        title={tr("c.publish.cssthemalink.deze_pagina_opnieuw_ophalen")}
                         onClick={() => sync.mutate({ hostIds: [p.host_id], page: p.page })}
                       >
-                        Opnieuw
-                      </Button>
+                        {tr("c.publish.cssthemalink.opnieuw")}</Button>
                     )}
                     <Button
                       variant="secondary"
                       disabled={save.isPending}
                       title={
                         p.off
-                          ? "Deze host weer naar cssthema sturen"
-                          : "Deze host niet meer ophalen (de snapshot in cssthema blijft)"
+                          ? tr("c.publish.cssthemalink.deze_host_weer_naar_cssthema")
+                          : tr("c.publish.cssthemalink.deze_host_niet_meer_ophalen")
                       }
                       onClick={() => toggle(p.host_id, !p.off)}
                     >
-                      {p.off ? "Aanzetten" : "Uitzetten"}
+                      {p.off ? tr("common.aanzetten") : tr("common.uitzetten")}
                     </Button>
                   </div>
                 )}
@@ -630,7 +609,7 @@ function Pages({
         </tbody>
       </table>
       {shown.length === 0 && (
-        <p className="py-2 text-slate-500">Geen pagina&apos;s die passen bij deze zoekterm.</p>
+        <p className="py-2 text-slate-500">{tr("c.publish.cssthemalink.geen_pagina_s_die_passen")}</p>
       )}
       {sync.isError && <Alert>{(sync.error as Error).message}</Alert>}
       {sync.data?.round && (

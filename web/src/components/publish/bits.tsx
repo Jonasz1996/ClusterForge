@@ -4,9 +4,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Alert, Badge, Button } from "@/components/ui";
 import { akLabel, akTone, useRefreshPublish, type AKState, type PublishOverview, type PublishReadState } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 export function ago(iso?: string) {
-  if (!iso) return "nog nooit";
+  if (!iso) return tr("c.publish.bits.nog_nooit");
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s} s geleden`;
   if (s < 3600) return `${Math.round(s / 60)} min geleden`;
@@ -23,7 +24,7 @@ function LinkState({ name, r }: { name: string; r: PublishReadState }) {
   if (!r.linked) {
     return (
       <span className="flex items-center gap-2">
-        <Badge tone="slate">{name} niet gekoppeld</Badge>
+        <Badge tone="slate">{tr("c.publish.bits.niet_gekoppeld", { name })}</Badge>
       </span>
     );
   }
@@ -34,8 +35,7 @@ function LinkState({ name, r }: { name: string; r: PublishReadState }) {
         {r.version ? ` ${r.version}` : ""}
       </Badge>
       <span className="text-xs text-slate-500">
-        {r.hostname ? `via ${r.hostname}, ` : ""}gelezen {ago(r.read_at)}
-      </span>
+        {r.hostname ? `via ${r.hostname}, ` : ""}{tr("c.publish.bits.gelezen", { ago: ago(r.read_at) })}</span>
     </span>
   );
 }
@@ -51,34 +51,30 @@ export function StatusBar({ ov, admin }: { ov: PublishOverview; admin: boolean }
         <LinkState name="NPM" r={ov.npm} />
         <LinkState name="Authentik" r={ov.authentik} />
         <span className="text-slate-600 dark:text-slate-300">
-          Hoofddomein <span className="font-medium">{ov.settings.domain}</span>
+          {tr("c.publish.bits.hoofddomein")}{" "}<span className="font-medium">{ov.settings.domain}</span>
         </span>
         <span className="text-slate-600 dark:text-slate-300">
-          {c.web} webdiensten, {c.unpublished} niet gepubliceerd{c.internal ? ` (${c.internal} intern verborgen)` : ""} · {c.hosts} proxy hosts,{" "}
-          {c.managed} beheerd, {c.protected} achter Authentik
-        </span>
+          {tr("c.publish.bits.webdiensten_niet_gepubliceerd", { web: c.web, unpublished: c.unpublished })}{c.internal ? ` (${c.internal} intern verborgen)` : ""} {" "}{tr("c.publish.bits.proxy_hosts", { hosts: c.hosts })}{" "}
+          {tr("c.publish.bits.beheerd_achter_authentik", { managed: c.managed, protected: c.protected })}</span>
         {admin && (
           <Button variant="secondary" className="ml-auto" disabled={refresh.isPending} onClick={() => refresh.mutate()}>
-            {refresh.isPending ? "Lezen…" : "Nu opnieuw lezen"}
+            {refresh.isPending ? tr("c.publish.bits.lezen") : tr("c.publish.bits.nu_opnieuw_lezen")}
           </Button>
         )}
       </div>
       {ov.npm.error && (
         <Alert>
-          NPM: {ov.npm.error} (fout van {ago(ov.npm.read_at)}; ClusterForge probeert het elke 30 seconden opnieuw)
-        </Alert>
+          {tr("c.publish.bits.npm_fout_van_clusterforge_probeert", { error: ov.npm.error, ago: ago(ov.npm.read_at) })}</Alert>
       )}
       {ov.authentik.error && (
         <Alert>
-          Authentik: {ov.authentik.error} (fout van {ago(ov.authentik.read_at)}; ClusterForge probeert het elke 30 seconden opnieuw)
-        </Alert>
+          {tr("c.publish.bits.authentik_fout_van_clusterforge_probeert", { error: ov.authentik.error, ago: ago(ov.authentik.read_at) })}</Alert>
       )}
       {!ov.npm.linked && (
         <Alert kind="info">
-          NPM is nog niet gekoppeld. Kies de NPM-node of het NPM-cluster en een NPM-gebruiker in{" "}
+          {tr("c.publish.bits.npm_is_nog_niet_gekoppeld")}{" "}
           <Link href="/instellingen#publicatie" className="underline">
-            Instellingen → Domeinen en publicatie
-          </Link>
+            {tr("c.publish.bits.instellingen_domeinen_en_publicatie")}</Link>
           .
         </Alert>
       )}

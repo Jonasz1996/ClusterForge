@@ -13,6 +13,7 @@ import { AKBadge, Empty, StatusBar, ago } from "@/components/publish/bits";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { fullName, usePublishOverview, type PublishHost, type PublishService } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 export default function PublishServicesPage() {
   return (
@@ -55,18 +56,16 @@ function PublishServices() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Diensten publiceren"
-        description="Wat de agents op elke node zien draaien (containers en services met hun poort), met het VIP als de dienst op alle nodes van een cluster draait. Eén klik maakt een proxy host in Nginx Proxy Manager onder je hoofddomein, met SSL en zo nodig achter Authentik."
+        title={tr("p.publicatie.diensten_publiceren")}
+        description={tr("p.publicatie.wat_de_agents_op_elke")}
         actions={
           ov?.npm.linked && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => setCssthema(true)}>
-                Pagina&apos;s naar cssthema
-              </Button>
+                {tr("p.publicatie.pagina_s_naar_cssthema")}</Button>
               {admin && (
                 <Button variant="secondary" onClick={() => setTheme(true)}>
-                  Sjabloon (Advanced en css)
-                </Button>
+                  {tr("p.publicatie.sjabloon_advanced_en_css")}</Button>
               )}
             </div>
           )
@@ -78,36 +77,34 @@ function PublishServices() {
           <StatusBar ov={ov} admin={admin} />
           {ov.npm.linked && <ScanCard ov={ov} admin={admin} />}
           {ov.npm.linked && !ov.settings.defaults.manual_only && <AutoPublish ov={ov} admin={admin} />}
-          <Card title={`Diensten · ${rows.length}`}>
+          <Card title={tr("p.publicatie.diensten", { count: rows.length })}>
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
-              <Input placeholder="Zoeken" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+              <Input placeholder={tr("common.zoeken")} value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-                Ook poorten zonder webpagina
-              </label>
+                {tr("p.publicatie.ook_poorten_zonder_webpagina")}</label>
               <label
                 className="flex items-center gap-2"
-                title="HAProxy-frontends en -statistieken, Patroni, SPICE-proxy, Tailscale, CrowdSec, NPM zelf, ... ClusterForge beheert ze gewoon verder."
+                title={tr("p.publicatie.haproxy_frontends_en_statistieken_patron")}
               >
                 <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
-                Ook interne tonen{ov.counts.internal ? ` (${ov.counts.internal})` : ""}
-              </label>
+                {tr("p.publicatie.ook_interne_tonen", { v: ov.counts.internal ? ` (${ov.counts.internal})` : "" })}</label>
             </div>
             {rows.length === 0 ? (
               <Empty>
                 {ov.services.length === 0
-                  ? "Nog niets gevonden. De agents (protocol 51 of nieuwer) lezen elke paar minuten welke diensten op welke poort luisteren."
-                  : "Niets dat bij de zoekopdracht past."}
+                  ? tr("p.publicatie.nog_niets_gevonden_de_agents")
+                  : tr("p.publicatie.niets_dat_bij_de_zoekopdracht")}
               </Empty>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Dienst</th>
-                      <th className={thClass}>Waar</th>
-                      <th className={thClass}>Doel voor NPM</th>
-                      <th className={thClass}>Gepubliceerd</th>
+                      <th className={thClass}>{tr("common.dienst")}</th>
+                      <th className={thClass}>{tr("common.waar")}</th>
+                      <th className={thClass}>{tr("p.publicatie.doel_voor_npm")}</th>
+                      <th className={thClass}>{tr("p.publicatie.gepubliceerd")}</th>
                       {admin && <th className={thClass} />}
                     </tr>
                   </thead>
@@ -119,7 +116,7 @@ function PublishServices() {
                             {s.title || s.name}
                             {s.internal && (
                               <span className="ml-2" title={s.internal_why}>
-                                <Badge tone="slate">intern</Badge>
+                                <Badge tone="slate">{tr("p.publicatie.intern")}</Badge>
                               </span>
                             )}
                           </div>
@@ -131,7 +128,7 @@ function PublishServices() {
                         </td>
                         <td className={tdClass}>
                           {s.cluster_name && <div>{s.cluster_name}</div>}
-                          <div className="text-xs text-slate-500">{s.on_all ? "op alle nodes" : s.nodes.map((n) => n.hostname).join(", ")}</div>
+                          <div className="text-xs text-slate-500">{s.on_all ? tr("p.publicatie.op_alle_nodes") : s.nodes.map((n) => n.hostname).join(", ")}</div>
                         </td>
                         <td className={`${tdClass} whitespace-nowrap`}>
                           {s.kind || s.proto}://{s.target}:{s.port}
@@ -140,11 +137,11 @@ function PublishServices() {
                               <Badge tone="blue">VIP</Badge>
                             </span>
                           )}
-                          {s.status ? <div className="text-xs text-slate-500">antwoordt {s.status}</div> : null}
+                          {s.status ? <div className="text-xs text-slate-500">{tr("p.publicatie.antwoordt", { status: s.status })}</div> : null}
                         </td>
                         <td className={tdClass}>
                           {s.published.length === 0 ? (
-                            <span className="text-slate-400">nee</span>
+                            <span className="text-slate-400">{tr("common.nee")}</span>
                           ) : (
                             <ul className="space-y-1">
                               {s.published.map((p) => (
@@ -159,8 +156,7 @@ function PublishServices() {
                                       className="text-xs text-brand-700 underline dark:text-sky-300"
                                       onClick={() => setEdit(ov.hosts.find((h) => h.id === p.host_id) ?? null)}
                                     >
-                                      bewerken
-                                    </button>
+                                      {tr("p.publicatie.bewerken")}</button>
                                   )}
                                 </li>
                               ))}
@@ -171,8 +167,7 @@ function PublishServices() {
                           <td className={`${tdClass} text-xs whitespace-nowrap`}>
                             {s.web && ov.npm.linked && (!s.internal || internal) && (
                               <button type="button" className="text-brand-700 underline dark:text-sky-300" onClick={() => setOpen(s)}>
-                                publiceren
-                              </button>
+                                {tr("p.publicatie.publiceren")}</button>
                             )}
                           </td>
                         )}
@@ -183,7 +178,7 @@ function PublishServices() {
               </div>
             )}
           </Card>
-          <Card title="Ontdekking per node">
+          <Card title={tr("p.publicatie.ontdekking_per_node")}>
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {ov.nodes.map((n) => (
                 <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
@@ -191,8 +186,8 @@ function PublishServices() {
                     {n.hostname}
                     {n.cluster_name && <span className="ml-2 text-xs text-slate-500">{n.cluster_name}</span>}
                     {n.npm_standby && (
-                      <span className="ml-2 text-xs text-slate-500" title="NPM draait alleen op de node met het VIP; deze node neemt bij een failover de laatste kopie over">
-                        NPM: stand-by{n.npm_copied_at ? ` (kopie van ${new Date(n.npm_copied_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}
+                      <span className="ml-2 text-xs text-slate-500" title={tr("p.publicatie.npm_draait_alleen_op_de")}>
+                        {tr("p.publicatie.npm_stand_by")}{n.npm_copied_at ? ` (kopie van ${new Date(n.npm_copied_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}
                       </span>
                     )}
                   </span>
@@ -205,8 +200,7 @@ function PublishServices() {
                       </Badge>
                     ) : (
                       <span className="text-slate-500">
-                        {n.services} diensten · {ago(n.checked_at)}
-                      </span>
+                        {tr("p.publicatie.diensten_2", { services: n.services, ago: ago(n.checked_at) })}</span>
                     )}
                   </span>
                 </li>
@@ -248,25 +242,24 @@ function PublishModal({ s, domain, hasAK, onClose }: { s: PublishService; domain
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="pub-label" hint={label ? fullName(label, domain) : "subdomein of volledige naam"}>
+        <Field label={tr("common.naam")} htmlFor="pub-label" hint={label ? fullName(label, domain) : tr("p.publicatie.subdomein_of_volledige_naam")}>
           <Input id="pub-label" value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" />
         </Field>
         <Field label="SSL" htmlFor="pub-ssl">
           <Select id="pub-ssl" value={ssl} onChange={(e) => setSSL(e.target.value)}>
-            <option value="auto">Passend certificaat, anders Let&apos;s Encrypt</option>
-            <option value="none">Geen (alleen http)</option>
+            <option value="auto">{tr("p.publicatie.passend_certificaat_anders_let_s")}</option>
+            <option value="none">{tr("p.publicatie.geen_alleen_http")}</option>
           </Select>
         </Field>
       </div>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={ak} disabled={!hasAK} onChange={(e) => setAK(e.target.checked)} />
-        Achter Authentik{!hasAK && " (Authentik is niet gekoppeld)"}
-        {hasAK && !s.authentik_default && <span className="text-xs text-slate-500">standaard uit: deze app heeft een eigen login</span>}
+        {tr("p.publicatie.achter_authentik")}{!hasAK && tr("p.publicatie.authentik_is_niet_gekoppeld")}
+        {hasAK && !s.authentik_default && <span className="text-xs text-slate-500">{tr("p.publicatie.standaard_uit_deze_app_heeft")}</span>}
       </label>
       {dirty && (
         <button type="button" className="text-brand-700 underline dark:text-sky-300" onClick={() => setApplied({ label, ak, ssl })}>
-          Plan bijwerken
-        </button>
+          {tr("p.publicatie.plan_bijwerken")}</button>
       )}
     </ActionModal>
   );

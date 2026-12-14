@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { Alert, Button, Field, Input } from "@/components/ui";
 import { planPublish, useStartPublish, type PublishAction } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 // ActionModal toont eerst wat een actie zou doen (het plan van de server) en
 // voert ze pas uit na een klik. Bij verwijderen moet de naam overgetikt
@@ -48,7 +49,7 @@ export function ActionModal({
     <Modal title={title} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {children}
-        {plan.isLoading && <p className="text-slate-500">Plan ophalen…</p>}
+        {plan.isLoading && <p className="text-slate-500">{tr("c.publish.actionmodal.plan_ophalen")}</p>}
         {plan.isError && <Alert>{(plan.error as Error).message}</Alert>}
         {p && (
           <div className="space-y-3">
@@ -66,17 +67,14 @@ export function ActionModal({
               </Alert>
             ))}
             <p className="text-xs text-slate-500">
-              ClusterForge maakt eerst een kopie van de NPM-database en de config, verandert alles via de API van NPM (database én config samen),
-              controleert daarna vijf dingen (ook of de pagina dezelfde app toont als vooraf) en draait terug als iets niet klopt.
-            </p>
+              {tr("c.publish.actionmodal.clusterforge_maakt_eerst_een_kopie")}</p>
             {canOther && !job && (
               <label className="flex items-center gap-2 text-xs">
                 <input type="checkbox" checked={otherApp} onChange={(e) => setOtherApp(e.target.checked)} />
-                Een andere app is de bedoeling (anders gaat de host terug als hij na de wijziging een andere pagina toont)
-              </label>
+                {tr("c.publish.actionmodal.een_andere_app_is_de")}</label>
             )}
             {needConfirm && !job && (
-              <Field label={`Tik ${p.confirm} over om te bevestigen`} htmlFor="publish-confirm">
+              <Field label={tr("c.publish.actionmodal.tik_over_om_te_bevestigen", { confirm: p.confirm })} htmlFor="publish-confirm">
                 <Input id="publish-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
               </Field>
             )}
@@ -85,16 +83,15 @@ export function ActionModal({
         {start.isError && <Alert>{(start.error as Error).message}</Alert>}
         {job ? (
           <Alert kind="success">
-            Gestart.{" "}
+            {tr("c.publish.actionmodal.gestart")}{" "}
             <Link href={`/taken/detail?id=${job.id}`} className="underline">
-              Volg de taak
-            </Link>
+              {tr("common.volg_de_taak")}</Link>
             .
           </Alert>
         ) : null}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            {job ? "Sluiten" : "Annuleren"}
+            {job ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!job && (
             <Button
@@ -108,7 +105,7 @@ export function ActionModal({
                 })
               }
             >
-              {start.isPending ? "Bezig…" : "Uitvoeren"}
+              {start.isPending ? tr("common.bezig_3") : tr("common.uitvoeren_2")}
             </Button>
           )}
         </div>
