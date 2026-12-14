@@ -51,6 +51,8 @@ type Service struct {
 	// CheckDelay is hoe lang de taak na het toepassen wacht vóór de
 	// controle.
 	CheckDelay time.Duration
+	// CheckTries: pogingen per clusterlid in de controle (0 = 3).
+	CheckTries int
 	Now        func() time.Time
 	// Brake stopt automatisch toepassen voor een node na herhaalde
 	// pogingen (testronde 30/11, punt 2); nil laat alles door.
@@ -668,6 +670,15 @@ func (s *Service) failed(ctx context.Context, actor events.Actor, j *jobs.Job, n
 	return err
 }
 
+// checkTries is hoe vaak de controle een clusterlid laat proberen voor ze
+// faalt (een gemiste SYN tijdens het herladen is geen dichte poort).
+func (s *Service) checkTries() int {
+	if s.CheckTries > 0 {
+		return s.CheckTries
+	}
+	return 3
+}
+
 // check controleert een node na het toepassen: de agent antwoordt nog en
 // de andere clusterleden komen op de clusterpoorten die luisteren.
 func (s *Service) check(ctx context.Context, st *jobs.Step, n Node, plan Plan) error {
@@ -713,22 +724,47 @@ func (s *Service) check(ctx context.Context, st *jobs.Step, n Node, plan Plan) e
 		if !peer.Online || !peer.Supported {
 			continue
 		}
-		r, err := s.request(ctx, peer.NodeID, protocol.FirewallRequest{Op: protocol.FirewallOpProbe, Probe: targets})
-		if err != nil {
-			st.Logf("controle vanaf %s lukt niet: %v", peer.Hostname, err)
+		// Webcheck 14/12: een clusterlid dat zelf net toepast (ufw herladen,
+		// terugdraaitimer) gooit het antwoord op zijn proef soms weg; dan
+		// liep de controle mis en draaide de node terug zonder reden.
+		if peer.ApplyRunning || peer.Status != nil && peer.Status.Pending != nil {
+			st.Logf("%s past zelf de firewall toe: controle vanaf een ander clusterlid", peer.Hostname)
 			continue
 		}
 		var bad []string
-		for _, pr := range r.Probe {
-			switch {
-			case pr.OK:
-				st.Logf("%s → %s: open (%d ms)", peer.Hostname, pr.Target, pr.Millis)
-			case pr.Refused:
-				st.Logf("%s → %s: geweigerd (luistert er nog iets?)", peer.Hostname, pr.Target)
-			default:
-				bad = append(bad, pr.Target)
-				st.Logf("%s → %s: geen antwoord (%s)", peer.Hostname, pr.Target, pr.Error)
+		answered := false
+		for try := 1; try <= s.checkTries(); try++ {
+			if try > 1 {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(s.CheckDelay):
+				}
 			}
+			r, err := s.request(ctx, peer.NodeID, protocol.FirewallRequest{Op: protocol.FirewallOpProbe, Probe: targets})
+			if err != nil {
+				st.Logf("controle vanaf %s lukt niet: %v", peer.Hostname, err)
+				break
+			}
+			answered = true
+			bad = nil
+			for _, pr := range r.Probe {
+				switch {
+				case pr.OK:
+					st.Logf("%s → %s: open (%d ms)", peer.Hostname, pr.Target, pr.Millis)
+				case pr.Refused:
+					st.Logf("%s → %s: geweigerd (luistert er nog iets?)", peer.Hostname, pr.Target)
+				default:
+					bad = append(bad, pr.Target)
+					st.Logf("%s → %s: geen antwoord (%s), poging %d van %d", peer.Hostname, pr.Target, pr.Error, try, s.checkTries())
+				}
+			}
+			if len(bad) == 0 {
+				break
+			}
+		}
+		if !answered {
+			continue
 		}
 		if len(bad) > 0 {
 			return fmt.Errorf("%s bereikt %s niet meer", peer.Hostname, strings.Join(bad, ", "))
@@ -840,6 +876,17 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	now := s.Now()
+	// Webcheck 14/12: na een update kregen alle nodes van een cluster
+	// tegelijk een nieuw plan; ze pasten tegelijk toe, de controle vanaf het
+	// ene lid viel samen met het herladen van ufw op het andere en zo
+	// draaiden zabbix, vaultx, relay, ... allemaal terug. Per cluster loopt
+	// er nu hoogstens één automatische toepassing tegelijk.
+	busy := map[uuid.UUID]bool{}
+	for _, n := range nodes {
+		if n.ClusterID != nil && (n.ApplyRunning || n.Status != nil && n.Status.Pending != nil) {
+			busy[*n.ClusterID] = true
+		}
+	}
 	for _, n := range nodes {
 		if !n.Enabled() && n.Supported && n.Online && n.hasKeepalived() {
 			// Testlijst 2, 1.4: ook zonder beheer kijken of ufw VRRP van de
@@ -873,6 +920,9 @@ func (s *Service) Tick(ctx context.Context) error {
 				}
 				continue
 			}
+			if n.ClusterID != nil && busy[*n.ClusterID] {
+				continue
+			}
 			if s.autoLoop(n.NodeID, now) {
 				continue
 			}
@@ -884,6 +934,8 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 			if _, err := s.ApplyBecause(ctx, events.System(), n.NodeID, "automatisch toepassen (Firewall → Instellingen): "+diffWhy(n)); err != nil {
 				s.log.Warn("firewall automatisch toepassen mislukt", "node", n.Hostname, "err", err)
+			} else if n.ClusterID != nil {
+				busy[*n.ClusterID] = true
 			}
 		}
 		if set.Monitor && n.Status != nil && n.Status.Installed {

@@ -698,18 +698,31 @@ func (a *Agent) fwCheckServer(ctx context.Context) error {
 	if u.Port() == "" {
 		host = net.JoinHostPort(u.Hostname(), "4222")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
 	dial := a.Dial
 	if dial == nil {
 		var d net.Dialer
 		dial = d.DialContext
 	}
-	c, err := dial(ctx, "tcp", host)
-	if err != nil {
-		return err
+	// Webcheck 14/12: één gemiste verbinding (server die net herstart,
+	// VIP die verhuist) draaide een goede toepassing terug; drie pogingen.
+	err = nil
+	for try := 0; try < 3; try++ {
+		if try > 0 {
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(2 * time.Second):
+			}
+		}
+		c, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var conn net.Conn
+		conn, err = dial(c, "tcp", host)
+		cancel()
+		if err == nil {
+			return conn.Close()
+		}
 	}
-	return c.Close()
+	return err
 }
 
 func (a *Agent) firewallConfirm(ctx context.Context, id string) error {

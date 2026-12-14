@@ -477,3 +477,43 @@ func TestOverviewArbiter(t *testing.T) {
 		t.Errorf("zonder onderdeel: %+v", groups)
 	}
 }
+
+// Webcheck 14/12: Kali heeft mariadb en postgresql geïnstalleerd maar uit;
+// dat is geen databasenode (geen "socket ontbreekt" elke ronde).
+func TestInstalledButOff(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	id := seedNode(t, pool, "kali", nil, 9, time.Second, "")
+	off, _ := json.Marshal(map[string]any{"services": []protocol.Service{{Name: "ssh", Active: "active", Enabled: "enabled"},
+		{Name: "mariadb", Active: "inactive", Enabled: "disabled"}, {Name: "postgresql", Active: "inactive", Enabled: "disabled"}}})
+	if _, err := pool.Exec(ctx, `UPDATE node_facts SET facts = $2 WHERE node_id = $1`, id, off); err != nil {
+		t.Fatal(err)
+	}
+	// Van vroeger: een rij met de fout.
+	if _, err := pool.Exec(ctx, `INSERT INTO db_servers (node_id, engine, unit, active, running, version, role, status, databases_total, error, error_kind, synced_at)
+		VALUES ($1, 'mariadb', 'mariadb', 'inactive', false, '', '', '{}', 0, 'socket ontbreekt', '', now())`, id); err != nil {
+		t.Fatal(err)
+	}
+	bus := &fakeBus{res: map[uuid.UUID]protocol.DBResponse{}, err: map[uuid.UUID]error{}}
+	bus.set(id, protocol.DBResponse{Servers: []protocol.DBServer{
+		{Engine: protocol.DBMariaDB, Unit: "mariadb", Active: "inactive", Error: "socket ontbreekt"},
+		{Engine: protocol.DBPostgreSQL, Unit: "postgresql", Active: "inactive", Error: "socket ontbreekt"},
+	}}, nil)
+	s := NewService(pool, bus, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err := s.SyncAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM db_servers WHERE node_id = $1`, id).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("db_servers van kali: %d (%v)", n, err)
+	}
+	bus.mu.Lock()
+	bus.asked = nil
+	bus.mu.Unlock()
+	if err := s.SyncAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(bus.asked) != 0 {
+		t.Errorf("kali nog gevraagd")
+	}
+}

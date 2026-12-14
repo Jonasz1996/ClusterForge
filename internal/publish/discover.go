@@ -202,6 +202,20 @@ func skipAuthentik(d Defaults, words ...string) bool {
 }
 
 // buildServices voegt de ontdekking samen tot de dienstenkaart.
+// forwardProxy herkent een forward-proxy (squid, tinyproxy, privoxy) aan de
+// Server-kop, de unit, de container of het image.
+func forwardProxy(fields ...string) bool {
+	for _, f := range fields {
+		f = strings.ToLower(f)
+		for _, p := range []string{"squid", "tinyproxy", "privoxy"} {
+			if strings.HasPrefix(f, p) || strings.Contains(f, "/"+p) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func buildServices(nodes []nodeRow, clusters []clusterRow, found map[uuid.UUID]nodeServices, d Defaults) []ServiceRow {
 	clusterNodes := map[uuid.UUID][]nodeRow{}
 	for _, n := range nodes {
@@ -225,6 +239,13 @@ func buildServices(nodes []nodeRow, clusters []clusterRow, found map[uuid.UUID]n
 			continue
 		}
 		for _, svc := range ns.services {
+			if forwardProxy(svc.Server, svc.Unit, svc.Container, svc.Image) {
+				// Webcheck 14/12: squid op OpnsenseAssist:3128 stond als
+				// webdienst in Publicatie en Homepage-apps; een publicatie
+				// gaf de foutpagina van squid. Een forward-proxy is geen
+				// website.
+				svc.Kind, svc.Status, svc.Title = protocol.WebKindTCP, 0, ""
+			}
 			owner := n.ID.String()
 			if n.ClusterID != nil {
 				owner = n.ClusterID.String()

@@ -358,3 +358,19 @@ func TestScriptKeepsZabbixVersion(t *testing.T) {
 		t.Errorf("uitvoer %q", out)
 	}
 }
+
+// Webcheck 14/12: geen zabbix-agent2 op TrueNAS, OPNsense of FreeBSD, en
+// geen elk uur opnieuw proberen na "alleen op Linux".
+func TestNotManageable(t *testing.T) {
+	if NotManageable(protocol.Facts{OS: protocol.OSInfo{ID: "debian"}}) != "" || NotManageable(protocol.Facts{OS: protocol.OSInfo{ID: "kali"}}) != "" {
+		t.Error("Linux geweigerd")
+	}
+	for _, f := range []protocol.Facts{{OS: protocol.OSInfo{ID: "opnsense"}}, {OS: protocol.OSInfo{ID: "freebsd"}}, {TrueNAS: &protocol.TrueNASFacts{}}} {
+		if NotManageable(f) == "" {
+			t.Errorf("%+v toegelaten", f.OS)
+		}
+	}
+	if !permanentError("beheerde cronjobs draaien alleen op Linux") || permanentError("timeout") {
+		t.Error("permanentError")
+	}
+}

@@ -24,6 +24,18 @@ func TestHAProxyAttention(t *testing.T) {
 	if got := s.haproxyAttention(); got[0].Tone != "red" || got[0].Count != 2 {
 		t.Fatalf("rood: %+v", got)
 	}
+
+	// Webcheck 14/12: één weggevallen server in veel backends is één regel.
+	s = &Server{haproxy: haproxymon.NewService(nil, nil, nil)}
+	var many []haproxymon.Server
+	for _, b := range []string{"app1", "app2", "app3", "app4"} {
+		many = append(many, haproxymon.Server{Backend: b, Server: "trippel1", Status: "DOWN", Check: "L4TOUT"})
+	}
+	s.haproxy.Store(id, "dockerdubbel1", many)
+	got = s.haproxyAttention()
+	if len(got) != 1 || got[0].Count != 1 || got[0].Tone != "amber" || !strings.Contains(got[0].Detail, "trippel1 in 4 backends op dockerdubbel1 (DOWN, L4TOUT)") {
+		t.Fatalf("gegroepeerd: %+v", got)
+	}
 }
 
 // Backlog 151: HAProxy-problemen in Prometheus.

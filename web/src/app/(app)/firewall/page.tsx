@@ -59,7 +59,14 @@ function Firewall() {
       />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {data.isPending && <p className="text-sm text-slate-500">Firewall van de nodes laden…</p>}
-      {data.isError && <Alert>Firewall laden mislukte.</Alert>}
+      {data.isError && (
+        <Alert>
+          Firewall laden mislukte{data.error instanceof Error && data.error.message ? `: ${data.error.message}` : ""}.{" "}
+          <button type="button" className="underline" onClick={() => data.refetch()}>
+            Opnieuw
+          </button>
+        </Alert>
+      )}
       {data.data && tab === "overzicht" && <OverviewTab o={data.data} isAdmin={isAdmin} goNodes={() => setTab("nodes")} />}
       {data.data && tab === "verkeer" && <TrafficTab o={data.data} isAdmin={isAdmin} />}
       {data.data && tab === "nodes" && <NodesTab o={data.data} isAdmin={isAdmin} />}

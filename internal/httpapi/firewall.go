@@ -41,8 +41,16 @@ func (s *Server) kickFirewall() {
 }
 
 func (s *Server) GetFirewall(w http.ResponseWriter, r *http.Request) {
-	o, err := s.firewall.Overview(r.Context())
+	// Webcheck 14/12: de pagina bleef op "laden" staan als de databank
+	// druk was; na 20 s een duidelijke fout in plaats van eindeloos wachten.
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	o, err := s.firewall.Overview(ctx)
 	if err != nil {
+		if ctx.Err() != nil && r.Context().Err() == nil {
+			writeError(w, http.StatusServiceUnavailable, "timeout", "de firewallstand ophalen duurde langer dan 20 s; probeer opnieuw")
+			return
+		}
 		s.firewallError(w, r, err)
 		return
 	}

@@ -32,6 +32,9 @@ type fakeBus struct {
 	ops       []string
 	// dropProbe: een probe naar dit doel krijgt geen antwoord.
 	dropProbe string
+	// dropTimes: zoveel probes naar dropProbe vallen weg, daarna lukt het
+	// (0 = altijd weg).
+	dropTimes int
 }
 
 func newFakeBus() *fakeBus {
@@ -75,7 +78,14 @@ func (b *fakeBus) Firewall(_ context.Context, id uuid.UUID, req protocol.Firewal
 	case protocol.FirewallOpProbe:
 		var out []protocol.FirewallProbe
 		for _, t := range req.Probe {
-			out = append(out, protocol.FirewallProbe{Target: t, OK: t != b.dropProbe, Error: map[bool]string{true: "i/o timeout"}[t == b.dropProbe]})
+			drop := t == b.dropProbe
+			if drop && b.dropTimes > 0 {
+				b.dropTimes--
+				if b.dropTimes == 0 {
+					b.dropProbe = ""
+				}
+			}
+			out = append(out, protocol.FirewallProbe{Target: t, OK: !drop, Error: map[bool]string{true: "i/o timeout"}[drop]})
 		}
 		return protocol.FirewallResponse{Probe: out}, nil
 	case protocol.FirewallOpBlocked:
@@ -263,5 +273,69 @@ func TestServiceFlow(t *testing.T) {
 	na = wait(a, func(n Node) bool { return n.ApplyError != "" })
 	if !strings.Contains(na.ApplyError, "bereikt 192.168.103.242:2379 niet meer") || bus.active[a] {
 		t.Errorf("terugdraaien: %q, actief %v", na.ApplyError, bus.active[a])
+	}
+}
+
+// Webcheck 14/12: na een update kregen alle nodes van een cluster tegelijk
+// een nieuw plan en draaiden ze terug. Per cluster één automatische
+// toepassing tegelijk, en één gemiste probe is geen dichte poort.
+func TestOneApplyPerCluster(t *testing.T) {
+	pool := storetest.DB(t)
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	ev := events.NewWriter(store.New(pool), log)
+	runner := jobs.NewRunner(pool, ev, log)
+	runner.Poll = 50 * time.Millisecond
+	bus := newFakeBus()
+	s := NewService(pool, ev, runner, bus, log)
+	s.CheckDelay = 0
+
+	var cluster uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO clusters (slug, name, type, environment, template_name) VALUES ('authentik', 'Authentik', 'generic', 'prod', 'authentik') RETURNING id`).Scan(&cluster); err != nil {
+		t.Fatal(err)
+	}
+	units := []string{"ssh", "keepalived", "patroni", "etcd", "cf-authentik"}
+	a := seed(t, pool, "authentik1", "192.168.103.242", &cluster, protocol.FirewallSince, units...)
+	b := seed(t, pool, "authentik2", "192.168.103.243", &cluster, protocol.FirewallSince, units...)
+	for _, id := range []uuid.UUID{a, b} {
+		bus.listeners[id] = []protocol.FirewallListener{
+			{Proto: "tcp", Addr: "0.0.0.0", Port: 22, Process: "sshd", Unit: "ssh"},
+			{Proto: "tcp", Addr: "0.0.0.0", Port: 2379, Process: "etcd", Unit: "etcd"},
+		}
+	}
+	if _, err := s.SetMode(ctx, events.System(), []uuid.UUID{a, b}, "managed"); err != nil {
+		t.Fatal(err)
+	}
+	// De eerste probe naar authentik1 valt weg (ufw herlaadt net).
+	bus.mu.Lock()
+	bus.dropProbe, bus.dropTimes = "192.168.103.242:2379", 1
+	bus.mu.Unlock()
+	if err := s.Tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var jobsN int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM jobs WHERE kind = $1`, Kind).Scan(&jobsN); err != nil || jobsN != 1 {
+		t.Fatalf("taken na de eerste ronde: %d (%v), verwacht 1 per cluster", jobsN, err)
+	}
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go runner.Run(rctx)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if err := s.Tick(ctx); err != nil {
+			t.Fatal(err)
+		}
+		na, _ := s.Node(ctx, a)
+		nb, _ := s.Node(ctx, b)
+		if na.ApplyError != "" || nb.ApplyError != "" {
+			t.Fatalf("teruggedraaid: %q / %q", na.ApplyError, nb.ApplyError)
+		}
+		if !na.ApplyRunning && !nb.ApplyRunning && na.AppliedHash != "" && nb.AppliedHash != "" && !na.Pending() && !nb.Pending() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("niet allebei toegepast: %+v %+v", na, nb)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }

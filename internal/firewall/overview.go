@@ -222,13 +222,23 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 	if o.Hourly, err = s.Hourly(ctx, nil, nil); err != nil {
 		return o, err
 	}
-	if err := s.pool.QueryRow(ctx, `SELECT coalesce(sum(count), 0)::bigint, count(DISTINCT src) FROM firewall_blocked WHERE hour > now() - interval '24 hours'`).
-		Scan(&o.Stats.Blocked24h, &o.Stats.Sources24h); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT count(DISTINCT src) FROM firewall_blocked WHERE hour > now() - interval '24 hours'`).
+		Scan(&o.Stats.Sources24h); err != nil {
 		return o, err
 	}
 	perPort, err := s.blockedPerPort(ctx)
 	if err != nil {
 		return o, err
+	}
+	for i := range o.Nodes {
+		for _, c := range perPort[o.Nodes[i].NodeID] {
+			o.Nodes[i].Blocked24h += c
+		}
+	}
+	for _, m := range perPort {
+		for _, c := range m {
+			o.Stats.Blocked24h += c
+		}
 	}
 	now := s.Now()
 	clusters := map[string]*ClusterView{}

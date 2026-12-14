@@ -1017,10 +1017,11 @@ zabbix_export:
       - tag: component
         value: health
     - uuid: 62087dd1499a417881653beb7613bd25
-      name: 'Homepage: DB-VIP bereikbaar (5432)'
-      type: SIMPLE
-      key: net.tcp.service[tcp,{$HP.DB.VIP},5432]
-      delay: 30s
+      name: 'Homepage: DB-VIP bereikbaar vanaf de nodes (5432)'
+      type: CALCULATED
+      key: homepage.cluster.dbvipready
+      delay: 1m
+      params: max(last_foreach(/*/homepage.db.vipready?[group="Homepage"]))
       value_type: UNSIGNED
       valuemap:
         name: HP ja/nee
@@ -1029,13 +1030,13 @@ zabbix_export:
         value: database
       triggers:
       - uuid: 16e8f5c913284194961b11bdf984edea
-        expression: max(/Homepage cluster/net.tcp.service[tcp,{$HP.DB.VIP},5432],1m)=0
+        expression: max(/Homepage cluster/homepage.cluster.dbvipready,3m)=0
         name: 'Homepage: DB-VIP {$HP.DB.VIP}:5432 niet bereikbaar'
         priority: DISASTER
         tags:
         - tag: scope
           value: availability
-        description: De DB-VIP antwoordt niet .
+        description: Geen enkele node bereikt de database via de DB-VIP (pg_isready op de nodes). De Zabbix-server meet 5432 niet zelf; de firewall laat 5432 alleen voor de clusternodes toe.
     - uuid: f7c0f2ea2037442191a51d96939b94e0
       name: 'Cluster: nodes met app-VIP'
       type: CALCULATED
@@ -1093,7 +1094,7 @@ zabbix_export:
         description: Zie keepalived conf.d-include en script cf_pg.
         dependencies:
         - name: 'Homepage: DB-VIP {$HP.DB.VIP}:5432 niet bereikbaar'
-          expression: max(/Homepage cluster/net.tcp.service[tcp,{$HP.DB.VIP},5432],1m)=0
+          expression: max(/Homepage cluster/homepage.cluster.dbvipready,3m)=0
     - uuid: da4ce44d5d7c402ea33e88ce1a6737b1
       name: 'Cluster: Patroni-leiders'
       type: CALCULATED

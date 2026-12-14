@@ -94,3 +94,17 @@ func TestSkipAuthentik(t *testing.T) {
 		t.Fatal("homepage overgeslagen")
 	}
 }
+
+// Webcheck 14/12: squid is geen webdienst.
+func TestForwardProxy(t *testing.T) {
+	for _, in := range [][]string{{"squid/6.10"}, {"", "squid"}, {"", "", "", "ubuntu/squid:latest"}, {"tinyproxy/1.11.1"}} {
+		if !forwardProxy(in...) {
+			t.Errorf("%q niet herkend", in)
+		}
+	}
+	for _, in := range [][]string{{"nginx"}, {"Apache", "apache2"}, {"", "", "jellyfin"}} {
+		if forwardProxy(in...) {
+			t.Errorf("%q vals herkend", in)
+		}
+	}
+}

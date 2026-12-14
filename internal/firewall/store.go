@@ -121,8 +121,7 @@ SELECT n.id, n.hostname, coalesce(host(n.primary_ip), ''), n.cluster_id,
            'truenas', CASE WHEN f.facts->'truenas' IS NOT NULL AND f.facts->'truenas' <> 'null' THEN '{}'::jsonb END) END,
        coalesce(fn.mode, 'off'), fn.status, fn.status_at, coalesce(fn.status_error, ''), fn.plan, coalesce(fn.plan_hash, ''),
        coalesce(fn.applied_hash, ''), fn.applied_at, fn.apply_job_id, coalesce(j.status::text IN ('queued', 'running'), false),
-       coalesce(fn.apply_error, ''), fn.apply_failed_at, fn.blocked_at, coalesce(fn.blocked_source, ''),
-       coalesce((SELECT sum(b.count) FROM firewall_blocked b WHERE b.node_id = n.id AND b.hour > now() - interval '24 hours'), 0)::bigint
+       coalesce(fn.apply_error, ''), fn.apply_failed_at, fn.blocked_at, coalesce(fn.blocked_source, '')
 FROM nodes n
 JOIN agents a ON a.node_id = n.id AND a.revoked_at IS NULL
 LEFT JOIN clusters c ON c.id = n.cluster_id
@@ -146,6 +145,13 @@ func (s *Service) Node(ctx context.Context, id uuid.UUID) (Node, error) {
 	if len(ns) == 0 {
 		return Node{}, ErrNotFound
 	}
+	// Het geblokkeerde verkeer apart: een subquery per node in nodesSQL
+	// maakte de pagina Firewall (en elke ronde) traag bij veel verkeer
+	// (webcheck 14/12: GET /firewall >15 s).
+	if err := s.pool.QueryRow(ctx, `SELECT coalesce(sum(count), 0)::bigint FROM firewall_blocked WHERE node_id = $1 AND hour > now() - interval '24 hours'`,
+		id).Scan(&ns[0].Blocked24h); err != nil {
+		return Node{}, err
+	}
 	return ns[0], nil
 }
 
@@ -168,7 +174,7 @@ func (s *Service) nodes(ctx context.Context, sql string, args ...any) ([]Node, e
 		if err := rows.Scan(&n.NodeID, &n.Hostname, &n.Address, &n.ClusterID, &n.ClusterName, &n.ClusterSlug, &n.ClusterEnv, &n.Template,
 			&proto, &hb, &facts, &n.Mode, &st, &n.StatusAt, &n.StatusError, &plan, &n.PlanHash,
 			&n.AppliedHash, &n.AppliedAt, &n.ApplyJobID, &n.ApplyRunning,
-			&n.ApplyError, &n.ApplyFailedAt, &n.BlockedAt, &n.BlockedSource, &n.Blocked24h); err != nil {
+			&n.ApplyError, &n.ApplyFailedAt, &n.BlockedAt, &n.BlockedSource); err != nil {
 			return nil, err
 		}
 		n.Protocol = int(proto)

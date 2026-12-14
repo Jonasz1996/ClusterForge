@@ -11,6 +11,14 @@ A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for 
 ## [Unreleased]
 
 ### Fixed
+- Web check 14/12: the Firewall page no longer hangs on "loading" (blocked traffic is summed once instead of per node; after 20 s a clear error with a retry button).
+- Web check 14/12: "Apply firewall" no longer rolls back across whole clusters after an update. Only one automatic apply per cluster runs at a time, the check after applying skips a member that is applying itself and retries a missed probe three times, and the agent retries the new connection to the server three times.
+- Web check 14/12: "Apply Zabbix agent" is no longer scheduled every hour on TrueNAS, OPNsense or FreeBSD agents (or after "managed cron jobs only run on Linux").
+- Web check 14/12: the Zabbix trigger "DB-VIP …:5432 not reachable" (cssthema, homepage, Vault-X, media) is now measured from the cluster nodes (pg_isready via the DB-VIP) instead of by the Zabbix server, which the firewall rightly keeps away from 5432.
+- Web check 14/12: a database server that is installed but stopped and disabled (Kali) no longer makes a node a database node.
+- Web check 14/12: a forward proxy (squid, tinyproxy, privoxy) is no longer offered as a web service in Publish and Homepage apps.
+- Web check 14/12: one HAProxy server that is down in many backends is one line on the Overview instead of one per backend.
+- Web check 14/12 (plugin `centrale-meldingen`): an alarm without its own "resolved" message now gets a "Resolved" under the same problem ID after 6 hours without a repeat, so notification centres downstream close it too.
 - A VIP stayed unreachable from other VLANs after a failover because the router kept the old MAC (incident 13/12). Every template keepalived.conf now repeats its gratuitous ARP every minute (`vrrp_garp_master_refresh 60`, repeat 2) and sends one more GARP once the stack is healthy (`cf-vip-garp.sh` notify script); `iputils-arping` is installed with keepalived.
 - Pentest 13/12 round 3 (firewall per node): MariaDB 3306 on the `zabbix` and `home-assistant` templates only from the cluster nodes; the Zabbix agent port 10050 only from the Zabbix server and proxies (the addresses under Server of Zabbix agents plus the nodes of clusters with template `zabbix`, LAN when none are known); SMTP 25 on `postfix-relay` only from `mynetworks`, with a warning when it allows a /16 or wider. New firewall source `param:<name>` for template ports that follow a cluster parameter.
 - Zabbix web interface: new parameters `web_url` (plain-http browsers are redirected to the HTTPS address behind Nginx Proxy Manager; the API and `/cf-health` stay reachable for ClusterForge) and `web_toegang` (ports 80/443 only from these networks; empty = LAN). `composer.json`, dotfiles and the `app`, `local` and `tests` folders are no longer served.
