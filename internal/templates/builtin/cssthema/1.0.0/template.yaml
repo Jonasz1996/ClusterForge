@@ -45,9 +45,9 @@ params:
   - name: nodes
     type: int
     label: Aantal nodes
-    help: Patroni wil een meerderheid; met drie mag er één uitvallen.
+    help: Patroni wil een meerderheid; met drie mag er één uitvallen. Eén node (zonder HA) kan alleen in een cluster van omgeving lab of test.
     default: 3
-    choices: [3, 5]
+    choices: [1, 3, 5]
   - name: version
     type: string
     label: Versie van cssthema

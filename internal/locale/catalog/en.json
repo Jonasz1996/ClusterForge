@@ -8260,6 +8260,8 @@
 "· nog geen outpost kent %%s (%%s); poging %%d/5": "· no outpost knows %%s yet (%%s); attempt %%d/5",
 "één gebruiker logt": "one user logs in",
 "één keer per uur: %s (systemctl als mysql in een unprivileged LXC; ClusterForge schrijft de drop-in %s die de regels met systemctl als root laat lopen, op elke MariaDB-node, ook vooraf),": "once per hour: %s (systemctl as mysql in an unprivileged LXC; ClusterForge writes the drop-in %s that runs the lines with systemctl as root, on every MariaDB node, also in advance),",
+"één node heeft geen HA voor de database; dat kan alleen in een cluster van omgeving lab of test": "one node has no HA for the database; that is only possible in a cluster with environment lab or test",
+"één node zonder HA: valt hij uit, dan is de database weg tot hij terug is. Alleen voor lab en test": "one node without HA: if it fails, the database is gone until it is back. Only for lab and test",
 "één tabel heeft een ander aantal rijen": "one table has a different number of rows",
 "één tabel staat": "one table is",
 "één van de twee": "one of the two",

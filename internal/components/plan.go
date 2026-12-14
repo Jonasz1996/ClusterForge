@@ -257,6 +257,11 @@ func (s *Service) plan(ctx context.Context, clusterID uuid.UUID, req Request) (P
 	}
 	data, votes := spec.count(RoleData), len(spec.Nodes)
 	switch {
+	case data == 1 && req.Engine == protocol.DBPostgreSQL && req.Arbiter == nil && c.Environment != store.EnvironmentProd:
+		// Wens 14/12: PostgreSQL op één node voor lab en test (homepage of
+		// cssthema met 1 node). Patroni en etcd draaien er gewoon, zonder
+		// replica.
+		add(Warning, "single", nil, "één node zonder HA: valt hij uit, dan is de database weg tot hij terug is. Alleen voor lab en test", "")
 	case data < 2:
 		add(Blocked, "too_few", nil, e.cluster+" heeft minstens twee nodes; met één node is er niets om op terug te vallen", "")
 	case data == 2 && req.Arbiter == nil:
