@@ -17,4 +17,4 @@ ClusterForge manages, monitors, deploys and maintains classic Linux high-availab
 3. Install the agent on a node (Nodes → Install agent) and connect Proxmox (Settings → Proxmox connection).
 4. Roll out a cluster from a template, or adopt an existing one.
 
-See also: [Configuration](configuration.md) · [Backup and restore](backup.md) · [Updating](update.md) · [FAQ](faq.md) · [Privacy](privacy.md)
+See also: [Configuration](configuration.md) · [Backup and restore](backup.md) · [Updating](updating.md) · [Security](security.md) · [FAQ](faq.md) · [Privacy](privacy.md)

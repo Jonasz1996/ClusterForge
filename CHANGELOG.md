@@ -6,9 +6,17 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 - **MINOR** — new features and new templates, with automatic migrations,
 - **PATCH** — fixes only.
 
-A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for that version from this file (the `## [X.Y.Z]` section), so add the section before you tag.
+A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
 ## [Unreleased]
+
+### Added
+- One-line install and update: `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash` (Linux) and `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex` (Windows with Docker Desktop). They check CPU, RAM and disk against the minimum requirements, offer to install Docker, download `compose.yaml`, create `.env` with random secrets (never overwritten, so the same line updates), back up the database before an update and offer to create the first admin account.
+- `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.
+- Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation.
+
+### Changed
+- The release workflow runs when you publish a release on GitHub and no longer creates one itself; `deploy/install.sh` is replaced by the one-line installers.
 
 ### Fixed
 - Web check 14/12 round 2 (template `nginx-proxy-manager`): TLS 1.2/1.3 with ECDHE ciphers only and `ssl_prefer_server_ciphers on` (NPM ships it off, the pentest flagged "cipher order not enforced"); the file replaces NPM's `ssl-ciphers.conf` through compose, so Apply restarts NPM once on the VIP node.

@@ -6,7 +6,7 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | — (verplicht) | Wachtwoord van de meegeleverde PostgreSQL |
 | `CF_MASTER_KEY` | — | 64 hextekens (`openssl rand -hex 32`); versleutelt opgeslagen geheimen |
-| `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/<org>/clusterforge-server:v1.2.0` |
+| `CF_IMAGE` | — | Het image en de tag die draait, bv. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
 | `CF_BIND` | `127.0.0.1` | Adres van de webinterface op de host |
 | `CF_SECURE_COOKIES` | `true` | `false` alleen om zonder TLS te testen |
 | `CF_TRUST_PROXY_HEADERS` | `false` | `X-Forwarded-For` van je reverse proxy vertrouwen |
@@ -15,7 +15,7 @@ De meeste instellingen staan in de webinterface (Instellingen). De server zelf s
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Venster voor geplande failover- en back-uptests |
 | `CF_VM_RETENTION` | `90d` | Hoe lang metrics bewaard blijven |
 | `CF_DEFAULT_LANGUAGE` | `en` | Standaardtaal van de webinterface (`en`, `nl`) |
-| `CF_RELEASES_URL` | — | Waar nieuwe releases staan (`https://github.com/<org>/<repo>`); leeg = nooit kijken |
+| `CF_RELEASES_URL` | — | Waar nieuwe releases staan (`https://github.com/jbogaert-labs/clusterforge`); leeg = nooit kijken |
 | `CF_RELEASES_IMAGE` | — | Image van de releases, zonder tag |
 | `CF_DOCS_URL` / `CF_COFFEE_URL` | — | Links bij Instellingen → Over & updates |
 | `TZ` | `Europe/Brussels` | Tijdzone van planningen |

@@ -1,14 +1,18 @@
-# Documentatiesite (GitHub Pages). Bouwen: pip install -r requirements.txt && mkdocs build
+# Documentatiesite: https://docs.jbogaert.be/clusterforge/ (gepubliceerd buiten deze repo).
+# Bouwen: pip install -r requirements-docs.txt && mkdocs build --strict
 # Engels is de standaard; een pagina.nl.md is de Nederlandse versie (mkdocs-static-i18n).
+# install.sh en install.ps1 in docs/ komen mee op de site (1-regel-installatie).
 site_name: ClusterForge
+site_url: https://docs.jbogaert.be/clusterforge/
 copyright: ClusterForge is licensed under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL-3.0</a>.
 site_description: Manage, monitor and deploy classic Linux HA clusters from one web interface.
-repo_url: !ENV [CF_DOCS_REPO_URL, ""]
+repo_url: https://github.com/jbogaert-labs/clusterforge
 edit_uri: ""
 theme:
   name: material
   features:
     - navigation.sections
+    - search.suggest
     - content.code.copy
   palette:
     - scheme: default
@@ -33,6 +37,7 @@ plugins:
             Configuration: Configuratie
             Backup and restore: Back-up en terugzetten
             Updating: Bijwerken
+            Security: Beveiliging
             Agents: Agents
             FAQ: Veelgestelde vragen
             Privacy: Privacy
@@ -41,10 +46,26 @@ nav:
   - Installation: install.md
   - Configuration: configuration.md
   - Backup and restore: backup.md
-  - Updating: update.md
+  - Updating: updating.md
+  - Security: security.md
   - Agents: agents.md
   - FAQ: faq.md
   - Privacy: privacy.md
+# docs/ bevat ook de interne (Nederlandse) handleiding, ontwerpen en runbooks:
+# die horen niet op de publieke site.
+exclude_docs: |
+  /README.md
+  /aanmelden.md
+  /design/
+  /runbooks/
+  /grafana.md
+  /grafana-dashboard.json
+  /handleiding.md
+  /install-proxmox-lxc.md
+  /meldingen.md
+  /powerbi.md
+  /prometheus.md
+  /recepten-bijwerken.md
 markdown_extensions:
   - admonition
   - toc: { permalink: true }

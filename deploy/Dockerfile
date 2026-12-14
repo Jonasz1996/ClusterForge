@@ -68,10 +68,10 @@ COPY --from=server /out/agents/ /
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=server /out/clusterforge-server /usr/local/bin/clusterforge-server
 COPY --from=server /out/agents/ /usr/share/clusterforge/agents/
-# Het compose-bestand van deze versie: bijwerken vanuit de webinterface zet
-# het op de host als die geen git-checkout heeft (fase 45).
-COPY deploy/docker-compose.yml /usr/share/clusterforge/deploy/docker-compose.yml
-# install.sh (snelle start) neemt ook het voorbeeld van .env mee.
+# Het compose-bestand van deze versie (images, niet bouwen): bijwerken vanuit
+# de webinterface zet het op de host als die geen git-checkout heeft (fase 45).
+# Hetzelfde bestand als dat van de 1-regel-installatie (compose.yaml).
+COPY compose.yaml /usr/share/clusterforge/deploy/docker-compose.yml
 COPY deploy/.env.example /usr/share/clusterforge/deploy/.env.example
 COPY --from=server --chown=65532:65532 /out/scanner /var/lib/clusterforge/scanner
 # 8080: webinterface en API (achter je reverse proxy). 4222: NATS voor de agents.

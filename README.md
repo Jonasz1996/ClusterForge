@@ -1,18 +1,45 @@
 # ClusterForge
 
-**One web interface to manage, monitor, deploy and maintain classic Linux high-availability clusters** — Proxmox, Debian/Ubuntu, Keepalived, shared databases (Galera, Patroni), Docker and cron clusters — without turning your homelab or small datacenter into Kubernetes.
+ClusterForge is one web interface to manage, monitor, deploy and maintain classic Linux high-availability clusters (Proxmox, Keepalived, Galera, Patroni, Docker and cron) without turning them into Kubernetes.
 
-[Nederlands](README.nl.md) · [Documentation](website/docs/index.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+**[Documentation](https://docs.jbogaert.be/clusterforge/)** · [💬 Questions & ideas](https://github.com/orgs/jbogaert-labs/discussions) · [☕ Buy me a coffee](BMC_LINK)
+
+## Install
+
+**Linux:**
+
+```sh
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
+```
+
+**Windows** (PowerShell, Docker Desktop):
+
+```powershell
+irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex
+```
+
+The installer checks your machine, offers to install Docker when it is missing, writes `compose.yaml` and a `.env` with random secrets, starts ClusterForge and shows its address. Run the same line again to update: your `.env` is never overwritten. Details and options: [Installation](https://docs.jbogaert.be/clusterforge/install/).
+
+## Requirements
+
+|  | Minimum | Recommended |
+| --- | --- | --- |
+| CPU | 2 cores, x86-64 (amd64) or ARM64 | 4 cores |
+| RAM | 2 GB (Windows with Docker Desktop: 4 GB) | 4 GB (Windows: 8 GB) |
+| Disk | 10 GB free | 40 GB on SSD (more if you keep metrics longer than 90 days) |
+| Operating system | 64-bit Linux, or Windows 10/11 with Docker Desktop (WSL 2) | Debian 12/13 or Ubuntu 24.04 LTS |
+| Software | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) | The latest Docker Engine |
+| Network | Port 8080 (web interface) and 4222 (agents) reachable | A reverse proxy with TLS in front of port 8080 |
 
 > **Status:** pre-1.0. ClusterForge runs a real homelab every day, but APIs and templates can still change between minor versions. Read the [changelog](CHANGELOG.md) before you update.
 
-![ClusterForge demo](website/docs/assets/screenshots/demo.gif)
+![ClusterForge demo](docs/assets/screenshots/demo.gif)
 
 | Overview | Clusters |
 |---|---|
-| ![Overview](website/docs/assets/screenshots/overview.en.png) | ![Clusters](website/docs/assets/screenshots/clusters.en.png) |
+| ![Overview](docs/assets/screenshots/overview.en.png) | ![Clusters](docs/assets/screenshots/clusters.en.png) |
 | **Nodes** | **About & updates** |
-| ![Nodes](website/docs/assets/screenshots/nodes.en.png) | ![About & updates](website/docs/assets/screenshots/about-updates.en.png) |
+| ![Nodes](docs/assets/screenshots/nodes.en.png) | ![About & updates](docs/assets/screenshots/about-updates.en.png) |
 
 <sub>Screenshots use made-up demo data (`web/demo`), not a real environment. Parts of the interface are still being translated from Dutch.</sub>
 
@@ -32,42 +59,29 @@ Most HA setups outside Kubernetes are a pile of hand-written keepalived configs,
 
 ClusterForge is a single Go binary with PostgreSQL, NATS (embedded) and VictoriaMetrics. The web interface is Next.js.
 
-## Quick start
+## After installing
 
-Requirements: a Linux VM or container with Docker and the Compose plugin, 2 GB RAM, 10 GB disk.
+Sign in with the admin account the installer created, turn on two-factor authentication, install the agent on a node (Nodes → Install agent) and connect Proxmox (Settings → Proxmox connection).
 
-```sh
-curl -fsSL https://github.com/Jonasz1996/ClusterForge/releases/latest/download/install.sh | sudo sh
-```
-
-Then create the first admin account and open `http://127.0.0.1:8080` (use `CF_BIND=0.0.0.0` before `sudo sh` to listen on your LAN):
-
-```sh
-cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create
-```
-
-Put ClusterForge behind a reverse proxy with TLS and set `CF_SECURE_COOKIES=true` in `/opt/clusterforge/.env`. Keep a copy of `.env` outside the machine: it holds `CF_MASTER_KEY`, which encrypts stored secrets.
-
-Prefer to do it by hand? See [Installation](website/docs/install.md) (Docker Compose, Proxmox LXC, building from source).
+Put ClusterForge behind a reverse proxy with TLS and set `CF_SECURE_COOKIES=true` in `/opt/clusterforge/.env`. Keep a copy of `.env` outside the machine: it holds `CF_MASTER_KEY`, which encrypts stored secrets. Prefer to do it by hand, or build from source? See [Installation](docs/install.md).
 
 ## Updating
 
 - **In the web interface:** Settings → About & updates shows new releases with their notes and updates with one click: database and configuration backup first, then the new image, a health check, and an automatic rollback if the new version is not healthy.
-- **From the command line:**
-  ```sh
-  curl -fsSL https://github.com/Jonasz1996/ClusterForge/releases/latest/download/install.sh | sudo sh -s -- update
-  ```
+- **From the command line:** run the install line again (it backs up the database first).
 - **ClusterForge as its own HA cluster:** the update rolls node by node from Settings → ClusterForge itself.
 
-See [Updating](website/docs/update.md).
+See [Updating](docs/updating.md).
 
 ## Privacy
 
-ClusterForge has **no telemetry**. It only connects out for what you configure (Proxmox, your Git repository, notifications, and — only if you set a release URL — an anonymous check for new releases). See [Privacy](website/docs/privacy.md).
+ClusterForge has **no telemetry**. It only connects out for what you configure (Proxmox, your Git repository, notifications, and — only if you set a release URL — an anonymous check for new releases). See [Privacy](docs/privacy.md).
 
 ## Documentation
 
-- [Installation](website/docs/install.md) · [Configuration](website/docs/configuration.md) · [Backup and restore](website/docs/backup.md) · [Updating](website/docs/update.md) · [FAQ](website/docs/faq.md)
+- Online: **https://docs.jbogaert.be/clusterforge/** (English and Dutch)
+- In this repository: [Installation](docs/install.md) · [Configuration](docs/configuration.md) · [Backup and restore](docs/backup.md) · [Updating](docs/updating.md) · [Security](docs/security.md) · [FAQ](docs/faq.md)
+- [Nederlands](README.nl.md) · [Changelog](CHANGELOG.md) · [Security policy](SECURITY.md)
 - The full Dutch handbook: [docs/handleiding.md](docs/handleiding.md)
 
 ## Contributing and support
@@ -79,3 +93,7 @@ If ClusterForge saves you time and you want to keep receiving patches, new featu
 ## License
 
 ClusterForge is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You can use, change and share it; if you offer a changed version to others over a network, you must publish your changes under the same license.
+
+## About this project
+
+Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.

@@ -1,6 +1,6 @@
 # Bijwerken
 
-ClusterForge volgt [semantic versioning](https://semver.org/lang/nl/): een **patch** (1.2.**3**) herstelt alleen, een **minor** (1.**3**.0) voegt functies toe met automatische databasemigraties, een **major** (**2**.0.0) vraagt handwerk dat de release-notes beschrijven. Lees eerst de [wijzigingen](https://github.com/<org>/<repo>/blob/main/CHANGELOG.md).
+ClusterForge volgt [semantic versioning](https://semver.org/lang/nl/): een **patch** (1.2.**3**) herstelt alleen, een **minor** (1.**3**.0) voegt functies toe met automatische databasemigraties, een **major** (**2**.0.0) vraagt handwerk dat de release-notes beschrijven. Lees eerst de [wijzigingen](https://github.com/jbogaert-labs/clusterforge/blob/main/CHANGELOG.md).
 
 ## Vanuit de webinterface (aangeraden)
 
@@ -15,13 +15,22 @@ Dat vraagt de ClusterForge-agent op de machine waar de server draait (Nodes → 
 
 ## Op de commandoregel
 
+Voer de installatieregel opnieuw uit. Die houdt je `.env`, maakt een back-up van de database in `backups/`, haalt de huidige `compose.yaml` en de nieuwe images, en herstart:
+
 ```sh
-curl -fsSL https://github.com/<org>/<repo>/releases/latest/download/install.sh | sudo sh -s -- update
-# of een bepaalde versie:
-curl -fsSL https://github.com/<org>/<repo>/releases/latest/download/install.sh | sudo sh -s -- update v1.3.0
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
 ```
 
-Het nieuwe image brengt zijn eigen updatescript mee (`clusterforge-server update-script`), zodat back-up, gezondheidscontrole en terugdraaien altijd bij die versie passen.
+Op Windows: `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex`.
+
+Dat volgt `latest`. Staat in `.env` een vaste versie in `CF_IMAGE` (de webinterface zet die bij bijwerken), dan laat het script die staan en zegt het dat. Naar één bepaalde versie, met het automatisch terugdraaien van de webinterface, gaat met het updatescript uit dat image:
+
+```sh
+cd /opt/clusterforge
+IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v1.3.0
+sudo docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" update-script "$IMAGE" > update.sh
+sudo sh update.sh
+```
 
 ## ClusterForge als eigen cluster
 

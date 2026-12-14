@@ -14,7 +14,7 @@ import { serve } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = new URL(".", import.meta.url).pathname;
-const outDir = process.argv[2] ?? join(here, "../../website/docs/assets/screenshots");
+const outDir = process.argv[2] ?? join(here, "../../docs/assets/screenshots");
 mkdirSync(outDir, { recursive: true });
 
 const shots = [

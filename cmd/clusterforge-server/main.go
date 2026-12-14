@@ -184,7 +184,7 @@ func run(args []string) error {
 	case "healthcheck":
 		return healthcheck()
 	case "update-script":
-		// Installaties zonder agent (deploy/install.sh update): het script
+		// Installaties zonder agent (docs/updating.md, één bepaalde versie): het script
 		// van de zelfupdate (back-up, nieuw image, healthcheck,
 		// terugdraaien), om op de host met sh te draaien.
 		if len(args) != 2 {
