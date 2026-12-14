@@ -27,7 +27,7 @@
 #   cssthema-ctl.sh terug              terug naar de oude cssthema op deze node
 #   cssthema-ctl.sh oud-opruimen       PostgreSQL cssthemaoud weg (eerst een back-up)
 #   cssthema-ctl.sh backup             nachtelijke back-up (alleen op de node met
-#                                      het VIP van de database)
+#                                      het VIP van cssthema)
 #   cssthema-ctl.sh bouwen | gebouwd   cssthema ophalen en bouwen / is het gebouwd?
 #   cssthema-ctl.sh nginx | nginx-ok   nginx-site van cssthema
 #   cssthema-ctl.sh mappen | mappen-ok
@@ -639,8 +639,12 @@ terug() {
 # backup: de nachtelijke back-up. Mislukt ze, dan faalt cf-cssthema-backup en
 # meldt ClusterForge dat zelf (gefaalde dienst, centraal meldingsplan 8/12):
 # cssthema meldt geen infra meer.
+# Op de node met het VIP van cssthema (webcheck 13/12): daar draait het
+# dashboard, dat het tijdstip uit $DATA/laatste-backup leest; de sync
+# cssthema-bestanden brengt het naar de andere nodes. De dump gaat via het
+# db-VIP, dus dat kan vanaf elke node.
 backup() {
-  has_ip "$DB_VIP" || { echo "Het VIP van de database staat niet hier; geen back-up op deze node."; return 0; }
+  has_ip "$VIP" || { echo "Het VIP van cssthema staat niet hier; geen back-up op deze node."; return 0; }
   dump ""
 }
 # dump maakt een back-up van de database (via het db-VIP, dus vanaf elke
@@ -659,6 +663,9 @@ dump() {
   (umask 077 && settings > "$d.part/cssthema.env")
   cut -d' ' -f2 "$STATE/gebouwd" > "$d.part/commit" 2>/dev/null
   mv "$d.part" "$d" || fail "back-up"
+  # Zoals cssthema-backup: Beheer › Systeem en het dashboard tonen dit tijdstip.
+  date -Iseconds > "$DATA/laatste-backup.part" && chmod 0644 "$DATA/laatste-backup.part" &&
+    mv "$DATA/laatste-backup.part" "$DATA/laatste-backup"
   # shellcheck disable=SC2012
   ls -1d "$BACKUPS"/cssthema-2* 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do rm -rf "$old"; done
   echo "back-up klaar: $d"
