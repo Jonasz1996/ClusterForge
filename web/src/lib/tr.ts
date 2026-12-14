@@ -39,6 +39,12 @@ export function setCurrentLocale(l: string) {
   currentLocale = l;
 }
 
+// currentLang is de taal van deze sessie; de API-client stuurt ze mee
+// (X-CF-Locale), zodat de server zijn teksten in die taal teruggeeft.
+export function currentLang(): string {
+  return currentLocale;
+}
+
 // tr vertaalt buiten een hook (ook in lijsten bovenaan een bestand en in
 // hulpfuncties). Wijzigt de taal, dan laadt de pagina één keer opnieuw
 // (useLocaleSync), zodat ook teksten die bij het laden berekend zijn kloppen.

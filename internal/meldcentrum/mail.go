@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"mime"
 	"net"
 	"net/smtp"
@@ -109,6 +110,8 @@ func (s *Service) allowMail() bool {
 // buildMail maakt een gewone tekstmail; het onderwerp draagt de prioriteit
 // en de probleem-ID, zodat Opgelost in dezelfde draad valt.
 func buildMail(from string, to []string, m notify.Message, note string, now time.Time) []byte {
+	m = notify.Localize(m)
+	note = locale.Translate(locale.Server(), note)
 	subject := fmt.Sprintf("[ClusterForge P%d] %s", m.Priority, m.Title)
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "From: ClusterForge <%s>\r\n", from)
