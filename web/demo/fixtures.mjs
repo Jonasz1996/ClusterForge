@@ -102,6 +102,46 @@ const agentUpgrades = {
   })),
 };
 
+
+// Updates (pakketten per node) en back-ups (Proxmox) voor de schermafbeeldingen.
+const pkgSets = [
+  ["openssl", "libssl3", "curl"], ["nginx", "nginx-common"], ["postgresql-16", "libpq5"], [], ["docker-ce", "containerd.io"], ["tzdata"],
+];
+export const updates = {
+  run_protocol: 20, smart_protocol: 40,
+  nodes: nodes.map((n, i) => {
+    const c = clusters.find((x) => x.id === n.cluster_id);
+    const pk = pkgSets[i % pkgSets.length];
+    return {
+      pve_host: false, node_id: n.id, hostname: n.hostname, cluster_id: n.cluster_id, cluster_name: n.cluster_name, cluster_slug: n.cluster_slug,
+      cluster_environment: c?.environment ?? "", online: true, protocol: 67, supported: true, smart: true,
+      upgrades_total: pk.length, upgrades_security: pk.includes("openssl") || pk.includes("nginx") ? pk.length : 0, packages: pk,
+      reboot_required: i === 4, apt_updated_at: ago(35 + i), docker_version: c?.type === "docker" ? "27.5.1" : "",
+      compose_projects: [], docker_reports: [], has_database: ["postgresql_ha", "mariadb_ha"].includes(c?.type ?? ""),
+      vip_holder: n.role === "primary", facts_at: ago(3),
+    };
+  }),
+};
+const backupConn = id(900);
+export const backups = {
+  items: nodes.map((n, i) => {
+    const stale = n.hostname === "mon-01";
+    const t = ago(stale ? 60 * 60 : 60 * (3 + (i % 5)));
+    return {
+      connection_id: backupConn, connection_name: "pve", vmid: n.proxmox.vmid, name: n.hostname, label: "", guest_type: "lxc",
+      node: { id: n.id, name: n.hostname }, cluster: { id: n.cluster_id, name: n.cluster_name }, watched: false,
+      freshness: stale ? "stale" : "ok", reason: stale ? "Newest backup is 60 hours old (max 36 h)" : "", since: stale ? ago(60 * 24) : null,
+      max_age_hours: 36,
+      latest: { volid: `pbs:backup/ct/${n.proxmox.vmid}/${t}`, storage: "pbs", host: n.proxmox.host, time: t, size: (2 + (i % 4)) * 1024 ** 3, format: "pbs-ct", notes: "", protected: false, verify: "ok" },
+      count: 14,
+      last_verification: i % 3 === 0 ? { run_id: id(700 + i), result: "pass", summary: "Restored in a sandbox, services started, database answered", finished_at: ago(60 * 20 + i), recovery_seconds: 40 + i * 3 } : null,
+    };
+  }),
+  connections: [{ id: backupConn, name: "pve", checked_at: ago(6), error: "", watch: [], not_backed_up: [], backup_count: nodes.length * 14 }],
+  clusters: clusters.map((c) => ({ id: c.id, freshness: c.slug === "monitoring-lab" ? "stale" : "ok" })),
+  sandboxes: [],
+};
+
 export const routes = {
   "GET /api/v1/agent-upgrades": agentUpgrades,
   "GET /api/v1/health": { status: "ok", version: "v0.9.0", database: "ok", metrics: "ok", nats: "ok" },
@@ -111,7 +151,8 @@ export const routes = {
   "GET /api/v1/plugins": plugins,
   "GET /api/v1/nav/usage": { kubernetes: false, gitops: true, dependencies: true, proxmox: true, docker: true, pbs: false, truenas: false, opnsense: false, zabbix: false, aiverslag: false },
   "GET /api/v1/audit": { items: audit, next_before: 0 },
-  "GET /api/v1/backups": { items: [], connections: [], clusters: clusters.map((c) => ({ id: c.id, freshness: "ok" })), sandboxes: [] },
+  "GET /api/v1/backups": backups,
+  "GET /api/v1/updates": updates,
   "GET /api/v1/service-down": { items: [] },
   "GET /api/v1/auto-brakes": { items: [] },
   "GET /api/v1/auto-changes": { items: [] },

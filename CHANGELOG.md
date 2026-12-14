@@ -20,6 +20,10 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - An admin created with `admin create` must set up two-factor authentication at the first sign-in before it can do anything else.
 - The sign-in page follows the installation's default language before you sign in (and sets `<html lang>`); the "session expired" notice and the return to the previous page work again in English.
 
+- GitHub start page: new README (EN/NL) with logo, screenshots with demo data (overview, clusters, nodes, updates, backups), `.env.example` next to `compose.yaml`, documentation page Clusters & HA.
+- Settings → About & updates: "Sponsor on GitHub" and "Buy me a coffee" buttons (a coffee link in the settings still wins).
+- Plugins that are not stable yet carry the label **Experimental** (Kubernetes, Cloudflare, firewall requirements, config files, the AI plugins, ModLab, Local AI).
+
 ### Changed
 - The release workflow runs when you publish a release on GitHub and no longer creates one itself; `deploy/install.sh` is replaced by the one-line installers.
 

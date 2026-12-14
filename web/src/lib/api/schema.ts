@@ -15039,6 +15039,8 @@ export interface components {
             enabled: boolean;
             /** @description De stand als niemand hem ooit aan- of uitzette */
             default: boolean;
+            /** @description Nog niet stabiel: de webinterface toont het label Experimental */
+            experimental?: boolean;
             /** @description Plugins die eerst aan moeten */
             requires: string[];
             /** @description Containers of compose-profielen die hij nodig heeft */

@@ -36,6 +36,7 @@ plugins:
             Installation: Installatie
             Configuration: Configuratie
             Backup and restore: Back-up en terugzetten
+            Clusters & HA: Clusters en HA
             Updating: Bijwerken
             Security: Beveiliging
             Agents: Agents
@@ -46,6 +47,7 @@ nav:
   - Installation: install.md
   - Configuration: configuration.md
   - Backup and restore: backup.md
+  - Clusters & HA: ha.md
   - Updating: updating.md
   - Security: security.md
   - Agents: agents.md

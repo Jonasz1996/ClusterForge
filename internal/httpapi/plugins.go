@@ -17,7 +17,8 @@ func pluginOut(p plugins.State) gen.Plugin {
 		return v
 	}
 	return gen.Plugin{Key: p.Key, Name: p.Name, Description: p.Description, Enabled: p.Enabled, Default: p.Default,
-		Requires: nz(p.Requires), Containers: nz(p.Containers), Web: nz(p.Web), UpdatedAt: p.UpdatedAt}
+		Experimental: &p.Experimental,
+		Requires:     nz(p.Requires), Containers: nz(p.Containers), Web: nz(p.Web), UpdatedAt: p.UpdatedAt}
 }
 
 // ListPlugins: regel Jonas 6/12, elke functie buiten de kern is een plugin.
