@@ -244,10 +244,10 @@ function UrlDialog({ stores, res, run, pending, onClose }: { stores: Store[]; re
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
         <Field label={tr("c.pve.media.checksum")} htmlFor="md-a">
           <Select id="md-a" value={algo} onChange={(e) => setAlgo(e.target.value)}>
-            <option>{tr("c.pve.media.sha256")}</option>
-            <option>{tr("c.pve.media.sha512")}</option>
-            <option>{tr("c.pve.media.sha1")}</option>
-            <option>{tr("c.pve.media.md5")}</option>
+            <option>sha256</option>
+            <option>sha512</option>
+            <option>sha1</option>
+            <option>md5</option>
           </Select>
         </Field>
         <Field label={tr("common.waarde")} htmlFor="md-sum" hint={tr("c.pve.media.optioneel_proxmox_gooit_het_bestand")}>

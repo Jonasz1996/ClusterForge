@@ -584,8 +584,8 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
         {kind === "directory" && (
           <Field label={tr("common.bestandssysteem")} htmlFor="dk-fs">
             <Select id="dk-fs" value={fs} onChange={(e) => setFs(e.target.value)}>
-              <option>{tr("c.pve.disks.ext4")}</option>
-              <option>{tr("c.pve.disks.xfs")}</option>
+              <option>ext4</option>
+              <option>xfs</option>
             </Select>
           </Field>
         )}

@@ -24,7 +24,7 @@ export function getCsrfToken() {
 const csrfMiddleware: Middleware = {
   onRequest({ request }) {
     if (csrfToken && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-      request.headers.set(tr("l.api.client.x_csrf_token"), csrfToken);
+      request.headers.set("X-CSRF-Token", csrfToken);
     }
     return request;
   },

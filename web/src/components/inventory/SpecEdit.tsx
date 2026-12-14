@@ -396,7 +396,7 @@ function LastApplyDuration({ clusterId }: { clusterId: string }) {
   if (!job?.started_at || !job.finished_at) return null;
   const total = new Date(job.finished_at).getTime() - new Date(job.started_at).getTime();
   const nodes = (detail.data?.steps ?? [])
-    .filter((x) => x.name.startsWith(tr("c.inventory.specedit.toepassen_op")) && x.started_at && x.finished_at)
+    .filter((x) => x.name.startsWith("Toepassen op ") && x.started_at && x.finished_at)
     .map((x) => ({
       name: x.name.replace(/^Toepassen op /, ""),
       ms: new Date(x.finished_at!).getTime() - new Date(x.started_at!).getTime(),

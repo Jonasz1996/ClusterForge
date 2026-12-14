@@ -294,8 +294,8 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
             </Field>
             <Field label={tr("c.pve.createguest.cpu_type")} htmlFor="vm-cpu" hint="host: snelst; x86-64-v2-AES: verhuist tussen verschillende CPU's">
               <Select id="vm-cpu" value={cpu} onChange={(e) => setCpu(e.target.value)}>
-                <option>{tr("common.host_2")}</option>
-                <option>{tr("c.pve.createguest.x86_64_v2_aes")}</option>
+                <option>host</option>
+                <option>x86-64-v2-AES</option>
                 <option>x86-64-v3</option>
               </Select>
             </Field>
