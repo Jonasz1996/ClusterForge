@@ -21,6 +21,7 @@ import {
   type MigrationTarget,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export const nl = (n: number) => n.toLocaleString("nl-BE");
 
@@ -47,17 +48,17 @@ export function Item({ label, children }: { label: string; children: ReactNode }
 
 const levelInfo: Record<string, { label: string; tone: "red" | "amber" | "slate"; box: string }> = {
   blocked: {
-    label: "Blokkeert",
+    label: tr("c.databases.move.blokkeert"),
     tone: "red",
     box: "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200",
   },
   warning: {
-    label: "Let op",
+    label: tr("common.let_op"),
     tone: "amber",
     box: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
   },
   info: {
-    label: "Goed om te weten",
+    label: tr("c.databases.move.goed_om_te_weten"),
     tone: "slate",
     box: "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200",
   },
@@ -116,18 +117,16 @@ export function MoveCard({ p, loading, refresh }: { p: MigrationPlan; loading: b
   // Is de laatste verhuizing klaar, dan is er niets meer te starten.
   const finished = done !== undefined && p.runs.find((r) => r.kind === "migrate") === done;
   return (
-    <Card title="Verhuizen">
+    <Card title={tr("c.databases.move.verhuizen")}>
       <div className="space-y-5">
         {open ? (
           <Copied p={p} r={open} />
         ) : moving ? (
           <Alert kind="info">
-            De verhuizing loopt: {moving.title}.{" "}
+            {tr("c.databases.move.de_verhuizing_loopt", { title: moving.title })}{" "}
             <Link href={`/taken/detail?id=${moving.job_id}`} className="underline">
-              Volg de taak
-            </Link>
-            . Laat de app in onderhoud tot de kopie klaar is.
-          </Alert>
+              {tr("common.volg_de_taak")}</Link>
+            {tr("c.databases.move.laat_de_app_in_onderhoud")}</Alert>
         ) : finished ? null : (
           <Start p={p} loading={loading} refresh={refresh} />
         )}
@@ -174,77 +173,70 @@ function Start({ p, loading, refresh }: { p: MigrationPlan; loading: boolean; re
     <>
       <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
         <p>
-          De verhuizing zet {p.database} onder dezelfde naam in de {engineName(p)} van {t ? t.cluster_name : "het nieuwe cluster"}
-          , met dezelfde {pg ? "rollen, eigenaar" : "gebruikers"} en wachtwoorden. Daarna telt ClusterForge de rijen van elke
-          tabel aan beide kanten: alles moet gelijk zijn. Wijkt er iets af, dan stopt de taak, gaat de kopie weer weg en blijft de
-          app op de oude database.
-        </p>
+          {tr("c.databases.move.de_verhuizing_zet_onder_dezelfde", { database: p.database, engineName: engineName(p) })}{" "}{t ? t.cluster_name : tr("c.databases.move.het_nieuwe_cluster")}
+          {tr("c.databases.move.met_dezelfde")}{" "}{pg ? tr("c.databases.move.rollen_eigenaar") : tr("c.databases.move.gebruikers")} {" "}{tr("c.databases.move.en_wachtwoorden_daarna_telt_clusterforge")}</p>
         <p>
-          De app staat zolang in onderhoud
-          {trial ? (
+          {tr("c.databases.move.de_app_staat_zolang_in")}{trial ? (
             <>
-              : volgens de proef van {when.format(new Date(trial.started_at))} ongeveer{" "}
+              {tr("c.databases.move.volgens_de_proef_van")}{" "}{when.format(new Date(trial.started_at))} {" "}{tr("c.databases.move.ongeveer")}{" "}
               <strong>{seconds((trial.import_ms ?? 0) + (trial.count_ms ?? 0))}</strong>.
             </>
           ) : (
-            <>. Doe eerst een proef, dan weet je hoe lang.</>
+            <>{tr("c.databases.move.doe_eerst_een_proef_dan")}</>
           )}
         </p>
       </div>
 
-      <Step n={1} title="Zet de app in onderhoud">
+      <Step n={1} title={tr("c.databases.move.zet_de_app_in_onderhoud")}>
         {isNextcloud(p) ? (
           <>
-            <p>Op een node van Nextcloud:</p>
+            <p>{tr("c.databases.move.op_een_node_van_nextcloud")}</p>
             <CopyBlock text={`${occ} maintenance:mode --on`} />
           </>
         ) : (
-          <p>Zet de app in onderhoud of stop ze, zodat niemand nog in {p.database} schrijft, ook geen cronjob.</p>
+          <p>{tr("c.databases.move.zet_de_app_in_onderhoud_2", { database: p.database })}</p>
         )}
       </Step>
 
-      <Step n={2} title={`Wie er nu met ${p.database} op ${p.source.name} verbonden is`}>
+      <Step n={2} title={tr("c.databases.move.wie_er_nu_met_op", { database: p.database, name: p.source.name })}>
         {total === 0 ? (
-          <p className="text-green-800 dark:text-green-300">Niemand. De app is stil.</p>
+          <p className="text-green-800 dark:text-green-300">{tr("c.databases.move.niemand_de_app_is_stil")}</p>
         ) : (
           <>
             <p>
-              Nog {plural(total, "verbinding", "verbindingen")}. Na het onderhoud zijn die meestal binnen een paar seconden weg.
-            </p>
+              {tr("c.databases.move.nog")}{" "}{plural(total, "verbinding", "verbindingen")}{tr("c.databases.move.na_het_onderhoud_zijn_die")}</p>
             <ul className="space-y-0.5 font-mono text-xs">
               {conns.map((c, i) => (
                 <li key={i}>
-                  {c.user} vanaf {c.hostname || c.address || "de server zelf"}
-                  {c.hostname && c.address ? ` (${c.address})` : ""} op {c.server}: {c.count}
-                </li>
+                  {tr("c.databases.move.vanaf", { user: c.user })}{" "}{c.hostname || c.address || tr("c.databases.move.de_server_zelf")}
+                  {tr("c.databases.move.op", { v: c.hostname && c.address ? ` (${c.address})` : "", server: c.server, count: c.count })}</li>
               ))}
             </ul>
           </>
         )}
         <Button variant="secondary" onClick={refresh} disabled={loading}>
-          Opnieuw kijken
-        </Button>
+          {tr("c.databases.move.opnieuw_kijken")}</Button>
       </Step>
 
-      <Step n={3} title="Wie er meegaat">
+      <Step n={3} title={tr("c.databases.move.wie_er_meegaat")}>
         {pg ? (
           roles.length === 0 ? (
-            <p>Geen rol met iets in {p.database}; maak de gebruiker van de app op het nieuwe cluster zelf.</p>
+            <p>{tr("c.databases.move.geen_rol_met_iets_in", { database: p.database })}</p>
           ) : (
             <RolesTable rows={roles} />
           )
         ) : users.length === 0 ? (
-          <p>Geen gebruiker met een wachtwoord en rechten op {p.database}; maak die op het nieuwe cluster zelf.</p>
+          <p>{tr("c.databases.move.geen_gebruiker_met_een_wachtwoord", { database: p.database })}</p>
         ) : (
           <AccountsTable
             rows={users.map((u) => ({ user: u.user, oldHosts: u.hosts, hosts: p.new_hosts, privileges: u.privileges }))}
-            target={t?.cluster_name ?? "het nieuwe cluster"}
+            target={t?.cluster_name ?? tr("c.databases.move.het_nieuwe_cluster")}
           />
         )}
         <p className="text-xs text-slate-500">
           {pg
-            ? "ClusterForge neemt de SCRAM-verifier van elk wachtwoord mee van de oude server naar de nieuwe, zonder hem te bewaren. Het wachtwoord zelf kent het niet. Een rol die er al is, krijgt het wachtwoord van de oude server."
-            : "ClusterForge neemt de hash van elk wachtwoord mee van de oude server naar de nieuwe, zonder hem te bewaren. Het wachtwoord zelf kent het niet."}
+            ? tr("c.databases.move.clusterforge_neemt_de_scram_verifier")
+            : tr("c.databases.move.clusterforge_neemt_de_hash_van")}
         </p>
       </Step>
 
@@ -260,9 +252,7 @@ function Start({ p, loading, refresh }: { p: MigrationPlan; loading: boolean; re
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={force} onChange={(e) => setForce(e.target.checked)} />
           <span>
-            Toch verhuizen, met de verbindingen erbij. Schrijft er nog iemand, dan kloppen de tellingen niet en stopt de taak
-            zonder verlies.
-          </span>
+            {tr("c.databases.move.toch_verhuizen_met_de_verbindingen")}</span>
         </label>
       )}
       {slug !== "" && isAdmin && <ProdConfirm slug={slug} value={confirm} onChange={setConfirm} />}
@@ -281,18 +271,18 @@ function Start({ p, loading, refresh }: { p: MigrationPlan; loading: boolean; re
             });
           }}
         >
-          {start.isPending ? "Bezig…" : "Verhuizing starten"}
+          {start.isPending ? tr("common.bezig_3") : tr("c.databases.move.verhuizing_starten")}
         </Button>
         {!isAdmin ? (
-          <span className="text-sm text-slate-500">Alleen een beheerder kan verhuizen.</span>
+          <span className="text-sm text-slate-500">{tr("c.databases.move.alleen_een_beheerder_kan_verhuizen")}</span>
         ) : !t ? (
-          <span className="text-sm text-slate-500">Kies eerst het cluster waar de database naartoe gaat.</span>
+          <span className="text-sm text-slate-500">{tr("c.databases.move.kies_eerst_het_cluster_waar")}</span>
         ) : blocked ? (
-          <span className="text-sm text-slate-500">Los eerst op wat de verhuizing blokkeert.</span>
+          <span className="text-sm text-slate-500">{tr("c.databases.move.los_eerst_op_wat_de")}</span>
         ) : p.active !== null ? (
-          <span className="text-sm text-slate-500">Wacht tot de proef klaar is.</span>
+          <span className="text-sm text-slate-500">{tr("c.databases.move.wacht_tot_de_proef_klaar")}</span>
         ) : total > 0 && !force ? (
-          <span className="text-sm text-slate-500">Er is nog iemand verbonden.</span>
+          <span className="text-sm text-slate-500">{tr("c.databases.move.er_is_nog_iemand_verbonden")}</span>
         ) : null}
       </div>
     </>
@@ -327,17 +317,17 @@ function movingRoles(p: MigrationPlan): RoleRow[] {
 type RoleRow = { user: string; plugin: string; memberOf: string[]; privileges: string[]; isNew: boolean | null };
 
 const loginText: Record<string, string> = {
-  "scram-sha-256": "met wachtwoord",
-  nologin: "zonder inloggen",
-  none: "zonder wachtwoord",
+  "scram-sha-256": tr("c.databases.move.met_wachtwoord"),
+  nologin: tr("c.databases.move.zonder_inloggen"),
+  none: tr("c.databases.move.zonder_wachtwoord"),
 };
 
 const pgRightText: Record<string, string> = {
-  OWNER: "eigenaar",
-  OBJECTS: "objecten",
-  CONNECT: "verbinden",
-  CREATE: "schema's maken",
-  TEMPORARY: "tijdelijke tabellen",
+  OWNER: tr("c.databases.move.eigenaar"),
+  OBJECTS: tr("c.databases.move.objecten"),
+  CONNECT: tr("c.databases.move.verbinden"),
+  CREATE: tr("c.databases.move.schema_s_maken"),
+  TEMPORARY: tr("c.databases.move.tijdelijke_tabellen"),
 };
 
 function RolesTable({ rows }: { rows: RoleRow[] }) {
@@ -347,11 +337,11 @@ function RolesTable({ rows }: { rows: RoleRow[] }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Rol</th>
-            <th className={thClass}>Inloggen</th>
-            <th className={thClass}>Lid van</th>
-            <th className={thClass}>In de database</th>
-            {showNew && <th className={thClass}>Op het nieuwe cluster</th>}
+            <th className={thClass}>{tr("common.rol")}</th>
+            <th className={thClass}>{tr("c.databases.move.inloggen")}</th>
+            <th className={thClass}>{tr("c.databases.move.lid_van")}</th>
+            <th className={thClass}>{tr("c.databases.move.in_de_database")}</th>
+            {showNew && <th className={thClass}>{tr("c.databases.move.op_het_nieuwe_cluster")}</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -361,9 +351,9 @@ function RolesTable({ rows }: { rows: RoleRow[] }) {
               <td className={tdClass}>{loginText[r.plugin] ?? r.plugin}</td>
               <td className={`${tdClass} font-mono text-xs`}>{r.memberOf.join(", ") || "–"}</td>
               <td className={tdClass}>
-                {r.privileges.length === 0 ? "via een rol" : r.privileges.map((x) => pgRightText[x] ?? x).join(", ")}
+                {r.privileges.length === 0 ? tr("c.databases.move.via_een_rol") : r.privileges.map((x) => pgRightText[x] ?? x).join(", ")}
               </td>
-              {showNew && <td className={tdClass}>{r.isNew ? "nieuw" : "bestond al"}</td>}
+              {showNew && <td className={tdClass}>{r.isNew ? tr("c.databases.move.nieuw") : tr("c.databases.move.bestond_al")}</td>}
             </tr>
           ))}
         </tbody>
@@ -375,7 +365,7 @@ function RolesTable({ rows }: { rows: RoleRow[] }) {
 const allRights = ["SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "INDEX", "ALTER"];
 
 function rightsText(rights: string[]) {
-  return allRights.every((r) => rights.includes(r)) ? "alle rechten" : rights.join(", ");
+  return allRights.every((r) => rights.includes(r)) ? tr("c.databases.move.alle_rechten") : rights.join(", ");
 }
 
 function AccountsTable({
@@ -390,10 +380,10 @@ function AccountsTable({
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Gebruiker</th>
-            <th className={thClass}>Op de oude server vanaf</th>
-            <th className={thClass}>Op {target} vanaf</th>
-            <th className={thClass}>Rechten</th>
+            <th className={thClass}>{tr("common.gebruiker")}</th>
+            <th className={thClass}>{tr("c.databases.move.op_de_oude_server_vanaf")}</th>
+            <th className={thClass}>{tr("c.databases.move.op_vanaf", { target })}</th>
+            <th className={thClass}>{tr("c.databases.move.rechten")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -441,33 +431,27 @@ function Copied({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
   return (
     <>
       <Alert kind="success">
-        De kopie staat klaar op {r.cluster_name}
-        {r.target_node ? ` (${r.target_node})` : ""}: {plural(r.tables, "tabel", "tabellen")} en {nl(r.rows_target)} rijen, aan
-        beide kanten gelijk, in {seconds(r.import_ms)}. De app gebruikt nog de oude database.
-      </Alert>
-      <Step n={1} title="Wijs de app naar de nieuwe database">
+        {tr("c.databases.move.de_kopie_staat_klaar_op", { cluster_name: r.cluster_name, v: r.target_node ? ` (${r.target_node})` : "" })}{" "}{plural(r.tables, "tabel", "tabellen")} {" "}{tr("c.databases.move.en_rijen_aan_beide_kanten", { nl: nl(r.rows_target), seconds: seconds(r.import_ms) })}</Alert>
+      <Step n={1} title={tr("c.databases.move.wijs_de_app_naar_de")}>
         <p>
-          Het adres wordt <span className="font-mono">{addr ? `${addr}:${pg ? 5432 : 3306}` : r.cluster_name}</span>. De gebruiker
-          en het wachtwoord blijven hetzelfde.
-        </p>
+          {tr("c.databases.move.het_adres_wordt")}{" "}<span className="font-mono">{addr ? `${addr}:${pg ? 5432 : 3306}` : r.cluster_name}</span>{tr("c.databases.move.de_gebruiker_en_het_wachtwoord")}</p>
         {isNextcloud(p) && addr && (
           <>
-            <p>Op een node van Nextcloud, en op elke node als ze elk een eigen config.php hebben:</p>
+            <p>{tr("c.databases.move.op_een_node_van_nextcloud_2")}</p>
             <CopyBlock text={`${occ} config:system:set dbhost --value=${addr}`} />
           </>
         )}
       </Step>
-      <Step n={2} title="Zet het onderhoud uit">
-        {isNextcloud(p) ? <CopyBlock text={`${occ} maintenance:mode --off`} /> : <p>Start de app weer.</p>}
+      <Step n={2} title={tr("c.databases.move.zet_het_onderhoud_uit")}>
+        {isNextcloud(p) ? <CopyBlock text={`${occ} maintenance:mode --off`} /> : <p>{tr("c.databases.move.start_de_app_weer")}</p>}
       </Step>
-      <Step n={3} title="Schakel over">
+      <Step n={3} title={tr("c.databases.move.schakel_over")}>
         <p>
-          ClusterForge kijkt of niemand nog met {r.database} op {r.source_name} verbonden is en de app wel met de nieuwe. Daarna
-          {pg
-            ? " kan wie met de oude database verbindt, daar alleen nog lezen, zodat een vergeten cronjob niet stilletjes verder schrijft."
+          {tr("c.databases.move.clusterforge_kijkt_of_niemand_nog", { database: r.database, source_name: r.source_name })}{pg
+            ? tr("c.databases.move.kan_wie_met_de_oude")
             : users.length > 0
               ? ` ${users.length === 1 ? "mag" : "mogen"} ${users.join(" en ")} de oude database alleen nog lezen, zodat een vergeten cronjob daar niet stilletjes verder schrijft.`
-              : " is de verhuizing klaar."}
+              : tr("c.databases.move.is_de_verhuizing_klaar")}
         </p>
         {r.accounts.length > 0 &&
           (pg ? (
@@ -495,30 +479,26 @@ function Copied({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
             {swErr && isAdmin && (
               <div className="mt-2">
                 <Button variant="secondary-danger" onClick={() => sw.mutate({ id: r.id, force: true })} disabled={sw.isPending}>
-                  Toch overschakelen
-                </Button>
+                  {tr("c.databases.move.toch_overschakelen")}</Button>
               </div>
             )}
           </Alert>
         )}
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={!isAdmin || sw.isPending} onClick={() => sw.mutate({ id: r.id, force: false })}>
-            {sw.isPending ? "Bezig…" : "De app draait op de nieuwe database"}
+            {sw.isPending ? tr("common.bezig_3") : tr("c.databases.move.de_app_draait_op_de")}
           </Button>
-          {!isAdmin && <span className="text-sm text-slate-500">Alleen een beheerder kan overschakelen.</span>}
+          {!isAdmin && <span className="text-sm text-slate-500">{tr("c.databases.move.alleen_een_beheerder_kan_overschakelen")}</span>}
         </div>
       </Step>
       <details className="rounded border border-slate-200 px-3 py-2 text-sm dark:border-slate-800">
-        <summary className="cursor-pointer font-medium">Annuleren</summary>
+        <summary className="cursor-pointer font-medium">{tr("common.annuleren")}</summary>
         <div className="mt-2 space-y-2 text-slate-700 dark:text-slate-300">
           <p>
-            Haalt {r.database} en de {pg ? "rollen die ClusterForge nieuw maakte" : "nieuwe gebruikers"} weg van {r.cluster_name};
-            de app blijft op de oude database. Dat kan alleen zolang niemand de nieuwe database gebruikt. Tik de naam van de
-            database om te bevestigen.
-          </p>
+            {tr("c.databases.move.haalt_en_de", { database: r.database })}{" "}{pg ? tr("c.databases.move.rollen_die_clusterforge_nieuw_maakte") : tr("c.databases.move.nieuwe_gebruikers")} {" "}{tr("c.databases.move.weg_van_de_app_blijft", { cluster_name: r.cluster_name })}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              aria-label="Naam van de database"
+              aria-label={tr("c.databases.move.naam_van_de_database")}
               className="max-w-56 font-mono"
               autoComplete="off"
               spellCheck={false}
@@ -531,7 +511,7 @@ function Copied({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
               disabled={!isAdmin || typed !== r.database || cancel.isPending}
               onClick={() => cancel.mutate({ id: r.id, confirm: typed })}
             >
-              {cancel.isPending ? "Bezig…" : "Kopie weghalen"}
+              {cancel.isPending ? tr("common.bezig_3") : tr("c.databases.move.kopie_weghalen")}
             </Button>
           </div>
           {cancel.isError && <Alert>{cancel.error.message}</Alert>}
@@ -554,30 +534,28 @@ function Moved({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
   return (
     <section className="space-y-2 rounded border border-slate-200 p-3 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300">
       <h3 className="flex flex-wrap items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-        Verhuisd naar {r.cluster_name}
-        {r.switched_at && <span className="font-normal text-slate-500">op {when.format(new Date(r.switched_at))}</span>}
+        {tr("c.databases.move.verhuisd_naar", { cluster_name: r.cluster_name })}{r.switched_at && <span className="font-normal text-slate-500">{tr("c.databases.move.op_2")}{" "}{when.format(new Date(r.switched_at))}</span>}
         {lockable &&
-          (r.locked ? <Badge tone="green">oude database op slot</Badge> : <Badge tone="amber">oude database open</Badge>)}
+          (r.locked ? <Badge tone="green">{tr("c.databases.move.oude_database_op_slot")}</Badge> : <Badge tone="amber">{tr("c.databases.move.oude_database_open")}</Badge>)}
       </h3>
       <p>
-        De app gebruikt {r.database} op <span className="font-mono">{r.target_address || r.cluster_name}</span>.{" "}
+        {tr("c.databases.move.de_app_gebruikt_op", { database: r.database })}{" "}<span className="font-mono">{r.target_address || r.cluster_name}</span>.{" "}
         {retired
-          ? `De oude database op ${r.source_name} is afgebouwd.`
+          ? tr("c.databases.move.de_oude_database_op_is", { source_name: r.source_name })
           : pg
             ? r.locked
-              ? `Op ${r.source_name} kan wie met ${r.database} verbindt, alleen nog lezen.`
-              : `Op ${r.source_name} kan iedereen weer in ${r.database} schrijven.`
+              ? tr("c.databases.move.op_kan_wie_met_verbindt", { source_name: r.source_name, database: r.database })
+              : tr("c.databases.move.op_kan_iedereen_weer_in", { source_name: r.source_name, database: r.database })
             : users.length === 0
-              ? "Er ging geen gebruiker mee, dus er is geen slot."
+              ? tr("c.databases.move.er_ging_geen_gebruiker_mee")
               : r.locked
-                ? `Op ${r.source_name} ${users.length === 1 ? "mag" : "mogen"} ${users.join(" en ")} ${r.database} alleen nog lezen.`
-                : `Op ${r.source_name} ${users.length === 1 ? "kan" : "kunnen"} ${users.join(" en ")} weer in ${r.database} schrijven.`}
+                ? tr("c.databases.move.op_alleen_nog_lezen", { source_name: r.source_name, v: users.length === 1 ? "mag" : "mogen", users: users.join(" en "), database: r.database })
+                : tr("c.databases.move.op_weer_in_schrijven", { source_name: r.source_name, v: users.length === 1 ? "kan" : "kunnen", users: users.join(" en "), database: r.database })}
       </p>
       {!retired && (
         <p className="text-slate-500">
-          Terug kan zolang de oude database bestaat: haal het slot eraf en wijs de app weer naar{" "}
-          {p.source.address || p.source.name}. Wat de app sinds het overschakelen schreef, staat dan alleen in de nieuwe database.
-        </p>
+          {tr("c.databases.move.terug_kan_zolang_de_oude")}{" "}
+          {tr("c.databases.move.wat_de_app_sinds_het", { address: p.source.address || p.source.name })}</p>
       )}
       {lockable && (
         <Button
@@ -585,7 +563,7 @@ function Moved({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
           disabled={!isAdmin || lock.isPending}
           onClick={() => lock.mutate({ id: r.id, locked: !r.locked })}
         >
-          {lock.isPending ? "Bezig…" : r.locked ? "Slot eraf halen" : "Weer op slot zetten"}
+          {lock.isPending ? tr("common.bezig_3") : r.locked ? tr("c.databases.move.slot_eraf_halen") : tr("c.databases.move.weer_op_slot_zetten")}
         </Button>
       )}
       {lock.isError && <Alert>{lock.error.message}</Alert>}

@@ -32,6 +32,7 @@ import {
   type ComponentManageNode,
 } from "@/lib/components";
 import type { ClusterDetail, MetricsRange } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // ClusterDatabaseCard toont de databases die ClusterForge op de nodes van
 // dit cluster zette, en de knop om er een toe te voegen zolang er een soort
@@ -46,10 +47,10 @@ export function ClusterDatabaseCard({ c, isAdmin }: { c: ClusterDetail; isAdmin:
     <Card
       title={
         <span className="flex flex-wrap items-start justify-between gap-2">
-          <span>Database</span>
+          <span>{tr("common.database")}</span>
           {isAdmin && q.data && missing && (
             <Link href={add}>
-              <Button variant="secondary">Database toevoegen</Button>
+              <Button variant="secondary">{tr("c.databases.clusterdatabase.database_toevoegen")}</Button>
             </Link>
           )}
         </span>
@@ -58,11 +59,9 @@ export function ClusterDatabaseCard({ c, isAdmin }: { c: ClusterDetail; isAdmin:
       <QueryState q={q}>
         {q.data && list.length === 0 && (
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            ClusterForge heeft hier geen database gezet. Met Database toevoegen komt MariaDB Galera of PostgreSQL met Patroni op
-            de nodes van dit cluster, zodat de app zijn database naast zich heeft. Wat er al aan databases draait, staat bij{" "}
+            {tr("c.databases.clusterdatabase.clusterforge_heeft_hier_geen_database")}{" "}
             <Link href="/databases" className="underline">
-              Databases
-            </Link>
+              {tr("common.databases")}</Link>
             .
           </p>
         )}
@@ -110,113 +109,99 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
           <Badge tone={st.tone}>{st.label}</Badge>
           {health && <Badge tone={health.tone}>{health.label}</Badge>}
           <span className="text-slate-500">
-            revisie {comp.revision}
-            {comp.applied_revision !== null && comp.applied_revision !== comp.revision && `, toegepast ${comp.applied_revision}`}
+            {tr("c.databases.clusterdatabase.revisie", { revision: comp.revision })}{comp.applied_revision !== null && comp.applied_revision !== comp.revision && `, toegepast ${comp.applied_revision}`}
           </span>
         </span>
         {(isAdmin || applied) && (
           <span className="flex flex-wrap gap-2">
             {applied && (
               <Button variant="secondary" aria-expanded={charts} onClick={() => setCharts(!charts)}>
-                {charts ? "Grafieken verbergen" : "Grafieken"}
+                {charts ? tr("c.databases.clusterdatabase.grafieken_verbergen") : tr("c.databases.clusterdatabase.grafieken")}
               </Button>
             )}
             {applied && (
               <Link href={`/clusters/databases?id=${c.id}&component=${comp.id}`}>
-                <Button variant="secondary">Databases en gebruikers</Button>
+                <Button variant="secondary">{tr("c.databases.clusterdatabase.databases_en_gebruikers")}</Button>
               </Link>
             )}
             {isAdmin && comp.applied_revision === null && !busy && (
               <Button variant="secondary-danger" disabled={remove.isPending} onClick={() => remove.mutate(comp.id)}>
-                Weghalen
-              </Button>
+                {tr("common.weghalen")}</Button>
             )}
             {isAdmin && applied && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setManage(true)}>
-                Beheer…
-              </Button>
+                {tr("c.databases.clusterdatabase.beheer")}</Button>
             )}
             {isAdmin && applied && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setSettingsOpen(true)}>
-                Instellingen…
-              </Button>
+                {tr("c.databases.clusterdatabase.instellingen")}</Button>
             )}
             {isAdmin && applied && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setUpgrade(true)}>
-                Bijwerken…
-              </Button>
+                {tr("c.databases.clusterdatabase.bijwerken")}</Button>
             )}
             {isAdmin && applied && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setJoinOpen(true)}>
-                Node toevoegen…
-              </Button>
+                {tr("c.databases.clusterdatabase.node_toevoegen")}</Button>
             )}
             {isAdmin && applied && !pg && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setRecover(true)}>
-                Opnieuw starten
-              </Button>
+                {tr("c.databases.clusterdatabase.opnieuw_starten")}</Button>
             )}
             {isAdmin && (
               <Button variant="secondary" disabled={busy || rec} onClick={() => setReapply(true)}>
-                Opnieuw toepassen
-              </Button>
+                {tr("c.databases.clusterdatabase.opnieuw_toepassen")}</Button>
             )}
           </span>
         )}
       </div>
       {comp.down_since !== null && !rec && (
         <Alert>
-          De database draait niet sinds {sinceFmt.format(new Date(comp.down_since))}: {comp.down_reason}.{" "}
+          {tr("c.databases.clusterdatabase.de_database_draait_niet_sinds")}{" "}{sinceFmt.format(new Date(comp.down_since))}: {comp.down_reason}.{" "}
           {pg
-            ? "Patroni maakt vanzelf een primary zodra een meerderheid van etcd er is en een replica de laatste data heeft. Kijk met Beheer welke nodes antwoorden."
+            ? tr("c.databases.clusterdatabase.patroni_maakt_vanzelf_een_primary")
             : comp.auto_recover
-              ? "ClusterForge start haar vanzelf opnieuw op de node met de nieuwste data, zodra alle datanodes antwoorden en MariaDB nergens meer start. Ontbreekt er een node, kies dan zelf Opnieuw starten."
-              : "Vanzelf opnieuw starten staat uit; kies Opnieuw starten."}
+              ? tr("c.databases.clusterdatabase.clusterforge_start_haar_vanzelf_opnieuw")
+              : tr("c.databases.clusterdatabase.vanzelf_opnieuw_starten_staat_uit")}
         </Alert>
       )}
       {comp.health === "down" && comp.down_since === null && !rec && !busy && (
-        <Alert>De app kan niet bij de database: {healthReason}. Dit telt als down in de status van het cluster.</Alert>
+        <Alert>{tr("c.databases.clusterdatabase.de_app_kan_niet_bij", { healthReason })}</Alert>
       )}
       {comp.health === "degraded" && !rec && !busy && (
         <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          Verminderd: {healthReason}. De database draait nog, maar het cluster staat daardoor op verminderd, met een incident.
-        </p>
+          {tr("c.databases.clusterdatabase.verminderd_de_database_draait_nog", { healthReason })}</p>
       )}
       {comp.recovery && rec && (
         <Alert kind="info">
-          ClusterForge start de database opnieuw.{" "}
+          {tr("c.databases.clusterdatabase.clusterforge_start_de_database_opnieuw")}{" "}
           <Link href={`/taken/detail?id=${comp.recovery.job_id}`} className="underline">
-            Bekijk het logboek
-          </Link>
+            {tr("c.databases.clusterdatabase.bekijk_het_logboek")}</Link>
           .
         </Alert>
       )}
       {comp.recovery && comp.recovery.status === "failed" && comp.down_since !== null && (
         <Alert>
-          Opnieuw starten mislukte{comp.recovery.error && `: ${comp.recovery.error}`}.{" "}
+          {tr("c.databases.clusterdatabase.opnieuw_starten_mislukte", { v: comp.recovery.error && `: ${comp.recovery.error}` })}{" "}
           <Link href={`/taken/detail?id=${comp.recovery.job_id}`} className="underline">
-            Bekijk het logboek
-          </Link>
+            {tr("c.databases.clusterdatabase.bekijk_het_logboek")}</Link>
           .
         </Alert>
       )}
       {comp.job_id && (
         <p className="text-slate-500">
-          {busy ? "Bezig: " : "Laatste taak: "}
+          {busy ? tr("c.databases.clusterdatabase.bezig") : tr("c.databases.clusterdatabase.laatste_taak")}
           <Link href={`/taken/detail?id=${comp.job_id}`} className="underline">
-            bekijk het logboek
-          </Link>
+            {tr("c.databases.clusterdatabase.bekijk_het_logboek_2")}</Link>
           {busy &&
             (pg
-              ? ". ClusterForge zet eerst etcd op alle nodes, en dan Patroni node voor node; het wacht tot elke replica de primary bijhoudt."
-              : ". ClusterForge zet de nodes een voor een op en wacht na elke node tot hij Synced is.")}
+              ? tr("c.databases.clusterdatabase.clusterforge_zet_eerst_etcd_op")
+              : tr("c.databases.clusterdatabase.clusterforge_zet_de_nodes_een"))}
         </p>
       )}
       {comp.state === "failed" && (
         <Alert>
-          De laatste taak mislukte{comp.job_error && `: ${comp.job_error}`}. Los het op en kies Opnieuw toepassen; wat al klaar
-          was, blijft staan.
-          {comp.applied_revision === null && " Weghalen haalt de database uit ClusterForge; de nodes zelf blijven zoals ze zijn."}
+          {tr("c.databases.clusterdatabase.de_laatste_taak_mislukte_los", { v: comp.job_error && `: ${comp.job_error}` })}{comp.applied_revision === null && tr("c.databases.clusterdatabase.weghalen_haalt_de_database_uit")}
         </Alert>
       )}
       {remove.isError && <Alert>{remove.error.message}</Alert>}
@@ -224,9 +209,9 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Rol</th>
-              {applied && <th className={thClass}>Doet mee</th>}
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.rol")}</th>
+              {applied && <th className={thClass}>{tr("c.databases.clusterdatabase.doet_mee")}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -246,10 +231,10 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
                         <span className="text-slate-500">–</span>
                       ) : o ? (
                         <span className="text-amber-700 dark:text-amber-300">
-                          nee, sinds {sinceFmt.format(new Date(o.since))}: {o.reason}
+                          {tr("c.databases.clusterdatabase.nee_sinds")}{" "}{sinceFmt.format(new Date(o.since))}: {o.reason}
                         </span>
                       ) : (
-                        "ja"
+                        tr("common.ja")
                       )}
                     </td>
                   )}
@@ -261,21 +246,19 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
       </div>
       {comp.vip && pg && (
         <p className="text-slate-600 dark:text-slate-400">
-          Eigen VIP <span className="font-mono">{comp.vip.address}</span>
-          {comp.vip.owner ? ` staat op ${comp.vip.owner}, de primary` : " staat op geen enkele node"}. keepalived zet het op{" "}
-          {comp.vip.nodes.join(", ")} alleen op de node die volgens Patroni de primary is; de app verbindt met dit adres.
-        </p>
+          {tr("c.databases.clusterdatabase.eigen_vip")}{" "}<span className="font-mono">{comp.vip.address}</span>
+          {comp.vip.owner ? ` staat op ${comp.vip.owner}, de primary` : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")}{tr("c.databases.clusterdatabase.keepalived_zet_het_op")}{" "}
+          {tr("c.databases.clusterdatabase.alleen_op_de_node_die", { nodes: comp.vip.nodes.join(", ") })}</p>
       )}
       {comp.vip && !pg && (
         <p className="text-slate-600 dark:text-slate-400">
-          {comp.vip.own ? "Eigen VIP" : "VIP"} <span className="font-mono">{comp.vip.address}</span>
-          {comp.vip.owner ? ` staat op ${comp.vip.owner}` : " staat op geen enkele node"} en volgt de database op{" "}
-          {comp.vip.nodes.join(", ")}: keepalived zet het alleen op een node waarvan MariaDB mag schrijven.
-        </p>
+          {comp.vip.own ? tr("c.databases.clusterdatabase.eigen_vip") : "VIP"} <span className="font-mono">{comp.vip.address}</span>
+          {comp.vip.owner ? ` staat op ${comp.vip.owner}` : tr("c.databases.clusterdatabase.staat_op_geen_enkele_node")} {" "}{tr("c.databases.clusterdatabase.en_volgt_de_database_op")}{" "}
+          {tr("c.databases.clusterdatabase.keepalived_zet_het_alleen_op", { nodes: comp.vip.nodes.join(", ") })}</p>
       )}
       {settings.length > 0 && (
         <p className="text-slate-600 dark:text-slate-400">
-          Instellingen:{" "}
+          {tr("c.databases.clusterdatabase.instellingen_2")}{" "}
           {settings.map(([k, v], i) => (
             <span key={k}>
               {i > 0 && ", "}
@@ -295,12 +278,8 @@ function Component({ c, comp, isAdmin }: { c: ClusterDetail; comp: ClusterCompon
             onChange={(e) => auto.mutate({ id: comp.id, on: e.target.checked })}
           />
           <span>
-            Vanzelf opnieuw starten na een volledige uitval
-            <span className="block text-slate-500">
-              ClusterForge wacht tot alle datanodes er zijn en MariaDB nergens meer start, en begint het cluster dan op de node
-              met de nieuwste data. Een node die niet startte terwijl het cluster draait, start het daar opnieuw. Is MariaDB
-              overal met de hand gestopt, dan blijft ze uit.
-            </span>
+            {tr("c.databases.clusterdatabase.vanzelf_opnieuw_starten_na_een")}<span className="block text-slate-500">
+              {tr("c.databases.clusterdatabase.clusterforge_wacht_tot_alle_datanodes")}</span>
           </span>
         </label>
       )}
@@ -327,8 +306,8 @@ function ComponentMetrics({ clusterId, comp }: { clusterId: string; comp: Cluste
         q={q}
         range={range}
         onRange={setRange}
-        title={`Grafieken van ${comp.title}`}
-        empty="Nog geen metingen. De agent meet de database elke 15 seconden vanaf protocol 13; werk een oudere agent bij met --upgrade."
+        title={tr("c.databases.clusterdatabase.grafieken_van", { title: comp.title })}
+        empty={tr("c.databases.clusterdatabase.nog_geen_metingen_de_agent")}
       />
     </div>
   );
@@ -360,7 +339,7 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
                 <li key={e}>{e}</li>
               ))}
             </ul>
-            <p className="text-slate-500">ClusterForge doet het als taak; het logboek toont elke stap.</p>
+            <p className="text-slate-500">{tr("c.databases.clusterdatabase.clusterforge_doet_het_als_taak")}</p>
             {prod && <ProdConfirm slug={c.slug} value={confirm} onChange={setConfirm} />}
             {run.isError && <Alert>{run.error.message}</Alert>}
             <div className="flex justify-end gap-2">
@@ -371,8 +350,7 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
                   run.reset();
                 }}
               >
-                Terug
-              </Button>
+                {tr("common.terug")}</Button>
               <Button
                 disabled={run.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))}
                 onClick={async () => {
@@ -388,7 +366,7 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
                   if (j) router.push(`/taken/detail?id=${j.id}`);
                 }}
               >
-                {run.isPending ? "Bezig…" : pick.action.title}
+                {run.isPending ? tr("common.bezig_3") : pick.action.title}
               </Button>
             </div>
           </>
@@ -396,14 +374,14 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
           <>
             <p>
               {pg
-                ? "Primary maken schakelt over naar de synchrone replica, bijvoorbeeld voor onderhoud aan de primary; het VIP gaat mee. Opnieuw opbouwen gooit de data van een replica weg en kopieert alles opnieuw van de primary, voor een replica die niet meer bijkomt."
-                : "Opnieuw synchroniseren gooit de positie van een node weg; hij haalt dan alle data opnieuw bij een node die Synced is. Gebruik het voor een node die niet meer bijkomt, of waarvan de data niet klopt."}
+                ? tr("c.databases.clusterdatabase.primary_maken_schakelt_over_naar")
+                : tr("c.databases.clusterdatabase.opnieuw_synchroniseren_gooit_de_positie")}
             </p>
             <p className="text-slate-500">
-              Onderhoud en herstarten doe je bij de node zelf.{" "}
+              {tr("c.databases.clusterdatabase.onderhoud_en_herstarten_doe_je")}{" "}
               {pg
-                ? "Is de node de primary, dan schakelt ClusterForge eerst over; na de herstart wacht het tot de node weer bijhoudt."
-                : "Na de herstart wacht ClusterForge tot de node weer Synced is."}
+                ? tr("c.databases.clusterdatabase.is_de_node_de_primary")
+                : tr("c.databases.clusterdatabase.na_de_herstart_wacht_clusterforge")}
             </p>
             <QueryState q={view}>
               {v && (
@@ -413,8 +391,8 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
                       <div className="space-y-1">
                         <span className="flex flex-wrap items-center gap-1">
                           <span className="font-medium">{n.hostname}</span>
-                          {n.role === "primary" && <Badge tone="blue">primary</Badge>}
-                          {n.sync && <Badge tone="slate">synchroon</Badge>}
+                          {n.role === "primary" && <Badge tone="blue">{tr("c.databases.clusterdatabase.primary")}</Badge>}
+                          {n.sync && <Badge tone="slate">{tr("c.databases.clusterdatabase.synchroon")}</Badge>}
                           {n.vip && <Badge tone="green">VIP</Badge>}
                         </span>
                         <span
@@ -424,14 +402,14 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
                         </span>
                         {pg && n.role !== "primary" && (
                           <span className="block text-slate-500">
-                            achterstand: {n.lag_bytes === null ? "onbekend" : formatBytes(n.lag_bytes)}
+                            {tr("c.databases.clusterdatabase.achterstand")}{" "}{n.lag_bytes === null ? tr("common.onbekend_2") : formatBytes(n.lag_bytes)}
                           </span>
                         )}
-                        {n.pending_restart && <span className="block text-slate-500">wacht op een herstart van PostgreSQL</span>}
+                        {n.pending_restart && <span className="block text-slate-500">{tr("c.databases.clusterdatabase.wacht_op_een_herstart_van")}</span>}
                       </div>
                       <div className="mt-2 space-y-2 sm:mt-0">
                         {n.actions.length === 0
-                          ? pg && <p className="text-slate-500">De primary; maak een replica primary om over te schakelen.</p>
+                          ? pg && <p className="text-slate-500">{tr("c.databases.clusterdatabase.de_primary_maak_een_replica")}</p>
                           : n.actions.map((a) => (
                               <div key={a.action}>
                                 <Button
@@ -455,8 +433,7 @@ function ManageDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCom
             </QueryState>
             <div className="flex justify-end">
               <Button variant="secondary" onClick={onClose}>
-                Sluiten
-              </Button>
+                {tr("common.sluiten")}</Button>
             </div>
           </>
         )}
@@ -481,18 +458,18 @@ function RecoverDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
             <>
               <p>
                 {p.primary
-                  ? `De database draait nog op ${p.primary}. De andere nodes sluiten daar aan, een voor een; het cluster begint niet opnieuw.`
+                  ? tr("c.databases.clusterdatabase.de_database_draait_nog_op", { primary: p.primary })
                   : p.begin
-                    ? `${p.begin} heeft de nieuwste data en begint het cluster; daarna sluiten de andere nodes een voor een aan en halen ze wat ze missen. Er gaat geen transactie verloren.`
-                    : "ClusterForge leest eerst de positie van elke node en begint het cluster op de node met de nieuwste data; daarna sluiten de andere een voor een aan."}
+                    ? tr("c.databases.clusterdatabase.heeft_de_nieuwste_data_en", { begin: p.begin })
+                    : tr("c.databases.clusterdatabase.clusterforge_leest_eerst_de_positie")}
               </p>
               <div className="overflow-x-auto">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Node</th>
-                      <th className={thClass}>Seqno</th>
-                      <th className={thClass}>Wat er gebeurt</th>
+                      <th className={thClass}>{tr("common.node")}</th>
+                      <th className={thClass}>{tr("c.databases.clusterdatabase.seqno")}</th>
+                      <th className={thClass}>{tr("c.databases.clusterdatabase.wat_er_gebeurt")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -506,10 +483,10 @@ function RecoverDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
                           {n.seqno >= 0 ? (
                             <span title={positionFrom[n.from] ?? n.from}>
                               {n.seqno}
-                              {n.safe_to_bootstrap && <span className="text-slate-500"> (stopte laatst)</span>}
+                              {n.safe_to_bootstrap && <span className="text-slate-500"> {" "}{tr("c.databases.clusterdatabase.stopte_laatst")}</span>}
                             </span>
                           ) : (
-                            <span className="text-slate-500">onbekend</span>
+                            <span className="text-slate-500">{tr("common.onbekend_2")}</span>
                           )}
                         </td>
                         <td className={tdClass}>
@@ -538,8 +515,7 @@ function RecoverDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
         {recover.isError && <Alert>{recover.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={!p || p.blocked || recover.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))}
             onClick={async () => {
@@ -550,7 +526,7 @@ function RecoverDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
               if (j) router.push(`/taken/detail?id=${j.id}`);
             }}
           >
-            {recover.isPending ? "Bezig…" : "Opnieuw starten"}
+            {recover.isPending ? tr("common.bezig_3") : tr("c.databases.clusterdatabase.opnieuw_starten")}
           </Button>
         </div>
       </div>
@@ -569,28 +545,16 @@ function ReapplyDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
       <div className="space-y-4 text-sm">
         {comp.engine === "postgresql" ? (
           <p>
-            ClusterForge zet de configuratie van revisie {comp.revision} terug op elke node: eerst etcd overal, dan Patroni node
-            voor node. Na elke node wacht het tot Patroni er weer meedoet. Herstart Patroni op de primary, dan wordt een replica
-            primary en gaat het VIP mee, dus de database blijft bereikbaar. Wacht een instelling nog op een herstart van
-            PostgreSQL, dan doet ClusterForge die daarna node voor node, de primary als laatste.
-          </p>
+            {tr("c.databases.clusterdatabase.clusterforge_zet_de_configuratie_van", { revision: comp.revision })}</p>
         ) : (
           <p>
-            ClusterForge zet de configuratie van revisie {comp.revision} terug op elke node, een voor een. Een node waarop iets
-            veranderde, herstart MariaDB en ClusterForge wacht tot hij weer Synced is voor hij verder gaat. De andere nodes
-            blijven draaien, dus de database blijft bereikbaar. Doet een node als enige mee, dan herstart hij niet; zijn nieuwe
-            configuratie geldt bij zijn volgende start. Kwam de uitrol eerder niet af en draait er geen cluster meer, dan begint
-            de eerste node het opnieuw, behalve als daar al databases met tabellen staan, of als een andere node data van het
-            cluster kan hebben (daar draait MariaDB, of hij zat al in het cluster). Dan begint de taak niets: begin het cluster
-            met Zelfherstel (Nu herstellen), dat eerst de posities vergelijkt, en kies daarna opnieuw Opnieuw toepassen.
-          </p>
+            {tr("c.databases.clusterdatabase.clusterforge_zet_de_configuratie_van_2", { revision: comp.revision })}</p>
         )}
         {prod && <ProdConfirm slug={c.slug} value={confirm} onChange={setConfirm} />}
         {reapply.isError && <Alert>{reapply.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={reapply.isPending || (prod && !prodConfirmed(c.slug, confirm, totp))}
             onClick={async () => {
@@ -598,7 +562,7 @@ function ReapplyDialog({ c, comp, onClose }: { c: ClusterDetail; comp: ClusterCo
               if (j) router.push(`/taken/detail?id=${j.id}`);
             }}
           >
-            {reapply.isPending ? "Bezig…" : "Opnieuw toepassen"}
+            {reapply.isPending ? tr("common.bezig_3") : tr("c.databases.clusterdatabase.opnieuw_toepassen")}
           </Button>
         </div>
       </div>

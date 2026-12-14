@@ -3,6 +3,7 @@
 import { CopyBlock } from "@/components/inventory/InstallAgent";
 import { Badge, cx } from "@/components/ui";
 import type { ComponentFinding } from "@/lib/components";
+import { tr } from "@/lib/tr";
 
 // Findings toont de bevindingen van een plan: wat blokkeert, waar je op moet
 // letten en wat goed is om te weten, met een commando om te kopiëren.
@@ -23,7 +24,11 @@ export function Findings({ list }: { list: ComponentFinding[] }) {
         >
           <p>
             <Badge tone={f.level === "blocked" ? "red" : f.level === "info" ? "blue" : "amber"}>
-              {f.level === "blocked" ? "Blokkeert" : f.level === "info" ? "Goed om te weten" : "Let op"}
+              {f.level === "blocked"
+                ? tr("c.databases.findings.blokkeert")
+                : f.level === "info"
+                  ? tr("c.databases.findings.goed_om_te_weten")
+                  : tr("common.let_op")}
             </Badge>{" "}
             {f.message}
           </p>

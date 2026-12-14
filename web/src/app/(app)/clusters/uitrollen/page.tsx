@@ -17,6 +17,7 @@ import { useProxmoxConnections, useProxmoxResources, useSyncProxmox, type Proxmo
 import { agentServerURL } from "@/lib/agentEndpoints";
 import { useFailedDeploy, useNetHint, type DeployRequest } from "@/lib/deployFailed";
 import { jobActive, useJob } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function DeployPage() {
   return (
@@ -371,7 +372,7 @@ function DeployInner() {
     }
   }
 
-  if (!isAdmin) return <Alert>Alleen een beheerder kan clusters uitrollen.</Alert>;
+  if (!isAdmin) return <Alert>{tr("p.clusters.uitrollen.alleen_een_beheerder_kan_clusters")}</Alert>;
 
   const bad = (field: string) => (fieldError?.field === field ? "border-red-500 ring-2 ring-red-500/20" : undefined);
   const noConnections = conns.data && conns.data.items.length === 0;
@@ -380,42 +381,38 @@ function DeployInner() {
     <form onSubmit={submit} className="space-y-6">
       <div className="text-sm">
         <Link href="/clusters" className="text-slate-500 hover:underline">
-          ← Clusters
-        </Link>
+          {tr("p.clusters.uitrollen.clusters")}</Link>
       </div>
       <PageHeader
-        title="Cluster uitrollen"
-        description="ClusterForge kloont de VM's uit een golden image in Proxmox, of neemt je bestaande nodes (zoals CT's), installeert de software van de template en controleert of het cluster werkt."
+        title={tr("p.clusters.uitrollen.cluster_uitrollen")}
+        description={tr("p.clusters.uitrollen.clusterforge_kloont_de_vm_s")}
         actions={
           <Link
             href="/clusters/samenstellen"
             className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
           >
-            Zelf samenstellen
-          </Link>
+            {tr("p.clusters.uitrollen.zelf_samenstellen")}</Link>
         }
       />
       {failed.data && (
         <Alert kind="info">
-          Dezelfde instellingen als de mislukte uitrol van {failed.data.cluster_name}; pas aan wat nodig is.
-          {failed.data.secrets.length > 0 && <> Geheimen staan er niet in: vul {failed.data.secrets.join(", ")} opnieuw in.</>}
+          {tr("p.clusters.uitrollen.dezelfde_instellingen_als_de_mislukte", { cluster_name: failed.data.cluster_name })}{failed.data.secrets.length > 0 && <> {" "}{tr("p.clusters.uitrollen.geheimen_staan_er_niet_in", { secrets: failed.data.secrets.join(", ") })}</>}
         </Alert>
       )}
       {cleanJob.data && cleaning && (
         <Alert kind={jobActive(cleanJob.data.status) ? "info" : "error"}>
-          {jobActive(cleanJob.data.status) ? "De mislukte uitrol wordt opgeruimd; uitrollen kan zodra dat klaar is. " : "Het opruimen is niet gelukt. "}
+          {jobActive(cleanJob.data.status) ? tr("p.clusters.uitrollen.de_mislukte_uitrol_wordt_opgeruimd") : tr("p.clusters.uitrollen.het_opruimen_is_niet_gelukt")}
           <Link href={`/taken/detail?id=${cleanJob.data.id}`} className="underline">
-            Bekijk de taak
-          </Link>
+            {tr("p.clusters.uitrollen.bekijk_de_taak")}</Link>
         </Alert>
       )}
       {error && !error.field && <Alert>{error.message}</Alert>}
-      {error?.field && <Alert>Controleer het gemarkeerde veld: {error.message}</Alert>}
+      {error?.field && <Alert>{tr("p.clusters.uitrollen.controleer_het_gemarkeerde_veld", { message: error.message })}</Alert>}
 
       <QueryState q={templates}>
-        <Card title="Template">
+        <Card title={tr("p.clusters.uitrollen.template")}>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FieldRow error={fieldError} field="template" label="Template">
+            <FieldRow error={fieldError} field="template" label={tr("p.clusters.uitrollen.template")}>
               <Select
                 id={fieldId("template")}
                 value={eff.template}
@@ -433,22 +430,22 @@ function DeployInner() {
         </Card>
       </QueryState>
 
-      <Card title="Cluster">
+      <Card title={tr("common.cluster")}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FieldRow error={fieldError} field="cluster.name" label="Naam">
+          <FieldRow error={fieldError} field="cluster.name" label={tr("common.naam")}>
             <Input
               id={fieldId("cluster.name")}
               className={bad("cluster.name")}
               required
               value={form.name}
-              placeholder="Webservers"
+              placeholder={tr("p.clusters.uitrollen.webservers")}
               onChange={(e) => {
                 const name = e.target.value;
                 setForm((f) => ({ ...f, name, slug: f.slugTouched ? f.slug : slugify(name).slice(0, 40) }));
               }}
             />
           </FieldRow>
-          <FieldRow error={fieldError} field="cluster.slug" label="Slug" hint={slugHint(form.slug || "<slug>", template)}>
+          <FieldRow error={fieldError} field="cluster.slug" label={tr("p.clusters.uitrollen.slug")} hint={slugHint(form.slug || "<slug>", template)}>
             <Input
               id={fieldId("cluster.slug")}
               className={bad("cluster.slug")}
@@ -458,7 +455,7 @@ function DeployInner() {
               onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value, slugTouched: true }))}
             />
           </FieldRow>
-          <FieldRow error={fieldError} field="cluster.environment" label="Omgeving">
+          <FieldRow error={fieldError} field="cluster.environment" label={tr("common.omgeving")}>
             <Select id={fieldId("cluster.environment")} value={form.environment} onChange={(e) => set("environment", e.target.value as Environment)}>
               {environments.map((x) => (
                 <option key={x.value} value={x.value}>
@@ -467,14 +464,14 @@ function DeployInner() {
               ))}
             </Select>
           </FieldRow>
-          <FieldRow error={fieldError} field="cluster.description" label="Beschrijving">
+          <FieldRow error={fieldError} field="cluster.description" label={tr("common.beschrijving")}>
             <Input id={fieldId("cluster.description")} value={form.description} onChange={(e) => set("description", e.target.value)} />
           </FieldRow>
         </div>
       </Card>
 
       {template && template.params.length > 0 && (
-        <Card title="Instellingen">
+        <Card title={tr("common.instellingen")}>
           <div className="grid gap-4 sm:grid-cols-2">
             {template.params.map((p) => (
               <FieldRow error={fieldError} key={p.name} field={`params.${p.name}`} label={p.label} hint={paramHint(p)}>
@@ -486,90 +483,70 @@ function DeployInner() {
       )}
 
       {template && template.database && (
-        <Card title="Database">
+        <Card title={tr("common.database")}>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Deze template krijgt altijd{" "}
+            {tr("p.clusters.uitrollen.deze_template_krijgt_altijd")}{" "}
             {template.database.engine === "postgresql"
-              ? "PostgreSQL met Patroni en etcd, met een eigen VIP op de primary,"
-              : "MariaDB Galera,"}{" "}
-            op de nodes met de rol {template.database.role}. Na de uitrol zet ClusterForge de database er vanzelf op; de
-            template maakt daarna zelf de database, de gebruiker en het schema klaar. Volg het bij de taak van de database
-            op de pagina van het cluster.
-          </p>
+              ? tr("p.clusters.uitrollen.postgresql_met_patroni_en_etcd")
+              : tr("p.clusters.uitrollen.mariadb_galera")}{" "}
+            {tr("p.clusters.uitrollen.op_de_nodes_met_de", { role: template.database.role })}</p>
         </Card>
       )}
 
       {template && template.cluster_type !== "kubernetes" && !template.database && (
-        <Card title="Database">
+        <Card title={tr("common.database")}>
           <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
             <input type="checkbox" id={fieldId("database")} checked={form.database} onChange={(e) => set("database", e.target.checked)} />
-            MariaDB Galera erbij, op elke node
-          </label>
+            {tr("p.clusters.uitrollen.mariadb_galera_erbij_op_elke")}</label>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Na de uitrol zet ClusterForge een databasecluster op de nodes zelf, zodat de app haar database naast zich heeft. Daarna
-            kun je bij Databases een bestaande database naar dit cluster verhuizen. Galera heeft minstens drie nodes nodig; met
-            minder komt de database er niet en zegt het logboek waarom.
-          </p>
+            {tr("p.clusters.uitrollen.na_de_uitrol_zet_clusterforge")}</p>
           {form.database && plan.data && plan.data.nodes.length < 3 && (
             <div className="mt-3">
               <Alert kind="info">
-                Dit cluster krijgt {plan.data.nodes.length} {plan.data.nodes.length === 1 ? "node" : "nodes"}. Kies er minstens drie,
-                of voeg de database later toe met een scheidsrechter.
-              </Alert>
+                {tr("p.clusters.uitrollen.dit_cluster_krijgt", { count: plan.data.nodes.length })}{" "}{plan.data.nodes.length === 1 ? "node" : "nodes"}{tr("p.clusters.uitrollen.kies_er_minstens_drie_of")}</Alert>
             </div>
           )}
         </Card>
       )}
 
       {template && template.cluster_type !== "kubernetes" && (
-        <Card title="Waar">
+        <Card title={tr("common.waar")}>
           <fieldset>
-            <legend className="sr-only">Waar komt het cluster</legend>
+            <legend className="sr-only">{tr("p.clusters.uitrollen.waar_komt_het_cluster")}</legend>
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="inline-flex items-center gap-2">
                 <input type="radio" checked={form.where === "vm"} onChange={() => setWhere("vm")} />
-                Nieuwe VM&apos;s in Proxmox
-              </label>
+                {tr("p.clusters.uitrollen.nieuwe_vm_s_in_proxmox")}</label>
               <label className="inline-flex items-center gap-2">
                 <input type="radio" checked={form.where === "ct"} onChange={() => setWhere("ct")} />
-                Nieuwe CT&apos;s uit een CT-template
-              </label>
+                {tr("p.clusters.uitrollen.nieuwe_ct_s_uit_een")}</label>
               <label className="inline-flex items-center gap-2">
                 <input type="radio" checked={form.where === "newct"} onChange={() => setWhere("newct")} />
-                Nieuwe CT&apos;s, volledig automatisch (agent op de host)
-              </label>
+                {tr("p.clusters.uitrollen.nieuwe_ct_s_volledig_automatisch")}</label>
               <label className="inline-flex items-center gap-2">
                 <input type="radio" id={fieldId("existing")} checked={form.where === "existing"} onChange={() => setWhere("existing")} />
-                Bestaande nodes, zoals CT&apos;s
-              </label>
+                {tr("p.clusters.uitrollen.bestaande_nodes_zoals_ct_s")}</label>
             </div>
           </fieldset>
           {form.where === "ct" && (
             <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">
-              ClusterForge kloont de CT&apos;s uit een CT-template met cf-agent, zet hostname, adres, CPU, geheugen en schijf, en start ze. De
-              agent in elke CT meldt zich dan zelf aan, alleen vanaf het vaste adres dat de uitrol hem geeft.
-            </p>
+              {tr("p.clusters.uitrollen.clusterforge_kloont_de_ct_s")}</p>
           )}
           {form.where === "newct" && (
             <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-400">
               <p>
-                De agent op de Proxmox-host maakt elke CT met pct create (CPU, RAM, schijf, CTID en adres kies je per node in het voorbeeld
-                onderaan), haalt zo nodig de nieuwste Debian 13-template op, zet de SSH-sleutels van de host en die van hieronder erin, zet
-                cf-agent in de CT en meldt hem aan. Daarna rolt ClusterForge het cluster uit zoals altijd.
-              </p>
+                {tr("p.clusters.uitrollen.de_agent_op_de_proxmox")}</p>
               {pveHosts.data && pveReady.length === 0 && (
                 <Alert kind="info">
-                  Nog geen Proxmox-host met een agent die dit kan. Installeer de agent één keer op je Proxmox-hosts (Nodes → Agent
-                  installeren) of werk hem bij (Nodes → Agents bijwerken). Zie{" "}
+                  {tr("p.clusters.uitrollen.nog_geen_proxmox_host_met")}{" "}
                   <Link href="/proxmox/hosts" className="font-medium underline">
-                    Proxmox-hosts
-                  </Link>
+                    {tr("p.clusters.uitrollen.proxmox_hosts")}</Link>
                   .
                 </Alert>
               )}
               {pveReady.length > 0 && (
                 <p>
-                  Hosts die klaar zijn: <strong>{pveReady.map((h) => h.pve_node).join(", ")}</strong>.
+                  {tr("p.clusters.uitrollen.hosts_die_klaar_zijn")}{" "}<strong>{pveReady.map((h) => h.pve_node).join(", ")}</strong>.
                 </p>
               )}
             </div>
@@ -587,19 +564,17 @@ function DeployInner() {
 
       {where !== "existing" && (
         <>
-          <Card title="Proxmox">
+          <Card title={tr("common.proxmox")}>
             {noConnections ? (
               <Alert kind="info">
-                Er is nog geen Proxmox gekoppeld.{" "}
+                {tr("p.clusters.uitrollen.er_is_nog_geen_proxmox")}{" "}
                 <Link href="/proxmox" className="font-medium underline">
-                  Koppel Proxmox
-                </Link>{" "}
-                en kom dan terug.
-              </Alert>
+                  {tr("p.clusters.uitrollen.koppel_proxmox")}</Link>{" "}
+                {tr("p.clusters.uitrollen.en_kom_dan_terug")}</Alert>
             ) : (
               <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FieldRow error={fieldError} field="target.proxmox_id" label="Proxmox">
+                  <FieldRow error={fieldError} field="target.proxmox_id" label={tr("common.proxmox")}>
                     <Select
                       id={fieldId("target.proxmox_id")}
                       value={proxmoxId}
@@ -616,8 +591,8 @@ function DeployInner() {
                     <FieldRow
                       error={fieldError}
                       field="target.ostemplate"
-                      label="Containertemplate"
-                      hint="Leeg is de nieuwste debian-13-standard; de host haalt hem zelf op als hij er nog niet staat."
+                      label={tr("p.clusters.uitrollen.containertemplate")}
+                      hint={tr("p.clusters.uitrollen.leeg_is_de_nieuwste_debian")}
                     >
                       <Input
                         id={fieldId("target.ostemplate")}
@@ -631,8 +606,8 @@ function DeployInner() {
                     <FieldRow
                       error={fieldError}
                       field="target.image_vmid"
-                      label={ct ? "CT-template" : "Golden image"}
-                      hint={ct ? "Een CT-template met cf-agent, gemaakt met ct-template.sh." : "Een VM-template met cloud-init, qemu-guest-agent en cf-agent."}
+                      label={ct ? tr("p.clusters.uitrollen.ct_template") : tr("p.clusters.uitrollen.golden_image")}
+                      hint={ct ? tr("p.clusters.uitrollen.een_ct_template_met_cf") : tr("p.clusters.uitrollen.een_vm_template_met_cloud")}
                     >
                       <Select
                         id={fieldId("target.image_vmid")}
@@ -640,11 +615,10 @@ function DeployInner() {
                         value={imageVmid}
                         onChange={(e) => set("imageVmid", e.target.value)}
                       >
-                        {images.length === 0 && <option value="">{ct ? "Geen CT-templates gevonden" : "Geen VM-templates gevonden"}</option>}
+                        {images.length === 0 && <option value="">{ct ? tr("p.clusters.uitrollen.geen_ct_templates_gevonden") : tr("p.clusters.uitrollen.geen_vm_templates_gevonden")}</option>}
                         {images.map((g) => (
                           <option key={g.vmid} value={g.vmid}>
-                            {g.name} ({ct ? "CT" : "VM"} {g.vmid} op {g.host})
-                          </option>
+                            {g.name} ({ct ? "CT" : "VM"} {" "}{tr("p.clusters.uitrollen.op", { vmid: g.vmid, host: g.host })}</option>
                         ))}
                       </Select>
                     </FieldRow>
@@ -652,11 +626,11 @@ function DeployInner() {
                   <FieldRow
                     error={fieldError}
                     field="target.storage"
-                    label="Storage"
-                    hint={`Voor alle ${ctDisk ? "CT's" : "VM's"}; per node kies je host en storage in het voorbeeld onderaan.`}
+                    label={tr("common.storage")}
+                    hint={tr("p.clusters.uitrollen.voor_alle_per_node_kies", { v: ctDisk ? "CT's" : "VM's" })}
                   >
                     <Select id={fieldId("target.storage")} className={bad("target.storage")} value={form.storage} onChange={(e) => set("storage", e.target.value)}>
-                      <option value="">{newct ? "Automatisch (meeste ruimte)" : ct ? "Zoals de CT-template" : "Zoals de golden image"}</option>
+                      <option value="">{newct ? tr("p.clusters.uitrollen.automatisch_meeste_ruimte") : ct ? tr("p.clusters.uitrollen.zoals_de_ct_template") : tr("p.clusters.uitrollen.zoals_de_golden_image")}</option>
                       {storages.map((st) => (
                         <option key={st.name} value={st.name}>
                           {st.name}
@@ -666,7 +640,7 @@ function DeployInner() {
                     </Select>
                   </FieldRow>
                   <div className="grid grid-cols-2 gap-4">
-                    <FieldRow error={fieldError} field="target.bridge" label="Bridge">
+                    <FieldRow error={fieldError} field="target.bridge" label={tr("p.clusters.uitrollen.bridge")}>
                       <Input id={fieldId("target.bridge")} className={bad("target.bridge")} value={form.bridge} onChange={(e) => set("bridge", e.target.value)} />
                     </FieldRow>
                     <FieldRow error={fieldError} field="target.vlan" label="VLAN">
@@ -674,7 +648,7 @@ function DeployInner() {
                         id={fieldId("target.vlan")}
                         className={bad("target.vlan")}
                         inputMode="numeric"
-                        placeholder="geen"
+                        placeholder={tr("common.geen_2")}
                         value={form.vlan}
                         onChange={(e) => set("vlan", e.target.value)}
                       />
@@ -683,16 +657,13 @@ function DeployInner() {
                   {newct && (
                     <label className="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
                       <input type="checkbox" checked={form.privileged} onChange={(e) => set("privileged", e.target.checked)} />
-                      Privileged CT&apos;s (alleen als de software het echt vraagt)
-                    </label>
+                      {tr("p.clusters.uitrollen.privileged_ct_s_alleen_als")}</label>
                   )}
                 </div>
                 {resources.data && images.length === 0 && ct && (
                   <div className="space-y-2 rounded-md border border-slate-200 p-4 text-sm dark:border-slate-800">
                     <p>
-                      Er staat nog geen CT-template in deze Proxmox. Maak er een door dit als root op een Proxmox-host te draaien; daarna
-                      verschijnt hij hier na de volgende synchronisatie.
-                    </p>
+                      {tr("p.clusters.uitrollen.er_staat_nog_geen_ct")}</p>
                     <CopyBlock
                       text={`curl -fsSL ${origin}/install/ct-template.sh | bash -s -- --server ${origin}${
                         origin.startsWith("http://") ? " --allow-http" : ""
@@ -703,9 +674,7 @@ function DeployInner() {
                 {resources.data && images.length === 0 && !ct && (
                   <div className="space-y-2 rounded-md border border-slate-200 p-4 text-sm dark:border-slate-800">
                     <p>
-                      Er staat nog geen golden image in deze Proxmox. Maak er een door dit als root op een Proxmox-host te draaien; daarna
-                      verschijnt hij hier na de volgende synchronisatie.
-                    </p>
+                      {tr("p.clusters.uitrollen.er_staat_nog_geen_golden")}</p>
                     <CopyBlock text={`curl -fsSL ${origin}/install/golden-image.sh | bash -s -- --server ${origin} --storage local-lvm`} />
                   </div>
                 )}
@@ -713,15 +682,14 @@ function DeployInner() {
             )}
           </Card>
 
-          <Card title="Netwerk en toegang">
+          <Card title={tr("p.clusters.uitrollen.netwerk_en_toegang")}>
             <div className="space-y-4">
               <fieldset hidden={ct || newct}>
-                <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Adressen van de nodes</legend>
+                <legend className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{tr("p.clusters.uitrollen.adressen_van_de_nodes")}</legend>
                 <div className="flex flex-wrap gap-4 text-sm">
                   <label className="inline-flex items-center gap-2">
                     <input type="radio" id={fieldId("target.network")} checked={form.network === "static"} onChange={() => set("network", "static")} />
-                    Vaste adressen
-                  </label>
+                    {tr("p.clusters.uitrollen.vaste_adressen")}</label>
                   <label className="inline-flex items-center gap-2">
                     <input type="radio" checked={form.network === "dhcp"} onChange={() => set("network", "dhcp")} />
                     DHCP
@@ -730,13 +698,11 @@ function DeployInner() {
               </fieldset>
               {(ct || newct) && (
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  Een CT krijgt altijd een vast adres. Laat je de gateway leeg, dan is het het eerste adres van het subnet; de eerste drie
-                  adressen (gateway en firewalls) krijgt geen node.
-                </p>
+                  {tr("p.clusters.uitrollen.een_ct_krijgt_altijd_een")}</p>
               )}
               {ct || newct || form.network === "static" ? (
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <FieldRow error={fieldError} field="target.first_ip" label="Eerste adres" hint="Met prefix; de volgende nodes krijgen de adressen erna.">
+                  <FieldRow error={fieldError} field="target.first_ip" label={tr("p.clusters.uitrollen.eerste_adres")} hint={tr("p.clusters.uitrollen.met_prefix_de_volgende_nodes")}>
                     <Input
                       id={fieldId("target.first_ip")}
                       className={bad("target.first_ip")}
@@ -752,7 +718,7 @@ function DeployInner() {
                       }}
                     />
                   </FieldRow>
-                  <FieldRow error={fieldError} field="target.gateway" label="Gateway">
+                  <FieldRow error={fieldError} field="target.gateway" label={tr("p.clusters.uitrollen.gateway")}>
                     <Input
                       id={fieldId("target.gateway")}
                       className={bad("target.gateway")}
@@ -762,14 +728,13 @@ function DeployInner() {
                       onChange={(e) => set("gateway", e.target.value)}
                     />
                   </FieldRow>
-                  <FieldRow error={fieldError} field="target.dns" label="DNS-servers" hint="Gescheiden door komma's.">
+                  <FieldRow error={fieldError} field="target.dns" label={tr("p.clusters.uitrollen.dns_servers")} hint={tr("p.clusters.uitrollen.gescheiden_door_komma_s")}>
                     <Input id={fieldId("target.dns")} className={bad("target.dns")} placeholder="10.0.20.1" value={form.dns} onChange={(e) => set("dns", e.target.value)} />
                   </FieldRow>
                 </div>
               ) : (
                 <p className="text-sm text-slate-600 dark:text-slate-400">
-                  De nodes krijgen hun adres van de DHCP-server. Zorg dat het VIP buiten de DHCP-pool valt.
-                </p>
+                  {tr("p.clusters.uitrollen.de_nodes_krijgen_hun_adres")}</p>
               )}
               {(ct || newct || form.network === "static") && hint?.prefix && (
                 <NetHintBox
@@ -789,11 +754,11 @@ function DeployInner() {
                 <FieldRow
                   error={fieldError}
                   field="target.ssh_keys"
-                  label="Publieke SSH-sleutels"
+                  label={tr("p.clusters.uitrollen.publieke_ssh_sleutels")}
                   hint={
                     newct
-                      ? "Eén per regel, voor root in de CT. De sleutels van root op de Proxmox-host gaan er altijd in, zodat de host de CT kan bereiken."
-                      : "Eén per regel, voor de gebruiker debian. Zonder sleutel kom je alleen via de console van Proxmox binnen."
+                      ? tr("p.clusters.uitrollen.een_per_regel_voor_root")
+                      : tr("p.clusters.uitrollen.een_per_regel_voor_de")
                   }
                 >
                   <Textarea
@@ -809,13 +774,13 @@ function DeployInner() {
               <FieldRow
                 error={fieldError}
                 field="server_url"
-                label="Adres van ClusterForge"
+                label={tr("common.adres_van_clusterforge")}
                 hint={
                   newct
-                    ? "Hiermee meldt cf-agent in elke nieuwe CT zich aan; de CT's moeten het kunnen bereiken, en NATS op poort 4222."
+                    ? tr("p.clusters.uitrollen.hiermee_meldt_cf_agent_in")
                     : ct
-                    ? "De CT's melden zich aan bij het adres uit de CT-template; ze moeten het kunnen bereiken, en NATS op poort 4222."
-                    : "Hiermee melden de nieuwe VM's zich aan; ze moeten het kunnen bereiken, en NATS op poort 4222."
+                    ? tr("p.clusters.uitrollen.de_ct_s_melden_zich")
+                    : tr("p.clusters.uitrollen.hiermee_melden_de_nieuwe_vm")
                 }
               >
                 <Input id={fieldId("server_url")} className={bad("server_url")} value={eff.serverUrl ?? ""} onChange={(e) => set("serverUrl", e.target.value)} />
@@ -825,7 +790,7 @@ function DeployInner() {
         </>
       )}
 
-      <Card title="Voorbeeld">
+      <Card title={tr("common.voorbeeld_2")}>
         <Preview
           ready={ready}
           existing={where === "existing"}
@@ -852,10 +817,9 @@ function DeployInner() {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button type="button" variant="secondary" onClick={() => router.push("/clusters")}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
         <Button type="submit" disabled={deploy.isPending || !ready || cleaning}>
-          {deploy.isPending ? "Bezig…" : "Uitrollen"}
+          {deploy.isPending ? tr("common.bezig_3") : tr("common.uitrollen")}
         </Button>
       </div>
     </form>
@@ -893,7 +857,7 @@ function FieldRow({
 function slugHint(slug: string, t: Template | undefined) {
   const roles = t?.roles ?? [];
   if (roles.length > 1) return `De nodes heten ${roles.map((r) => `${slug}-${r.name}-01`).join(", ")}, …`;
-  return `De nodes heten ${slug}-01, ${slug}-02, …`;
+  return tr("p.clusters.uitrollen.de_nodes_heten_01_02", { slug });
 }
 
 type PlacementProps = {
@@ -940,12 +904,12 @@ function Preview({
     return (
       <p className="text-sm text-slate-500">
         {existing
-          ? "Vul een naam in en kies de nodes; dan verschijnt hier wat er op komt."
-          : "Vul een naam in en kies Proxmox en een golden image; dan verschijnt hier wat er gemaakt wordt."}
+          ? tr("p.clusters.uitrollen.vul_een_naam_in_en")
+          : tr("p.clusters.uitrollen.vul_een_naam_in_en_2")}
       </p>
     );
-  const errorAlert = error ? <Alert>{error instanceof Error ? error.message : "Controleren mislukt"}</Alert> : null;
-  if (!plan || (error && !placement)) return errorAlert ?? <p className="text-sm text-slate-500">{loading ? "Controleren…" : ""}</p>;
+  const errorAlert = error ? <Alert>{error instanceof Error ? error.message : tr("p.clusters.uitrollen.controleren_mislukt")}</Alert> : null;
+  if (!plan || (error && !placement)) return errorAlert ?? <p className="text-sm text-slate-500">{loading ? tr("p.clusters.uitrollen.controleren") : ""}</p>;
   const hosts = [...(placement?.resources?.hosts ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className={cx("space-y-3", loading && "opacity-60")}>
@@ -953,10 +917,9 @@ function Preview({
       {placement && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Kies per node de Proxmox-host en de storage, of laat ClusterForge kiezen: die spreidt de nodes over de online hosts.
-          </p>
+            {tr("p.clusters.uitrollen.kies_per_node_de_proxmox")}</p>
           <Button type="button" variant="secondary" onClick={placement.onRefresh} disabled={placement.refreshing}>
-            {placement.refreshing ? "Proxmox lezen…" : "Proxmox opnieuw lezen"}
+            {placement.refreshing ? tr("p.clusters.uitrollen.proxmox_lezen") : tr("p.clusters.uitrollen.proxmox_opnieuw_lezen")}
           </Button>
         </div>
       )}
@@ -964,17 +927,17 @@ function Preview({
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Node</th>
-              {existing && <th className={thClass}>Rol</th>}
+              <th className={thClass}>{tr("common.node")}</th>
+              {existing && <th className={thClass}>{tr("common.rol")}</th>}
               {placement?.newct && <th className={thClass}>CTID</th>}
-              <th className={thClass}>Adres</th>
+              <th className={thClass}>{tr("common.adres")}</th>
               {!existing && (
                 <>
-                  <th className={thClass}>Proxmox-host</th>
-                  <th className={thClass}>Storage</th>
+                  <th className={thClass}>{tr("common.proxmox_host")}</th>
+                  <th className={thClass}>{tr("common.storage")}</th>
                   <th className={`${thClass} text-right`}>vCPU</th>
-                  <th className={`${thClass} text-right`}>{placement?.newct ? "RAM (MB)" : "Geheugen"}</th>
-                  <th className={`${thClass} text-right`}>{placement?.newct ? "Schijf (GB)" : "Schijf"}</th>
+                  <th className={`${thClass} text-right`}>{placement?.newct ? "RAM (MB)" : tr("common.geheugen")}</th>
+                  <th className={`${thClass} text-right`}>{placement?.newct ? tr("p.clusters.uitrollen.schijf_gb") : tr("common.schijf_2")}</th>
                 </>
               )}
             </tr>
@@ -1018,8 +981,7 @@ function Preview({
       {plan.vip && (
         <p className="text-sm text-slate-700 dark:text-slate-300">
           VIP <strong>{plan.vip}</strong>
-          {plan.vrid !== null && <> met VRRP-id {plan.vrid}</>}. Na het uitrollen controleert ClusterForge dat een node het VIP heeft.
-        </p>
+          {plan.vrid !== null && <> {" "}{tr("p.clusters.uitrollen.met_vrrp_id", { vrid: plan.vrid })}</>}{tr("p.clusters.uitrollen.na_het_uitrollen_controleert_clusterforg")}</p>
       )}
     </div>
   );
@@ -1034,17 +996,17 @@ function NewCTCells({ n, p }: { n: DeployPlan["nodes"][number]; p: PlacementProp
     <>
       <td className={tdClass}>
         <Input
-          aria-label={`CTID van ${n.hostname}`}
+          aria-label={tr("p.clusters.uitrollen.ctid_van", { hostname: n.hostname })}
           className="w-24"
           inputMode="numeric"
-          placeholder={n.vmid ? String(n.vmid) : "auto"}
+          placeholder={n.vmid ? String(n.vmid) : tr("p.clusters.uitrollen.auto")}
           value={cur.vmid ?? ""}
           onChange={(e) => p.onChange(key, { ...cur, vmid: e.target.value })}
         />
       </td>
       <td className={tdClass}>
         <Input
-          aria-label={`Adres van ${n.hostname}`}
+          aria-label={tr("p.clusters.uitrollen.adres_van", { hostname: n.hostname })}
           className="w-44"
           placeholder={n.address}
           value={cur.address ?? ""}
@@ -1063,7 +1025,7 @@ function ResourceCells({ n, p }: { n: DeployPlan["nodes"][number]; p: PlacementP
   const cell = (field: "cpu" | "memory" | "disk", ph: number, label: string) => (
     <td className={`${tdClass} text-right`}>
       <Input
-        aria-label={`${label} van ${n.hostname}`}
+        aria-label={tr("p.clusters.uitrollen.van", { label, hostname: n.hostname })}
         className="w-20 text-right"
         inputMode="numeric"
         placeholder={String(ph)}
@@ -1075,8 +1037,8 @@ function ResourceCells({ n, p }: { n: DeployPlan["nodes"][number]; p: PlacementP
   return (
     <>
       {cell("cpu", n.cpu, "vCPU")}
-      {cell("memory", n.memory_mib, "Geheugen (MB)")}
-      {cell("disk", n.disk_gib, "Schijf (GB)")}
+      {cell("memory", n.memory_mib, tr("p.clusters.uitrollen.geheugen_mb"))}
+      {cell("disk", n.disk_gib, tr("p.clusters.uitrollen.schijf_gb"))}
     </>
   );
 }
@@ -1099,12 +1061,12 @@ function PlacementCells({
     .filter((s) => (s.shared || s.host === host) && holds(s, p.ct))
     .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
     .sort((a, b) => a.name.localeCompare(b.name));
-  const standard = cur.storage ? p.defaultStorage || "zoals de template" : n.storage || "zoals de template";
+  const standard = cur.storage ? p.defaultStorage || tr("p.clusters.uitrollen.zoals_de_template") : n.storage || tr("p.clusters.uitrollen.zoals_de_template");
   return (
     <>
       <td className={tdClass}>
         <Select
-          aria-label={`Proxmox-host van ${n.hostname}`}
+          aria-label={tr("p.clusters.uitrollen.proxmox_host_van", { hostname: n.hostname })}
           className="min-w-40"
           value={cur.host}
           onChange={(e) => {
@@ -1114,14 +1076,14 @@ function PlacementCells({
             p.onChange(key, { ...cur, host: e.target.value, storage: keep ? cur.storage : "" });
           }}
         >
-          <option value="">{cur.host ? "Automatisch" : `Automatisch (${n.host})`}</option>
+          <option value="">{cur.host ? tr("p.clusters.uitrollen.automatisch") : tr("p.clusters.uitrollen.automatisch_2", { host: n.host })}</option>
           {hosts.map((h) => (
             <option key={h.name} value={h.name} disabled={h.status !== "online" || (p.newct && !p.ready.includes(h.name))}>
               {h.name} ·{" "}
               {h.status !== "online"
-                ? "offline"
+                ? tr("common.offline")
                 : p.newct && !p.ready.includes(h.name)
-                  ? "geen agent"
+                  ? tr("p.clusters.uitrollen.geen_agent")
                   : `${gb(h.maxmem - h.mem)} geheugen vrij`}
             </option>
           ))}
@@ -1129,15 +1091,15 @@ function PlacementCells({
       </td>
       <td className={tdClass}>
         <Select
-          aria-label={`Storage van ${n.hostname}`}
+          aria-label={tr("p.clusters.uitrollen.storage_van", { hostname: n.hostname })}
           className="min-w-48"
           value={cur.storage}
           onChange={(e) => p.onChange(key, { ...cur, storage: e.target.value })}
         >
-          <option value="">Standaard ({standard})</option>
+          <option value="">{tr("p.clusters.uitrollen.standaard", { standard })}</option>
           {storages.map((s) => (
             <option key={s.name} value={s.name} disabled={s.status !== "" && s.status !== "available"}>
-              {s.name} · {s.maxdisk > 0 ? `${gb(s.maxdisk - s.disk)} vrij` : "ruimte onbekend"}
+              {s.name} · {s.maxdisk > 0 ? `${gb(s.maxdisk - s.disk)} vrij` : tr("p.clusters.uitrollen.ruimte_onbekend")}
               {s.shared ? " · gedeeld" : ""}
             </option>
           ))}
@@ -1171,33 +1133,30 @@ function ExistingNodes({
   return (
     <div className="mt-4 space-y-3">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Geef elke node een rol. Hier staan de nodes die nog in geen cluster zitten: maak de CT&apos;s in Proxmox, installeer de agent met
-        een token zonder cluster (Nodes → Agent installeren), en ze verschijnen hier. ClusterForge maakt dan geen VM&apos;s maar zet de
-        software van de template op deze nodes; hun hostnames blijven.
-      </p>
+        {tr("p.clusters.uitrollen.geef_elke_node_een_rol")}</p>
       {nodes.isLoading ? (
-        <p className="text-sm text-slate-500">Laden…</p>
+        <p className="text-sm text-slate-500">{tr("common.laden")}</p>
       ) : free.length === 0 ? (
-        <Alert kind="info">Er is geen node zonder cluster. Installeer eerst de agent op je CT&apos;s.</Alert>
+        <Alert kind="info">{tr("p.clusters.uitrollen.er_is_geen_node_zonder")}</Alert>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Node</th>
-                <th className={thClass}>Adres</th>
-                <th className={thClass}>Rol</th>
+                <th className={thClass}>{tr("common.node")}</th>
+                <th className={thClass}>{tr("common.adres")}</th>
+                <th className={thClass}>{tr("common.rol")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {free.map((n) => (
                 <tr key={n.id}>
                   <td className={`${tdClass} font-medium`}>{n.hostname}</td>
-                  <td className={tdClass}>{n.primary_ip ?? <span className="text-slate-500">onbekend</span>}</td>
+                  <td className={tdClass}>{n.primary_ip ?? <span className="text-slate-500">{tr("common.onbekend_2")}</span>}</td>
                   <td className={tdClass}>
                     {n.agent ? (
-                      <Select aria-label={`Rol van ${n.hostname}`} value={value[n.id] ?? ""} onChange={(e) => setRole(n.id, e.target.value)}>
-                        <option value="">Niet gebruiken</option>
+                      <Select aria-label={tr("p.clusters.uitrollen.rol_van", { hostname: n.hostname })} value={value[n.id] ?? ""} onChange={(e) => setRole(n.id, e.target.value)}>
+                        <option value="">{tr("p.clusters.uitrollen.niet_gebruiken")}</option>
                         {template.roles.map((r) => (
                           <option key={r.name} value={r.name}>
                             {r.name}
@@ -1205,7 +1164,7 @@ function ExistingNodes({
                         ))}
                       </Select>
                     ) : (
-                      <span className="text-slate-500">geen agent</span>
+                      <span className="text-slate-500">{tr("p.clusters.uitrollen.geen_agent")}</span>
                     )}
                   </td>
                 </tr>
@@ -1219,7 +1178,7 @@ function ExistingNodes({
   );
 }
 
-const sourceLabel: Record<string, string> = { firewall: "firewall", uitrol: "eerdere uitrol", regel: "eerste adres van het subnet" };
+const sourceLabel: Record<string, string> = { firewall: tr("p.clusters.uitrollen.firewall"), uitrol: tr("p.clusters.uitrollen.eerdere_uitrol"), regel: tr("p.clusters.uitrollen.eerste_adres_van_het_subnet") };
 
 // NetHintBox toont wat ClusterForge over het subnet weet (fase 48, 4.3).
 function NetHintBox({
@@ -1235,18 +1194,16 @@ function NetHintBox({
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
       <p>
-        Subnet <strong>{hint.prefix}</strong>
-        {hint.interface && <> op de firewall-interface {hint.interface}</>}
+        {tr("p.clusters.uitrollen.subnet")}{" "}<strong>{hint.prefix}</strong>
+        {hint.interface && <> {" "}{tr("p.clusters.uitrollen.op_de_firewall_interface", { interface: hint.interface })}</>}
         {hint.vlan != null && <>, VLAN {hint.vlan + src("vlan")}</>}
-        {hint.gateway && <>, gateway {hint.gateway + src("gateway")}</>}
+        {hint.gateway && <>{tr("p.clusters.uitrollen.gateway_2")}{" "}{hint.gateway + src("gateway")}</>}
         {hint.dns && hint.dns.length > 0 && <>, DNS {hint.dns.join(", ") + src("dns")}</>}.{" "}
         <button type="button" className="text-brand-700 underline dark:text-sky-300" onClick={onApply}>
-          Overnemen
-        </button>
+          {tr("common.overnemen")}</button>
       </p>
       <p className="text-slate-600 dark:text-slate-400">
-        Vrij volgens ClusterForge ({hint.free_count} in het subnet; nodes, VIP&apos;s en de firewall tellen mee, een toestel zonder agent niet):
-      </p>
+        {tr("p.clusters.uitrollen.vrij_volgens_clusterforge_in_het", { free_count: hint.free_count })}</p>
       <div className="flex flex-wrap gap-1.5">
         {hint.free.map((a) => (
           <button

@@ -18,6 +18,7 @@ import {
   type ComponentBackupSettings,
   type ComponentDump,
 } from "@/lib/components";
+import { tr } from "@/lib/tr";
 
 const linkClass = "text-brand-600 hover:underline dark:text-brand-500";
 const none = <span className="text-slate-400">–</span>;
@@ -37,47 +38,43 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
       <Card
         title={
           <span className="flex flex-wrap items-start justify-between gap-2">
-            <span>Dumps</span>
+            <span>{tr("c.databases.dumps.dumps")}</span>
             {isAdmin && d && (
               <Button variant="secondary" onClick={() => setDialog({ kind: "settings" })}>
-                Instellen
-              </Button>
+                {tr("c.databases.dumps.instellen")}</Button>
             )}
           </span>
         }
       >
         {q.isLoading ? (
-          <p className="text-sm text-slate-500">Laden…</p>
+          <p className="text-sm text-slate-500">{tr("common.laden")}</p>
         ) : q.isError ? (
           <Alert>{q.error.message}</Alert>
         ) : (
           d && (
             <div className="space-y-5 text-sm">
               <p className="text-slate-600 dark:text-slate-400">
-                <Schedule s={d.settings} /> De dumps staan op de nodes in <code>/var/backups/clusterforge-db</code>, alleen
-                leesbaar voor root, en gaan mee in de Proxmox-back-up van de node.
-              </p>
+                <Schedule s={d.settings} /> {" "}{tr("c.databases.dumps.de_dumps_staan_op_de")}{" "}<code>/var/backups/clusterforge-db</code>{tr("c.databases.dumps.alleen_leesbaar_voor_root_en")}</p>
               {busy && (
                 <Alert kind="info">
-                  Bezig: {busy.title}.{" "}
+                  {tr("c.databases.dumps.bezig", { title: busy.title })}{" "}
                   <Link href={`/taken/detail?id=${busy.job_id}`} className="underline">
-                    Bekijk de taak
-                  </Link>
+                    {tr("c.databases.dumps.bekijk_de_taak")}</Link>
                 </Alert>
               )}
               {now.isError && <Alert>{now.error.message}</Alert>}
               {d.databases.length === 0 ? (
-                <p className="text-slate-500">Er staat nog geen database in, dus ook geen dump.</p>
+                <p className="text-slate-500">{tr("c.databases.dumps.er_staat_nog_geen_database")}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className={tableClass}>
                     <thead>
                       <tr>
-                        <th className={thClass}>Database</th>
-                        <th className={thClass}>Nieuwste goede dump</th>
-                        <th className={thClass}>Grootte</th>
-                        <th className={thClass}>Node</th>
-                        <th className={thClass}>Stand</th>
+                        <th className={thClass}>{tr("common.database")}</th>
+                        <th className={thClass}>{tr("c.databases.dumps.nieuwste_goede_dump")}</th>
+                        <th className={thClass}>{tr("common.grootte")}</th>
+                        <th className={thClass}>{tr("common.node")}</th>
+                        <th className={thClass}>{tr("common.stand")}</th>
                         {isAdmin && <th className={thClass} />}
                       </tr>
                     </thead>
@@ -88,12 +85,10 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
                           <tr key={db.database}>
                             <td className={tdClass + " font-medium"}>{db.database}</td>
                             <td className={tdClass}>
-                              {db.latest ? ago(db.latest.finished_at ?? db.latest.started_at) : "nog geen"}
+                              {db.latest ? ago(db.latest.finished_at ?? db.latest.started_at) : tr("common.nog_geen")}
                               {db.failed && (
                                 <span className="block min-w-56 text-xs text-red-700 dark:text-red-400">
-                                  Laatste poging {ago(db.failed.started_at)} {dumpStatus[db.failed.status].label}
-                                  {db.failed.message && `: ${db.failed.message}`}
-                                </span>
+                                  {tr("c.databases.dumps.laatste_poging", { ago: ago(db.failed.started_at), label: dumpStatus[db.failed.status].label, v: db.failed.message && `: ${db.failed.message}` })}</span>
                               )}
                             </td>
                             <td className={tdClass}>{db.latest ? formatBytes(db.latest.size_bytes) : none}</td>
@@ -108,8 +103,7 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
                                   disabled={busy !== null || now.isPending}
                                   onClick={() => now.mutate(db.database)}
                                 >
-                                  Dump nu
-                                </Button>
+                                  {tr("c.databases.dumps.dump_nu")}</Button>
                               </td>
                             )}
                           </tr>
@@ -120,20 +114,20 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
                 </div>
               )}
               <div>
-                <h3 className="mb-1 font-medium">Alle dumps</h3>
+                <h3 className="mb-1 font-medium">{tr("c.databases.dumps.alle_dumps")}</h3>
                 {d.dumps.length === 0 ? (
-                  <p className="text-slate-500">Nog geen dump gemaakt.</p>
+                  <p className="text-slate-500">{tr("c.databases.dumps.nog_geen_dump_gemaakt")}</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className={tableClass}>
                       <thead>
                         <tr>
-                          <th className={thClass}>Gemaakt</th>
-                          <th className={thClass}>Database</th>
-                          <th className={thClass}>Node</th>
-                          <th className={thClass}>Grootte</th>
-                          <th className={thClass}>Tabellen</th>
-                          <th className={thClass}>Controle</th>
+                          <th className={thClass}>{tr("common.gemaakt")}</th>
+                          <th className={thClass}>{tr("common.database")}</th>
+                          <th className={thClass}>{tr("common.node")}</th>
+                          <th className={thClass}>{tr("common.grootte")}</th>
+                          <th className={thClass}>{tr("common.tabellen")}</th>
+                          <th className={thClass}>{tr("common.controle")}</th>
                           {isAdmin && <th className={thClass} />}
                         </tr>
                       </thead>
@@ -153,7 +147,7 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
                 )}
                 {d.dumps.length > 15 && (
                   <Button variant="ghost" className="mt-1" onClick={() => setAll(!all)}>
-                    {all ? "Minder tonen" : `Alle ${d.dumps.length} tonen`}
+                    {all ? tr("c.databases.dumps.minder_tonen") : tr("c.databases.dumps.alle_tonen", { count: d.dumps.length })}
                   </Button>
                 )}
               </div>
@@ -172,13 +166,10 @@ export function DumpsCard({ clusterId, comp, isAdmin }: { clusterId: string; com
 }
 
 function Schedule({ s }: { s: ComponentBackupSettings }) {
-  if (!s.on) return <>De nachtelijke dump staat uit; Dump nu werkt wel.</>;
+  if (!s.on) return <>{tr("c.databases.dumps.de_nachtelijke_dump_staat_uit")}</>;
   return (
     <>
-      Elke dag om {s.at} een dump van elke database, {s.keep_days} {s.keep_days === 1 ? "dag" : "dagen"} bewaard
-      {s.next_at ? `; de volgende ${backupTimeFmt.format(new Date(s.next_at))}` : ""}. De nieuwste goede dump van een database
-      blijft altijd staan.
-    </>
+      {tr("c.databases.dumps.elke_dag_om_een_dump", { at: s.at, keep_days: s.keep_days })}{" "}{s.keep_days === 1 ? tr("c.databases.dumps.dag") : tr("c.databases.dumps.dagen")} {" "}{tr("c.databases.dumps.bewaard")}{s.next_at ? tr("c.databases.dumps.de_volgende", { backupTimeFmt: backupTimeFmt.format(new Date(s.next_at)) }) : ""}{tr("c.databases.dumps.de_nieuwste_goede_dump_van")}</>
   );
 }
 
@@ -189,7 +180,7 @@ function DumpRow({ x, isAdmin, busy, onRestore }: { x: ComponentDump; isAdmin: b
     <tr>
       <td className={tdClass + " whitespace-nowrap"}>
         {backupTimeFmt.format(new Date(x.started_at))}
-        <span className="block text-xs text-slate-500">{x.trigger === "manual" ? "met Dump nu" : x.trigger === "reinit" ? "vóór heropbouw replica" : x.trigger === "preupdate" ? "vóór een update" : "nachtelijk"}</span>
+        <span className="block text-xs text-slate-500">{x.trigger === "manual" ? tr("c.databases.dumps.met_dump_nu") : x.trigger === "reinit" ? tr("c.databases.dumps.voor_heropbouw_replica") : x.trigger === "preupdate" ? tr("c.databases.dumps.voor_een_update") : tr("c.databases.dumps.nachtelijk")}</span>
       </td>
       <td className={tdClass}>{x.database}</td>
       <td className={tdClass}>{x.node}</td>
@@ -198,7 +189,7 @@ function DumpRow({ x, isAdmin, busy, onRestore }: { x: ComponentDump; isAdmin: b
         {usable && x.raw_bytes > 0 && <span className="block text-xs text-slate-500">{formatBytes(x.raw_bytes)} SQL</span>}
       </td>
       <td className={tdClass}>
-        {!usable ? none : x.tables >= x.tables_expected ? x.tables : `${x.tables} van ${x.tables_expected}`}
+        {!usable ? none : x.tables >= x.tables_expected ? x.tables : tr("c.databases.dumps.van", { tables: x.tables, tables_expected: x.tables_expected })}
       </td>
       <td className={tdClass}>
         <Badge tone={st.tone}>{st.label}</Badge>
@@ -208,8 +199,7 @@ function DumpRow({ x, isAdmin, busy, onRestore }: { x: ComponentDump; isAdmin: b
         <td className={tdClass + " text-right whitespace-nowrap"}>
           {usable && (
             <Button variant="ghost" disabled={busy} onClick={onRestore}>
-              Terugzetten
-            </Button>
+              {tr("common.terugzetten")}</Button>
           )}
         </td>
       )}
@@ -233,7 +223,7 @@ function SettingsDialog({
   const [at, setAt] = useState(s.at);
   const [keep, setKeep] = useState(String(s.keep_days));
   return (
-    <Modal title="Nachtelijke dump instellen" onClose={onClose}>
+    <Modal title={tr("c.databases.dumps.nachtelijke_dump_instellen")} onClose={onClose}>
       <form
         className="space-y-4 text-sm"
         onSubmit={(e) => {
@@ -244,31 +234,29 @@ function SettingsDialog({
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setOn(e.target.checked)} />
           <span>
-            Elke dag een dump van elke database
-            <span className="block text-xs text-slate-500">
+            {tr("c.databases.dumps.elke_dag_een_dump_van")}<span className="block text-xs text-slate-500">
               {comp.engine === "postgresql"
-                ? "Op de primary: op een replica breekt PostgreSQL een lange dump af zodra de primary iets opruimt dat de dump nog leest."
-                : "Op een node zonder het VIP, zodat de node waar de app naar schrijft geen extra werk krijgt."}
+                ? tr("c.databases.dumps.op_de_primary_op_een")
+                : tr("c.databases.dumps.op_een_node_zonder_het")}
             </span>
           </span>
         </label>
         <Field
-          label="Om"
+          label={tr("c.databases.dumps.om")}
           htmlFor="dump-at"
-          hint="Uu:mm in de tijdzone van ClusterForge. Standaard 02:00, buiten het testvenster."
+          hint={tr("c.databases.dumps.uu_mm_in_de_tijdzone")}
         >
           <Input id="dump-at" inputMode="numeric" placeholder="02:00" value={at} onChange={(e) => setAt(e.target.value)} />
         </Field>
-        <Field label="Bewaren" htmlFor="dump-keep" hint="Dagen, van 1 tot 90. De nieuwste goede dump blijft altijd staan.">
+        <Field label={tr("common.bewaren_2")} htmlFor="dump-keep" hint={tr("c.databases.dumps.dagen_van_1_tot_90")}>
           <Input id="dump-keep" type="number" min={1} max={90} value={keep} onChange={(e) => setKeep(e.target.value)} />
         </Field>
         {set.isError && <Alert>{set.error.message}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={set.isPending || at === "" || keep === ""}>
-            {set.isPending ? "Bezig…" : "Bewaren"}
+            {set.isPending ? tr("common.bezig_3") : tr("common.bewaren_2")}
           </Button>
         </div>
       </form>
@@ -291,18 +279,15 @@ function RestoreDialog({
   const [target, setTarget] = useState("");
   const done = restore.data;
   return (
-    <Modal title={`Dump van ${dump.database} terugzetten`} onClose={onClose}>
+    <Modal title={tr("c.databases.dumps.dump_van_terugzetten", { database: dump.database })} onClose={onClose}>
       {done ? (
         <div className="space-y-4 text-sm">
           <p>
-            {dump.node} zet de dump terug in <strong>{done.target}</strong>. Als de taak klaar is, staat {done.target} bij
-            Databases op deze pagina.
-          </p>
+            {tr("c.databases.dumps.zet_de_dump_terug_in", { node: dump.node })}{" "}<strong>{done.target}</strong>{tr("c.databases.dumps.als_de_taak_klaar_is", { target: done.target })}</p>
           <div className="flex justify-end gap-2">
             <Link href={`/taken/detail?id=${done.job.id}`} className={linkClass + " self-center"}>
-              Bekijk de taak
-            </Link>
-            <Button onClick={onClose}>Klaar</Button>
+              {tr("c.databases.dumps.bekijk_de_taak")}</Link>
+            <Button onClick={onClose}>{tr("common.klaar")}</Button>
           </div>
         </div>
       ) : (
@@ -314,11 +299,9 @@ function RestoreDialog({
           }}
         >
           <p>
-            De dump van {backupTimeFmt.format(new Date(dump.started_at))} op {dump.node} ({formatBytes(dump.size_bytes)}) komt in
-            een nieuwe database naast {dump.database}. {dump.database} zelf blijft zoals ze is, en de apps merken er niets van.
-          </p>
-          {dump.status === "suspect" && <Alert>Deze dump is verdacht: {dump.message}</Alert>}
-          <Field label="Nieuwe database" htmlFor="restore-target" hint="Kleine letters, cijfers en _. Ze mag nog niet bestaan.">
+            {tr("c.databases.dumps.de_dump_van")}{" "}{backupTimeFmt.format(new Date(dump.started_at))} {" "}{tr("c.databases.dumps.op_komt_in_een_nieuwe", { node: dump.node, formatBytes: formatBytes(dump.size_bytes), database: dump.database })}</p>
+          {dump.status === "suspect" && <Alert>{tr("c.databases.dumps.deze_dump_is_verdacht", { message: dump.message })}</Alert>}
+          <Field label={tr("c.databases.dumps.nieuwe_database")} htmlFor="restore-target" hint={tr("c.databases.dumps.kleine_letters_cijfers_en_ze")}>
             <Input
               id="restore-target"
               value={target}
@@ -329,27 +312,19 @@ function RestoreDialog({
           </Field>
           {comp.engine === "postgresql" ? (
             <p className="text-slate-600 dark:text-slate-400">
-              PostgreSQL schrijft alleen op de primary. ClusterForge maakt daar een tijdelijke beheerder, de agent op {dump.node}{" "}
-              zet de dump ermee over het netwerk terug, en daarna is de beheerder weer weg. De nieuwe database krijgt dezelfde
-              eigenaar als {dump.database}. Daarna staat ze bij Databases, met haar grootte en tabellen, zodat je ze kunt
-              vergelijken; als root op de primary kun je erin kijken met{" "}
-              <code>runuser -u postgres -- psql {target || dump.restore_name}</code>. Gebruikers zitten niet in een dump. Weghalen
-              kan bij Databases, met de naam.
-            </p>
+              {tr("c.databases.dumps.postgresql_schrijft_alleen_op_de", { node: dump.node })}{" "}
+              {tr("c.databases.dumps.zet_de_dump_ermee_over", { database: dump.database })}{" "}
+              <code>runuser -u postgres -- psql {target || dump.restore_name}</code>{tr("c.databases.dumps.gebruikers_zitten_niet_in_een")}</p>
           ) : (
             <p className="text-slate-600 dark:text-slate-400">
-              Daarna staat ze bij Databases, met haar grootte en tabellen, zodat je ze kunt vergelijken; als root op een node kun
-              je erin kijken met <code>mariadb {target || dump.restore_name}</code>. Gebruikers zitten niet in een dump. Weghalen
-              kan bij Databases, met de naam.
-            </p>
+              {tr("c.databases.dumps.daarna_staat_ze_bij_databases")}{" "}<code>mariadb {target || dump.restore_name}</code>{tr("c.databases.dumps.gebruikers_zitten_niet_in_een")}</p>
           )}
           {restore.isError && <Alert>{restore.error.message}</Alert>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button type="submit" disabled={restore.isPending}>
-              {restore.isPending ? "Bezig…" : "Terugzetten"}
+              {restore.isPending ? tr("common.bezig_3") : tr("common.terugzetten")}
             </Button>
           </div>
         </form>
@@ -365,24 +340,22 @@ export function DatabaseBackupsCard() {
   const items = q.data?.items ?? [];
   if (q.isLoading || (q.isSuccess && items.length === 0)) return null;
   return (
-    <Card title="Databases">
+    <Card title={tr("common.databases")}>
       {q.isError ? (
         <Alert>{q.error.message}</Alert>
       ) : (
         <div className="space-y-3 text-sm">
           <p className="text-slate-600 dark:text-slate-400">
-            De nachtelijke dump van elke database van een cluster met een database van ClusterForge. Zo&apos;n dump zet je terug
-            naast de bestaande database, zonder de hele VM.
-          </p>
+            {tr("c.databases.dumps.de_nachtelijke_dump_van_elke")}</p>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Cluster</th>
-                  <th className={thClass}>Database</th>
-                  <th className={thClass}>Nieuwste goede dump</th>
-                  <th className={thClass}>Grootte</th>
-                  <th className={thClass}>Stand</th>
+                  <th className={thClass}>{tr("common.cluster")}</th>
+                  <th className={thClass}>{tr("common.database")}</th>
+                  <th className={thClass}>{tr("c.databases.dumps.nieuwste_goede_dump")}</th>
+                  <th className={thClass}>{tr("common.grootte")}</th>
+                  <th className={thClass}>{tr("common.stand")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -400,12 +373,10 @@ export function DatabaseBackupsCard() {
                       </td>
                       <td className={tdClass + " font-medium"}>{it.database}</td>
                       <td className={tdClass}>
-                        {it.latest ? `${ago(it.latest.finished_at ?? it.latest.started_at)} op ${it.latest.node}` : "nog geen"}
+                        {it.latest ? tr("c.databases.dumps.op", { ago: ago(it.latest.finished_at ?? it.latest.started_at), node: it.latest.node }) : tr("common.nog_geen")}
                         {it.failed && (
                           <span className="block min-w-56 text-xs text-red-700 dark:text-red-400">
-                            Laatste poging {dumpStatus[it.failed.status].label}
-                            {it.failed.message && `: ${it.failed.message}`}
-                          </span>
+                            {tr("c.databases.dumps.laatste_poging_2", { label: dumpStatus[it.failed.status].label, v: it.failed.message && `: ${it.failed.message}` })}</span>
                         )}
                       </td>
                       <td className={tdClass}>{it.latest ? formatBytes(it.latest.size_bytes) : none}</td>

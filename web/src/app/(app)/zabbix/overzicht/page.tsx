@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { CoverageCard, HostMap, NowCard, ProblemTrend, StateBand, Tiles, ZabbixPage, ZabbixSelf } from "@/components/zabbix/Zabbix";
 import { MaintenanceCard } from "@/components/zabbix/Maintenance";
 import type { ZabbixWindow } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 export default function ZabbixOverviewPage() {
   return (
@@ -21,12 +22,7 @@ function Overview() {
   const win: ZabbixWindow = v === "7d" || v === "30d" ? v : "24h";
   const setWin = (w: ZabbixWindow) => router.replace(w === "24h" ? "/zabbix/overzicht" : `/zabbix/overzicht?venster=${w}`, { scroll: false });
   return (
-    <ZabbixPage
-      title="Zabbix"
-      description="Wat Zabbix ziet, gekoppeld aan je clusters en nodes: open problemen, bereikbaarheid, de proxy en de gezondheid van Zabbix zelf. Elke minuut opgehaald."
-      window={win}
-      onWindow={setWin}
-    >
+    <ZabbixPage title={tr("common.zabbix")} description={tr("p.zabbix.overzicht.wat_zabbix_ziet_gekoppeld_aan")} window={win} onWindow={setWin}>
       {(o) => (
         <>
           <StateBand o={o} />

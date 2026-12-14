@@ -17,6 +17,7 @@ import {
   type MigrationTarget,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function MigratePage() {
   return (
@@ -33,19 +34,16 @@ function MigrateInner() {
   const component = params.get("component") ?? "";
   const plan = useMigrationPlan(source, db, component);
   const p = plan.data;
-  if (source === "" || db === "") return <Alert>Geen database opgegeven; kies er een bij Databases.</Alert>;
+  if (source === "" || db === "") return <Alert>{tr("p.databases.verhuizen.geen_database_opgegeven_kies_er")}</Alert>;
   return (
     <div className="space-y-6">
       <PageHeader
         title={`${db} verhuizen`}
         description={
           <>
-            Van {p ? p.source.name : "de oude server"} naar de {p ? engineName(p) : "database"} op de nodes van een app.
-            ClusterForge toont eerst wat er mee moet en wat in de weg staat; een proefverhuizing importeert een kopie terwijl de
-            app gewoon doorwerkt, en de echte verhuizing gebeurt met de app even in onderhoud. Terug naar{" "}
+            {tr("common.van_2")}{" "}{p ? p.source.name : tr("p.databases.verhuizen.de_oude_server")} {" "}{tr("p.databases.verhuizen.naar_de")}{" "}{p ? engineName(p) : tr("p.databases.verhuizen.database")} {" "}{tr("p.databases.verhuizen.op_de_nodes_van_een")}{" "}
             <Link href="/databases" className="underline">
-              Databases
-            </Link>
+              {tr("common.databases")}</Link>
             .
           </>
         }
@@ -99,7 +97,7 @@ function SourceCard({ p }: { p: MigrationPlan }) {
       title={
         <span className="flex flex-wrap items-center gap-2">
           <span>
-            Van{" "}
+            {tr("common.van_2")}{" "}
             {looseNode ? (
               <>
                 <Link href={`/nodes/detail?id=${looseNode}`} className="text-brand-700 hover:underline dark:text-sky-300">
@@ -129,53 +127,53 @@ function SourceCard({ p }: { p: MigrationPlan }) {
     >
       <p className="mb-4 text-sm text-slate-700 dark:text-slate-300">{s.summary}</p>
       <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <Item label="Database">
+        <Item label={tr("common.database")}>
           <span className="font-mono">{p.database}</span>
         </Item>
         {i && (
           <>
-            <Item label="Grootte">
-              {formatBytes(i.size_bytes)} {pg ? "voor de hele database" : "aan data en indexen"}
+            <Item label={tr("common.grootte")}>
+              {formatBytes(i.size_bytes)} {pg ? tr("p.databases.verhuizen.voor_de_hele_database") : tr("p.databases.verhuizen.aan_data_en_indexen")}
             </Item>
-            <Item label="Tabellen">
-              {plural(i.tables, "tabel", "tabellen")}, ongeveer {plural(i.rows, "rij", "rijen")}
+            <Item label={tr("common.tabellen")}>
+              {plural(i.tables, "tabel", "tabellen")}{tr("p.databases.verhuizen.ongeveer")}{" "}{plural(i.rows, "rij", "rijen")}
             </Item>
-            <Item label="Andere objecten">{objects}</Item>
+            <Item label={tr("p.databases.verhuizen.andere_objecten")}>{objects}</Item>
             {pg ? (
               <>
-                <Item label="Eigenaar">
+                <Item label={tr("p.databases.verhuizen.eigenaar")}>
                   <span className="font-mono">{i.owner || "–"}</span>
                 </Item>
-                <Item label="Encoding">{i.charset}</Item>
-                <Item label="Extensies">
-                  <span className="font-mono text-xs">{i.extensions.join(", ") || "geen"}</span>
+                <Item label={tr("p.databases.verhuizen.encoding")}>{i.charset}</Item>
+                <Item label={tr("p.databases.verhuizen.extensies")}>
+                  <span className="font-mono text-xs">{i.extensions.join(", ") || tr("common.geen_2")}</span>
                 </Item>
               </>
             ) : (
-              <Item label="Tekenset">
+              <Item label={tr("p.databases.verhuizen.tekenset")}>
                 {i.charset} <span className="text-slate-500">({i.collation})</span>
               </Item>
             )}
-            <Item label="Versie">{i.version}</Item>
+            <Item label={tr("common.versie")}>{i.version}</Item>
           </>
         )}
-        <Item label="Servers">{s.servers.join(", ") || "–"}</Item>
+        <Item label={tr("p.databases.verhuizen.servers")}>{s.servers.join(", ") || "–"}</Item>
         {s.node && (
-          <Item label="Gelezen op">
+          <Item label={tr("p.databases.verhuizen.gelezen_op")}>
             {s.node}
             {s.address && (
               <span className="text-slate-500">
                 {" "}
-                · bereikbaar op <span className="font-mono">{`${s.address}:${s.port}`}</span>
-                {s.via === "vip" && " (het VIP)"}
+                {tr("p.databases.verhuizen.bereikbaar_op")}{" "}<span className="font-mono">{`${s.address}:${s.port}`}</span>
+                {s.via === "vip" && tr("p.databases.verhuizen.het_vip")}
               </span>
             )}
           </Item>
         )}
       </dl>
-      <h3 className="mt-6 mb-2 text-sm font-semibold">Gebruikt door, de laatste 30 dagen</h3>
+      <h3 className="mt-6 mb-2 text-sm font-semibold">{tr("p.databases.verhuizen.gebruikt_door_de_laatste_30")}</h3>
       {p.clients.length === 0 ? (
-        <p className="text-sm text-slate-500">Niemand, volgens wat ClusterForge zag.</p>
+        <p className="text-sm text-slate-500">{tr("p.databases.verhuizen.niemand_volgens_wat_clusterforge_zag")}</p>
       ) : (
         <ul className="space-y-1 text-sm">
           {p.clients.map((u) => (
@@ -195,14 +193,14 @@ function SourceCard({ p }: { p: MigrationPlan }) {
                   {u.name}
                 </Link>
               ) : u.kind === "local" ? (
-                <span>op de databasenode zelf</span>
+                <span>{tr("p.databases.verhuizen.op_de_databasenode_zelf")}</span>
               ) : (
                 <span>
-                  onbekend adres <span className="font-mono text-xs">{u.name}</span>
+                  {tr("common.onbekend_adres")}{" "}<span className="font-mono text-xs">{u.name}</span>
                 </span>
               )}{" "}
               <span className="text-xs text-slate-500">
-                {u.nodes.length > 0 && `${u.nodes.join(", ")} · `}als {u.db_users.join(", ")} ·{" "}
+                {u.nodes.length > 0 && `${u.nodes.join(", ")} · `}{tr("p.databases.verhuizen.als", { db_users: u.db_users.join(", ") })}{" "}
                 {u.connections > 0 ? `${u.connections} verbonden` : `laatst ${ago(u.last_seen)}`}
               </span>
             </li>
@@ -225,29 +223,27 @@ function TargetCard({ p }: { p: MigrationPlan }) {
   };
   if (p.targets.length === 0) {
     return (
-      <Card title="Naar">
+      <Card title={tr("common.naar")}>
         <Empty>
-          Nog geen cluster met een {engineName(p)} van ClusterForge. Voeg er een toe met Database toevoegen bij het cluster van de
-          app, of rol een nieuw cluster uit met Database erbij. Daarna kies je het hier.
-        </Empty>
+          {tr("p.databases.verhuizen.nog_geen_cluster_met_een", { engineName: engineName(p) })}</Empty>
       </Card>
     );
   }
   const t = p.target;
   return (
-    <Card title="Naar">
+    <Card title={tr("common.naar")}>
       <div className="max-w-md">
         <Field
-          label="Cluster"
+          label={tr("common.cluster")}
           htmlFor="target"
-          hint={`De clusters met een ${engineName(p)} van ClusterForge op hun eigen nodes.`}
+          hint={tr("p.databases.verhuizen.de_clusters_met_een_van", { engineName: engineName(p) })}
         >
           <Select id="target" value={t?.component_id ?? ""} onChange={(e) => choose(e.target.value)}>
-            {!t && <option value="">Kies het cluster van de app</option>}
+            {!t && <option value="">{tr("p.databases.verhuizen.kies_het_cluster_van_de")}</option>}
             {p.targets.map((o) => (
               <option key={o.component_id} value={o.component_id}>
                 {o.cluster_name}
-                {o.suggested ? " (gebruikt de database nu)" : ""}
+                {o.suggested ? tr("p.databases.verhuizen.gebruikt_de_database_nu") : ""}
               </option>
             ))}
           </Select>
@@ -263,56 +259,54 @@ function TargetDetails({ t, p }: { t: MigrationTarget; p: MigrationPlan }) {
   const pg = isPG(p);
   return (
     <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-      <Item label={pg ? "Importeert op de primary" : "Importeert op"}>
+      <Item label={pg ? tr("p.databases.verhuizen.importeert_op_de_primary") : tr("p.databases.verhuizen.importeert_op")}>
         <Link href={`/clusters/detail?id=${t.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
           {t.cluster_name}
         </Link>
-        , node {t.node}
-      </Item>
-      <Item label="Versie">{t.version || "–"}</Item>
-      <Item label="Adres voor de app">
+        {tr("p.databases.verhuizen.node", { node: t.node })}</Item>
+      <Item label={tr("common.versie")}>{t.version || "–"}</Item>
+      <Item label={tr("p.databases.verhuizen.adres_voor_de_app")}>
         <span className="font-mono">{t.address ? `${t.address}:${t.port}` : "–"}</span>
       </Item>
       {pg ? (
-        <Item label="Al op het cluster">{formatBytes(t.data_bytes)} aan databases</Item>
+        <Item label={tr("p.databases.verhuizen.al_op_het_cluster")}>{tr("p.databases.verhuizen.aan_databases", { formatBytes: formatBytes(t.data_bytes) })}</Item>
       ) : (
-        <Item label="Buffer pool">
+        <Item label={tr("p.databases.verhuizen.buffer_pool")}>
           {formatBytes(t.buffer_pool_bytes)}
-          <span className="text-slate-500">, al {formatBytes(t.data_bytes)} aan databases</span>
+          <span className="text-slate-500">{tr("p.databases.verhuizen.al_aan_databases", { formatBytes: formatBytes(t.data_bytes) })}</span>
         </Item>
       )}
-      <Item label="Vrije schijf">
+      <Item label={tr("p.databases.verhuizen.vrije_schijf")}>
         {t.disks.length === 0
           ? "–"
           : t.disks.map((d) => (
               <div key={d.hostname}>
-                {d.hostname}: {formatBytes(d.free_bytes)} <span className="text-slate-500">op {d.mount}</span>
+                {d.hostname}: {formatBytes(d.free_bytes)} <span className="text-slate-500">{tr("p.databases.verhuizen.op", { mount: d.mount })}</span>
               </div>
             ))}
       </Item>
-      <Item label="Oude server bereikt">
+      <Item label={tr("p.databases.verhuizen.oude_server_bereikt")}>
         {!r ? (
           "–"
         ) : r.reached ? (
           <span className="flex flex-wrap items-center gap-1">
-            <Badge tone="green">ja</Badge>
-            {r.tls ? <Badge tone="green">TLS</Badge> : <Badge>zonder TLS</Badge>}
+            <Badge tone="green">{tr("common.ja")}</Badge>
+            {r.tls ? <Badge tone="green">TLS</Badge> : <Badge>{tr("p.databases.verhuizen.zonder_tls")}</Badge>}
           </span>
         ) : (
-          <Badge tone="red">nee</Badge>
+          <Badge tone="red">{tr("common.nee")}</Badge>
         )}
       </Item>
       {pg ? (
-        <Item label="Tijdelijke gebruiker">
-          lid van <span className="font-mono">{p.info?.owner || "de eigenaar"}</span>, alleen lezen
-          {r?.seen && (
+        <Item label={tr("p.databases.verhuizen.tijdelijke_gebruiker")}>
+          {tr("p.databases.verhuizen.lid_van")}{" "}<span className="font-mono">{p.info?.owner || tr("p.databases.verhuizen.de_eigenaar")}</span>{tr("p.databases.verhuizen.alleen_lezen")}{r?.seen && (
             <div className="text-xs text-slate-500">
-              de oude server ziet {t.node} als <span className="font-mono">{r.seen}</span>
+              {tr("p.databases.verhuizen.de_oude_server_ziet_als", { node: t.node })}{" "}<span className="font-mono">{r.seen}</span>
             </div>
           )}
         </Item>
       ) : (
-        <Item label="Tijdelijke gebruiker mag van">
+        <Item label={tr("p.databases.verhuizen.tijdelijke_gebruiker_mag_van")}>
           <span className="font-mono text-xs">{t.hosts.join(", ") || "–"}</span>
         </Item>
       )}
@@ -323,9 +317,9 @@ function TargetDetails({ t, p }: { t: MigrationTarget; p: MigrationPlan }) {
 function FindingsCard({ p }: { p: MigrationPlan }) {
   const list = sortFindings(p.findings);
   return (
-    <Card title="Controle">
+    <Card title={tr("common.controle")}>
       {list.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">Niets dat in de weg staat.</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{tr("p.databases.verhuizen.niets_dat_in_de_weg")}</p>
       ) : (
         <ul className="space-y-2 text-sm">
           {list.map((f, i) => (
@@ -344,33 +338,25 @@ function TrialCard({ p, loading }: { p: MigrationPlan; loading: boolean }) {
   const t = p.target;
   const proef = proefName(p.database);
   return (
-    <Card title="Proefverhuizing">
+    <Card title={tr("p.databases.verhuizen.proefverhuizing")}>
       <div className="space-y-3 text-sm text-slate-700 dark:text-slate-300">
         <p>
-          De proef haalt {p.database} op en importeert hem als <span className="font-mono">{proef}</span>
-          {t ? ` op ${t.node}` : ""}, terwijl de app op de oude server doorwerkt. Daarna telt ClusterForge de rijen en objecten
-          aan beide kanten, meet hoe lang het duurde en haalt de kopie weer weg.
-        </p>
+          {tr("p.databases.verhuizen.de_proef_haalt_op_en", { database: p.database })}{" "}<span className="font-mono">{proef}</span>
+          {t ? ` op ${t.node}` : ""}{tr("p.databases.verhuizen.terwijl_de_app_op_de")}</p>
         <p>
-          Op de oude server maakt de proef een tijdelijke gebruiker die alleen mag lezen, met een wachtwoord dat nergens bewaard
-          wordt; na de proef is die weer weg. Kleine verschillen in rijen zijn normaal, want de app schrijft intussen verder.
-        </p>
+          {tr("p.databases.verhuizen.op_de_oude_server_maakt")}</p>
         {isPG(p) && (
           <p>
-            De kopie van de proef heeft geen eigenaars en rechten: de rollen van de app staan nog niet op het nieuwe cluster. De
-            echte verhuizing neemt ze mee.
-          </p>
+            {tr("p.databases.verhuizen.de_kopie_van_de_proef")}</p>
         )}
       </div>
       {p.active?.kind === "component.migrate_trial" && (
         <div className="mt-4">
           <Alert kind="info">
-            Er loopt nu een proef: {p.active.title}.{" "}
+            {tr("p.databases.verhuizen.er_loopt_nu_een_proef", { title: p.active.title })}{" "}
             <Link href={`/taken/detail?id=${p.active.job_id}`} className="underline">
-              Volg de taak
-            </Link>
-            ; het verslag verschijnt hieronder als ze klaar is.
-          </Alert>
+              {tr("common.volg_de_taak")}</Link>
+            {tr("p.databases.verhuizen.het_verslag_verschijnt_hieronder_als")}</Alert>
         </div>
       )}
       {start.isError && (
@@ -385,14 +371,14 @@ function TrialCard({ p, loading }: { p: MigrationPlan; loading: boolean }) {
             if (t) start.mutate({ source: p.source.key, database: p.database, component_id: t.component_id });
           }}
         >
-          {start.isPending ? "Bezig…" : "Proefverhuizing starten"}
+          {start.isPending ? tr("common.bezig_3") : tr("p.databases.verhuizen.proefverhuizing_starten")}
         </Button>
         {!isAdmin ? (
-          <span className="text-sm text-slate-500">Alleen een beheerder kan een proef starten.</span>
+          <span className="text-sm text-slate-500">{tr("p.databases.verhuizen.alleen_een_beheerder_kan_een")}</span>
         ) : !t ? (
-          <span className="text-sm text-slate-500">Kies eerst het cluster waar de database naartoe gaat.</span>
+          <span className="text-sm text-slate-500">{tr("p.databases.verhuizen.kies_eerst_het_cluster_waar")}</span>
         ) : p.blocked ? (
-          <span className="text-sm text-slate-500">Los eerst op wat hierboven blokkeert.</span>
+          <span className="text-sm text-slate-500">{tr("p.databases.verhuizen.los_eerst_op_wat_hierboven")}</span>
         ) : null}
       </div>
     </Card>
@@ -407,17 +393,17 @@ function proefName(db: string) {
 }
 
 const statusInfo: Record<MigrationRun["status"], { label: string; tone: "blue" | "green" | "red" }> = {
-  running: { label: "Loopt", tone: "blue" },
-  ok: { label: "Gelukt", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
+  running: { label: tr("p.databases.verhuizen.loopt"), tone: "blue" },
+  ok: { label: tr("p.databases.verhuizen.gelukt"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
 };
 
 // Een verhuizing toont waar ze is; een proef alleen haar status.
 const stageInfo: Record<string, { label: string; tone: "blue" | "green" | "red" | "amber" | "slate" }> = {
-  copy: { label: "Kopieert", tone: "blue" },
-  copied: { label: "Wacht op overschakelen", tone: "amber" },
-  done: { label: "Verhuisd", tone: "green" },
-  cancelled: { label: "Geannuleerd", tone: "slate" },
+  copy: { label: tr("p.databases.verhuizen.kopieert"), tone: "blue" },
+  copied: { label: tr("p.databases.verhuizen.wacht_op_overschakelen"), tone: "amber" },
+  done: { label: tr("p.databases.verhuizen.verhuisd"), tone: "green" },
+  cancelled: { label: tr("p.databases.verhuizen.geannuleerd"), tone: "slate" },
 };
 
 function runState(r: MigrationRun) {
@@ -426,28 +412,28 @@ function runState(r: MigrationRun) {
   return statusInfo[r.status];
 }
 
-const objectLabel: Record<string, string> = { views: "views", routines: "routines", triggers: "triggers", events: "events" };
+const objectLabel: Record<string, string> = { views: tr("p.databases.verhuizen.views"), routines: "routines", triggers: tr("p.databases.verhuizen.triggers"), events: tr("p.databases.verhuizen.events") };
 const objectName = (kind: string, pg: boolean) => (pg && kind === "routines" ? "functies" : (objectLabel[kind] ?? kind));
 
 const when = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function Runs({ runs, pg }: { runs: MigrationRun[]; pg: boolean }) {
   return (
-    <Card title="Proeven en verhuizingen">
+    <Card title={tr("p.databases.verhuizen.proeven_en_verhuizingen")}>
       {runs.length === 0 ? (
-        <p className="text-sm text-slate-500">Nog geen proef of verhuizing van deze database.</p>
+        <p className="text-sm text-slate-500">{tr("p.databases.verhuizen.nog_geen_proef_of_verhuizing")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Gestart</th>
-                <th className={thClass}>Naar</th>
-                <th className={thClass}>Uitkomst</th>
-                <th className={`${thClass} text-right`}>Importeren</th>
-                <th className={`${thClass} text-right`}>Tellen</th>
-                <th className={`${thClass} text-right`}>Over het netwerk</th>
-                <th className={thClass}>Rijen en objecten</th>
+                <th className={thClass}>{tr("common.gestart")}</th>
+                <th className={thClass}>{tr("common.naar")}</th>
+                <th className={thClass}>{tr("common.uitkomst")}</th>
+                <th className={`${thClass} text-right`}>{tr("p.databases.verhuizen.importeren")}</th>
+                <th className={`${thClass} text-right`}>{tr("p.databases.verhuizen.tellen")}</th>
+                <th className={`${thClass} text-right`}>{tr("p.databases.verhuizen.over_het_netwerk")}</th>
+                <th className={thClass}>{tr("p.databases.verhuizen.rijen_en_objecten")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -473,8 +459,7 @@ function RunRow({ r, pg }: { r: MigrationRun; pg: boolean }) {
         {r.job_id && (
           <div>
             <Link href={`/taken/detail?id=${r.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
-              taak
-            </Link>
+              {tr("common.taak")}</Link>
           </div>
         )}
       </td>
@@ -482,17 +467,15 @@ function RunRow({ r, pg }: { r: MigrationRun; pg: boolean }) {
         <Link href={`/clusters/detail?id=${r.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
           {r.cluster_name}
         </Link>
-        {r.target_node && <div className="text-xs text-slate-500">op {r.target_node}</div>}
+        {r.target_node && <div className="text-xs text-slate-500">{tr("p.databases.verhuizen.op_2", { target_node: r.target_node })}</div>}
         {r.source_node && (
           <div className="text-xs text-slate-500">
-            van {r.source_node}
-            {r.source_address && ` (${r.source_address})`}
-          </div>
+            {tr("p.databases.verhuizen.van", { source_node: r.source_node, v: r.source_address && ` (${r.source_address})` })}</div>
         )}
       </td>
       <td className={`${tdClass} min-w-48`}>
         <span className="flex flex-wrap gap-1">
-          <Badge>{trial ? "Proef" : "Verhuizing"}</Badge>
+          <Badge>{trial ? tr("p.databases.verhuizen.proef") : tr("p.databases.verhuizen.verhuizing")}</Badge>
           <Badge tone={st.tone}>{st.label}</Badge>
         </span>
         {/* Bij een gelukte proef of kopie staat in het bericht wat de kolommen ernaast al tonen. */}
@@ -504,12 +487,10 @@ function RunRow({ r, pg }: { r: MigrationRun; pg: boolean }) {
       <td className={`${tdClass} min-w-56`}>
         {r.tables > 0 ? (
           <>
-            {plural(r.tables, "tabel", "tabellen")}, {nl(r.rows_source)} rijen oud en {nl(r.rows_target)} nieuw
-            {r.differences.length > 0 && (
+            {plural(r.tables, "tabel", "tabellen")}{tr("p.databases.verhuizen.rijen_oud_en_nieuw", { nl: nl(r.rows_source), nl2: nl(r.rows_target) })}{r.differences.length > 0 && (
               <details className="mt-1">
                 <summary className="cursor-pointer text-xs text-slate-500">
-                  {plural(r.differences.length, "tabel", "tabellen")} met een ander aantal
-                  {trial ? ", want de app werkte door" : ""}
+                  {plural(r.differences.length, "tabel", "tabellen")} {" "}{tr("p.databases.verhuizen.met_een_ander_aantal")}{trial ? tr("p.databases.verhuizen.want_de_app_werkte_door") : ""}
                 </summary>
                 <ul className="mt-1 font-mono text-xs">
                   {r.differences.map((d) => (

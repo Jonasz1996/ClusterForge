@@ -20,6 +20,7 @@ import {
 import { ZabbixPage } from "@/components/zabbix/Zabbix";
 import { useIsAdmin } from "@/lib/inventory";
 import { rangeLabel, useZabbixBoards, type ZabbixOverview, type ZabbixRange, type ZabbixWindow } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 export default function ZabbixDashboardsPage() {
   return (
@@ -94,8 +95,8 @@ function Dashboards() {
 
   return (
     <ZabbixPage
-      title="Zabbix-dashboards"
-      description="Vaste dashboards met de gegevens uit Zabbix, zoals in Grafana, en je eigen dashboards: kies een dashboard, de periode en hoe vaak het ververst. Kiosk zet het op volledig scherm voor een tv."
+      title={tr("p.zabbix.dashboards.zabbix_dashboards")}
+      description={tr("p.zabbix.dashboards.vaste_dashboards_met_de_gegevens")}
       window={win}
       onWindow={(w) => go(d, w)}
     >
@@ -113,7 +114,7 @@ function Dashboards() {
         ) : (
           <div ref={kiosk.ref} className={cx("space-y-4", kiosk.on && "overflow-auto bg-slate-50 p-6 dark:bg-slate-950")}>
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <Tabs tabs={tabs} value={d} onChange={(k) => go(k, win)} label="Dashboard" className="w-full min-w-0 lg:w-auto lg:flex-1" />
+              <Tabs tabs={tabs} value={d} onChange={(k) => go(k, win)} label={tr("p.zabbix.dashboards.dashboard")} className="w-full min-w-0 lg:w-auto lg:flex-1" />
               <div className="flex flex-wrap items-center gap-2">
                 <RefreshPicker value={refresh} onChange={setRefresh} />
                 <KioskButton on={kiosk.on} toggle={kiosk.toggle} />
@@ -124,27 +125,23 @@ function Dashboards() {
                 {own && admin && (
                   <>
                     <Button variant="secondary" onClick={() => setEditing(own.id)}>
-                      Bewerken
-                    </Button>
+                      {tr("common.bewerken")}</Button>
                     <Button variant="secondary" onClick={() => actions.copy(own)} disabled={actions.busy}>
-                      Kopie maken
-                    </Button>
+                      {tr("p.zabbix.dashboards.kopie_maken")}</Button>
                   </>
                 )}
                 {own && (
                   <Button variant="secondary" onClick={() => exportBoard(own)}>
-                    Exporteren
-                  </Button>
+                    {tr("common.exporteren")}</Button>
                 )}
                 {own && admin && (
                   <Button variant="secondary-danger" onClick={() => void actions.remove(own)} disabled={actions.busy}>
-                    Weggooien
-                  </Button>
+                    {tr("p.zabbix.dashboards.weggooien")}</Button>
                 )}
                 {admin && (
                   <span className="ml-auto flex flex-wrap gap-2">
                     <Select
-                      aria-label="Nieuw dashboard uit een sjabloon"
+                      aria-label={tr("p.zabbix.dashboards.nieuw_dashboard_uit_een_sjabloon")}
                       value=""
                       disabled={actions.busy}
                       onChange={(e) => {
@@ -153,7 +150,7 @@ function Dashboards() {
                       }}
                       className="!w-auto"
                     >
-                      <option value="">Uit een sjabloon…</option>
+                      <option value="">{tr("p.zabbix.dashboards.uit_een_sjabloon")}</option>
                       {boardTemplates.map((t) => (
                         <option key={t.key} value={t.key} title={t.description}>
                           {t.label}
@@ -161,9 +158,8 @@ function Dashboards() {
                       ))}
                     </Select>
                     <Button variant="secondary" onClick={() => file.current?.click()} disabled={actions.busy}>
-                      Importeren
-                    </Button>
-                    <Button onClick={() => setEditing("new")}>+ Nieuw dashboard</Button>
+                      {tr("p.zabbix.dashboards.importeren")}</Button>
+                    <Button onClick={() => setEditing("new")}>{tr("p.zabbix.dashboards.nieuw_dashboard")}</Button>
                     <input
                       ref={file}
                       type="file"
@@ -185,8 +181,8 @@ function Dashboards() {
                 {(usesHostChoice(own.panels) || own.panels.some((p) => p.type === "graph")) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {usesHostChoice(own.panels) && (
-                      <Select aria-label="Host" value={host} onChange={(e) => go(d, win, { host: e.target.value })} className="!w-auto">
-                        <option value="">Kies een host…</option>
+                      <Select aria-label={tr("common.host")} value={host} onChange={(e) => go(d, win, { host: e.target.value })} className="!w-auto">
+                        <option value="">{tr("p.zabbix.dashboards.kies_een_host")}</option>
                         {[...o.hosts]
                           .sort((a, b) => (a.node?.hostname ?? a.name).localeCompare(b.node?.hostname ?? b.name))
                           .map((h) => (
@@ -197,12 +193,11 @@ function Dashboards() {
                       </Select>
                     )}
                     {own.panels.some((p) => p.type === "graph") && (
-                      <Select aria-label="Venster van de grafieken" value={bereik} onChange={(e) => go(d, win, { bereik: e.target.value })} className="!w-auto">
-                        <option value="">Grafieken: elk hun eigen venster</option>
+                      <Select aria-label={tr("p.zabbix.dashboards.venster_van_de_grafieken")} value={bereik} onChange={(e) => go(d, win, { bereik: e.target.value })} className="!w-auto">
+                        <option value="">{tr("p.zabbix.dashboards.grafieken_elk_hun_eigen_venster")}</option>
                         {(Object.keys(rangeLabel) as ZabbixRange[]).map((r) => (
                           <option key={r} value={r}>
-                            Grafieken: laatste {rangeLabel[r]}
-                          </option>
+                            {tr("p.zabbix.dashboards.grafieken_laatste", { v: rangeLabel[r] })}</option>
                         ))}
                       </Select>
                     )}
@@ -219,7 +214,7 @@ function Dashboards() {
                 {d === "problemen" && <ProblemsDashboard win={win} />}
               </>
             ) : (
-              <p className="text-sm text-slate-500">Laden…</p>
+              <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             )}
           </div>
         )

@@ -17,6 +17,7 @@ import {
   type RetireSource,
 } from "@/lib/databases";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // De laatste dump staat op de node in deze map, per database.
 const dumpDir = "/var/backups/clusterforge-db";
@@ -32,7 +33,7 @@ function engineText(e: string) {
 }
 
 function names(list: string[]) {
-  return list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} en ${list[list.length - 1]}`;
+  return list.length <= 1 ? list.join("") : tr("c.databases.retire.en", { list: list.slice(0, -1).join(", "), v: list[list.length - 1] });
 }
 
 function upper(s: string) {
@@ -58,36 +59,34 @@ export function RetireSection({ r }: { r: MigrationRun }) {
   return (
     <section className="space-y-2 rounded border border-slate-200 p-3 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300">
       <h3 className="flex flex-wrap items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
-        Oude database afbouwen
-        {r.retired_at ? (
-          <Badge tone="green">afgebouwd op {at(r.retired_at)}</Badge>
+        {tr("c.databases.retire.oude_database_afbouwen")}{r.retired_at ? (
+          <Badge tone="green">{tr("c.databases.retire.afgebouwd_op")}{" "}{at(r.retired_at)}</Badge>
         ) : mv?.active ? (
-          <Badge tone="blue">loopt</Badge>
+          <Badge tone="blue">{tr("c.databases.retire.loopt")}</Badge>
         ) : mv?.ready ? (
-          <Badge tone="amber">kan nu</Badge>
+          <Badge tone="amber">{tr("c.databases.retire.kan_nu")}</Badge>
         ) : mv?.ready_at ? (
-          <Badge>vanaf {at(mv.ready_at)}</Badge>
+          <Badge>{tr("c.databases.retire.vanaf")}{" "}{at(mv.ready_at)}</Badge>
         ) : null}
       </h3>
       {r.retired_at ? (
         <Retired r={r} />
       ) : mv?.active ? (
         <Alert kind="info">
-          Het afbouwen loopt: {mv.active.title}.{" "}
+          {tr("c.databases.retire.het_afbouwen_loopt", { title: mv.active.title })}{" "}
           <Link href={`/taken/detail?id=${mv.active.job_id}`} className="underline">
-            Volg de taak
-          </Link>
+            {tr("common.volg_de_taak")}</Link>
           .
         </Alert>
       ) : q.isError ? (
         <Alert>{q.error.message}</Alert>
       ) : !mv ? (
-        <p className="text-slate-500">{q.isPending ? "Laden…" : "ClusterForge vindt de oude server niet meer."}</p>
+        <p className="text-slate-500">{q.isPending ? tr("common.laden") : tr("c.databases.retire.clusterforge_vindt_de_oude_server")}</p>
       ) : (
         <>
           {r.retire_message && (
             <Alert>
-              <p className="font-medium">Het vorige afbouwen lukte niet.</p>
+              <p className="font-medium">{tr("c.databases.retire.het_vorige_afbouwen_lukte_niet")}</p>
               <p className="whitespace-pre-line">{r.retire_message}</p>
             </Alert>
           )}
@@ -102,12 +101,11 @@ export function RetireSection({ r }: { r: MigrationRun }) {
 function Waiting({ r, mv }: { r: MigrationRun; mv: RetireMove }) {
   return (
     <p>
-      Afbouwen kan vanaf <strong>{mv.ready_at ? at(mv.ready_at) : "–"}</strong>:{" "}
+      {tr("c.databases.retire.afbouwen_kan_vanaf")}{" "}<strong>{mv.ready_at ? at(mv.ready_at) : "–"}</strong>:{" "}
       {mv.last_used && lastUseCounts(mv)
-        ? `zeven dagen nadat ${mv.last_by} op ${at(mv.last_used)} nog met ${r.database} op ${r.source_name} verbonden was. Wie verbindt er nog met de oude database?`
-        : "zeven dagen na het overschakelen, als er zolang niemand meer met de oude database verbindt."}{" "}
-      Tot dan blijft ze op slot staan, zodat je terug kunt.
-    </p>
+        ? tr("c.databases.retire.zeven_dagen_nadat_op_nog", { last_by: mv.last_by, at: at(mv.last_used), database: r.database, source_name: r.source_name })
+        : tr("c.databases.retire.zeven_dagen_na_het_overschakelen")}{" "}
+      {tr("c.databases.retire.tot_dan_blijft_ze_op")}</p>
   );
 }
 
@@ -117,9 +115,7 @@ function LocalUse({ mv }: { mv: RetireMove }) {
   if (!mv.last_local || !mv.exists) return null;
   return (
     <p className="text-slate-500">
-      {upper(mv.local_by)} verbond {ago(mv.last_local)} nog met de oude database, bijvoorbeeld een back-up. Dat telt niet voor de
-      zeven dagen. Zet die back-up wel stop: na het afbouwen mislukt hij, en tijdens het afbouwen mag hij niet verbonden zijn.
-    </p>
+      {tr("c.databases.retire.verbond_nog_met_de_oude", { upper: upper(mv.local_by), ago: ago(mv.last_local) })}</p>
   );
 }
 
@@ -136,21 +132,17 @@ function RetireForm({ r, mv }: { r: MigrationRun; mv: RetireMove }) {
       {mv.exists ? (
         <p>
           {mv.last_used && lastUseCounts(mv)
-            ? `Sinds ${at(mv.last_used)} verbond niemand van buiten ${r.source_name} nog met ${r.database}.`
-            : `Sinds het overschakelen verbond niemand van buiten ${r.source_name} nog met ${r.database}.`}{" "}
-          Afbouwen maakt eerst een laatste dump op een node van {r.source_name}; die blijft daar staan tot je hem weghaalt. Daarna
-          gaan {r.database} en de gebruikers die niets anders hebben weg. Wie ook rechten op een andere database heeft of er een
-          gebruikte, blijft staan. Terug naar de oude database kan daarna alleen nog met die dump.
-        </p>
+            ? tr("c.databases.retire.sinds_verbond_niemand_van_buiten", { at: at(mv.last_used), source_name: r.source_name, database: r.database })
+            : tr("c.databases.retire.sinds_het_overschakelen_verbond_niemand", { source_name: r.source_name, database: r.database })}{" "}
+          {tr("c.databases.retire.afbouwen_maakt_eerst_een_laatste", { source_name: r.source_name, database: r.database })}</p>
       ) : (
         <p>
-          {r.database} staat al niet meer op {r.source_name}. Afbouwen haalt alleen nog de gebruikers weg die niets anders hebben.
-        </p>
+          {tr("c.databases.retire.staat_al_niet_meer_op", { database: r.database, source_name: r.source_name })}</p>
       )}
-      <p>Tik de naam van de database om te bevestigen.</p>
+      <p>{tr("c.databases.retire.tik_de_naam_van_de")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          aria-label="Naam van de database"
+          aria-label={tr("c.databases.retire.naam_van_de_database")}
           className="max-w-56 font-mono"
           autoComplete="off"
           spellCheck={false}
@@ -167,9 +159,9 @@ function RetireForm({ r, mv }: { r: MigrationRun; mv: RetireMove }) {
           disabled={!ready}
           onClick={() => retire.mutate({ id: r.id, name: typed, confirm: slug !== "" ? confirm : undefined })}
         >
-          {retire.isPending ? "Bezig…" : "Oude database afbouwen"}
+          {retire.isPending ? tr("common.bezig_3") : tr("c.databases.retire.oude_database_afbouwen")}
         </Button>
-        {!isAdmin && <span className="text-sm text-slate-500">Alleen een beheerder kan afbouwen.</span>}
+        {!isAdmin && <span className="text-sm text-slate-500">{tr("c.databases.retire.alleen_een_beheerder_kan_afbouwen")}</span>}
       </div>
     </div>
   );
@@ -180,22 +172,17 @@ function Retired({ r }: { r: MigrationRun }) {
   return (
     <>
       <p>
-        {r.database} en de gebruikers die niets anders hadden, zijn weg van {r.source_name}. Terug naar de oude database kan
-        alleen nog met de laatste dump.
-      </p>
+        {tr("c.databases.retire.en_de_gebruikers_die_niets", { database: r.database, source_name: r.source_name })}</p>
       {file && r.retire_node && (
         <>
           <p>
-            De laatste dump staat op {r.retire_node}: <span className="font-mono text-xs">{file}</span> (
-            {formatBytes(r.retire_bytes)}). Hij blijft daar staan tot je hem weghaalt, en is weg als je de node weghaalt. Bewaar
-            hem ergens anders, bijvoorbeeld zo:
-          </p>
+            {tr("c.databases.retire.de_laatste_dump_staat_op", { retire_node: r.retire_node })}{" "}<span className="font-mono text-xs">{file}</span> {" "}{tr("c.databases.retire.hij_blijft_daar_staan_tot", { formatBytes: formatBytes(r.retire_bytes) })}</p>
           <CopyBlock text={`scp root@${r.retire_node}:${file} .`} />
         </>
       )}
       {r.retire_message && (
         <details className="rounded border border-slate-200 px-3 py-2 dark:border-slate-800">
-          <summary className="cursor-pointer font-medium">Wat het afbouwen deed</summary>
+          <summary className="cursor-pointer font-medium">{tr("c.databases.retire.wat_het_afbouwen_deed")}</summary>
           <p className="mt-2 whitespace-pre-line break-words">{r.retire_message}</p>
         </details>
       )}
@@ -221,7 +208,7 @@ function RetireCard({ s }: { s: RetireSource }) {
   const title = (
     <span className="flex flex-wrap items-center gap-2">
       <span>
-        Oude databaseserver{" "}
+        {tr("c.databases.retire.oude_databaseserver")}{" "}
         {s.cluster_id ? (
           <Link href={`/clusters/detail?id=${s.cluster_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
             {s.name}
@@ -231,12 +218,12 @@ function RetireCard({ s }: { s: RetireSource }) {
         )}
       </span>
       {s.empty ? (
-        <Badge tone="green">leeg</Badge>
+        <Badge tone="green">{tr("common.leeg")}</Badge>
       ) : !s.readable ? (
-        <Badge>niet gelezen</Badge>
+        <Badge>{tr("c.databases.retire.niet_gelezen")}</Badge>
       ) : (
         <Badge tone="amber">
-          nog {s.remaining.length} {s.remaining.length === 1 ? "database" : "databases"}
+          {tr("c.databases.retire.nog", { count: s.remaining.length })}{" "}{s.remaining.length === 1 ? tr("c.databases.retire.database") : tr("c.databases.retire.databases")}
         </Badge>
       )}
     </span>
@@ -246,20 +233,16 @@ function RetireCard({ s }: { s: RetireSource }) {
       <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300">
         {s.empty ? (
           <Alert kind="success">
-            Op {names(s.servers)} staat geen database van een app meer. De CT&apos;s of VM&apos;s weghalen doe je in Proxmox;
-            ClusterForge verwijdert geen nodes.
-          </Alert>
+            {tr("c.databases.retire.op_staat_geen_database_van", { names: names(s.servers) })}</Alert>
         ) : (
           <p>
-            Van {names(s.servers)} zijn databases naar de nodes van een app verhuisd. Een verhuisde database blijft hier op slot
-            staan, zodat je terug kunt. Zeven dagen nadat niemand er nog mee verbond, kun je ze afbouwen.
-            {!s.readable && " Niet elke server gaf een lijst met databases, dus of ze leeg zijn, weet ClusterForge nog niet."}
+            {tr("c.databases.retire.van_zijn_databases_naar_de", { names: names(s.servers) })}{!s.readable && tr("c.databases.retire.niet_elke_server_gaf_een")}
           </p>
         )}
         <MovesTable moves={s.moves} />
         {left.length > 0 && (
           <p>
-            Nog niet verhuisd:{" "}
+            {tr("c.databases.retire.nog_niet_verhuisd")}{" "}
             {left.map((x, i) => (
               <span key={`${x.source_key} ${x.database}`}>
                 {i > 0 && ", "}
@@ -288,11 +271,11 @@ function MovesTable({ moves }: { moves: RetireMove[] }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Verhuisd</th>
-            <th className={thClass}>Naar</th>
-            <th className={thClass}>Oude database</th>
+            <th className={thClass}>{tr("c.databases.retire.verhuisd")}</th>
+            <th className={thClass}>{tr("common.naar")}</th>
+            <th className={thClass}>{tr("c.databases.retire.oude_database")}</th>
             <th className={thClass}>
-              <span className="sr-only">Afbouwen</span>
+              <span className="sr-only">{tr("c.databases.retire.afbouwen")}</span>
             </th>
           </tr>
         </thead>
@@ -310,7 +293,7 @@ function MovesTable({ moves }: { moves: RetireMove[] }) {
                 >
                   {mv.run.cluster_name}
                 </Link>
-                {mv.run.switched_at && <div className="text-xs text-slate-500">op {at(mv.run.switched_at)}</div>}
+                {mv.run.switched_at && <div className="text-xs text-slate-500">{tr("c.databases.retire.op")}{" "}{at(mv.run.switched_at)}</div>}
               </td>
               <td className={`${tdClass} min-w-64`}>
                 <MoveState mv={mv} />
@@ -320,7 +303,7 @@ function MovesTable({ moves }: { moves: RetireMove[] }) {
                   href={verhuizenHref(mv.source_key, mv.run.database)}
                   className="text-brand-700 hover:underline dark:text-sky-300"
                 >
-                  {mv.run.retired_at ? "Bekijken" : mv.ready && !mv.active ? "Afbouwen…" : "Openen"}
+                  {mv.run.retired_at ? tr("common.bekijken_2") : mv.ready && !mv.active ? tr("c.databases.retire.afbouwen_2") : tr("c.databases.retire.openen")}
                 </Link>
               </td>
             </tr>
@@ -336,46 +319,45 @@ function MoveState({ mv }: { mv: RetireMove }) {
   if (r.retired_at) {
     return (
       <span>
-        <Badge tone="green">afgebouwd</Badge>{" "}
+        <Badge tone="green">{tr("c.databases.retire.afgebouwd")}</Badge>{" "}
         <span className="text-slate-500">
-          op {at(r.retired_at)}
-          {r.retire_node ? `, laatste dump op ${r.retire_node}` : ""}
+          {tr("c.databases.retire.op")}{" "}{at(r.retired_at)}
+          {r.retire_node ? tr("c.databases.retire.laatste_dump_op", { retire_node: r.retire_node }) : ""}
         </span>
       </span>
     );
   }
-  if (mv.active) return <Badge tone="blue">afbouwen loopt</Badge>;
+  if (mv.active) return <Badge tone="blue">{tr("c.databases.retire.afbouwen_loopt")}</Badge>;
   return (
     <span className="space-y-1">
       <span className="flex flex-wrap items-center gap-2">
         {mv.ready ? (
-          <Badge tone="amber">kan afgebouwd worden</Badge>
+          <Badge tone="amber">{tr("c.databases.retire.kan_afgebouwd_worden")}</Badge>
         ) : (
           <>
-            <Badge>op slot</Badge>
-            {mv.ready_at && <span className="text-slate-500">afbouwen kan vanaf {at(mv.ready_at)}</span>}
+            <Badge>{tr("c.databases.retire.op_slot")}</Badge>
+            {mv.ready_at && <span className="text-slate-500">{tr("c.databases.retire.afbouwen_kan_vanaf_2")}{" "}{at(mv.ready_at)}</span>}
           </>
         )}
         {r.retire_message && (
           <span title={r.retire_message}>
-            <Badge tone="red">vorige keer mislukt</Badge>
+            <Badge tone="red">{tr("c.databases.retire.vorige_keer_mislukt")}</Badge>
           </span>
         )}
       </span>
       {mv.last_used && lastUseCounts(mv) && (
         <span className="block text-xs text-slate-500">
-          laatst gebruikt door {mv.last_by}, {ago(mv.last_used)}
-        </span>
+          {tr("c.databases.retire.laatst_gebruikt_door", { last_by: mv.last_by, ago: ago(mv.last_used) })}</span>
       )}
-      {!mv.exists && <span className="block text-xs text-slate-500">staat er al niet meer</span>}
+      {!mv.exists && <span className="block text-xs text-slate-500">{tr("c.databases.retire.staat_er_al_niet_meer")}</span>}
     </span>
   );
 }
 
 const ruleInfo: Record<RetireRule["state"], { label: string; tone: "green" | "amber" | "slate" }> = {
-  unused: { label: "kan weg", tone: "green" },
-  until_retired: { label: "nodig tot het afbouwen", tone: "slate" },
-  in_use: { label: "nog in gebruik", tone: "amber" },
+  unused: { label: tr("c.databases.retire.kan_weg"), tone: "green" },
+  until_retired: { label: tr("c.databases.retire.nodig_tot_het_afbouwen"), tone: "slate" },
+  in_use: { label: tr("c.databases.retire.nog_in_gebruik"), tone: "amber" },
 };
 
 // RulesTable: de firewallregels van de apps naar de oude servers, zoals
@@ -384,17 +366,16 @@ const ruleInfo: Record<RetireRule["state"], { label: string; tone: "green" | "am
 function RulesTable({ rules, name }: { rules: RetireRule[]; name: string }) {
   return (
     <div className="space-y-2">
-      <h3 className="font-semibold text-slate-900 dark:text-slate-100">Firewallregels naar {name}</h3>
+      <h3 className="font-semibold text-slate-900 dark:text-slate-100">{tr("c.databases.retire.firewallregels_naar", { name })}</h3>
       <p className="text-slate-500">
-        ClusterForge ziet de verbindingen, niet je firewall. Een regel die weg kan, haal je op de firewall zelf weg.
-      </p>
+        {tr("c.databases.retire.clusterforge_ziet_de_verbindingen_niet")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Van</th>
-              <th className={thClass}>Naar</th>
-              <th className={thClass}>Regel</th>
+              <th className={thClass}>{tr("common.van_2")}</th>
+              <th className={thClass}>{tr("common.naar")}</th>
+              <th className={thClass}>{tr("c.databases.retire.regel")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -413,11 +394,11 @@ function RulesTable({ rules, name }: { rules: RetireRule[]; name: string }) {
                   <Badge tone={ruleInfo[r.state].tone}>{ruleInfo[r.state].label}</Badge>{" "}
                   <span className="text-slate-500">
                     {r.state === "in_use"
-                      ? `${r.cluster_name} verbond na het overschakelen nog, ${ago(r.last_seen)}. Wijst er nog iets naar het oude adres?`
+                      ? tr("c.databases.retire.verbond_na_het_overschakelen_nog", { cluster_name: r.cluster_name, ago: ago(r.last_seen) })
                       : r.state === "until_retired"
-                        ? "om terug te kunnen"
+                        ? tr("c.databases.retire.om_terug_te_kunnen")
                         : r.last_seen
-                          ? `laatste verbinding ${ago(r.last_seen)}`
+                          ? tr("c.databases.retire.laatste_verbinding", { ago: ago(r.last_seen) })
                           : ""}
                   </span>
                 </td>

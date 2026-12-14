@@ -5,6 +5,7 @@ import { Alert, Button, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { useIsAdmin } from "@/lib/inventory";
 import { useSetZabbixMaintenance, useZabbixMaintenance } from "@/lib/zabbixMonitoring";
+import { tr } from "@/lib/tr";
 
 const fmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -15,13 +16,10 @@ export function MaintenanceCard() {
   const isAdmin = useIsAdmin();
   const m = q.data;
   return (
-    <Card title="Onderhoud naar Zabbix">
+    <Card title={tr("c.zabbix.maintenance.onderhoud_naar_zabbix")}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-          Zet je een node in ClusterForge in onderhoud, dan zet ClusterForge in Zabbix een onderhoud op zijn host. Zabbix blijft meten, maar
-          meldt geen problemen. Komt de node uit onderhoud, dan haalt ClusterForge het weer weg. Alleen onderhouden die ClusterForge zelf
-          zette, komen ooit weg; ze lopen 7 dagen en ClusterForge verlengt ze zolang de node in onderhoud blijft.
-        </p>
+          {tr("c.zabbix.maintenance.zet_je_een_node_in")}</p>
         {m && (
           <span
             className={`inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-xs font-medium ${
@@ -29,15 +27,15 @@ export function MaintenanceCard() {
             }`}
           >
             <span className={`size-1.5 rounded-full ${m.sync ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden />
-            {m.sync ? "Aan" : "Uit"}
+            {m.sync ? tr("common.aan") : tr("common.uit_2")}
           </span>
         )}
       </div>
-      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : "Er ging iets mis."}</Alert>}
+      {q.isError && <Alert>{q.error instanceof ApiError ? q.error.message : tr("common.er_ging_iets_mis")}</Alert>}
       {m && (
         <div className="mt-3 space-y-3">
           {m.error && <Alert>{m.error}</Alert>}
-          {set.isError && <Alert>{set.error instanceof ApiError ? set.error.message : "Er ging iets mis."}</Alert>}
+          {set.isError && <Alert>{set.error instanceof ApiError ? set.error.message : tr("common.er_ging_iets_mis")}</Alert>}
           {m.active.length > 0 ? (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {m.active.map((a) => (
@@ -46,22 +44,22 @@ export function MaintenanceCard() {
                     {a.hostname}
                   </Link>
                   <span className="text-xs text-slate-500">
-                    in onderhoud sinds {fmt.format(new Date(a.created_at))}, loopt tot {fmt.format(new Date(a.active_till))}
+                    {tr("c.zabbix.maintenance.in_onderhoud_sinds")}{" "}{fmt.format(new Date(a.created_at))}{tr("c.zabbix.maintenance.loopt_tot")}{" "}{fmt.format(new Date(a.active_till))}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            m.sync && <p className="text-sm text-slate-500">Nu staat geen enkele node met een Zabbix-host in onderhoud.</p>
+            m.sync && <p className="text-sm text-slate-500">{tr("c.zabbix.maintenance.nu_staat_geen_enkele_node")}</p>
           )}
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-3">
               <Button variant={m.sync ? "secondary" : "primary"} disabled={set.isPending} onClick={() => set.mutate(!m.sync)}>
-                {set.isPending ? "Bezig…" : m.sync ? "Uitzetten" : "Aanzetten"}
+                {set.isPending ? tr("common.bezig_3") : m.sync ? tr("common.uitzetten") : tr("common.aanzetten")}
               </Button>
               <span className="text-xs text-slate-500">
-                {m.sync ? "Uitzetten haalt de onderhouden van ClusterForge in Zabbix meteen weg." : "Het API-token heeft daarvoor schrijfrechten op de hosts nodig."}
-                {m.updated_by && <> Laatst gewijzigd door {m.updated_by}.</>}
+                {m.sync ? tr("c.zabbix.maintenance.uitzetten_haalt_de_onderhouden_van") : tr("c.zabbix.maintenance.het_api_token_heeft_daarvoor")}
+                {m.updated_by && <> {" "}{tr("c.zabbix.maintenance.laatst_gewijzigd_door", { updated_by: m.updated_by })}</>}
               </span>
             </div>
           )}
