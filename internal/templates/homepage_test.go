@@ -638,3 +638,118 @@ func (b *lockedBuffer) String() string {
 	defer b.mu.Unlock()
 	return b.buf.String()
 }
+
+// TestHomepageNieuw: een nieuw cluster (bug 14/12) zonder oude homepage.
+// Node 1 neemt de lege database in gebruik en maakt de sleutel, het
+// setup-token en de instellingen; node 2 wacht daarop en daarna op de sync.
+// Een overname kan dan niet meer.
+func TestHomepageNieuw(t *testing.T) {
+	url := os.Getenv("CF_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("CF_TEST_DATABASE_URL ontbreekt")
+	}
+	for _, tool := range []string{"psql", "sha256sum", "python3", "openssl", "base64"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(tool + " staat niet op deze machine")
+		}
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admin.Close(ctx) }()
+	cfg := admin.Config()
+	drop := []string{hpn("DROP DATABASE IF EXISTS cf_hp_nieuw WITH (FORCE)"), hpn("DROP ROLE IF EXISTS cf_hp_nieuweig")}
+	for _, q := range append(drop, hpn("CREATE ROLE cf_hp_nieuweig LOGIN PASSWORD 'Wacht~woord.123'"), hpn("CREATE DATABASE cf_hp_nieuw OWNER cf_hp_nieuweig")) {
+		if _, err := admin.Exec(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	t.Cleanup(func() {
+		for _, q := range drop {
+			_, _ = admin.Exec(context.Background(), q)
+		}
+	})
+	t.Setenv("PGHOST", cfg.Host)
+	t.Setenv("PGUSER", cfg.User)
+	if cfg.Password != "" {
+		t.Setenv("PGPASSWORD", cfg.Password)
+	}
+	baseEnv := fmt.Sprintf("POSTGRES_HOST=%s\nPOSTGRES_PORT=%d\nPOSTGRES_USER=%s\nPOSTGRES_PASSWORD=Wacht~woord.123\nPOSTGRES_DB=%s\n",
+		cfg.Host, cfg.Port, hpn("cf_hp_nieuweig"), hpn("cf_hp_nieuw"))
+	node := func(idx int) *hpNode {
+		tpl, c := hpContext(t, map[string]any{"nieuw": true, "npm_ip": "192.0.2.10"})
+		c.Node = &c.Nodes[idx-1]
+		files, _ := npmFiles(t, tpl, c)
+		n := newHPNode(t, files[hpCtl], baseEnv, "", "0123456789abcdef0123456789abcdef01234567", "", cfg.Port)
+		// Geen oude homepage op deze node.
+		for _, f := range []string{"oud/homepage-api.service", "oud-actief"} {
+			if err := os.Remove(filepath.Join(n.dir, f)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(t, map[string]string{filepath.Join(n.dir, "code", "deploy/homepage.env.example"): "# voorbeeld\nHOMEPAGE_DATABASE_URL=postgresql+asyncpg://homepage@/homepage\n" +
+			"HOMEPAGE_SECRET_KEY_FILE=/etc/homepage/secret.key\nHOMEPAGE_COOKIE_SECURE=auto\nHOMEPAGE_LAN_OPEN=0\nHOMEPAGE_SITE_NAME=homepage\nHOMEPAGE_DB_POOL_API=20\n"})
+		return n
+	}
+	n1, n2 := node(1), node(2)
+
+	// Node 2 wacht op node 1; node 1 wacht niet.
+	if out, err := n2.run("wacht"); err == nil || !strings.Contains(out, "node 1 neemt de lege database") {
+		t.Fatalf("wacht op node 2 vóór node 1: %v\n%s", err, out)
+	}
+	if out, err := n1.run("wacht"); err != nil {
+		t.Fatalf("wacht op node 1: %v\n%s", err, out)
+	}
+	if out, err := n2.run("voorstart"); err == nil || !strings.Contains(out, "alleen node 1") {
+		t.Fatalf("voorstart op node 2: %v\n%s", err, out)
+	}
+	out, err := n1.run("voorstart")
+	if err != nil || !strings.Contains(out, "Nieuw cluster: de lege database in gebruik nemen") {
+		t.Fatalf("voorstart op node 1: %v\n%s", err, out)
+	}
+	key := strings.TrimSpace(n1.read("opt/files/.cf/secret.key"))
+	if len(key) < 40 || len(strings.TrimSpace(n1.read("opt/files/.cf/setup-token"))) != 24 {
+		t.Fatalf("sleutel of setup-token: %q", key)
+	}
+	if strings.Contains(out, key) {
+		t.Error("de nieuwe sleutel staat in de uitvoer")
+	}
+	env := n1.read("opt/files/.cf/homepage.env")
+	if !strings.Contains(env, "HOMEPAGE_NPM_IP=192.0.2.10\n") || !strings.Contains(env, "HOMEPAGE_SITE_NAME=homepage\n") || strings.Contains(env, "HOMEPAGE_DATABASE_URL") {
+		t.Fatalf("homepage.env van het nieuwe cluster:\n%s", env)
+	}
+	app := n1.read("etc/homepage.env")
+	if !strings.Contains(app, "HOMEPAGE_NPM_IP=192.0.2.10\n") || !strings.Contains(app, "HOMEPAGE_DATABASE_URL=postgresql+asyncpg://") {
+		t.Fatalf("instellingen van de app:\n%s", app)
+	}
+	if n1.read("etc/secret.key") != n1.read("opt/files/.cf/secret.key") {
+		t.Error("secret.key niet in /etc/cf-homepage")
+	}
+	var meta string
+	if err := admin.QueryRow(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = $1", hpn("cf_hp_nieuw")).Scan(&meta); err != nil ||
+		!strings.Contains(meta, "cf-homepage key=") || !strings.Contains(meta, "new=hp-01") {
+		t.Fatalf("markering: %v %q", err, meta)
+	}
+	// Een tweede start maakt geen nieuwe sleutel.
+	if out, err := n1.run("voorstart"); err != nil || strings.TrimSpace(n1.read("opt/files/.cf/secret.key")) != key {
+		t.Fatalf("tweede voorstart: %v\n%s", err, out)
+	}
+	// Node 2: wacht niet meer, maar start pas met de sleutel van de sync.
+	if out, err := n2.run("wacht"); err != nil {
+		t.Fatalf("wacht op node 2 na node 1: %v\n%s", err, out)
+	}
+	if out, err := n2.run("voorstart"); err == nil || !strings.Contains(out, "geen secret.key") {
+		t.Fatalf("voorstart op node 2 zonder sync: %v\n%s", err, out)
+	}
+	if err := os.CopyFS(filepath.Join(n2.dir, "opt/files"), os.DirFS(filepath.Join(n1.dir, "opt/files"))); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := n2.run("voorstart"); err != nil {
+		t.Fatalf("voorstart op node 2 na de sync: %v\n%s", err, out)
+	}
+	if out, err := n1.run("overnemen"); err == nil || !strings.Contains(out, "als nieuw cluster uitgerold") {
+		t.Fatalf("overnemen in een nieuw cluster: %v\n%s", err, out)
+	}
+}

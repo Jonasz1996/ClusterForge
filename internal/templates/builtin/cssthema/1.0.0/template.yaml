@@ -76,8 +76,14 @@ params:
   - name: trusted_proxies
     type: string
     label: IP's van Nginx Proxy Manager (nieuw cluster)
-    help: Komma-gescheiden. Bij een overname komt de waarde van de oude node.
+    help: >-
+      Komma-gescheiden IP's of netten die cssthema als proxy vertrouwt, zoals
+      het net van Nginx Proxy Manager en dat van je pc (192.168.102.0/24,
+      192.168.90.0/24). Verplicht bij een nieuw cluster: zonder weigert het
+      dashboard elk verzoek ("not in TRUSTED_PROXIES"). Bij een overname komt
+      de waarde van de oude node.
     optional: true
+    required_if: nieuw
     pattern: '[0-9A-Fa-f.:/,]{1,500}'
   - name: http_toegang
     type: string
@@ -100,7 +106,8 @@ params:
     type: string
     label: Aanmelden op het dashboard
     help: >-
-      behouden laat wat de overname meebracht (of niets bij een nieuw cluster).
+      behouden laat wat de overname meebracht; bij een nieuw cluster is
+      behouden hetzelfde als lokaal (anders is er geen login).
       geen is zonder login (alleen achter Authentik in NPM of op het LAN);
       lokaal is eigen accounts met wachtwoord en MFA, die je maakt met het
       commando cssthema-account; oidc is aanmelden via Authentik, met de
@@ -344,7 +351,7 @@ syncs:
 
 # cssthema start pas na de overname; daarom controleert de uitrol alleen het VIP.
 checks:
-  - vip_owned: { vip: "{{ .params.vip }}", within: 120s }
+  - vip_owned: { vip: "{{ .params.vip }}", within: 300s }
 
 services:
   - { name: cssthema, kind: app, unit: cf-cssthema-api, port: 80 }

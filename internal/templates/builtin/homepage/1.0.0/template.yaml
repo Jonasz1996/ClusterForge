@@ -10,7 +10,9 @@ description: >-
   Een bestaande homepage neem je over met homepage-ctl.sh overnemen op die
   node zelf, met een gecontroleerde back-up vooraf, een telling en
   controlesom per tabel en terugdraaien bij een fout. De bestaande node is
-  node 1; zijn PostgreSQL blijft ernaast staan als terugweg.
+  node 1; zijn PostgreSQL blijft ernaast staan als terugweg. Zonder
+  bestaande homepage zet je Nieuw cluster aan: node 1 neemt dan de lege
+  database in gebruik.
 cluster_type: generic
 
 # De checks volgen het VIP. Terugspringen zou ze zonder reden laten
@@ -56,6 +58,17 @@ params:
     default: main
     rebuild: true
     pattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,99}'
+  - name: nieuw
+    type: bool
+    label: Nieuw cluster zonder bestaande homepage
+    immutable: true
+    help: Uit (standaard) wacht de homepage op de overname van een bestaande installatie en start geen enkele node met een lege database. Aan maakt node 1 de sleutel, het setup-token en de instellingen, neemt hij de lege database in gebruik en brengt de sync ze naar de andere nodes. Het setup-token voor het eerste account toont homepage-ctl.sh status niet; lees het op node 1 in /etc/cf-homepage/setup-token.
+    default: false
+  - name: npm_ip
+    type: ipv4
+    label: IP van Nginx Proxy Manager (nieuw cluster)
+    optional: true
+    help: Alleen bij een nieuw cluster (HOMEPAGE_NPM_IP). Leeg laat nginx van de homepage open voor het LAN; bij een overname komt de waarde van de oude node.
   - name: crowdsec_lapi
     type: ipv4
     label: Adres van de CrowdSec-LAPI
@@ -266,9 +279,11 @@ syncs:
     alert: true
     timeout_seconds: 1800
 
-# De homepage start pas na de overname; daarom controleert de uitrol alleen het VIP.
+# De homepage start pas na de overname (of, in een nieuw cluster, als node 1
+# de lege database in gebruik nam en de migraties liepen); daarom
+# controleert de uitrol alleen het VIP, met tijd voor die eerste migraties.
 checks:
-  - vip_owned: { vip: "{{ .params.vip }}", within: 120s }
+  - vip_owned: { vip: "{{ .params.vip }}", within: 300s }
 
 services:
   - { name: homepage, kind: app, unit: cf-homepage-api, port: 80 }

@@ -97,6 +97,16 @@ func (s *Service) run(ctx context.Context, j *jobs.Job) error {
 			return err
 		}
 	}
+	// Bug 14/12: een template met een eigen database (homepage, cssthema)
+	// zet het VIP pas als die database antwoordt. Ze komt dus vóór de
+	// controle, met haar gebruikers erbij.
+	if tpl.Database != nil && s.databaseBeforeCheck != nil {
+		if err := j.Step(ctx, "Database van de template klaarzetten", func(ctx context.Context, st *jobs.Step) error {
+			return s.databaseBeforeCheck(ctx, j.Job, st.Logf, func() { _ = st.Flush(ctx) })
+		}); err != nil {
+			return err
+		}
+	}
 	if err := j.Step(ctx, "Controleren of het cluster werkt", r.check); err != nil {
 		return err
 	}

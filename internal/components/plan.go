@@ -762,6 +762,14 @@ func planHash(p Plan, spec Spec) string {
 // Add voegt de database toe en zet de uitrol in de wachtrij, als het plan
 // nog hetzelfde is als wat de gebruiker zag en niets het tegenhoudt.
 func (s *Service) Add(ctx context.Context, actor events.Actor, clusterID uuid.UUID, req Request, hash string) (store.Job, error) {
+	return s.add(ctx, actor, clusterID, req, hash, false)
+}
+
+// add is Add. inDeploy: een uitrol van hetzelfde cluster voegt de database
+// toe en houdt zelf het slot van het cluster; de taak komt dan zonder slot
+// in de wachtrij (anders wacht ze op de uitrol en de uitrol op haar), en de
+// uitrol maakt de gebruikers zelf (jobParams.FromDeploy).
+func (s *Service) add(ctx context.Context, actor events.Actor, clusterID uuid.UUID, req Request, hash string, inDeploy bool) (store.Job, error) {
 	p, planned, err := s.plan(ctx, clusterID, req)
 	if err != nil {
 		return store.Job{}, err
@@ -846,10 +854,15 @@ func (s *Service) Add(ctx context.Context, actor events.Actor, clusterID uuid.UU
 				return err
 			}
 		}
-		j, err = s.jobs.EnqueueForClusterTx(ctx, q, jobs.Spec{
+		js := jobs.Spec{
 			Kind: Kind, Title: fmt.Sprintf("Database toevoegen: %s op %s", tpl.Title, c.Name),
-			Params: jobParams{ComponentID: comp.ID, Revision: 1}, ClusterID: &clusterID, Actor: actor,
-		})
+			Params: jobParams{ComponentID: comp.ID, Revision: 1, FromDeploy: inDeploy}, ClusterID: &clusterID, Actor: actor,
+		}
+		if inDeploy {
+			j, err = s.jobs.EnqueueTx(ctx, q, js)
+		} else {
+			j, err = s.jobs.EnqueueForClusterTx(ctx, q, js)
+		}
 		if err != nil {
 			return err
 		}

@@ -152,6 +152,9 @@ func (s *Service) recipeAfterAdd(ctx context.Context, j store.Job) {
 		if err := json.Unmarshal(j.Params, &p); err != nil {
 			return
 		}
+		if p.FromDeploy {
+			return
+		}
 	}
 	s.recipeDatabase(ctx, *j.ClusterID, p.ComponentID)
 }
@@ -168,25 +171,13 @@ func (s *Service) RecipeDatabaseFor(ctx context.Context, clusterID uuid.UUID) {
 // recipeDatabase voert de instructies uit op het onderdeel compID, of op de
 // database van het cluster als compID leeg is.
 func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUID) {
-	d, err := s.dep.Desired(ctx, clusterID)
-	if err != nil || d.Template.Database == nil || len(d.Template.Database.Steps) == 0 {
-		return
-	}
-	tctx, err := d.Context()
+	engine, run, err := s.recipeSteps(ctx, clusterID)
 	if err != nil {
 		s.log.Error("database-instructies renderen mislukt", "cluster", clusterID, "err", err)
 		return
 	}
-	steps, err := d.Template.RenderDBSteps(tctx)
-	if err != nil {
-		s.log.Error("database-instructies renderen mislukt", "cluster", clusterID, "err", err)
+	if len(run) == 0 {
 		return
-	}
-	run := make([]RecipeDBStep, len(steps))
-	for i, st := range steps {
-		run[i] = RecipeDBStep{Kind: st.Kind, Database: st.Database, Charset: st.Charset, Collation: st.Collation, User: st.User,
-			Password: st.Password, GrantOn: st.GrantOn, Path: st.Path, TrustFunctions: st.TrustFunctions, Unless: st.Unless,
-			RoleSettings: st.RoleSettings}
 	}
 	if compID == uuid.Nil {
 		// Na een nieuwe versie toepassen: de database van het cluster, als
@@ -197,7 +188,7 @@ func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUI
 			return
 		}
 		for _, r := range rows {
-			if r.ClusterComponent.Engine == d.Template.Database.Engine && r.ClusterComponent.AppliedRevision != nil {
+			if r.ClusterComponent.Engine == engine && r.ClusterComponent.AppliedRevision != nil {
 				compID = r.ClusterComponent.ID
 			}
 		}
@@ -233,6 +224,34 @@ func (s *Service) recipeDatabase(ctx context.Context, clusterID, compID uuid.UUI
 			s.Changed()
 		}
 	}()
+}
+
+// recipeSteps geeft de engine en de database-instructies van de template
+// van een cluster (Template.Database.Steps), met de geheimen ingevuld; geen
+// instructies zonder.
+func (s *Service) recipeSteps(ctx context.Context, clusterID uuid.UUID) (string, []RecipeDBStep, error) {
+	d, err := s.dep.Desired(ctx, clusterID)
+	if err != nil {
+		return "", nil, err
+	}
+	if d.Template.Database == nil || len(d.Template.Database.Steps) == 0 {
+		return "", nil, nil
+	}
+	tctx, err := d.Context()
+	if err != nil {
+		return "", nil, err
+	}
+	steps, err := d.Template.RenderDBSteps(tctx)
+	if err != nil {
+		return "", nil, err
+	}
+	run := make([]RecipeDBStep, len(steps))
+	for i, st := range steps {
+		run[i] = RecipeDBStep{Kind: st.Kind, Database: st.Database, Charset: st.Charset, Collation: st.Collation, User: st.User,
+			Password: st.Password, GrantOn: st.GrantOn, Path: st.Path, TrustFunctions: st.TrustFunctions, Unless: st.Unless,
+			RoleSettings: st.RoleSettings}
+	}
+	return d.Template.Database.Engine, run, nil
 }
 
 // WaitRecipes wacht tot de database-instructies die na een uitrol lopen,
