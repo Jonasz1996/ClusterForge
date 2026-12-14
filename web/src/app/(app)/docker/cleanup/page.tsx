@@ -6,6 +6,7 @@ import { formatBytes } from "@/components/inventory/bits";
 import { Alert, Button, PageHeader } from "@/components/ui";
 import { composeProject, containerName, cpath, shortId, useDockerHosts, type ContainerSummary, type DockerCall, type DockerHost, type SystemDF } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -33,39 +34,39 @@ function partsOf(host: DockerHost, df: SystemDF, containers: ContainerSummary[])
   return [
     {
       key: "containers",
-      title: "Gestopte containers",
-      hint: "Niet van een beheerde stack. Hun logs en schrijflaag gaan mee weg.",
+      title: tr("p.docker.cleanup.gestopte_containers"),
+      hint: tr("p.docker.cleanup.niet_van_een_beheerde_stack"),
       items: stopped.map((c) => ({ label: `${containerName(c)} (${c.Status})`, size: sizeRw.get(c.Id) })),
       size: sum(stopped.map((c) => sizeRw.get(c.Id))),
       calls: stopped.map((c) => ({ method: "DELETE", path: cpath(c.Id) })),
-      what: `${stopped.length} gestopte container(s) van ${host.hostname} verwijderen.`,
+      what: tr("p.docker.cleanup.gestopte_container_s_van_verwijderen", { count: stopped.length, hostname: host.hostname }),
     },
     {
       key: "images",
-      title: "Images zonder container",
-      hint: "Ook images met een tag; ze kunnen later opnieuw gehaald worden.",
+      title: tr("p.docker.cleanup.images_zonder_container"),
+      hint: tr("p.docker.cleanup.ook_images_met_een_tag"),
       items: images.map((im) => ({ label: im.RepoTags?.find((t) => t !== "<none>:<none>") ?? `<geen tag> ${shortId(im.Id)}`, size: im.Size })),
       size: sum(images.map((im) => im.Size)),
       calls: [{ method: "POST", path: "/images/prune", query: { filters: JSON.stringify({ dangling: ["false"] }) } }],
-      what: `Alle images die geen container gebruikt van ${host.hostname} verwijderen.`,
+      what: tr("p.docker.cleanup.alle_images_die_geen_container", { hostname: host.hostname }),
     },
     {
       key: "volumes",
-      title: "Ongebruikte volumes",
-      hint: "De gegevens erin zijn daarna voorgoed weg.",
+      title: tr("p.docker.cleanup.ongebruikte_volumes"),
+      hint: tr("p.docker.cleanup.de_gegevens_erin_zijn_daarna"),
       items: volumes.map((v) => ({ label: v.Name, size: v.UsageData?.Size })),
       size: sum(volumes.map((v) => v.UsageData?.Size)),
       calls: [{ method: "POST", path: "/volumes/prune", query: { filters: JSON.stringify({ all: ["true"] }) } }],
-      what: `Alle volumes die geen container gebruikt van ${host.hostname} verwijderen, met hun gegevens.`,
+      what: tr("p.docker.cleanup.alle_volumes_die_geen_container", { hostname: host.hostname }),
     },
     {
       key: "build",
-      title: "Buildcache",
-      hint: "Alleen wat nu niet in gebruik is.",
+      title: tr("p.docker.cleanup.buildcache"),
+      hint: tr("p.docker.cleanup.alleen_wat_nu_niet_in"),
       items: cache.length ? [{ label: `${cache.length} stuk(ken) cache` }] : [],
       size: sum(cache.map((b) => b.Size)),
       calls: [{ method: "POST", path: "/build/prune" }],
-      what: `De buildcache van ${host.hostname} leegmaken.`,
+      what: tr("p.docker.cleanup.de_buildcache_van_leegmaken", { hostname: host.hostname }),
     },
   ];
 }
@@ -87,14 +88,14 @@ function Cleanup() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Opruimen"
-        description="Wat er op elke node weg kan, met de lijst vooraf. Elke stap vraagt een bevestiging en draait als taak; wat een beheerde stack nodig heeft, blijft staan."
+        title={tr("common.opruimen")}
+        description={tr("p.docker.cleanup.wat_er_op_elke_node")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
-        {rows.length > 0 && <span className="text-sm text-slate-600 dark:text-slate-400">Samen vrij te maken: ongeveer {formatBytes(total)}</span>}
+        {rows.length > 0 && <span className="text-sm text-slate-600 dark:text-slate-400">{tr("p.docker.cleanup.samen_vrij_te_maken_ongeveer", { formatBytes: formatBytes(total) })}</span>}
       </ScopeBar>
       {(dfQ.isError || containersQ.isError) && <Alert>{errText(dfQ.error ?? containersQ.error)}</Alert>}
-      {dfQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {dfQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       <NodeSections hosts={hosts} rows={rows} errors={errors} need={need} filtered={false}>
         {(h, rs) => (
           <div className="grid gap-3 p-3 md:grid-cols-2">
@@ -102,8 +103,7 @@ function Cleanup() {
               <PartCard key={p.key} part={p}>
                 {isAdmin && p.items.length > 0 && (
                   <Button variant="secondary-danger" onClick={() => void run(h.node_id, h.hostname, p.calls, { title: `${p.title} opruimen`, what: p.what })}>
-                    Opruimen
-                  </Button>
+                    {tr("common.opruimen")}</Button>
                 )}
               </PartCard>
             ))}
@@ -125,7 +125,7 @@ function PartCard({ part, children }: { part: Part; children: ReactNode }) {
           <div className="text-sm font-medium">
             {part.title}{" "}
             <span className="font-normal text-slate-500 tabular-nums">
-              {part.items.length ? `${part.key === "build" ? "" : part.items.length + " · "}${formatBytes(part.size)}` : "niets"}
+              {part.items.length ? `${part.key === "build" ? "" : part.items.length + " · "}${formatBytes(part.size)}` : tr("common.niets")}
             </span>
           </div>
           <p className="text-xs text-slate-500">{part.hint}</p>
@@ -143,7 +143,7 @@ function PartCard({ part, children }: { part: Part; children: ReactNode }) {
           {part.items.length > 5 && (
             <li>
               <button type="button" className="font-sans text-brand-600 hover:underline" onClick={() => setOpen(!open)}>
-                {open ? "minder" : `nog ${part.items.length - 5}`}
+                {open ? tr("p.docker.cleanup.minder") : tr("p.docker.cleanup.nog", { v: part.items.length - 5 })}
               </button>
             </li>
           )}

@@ -21,6 +21,7 @@ import {
   type KubeLessonStep,
   type KubeLessonSummary,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 // De namespace waarin de lessen werken; Opruimen haalt hem weg.
 const learnNamespace = "leren";
@@ -51,7 +52,7 @@ export function LessonsTab({
   onLesson: (lesson: string | undefined) => void;
 }) {
   const lessons = useKubeLessons(id);
-  if (lessons.isLoading) return <p className="text-sm text-slate-500">Laden…</p>;
+  if (lessons.isLoading) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
   if (lessons.isError) return <KubeError error={lessons.error} />;
   const all = lessons.data ?? [];
   if (lesson !== "" && all.some((l) => l.id === lesson)) {
@@ -72,9 +73,9 @@ function Progress({ done, total }: { done: number; total: number }) {
 }
 
 function lessonState(l: KubeLessonSummary) {
-  if (l.unavailable) return { label: "Kan hier niet", tone: "slate" as const };
-  if (l.finished_at) return { label: "Af", tone: "green" as const };
-  if (l.started_at) return { label: "Bezig", tone: "blue" as const };
+  if (l.unavailable) return { label: tr("c.kube.lessons.kan_hier_niet"), tone: "slate" as const };
+  if (l.finished_at) return { label: tr("c.kube.lessons.af"), tone: "green" as const };
+  if (l.started_at) return { label: tr("c.kube.lessons.bezig"), tone: "blue" as const };
   return null;
 }
 
@@ -97,13 +98,11 @@ function LessonList({
     <div className="space-y-4">
       <Card>
         <div className="space-y-2 text-sm leading-relaxed">
-          <p className="text-base font-semibold">Kubernetes leren op je eigen cluster</p>
+          <p className="text-base font-semibold">{tr("c.kube.lessons.kubernetes_leren_op_je_eigen")}</p>
           <p>
-            Elke les heeft een paar opdrachten. Je doet ze hier in ClusterForge of met kubectl op een server, en ClusterForge
-            kijkt op het cluster of het gelukt is. Het verandert zelf niets. De lessen bouwen op elkaar voort: begin bij les 1.
-          </p>
+            {tr("c.kube.lessons.elke_les_heeft_een_paar")}</p>
           <p className="text-slate-600 dark:text-slate-400">
-            {finished} van {open} lessen af. Alles wat je maakt, komt in de namespace <code className="font-mono">leren</code>.
+            {tr("c.kube.lessons.van_lessen_af_alles_wat", { finished, open })}{" "}<code className="font-mono">leren</code>.
           </p>
         </div>
       </Card>
@@ -137,8 +136,7 @@ function LessonList({
                 ) : (
                   <span className="mt-auto space-y-1">
                     <span className="block text-xs text-slate-500">
-                      {l.done} van {l.steps} opdrachten
-                    </span>
+                      {tr("c.kube.lessons.van_opdrachten", { done: l.done, steps: l.steps })}</span>
                     <Progress done={l.done} total={l.steps} />
                   </span>
                 )}
@@ -152,9 +150,7 @@ function LessonList({
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p className="max-w-prose">
-              <span className="font-medium">Klaar met oefenen?</span> Opruimen haalt de namespace leren weg, met alles wat je in
-              de lessen maakte, ook de volumes. Je voortgang blijft bewaard.
-            </p>
+              <span className="font-medium">{tr("c.kube.lessons.klaar_met_oefenen")}</span> {" "}{tr("c.kube.lessons.opruimen_haalt_de_namespace_leren")}</p>
             <KubeActions
               clusterId={id}
               target={{
@@ -162,7 +158,7 @@ function LessonList({
                 ref: { group: "", version: "v1", resource: "namespaces", namespace: "", name: learnNamespace },
                 actions: ["delete"],
               }}
-              names={{ delete: "Opruimen" }}
+              names={{ delete: tr("common.opruimen") }}
               onDone={setDone}
             />
           </div>
@@ -195,8 +191,7 @@ function LessonView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button type="button" variant="ghost" onClick={() => onLesson(undefined)}>
-          ← Alle lessen
-        </Button>
+          {tr("c.kube.lessons.alle_lessen")}</Button>
         {l && l.steps.some((s) => s.state === "done") && (
           <Button
             type="button"
@@ -204,27 +199,25 @@ function LessonView({
             disabled={reset.isPending}
             onClick={async () => {
               if (
-                await askConfirm("Deze les opnieuw beginnen? Je voortgang in de les gaat weg; wat er op het cluster staat, blijft.")
+                await askConfirm(tr("c.kube.lessons.deze_les_opnieuw_beginnen_je"))
               )
                 reset.mutate(undefined, { onSuccess: () => void q.refetch() });
             }}
           >
-            Opnieuw beginnen
-          </Button>
+            {tr("c.kube.lessons.opnieuw_beginnen")}</Button>
         )}
       </div>
 
       <Card>
         <div className="space-y-3">
           <div>
-            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Les {summary?.number}</p>
+            <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{tr("c.kube.lessons.les", { number: summary?.number })}</p>
             <h2 className="text-lg font-semibold">{summary?.title}</h2>
           </div>
           {l && (
             <div className="space-y-1">
               <p className="text-xs text-slate-500">
-                {l.done} van {l.steps.length} opdrachten af
-              </p>
+                {tr("c.kube.lessons.van_opdrachten_af", { done: l.done, count: l.steps.length })}</p>
               <Progress done={l.done} total={l.steps.length} />
             </div>
           )}
@@ -236,12 +229,12 @@ function LessonView({
         </div>
       </Card>
 
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {q.isError && <KubeError error={q.error} />}
       {reset.isError && <KubeError error={reset.error} />}
       {l?.unavailable && <Alert kind="info">{l.unavailable}</Alert>}
       {l?.problem && (
-        <Alert>Het cluster is nu niet te lezen: {l.problem}. ClusterForge probeert het elke vijf seconden opnieuw.</Alert>
+        <Alert>{tr("c.kube.lessons.het_cluster_is_nu_niet", { problem: l.problem })}</Alert>
       )}
 
       {l && (
@@ -254,7 +247,7 @@ function LessonView({
 
       {l?.finished_at && (
         <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-          <p className="font-semibold">Les {summary?.number} is af.</p>
+          <p className="font-semibold">{tr("c.kube.lessons.les_is_af", { number: summary?.number })}</p>
           {l.outro.map((p, i) => (
             <p key={i} className="max-w-prose leading-relaxed">
               {rich(p)}
@@ -262,8 +255,7 @@ function LessonView({
           ))}
           {next && (
             <Button type="button" onClick={() => onLesson(next.id)}>
-              Naar les {next.number}: {next.title}
-            </Button>
+              {tr("c.kube.lessons.naar_les", { number: next.number, title: next.title })}</Button>
           )}
         </div>
       )}
@@ -291,8 +283,8 @@ function StepIcon({ state, n }: { state: KubeLessonStep["state"]; n: number }) {
 
 const stateLabel: Record<KubeLessonStep["state"], string> = {
   done: "af",
-  current: "aan de beurt",
-  locked: "nog niet aan de beurt",
+  current: tr("c.kube.lessons.aan_de_beurt"),
+  locked: tr("c.kube.lessons.nog_niet_aan_de_beurt"),
 };
 
 function StepItem({
@@ -370,7 +362,7 @@ function CurrentStep({
 
       {(step.web || step.link || step.yaml) && (
         <div className="space-y-2">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">In ClusterForge</p>
+          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{tr("c.kube.lessons.in_clusterforge")}</p>
           {/* Bij YAML zegt de uitleg hoe je toepast; dat kan alleen een beheerder. */}
           {step.web && (isAdmin || !step.yaml) && <p className="text-sm">{rich(step.web)}</p>}
           {step.link && <LessonLink id={id} lesson={lesson.id} link={step.link} />}
@@ -380,7 +372,7 @@ function CurrentStep({
             ) : (
               <div className="space-y-2">
                 <CodeBlock text={step.yaml} />
-                <p className="text-xs text-slate-500">Alleen een beheerder kan dit hier toepassen; met kubectl kan het ook.</p>
+                <p className="text-xs text-slate-500">{tr("c.kube.lessons.alleen_een_beheerder_kan_dit")}</p>
               </div>
             ))}
         </div>
@@ -388,11 +380,11 @@ function CurrentStep({
 
       {step.kubectl.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Met kubectl op een server</p>
+          <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{tr("c.kube.lessons.met_kubectl_op_een_server")}</p>
           <CodeBlock text={step.kubectl.join("\n")} />
           {step.yaml && (
             <p className="text-xs text-slate-500">
-              Of zet de YAML in een bestand, bijvoorbeeld <code className="font-mono">les.yaml</code>, en doe{" "}
+              {tr("c.kube.lessons.of_zet_de_yaml_in")}{" "}<code className="font-mono">les.yaml</code>{tr("c.kube.lessons.en_doe")}{" "}
               <code className="font-mono">sudo kubectl apply -f les.yaml</code>.
             </p>
           )}
@@ -404,7 +396,7 @@ function CurrentStep({
       {step.kind === "read" && (
         <div className="space-y-2">
           <Button type="button" disabled={answer.isPending} onClick={() => answer.mutate({ [step.id]: "ok" })}>
-            {step.done_label || "Gelukt"}
+            {step.done_label || tr("common.gelukt")}
           </Button>
           {answer.isError && <KubeError error={answer.error} />}
         </div>
@@ -415,8 +407,8 @@ function CurrentStep({
         key={`${lesson.id}/${step.id}`}
         start={(onEvent, signal) => hintLesson(id, lesson.id, onEvent, signal)}
         title={step.title}
-        label="Ik zit vast"
-        heading="Hint"
+        label={tr("c.kube.lessons.ik_zit_vast")}
+        heading={tr("c.kube.lessons.hint")}
         button
       />
     </div>
@@ -432,7 +424,7 @@ function Watching({ detail, problem }: { detail: string; problem: boolean }) {
       <span className="mt-1.5 size-2 shrink-0 animate-pulse rounded-full bg-brand-500 dark:bg-sky-400" aria-hidden />
       <span>
         {detail ? <>{rich(detail)} </> : null}
-        <span className="text-slate-500">ClusterForge kijkt elke vijf seconden of het gelukt is.</span>
+        <span className="text-slate-500">{tr("c.kube.lessons.clusterforge_kijkt_elke_vijf_seconden")}</span>
       </span>
     </div>
   );
@@ -463,8 +455,7 @@ function Quiz({ step, answer }: { step: KubeLessonStep; answer: AnswerMutation }
           className={cx(wrong && "ring-1 ring-red-400 dark:ring-red-700")}
         />
         <Button type="submit" disabled={answer.isPending || value.trim() === ""}>
-          Antwoorden
-        </Button>
+          {tr("c.kube.lessons.antwoorden")}</Button>
       </div>
       {wrong && <p className="text-sm text-red-700 dark:text-red-300">{wrong}</p>}
       {answer.isError && <KubeError error={answer.error} />}

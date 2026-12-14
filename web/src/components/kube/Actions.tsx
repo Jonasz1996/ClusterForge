@@ -23,6 +23,7 @@ import {
   type KubeDrainPod,
   type KubeRef,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 // ActionTarget is het object waarop de knoppen werken. owner is wie een
 // pod maakte; zo zegt de dialoog of er een nieuwe komt.
@@ -42,13 +43,13 @@ export type ActionDone = { message: string; jobId?: string; deleted?: boolean };
 export type ExtraAction = { label: string; onClick?: () => void; danger?: boolean; disabled?: string };
 
 const labels: Record<KubeActionName, string> = {
-  scale: "Schalen",
-  restart: "Herstarten",
-  rollback: "Terugdraaien",
-  cordon: "Cordon",
-  uncordon: "Uncordon",
-  drain: "Leegmaken",
-  delete: "Weghalen",
+  scale: tr("c.kube.actions.schalen"),
+  restart: tr("common.herstarten"),
+  rollback: tr("common.terugdraaien"),
+  cordon: tr("c.kube.actions.cordon"),
+  uncordon: tr("c.kube.actions.uncordon"),
+  drain: tr("c.kube.actions.leegmaken"),
+  delete: tr("common.weghalen"),
 };
 
 // workloadActions zijn de acties in de tabel Apps; weghalen staat op de
@@ -102,8 +103,7 @@ export function KubeActions({
       ) : (
         <details className="relative inline-block text-left [&[open]>summary]:bg-slate-100 dark:[&[open]>summary]:bg-slate-800">
           <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap text-slate-600 select-none hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
-            Acties ▾
-          </summary>
+            {tr("c.kube.actions.acties")}</summary>
           <div
             className={cx(
               "absolute right-0 z-20 mt-1 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900",
@@ -174,14 +174,12 @@ export function DoneAlert({ done, onClose }: { done: ActionDone | null; onClose:
             <>
               {" "}
               <Link href={`/taken/detail?id=${done.jobId}`} className="font-medium underline">
-                Taak volgen
-              </Link>
+                {tr("common.taak_volgen")}</Link>
             </>
           )}
         </span>
         <button type="button" className="text-xs underline" onClick={onClose}>
-          Sluiten
-        </button>
+          {tr("common.sluiten")}</button>
       </span>
     </Alert>
   );
@@ -249,17 +247,16 @@ function ActionDialog({
     <Modal title={title} onClose={onClose} wide={wide}>
       <form className="space-y-4 text-sm" onSubmit={send}>
         {children}
-        <Learn title="Zelf met kubectl" commands={commands}>
+        <Learn title={tr("c.kube.actions.zelf_met_kubectl")} commands={commands}>
           {learn}
         </Learn>
         {prod.field}
         {error !== null && error !== undefined && <KubeError error={error} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" variant={danger || prod.prod ? "danger" : "primary"} disabled={!ready || !prod.ok || pending}>
-            {pending ? "Bezig…" : submit}
+            {pending ? tr("common.bezig_3") : submit}
           </Button>
         </div>
       </form>
@@ -290,7 +287,7 @@ function ScaleDialog(p: DialogProps) {
   return (
     <ActionDialog
       title={`${target.ref.name} schalen`}
-      submit={valid && n === 0 ? "Naar 0 pods" : "Schalen"}
+      submit={valid && n === 0 ? tr("c.kube.actions.naar_0_pods") : tr("c.kube.actions.schalen")}
       ready={valid && n !== now}
       danger={valid && n === 0}
       pending={pending}
@@ -301,16 +298,14 @@ function ScaleDialog(p: DialogProps) {
       commands={[kubectl(`scale ${what} --replicas=${valid ? n : now}`), kubectl(`get pods -n ${target.ref.namespace} -w`)]}
       learn={
         <p>
-          Schalen zet het aantal replica&apos;s: zoveel gelijke pods houdt Kubernetes draaiend. Zet je het hoger, dan start de
-          planner er meteen nieuwe op de nodes met plaats; lager, dan stopt hij er.
-          {target.kind === "StatefulSet" && " Een StatefulSet stopt eerst de pod met het hoogste nummer; zijn volume blijft."}
+          {tr("c.kube.actions.schalen_zet_het_aantal_replica")}{target.kind === "StatefulSet" && tr("c.kube.actions.een_statefulset_stopt_eerst_de")}
         </p>
       }
     >
       <p>
-        {target.kind} <span className="font-mono">{target.ref.name}</span> vraagt nu {now} {now === 1 ? "pod" : "pods"}.
+        {target.kind} <span className="font-mono">{target.ref.name}</span> {" "}{tr("c.kube.actions.vraagt_nu", { now })}{" "}{now === 1 ? tr("common.pod") : tr("common.pods_2")}.
       </p>
-      <Field label="Aantal pods" htmlFor="kube-replicas" hint="0 tot 100. Met 0 draait de app niet, maar hij blijft bestaan.">
+      <Field label={tr("c.kube.actions.aantal_pods")} htmlFor="kube-replicas" hint={tr("c.kube.actions.n0_tot_100_met_0")}>
         <Input
           id="kube-replicas"
           type="number"
@@ -322,7 +317,7 @@ function ScaleDialog(p: DialogProps) {
           onChange={(e) => setValue(e.target.value)}
         />
       </Field>
-      {valid && n === 0 && <Alert kind="info">Met 0 pods is de app niet meer bereikbaar tot je hem weer hoger zet.</Alert>}
+      {valid && n === 0 && <Alert kind="info">{tr("c.kube.actions.met_0_pods_is_de")}</Alert>}
     </ActionDialog>
   );
 }
@@ -335,7 +330,7 @@ function RestartDialog(p: DialogProps) {
   return (
     <ActionDialog
       title={`${target.ref.name} herstarten`}
-      submit="Herstarten"
+      submit={tr("common.herstarten")}
       pending={pending}
       error={error}
       prod={prod}
@@ -344,20 +339,17 @@ function RestartDialog(p: DialogProps) {
       commands={[kubectl(`rollout restart ${what}`), kubectl(`rollout status ${what}`)]}
       learn={
         <p>
-          Kubernetes herstart geen containers op bevel; het vervangt de pods. ClusterForge zet, net als{" "}
-          <code>kubectl rollout restart</code>, het tijdstip als annotatie in de pod-template. Voor Kubernetes is dat een nieuwe
-          versie, dus komen er nieuwe pods en gaan de oude weg.
-        </p>
+          {tr("c.kube.actions.kubernetes_herstart_geen_containers_op")}{" "}
+          <code>kubectl rollout restart</code>{tr("c.kube.actions.het_tijdstip_als_annotatie_in")}</p>
       }
     >
       <p>
         {target.kind === "DaemonSet"
-          ? "De pod op elke node wordt vervangen door een nieuwe, node na node."
-          : "De pods worden een voor een vervangen door nieuwe met dezelfde versie. Zolang er meer dan één pod is, blijft de app bereikbaar."}
+          ? tr("c.kube.actions.de_pod_op_elke_node")
+          : tr("c.kube.actions.de_pods_worden_een_voor")}
       </p>
       <p className="text-slate-600 dark:text-slate-400">
-        Handig als de app een gewijzigde ConfigMap of Secret opnieuw moet lezen, of als hij vastzit.
-      </p>
+        {tr("c.kube.actions.handig_als_de_app_een")}</p>
     </ActionDialog>
   );
 }
@@ -374,7 +366,7 @@ function RollbackDialog(p: DialogProps) {
   return (
     <ActionDialog
       title={`${target.ref.name} terugdraaien`}
-      submit={chosen ? `Terug naar versie ${chosen}` : "Terugdraaien"}
+      submit={chosen ? tr("c.kube.actions.terug_naar_versie", { chosen }) : tr("common.terugdraaien")}
       ready={chosen !== null}
       pending={pending}
       error={error ?? revs.error}
@@ -385,19 +377,16 @@ function RollbackDialog(p: DialogProps) {
       commands={[kubectl(`rollout history ${what}`), kubectl(`rollout undo ${what}${chosen ? ` --to-revision=${chosen}` : ""}`)]}
       learn={
         <p>
-          Bij elke nieuwe versie maakt een Deployment een nieuwe ReplicaSet en houdt hij de oude bij, met nul pods. Terugdraaien
-          neemt de pod-template van een oude ReplicaSet over. Dat telt als een nieuwe versie met een hoger nummer, en Kubernetes
-          vervangt de pods een voor een.
-        </p>
+          {tr("c.kube.actions.bij_elke_nieuwe_versie_maakt")}</p>
       }
     >
-      {revs.isLoading && <p className="text-slate-500">Versies laden…</p>}
+      {revs.isLoading && <p className="text-slate-500">{tr("c.kube.actions.versies_laden")}</p>}
       {revs.data && older.length === 0 && (
-        <Alert kind="info">Er is geen oudere versie om naar terug te gaan. Die komt er bij de eerste wijziging van de app.</Alert>
+        <Alert kind="info">{tr("c.kube.actions.er_is_geen_oudere_versie")}</Alert>
       )}
       {revs.data && older.length > 0 && (
         <fieldset className="space-y-2">
-          <legend className="mb-1 font-medium">Kies de versie</legend>
+          <legend className="mb-1 font-medium">{tr("c.kube.actions.kies_de_versie")}</legend>
           {revs.data.map((r) => (
             <label
               key={r.revision}
@@ -419,8 +408,8 @@ function RollbackDialog(p: DialogProps) {
               />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">Versie {r.revision}</span>
-                  {r.current && <Badge tone="green">draait nu</Badge>}
+                  <span className="font-medium">{tr("c.kube.actions.versie", { revision: r.revision })}</span>
+                  {r.current && <Badge tone="green">{tr("c.kube.actions.draait_nu")}</Badge>}
                   <span className="text-xs text-slate-500">{ago(r.created_at)}</span>
                 </span>
                 <span className="block font-mono text-xs break-all">{r.images.join(", ")}</span>
@@ -439,35 +428,35 @@ function deleteEffect(t: ActionTarget) {
   switch (t.kind) {
     case "Pod":
       return t.owner
-        ? `${t.owner.kind} ${t.owner.name} maakt meteen een nieuwe pod, misschien op een andere node.`
-        : "Deze pod heeft geen eigenaar: hij komt niet terug.";
+        ? tr("c.kube.actions.maakt_meteen_een_nieuwe_pod", { kind: t.owner.kind, name: t.owner.name })
+        : tr("c.kube.actions.deze_pod_heeft_geen_eigenaar");
     case "Deployment":
-      return "De Deployment gaat weg met zijn ReplicaSets en al zijn pods. Services en Ingresses blijven, maar sturen nergens meer naartoe.";
+      return tr("c.kube.actions.de_deployment_gaat_weg_met");
     case "StatefulSet":
-      return "De StatefulSet gaat weg met zijn pods. De volumes (PersistentVolumeClaims) blijven, zodat de gegevens niet verloren gaan.";
+      return tr("c.kube.actions.de_statefulset_gaat_weg_met");
     case "DaemonSet":
-      return "De DaemonSet gaat weg met de pod op elke node.";
+      return tr("c.kube.actions.de_daemonset_gaat_weg_met");
     case "ReplicaSet":
       return t.actions.includes("scale")
-        ? "De ReplicaSet gaat weg met zijn pods."
-        : "De Deployment die hem maakte, maakt meteen een nieuwe ReplicaSet met nieuwe pods.";
+        ? tr("c.kube.actions.de_replicaset_gaat_weg_met")
+        : tr("c.kube.actions.de_deployment_die_hem_maakte");
     case "Job":
-      return "De Job gaat weg met zijn pods en hun logs.";
+      return tr("c.kube.actions.de_job_gaat_weg_met");
     case "CronJob":
-      return "De CronJob gaat weg: er starten geen nieuwe Jobs meer. Ook de Jobs die hij maakte, gaan weg.";
+      return tr("c.kube.actions.de_cronjob_gaat_weg_er");
     case "Namespace":
-      return "Alles in de namespace gaat weg: apps, pods, Services, ConfigMaps, Secrets en volumes met hun gegevens.";
+      return tr("c.kube.actions.alles_in_de_namespace_gaat");
     case "PersistentVolumeClaim":
-      return "De gegevens kunnen verloren gaan: met local-path haalt Kubernetes de map op de node weg. Een pod die hem gebruikt, houdt hem tegen tot die pod weg is.";
+      return tr("c.kube.actions.de_gegevens_kunnen_verloren_gaan");
     case "PersistentVolume":
-      return "Het volume gaat weg; afhankelijk van zijn reclaimPolicy ook de gegevens.";
+      return tr("c.kube.actions.het_volume_gaat_weg_afhankelijk");
     case "Service":
-      return "Het vaste adres en de naam in DNS verdwijnen; de pods blijven draaien.";
+      return tr("c.kube.actions.het_vaste_adres_en_de");
     case "Secret":
     case "ConfigMap":
-      return "Pods die hem gebruiken, blijven draaien met wat ze al lazen, maar een nieuwe pod start niet meer.";
+      return tr("c.kube.actions.pods_die_hem_gebruiken_blijven");
     default:
-      return `${t.kind} ${t.ref.name} gaat weg. Wat ernaar verwijst, werkt misschien niet meer.`;
+      return tr("c.kube.actions.gaat_weg_wat_ernaar_verwijst", { kind: t.kind, name: t.ref.name });
   }
 }
 
@@ -485,7 +474,7 @@ function DeleteDialog(p: DialogProps) {
   return (
     <ActionDialog
       title={`${target.kind} ${target.ref.name} weghalen`}
-      submit="Weghalen"
+      submit={tr("common.weghalen")}
       danger
       ready={!needName || typed === target.ref.name}
       pending={pending}
@@ -496,20 +485,16 @@ function DeleteDialog(p: DialogProps) {
       commands={[kubectl(`delete ${what}`)]}
       learn={
         <p>
-          Kubernetes haalt eerst het object weg en daarna, op de achtergrond, wat het maakte: de ReplicaSets en pods van een
-          Deployment bijvoorbeeld. Een pod krijgt even de tijd om netjes te stoppen.
-        </p>
+          {tr("c.kube.actions.kubernetes_haalt_eerst_het_object")}</p>
       }
     >
       <p>{deleteEffect(target)}</p>
       {system && (
         <Alert>
-          Dit hoort bij Kubernetes zelf ({target.ref.namespace}). Weghalen kan het cluster stukmaken; k3s zet zijn eigen
-          onderdelen wel opnieuw neer als het herstart.
-        </Alert>
+          {tr("c.kube.actions.dit_hoort_bij_kubernetes_zelf", { namespace: target.ref.namespace })}</Alert>
       )}
       {needName && (
-        <Field label={`Tik ${target.ref.name} om te bevestigen`} htmlFor="kube-delete-name">
+        <Field label={tr("c.kube.actions.tik_om_te_bevestigen", { name: target.ref.name })} htmlFor="kube-delete-name">
           <Input
             id="kube-delete-name"
             autoComplete="off"
@@ -531,8 +516,8 @@ function CordonDialog(p: DialogProps & { action: "cordon" | "uncordon" }) {
   const node = target.ref.name;
   return (
     <ActionDialog
-      title={action === "cordon" ? `${node} op cordon zetten` : `${node} weer pods geven`}
-      submit={action === "cordon" ? "Cordon" : "Uncordon"}
+      title={action === "cordon" ? tr("c.kube.actions.op_cordon_zetten", { node }) : `${node} weer pods geven`}
+      submit={action === "cordon" ? tr("c.kube.actions.cordon") : tr("c.kube.actions.uncordon")}
       pending={pending}
       error={error}
       prod={prod}
@@ -541,21 +526,16 @@ function CordonDialog(p: DialogProps & { action: "cordon" | "uncordon" }) {
       commands={[kubectl(`${action} ${node}`), kubectl("get nodes")]}
       learn={
         <p>
-          Cordon zet <code>spec.unschedulable</code> op de node. De planner slaat hem dan over; kubectl toont{" "}
-          <code>SchedulingDisabled</code> bij de status.
-        </p>
+          {tr("c.kube.actions.cordon_zet")}{" "}<code>spec.unschedulable</code> {" "}{tr("c.kube.actions.op_de_node_de_planner")}{" "}
+          <code>SchedulingDisabled</code> {" "}{tr("c.kube.actions.bij_de_status")}</p>
       }
     >
       {action === "cordon" ? (
         <p>
-          Er komen geen nieuwe pods meer op deze node. Wat er al draait, blijft draaien; om ook die pods te verhuizen, kies je
-          Leegmaken.
-        </p>
+          {tr("c.kube.actions.er_komen_geen_nieuwe_pods")}</p>
       ) : (
         <p>
-          De node krijgt weer nieuwe pods. Pods die intussen op een andere node draaien, komen niet vanzelf terug; dat gebeurt pas
-          als ze vervangen worden, bijvoorbeeld bij een herstart of een nieuwe versie.
-        </p>
+          {tr("c.kube.actions.de_node_krijgt_weer_nieuwe")}</p>
       )}
     </ActionDialog>
   );
@@ -599,7 +579,7 @@ function DrainDialog({ clusterId, target, onClose, onDone }: DialogProps) {
   return (
     <ActionDialog
       title={`${node} leegmaken`}
-      submit="Leegmaken"
+      submit={tr("c.kube.actions.leegmaken")}
       ready={pl !== undefined && !blocked}
       pending={drain.isPending}
       error={drain.error ?? (pl ? null : plan.error)}
@@ -622,37 +602,29 @@ function DrainDialog({ clusterId, target, onClose, onDone }: DialogProps) {
       learn={
         <>
           <p>
-            Leegmaken zet de node op cordon en vraagt dan elke pod netjes te vertrekken (een eviction). De eigenaar van de pod
-            maakt een nieuwe op een andere node. Een PodDisruptionBudget kan dat even tegenhouden, zodat er genoeg kopieën blijven
-            draaien; ClusterForge probeert het dan om de vijf seconden opnieuw, tot vijf minuten lang.
-          </p>
-          <p>Na het onderhoud geeft Uncordon de node weer pods. Een herstart via ClusterForge doet beide vanzelf.</p>
+            {tr("c.kube.actions.leegmaken_zet_de_node_op")}</p>
+          <p>{tr("c.kube.actions.na_het_onderhoud_geeft_uncordon")}</p>
         </>
       }
     >
-      {plan.isLoading && <p className="text-slate-500">Kijken welke pods op {node} draaien…</p>}
+      {plan.isLoading && <p className="text-slate-500">{tr("c.kube.actions.kijken_welke_pods_op_draaien", { node })}</p>}
       {pl && (
         <>
           <p>
             {pl.evict.length === 0
-              ? `Er moeten geen pods weg van ${node}; hij gaat alleen op cordon.`
-              : `${pl.evict.length} ${pl.evict.length === 1 ? "pod gaat" : "pods gaan"} weg van ${node} en ${
-                  pl.evict.length === 1 ? "komt" : "komen"
-                } terug op een andere node.`}
-            {pl.cordoned && " De node staat al op cordon."}
+              ? tr("c.kube.actions.er_moeten_geen_pods_weg", { node })
+              : tr("c.kube.actions.weg_van_en_terug_op", { count: pl.evict.length, v: pl.evict.length === 1 ? "pod gaat" : "pods gaan", node, v2: pl.evict.length === 1 ? "komt" : "komen" })}
+            {pl.cordoned && tr("c.kube.actions.de_node_staat_al_op")}
           </p>
-          <PodList title="Gaan weg" pods={pl.evict} tone="blue" />
-          <PodList title="Houden het tegen" pods={pl.blocked} tone="red" />
-          <PodList title="Blijven staan" pods={pl.skip} tone="slate" />
+          <PodList title={tr("c.kube.actions.gaan_weg")} pods={pl.evict} tone="blue" />
+          <PodList title={tr("c.kube.actions.houden_het_tegen")} pods={pl.blocked} tone="red" />
+          <PodList title={tr("c.kube.actions.blijven_staan")} pods={pl.skip} tone="slate" />
           {(pl.blocked.length > 0 || force) && (
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-0.5" checked={force} onChange={(e) => setForce(e.target.checked)} />
               <span>
-                Toch doorgaan
-                <span className="block text-xs text-slate-500">
-                  Ook pods zonder eigenaar en pods met emptyDir gaan weg. Zonder eigenaar komen ze niet terug, en de gegevens in
-                  emptyDir zijn weg.
-                </span>
+                {tr("c.kube.actions.toch_doorgaan")}<span className="block text-xs text-slate-500">
+                  {tr("c.kube.actions.ook_pods_zonder_eigenaar_en")}</span>
               </span>
             </label>
           )}
@@ -687,7 +659,7 @@ export function RemoveWorkerDialog({
   return (
     <ActionDialog
       title={`${node} weghalen`}
-      submit="Worker weghalen"
+      submit={tr("c.kube.actions.worker_weghalen")}
       danger
       ready={pl !== undefined && d !== undefined && d.blocked.length === 0 && typed === node}
       pending={remove.isPending}
@@ -700,7 +672,7 @@ export function RemoveWorkerDialog({
           { node, force, confirm: prod.confirm },
           {
             onSuccess: (job) =>
-              onDone({ message: `${node} wordt weggehaald: eerst leegmaken, dan gaat de VM weg.`, jobId: job.id }),
+              onDone({ message: tr("c.kube.actions.wordt_weggehaald_eerst_leegmaken_dan", { node }), jobId: job.id }),
           },
         )
       }
@@ -711,52 +683,46 @@ export function RemoveWorkerDialog({
       learn={
         <>
           <p>
-            Met kubectl haal je de node alleen uit Kubernetes. De VM draait dan nog, en k3s meldt hem bij de volgende herstart
-            weer aan. Daarom zet ClusterForge eerst de VM uit en verwijdert hij hem pas als Kubernetes de node niet meer kent.
-          </p>
-          <p>Een server haal je zo niet weg: etcd telt op zijn servers om een meerderheid te houden.</p>
+            {tr("c.kube.actions.met_kubectl_haal_je_de")}</p>
+          <p>{tr("c.kube.actions.een_server_haal_je_zo")}</p>
         </>
       }
     >
-      {plan.isLoading && <p className="text-slate-500">Kijken wat er op {node} draait…</p>}
+      {plan.isLoading && <p className="text-slate-500">{tr("c.kube.actions.kijken_wat_er_op_draait", { node })}</p>}
       {pl && d && (
         <>
-          <p>ClusterForge haalt worker {node} helemaal weg, in deze volgorde:</p>
+          <p>{tr("c.kube.actions.clusterforge_haalt_worker_helemaal_weg", { node })}</p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>
               {!pl.ready
-                ? `Op cordon. ${node} is niet Ready, dus zijn pods stoppen niet netjes; Kubernetes maakt ze op een andere node opnieuw.`
+                ? tr("c.kube.actions.op_cordon_is_niet_ready", { node })
                 : d.evict.length === 0
-                  ? "Leegmaken: er draaien geen pods die weg moeten."
-                  : `Leegmaken: ${d.evict.length} ${d.evict.length === 1 ? "pod verhuist" : "pods verhuizen"} naar een andere node.`}
+                  ? tr("c.kube.actions.leegmaken_er_draaien_geen_pods")
+                  : tr("c.kube.actions.leegmaken_naar_een_andere_node", { count: d.evict.length, v: d.evict.length === 1 ? "pod verhuist" : "pods verhuizen" })}
             </li>
             <li>
-              VM {pl.vmid} op {pl.host || "Proxmox"} uitzetten: eerst netjes, na twee minuten hard.
-            </li>
-            <li>De node uit Kubernetes halen.</li>
-            <li>VM {pl.vmid} verwijderen, met zijn schijven.</li>
+              {tr("c.kube.actions.vm_op", { vmid: pl.vmid })}{" "}{pl.host || tr("common.proxmox")} {" "}{tr("c.kube.actions.uitzetten_eerst_netjes_na_twee")}</li>
+            <li>{tr("c.kube.actions.de_node_uit_kubernetes_halen")}</li>
+            <li>{tr("c.kube.actions.vm_verwijderen_met_zijn_schijven", { vmid: pl.vmid })}</li>
             <li>
-              {pl.hostname} uit ClusterForge halen. De specificatie gaat naar {pl.workers}{" "}
-              {pl.workers === 1 ? "worker" : "workers"}.
+              {tr("c.kube.actions.uit_clusterforge_halen_de_specificatie", { hostname: pl.hostname, workers: pl.workers })}{" "}
+              {pl.workers === 1 ? tr("c.kube.actions.worker") : tr("c.kube.actions.workers")}.
             </li>
           </ol>
-          <PodList title="Verhuizen" pods={d.evict} tone="blue" />
-          <PodList title="Houden het tegen" pods={d.blocked} tone="red" />
-          <PodList title="Stoppen met de node" pods={d.skip} tone="slate" />
+          <PodList title={tr("common.verhuizen")} pods={d.evict} tone="blue" />
+          <PodList title={tr("c.kube.actions.houden_het_tegen")} pods={d.blocked} tone="red" />
+          <PodList title={tr("c.kube.actions.stoppen_met_de_node")} pods={d.skip} tone="slate" />
           {(d.blocked.length > 0 || force) && (
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-0.5" checked={force} onChange={(e) => setForce(e.target.checked)} />
               <span>
-                Toch doorgaan
-                <span className="block text-xs text-slate-500">
-                  Ook pods zonder eigenaar en pods met emptyDir gaan weg. Zonder eigenaar komen ze niet terug, en de gegevens in
-                  emptyDir zijn weg.
-                </span>
+                {tr("c.kube.actions.toch_doorgaan")}<span className="block text-xs text-slate-500">
+                  {tr("c.kube.actions.ook_pods_zonder_eigenaar_en")}</span>
               </span>
             </label>
           )}
-          <Alert>De VM en zijn schijven zijn daarna weg; dat kan niet ongedaan.</Alert>
-          <Field label={`Tik ${node} om te bevestigen`} htmlFor="kube-remove-name">
+          <Alert>{tr("c.kube.actions.de_vm_en_zijn_schijven")}</Alert>
+          <Field label={tr("c.kube.actions.tik_om_te_bevestigen_2", { node })} htmlFor="kube-remove-name">
             <Input
               id="kube-remove-name"
               autoComplete="off"

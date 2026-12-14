@@ -7,6 +7,7 @@ import { ago, formatBytes, tableClass, tdClass, thClass } from "@/components/inv
 import { Alert, Badge, Button, Field, Input, PageHeader, cx } from "@/components/ui";
 import { containerName, dockerGet, shortId, useDockerHosts, type ContainerSummary, type DockerCall, type DockerHost, type ImageSummary } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -90,14 +91,14 @@ function Images() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Images"
-        description="De images op elke node, met welke containers ze gebruiken. Controleren op updates vraagt per tag de registry om de nieuwste digest; een nieuw image halen verandert een draaiende container nog niet (dat doet Docker → Stacks of Updates)."
+        title={tr("p.docker.images.images")}
+        description={tr("p.docker.images.de_images_op_elke_node")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
         <FilterChips options={filters.map((f) => ({ ...f, count: rows.filter((r) => test(r, f.key)).length }))} value={filter} onChange={setFilter} />
       </ScopeBar>
       {(imagesQ.isError || containersQ.isError) && <Alert>{errText(imagesQ.error ?? containersQ.error)}</Alert>}
-      {imagesQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {imagesQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       <NodeSections
         hosts={hosts}
         rows={shown}
@@ -108,22 +109,20 @@ function Images() {
           isAdmin && (
             <>
               <Button variant="secondary" onClick={() => void check(h)} disabled={checking !== null}>
-                {checking === h.node_id ? "Controleren…" : "Op updates controleren"}
+                {checking === h.node_id ? tr("common.controleren") : tr("p.docker.images.op_updates_controleren")}
               </Button>
               <Button variant="secondary" onClick={() => setPullFor(h)}>
-                Image halen
-              </Button>
+                {tr("p.docker.images.image_halen")}</Button>
               {rows.some((r) => r.host.node_id === h.node_id && r.used.length === 0) && (
                 <Button
                   variant="secondary-danger"
                   onClick={() =>
                     void run(h.node_id, h.hostname, [{ method: "POST", path: "/images/prune", query: { filters: JSON.stringify({ dangling: ["false"] }) } }], {
-                      what: `Alle images die geen container gebruikt van ${h.hostname} verwijderen.`,
+                      what: tr("p.docker.images.alle_images_die_geen_container", { hostname: h.hostname }),
                     })
                   }
                 >
-                  Ongebruikte weg
-                </Button>
+                  {tr("p.docker.images.ongebruikte_weg")}</Button>
               )}
             </>
           )
@@ -133,11 +132,11 @@ function Images() {
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Image</th>
-                <th className={cx(thClass, "hidden sm:table-cell")}>Id</th>
-                <th className={cx(thClass, "text-right")}>Grootte</th>
-                <th className={cx(thClass, "hidden md:table-cell")}>Gemaakt</th>
-                <th className={thClass}>Gebruikt door</th>
+                <th className={thClass}>{tr("common.image")}</th>
+                <th className={cx(thClass, "hidden sm:table-cell")}>{tr("p.docker.images.id")}</th>
+                <th className={cx(thClass, "text-right")}>{tr("common.grootte")}</th>
+                <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.gemaakt")}</th>
+                <th className={thClass}>{tr("common.gebruikt_door")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -152,12 +151,12 @@ function Images() {
                         {r.tag || <span className="text-slate-500">&lt;geen tag&gt;</span>}
                         {u === "nieuw" && (
                           <span className="ml-2">
-                            <Badge tone="amber">nieuwer beschikbaar</Badge>
+                            <Badge tone="amber">{tr("p.docker.images.nieuwer_beschikbaar")}</Badge>
                           </span>
                         )}
                         {u === "actueel" && (
                           <span className="ml-2">
-                            <Badge tone="green">actueel</Badge>
+                            <Badge tone="green">{tr("p.docker.images.actueel")}</Badge>
                           </span>
                         )}
                         {u && u !== "nieuw" && u !== "actueel" && <div className="mt-0.5 font-sans text-amber-700 dark:text-amber-400">{u}</div>}
@@ -165,7 +164,7 @@ function Images() {
                       <td className={cx(tdClass, "hidden font-mono text-xs sm:table-cell")}>{shortId(r.im.Id)}</td>
                       <td className={cx(tdClass, "text-right text-xs whitespace-nowrap tabular-nums")}>{formatBytes(r.im.Size)}</td>
                       <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{ago(new Date(r.im.Created * 1000).toISOString())}</td>
-                      <td className={cx(tdClass, "text-xs")}>{r.used.length ? r.used.join(", ") : <Badge>ongebruikt</Badge>}</td>
+                      <td className={cx(tdClass, "text-xs")}>{r.used.length ? r.used.join(", ") : <Badge>{tr("p.docker.images.ongebruikt")}</Badge>}</td>
                       {isAdmin && (
                         <td className={cx(tdClass, "text-right whitespace-nowrap")}>
                           {r.tag && (
@@ -174,8 +173,7 @@ function Images() {
                               className="rounded px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                               onClick={() => void run(h.node_id, h.hostname, [pullCall(r.tag)])}
                             >
-                              Opnieuw halen
-                            </button>
+                              {tr("p.docker.images.opnieuw_halen")}</button>
                           )}
                           {r.used.length === 0 && (
                             <button
@@ -183,12 +181,11 @@ function Images() {
                               className="rounded px-1.5 py-0.5 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-800"
                               onClick={() =>
                                 void run(h.node_id, h.hostname, [{ method: "DELETE", path: `/images/${r.tag || r.im.Id}` }], {
-                                  what: `Image ${r.tag || shortId(r.im.Id)} verwijderen van ${h.hostname}.`,
+                                  what: tr("p.docker.images.image_verwijderen_van", { tag: r.tag || shortId(r.im.Id), hostname: h.hostname }),
                                 })
                               }
                             >
-                              Verwijderen
-                            </button>
+                              {tr("common.verwijderen")}</button>
                           )}
                         </td>
                       )}
@@ -218,7 +215,7 @@ function PullModal({ host, onClose, run }: { host: DockerHost; onClose: () => vo
   const [ref, setRef] = useState("");
   const valid = /^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,254}$/.test(ref.trim());
   return (
-    <Modal title={`Image halen op ${host.hostname}`} onClose={onClose}>
+    <Modal title={tr("p.docker.images.image_halen_op", { hostname: host.hostname })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -226,16 +223,14 @@ function PullModal({ host, onClose, run }: { host: DockerHost; onClose: () => vo
           if (valid && (await run(host.node_id, host.hostname, [pullCall(ref.trim())]))) onClose();
         }}
       >
-        <Field label="Image" htmlFor="ref" hint="Zoals nginx:1.29, ghcr.io/eigenaar/app:2.1 of mariadb@sha256:…; zonder tag is het latest. Een privé-registry werkt als de node er met docker login aangemeld is.">
+        <Field label={tr("common.image")} htmlFor="ref" hint={tr("p.docker.images.zoals_nginx_1_29_ghcr")}>
           <Input id="ref" autoFocus value={ref} onChange={(e) => setRef(e.target.value)} placeholder="nginx:1.29" />
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={!valid}>
-            Halen
-          </Button>
+            {tr("p.docker.images.halen")}</Button>
         </div>
       </form>
     </Modal>

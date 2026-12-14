@@ -10,9 +10,10 @@ import { api, ApiError, unwrap } from "@/lib/api/client";
 import { envLabel, groupHosts, type DockerCall, type DockerHost } from "@/lib/docker";
 import type { Job } from "@/lib/proxmox";
 import { useQueryClient } from "@tanstack/react-query";
+import { tr } from "@/lib/tr";
 
 export function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 // Het antwoord van één node bij /docker/all.
@@ -74,11 +75,11 @@ export function ScopeBar({
   const groups = groupHosts(hosts);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label="Welke nodes" value={scope} onChange={(e) => setScope(e.target.value)} className="w-auto min-w-48">
-        <option value="">Alle nodes</option>
+      <Select aria-label={tr("c.docker.common.welke_nodes")} value={scope} onChange={(e) => setScope(e.target.value)} className="w-auto min-w-48">
+        <option value="">{tr("common.alle_nodes")}</option>
         {groups.map((g) => (
           <optgroup key={g.key || "los"} label={g.label}>
-            <option value={g.key ? `c:${g.key}` : "los"}>{g.key ? `Heel ${g.label}` : "Alle losse hosts"}</option>
+            <option value={g.key ? `c:${g.key}` : "los"}>{g.key ? tr("c.docker.common.heel", { label: g.label }) : tr("c.docker.common.alle_losse_hosts")}</option>
             {g.hosts.map((h) => (
               <option key={h.node_id} value={`n:${h.node_id}`}>
                 {h.hostname}
@@ -88,7 +89,7 @@ export function ScopeBar({
         ))}
       </Select>
       <div className="w-full sm:w-64">
-        <Input aria-label="Zoeken" placeholder="Zoeken…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input aria-label={tr("common.zoeken")} placeholder={tr("common.zoeken_2")} value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {children}
     </div>
@@ -108,7 +109,7 @@ export function danger(calls: DockerCall[]) {
   }
   if (prune) return "opruimen";
   if (names.length === 1) return names[0];
-  if (names.length > 1) return "verwijderen";
+  if (names.length > 1) return tr("common.verwijderen_2");
   return "";
 }
 
@@ -157,7 +158,7 @@ export function useDockerRun() {
   }
 
   const modal = pending && (
-    <Modal title="Bevestigen" onClose={() => !busy && setPending(null)}>
+    <Modal title={tr("common.bevestigen")} onClose={() => !busy && setPending(null)}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -165,18 +166,16 @@ export function useDockerRun() {
           if (typed.trim() === pending.word) void send(pending, typed.trim());
         }}
       >
-        <div className="text-sm">{pending.what ?? `${pending.calls.length} actie(s) op ${pending.hostname}`}</div>
+        <div className="text-sm">{pending.what ?? tr("c.docker.common.actie_s_op", { count: pending.calls.length, hostname: pending.hostname })}</div>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Dit kan niet ongedaan gemaakt worden. Tik <b className="font-mono break-all">{pending.word}</b> over om te bevestigen.
-        </p>
-        <Input autoFocus aria-label="Bevestiging" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          {tr("c.docker.common.dit_kan_niet_ongedaan_gemaakt")}{" "}<b className="font-mono break-all">{pending.word}</b> {" "}{tr("c.docker.common.over_om_te_bevestigen")}</p>
+        <Input autoFocus aria-label={tr("c.docker.common.bevestiging")} value={typed} onChange={(e) => setTyped(e.target.value)} />
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setPending(null)} disabled={busy}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" variant="danger" disabled={busy || typed.trim() !== pending.word}>
-            {busy ? "Bezig…" : "Uitvoeren"}
+            {busy ? tr("common.bezig_3") : tr("common.uitvoeren_2")}
           </Button>
         </div>
       </form>
@@ -203,13 +202,13 @@ export function stateTone(state: string, status = ""): "green" | "amber" | "red"
 }
 
 export const stateLabel: Record<string, string> = {
-  running: "draait",
-  exited: "gestopt",
-  paused: "gepauzeerd",
-  restarting: "herstart",
-  created: "aangemaakt",
-  dead: "dood",
-  removing: "wordt verwijderd",
+  running: tr("c.docker.common.draait"),
+  exited: tr("common.gestopt_2"),
+  paused: tr("c.docker.common.gepauzeerd"),
+  restarting: tr("c.docker.common.herstart"),
+  created: tr("c.docker.common.aangemaakt"),
+  dead: tr("c.docker.common.dood"),
+  removing: tr("c.docker.common.wordt_verwijderd"),
 };
 
 // NodeSections zet rijen per cluster en per node onder elkaar, met de
@@ -281,7 +280,7 @@ export function NodeSections<R extends { host: DockerHost }>({
 
 function hostReadyText(h: DockerHost, need: number) {
   if (!h.online) return "agent offline";
-  if (!h.supported || h.protocol < need) return `agent te oud (protocol ${h.protocol}, ${need} nodig); werk hem bij via Nodes → Agents bijwerken`;
+  if (!h.supported || h.protocol < need) return tr("c.docker.common.agent_te_oud_protocol_nodig", { protocol: h.protocol, need });
   return "";
 }
 

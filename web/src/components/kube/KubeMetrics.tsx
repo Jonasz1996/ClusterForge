@@ -5,6 +5,7 @@ import { MetricsView } from "@/components/charts/MetricsPanels";
 import type { MetricsRange } from "@/lib/inventory";
 import { kubectl, nsFlag, useKubeMetrics, type KubeMetricsScope } from "@/lib/kube";
 import { Learn } from "./Kube";
+import { tr } from "@/lib/tr";
 
 // KubeMetrics toont CPU en geheugen uit metrics-server: per namespace voor
 // het cluster, per pod voor een app of één pod. ClusterForge leest ze elke
@@ -22,14 +23,11 @@ export function KubeMetrics({ clusterId, scope, title }: { clusterId: string; sc
         range={range}
         onRange={setRange}
         title={title}
-        empty="Nog geen metingen. ClusterForge leest CPU en geheugen elke minuut uit metrics-server."
+        empty={tr("c.kube.kubemetrics.nog_geen_metingen_clusterforge_leest")}
       />
-      <Learn title="Wat zie je hier?" commands={[top]}>
+      <Learn title={tr("c.kube.kubemetrics.wat_zie_je_hier")} commands={[top]}>
         <p>
-          CPU staat in millicores: 1000 m is één volle core, 250 m een kwart. Geheugen is de working set, het geheugen dat een pod
-          echt gebruikt; daar kijkt Kubernetes naar als een pod over zijn limiet gaat. De metingen komen van metrics-server, dat
-          k3s meelevert; <code>kubectl top</code> toont alleen het moment zelf, hier zie je ook het verloop.
-        </p>
+          {tr("c.kube.kubemetrics.cpu_staat_in_millicores_1000")}{" "}<code>kubectl top</code> {" "}{tr("c.kube.kubemetrics.toont_alleen_het_moment_zelf")}</p>
       </Learn>
     </div>
   );

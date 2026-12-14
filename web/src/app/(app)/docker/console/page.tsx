@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import { openDockerConsole, type DockerConsoleOpened, type DockerShell } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
 import { consoleSocketURL } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Een shell in een container (fase 28 M5), zoals Console in Portainer: docker
 // exec -it via de agent op de node. Opent in een eigen tabblad; ClusterForge
@@ -68,18 +69,18 @@ function DockerConsole() {
 
   const onState = useCallback((s: ConsoleState) => setState(s), []);
 
-  if (!isAdmin) return <Alert kind="info">Een console is alleen voor beheerders.</Alert>;
-  if (!node || !id) return <Alert>Onvolledige link: open de console vanaf een container.</Alert>;
+  if (!isAdmin) return <Alert kind="info">{tr("p.docker.console.een_console_is_alleen_voor")}</Alert>;
+  if (!node || !id) return <Alert>{tr("p.docker.console.onvolledige_link_open_de_console")}</Alert>;
 
   const back = `/docker/container?node=${node}&id=${id}`;
   const badge = error ? (
-    <Badge tone="red">Mislukt</Badge>
+    <Badge tone="red">{tr("common.mislukt_2")}</Badge>
   ) : !opened ? null : state.phase === "open" ? (
-    <Badge tone="green">Verbonden</Badge>
+    <Badge tone="green">{tr("p.docker.console.verbonden")}</Badge>
   ) : state.phase === "closed" ? (
-    <Badge tone="slate">Gesloten</Badge>
+    <Badge tone="slate">{tr("p.docker.console.gesloten")}</Badge>
   ) : (
-    <Badge tone="amber">Verbinden…</Badge>
+    <Badge tone="amber">{tr("p.docker.console.verbinden")}</Badge>
   );
 
   const restart = () => {
@@ -94,24 +95,22 @@ function DockerConsole() {
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-2">
-            {opened?.title ?? "Console in een container"} {badge}
+            {opened?.title ?? tr("p.docker.console.console_in_een_container")} {badge}
           </span>
         }
         description={
           <>
             docker exec in de container, via de agent op de node. Wat je typt, komt niet in ClusterForge; alleen het openen staat in het logboek.{" "}
             <Link className="text-brand-600 hover:underline" href={back}>
-              Terug naar de container
-            </Link>
+              {tr("p.docker.console.terug_naar_de_container")}</Link>
           </>
         }
         actions={
           opened && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => void area.current?.requestFullscreen?.()}>
-                Volledig scherm
-              </Button>
-              {state.phase === "closed" && <Button onClick={restart}>Nieuwe shell</Button>}
+                {tr("p.docker.console.volledig_scherm")}</Button>
+              {state.phase === "closed" && <Button onClick={restart}>{tr("p.docker.console.nieuwe_shell")}</Button>}
             </div>
           )
         }
@@ -120,8 +119,7 @@ function DockerConsole() {
         <Alert>
           {error}{" "}
           <button type="button" className="underline" onClick={restart}>
-            Opnieuw
-          </button>
+            {tr("common.opnieuw")}</button>
         </Alert>
       )}
       {!ask && (
@@ -133,17 +131,17 @@ function DockerConsole() {
             void open(form);
           }}
         >
-          <Field label="Shell" htmlFor="shell">
+          <Field label={tr("p.docker.console.shell")} htmlFor="shell">
             <Select id="shell" value={form.shell} onChange={(e) => setForm({ ...form, shell: e.target.value as DockerShell })}>
-              <option value="auto">Vanzelf (bash, anders sh)</option>
+              <option value="auto">{tr("p.docker.console.vanzelf_bash_anders_sh")}</option>
               <option value="bash">bash</option>
               <option value="sh">sh</option>
             </Select>
           </Field>
-          <Field label="Gebruiker (optioneel)" htmlFor="user">
-            <Input id="user" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder="zoals het image zegt" />
+          <Field label={tr("p.docker.console.gebruiker_optioneel")} htmlFor="user">
+            <Input id="user" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} placeholder={tr("p.docker.console.zoals_het_image_zegt")} />
           </Field>
-          <Button type="submit">Verbinden</Button>
+          <Button type="submit">{tr("p.docker.console.verbinden_2")}</Button>
         </form>
       )}
       {needCode && ask && (
@@ -155,14 +153,13 @@ function DockerConsole() {
           }}
         >
           <p className="text-sm">{needCode}</p>
-          <Input autoFocus aria-label="Code of wachtwoord" type="password" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <Input autoFocus aria-label={tr("common.code_of_wachtwoord")} type="password" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || !code.trim()}>
-              {busy ? "Bezig…" : "Openen"}
+              {busy ? tr("common.bezig_3") : tr("common.openen")}
             </Button>
             <Button type="button" variant="secondary" onClick={restart}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
           </div>
         </form>
       )}

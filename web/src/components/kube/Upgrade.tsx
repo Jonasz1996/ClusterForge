@@ -10,6 +10,7 @@ import { Badge, Button, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { useCluster, useIsAdmin } from "@/lib/inventory";
 import { kubectl, useKubeUpgrade, type KubeUpgrade } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 // shortK3s maakt van v1.36.5+k3s1 v1.36.5.
 function shortK3s(v: string) {
@@ -26,11 +27,9 @@ export function UpgradeCard({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   if (q.error instanceof ApiError && q.error.code === "not_template") {
     return (
-      <Card title="Kubernetes-versie">
+      <Card title={tr("c.kube.upgrade.kubernetes_versie")}>
         <p className="text-sm text-slate-500">
-          Dit cluster komt niet uit een template van ClusterForge. k3s bijwerken doe je daarom zelf, met het installatiescript van
-          k3s.
-        </p>
+          {tr("c.kube.upgrade.dit_cluster_komt_niet_uit")}</p>
       </Card>
     );
   }
@@ -40,85 +39,75 @@ export function UpgradeCard({ id }: { id: string }) {
   const next = u.next;
   const versions = new Set(u.nodes.map((n) => n.kubelet));
   return (
-    <Card title="Kubernetes-versie">
+    <Card title={tr("c.kube.upgrade.kubernetes_versie")}>
       <div className="space-y-4 text-sm">
         <Learn commands={[kubectl("get nodes"), "sudo k3s --version"]}>
           <p>
-            Elke node draait k3s, met de <Term help="De agent van Kubernetes op elke node; hij start de pods.">kubelet</Term>.
-            Bijwerken gaat node voor node: eerst de servers, want een kubelet mag niet nieuwer zijn dan de API-server. Elke node
-            gaat eerst leeg (<em>drain</em>), krijgt de nieuwe k3s, herstart, en krijgt pas weer pods als hij Ready is met de
-            nieuwe versie. Kubernetes gaat één minorversie per keer omhoog, van 1.35 naar 1.36, en nooit terug. In de kolom
-            VERSION van <code>kubectl get nodes</code> zie je per node welke versie hij draait.
-          </p>
+            {tr("c.kube.upgrade.elke_node_draait_k3s_met")}{" "}<Term help={tr("c.kube.upgrade.de_agent_van_kubernetes_op")}>{tr("c.kube.upgrade.kubelet")}</Term>{tr("c.kube.upgrade.bijwerken_gaat_node_voor_node")}<em>{tr("c.kube.upgrade.drain")}</em>{tr("c.kube.upgrade.krijgt_de_nieuwe_k3s_herstart")}{" "}<code>kubectl get nodes</code> {" "}{tr("c.kube.upgrade.zie_je_per_node_welke")}</p>
         </Learn>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <p>
               {u.k3s ? (
                 <>
-                  Dit cluster hoort k3s <code>{shortK3s(u.k3s)}</code> te draaien, uit {u.template} {u.version}.
-                </>
+                  {tr("c.kube.upgrade.dit_cluster_hoort_k3s")}{" "}<code>{shortK3s(u.k3s)}</code> {" "}{tr("c.kube.upgrade.te_draaien_uit", { template: u.template, version: u.version })}</>
               ) : (
                 <>
-                  Versie {u.version} van {u.template} zit niet in deze ClusterForge; welke k3s erbij hoort, is daarom onbekend.
-                </>
+                  {tr("c.kube.upgrade.versie_van_zit_niet_in", { version: u.version, template: u.template })}</>
               )}
             </p>
             {next ? (
               <p>
-                Er is een nieuwere versie: {u.template} {next.version} met k3s <code>{shortK3s(next.k3s)}</code>.
+                {tr("c.kube.upgrade.er_is_een_nieuwere_versie", { template: u.template, version: next.version })}{" "}<code>{shortK3s(next.k3s)}</code>.
               </p>
             ) : (
-              u.k3s && <p className="text-slate-500">Dit is de nieuwste k3s die deze ClusterForge kent.</p>
+              u.k3s && <p className="text-slate-500">{tr("c.kube.upgrade.dit_is_de_nieuwste_k3s")}</p>
             )}
           </div>
           {next && isAdmin && (
             <Button disabled={!!u.blocked || !c} title={u.blocked || undefined} onClick={() => setOpen(true)}>
-              Bijwerken naar k3s {shortK3s(next.k3s)}…
-            </Button>
+              {tr("c.kube.upgrade.bijwerken_naar_k3s", { shortK3s: shortK3s(next.k3s) })}</Button>
           )}
         </div>
         <Blocked u={u} id={id} />
         {u.nodes_error ? (
-          <p className="text-xs text-slate-500">De nodes zijn nu niet te lezen: {u.nodes_error}</p>
+          <p className="text-xs text-slate-500">{tr("c.kube.upgrade.de_nodes_zijn_nu_niet", { nodes_error: u.nodes_error })}</p>
         ) : (
           <>
             {versions.size > 1 && (
               <p className="text-amber-800 dark:text-amber-300">
-                Niet elke node draait dezelfde versie. Dat mag even, tijdens het bijwerken, maar niet lang: pas als elke node is
-                bijgewerkt, is het cluster weer gelijk.
-              </p>
+                {tr("c.kube.upgrade.niet_elke_node_draait_dezelfde")}</p>
             )}
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Node</th>
-                    <th className={thClass}>Rol</th>
-                    <th className={thClass}>Versie</th>
-                    <th className={thClass}>Status</th>
+                    <th className={thClass}>{tr("common.node")}</th>
+                    <th className={thClass}>{tr("common.rol")}</th>
+                    <th className={thClass}>{tr("common.versie")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {u.nodes.map((n) => (
                     <tr key={n.name}>
                       <td className={`${tdClass} whitespace-nowrap`}>{n.name}</td>
-                      <td className={tdClass}>{n.server ? "server" : "worker"}</td>
+                      <td className={tdClass}>{n.server ? tr("common.server_2") : tr("c.kube.upgrade.worker")}</td>
                       <td className={tdClass}>
                         <code>{shortK3s(n.kubelet)}</code>
                         {u.k3s && n.kubelet !== u.k3s && (
                           <span className="ml-2">
-                            <Badge tone="amber">niet {shortK3s(u.k3s)}</Badge>
+                            <Badge tone="amber">{tr("c.kube.upgrade.niet", { shortK3s: shortK3s(u.k3s) })}</Badge>
                           </span>
                         )}
                       </td>
                       <td className={tdClass}>
                         {!n.ready ? (
-                          <Badge tone="red">Niet Ready</Badge>
+                          <Badge tone="red">{tr("c.kube.upgrade.niet_ready")}</Badge>
                         ) : n.unschedulable ? (
-                          <Badge tone="amber">Ready, op cordon</Badge>
+                          <Badge tone="amber">{tr("c.kube.upgrade.ready_op_cordon")}</Badge>
                         ) : (
-                          <Badge tone="green">Ready</Badge>
+                          <Badge tone="green">{tr("c.kube.upgrade.ready")}</Badge>
                         )}
                       </td>
                     </tr>
@@ -133,14 +122,10 @@ export function UpgradeCard({ id }: { id: string }) {
         <SpecEditDialog
           cluster={c}
           version={next.version}
-          title={`Bijwerken naar k3s ${shortK3s(next.k3s)}`}
+          title={tr("c.kube.upgrade.bijwerken_naar_k3s_2", { shortK3s: shortK3s(next.k3s) })}
           intro={
             <p className="text-slate-600 dark:text-slate-400">
-              Het cluster gaat naar {u.template} {next.version}. ClusterForge werkt de nodes één voor één bij: eerst de servers,
-              dan de workers. Elke node gaat eerst leeg, krijgt k3s {shortK3s(next.k3s)} en herstart; pas als hij Ready is met de
-              nieuwe versie, krijgt hij weer pods en komt de volgende aan de beurt. Komt een node niet terug, dan stopt de taak en
-              blijft die node op cordon, zodat de rest blijft draaien. Maak eerst een snapshot op het tabblad Snapshots.
-            </p>
+              {tr("c.kube.upgrade.het_cluster_gaat_naar_clusterforge", { template: u.template, version: next.version, shortK3s: shortK3s(next.k3s) })}</p>
           }
           onClose={() => setOpen(false)}
         />
@@ -159,13 +144,10 @@ function Blocked({ u, id }: { u: KubeUpgrade; id: string }) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-amber-800 dark:text-amber-300">
-          Een eerdere toepassing op dit cluster is niet afgemaakt, zoals een bijwerking die stopte bij een node die niet
-          terugkwam. Los het probleem op die node op en pas de revisie opnieuw toe; nodes die al klaar zijn, blijven staan.
-        </p>
+          {tr("c.kube.upgrade.een_eerdere_toepassing_op_dit")}</p>
         {isAdmin && c && (
           <Button variant="secondary" onClick={() => setReapply(true)}>
-            Opnieuw toepassen…
-          </Button>
+            {tr("c.kube.upgrade.opnieuw_toepassen")}</Button>
         )}
         {reapply && c && (
           <ReapplyDialog
@@ -185,13 +167,10 @@ function Blocked({ u, id }: { u: KubeUpgrade; id: string }) {
   if (u.git_managed && u.next) {
     return (
       <p className="text-xs text-slate-500">
-        Dit cluster volgt Git. Zet in <code>cluster.yaml</code> de versie van de template op {u.next.version} en keur de wijziging
-        goed op de pagina{" "}
+        {tr("c.kube.upgrade.dit_cluster_volgt_git_zet")}{" "}<code>cluster.yaml</code> {" "}{tr("c.kube.upgrade.de_versie_van_de_template", { version: u.next.version })}{" "}
         <Link href="/gitops" className="font-medium underline">
-          GitOps
-        </Link>
-        ; de uitrol gaat dan op dezelfde manier.
-      </p>
+          {tr("c.kube.upgrade.gitops")}</Link>
+        {tr("c.kube.upgrade.de_uitrol_gaat_dan_op")}</p>
     );
   }
   return null;

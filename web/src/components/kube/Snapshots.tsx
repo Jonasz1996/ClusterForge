@@ -19,18 +19,19 @@ import {
   type KubeSnapshotSaved,
   type KubeSnapshots,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 const kindLabel: Record<KubeSnapshot["kind"], string> = {
-  scheduled: "Gepland",
+  scheduled: tr("c.kube.snapshots.gepland"),
   clusterforge: "ClusterForge",
-  on_demand: "Met de hand",
+  on_demand: tr("c.kube.snapshots.met_de_hand"),
 };
 
 const freshBadge: Record<KubeSnapshots["freshness"], { tone: "green" | "amber" | "red" | "slate"; label: string }> = {
-  ok: { tone: "green", label: "Vers" },
-  stale: { tone: "amber", label: "Ouder dan een dag" },
-  none: { tone: "red", label: "Geen snapshot" },
-  unknown: { tone: "slate", label: "Onbekend" },
+  ok: { tone: "green", label: tr("c.kube.snapshots.vers") },
+  stale: { tone: "amber", label: tr("c.kube.snapshots.ouder_dan_een_dag") },
+  none: { tone: "red", label: tr("c.kube.snapshots.geen_snapshot") },
+  unknown: { tone: "slate", label: tr("common.onbekend") },
 };
 
 const dir = "/var/lib/rancher/k3s/server/db/snapshots";
@@ -51,26 +52,20 @@ export function SnapshotsTab({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <Learn
-        title="Wat is een etcd-snapshot?"
+        title={tr("c.kube.snapshots.wat_is_een_etcd_snapshot")}
         commands={["sudo k3s etcd-snapshot ls", "sudo k3s etcd-snapshot save --name met-de-hand", `ls -lh ${dir}`]}
       >
         <p>
-          <Term help="De database van Kubernetes: elk object staat erin">etcd</Term> is de database van Kubernetes. Elke
-          Deployment, Service, ConfigMap en Secret staat erin. k3s maakt elke twaalf uur een snapshot op elke server en houdt de
-          laatste vijf, in <code className="break-all">{dir}</code>.
+          <Term help={tr("c.kube.snapshots.de_database_van_kubernetes_elk")}>{tr("c.kube.snapshots.etcd")}</Term> {" "}{tr("c.kube.snapshots.is_de_database_van_kubernetes")}{" "}<code className="break-all">{dir}</code>.
         </p>
         <p>
-          Terugzetten zet het hele cluster terug naar dat moment: wat daarna gemaakt is, is weg, en wat daarna weggehaald is,
-          staat er weer. De gegevens in volumes zitten niet in een snapshot; die blijven zoals ze zijn. Daarvoor zijn de back-ups
-          van de VM&apos;s in Proxmox.
-        </p>
+          {tr("c.kube.snapshots.terugzetten_zet_het_hele_cluster")}</p>
       </Learn>
       <Card
         title={
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
-              etcd-snapshots
-              {v && <Badge tone={freshBadge[v.freshness].tone}>{freshBadge[v.freshness].label}</Badge>}
+              {tr("c.kube.snapshots.etcd_snapshots")}{v && <Badge tone={freshBadge[v.freshness].tone}>{freshBadge[v.freshness].label}</Badge>}
             </span>
             {isAdmin && (
               <Button
@@ -82,7 +77,7 @@ export function SnapshotsTab({ id }: { id: string }) {
                   save.mutate(undefined, { onSuccess: setSaved });
                 }}
               >
-                {save.isPending ? "Snapshot maken…" : "Snapshot nu"}
+                {save.isPending ? tr("c.kube.snapshots.snapshot_maken") : tr("c.kube.snapshots.snapshot_nu")}
               </Button>
             )}
           </span>
@@ -94,42 +89,35 @@ export function SnapshotsTab({ id }: { id: string }) {
           {saved && <SavedAlert saved={saved} onClose={() => setSaved(null)} />}
           {job && (
             <Alert kind="success">
-              Het terugzetten loopt.{" "}
+              {tr("c.kube.snapshots.het_terugzetten_loopt")}{" "}
               <Link href={`/taken/detail?id=${job}`} className="font-medium underline">
-                Taak volgen
-              </Link>
+                {tr("common.taak_volgen")}</Link>
             </Alert>
           )}
           {v?.error && (
             <Alert>
-              De lijst is nu niet te lezen: {v.error}
-              {v.read_at ? ` Dit is de lijst van ${ago(v.read_at)}.` : ""}
+              {tr("c.kube.snapshots.de_lijst_is_nu_niet", { error: v.error })}{v.read_at ? ` Dit is de lijst van ${ago(v.read_at)}.` : ""}
             </Alert>
           )}
           {v?.freshness === "stale" && (
             <Alert>
-              De nieuwste snapshot is ouder dan een dag, terwijl k3s er elke twaalf uur een maakt. Kijk met{" "}
-              <code>sudo journalctl -u k3s | grep -i snapshot</code> op een server waarom het niet lukt.
-            </Alert>
+              {tr("c.kube.snapshots.de_nieuwste_snapshot_is_ouder")}{" "}
+              <code>sudo journalctl -u k3s | grep -i snapshot</code> {" "}{tr("c.kube.snapshots.op_een_server_waarom_het")}</Alert>
           )}
           {v && v.items.length === 0 ? (
             <Empty>
-              Nog geen snapshots. k3s maakt de eerste om 0 of 12 uur{isAdmin ? "; met Snapshot nu heb je er meteen een" : ""}.
+              {tr("c.kube.snapshots.nog_geen_snapshots_k3s_maakt")}{isAdmin ? tr("c.kube.snapshots.met_snapshot_nu_heb_je") : ""}.
             </Empty>
           ) : (
             v && <SnapshotTable v={v} admin={isAdmin && !prod} onRestore={setRestore} />
           )}
           {v && init && (
             <p className="text-xs text-slate-500">
-              Terugzetten kan alleen met een snapshot op {init.hostname}: die server begon het cluster, en de andere melden zich
-              daarna bij hem opnieuw aan. k3s maakt op elke server op dezelfde momenten een snapshot.
-            </p>
+              {tr("c.kube.snapshots.terugzetten_kan_alleen_met_een", { hostname: init.hostname })}</p>
           )}
           {v && !init && v.items.length > 0 && isAdmin && !prod && (
             <p className="text-xs text-slate-500">
-              Terugzetten kan nu niet: geen agent meldt welke server het cluster begon. Is de agent op de servers ouder dan deze
-              versie, werk hem dan bij met het installatiescript en --upgrade.
-            </p>
+              {tr("c.kube.snapshots.terugzetten_kan_nu_niet_geen")}</p>
           )}
         </div>
       </Card>
@@ -158,19 +146,15 @@ function SavedAlert({ saved, onClose }: { saved: KubeSnapshotSaved; onClose: () 
         <span>
           {s ? (
             <>
-              Snapshot <code>{s.file}</code> gemaakt op {saved.hostname}
-              {s.size_bytes !== null ? `, ${formatBytes(s.size_bytes)}` : ""}.
-            </>
+              {tr("c.kube.snapshots.snapshot")}{" "}<code>{s.file}</code> {" "}{tr("c.kube.snapshots.gemaakt_op", { hostname: saved.hostname, v: s.size_bytes !== null ? `, ${formatBytes(s.size_bytes)}` : "" })}</>
           ) : (
             <>
-              Snapshot gemaakt op {saved.hostname}; k3s meldt hem zo in de lijst.
-              {saved.output.length > 0 && <span className="block font-mono text-xs">{saved.output.at(-1)}</span>}
+              {tr("c.kube.snapshots.snapshot_gemaakt_op_k3s_meldt", { hostname: saved.hostname })}{saved.output.length > 0 && <span className="block font-mono text-xs">{saved.output.at(-1)}</span>}
             </>
           )}
         </span>
         <button type="button" className="text-xs underline" onClick={onClose}>
-          Sluiten
-        </button>
+          {tr("common.sluiten")}</button>
       </span>
     </Alert>
   );
@@ -183,11 +167,11 @@ function SnapshotTable({ v, admin, onRestore }: { v: KubeSnapshots; admin: boole
       <table className={tableClass}>
         <thead>
           <tr>
-            <th className={thClass}>Gemaakt</th>
-            <th className={thClass}>Server</th>
-            <th className={thClass}>Soort</th>
-            <th className={thClass}>Grootte</th>
-            <th className={thClass}>Status</th>
+            <th className={thClass}>{tr("common.gemaakt")}</th>
+            <th className={thClass}>{tr("common.server")}</th>
+            <th className={thClass}>{tr("common.soort")}</th>
+            <th className={thClass}>{tr("common.grootte")}</th>
+            <th className={thClass}>{tr("common.status")}</th>
             {admin && <th className={thClass} />}
           </tr>
         </thead>
@@ -195,28 +179,27 @@ function SnapshotTable({ v, admin, onRestore }: { v: KubeSnapshots; admin: boole
           {v.items.map((s) => (
             <tr key={s.name}>
               <td className={tdClass}>
-                <div className="whitespace-nowrap">{s.taken_at ? auditTimeFmt.format(new Date(s.taken_at)) : "onbekend"}</div>
+                <div className="whitespace-nowrap">{s.taken_at ? auditTimeFmt.format(new Date(s.taken_at)) : tr("common.onbekend_2")}</div>
                 <div className="font-mono text-xs break-all text-slate-500">{s.file}</div>
               </td>
               <td className={tdClass}>
                 <div className="whitespace-nowrap">{s.hostname ?? s.node}</div>
-                {s.node === init && <div className="text-xs text-slate-500">begon het cluster</div>}
+                {s.node === init && <div className="text-xs text-slate-500">{tr("c.kube.snapshots.begon_het_cluster")}</div>}
               </td>
               <td className={tdClass}>
                 {kindLabel[s.kind]}
-                {s.s3 && <span className="block text-xs text-slate-500">in S3</span>}
+                {s.s3 && <span className="block text-xs text-slate-500">{tr("c.kube.snapshots.in_s3")}</span>}
               </td>
               <td className={`${tdClass} whitespace-nowrap`}>{s.size_bytes !== null ? formatBytes(s.size_bytes) : "?"}</td>
               <td className={tdClass}>
-                {s.ready ? <Badge tone="green">Klaar</Badge> : <Badge tone="red">Mislukt</Badge>}
+                {s.ready ? <Badge tone="green">{tr("common.klaar")}</Badge> : <Badge tone="red">{tr("common.mislukt_2")}</Badge>}
                 {s.error && <div className="text-xs text-red-700 dark:text-red-300">{s.error}</div>}
               </td>
               {admin && (
                 <td className={`${tdClass} text-right`}>
                   {s.restorable ? (
                     <Button type="button" variant="secondary" className="px-2 py-1 text-xs" onClick={() => onRestore(s)}>
-                      Terugzetten
-                    </Button>
+                      {tr("common.terugzetten")}</Button>
                   ) : (
                     // Op een andere server zegt de regel onder de tabel waarom
                     // niet; hier alleen wat bij deze snapshot hoort.
@@ -240,23 +223,23 @@ function Runbook({ v, prod }: { v: KubeSnapshots; prod: boolean }) {
   const first = init?.hostname ?? "de eerste server (met cluster-init)";
   const file = v.items.find((s) => s.ready && !s.s3 && (!init || s.node === init.node))?.file ?? "<bestand>";
   const steps: { title: string; where: string; cmds: string[] }[] = [
-    { title: "Maak eerst een snapshot van nu", where: first, cmds: ["sudo k3s etcd-snapshot save --name voor-terugzetten"] },
+    { title: tr("c.kube.snapshots.maak_eerst_een_snapshot_van"), where: first, cmds: ["sudo k3s etcd-snapshot save --name voor-terugzetten"] },
     {
-      title: "Stop k3s op elke server",
-      where: v.servers.map((s) => s.hostname).join(", ") || "elke server",
+      title: tr("c.kube.snapshots.stop_k3s_op_elke_server"),
+      where: v.servers.map((s) => s.hostname).join(", ") || tr("c.kube.snapshots.elke_server"),
       cmds: ["sudo systemctl stop k3s"],
     },
     {
-      title: "Zet de snapshot terug",
+      title: tr("c.kube.snapshots.zet_de_snapshot_terug"),
       where: first,
       cmds: [`ls -lh ${dir}`, `sudo k3s server --cluster-reset \\\n  --cluster-reset-restore-path=${dir}/${file}`],
     },
-    { title: "Start k3s", where: first, cmds: ["sudo systemctl start k3s", "sudo kubectl get nodes"] },
+    { title: tr("c.kube.snapshots.start_k3s"), where: first, cmds: ["sudo systemctl start k3s", "sudo kubectl get nodes"] },
   ];
   if (others.length > 0 || !init) {
     steps.push({
-      title: "Zet de database opzij en start k3s, zodat ze zich opnieuw aanmelden",
-      where: others.map((s) => s.hostname).join(", ") || "de andere servers",
+      title: tr("c.kube.snapshots.zet_de_database_opzij_en"),
+      where: others.map((s) => s.hostname).join(", ") || tr("c.kube.snapshots.de_andere_servers"),
       cmds: [
         "sudo mv /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/db-voor-terugzetten",
         "sudo mkdir -m 700 /var/lib/rancher/k3s/server/db",
@@ -266,26 +249,25 @@ function Runbook({ v, prod }: { v: KubeSnapshots; prod: boolean }) {
     });
   }
   return (
-    <Card title={prod ? "Terugzetten op prod" : "Met de hand terugzetten"}>
+    <Card title={prod ? tr("c.kube.snapshots.terugzetten_op_prod") : tr("c.kube.snapshots.met_de_hand_terugzetten")}>
       <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300">
         <p>
           {prod
-            ? "Op prod zet ClusterForge geen snapshot terug: het cluster ligt dan een paar minuten stil, en alles wat na de snapshot veranderde is weg. Moet het toch, doe het dan zo, als root op de servers."
-            : "Dit doet Terugzetten ook, stap voor stap. Zo kun je het zelf volgen, of het doen als ClusterForge er niet bij kan."}
+            ? tr("c.kube.snapshots.op_prod_zet_clusterforge_geen")
+            : tr("c.kube.snapshots.dit_doet_terugzetten_ook_stap")}
         </p>
         <ol className="list-decimal space-y-3 pl-5">
           {steps.map((s) => (
             <li key={s.title} className="space-y-1">
               <p>
-                {s.title} <span className="text-slate-500">(op {s.where})</span>
+                {s.title} <span className="text-slate-500">{tr("c.kube.snapshots.op", { where: s.where })}</span>
               </p>
               <CodeBlock text={s.cmds.join("\n")} />
             </li>
           ))}
         </ol>
         <p>
-          De workers melden zich vanzelf weer. Kijk tot slot met <code>sudo kubectl get nodes</code> of elke node Ready is. Gaat
-          het mis, dan staat de oude database van {first} in{" "}
+          {tr("c.kube.snapshots.de_workers_melden_zich_vanzelf")}{" "}<code>sudo kubectl get nodes</code> {" "}{tr("c.kube.snapshots.of_elke_node_ready_is", { first })}{" "}
           <code className="break-all">/var/lib/rancher/k3s/server/db/etcd-old-…</code>.
         </p>
       </div>
@@ -310,39 +292,34 @@ function RestoreDialog({
   const restore = useRestoreKubeSnapshot(id);
   const [typed, setTyped] = useState("");
   const p = plan.data;
-  const when = snapshot.taken_at ? auditTimeFmt.format(new Date(snapshot.taken_at)) : "het moment van de snapshot";
+  const when = snapshot.taken_at ? auditTimeFmt.format(new Date(snapshot.taken_at)) : tr("c.kube.snapshots.het_moment_van_de_snapshot");
   const ready = p !== undefined && typed === slug && !restore.isPending;
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (ready) restore.mutate({ name: snapshot.name, confirm: typed }, { onSuccess: (j) => onStarted(j.id) });
   };
   return (
-    <Modal title="Snapshot terugzetten" onClose={onClose} wide>
+    <Modal title={tr("c.kube.snapshots.snapshot_terugzetten")} onClose={onClose} wide>
       <form className="space-y-4 text-sm" onSubmit={send}>
-        {plan.isLoading && <p className="text-slate-500">Elke server controleren…</p>}
+        {plan.isLoading && <p className="text-slate-500">{tr("c.kube.snapshots.elke_server_controleren")}</p>}
         {plan.error ? <KubeError error={plan.error} /> : null}
         {p && (
           <>
             <p>
-              Het cluster gaat terug naar <span className="font-medium">{when}</span> (<code>{snapshot.file}</code>). In deze
-              volgorde:
-            </p>
+              {tr("c.kube.snapshots.het_cluster_gaat_terug_naar")}{" "}<span className="font-medium">{when}</span> (<code>{snapshot.file}</code>{tr("c.kube.snapshots.in_deze_volgorde")}</p>
             <ol className="list-decimal space-y-1 pl-5">
-              <li>Een snapshot van nu op {p.init}, zodat je terug kunt naar hoe het net was.</li>
-              <li>k3s stoppen op {[...p.others, p.init].join(", ")}. Vanaf hier antwoordt de API niet; de pods draaien door.</li>
-              <li>De snapshot terugzetten op {p.init}.</li>
-              <li>k3s starten op {p.init}, en wachten tot de API antwoordt.</li>
-              {p.others.length > 0 && <li>Op {p.others.join(" en ")} de database opzij zetten en k3s starten.</li>}
+              <li>{tr("c.kube.snapshots.een_snapshot_van_nu_op", { init: p.init })}</li>
+              <li>{tr("c.kube.snapshots.k3s_stoppen_op_vanaf_hier", { v: [...p.others, p.init].join(", ") })}</li>
+              <li>{tr("c.kube.snapshots.de_snapshot_terugzetten_op", { init: p.init })}</li>
+              <li>{tr("c.kube.snapshots.k3s_starten_op_en_wachten", { init: p.init })}</li>
+              {p.others.length > 0 && <li>{tr("common.op_2")}{" "}{p.others.join(tr("common.en"))} {" "}{tr("c.kube.snapshots.de_database_opzij_zetten_en")}</li>}
               <li>
-                Wachten tot elke node Ready is
-                {p.workers > 0 ? `; ${p.workers === 1 ? "de worker meldt" : `de ${p.workers} workers melden`} zich vanzelf` : ""}.
+                {tr("c.kube.snapshots.wachten_tot_elke_node_ready")}{p.workers > 0 ? `; ${p.workers === 1 ? "de worker meldt" : `de ${p.workers} workers melden`} zich vanzelf` : ""}.
               </li>
             </ol>
             <Alert>
-              Alles wat na {when} in Kubernetes veranderde, is daarna weg: nieuwe apps, andere images en aantallen, Secrets. De
-              gegevens in volumes blijven zoals ze nu zijn.
-            </Alert>
-            <Field label={`Tik ${slug} om te bevestigen`} htmlFor="kube-restore-confirm">
+              {tr("c.kube.snapshots.alles_wat_na_in_kubernetes", { when })}</Alert>
+            <Field label={tr("c.kube.snapshots.tik_om_te_bevestigen", { slug })} htmlFor="kube-restore-confirm">
               <Input
                 id="kube-restore-confirm"
                 autoComplete="off"
@@ -357,10 +334,9 @@ function RestoreDialog({
         {restore.error ? <KubeError error={restore.error} /> : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" variant="danger" disabled={!ready}>
-            {restore.isPending ? "Bezig…" : "Terugzetten"}
+            {restore.isPending ? tr("common.bezig_3") : tr("common.terugzetten")}
           </Button>
         </div>
       </form>
@@ -375,20 +351,18 @@ export function SnapshotsCard() {
   const items = q.data ?? [];
   if (items.length === 0) return null;
   return (
-    <Card title="Kubernetes: etcd-snapshots">
+    <Card title={tr("c.kube.snapshots.kubernetes_etcd_snapshots")}>
       <div className="space-y-3">
         <p className="text-sm text-slate-500">
-          k3s maakt elke twaalf uur een snapshot van de database van Kubernetes op elke server. Een snapshot ouder dan een dag
-          betekent dat het niet lukt.
-        </p>
+          {tr("c.kube.snapshots.k3s_maakt_elke_twaalf_uur")}</p>
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Cluster</th>
-                <th className={thClass}>Nieuwste</th>
-                <th className={thClass}>Per server</th>
-                <th className={thClass}>Status</th>
+                <th className={thClass}>{tr("common.cluster")}</th>
+                <th className={thClass}>{tr("c.kube.snapshots.nieuwste")}</th>
+                <th className={thClass}>{tr("c.kube.snapshots.per_server")}</th>
+                <th className={thClass}>{tr("common.status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -415,15 +389,15 @@ function SnapshotClusterRow({ c }: { c: KubeSnapshotCluster }) {
         </Link>
         <div className="text-xs text-slate-500">{c.environment}</div>
       </td>
-      <td className={`${tdClass} whitespace-nowrap`}>{c.newest_at ? ago(c.newest_at) : "geen"}</td>
+      <td className={`${tdClass} whitespace-nowrap`}>{c.newest_at ? ago(c.newest_at) : tr("common.geen_2")}</td>
       <td className={tdClass}>
         {c.servers.length === 0 ? (
-          <span className="text-slate-500">{c.error || "nog niet gelezen"}</span>
+          <span className="text-slate-500">{c.error || tr("c.kube.snapshots.nog_niet_gelezen")}</span>
         ) : (
           <ul className="space-y-0.5">
             {c.servers.map((s) => (
               <li key={s.node} className="whitespace-nowrap">
-                {s.hostname ?? s.node}: {s.newest_at ? ago(s.newest_at) : "geen bruikbare"}{" "}
+                {s.hostname ?? s.node}: {s.newest_at ? ago(s.newest_at) : tr("c.kube.snapshots.geen_bruikbare")}{" "}
                 <span className="text-xs text-slate-500">({s.count})</span>
               </li>
             ))}

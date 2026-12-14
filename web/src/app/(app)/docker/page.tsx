@@ -5,9 +5,10 @@ import { ago, formatBytes } from "@/components/inventory/bits";
 import { Alert, Badge, Button, PageHeader } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { envLabel, findingLabel, groupHosts, hostReady, useDockerHosts, useRefreshDocker, type DockerFinding, type DockerHost } from "@/lib/docker";
+import { tr } from "@/lib/tr";
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 // Docker → Overzicht: elke node met Docker, per cluster, met wat er draait,
@@ -37,43 +38,47 @@ export default function DockerOverview() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Docker"
-        description="Docker op elke node met een agent, per cluster. De agent leest de lokale Docker-socket; die gaat nooit over het netwerk."
+        title={tr("common.docker")}
+        description={tr("p.docker.docker_op_elke_node_met")}
         actions={
           <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-            {refresh.isPending ? "Vernieuwen…" : "Vernieuwen"}
+            {refresh.isPending ? tr("p.docker.vernieuwen") : tr("common.vernieuwen")}
           </Button>
         }
       />
       {q.isError && <Alert>{errText(q.error)}</Alert>}
       {refresh.isError && <Alert>{errText(refresh.error)}</Alert>}
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {q.data && hosts.length === 0 && (
         <Alert kind="info">
-          Nog geen node met Docker. Installeer de agent op een Docker-host via{" "}
+          {tr("p.docker.nog_geen_node_met_docker")}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agent installeren
+            {tr("p.docker.nodes_agent_installeren")}
           </Link>
-          ; ClusterForge herkent Docker vanzelf.
+          {tr("p.docker.clusterforge_herkent_docker_vanzelf")}
         </Alert>
       )}
       {old > 0 && (
         <Alert kind="info">
-          {old === 1 ? "Eén agent is" : `${old} agents zijn`} te oud voor Docker (protocol {need} nodig). Werk ze bij via{" "}
+          {old === 1 ? tr("p.docker.een_agent_is") : tr("p.docker.agents_zijn", { old })} {tr("p.docker.te_oud_voor_docker_protocol", { need })}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agents bijwerken
+            {tr("common.nodes_agents_bijwerken")}
           </Link>
           .
         </Alert>
       )}
       {hosts.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          <Stat label="Nodes" value={hosts.length} />
-          <Stat label="Draaiend" value={t.running} />
-          <Stat label="Gestopt" value={t.stopped} />
-          <Stat label="Aandacht" value={t.problems} tone={t.problems > 0 ? "red" : undefined} />
-          <Stat label="Images" value={t.images} />
-          <Stat label="Schijf" value={formatBytes(t.disk)} sub={t.reclaim > 0 ? `${formatBytes(t.reclaim)} op te ruimen` : undefined} />
+          <Stat label={tr("common.nodes")} value={hosts.length} />
+          <Stat label={tr("p.docker.draaiend")} value={t.running} />
+          <Stat label={tr("common.gestopt")} value={t.stopped} />
+          <Stat label={tr("p.docker.aandacht")} value={t.problems} tone={t.problems > 0 ? "red" : undefined} />
+          <Stat label={tr("p.docker.images")} value={t.images} />
+          <Stat
+            label={tr("common.schijf_2")}
+            value={formatBytes(t.disk)}
+            sub={t.reclaim > 0 ? tr("p.docker.op_te_ruimen", { formatBytes: formatBytes(t.reclaim) }) : undefined}
+          />
         </div>
       )}
       {groups.map((g) => (
@@ -88,7 +93,7 @@ export default function DockerOverview() {
             )}
             {g.environment && <Badge tone={g.environment === "prod" ? "red" : "slate"}>{envLabel[g.environment] ?? g.environment}</Badge>}
             <span className="font-normal normal-case">
-              · {g.hosts.length} {g.hosts.length === 1 ? "node" : "nodes"}
+              · {g.hosts.length} {g.hosts.length === 1 ? "node" : tr("common.nodes_2")}
             </span>
           </h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -123,33 +128,37 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
           {h.hostname}
         </Link>
         {h.vip_holder && <Badge tone="blue">VIP</Badge>}
-        {why ? <Badge tone="amber">{why}</Badge> : h.check_error ? <Badge tone="red">fout</Badge> : null}
-        <span className="ml-auto text-xs text-slate-500">Docker {s?.version || h.docker_version || "?"}</span>
+        {why ? <Badge tone="amber">{why}</Badge> : h.check_error ? <Badge tone="red">{tr("common.fout_2")}</Badge> : null}
+        <span className="ml-auto text-xs text-slate-500">{tr("p.docker.docker", { version: s?.version || h.docker_version || "?" })}</span>
       </div>
       {h.check_error && !why && <p className="text-xs text-red-600 dark:text-red-400">{h.check_error}</p>}
       {s ? (
         <>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <span>
-              <b className="tabular-nums">{s.running}</b> draaiend
+              <b className="tabular-nums">{s.running}</b> {tr("p.docker.draaiend_2")}
             </span>
             <span className="text-slate-500">
-              <b className="tabular-nums">{s.stopped}</b> gestopt
+              <b className="tabular-nums">{s.stopped}</b> {tr("common.gestopt_2")}
             </span>
             {s.paused > 0 && (
               <span className="text-slate-500">
-                <b className="tabular-nums">{s.paused}</b> gepauzeerd
+                <b className="tabular-nums">{s.paused}</b> {tr("p.docker.gepauzeerd")}
               </span>
             )}
             <span className="text-slate-500">
-              <b className="tabular-nums">{s.images}</b> images
+              <b className="tabular-nums">{s.images}</b> {tr("p.docker.images_2")}
             </span>
           </div>
           {disk && (
             <div className="text-xs text-slate-500">
-              Schijf: images {formatBytes(disk.images)}, volumes {formatBytes(disk.volumes)}, containers {formatBytes(disk.containers)}
+              {tr("p.docker.schijf_images_volumes_containers", {
+                formatBytes: formatBytes(disk.images),
+                formatBytes2: formatBytes(disk.volumes),
+                formatBytes3: formatBytes(disk.containers),
+              })}
               {disk.build_cache > 0 && `, buildcache ${formatBytes(disk.build_cache)}`}
-              {disk.reclaimable > 0 && <> · {formatBytes(disk.reclaimable)} op te ruimen</>}
+              {disk.reclaimable > 0 && <> {tr("p.docker.op_te_ruimen_2", { formatBytes: formatBytes(disk.reclaimable) })}</>}
             </div>
           )}
           {(s.problems?.length ?? 0) > 0 && (
@@ -166,7 +175,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
           {(s.findings?.length ?? 0) > 0 && <Findings h={h} list={s.findings!} />}
           {(s.warnings?.length ?? 0) > 0 && (
             <details className="text-xs text-amber-700 dark:text-amber-400">
-              <summary className="cursor-pointer">{s.warnings!.length} waarschuwing(en) van Docker</summary>
+              <summary className="cursor-pointer">{tr("p.docker.waarschuwing_en_van_docker", { count: s.warnings!.length })}</summary>
               <ul className="mt-1 list-disc pl-4">
                 {s.warnings!.map((w) => (
                   <li key={w}>{w}</li>
@@ -181,7 +190,7 @@ function HostCard({ h, need }: { h: DockerHost; need: number }) {
           </div>
         </>
       ) : (
-        !why && <p className="text-sm text-slate-500">Nog niet gelezen; dat gebeurt elke minuut.</p>
+        !why && <p className="text-sm text-slate-500">{tr("p.docker.nog_niet_gelezen_dat_gebeurt")}</p>
       )}
     </div>
   );
@@ -195,8 +204,8 @@ function Findings({ h, list }: { h: DockerHost; list: DockerFinding[] }) {
   return (
     <details open={serious.length > 0} className="text-xs">
       <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
-        Beveiliging: {list.length} {list.length === 1 ? "bevinding" : "bevindingen"}
-        {serious.length > 0 && <span className="text-amber-700 dark:text-amber-400"> ({serious.length} root op de host)</span>}
+        {tr("p.docker.beveiliging", { count: list.length })} {list.length === 1 ? tr("p.docker.bevinding") : tr("p.docker.bevindingen")}
+        {serious.length > 0 && <span className="text-amber-700 dark:text-amber-400"> {tr("p.docker.root_op_de_host", { count: serious.length })}</span>}
       </summary>
       <ul className="mt-1 space-y-1">
         {kinds

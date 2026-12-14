@@ -7,6 +7,7 @@ import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, PageHeader, cx } from "@/components/ui";
 import { composeProject, containerName, cpath, useDockerHosts, type ContainerSummary, type DockerCall, type DockerHost } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -74,20 +75,20 @@ function Stacks() {
   const act = (r: Row, what: "start" | "stop" | "restart") => {
     const pick = r.containers.filter((c) => (what === "start" ? c.State !== "running" : c.State === "running"));
     const calls: DockerCall[] = pick.map((c) => ({ method: "POST", path: cpath(c.Id, "/" + what) }));
-    if (calls.length) void run(r.host.node_id, r.host.hostname, calls, { title: `Stack ${r.project}: ${{ start: "starten", stop: "stoppen", restart: "herstarten" }[what]}` });
+    if (calls.length) void run(r.host.node_id, r.host.hostname, calls, { title: tr("p.docker.stacks.stack", { project: r.project, v: { start: "starten", stop: "stoppen", restart: "herstarten" }[what] }) });
   };
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Stacks"
-        description="Alle Compose-projecten op elke node, ook wat iemand met de hand startte. Stacks die ClusterForge beheert, wijzig je in hun cluster; een project dat nog niet beheerd wordt, kun je daar overnemen."
+        title={tr("p.docker.stacks.stacks")}
+        description={tr("p.docker.stacks.alle_compose_projecten_op_elke")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
         <FilterChips options={filters.map((f) => ({ ...f, count: rows.filter((r) => test(r, f.key)).length }))} value={filter} onChange={setFilter} />
       </ScopeBar>
       {containersQ.isError && <Alert>{errText(containersQ.error)}</Alert>}
-      {containersQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {containersQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       <NodeSections
         hosts={hosts}
         rows={shown}
@@ -97,21 +98,20 @@ function Stacks() {
         header={(h) =>
           h.cluster_id && (
             <Link className="text-sm text-brand-600 hover:underline" href={`/containers?cluster=${h.cluster_id}`}>
-              Stacks van {h.cluster} beheren →
-            </Link>
+              {tr("p.docker.stacks.stacks_van")}{" "}{h.cluster} {" "}{tr("p.docker.stacks.beheren")}</Link>
           )
         }
       >
         {(h, rs) =>
           rs.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-slate-500">Geen Compose-projecten op deze node.</p>
+            <p className="px-3 py-3 text-sm text-slate-500">{tr("p.docker.stacks.geen_compose_projecten_op_deze")}</p>
           ) : (
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Stack</th>
-                  <th className={thClass}>Containers</th>
-                  <th className={cx(thClass, "hidden lg:table-cell")}>Map</th>
+                  <th className={thClass}>{tr("common.stack")}</th>
+                  <th className={thClass}>{tr("common.containers")}</th>
+                  <th className={cx(thClass, "hidden lg:table-cell")}>{tr("common.map")}</th>
                   {isAdmin && <th className={thClass} />}
                 </tr>
               </thead>
@@ -123,10 +123,9 @@ function Stacks() {
                       <td className={cx(tdClass, "text-sm")}>
                         <div className="font-medium">{r.project}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-1">
-                          {r.managed ? <Badge tone="blue">beheerd</Badge> : <Badge>niet beheerd</Badge>}
+                          {r.managed ? <Badge tone="blue">{tr("common.beheerd")}</Badge> : <Badge>{tr("common.niet_beheerd")}</Badge>}
                           <Badge tone={r.running === r.containers.length ? "green" : r.running === 0 ? "slate" : "amber"}>
-                            {r.running}/{r.containers.length} draait
-                          </Badge>
+                            {tr("p.docker.stacks.draait", { running: r.running, count: r.containers.length })}</Badge>
                         </div>
                       </td>
                       <td className={cx(tdClass, "text-xs")}>
@@ -147,17 +146,15 @@ function Stacks() {
                         <td className={cx(tdClass, "text-right text-xs whitespace-nowrap")}>
                           {r.managed ? (
                             <Link className="rounded px-1.5 py-0.5 text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800" href={`/containers?cluster=${h.cluster_id}`}>
-                              Beheren
-                            </Link>
+                              {tr("p.docker.stacks.beheren_2")}</Link>
                           ) : (
                             <>
-                              {r.running < r.containers.length && <ActBtn onClick={() => act(r, "start")}>Starten</ActBtn>}
-                              {r.running > 0 && <ActBtn onClick={() => act(r, "restart")}>Herstarten</ActBtn>}
-                              {r.running > 0 && <ActBtn onClick={() => act(r, "stop")}>Stoppen</ActBtn>}
+                              {r.running < r.containers.length && <ActBtn onClick={() => act(r, "start")}>{tr("common.starten")}</ActBtn>}
+                              {r.running > 0 && <ActBtn onClick={() => act(r, "restart")}>{tr("common.herstarten")}</ActBtn>}
+                              {r.running > 0 && <ActBtn onClick={() => act(r, "stop")}>{tr("common.stoppen")}</ActBtn>}
                               {h.cluster_id && (
                                 <Link className="rounded px-1.5 py-0.5 text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-800" href={`/containers?cluster=${h.cluster_id}`}>
-                                  Overnemen
-                                </Link>
+                                  {tr("common.overnemen")}</Link>
                               )}
                             </>
                           )}

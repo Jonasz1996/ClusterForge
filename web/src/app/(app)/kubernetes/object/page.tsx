@@ -26,6 +26,7 @@ import {
   type KubeObject,
   type KubeRef,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 export default function KubeObjectPage() {
   return (
@@ -51,13 +52,13 @@ function KubeObjectInner() {
   const obj = useKubeObject(id, ref, !deleted);
   const o = obj.data;
 
-  if (id === "" || ref.name === "" || ref.resource === "") return <Alert>Geen object opgegeven.</Alert>;
+  if (id === "" || ref.name === "" || ref.resource === "") return <Alert>{tr("p.kubernetes.object.geen_object_opgegeven")}</Alert>;
 
   return (
     <div className="space-y-6">
       <div className="text-sm">
         <Link href={`/kubernetes/cluster?id=${id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-          ← {cluster.data?.name ?? "Kubernetes-cluster"}
+          ← {cluster.data?.name ?? tr("p.kubernetes.object.kubernetes_cluster")}
         </Link>
       </div>
       <PageHeader
@@ -69,9 +70,8 @@ function KubeObjectInner() {
         description={
           o ? (
             <span>
-              {ref.namespace ? <>namespace {ref.namespace} · </> : null}
-              {o.api_version} · {age(o.created_at)} oud
-            </span>
+              {ref.namespace ? <>{tr("p.kubernetes.object.namespace", { namespace: ref.namespace })}{" "}</> : null}
+              {tr("p.kubernetes.object.oud", { api_version: o.api_version, age: age(o.created_at) })}</span>
           ) : undefined
         }
         actions={
@@ -87,13 +87,13 @@ function KubeObjectInner() {
         <Alert kind="success">
           {done.message}{" "}
           <Link href={backHref(id, o?.kind ?? "")} className="font-medium underline">
-            Terug naar {cluster.data?.name ?? "het cluster"}
+            {tr("p.kubernetes.object.terug_naar")}{" "}{cluster.data?.name ?? tr("p.kubernetes.object.het_cluster")}
           </Link>
         </Alert>
       ) : (
         <>
           <DoneAlert done={done} onClose={() => setDone(null)} />
-          {obj.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+          {obj.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
           {obj.isError && <KubeError error={obj.error} />}
           {o && <ObjectView id={id} o={o} />}
         </>
@@ -119,7 +119,7 @@ function backHref(id: string, kind: string) {
   const tab =
     kind === "Pod"
       ? "pods"
-      : ["Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"].includes(kind)
+      : ["Deployment", "StatefulSet", "DaemonSet", tr("p.kubernetes.object.job"), "CronJob"].includes(kind)
         ? "apps"
         : kind === "Node"
           ? "nodes"
@@ -129,9 +129,9 @@ function backHref(id: string, kind: string) {
 
 // explainLabel is de vraag aan de assistent bij dit object.
 function explainLabel(o: KubeObject) {
-  if (o.kind === "Pod" && o.problem) return "Waarom start deze pod niet?";
-  if (o.problem) return "Wat is er mis?";
-  return "Leg uit";
+  if (o.kind === "Pod" && o.problem) return tr("p.kubernetes.object.waarom_start_deze_pod_niet");
+  if (o.problem) return tr("p.kubernetes.object.wat_is_er_mis");
+  return tr("p.kubernetes.object.leg_uit");
 }
 
 // metricsScope kiest de grafieken van een pod of app; andere soorten hebben
@@ -162,8 +162,8 @@ function ObjectView({ id, o }: { id: string; o: KubeObject }) {
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span>
-            <span className="font-medium">{o.problem ? "Vraagt aandacht: " : "In orde: "}</span>
-            {o.summary || "geen status"}
+            <span className="font-medium">{o.problem ? tr("p.kubernetes.object.vraagt_aandacht") : tr("p.kubernetes.object.in_orde")}</span>
+            {o.summary || tr("p.kubernetes.object.geen_status")}
           </span>
           <ExplainButton
             key={`${o.ref.resource}/${o.ref.namespace}/${o.ref.name}`}
@@ -174,56 +174,55 @@ function ObjectView({ id, o }: { id: string; o: KubeObject }) {
         </div>
       </div>
 
-      <Learn title={`Wat is een ${o.kind}?`} commands={commands}>
+      <Learn title={tr("p.kubernetes.object.wat_is_een", { kind: o.kind })} commands={commands}>
         <p>
           {objectHelp[o.kind] ??
-            `${o.kind} is een soort uit ${o.api_version}, van Kubernetes zelf of van een app in het cluster.`}
+            tr("p.kubernetes.object.is_een_soort_uit_van", { kind: o.kind, api_version: o.api_version })}
         </p>
       </Learn>
 
       {o.chain.length > 0 && (
-        <Card title="Keten">
+        <Card title={tr("p.kubernetes.object.keten")}>
           <Chain id={id} chain={o.chain} />
         </Card>
       )}
 
       {o.pod && (
         <>
-          <Card title="Containers">
+          <Card title={tr("common.containers")}>
             <PodFacts pod={o.pod} />
             <Containers containers={o.pod.containers} />
           </Card>
-          <Card title="Logs">
+          <Card title={tr("common.logs")}>
             <Logs clusterId={id} namespace={o.ref.namespace} pod={o.ref.name} containers={o.pod.containers} />
           </Card>
         </>
       )}
 
-      {scope && <KubeMetrics clusterId={id} scope={scope} title="CPU en geheugen per pod" />}
+      {scope && <KubeMetrics clusterId={id} scope={scope} title={tr("p.kubernetes.object.cpu_en_geheugen_per_pod")} />}
 
       {o.conditions.length > 0 && (
-        <Card title="Condities">
+        <Card title={tr("p.kubernetes.object.condities")}>
           <Conditions o={o} />
         </Card>
       )}
 
-      <Card title="Gebeurtenissen">
+      <Card title={tr("common.gebeurtenissen")}>
         <EventsHelp />
         {o.events.length === 0 ? (
-          <p className="text-sm text-slate-500">Geen events in het laatste uur.</p>
+          <p className="text-sm text-slate-500">{tr("p.kubernetes.object.geen_events_in_het_laatste")}</p>
         ) : (
           <EventList clusterId={id} events={o.events} showObject={false} />
         )}
       </Card>
 
       {(Object.keys(o.labels).length > 0 || Object.keys(o.annotations).length > 0) && (
-        <Card title="Labels">
+        <Card title={tr("p.kubernetes.object.labels")}>
           <Labels labels={o.labels} />
           {Object.keys(o.annotations).length > 0 && (
             <details className="mt-3 text-sm">
               <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
-                {Object.keys(o.annotations).length} annotaties
-              </summary>
+                {tr("p.kubernetes.object.annotaties", { count: Object.keys(o.annotations).length })}</summary>
               <dl className="mt-2 space-y-1 text-xs">
                 {Object.entries(o.annotations).map(([k, v]) => (
                   <div key={k} className="break-all">
@@ -249,8 +248,7 @@ function EventsHelp() {
   if (!learning.on) return null;
   return (
     <p className="mb-3 text-xs text-slate-500">
-      Wat Kubernetes met dit object deed, het nieuwste eerst. Een waarschuwing zegt meestal waarom iets niet start.
-    </p>
+      {tr("p.kubernetes.object.wat_kubernetes_met_dit_object")}</p>
   );
 }
 
@@ -259,23 +257,21 @@ function YAMLHelp() {
   if (!learning.on) return null;
   return (
     <p className="mb-3 text-xs text-slate-500">
-      Zo bewaart Kubernetes het object. <code>spec</code> is wat jij vraagt, <code>status</code> wat Kubernetes ziet. De
-      boekhouding (managedFields) is weggelaten, en van een Secret de waarden.
-    </p>
+      {tr("p.kubernetes.object.zo_bewaart_kubernetes_het_object")}{" "}<code>spec</code> {" "}{tr("p.kubernetes.object.is_wat_jij_vraagt")}{" "}<code>status</code> {" "}{tr("p.kubernetes.object.wat_kubernetes_ziet_de_boekhouding")}</p>
   );
 }
 
 const roleLabel: Record<KubeChainLink["role"], string> = {
-  owner: "Gemaakt door",
-  node: "Draait op node",
-  clusterforge: "Node in ClusterForge",
-  vm: "Machine",
+  owner: tr("p.kubernetes.object.gemaakt_door"),
+  node: tr("p.kubernetes.object.draait_op_node"),
+  clusterforge: tr("p.kubernetes.object.node_in_clusterforge"),
+  vm: tr("p.kubernetes.object.machine"),
   service: "Bereikbaar via",
-  ingress: "Van buiten via",
-  pods: "Kiest pods",
-  volume: "Volume",
-  claim: "Claim",
-  backend: "Stuurt naar",
+  ingress: tr("p.kubernetes.object.van_buiten_via"),
+  pods: tr("p.kubernetes.object.kiest_pods"),
+  volume: tr("common.volume"),
+  claim: tr("p.kubernetes.object.claim"),
+  backend: tr("p.kubernetes.object.stuurt_naar"),
 };
 
 // Chain toont de keten van boven naar onder: wie het object maakte, waar
@@ -286,9 +282,7 @@ function Chain({ id, chain }: { id: string; chain: KubeChainLink[] }) {
     <div className="space-y-3">
       {learning.on && (
         <p className="text-xs text-slate-500">
-          Een Deployment maakt een ReplicaSet, die de pods maakt. De pod draait op een node, die in ClusterForge een VM op een
-          Proxmox-host is. Een Service en een Ingress brengen er verkeer naartoe.
-        </p>
+          {tr("p.kubernetes.object.een_deployment_maakt_een_replicaset")}</p>
       )}
       <ol className="space-y-2 text-sm">
         {chain.map((l, i) => (
@@ -337,11 +331,11 @@ function ChainTarget({ id, l }: { id: string; l: KubeChainLink }): ReactNode {
 function PodFacts({ pod }: { pod: NonNullable<KubeObject["pod"]> }) {
   return (
     <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
-      <Fact label="Node">{pod.node || "nog geen"}</Fact>
-      <Fact label="IP van de pod">{pod.ip || "–"}</Fact>
-      <Fact label="IP van de node">{pod.host_ip || "–"}</Fact>
+      <Fact label="Node">{pod.node || tr("common.nog_geen")}</Fact>
+      <Fact label={tr("p.kubernetes.object.ip_van_de_pod")}>{pod.ip || "–"}</Fact>
+      <Fact label={tr("p.kubernetes.object.ip_van_de_node")}>{pod.host_ip || "–"}</Fact>
       <Fact label="QoS">
-        <Term help="Hoe Kubernetes de pod behandelt als een node te weinig geheugen heeft. BestEffort (zonder requests en limits) gaat eerst weg, dan Burstable, Guaranteed als laatste.">
+        <Term help={tr("p.kubernetes.object.hoe_kubernetes_de_pod_behandelt")}>
           {pod.qos || "–"}
         </Term>
       </Fact>
@@ -366,9 +360,9 @@ function containerTone(c: KubeContainer): "green" | "amber" | "red" | "slate" {
 }
 
 function containerLabel(c: KubeContainer) {
-  if (c.state === "running") return c.ready ? "Draait" : "Draait, niet klaar";
-  if (c.state === "unknown") return "Nog niet gestart";
-  return c.reason || (c.state === "waiting" ? "Wacht" : "Gestopt");
+  if (c.state === "running") return c.ready ? tr("p.kubernetes.object.draait") : tr("p.kubernetes.object.draait_niet_klaar");
+  if (c.state === "unknown") return tr("p.kubernetes.object.nog_niet_gestart");
+  return c.reason || (c.state === "waiting" ? tr("p.kubernetes.object.wacht") : tr("common.gestopt"));
 }
 
 function Containers({ containers }: { containers: KubeContainer[] }) {
@@ -377,11 +371,11 @@ function Containers({ containers }: { containers: KubeContainer[] }) {
       <table className={tableClass}>
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
-            <th className={thClass}>Container</th>
-            <th className={thClass}>Toestand</th>
-            <th className={`${thClass} text-right`}>Herstarts</th>
-            <th className={thClass}>Vorige keer</th>
-            <th className={thClass}>Image</th>
+            <th className={thClass}>{tr("common.container")}</th>
+            <th className={thClass}>{tr("common.toestand")}</th>
+            <th className={`${thClass} text-right`}>{tr("common.herstarts")}</th>
+            <th className={thClass}>{tr("p.kubernetes.object.vorige_keer")}</th>
+            <th className={thClass}>{tr("common.image")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -390,8 +384,8 @@ function Containers({ containers }: { containers: KubeContainer[] }) {
               <td className={tdClass}>
                 <span className="font-medium">{c.name}</span>{" "}
                 {c.init && (
-                  <Term help="Een init-container draait voor de andere en moet eerst klaar zijn, zoals wachten op een databank.">
-                    <Badge>init</Badge>
+                  <Term help={tr("p.kubernetes.object.een_init_container_draait_voor")}>
+                    <Badge>{tr("p.kubernetes.object.init")}</Badge>
                   </Term>
                 )}
               </td>
@@ -399,7 +393,7 @@ function Containers({ containers }: { containers: KubeContainer[] }) {
                 <Term help={podStatusHelp[c.reason] ?? (c.state === "running" ? podStatusHelp.Running : c.reason)}>
                   <Badge tone={containerTone(c)}>{containerLabel(c)}</Badge>
                 </Term>
-                {c.since && c.state === "running" && <div className="mt-1 text-xs text-slate-500">sinds {ago(c.since)}</div>}
+                {c.since && c.state === "running" && <div className="mt-1 text-xs text-slate-500">{tr("p.kubernetes.object.sinds", { ago: ago(c.since) })}</div>}
                 {c.message && <div className="mt-1 max-w-md text-xs break-words text-slate-500">{c.message}</div>}
               </td>
               <td className={cx(tdClass, "text-right tabular-nums", c.restarts > 0 && "text-amber-700 dark:text-amber-300")}>
@@ -410,7 +404,7 @@ function Containers({ containers }: { containers: KubeContainer[] }) {
                   <>
                     <Term help={podStatusHelp[c.last_reason] ?? c.last_reason}>{c.last_reason}</Term>
                     {c.last_exit_code !== null && (
-                      <span className="whitespace-nowrap text-slate-500"> · exitcode {c.last_exit_code}</span>
+                      <span className="whitespace-nowrap text-slate-500"> {" "}{tr("p.kubernetes.object.exitcode", { last_exit_code: c.last_exit_code })}</span>
                     )}
                     {c.last_finished && <div className="text-slate-500">{ago(c.last_finished)}</div>}
                   </>
@@ -440,17 +434,16 @@ function Conditions({ o }: { o: KubeObject }) {
     <>
       {learning.on && (
         <p className="mb-3 text-xs text-slate-500">
-          Condities zijn de controles die Kubernetes bijhoudt, zoals Ready of Available, met de reden als iets niet klopt.
-        </p>
+          {tr("p.kubernetes.object.condities_zijn_de_controles_die")}</p>
       )}
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Conditie</th>
-              <th className={thClass}>Status</th>
-              <th className={thClass}>Reden</th>
-              <th className={thClass}>Sinds</th>
+              <th className={thClass}>{tr("p.kubernetes.object.conditie")}</th>
+              <th className={thClass}>{tr("common.status")}</th>
+              <th className={thClass}>{tr("common.reden")}</th>
+              <th className={thClass}>{tr("common.sinds")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -477,7 +470,7 @@ function Conditions({ o }: { o: KubeObject }) {
 
 function Labels({ labels }: { labels: Record<string, string> }) {
   const entries = Object.entries(labels);
-  if (entries.length === 0) return <p className="text-sm text-slate-500">Geen labels.</p>;
+  if (entries.length === 0) return <p className="text-sm text-slate-500">{tr("p.kubernetes.object.geen_labels")}</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {entries.map(([k, v]) => (

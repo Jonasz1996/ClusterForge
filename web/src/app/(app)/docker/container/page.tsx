@@ -11,6 +11,7 @@ import { Alert, Badge, Button, Card, PageHeader, cx } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
 import { cpath, dockerConsoleHref, useDockerGet, useDockerHosts, type DockerMount, type DockerStat } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -55,7 +56,7 @@ type Inspect = {
 
 type Top = { Titles: string[]; Processes: string[][] };
 
-const restartLabel: Record<string, string> = { no: "nooit", always: "altijd", "unless-stopped": "tenzij gestopt", "on-failure": "bij een fout", "": "nooit" };
+const restartLabel: Record<string, string> = { no: tr("common.nooit"), always: tr("p.docker.container.altijd"), "unless-stopped": tr("p.docker.container.tenzij_gestopt"), "on-failure": tr("p.docker.container.bij_een_fout"), "": tr("common.nooit") };
 
 function ContainerDetail() {
   const params = useSearchParams();
@@ -69,9 +70,9 @@ function ContainerDetail() {
   const top = useDockerGet<Top>(node, cpath(id, "/top"), undefined, { enabled: running, refetchInterval: 15_000 });
   const { run, modal } = useDockerRun();
 
-  if (!node || !id) return <Alert>Geen container gekozen.</Alert>;
+  if (!node || !id) return <Alert>{tr("p.docker.container.geen_container_gekozen")}</Alert>;
   if (c.isError) return <Alert>{errText(c.error)}</Alert>;
-  if (!c.data) return <p className="text-sm text-slate-500">Laden…</p>;
+  if (!c.data) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
   const d = c.data;
   const name = d.Name.replace(/^\//, "");
   const labels = d.Config.Labels ?? {};
@@ -86,8 +87,7 @@ function ContainerDetail() {
     <div className="space-y-6">
       <div className="text-sm">
         <Link href="/docker/containers" className="text-brand-700 hover:underline dark:text-brand-300">
-          ← Containers
-        </Link>
+          {tr("p.docker.container.containers")}</Link>
       </div>
       <PageHeader
         title={<span className="break-all">{name}</span>}
@@ -95,16 +95,16 @@ function ContainerDetail() {
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone={stateTone(d.State.Status, status)}>{status ? "unhealthy" : (stateLabel[d.State.Status] ?? d.State.Status)}</Badge>
             <span>
-              op <Link href={`/nodes/${node}`} className="underline">{hostname || "node"}</Link>
+              {tr("common.op_3")}{" "}<Link href={`/nodes/${node}`} className="underline">{hostname || "node"}</Link>
               {host?.cluster && <> · {host.cluster}</>}
             </span>
             {project &&
               (managed ? (
                 <Link href={`/containers?cluster=${host?.cluster_id}`}>
-                  <Badge tone="blue">stack {project} (ClusterForge)</Badge>
+                  <Badge tone="blue">{tr("p.docker.container.stack_clusterforge", { project })}</Badge>
                 </Link>
               ) : (
-                <span className="text-xs">compose {project}</span>
+                <span className="text-xs">{tr("p.docker.container.compose", { project })}</span>
               ))}
           </span>
         }
@@ -114,40 +114,34 @@ function ContainerDetail() {
               {running || d.State.Restarting ? (
                 <>
                   <Button variant="secondary" onClick={() => act("restart")}>
-                    Herstarten
-                  </Button>
+                    {tr("common.herstarten")}</Button>
                   {!managed && (
                     <>
                       <Button variant="secondary" onClick={() => act("stop")}>
-                        Stoppen
-                      </Button>
+                        {tr("common.stoppen")}</Button>
                       <Button variant="secondary" onClick={() => act("pause")}>
-                        Pauzeren
-                      </Button>
-                      <Button variant="secondary-danger" onClick={() => void run(node, hostname, [{ method: "POST", path: cpath(d.Id, "/kill") }], { what: `${name} hard stoppen (SIGKILL) op ${hostname}` })}>
-                        Kill
-                      </Button>
+                        {tr("p.docker.container.pauzeren")}</Button>
+                      <Button variant="secondary-danger" onClick={() => void run(node, hostname, [{ method: "POST", path: cpath(d.Id, "/kill") }], { what: tr("p.docker.container.hard_stoppen_sigkill_op", { name, hostname }) })}>
+                        {tr("p.docker.container.kill")}</Button>
                     </>
                   )}
                 </>
               ) : d.State.Paused ? (
                 <Button variant="secondary" onClick={() => act("unpause")}>
-                  Hervatten
-                </Button>
+                  {tr("p.docker.container.hervatten")}</Button>
               ) : (
-                <Button onClick={() => act("start")}>Starten</Button>
+                <Button onClick={() => act("start")}>{tr("common.starten")}</Button>
               )}
               {!managed && (
                 <Button
                   variant="secondary-danger"
                   onClick={() =>
                     void run(node, hostname, [{ method: "DELETE", path: cpath(d.Id), query: { force: "1" } }], {
-                      what: `Container ${name} verwijderen op ${hostname}${running ? " (hij draait; hij wordt eerst gestopt)" : ""}. Volumes blijven staan.`,
+                      what: tr("p.docker.container.container_verwijderen_op_volumes_blijven", { name, hostname, v: running ? " (hij draait; hij wordt eerst gestopt)" : "" }),
                     })
                   }
                 >
-                  Verwijderen
-                </Button>
+                  {tr("common.verwijderen")}</Button>
               )}
             </>
           )
@@ -155,25 +149,21 @@ function ContainerDetail() {
       />
       {managed && (
         <Alert kind="info">
-          Deze container hoort bij stack {project}, die ClusterForge beheert. Stoppen, pauzeren en verwijderen gaan via{" "}
+          {tr("p.docker.container.deze_container_hoort_bij_stack", { project })}{" "}
           <Link href={`/containers?cluster=${host?.cluster_id}`} className="underline">
-            Docker → Stacks
-          </Link>
-          ; anders zet de stack hem terug. Herstarten kan hier.
-        </Alert>
+            {tr("p.docker.container.docker_stacks")}</Link>
+          {tr("p.docker.container.anders_zet_de_stack_hem")}</Alert>
       )}
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href={`/logs?node=${node}&kind=docker&name=${encodeURIComponent(name)}`} className="rounded border border-slate-300 px-3 py-1 hover:border-slate-400 dark:border-slate-700">
-          Logs
-        </Link>
+          {tr("common.logs")}</Link>
         {isAdmin && running && (
           <Link
             href={dockerConsoleHref(node, d.Id)}
             target="_blank"
             className="rounded border border-slate-300 px-3 py-1 hover:border-slate-400 dark:border-slate-700"
           >
-            Console
-          </Link>
+            {tr("p.docker.container.console")}</Link>
         )}
       </div>
 
@@ -181,32 +171,32 @@ function ContainerDetail() {
 
       <TileGrid>
         <Tile>
-        <Card title="Overzicht">
+        <Card title={tr("common.overzicht")}>
           <Dl
             rows={[
-              ["Image", <span key="i" className="font-mono text-xs break-all">{d.Config.Image}</span>],
-              ["Gemaakt", ago(d.Created)],
-              [running ? "Gestart" : "Gestopt", running ? ago(d.State.StartedAt) : `${ago(d.State.FinishedAt)} (exitcode ${d.State.ExitCode})`],
-              ["Herstartbeleid", restartLabel[d.HostConfig.RestartPolicy?.Name ?? ""] ?? d.HostConfig.RestartPolicy?.Name],
-              ["Herstarts", d.RestartCount],
-              ["Commando", <span key="c" className="font-mono text-xs break-all">{[...(d.Config.Entrypoint ?? []), ...(d.Config.Cmd ?? [])].join(" ")}</span>],
-              ["Gebruiker", d.Config.User || "zoals het image (meestal root)"],
-              ["Limieten", `${d.HostConfig.NanoCpus ? `${d.HostConfig.NanoCpus / 1e9} CPU` : "geen CPU-limiet"}, ${d.HostConfig.Memory ? formatBytes(d.HostConfig.Memory) : "geen RAM-limiet"}`],
-              ...(d.HostConfig.Privileged ? ([["Privileged", <Badge key="p" tone="red">ja: volledige toegang tot de host</Badge>]] as [string, ReactNode][]) : []),
-              ...(d.State.OOMKilled ? ([["Geheugen", <Badge key="o" tone="red">gestopt door te weinig geheugen (OOM)</Badge>]] as [string, ReactNode][]) : []),
-              ...(d.State.Error ? ([["Fout", d.State.Error]] as [string, ReactNode][]) : []),
+              [tr("common.image"), <span key="i" className="font-mono text-xs break-all">{d.Config.Image}</span>],
+              [tr("common.gemaakt"), ago(d.Created)],
+              [running ? tr("common.gestart") : tr("common.gestopt"), running ? ago(d.State.StartedAt) : `${ago(d.State.FinishedAt)} (exitcode ${d.State.ExitCode})`],
+              [tr("p.docker.container.herstartbeleid"), restartLabel[d.HostConfig.RestartPolicy?.Name ?? ""] ?? d.HostConfig.RestartPolicy?.Name],
+              [tr("common.herstarts"), d.RestartCount],
+              [tr("common.commando"), <span key="c" className="font-mono text-xs break-all">{[...(d.Config.Entrypoint ?? []), ...(d.Config.Cmd ?? [])].join(" ")}</span>],
+              [tr("common.gebruiker"), d.Config.User || tr("p.docker.container.zoals_het_image_meestal_root")],
+              [tr("p.docker.container.limieten"), `${d.HostConfig.NanoCpus ? `${d.HostConfig.NanoCpus / 1e9} CPU` : "geen CPU-limiet"}, ${d.HostConfig.Memory ? formatBytes(d.HostConfig.Memory) : "geen RAM-limiet"}`],
+              ...(d.HostConfig.Privileged ? ([[tr("p.docker.container.privileged"), <Badge key="p" tone="red">{tr("p.docker.container.ja_volledige_toegang_tot_de")}</Badge>]] as [string, ReactNode][]) : []),
+              ...(d.State.OOMKilled ? ([[tr("common.geheugen"), <Badge key="o" tone="red">{tr("p.docker.container.gestopt_door_te_weinig_geheugen")}</Badge>]] as [string, ReactNode][]) : []),
+              ...(d.State.Error ? ([[tr("p.docker.container.fout"), d.State.Error]] as [string, ReactNode][]) : []),
             ]}
           />
         </Card>
         </Tile>
         {d.State.Health && (
           <Tile>
-          <Card title={`Health: ${d.State.Health.Status}`}>
+          <Card title={tr("p.docker.container.health", { Status: d.State.Health.Status })}>
             <ul className="space-y-2 text-xs">
               {(d.State.Health.Log ?? []).slice(-5).reverse().map((l) => (
                 <li key={l.Start} className="space-y-0.5">
                   <div className="flex gap-2">
-                    <Badge tone={l.ExitCode === 0 ? "green" : "red"}>exit {l.ExitCode}</Badge>
+                    <Badge tone={l.ExitCode === 0 ? "green" : "red"}>{tr("p.docker.container.exit", { ExitCode: l.ExitCode })}</Badge>
                     <span className="text-slate-500">{ago(l.Start)}</span>
                   </div>
                   <pre className="overflow-x-auto whitespace-pre-wrap text-slate-600 dark:text-slate-400">{l.Output.trim()}</pre>
@@ -217,20 +207,20 @@ function ContainerDetail() {
           </Tile>
         )}
         <Tile>
-        <Card title="Netwerk">
+        <Card title={tr("common.netwerk")}>
           <Dl
             rows={[
-              ["Poorten", ports.length ? ports.join(", ") : "geen gepubliceerde poorten"],
-              ["Modus", d.HostConfig.NetworkMode ?? ""],
-              ...Object.entries(d.NetworkSettings?.Networks ?? {}).map(([n, v]) => [n, v.IPAddress || "geen IP"] as [string, ReactNode]),
+              [tr("common.poorten"), ports.length ? ports.join(", ") : tr("p.docker.container.geen_gepubliceerde_poorten")],
+              [tr("p.docker.container.modus"), d.HostConfig.NetworkMode ?? ""],
+              ...Object.entries(d.NetworkSettings?.Networks ?? {}).map(([n, v]) => [n, v.IPAddress || tr("p.docker.container.geen_ip")] as [string, ReactNode]),
             ]}
           />
         </Card>
         </Tile>
         <Tile>
-        <Card title="Opslag">
+        <Card title={tr("p.docker.container.opslag")}>
           {(d.Mounts ?? []).length === 0 ? (
-            <p className="text-sm text-slate-500">Geen volumes of bind mounts.</p>
+            <p className="text-sm text-slate-500">{tr("p.docker.container.geen_volumes_of_bind_mounts")}</p>
           ) : (
             <ul className="space-y-1 text-xs">
               {d.Mounts!.map((m) => (
@@ -241,7 +231,7 @@ function ContainerDetail() {
                   {m.Source === "/var/run/docker.sock" && (
                     <>
                       {" "}
-                      <Badge tone="red">Docker-socket: volledige macht over de host</Badge>
+                      <Badge tone="red">{tr("p.docker.container.docker_socket_volledige_macht_over")}</Badge>
                     </>
                   )}
                 </li>
@@ -251,18 +241,18 @@ function ContainerDetail() {
         </Card>
         </Tile>
         <Tile>
-        <Card title="Omgevingsvariabelen">
+        <Card title={tr("p.docker.container.omgevingsvariabelen")}>
           {(d.Config.Env ?? []).length === 0 ? (
-            <p className="text-sm text-slate-500">Geen.</p>
+            <p className="text-sm text-slate-500">{tr("p.docker.container.geen")}</p>
           ) : (
             <Secrets env={d.Config.Env!} />
           )}
         </Card>
         </Tile>
         <Tile>
-        <Card title="Labels">
+        <Card title={tr("p.docker.container.labels")}>
           {Object.keys(labels).length === 0 ? (
-            <p className="text-sm text-slate-500">Geen.</p>
+            <p className="text-sm text-slate-500">{tr("p.docker.container.geen")}</p>
           ) : (
             <ul className="space-y-0.5 font-mono text-xs break-all">
               {Object.entries(labels)
@@ -279,7 +269,7 @@ function ContainerDetail() {
         </Tile>
       {running && top.data && (
         <Tile wide>
-        <Card title="Processen">
+        <Card title={tr("p.docker.container.processen")}>
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
@@ -348,7 +338,7 @@ function Secrets({ env }: { env: string[] }) {
       </ul>
       {env.some((e) => secret.test(e.split("=")[0]) && !e.endsWith("=•••")) && (
         <button type="button" className="text-xs underline" onClick={() => setShow(!show)}>
-          {show ? "Geheimen verbergen" : "Geheimen tonen"}
+          {show ? tr("p.docker.container.geheimen_verbergen") : tr("p.docker.container.geheimen_tonen")}
         </button>
       )}
     </div>
@@ -393,11 +383,11 @@ function LiveStats({ node, id }: { node: string; id: string }) {
       <Meter
         label="RAM"
         value={formatBytes(s.mem_usage)}
-        sub={s.mem_limit ? `van ${formatBytes(s.mem_limit)}` : undefined}
+        sub={s.mem_limit ? tr("p.docker.container.van", { formatBytes: formatBytes(s.mem_limit) }) : undefined}
         points={hist.map((h) => h.s.mem_usage)}
       />
-      <Meter label="Netwerk" value={rx === null ? "…" : `↓ ${formatBytes(rx)}/s`} sub={tx === null ? undefined : `↑ ${formatBytes(tx)}/s`} />
-      <Meter label="Schijf" value={`${formatBytes(s.block_read)} gelezen`} sub={`${formatBytes(s.block_write)} geschreven · ${s.pids} processen`} />
+      <Meter label={tr("common.netwerk")} value={rx === null ? "…" : `↓ ${formatBytes(rx)}/s`} sub={tx === null ? undefined : `↑ ${formatBytes(tx)}/s`} />
+      <Meter label={tr("common.schijf_2")} value={`${formatBytes(s.block_read)} gelezen`} sub={`${formatBytes(s.block_write)} geschreven · ${s.pids} processen`} />
     </div>
   );
 }
