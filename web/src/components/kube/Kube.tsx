@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import { explainKube } from "@/lib/assistant";
 import { ago, formatBytes } from "@/components/inventory/bits";
 import { formatCPU, objectHref, percent, useKubeLearning, type KubeEvent, type KubeRef, type KubeUsage } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 // sentence maakt van een foutmelding van de server een zin.
 export function sentence(msg: string) {
@@ -25,9 +26,7 @@ export function KubeError({ error }: { error: unknown }) {
     return (
       <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
         <p>
-          <span className="font-medium">Agent te oud voor Kubernetes.</span> {sentence(error.message)} Voer dit uit op de server;
-          de aanmelding blijft staan.
-        </p>
+          <span className="font-medium">{tr("c.kube.kube.agent_te_oud_voor_kubernetes")}</span> {" "}{tr("c.kube.kube.voer_dit_uit_op_de", { sentence: sentence(error.message) })}</p>
         <CopyBlock text={upgradeCommand()} />
       </div>
     );
@@ -35,25 +34,24 @@ export function KubeError({ error }: { error: unknown }) {
   if (error instanceof ApiError && error.code === "kube_unavailable") {
     return (
       <Alert>
-        <span className="font-medium">De Kubernetes-API is niet bereikbaar.</span> {sentence(error.message)} ClusterForge vraagt
-        de API via cf-agent op een server van het cluster; kijk of k3s daar draait met <code>sudo systemctl status k3s</code>.
+        <span className="font-medium">{tr("c.kube.kube.de_kubernetes_api_is_niet")}</span> {" "}{tr("c.kube.kube.clusterforge_vraagt_de_api_via", { sentence: sentence(error.message) })}{" "}<code>sudo systemctl status k3s</code>.
       </Alert>
     );
   }
   if (error instanceof ApiError && error.code === "kube_api") {
     return (
       <Alert>
-        <span className="font-medium">De Kubernetes-API gaf een fout.</span> {sentence(error.message)}
+        <span className="font-medium">{tr("c.kube.kube.de_kubernetes_api_gaf_een")}</span> {sentence(error.message)}
       </Alert>
     );
   }
-  return <Alert>{error instanceof Error ? error.message : "Laden mislukt"}</Alert>;
+  return <Alert>{error instanceof Error ? error.message : tr("c.kube.kube.laden_mislukt")}</Alert>;
 }
 
 // Learn is een uitlegblok van de leermodus: wat je ziet, en hoe je
 // hetzelfde met kubectl doet. Zonder leermodus toont het niets.
 export function Learn({
-  title = "Wat is dit?",
+  title = tr("c.kube.kube.wat_is_dit"),
   children,
   commands,
 }: {
@@ -69,7 +67,7 @@ export function Learn({
       <div className="space-y-2 leading-relaxed">{children}</div>
       {commands && commands.length > 0 && (
         <div className="space-y-1">
-          <p className="text-xs text-sky-800 dark:text-sky-300">Zelf proberen op een server van het cluster:</p>
+          <p className="text-xs text-sky-800 dark:text-sky-300">{tr("c.kube.kube.zelf_proberen_op_een_server")}</p>
           <CopyBlock text={commands.join("\n")} />
         </div>
       )}
@@ -88,8 +86,7 @@ export function LearnToggle() {
         checked={learning.on}
         onChange={(e) => learning.set(e.target.checked)}
       />
-      Leermodus
-    </label>
+      {tr("c.kube.kube.leermodus")}</label>
   );
 }
 
@@ -121,7 +118,7 @@ export function UsageBar({
     <div className="space-y-1">
       <div className="flex justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
         <span>{label}</span>
-        <span>{used === null ? `${format(total)} beschikbaar` : `${format(used)} van ${format(total)} (${p}%)`}</span>
+        <span>{used === null ? `${format(total)} beschikbaar` : tr("c.kube.kube.van", { v: format(used), v2: format(total), p })}</span>
       </div>
       <div className="h-2 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
         <div
@@ -137,7 +134,7 @@ export function Usage({ allocatable, used }: { allocatable: KubeUsage; used: Kub
   return (
     <div className="space-y-3">
       <UsageBar label="CPU" used={used?.cpu_millis ?? null} total={allocatable.cpu_millis} format={formatCPU} />
-      <UsageBar label="Geheugen" used={used?.memory_bytes ?? null} total={allocatable.memory_bytes} format={formatBytes} />
+      <UsageBar label={tr("common.geheugen")} used={used?.memory_bytes ?? null} total={allocatable.memory_bytes} format={formatBytes} />
     </div>
   );
 }
@@ -203,7 +200,7 @@ export function CodeBlock({ text, className }: { text: string; className?: strin
           setTimeout(() => setCopied(false), 2000);
         }}
       >
-        {copied ? "Gekopieerd" : "Kopiëren"}
+        {copied ? tr("c.kube.kube.gekopieerd") : tr("common.kopieren")}
       </Button>
     </div>
   );
@@ -257,7 +254,7 @@ export function EventList({
               {e.type === "Warning" && obj && (
                 <ExplainButton
                   start={(onEvent, signal) => explainKube(clusterId, obj, onEvent, signal)}
-                  title={`${e.reason} bij ${label}`}
+                  title={tr("c.kube.kube.bij", { reason: e.reason, label })}
                 />
               )}
             </div>

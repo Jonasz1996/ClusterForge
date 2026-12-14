@@ -20,6 +20,7 @@ import {
   useKubeStorage,
   type KubeResourceType,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 type TabProps = { id: string; namespace: string; system: boolean };
 
@@ -59,31 +60,26 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
     <div className="space-y-4">
       <Learn commands={[kubectl(`get services,ingresses ${nsFlag(namespace)}`), kubectl("get endpointslices -A")]}>
         <p>
-          Pods komen en gaan, en elke nieuwe pod krijgt een ander IP-adres. Een <strong>Service</strong> geeft een groep pods
-          daarom één vast adres en een naam in DNS, zoals <code>web.demo.svc.cluster.local</code>. Hij kiest de pods op hun
-          labels: kiest hij er geen, dan klopt er meestal een label niet.
-        </p>
+          {tr("c.kube.resources.pods_komen_en_gaan_en")}{" "}<strong>{tr("c.kube.resources.service")}</strong> {" "}{tr("c.kube.resources.geeft_een_groep_pods_daarom")}{" "}<code>web.demo.svc.cluster.local</code>{tr("c.kube.resources.hij_kiest_de_pods_op")}</p>
         <p>
-          Een <strong>Ingress</strong> brengt webverkeer van buiten naar een Service, op hostnaam en pad. In k3s doet Traefik dat
-          op poort 80 en 443 van elke node, dus ook op het VIP. Zet de hostnaam in je DNS of hosts-bestand op het VIP.
-        </p>
+          {tr("c.kube.resources.een")}{" "}<strong>{tr("c.kube.resources.ingress")}</strong> {" "}{tr("c.kube.resources.brengt_webverkeer_van_buiten_naar")}</p>
       </Learn>
       {net.isError && <KubeError error={net.error} />}
       {d && (
         <>
-          <Card title="Services">
+          <Card title={tr("common.services")}>
             {d.services.length === 0 ? (
-              <Empty>Geen Services{namespace ? ` in ${namespace}` : ""}.</Empty>
+              <Empty>{tr("c.kube.resources.geen_services")}{namespace ? ` in ${namespace}` : ""}.</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Service</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Intern adres</th>
-                    <th className={thClass}>Poorten</th>
-                    <th className={thClass}>Van buiten</th>
-                    <th className={`${thClass} text-right`}>Pods</th>
+                    <th className={thClass}>{tr("c.kube.resources.service")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.intern_adres")}</th>
+                    <th className={thClass}>{tr("common.poorten")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.van_buiten")}</th>
+                    <th className={`${thClass} text-right`}>{tr("common.pods")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -102,7 +98,7 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
                             {p.port}
                             {p.target_port && p.target_port !== String(p.port) && ` → ${p.target_port}`}
                             {p.protocol !== "TCP" && ` ${p.protocol}`}
-                            {p.node_port > 0 && <span className="text-slate-500"> · node {p.node_port}</span>}
+                            {p.node_port > 0 && <span className="text-slate-500"> {" "}{tr("c.kube.resources.node", { node_port: p.node_port })}</span>}
                           </div>
                         ))}
                       </td>
@@ -111,7 +107,7 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
                       </td>
                       <td className={`${tdClass} text-right`}>
                         {Object.keys(s.selector).length === 0 ? (
-                          <span className="text-slate-500" title="Zonder selector kiest deze Service zelf geen pods">
+                          <span className="text-slate-500" title={tr("c.kube.resources.zonder_selector_kiest_deze_service")}>
                             –
                           </span>
                         ) : (
@@ -131,21 +127,20 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
             )}
             {d.services.some((s) => s.pods === 0 && Object.keys(s.selector).length > 0) && (
               <p className="mt-3 text-xs text-red-700 dark:text-red-300">
-                Een Service met 0 pods kiest geen enkele pod: de labels in zijn selector staan op geen pod in die namespace.
-              </p>
+                {tr("c.kube.resources.een_service_met_0_pods")}</p>
             )}
           </Card>
-          <Card title="Ingresses">
+          <Card title={tr("c.kube.resources.ingresses")}>
             {d.ingresses.length === 0 ? (
-              <Empty>Geen Ingresses{namespace ? ` in ${namespace}` : ""}.</Empty>
+              <Empty>{tr("c.kube.resources.geen_ingresses")}{namespace ? ` in ${namespace}` : ""}.</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Ingress</th>
-                    <th className={thClass}>Webadres</th>
-                    <th className={thClass}>Naar</th>
-                    <th className={thClass}>Bereikbaar op</th>
+                    <th className={thClass}>{tr("c.kube.resources.ingress")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.webadres")}</th>
+                    <th className={thClass}>{tr("common.naar")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.bereikbaar_op")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -153,7 +148,7 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
                     <tr key={`${i.namespace}/${i.name}`}>
                       <td className={tdClass}>
                         <Name id={id} kind="Ingress" namespace={i.namespace} name={i.name} />
-                        {i.class && <div className="text-xs text-slate-500">via {i.class}</div>}
+                        {i.class && <div className="text-xs text-slate-500">{tr("c.kube.resources.via", { class: i.class })}</div>}
                       </td>
                       <td className={`${tdClass} text-xs`}>
                         {i.rules.map((r) => (
@@ -167,7 +162,7 @@ export function NetworkTab({ id, namespace, system }: TabProps) {
                         {i.rules.map((r) => (
                           <div key={`${r.host}${r.path}`}>
                             {r.service ? (
-                              <ObjectLink clusterId={id} objRef={refOf("Service", i.namespace, r.service)}>
+                              <ObjectLink clusterId={id} objRef={refOf(tr("c.kube.resources.service"), i.namespace, r.service)}>
                                 {r.service}:{r.port}
                               </ObjectLink>
                             ) : (
@@ -197,30 +192,27 @@ export function StorageTab({ id, namespace, system }: TabProps) {
     <div className="space-y-4">
       <Learn commands={[kubectl(`get pvc ${nsFlag(namespace)}`), kubectl("get pv"), kubectl("get storageclass")]}>
         <p>
-          Een container verliest zijn bestanden als hij herstart. Wat moet blijven, zet je op een volume: de pod vraagt opslag met
-          een <strong>PersistentVolumeClaim</strong> (PVC) en Kubernetes bindt die aan een <strong>PersistentVolume</strong> (PV).
+          {tr("c.kube.resources.een_container_verliest_zijn_bestanden")}{" "}<strong>{tr("c.kube.resources.persistentvolumeclaim")}</strong> {" "}{tr("c.kube.resources.pvc_en_kubernetes_bindt_die")}{" "}<strong>{tr("c.kube.resources.persistentvolume")}</strong> (PV).
         </p>
         <p>
-          k3s heeft <strong>local-path</strong>: een map op de schijf van één node. Simpel en snel, maar de pod kan alleen op die
-          node draaien, en valt de node weg, dan is de data er niet. Een claim blijft Pending tot een pod hem gebruikt.
-        </p>
+          {tr("c.kube.resources.k3s_heeft")}{" "}<strong>{tr("c.kube.resources.local_path")}</strong>{tr("c.kube.resources.een_map_op_de_schijf")}</p>
       </Learn>
       {st.isError && <KubeError error={st.error} />}
       {d && (
         <>
-          <Card title="Claims">
+          <Card title={tr("c.kube.resources.claims")}>
             {d.claims.length === 0 ? (
-              <Empty>Geen claims{namespace ? ` in ${namespace}` : ""}.</Empty>
+              <Empty>{tr("c.kube.resources.geen_claims")}{namespace ? ` in ${namespace}` : ""}.</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Claim</th>
-                    <th className={thClass}>Status</th>
-                    <th className={thClass}>Grootte</th>
-                    <th className={thClass}>Klasse</th>
-                    <th className={thClass}>Volume</th>
-                    <th className={thClass}>Gebruikt door</th>
+                    <th className={thClass}>{tr("c.kube.resources.claim")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("common.grootte")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.klasse")}</th>
+                    <th className={thClass}>{tr("common.volume")}</th>
+                    <th className={thClass}>{tr("common.gebruikt_door")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -248,7 +240,7 @@ export function StorageTab({ id, namespace, system }: TabProps) {
                           ? "–"
                           : c.used_by.map((p) => (
                               <div key={p}>
-                                <ObjectLink clusterId={id} objRef={refOf("Pod", c.namespace, p)}>
+                                <ObjectLink clusterId={id} objRef={refOf(tr("c.kube.resources.pod"), c.namespace, p)}>
                                   {p}
                                 </ObjectLink>
                               </div>
@@ -260,19 +252,19 @@ export function StorageTab({ id, namespace, system }: TabProps) {
               </Table>
             )}
           </Card>
-          <Card title="Volumes">
+          <Card title={tr("common.volumes")}>
             {d.volumes.length === 0 ? (
-              <Empty>Geen volumes.</Empty>
+              <Empty>{tr("c.kube.resources.geen_volumes")}</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Volume</th>
-                    <th className={thClass}>Status</th>
-                    <th className={thClass}>Grootte</th>
-                    <th className={thClass}>Claim</th>
-                    <th className={thClass}>Op</th>
-                    <th className={thClass}>Na de claim</th>
+                    <th className={thClass}>{tr("common.volume")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
+                    <th className={thClass}>{tr("common.grootte")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.claim")}</th>
+                    <th className={thClass}>{tr("common.op_2")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.na_de_claim")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -290,7 +282,7 @@ export function StorageTab({ id, namespace, system }: TabProps) {
                       <td className={`${tdClass} text-xs`}>{v.claim || "–"}</td>
                       <td className={`${tdClass} text-xs`}>
                         {v.node ? (
-                          <ObjectLink clusterId={id} objRef={refOf("Node", "", v.node)}>
+                          <ObjectLink clusterId={id} objRef={refOf(tr("common.node"), "", v.node)}>
                             {v.node}
                           </ObjectLink>
                         ) : (
@@ -302,8 +294,8 @@ export function StorageTab({ id, namespace, system }: TabProps) {
                         <Term
                           help={
                             v.reclaim === "Delete"
-                              ? "Delete: verdwijnt de claim, dan verdwijnen het volume en de data."
-                              : "Retain: het volume en de data blijven als de claim verdwijnt."
+                              ? tr("c.kube.resources.delete_verdwijnt_de_claim_dan")
+                              : tr("c.kube.resources.retain_het_volume_en_de")
                           }
                         >
                           {v.reclaim}
@@ -317,38 +309,38 @@ export function StorageTab({ id, namespace, system }: TabProps) {
           </Card>
           <Card title="StorageClasses">
             {d.classes.length === 0 ? (
-              <Empty>Geen StorageClasses.</Empty>
+              <Empty>{tr("c.kube.resources.geen_storageclasses")}</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Klasse</th>
-                    <th className={thClass}>Maker</th>
-                    <th className={thClass}>Binden</th>
-                    <th className={thClass}>Na de claim</th>
-                    <th className={thClass}>Vergroten</th>
+                    <th className={thClass}>{tr("c.kube.resources.klasse")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.maker")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.binden")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.na_de_claim")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.vergroten")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {d.classes.map((c) => (
                     <tr key={c.name}>
                       <td className={tdClass}>
-                        <span className="font-medium">{c.name}</span> {c.default && <Badge tone="blue">standaard</Badge>}
+                        <span className="font-medium">{c.name}</span> {c.default && <Badge tone="blue">{tr("c.kube.resources.standaard")}</Badge>}
                       </td>
                       <td className={`${tdClass} font-mono text-xs`}>{c.provisioner}</td>
                       <td className={tdClass}>
                         <Term
                           help={
                             c.binding === "WaitForFirstConsumer"
-                              ? "Het volume wordt pas gemaakt als een pod de claim gebruikt, op de node van die pod."
-                              : "Het volume wordt meteen gemaakt."
+                              ? tr("c.kube.resources.het_volume_wordt_pas_gemaakt")
+                              : tr("c.kube.resources.het_volume_wordt_meteen_gemaakt")
                           }
                         >
                           {c.binding}
                         </Term>
                       </td>
                       <td className={tdClass}>{c.reclaim}</td>
-                      <td className={tdClass}>{c.expansion ? "ja" : "nee"}</td>
+                      <td className={tdClass}>{c.expansion ? tr("common.ja") : tr("common.nee")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -368,29 +360,24 @@ export function ConfigTab({ id, namespace, system }: TabProps) {
     <div className="space-y-4">
       <Learn commands={[kubectl(`get configmaps,secrets ${nsFlag(namespace)}`)]}>
         <p>
-          Instellingen horen niet in het image. Een <strong>ConfigMap</strong> bewaart ze als sleutels en waarden; een pod leest
-          ze als omgevingsvariabelen of als bestanden. Een <strong>Secret</strong> doet hetzelfde voor wachtwoorden en sleutels.
-        </p>
+          {tr("c.kube.resources.instellingen_horen_niet_in_het")}{" "}<strong>{tr("c.kube.resources.configmap")}</strong> {" "}{tr("c.kube.resources.bewaart_ze_als_sleutels_en")}{" "}<strong>{tr("c.kube.resources.secret")}</strong> {" "}{tr("c.kube.resources.doet_hetzelfde_voor_wachtwoorden_en")}</p>
         <p>
-          ClusterForge toont van een Secret alleen de sleutels en hoe lang de waarde is: de waarden zelf verlaten de server van
-          het cluster nooit. Let op: in Kubernetes zijn ze alleen base64, geen versleuteling; wie <code>get secret</code> mag,
-          leest ze.
-        </p>
+          {tr("c.kube.resources.clusterforge_toont_van_een_secret")}{" "}<code>get secret</code> {" "}{tr("c.kube.resources.mag_leest_ze")}</p>
       </Learn>
       {cfg.isError && <KubeError error={cfg.error} />}
       {d && (
         <>
           <Card title="ConfigMaps">
             {d.config_maps.length === 0 ? (
-              <Empty>Geen ConfigMaps{namespace ? ` in ${namespace}` : ""}.</Empty>
+              <Empty>{tr("c.kube.resources.geen_configmaps")}{namespace ? ` in ${namespace}` : ""}.</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>ConfigMap</th>
-                    <th className={thClass}>Sleutels</th>
-                    <th className={thClass}>Grootte</th>
-                    <th className={thClass}>Leeftijd</th>
+                    <th className={thClass}>{tr("c.kube.resources.configmap")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.sleutels")}</th>
+                    <th className={thClass}>{tr("common.grootte")}</th>
+                    <th className={thClass}>{tr("common.leeftijd")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -410,17 +397,17 @@ export function ConfigTab({ id, namespace, system }: TabProps) {
               </Table>
             )}
           </Card>
-          <Card title="Secrets">
+          <Card title={tr("c.kube.resources.secrets")}>
             {d.secrets.length === 0 ? (
-              <Empty>Geen Secrets{namespace ? ` in ${namespace}` : ""}.</Empty>
+              <Empty>{tr("c.kube.resources.geen_secrets")}{namespace ? ` in ${namespace}` : ""}.</Empty>
             ) : (
               <Table>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Secret</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Sleutels</th>
-                    <th className={thClass}>Leeftijd</th>
+                    <th className={thClass}>{tr("c.kube.resources.secret")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("c.kube.resources.sleutels")}</th>
+                    <th className={thClass}>{tr("common.leeftijd")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -436,7 +423,7 @@ export function ConfigTab({ id, namespace, system }: TabProps) {
                           : s.keys.map((k) => (
                               <div key={k.name} className="break-all">
                                 <span className="font-mono">{k.name}</span>{" "}
-                                <span className="text-slate-500">({k.bytes} bytes, verborgen)</span>
+                                <span className="text-slate-500">{tr("c.kube.resources.bytes_verborgen", { bytes: k.bytes })}</span>
                               </div>
                             ))}
                       </td>
@@ -472,26 +459,21 @@ export function EventsTab({
         ]}
       >
         <p>
-          Kubernetes schrijft een <strong>event</strong> bij alles wat het doet: een pod ingepland, een image gedownload, een
-          container herstart. <strong>Warnings</strong> staan bovenaan: daar zie je meestal meteen waarom iets niet werkt, zoals
-          een image dat niet bestaat of een node zonder plaats. Events blijven een uur bewaard.
-        </p>
+          {tr("c.kube.resources.kubernetes_schrijft_een")}{" "}<strong>{tr("c.kube.resources.event")}</strong> {" "}{tr("c.kube.resources.bij_alles_wat_het_doet")}{" "}<strong>{tr("c.kube.resources.warnings")}</strong> {" "}{tr("c.kube.resources.staan_bovenaan_daar_zie_je")}</p>
       </Learn>
       <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
         <input type="checkbox" className="size-4" checked={warnings} onChange={(e) => onWarnings(e.target.checked)} />
-        Alleen waarschuwingen
-      </label>
+        {tr("c.kube.resources.alleen_waarschuwingen")}</label>
       {events.isError && <KubeError error={events.error} />}
       {events.data &&
         (events.data.length === 0 ? (
           <Empty>
-            Geen {warnings ? "waarschuwingen" : "events"}
-            {namespace ? ` in ${namespace}` : ""} in het laatste uur.
-          </Empty>
+            {tr("common.geen")}{" "}{warnings ? tr("c.kube.resources.waarschuwingen") : tr("c.kube.resources.events")}
+            {namespace ? ` in ${namespace}` : ""} {" "}{tr("c.kube.resources.in_het_laatste_uur")}</Empty>
         ) : (
           <Card>
             <EventList clusterId={id} events={events.data} />
-            {events.data.length >= 300 && <p className="mt-3 text-xs text-slate-500">De 300 belangrijkste en nieuwste.</p>}
+            {events.data.length >= 300 && <p className="mt-3 text-xs text-slate-500">{tr("c.kube.resources.de_300_belangrijkste_en_nieuwste")}</p>}
           </Card>
         ))}
     </div>
@@ -518,16 +500,14 @@ export function AllTab({ id, namespace, system, type, onType }: TabProps & { typ
     <div className="space-y-4">
       <Learn commands={[kubectl("api-resources"), kubectl(`get ${chosen?.resource ?? "pods"} ${nsFlag(namespace)}`)]}>
         <p>
-          Alles in Kubernetes is een object van een <strong>soort</strong> (kind), en elke soort hoort bij een{" "}
-          <strong>API-groep</strong>: Pods in de kerngroep, Deployments in <code>apps</code>. Apps zoals Traefik voegen hun eigen
-          soorten toe met een CustomResourceDefinition (CRD), zoals IngressRoute. Hier zie je ze allemaal.
-        </p>
+          {tr("c.kube.resources.alles_in_kubernetes_is_een")}{" "}<strong>{tr("c.kube.resources.soort")}</strong> {" "}{tr("c.kube.resources.kind_en_elke_soort_hoort")}{" "}
+          <strong>{tr("c.kube.resources.api_groep")}</strong>{tr("c.kube.resources.pods_in_de_kerngroep_deployments")}{" "}<code>apps</code>{tr("c.kube.resources.apps_zoals_traefik_voegen_hun")}</p>
       </Learn>
       {types.isError && <KubeError error={types.error} />}
       {types.data && (
         <Select
           className="w-auto max-w-full"
-          aria-label="Soort"
+          aria-label={tr("common.soort")}
           value={chosen ? typeKey(chosen) : ""}
           onChange={(e) => onType(e.target.value)}
         >
@@ -550,18 +530,17 @@ export function AllTab({ id, namespace, system, type, onType }: TabProps & { typ
         objects.data &&
         (objects.data.length === 0 ? (
           <Empty>
-            Geen {chosen.kind}
-            {chosen.namespaced && namespace ? ` in ${namespace}` : ""}.
-            {chosen.namespaced && !system && !namespace && " Zet Systeem tonen aan om die van Kubernetes zelf te zien."}
+            {tr("c.kube.resources.geen", { kind: chosen.kind })}{chosen.namespaced && namespace ? ` in ${namespace}` : ""}.
+            {chosen.namespaced && !system && !namespace && tr("c.kube.resources.zet_systeem_tonen_aan_om")}
           </Empty>
         ) : (
           <Table>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Naam</th>
-                {chosen.namespaced && <th className={thClass}>Namespace</th>}
-                <th className={thClass}>Status</th>
-                <th className={thClass}>Leeftijd</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                {chosen.namespaced && <th className={thClass}>{tr("c.kube.resources.namespace")}</th>}
+                <th className={thClass}>{tr("common.status")}</th>
+                <th className={thClass}>{tr("common.leeftijd")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

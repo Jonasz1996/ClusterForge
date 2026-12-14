@@ -7,6 +7,7 @@ import { ago, Empty, EnvBadge, QueryState, StatusBadge, tableClass, tdClass, thC
 import { Badge, Button, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { kubectl, useKubeClusters, type KubeClusterSummary } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 export default function KubernetesPage() {
   const clusters = useKubeClusters();
@@ -16,52 +17,46 @@ export default function KubernetesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Kubernetes"
-        description="De Kubernetes-clusters (k3s), met hun nodes, apps en pods."
+        title={tr("p.kubernetes.kubernetes")}
+        description={tr("p.kubernetes.de_kubernetes_clusters_k3s_met")}
         actions={
           <>
             <span className="flex items-center px-2">
               <LearnToggle />
             </span>
-            {isAdmin && <Button onClick={() => router.push("/clusters/uitrollen?template=kubernetes")}>Cluster uitrollen</Button>}
+            {isAdmin && <Button onClick={() => router.push("/clusters/uitrollen?template=kubernetes")}>{tr("common.cluster_uitrollen")}</Button>}
           </>
         }
       />
 
-      <Learn title="Wat is Kubernetes?" commands={[kubectl("get nodes"), kubectl("get pods -A")]}>
+      <Learn title={tr("p.kubernetes.wat_is_kubernetes")} commands={[kubectl("get nodes"), kubectl("get pods -A")]}>
         <p>
-          Kubernetes draait je apps in containers op een groep machines, de nodes. Je schrijft op wat je wilt, zoals &quot;drie
-          keer nginx&quot;, en Kubernetes zorgt dat het zo is: valt een node uit, dan start het de containers ergens anders
-          opnieuw.
-        </p>
+          {tr("p.kubernetes.kubernetes_draait_je_apps_in")}</p>
         <p>
-          ClusterForge gebruikt k3s, een kleine Kubernetes die als één programma installeert. De <em>servers</em> beheren het
-          cluster en bewaren de toestand; de <em>agents</em> (workers) draaien de apps. Met drie servers blijft het cluster werken
-          als er één uitvalt.
-        </p>
-        <p>Deze uitleg zie je zolang de leermodus aanstaat; zet hem rechtsboven uit als je hem niet meer nodig hebt.</p>
+          {tr("p.kubernetes.clusterforge_gebruikt_k3s_een_kleine")}{" "}<em>{tr("p.kubernetes.servers")}</em> {" "}{tr("p.kubernetes.beheren_het_cluster_en_bewaren")}{" "}<em>{tr("p.kubernetes.agents")}</em> {" "}{tr("p.kubernetes.workers_draaien_de_apps_met")}</p>
+        <p>{tr("p.kubernetes.deze_uitleg_zie_je_zolang")}</p>
       </Learn>
 
       <QueryState q={clusters}>
         {clusters.data?.length === 0 ? (
           <Empty>
-            Nog geen Kubernetes-cluster.{" "}
+            {tr("p.kubernetes.nog_geen_kubernetes_cluster")}{" "}
             {isAdmin
-              ? "Rol er een uit met de template kubernetes, of maak een cluster van het type Kubernetes en zet cf-agent op een k3s-server."
-              : "Een beheerder kan er een uitrollen."}
+              ? tr("p.kubernetes.rol_er_een_uit_met")
+              : tr("p.kubernetes.een_beheerder_kan_er_een")}
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Status</th>
-                  <th className={thClass}>Versie</th>
-                  <th className={`${thClass} text-right`}>Nodes</th>
-                  <th className={`${thClass} text-right`}>Apps</th>
-                  <th className={`${thClass} text-right`}>Pods</th>
-                  <th className={thClass}>Bijgewerkt</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.status")}</th>
+                  <th className={thClass}>{tr("common.versie")}</th>
+                  <th className={`${thClass} text-right`}>{tr("common.nodes")}</th>
+                  <th className={`${thClass} text-right`}>{tr("p.kubernetes.apps")}</th>
+                  <th className={`${thClass} text-right`}>{tr("common.pods")}</th>
+                  <th className={thClass}>{tr("common.bijgewerkt")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -94,10 +89,10 @@ function ClusterRow({ c }: { c: KubeClusterSummary }) {
           <StatusBadge status={c.status} reason={c.status_reason} />
           {c.synced && !c.api_ok && (
             <span title={c.error}>
-              <Badge tone="red">API niet bereikbaar</Badge>
+              <Badge tone="red">{tr("p.kubernetes.api_niet_bereikbaar")}</Badge>
             </span>
           )}
-          {c.pods_problem > 0 && <Badge tone="red">{c.pods_problem} pods met problemen</Badge>}
+          {c.pods_problem > 0 && <Badge tone="red">{tr("p.kubernetes.pods_met_problemen", { pods_problem: c.pods_problem })}</Badge>}
         </span>
       </td>
       <td className={`${tdClass} whitespace-nowrap`}>{c.version || "–"}</td>
@@ -115,7 +110,7 @@ function ClusterRow({ c }: { c: KubeClusterSummary }) {
         )}
       </td>
       <td className={`${tdClass} whitespace-nowrap text-slate-500`}>
-        {c.synced ? (c.api_ok ? ago(c.synced_at) : `laatst gelukt ${ago(c.ok_at)}`) : "nog niet"}
+        {c.synced ? (c.api_ok ? ago(c.synced_at) : `laatst gelukt ${ago(c.ok_at)}`) : tr("common.nog_niet")}
       </td>
     </tr>
   );

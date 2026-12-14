@@ -7,6 +7,7 @@ import { ago, formatBytes, tableClass, tdClass, thClass } from "@/components/inv
 import { Alert, Badge, Button, Field, Input, PageHeader, Select, cx } from "@/components/ui";
 import { composeProject, containerName, useDockerHosts, type ContainerSummary, type DockerHost, type SystemDF, type VolumeSummary } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -57,14 +58,14 @@ function Volumes() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Volumes"
-        description="De volumes op elke node, met hun grootte en welke containers ze gebruiken. Een volume in gebruik kan niet weg; ongebruikte volumes opruimen wist hun gegevens voorgoed."
+        title={tr("common.volumes")}
+        description={tr("p.docker.volumes.de_volumes_op_elke_node")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
         <FilterChips options={filters.map((f) => ({ ...f, count: rows.filter((r) => test(r, f.key)).length }))} value={filter} onChange={setFilter} />
       </ScopeBar>
       {(dfQ.isError || containersQ.isError) && <Alert>{errText(dfQ.error ?? containersQ.error)}</Alert>}
-      {dfQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {dfQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       <NodeSections
         hosts={hosts}
         rows={shown}
@@ -75,19 +76,17 @@ function Volumes() {
           isAdmin && (
             <>
               <Button variant="secondary" onClick={() => setCreateFor(h)}>
-                Volume maken
-              </Button>
+                {tr("p.docker.volumes.volume_maken")}</Button>
               {rows.some((r) => r.host.node_id === h.node_id && r.used.length === 0) && (
                 <Button
                   variant="secondary-danger"
                   onClick={() =>
                     void run(h.node_id, h.hostname, [{ method: "POST", path: "/volumes/prune", query: { filters: JSON.stringify({ all: ["true"] }) } }], {
-                      what: `Alle volumes die geen container gebruikt van ${h.hostname} verwijderen, met hun gegevens.`,
+                      what: tr("p.docker.volumes.alle_volumes_die_geen_container", { hostname: h.hostname }),
                     })
                   }
                 >
-                  Ongebruikte weg
-                </Button>
+                  {tr("p.docker.volumes.ongebruikte_weg")}</Button>
               )}
             </>
           )
@@ -97,11 +96,11 @@ function Volumes() {
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Volume</th>
-                <th className={cx(thClass, "hidden md:table-cell")}>Stack</th>
-                <th className={cx(thClass, "text-right")}>Grootte</th>
-                <th className={cx(thClass, "hidden md:table-cell")}>Gemaakt</th>
-                <th className={thClass}>Gebruikt door</th>
+                <th className={thClass}>{tr("common.volume")}</th>
+                <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.stack")}</th>
+                <th className={cx(thClass, "text-right")}>{tr("common.grootte")}</th>
+                <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.gemaakt")}</th>
+                <th className={thClass}>{tr("common.gebruikt_door")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -122,7 +121,7 @@ function Volumes() {
                     <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{composeProject(r.v) || <span className="text-slate-400">–</span>}</td>
                     <td className={cx(tdClass, "text-right text-xs whitespace-nowrap tabular-nums")}>{r.size !== undefined ? formatBytes(r.size) : "–"}</td>
                     <td className={cx(tdClass, "hidden text-xs md:table-cell")}>{r.v.CreatedAt ? ago(r.v.CreatedAt) : "–"}</td>
-                    <td className={cx(tdClass, "text-xs")}>{r.used.length ? r.used.join(", ") : <Badge>ongebruikt</Badge>}</td>
+                    <td className={cx(tdClass, "text-xs")}>{r.used.length ? r.used.join(", ") : <Badge>{tr("p.docker.volumes.ongebruikt")}</Badge>}</td>
                     {isAdmin && (
                       <td className={cx(tdClass, "text-right whitespace-nowrap")}>
                         {r.used.length === 0 && (
@@ -131,12 +130,11 @@ function Volumes() {
                             className="rounded px-1.5 py-0.5 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-800"
                             onClick={() =>
                               void run(h.node_id, h.hostname, [{ method: "DELETE", path: `/volumes/${encodeURIComponent(r.v.Name)}` }], {
-                                what: `Volume ${r.v.Name} met al zijn gegevens verwijderen van ${h.hostname}.`,
+                                what: tr("p.docker.volumes.volume_met_al_zijn_gegevens", { Name: r.v.Name, hostname: h.hostname }),
                               })
                             }
                           >
-                            Verwijderen
-                          </button>
+                            {tr("common.verwijderen")}</button>
                         )}
                       </td>
                     )}
@@ -157,7 +155,7 @@ function CreateVolume({ host, onClose, run }: { host: DockerHost; onClose: () =>
   const [driver, setDriver] = useState("local");
   const valid = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name.trim());
   return (
-    <Modal title={`Volume maken op ${host.hostname}`} onClose={onClose}>
+    <Modal title={tr("p.docker.volumes.volume_maken_op", { hostname: host.hostname })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -165,21 +163,19 @@ function CreateVolume({ host, onClose, run }: { host: DockerHost; onClose: () =>
           if (valid && (await run(host.node_id, host.hostname, [{ method: "POST", path: "/volumes/create", body: { Name: name.trim(), Driver: driver } }]))) onClose();
         }}
       >
-        <Field label="Naam" htmlFor="vname" hint="Letters, cijfers, punt, streep en underscore.">
+        <Field label={tr("common.naam")} htmlFor="vname" hint={tr("p.docker.volumes.letters_cijfers_punt_streep_en")}>
           <Input id="vname" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="app_data" />
         </Field>
-        <Field label="Driver" htmlFor="vdriver">
+        <Field label={tr("p.docker.volumes.driver")} htmlFor="vdriver">
           <Select id="vdriver" value={driver} onChange={(e) => setDriver(e.target.value)}>
-            <option value="local">local</option>
+            <option value="local">{tr("p.docker.volumes.local")}</option>
           </Select>
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={!valid}>
-            Maken
-          </Button>
+            {tr("p.docker.volumes.maken")}</Button>
         </div>
       </form>
     </Modal>

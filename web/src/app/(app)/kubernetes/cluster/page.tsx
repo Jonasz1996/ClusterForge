@@ -51,6 +51,7 @@ import {
   type KubeOverview,
   type KubePod,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 type Tab =
   | "overzicht"
@@ -68,18 +69,18 @@ type Tab =
   | "kubectl";
 
 const tabs: { id: Tab; label: string }[] = [
-  { id: "overzicht", label: "Overzicht" },
-  { id: "nodes", label: "Nodes" },
-  { id: "apps", label: "Apps" },
-  { id: "toepassen", label: "Toepassen" },
-  { id: "pods", label: "Pods" },
-  { id: "netwerk", label: "Netwerk" },
-  { id: "opslag", label: "Opslag" },
-  { id: "configuratie", label: "Configuratie" },
-  { id: "gebeurtenissen", label: "Gebeurtenissen" },
-  { id: "alles", label: "Alles" },
-  { id: "lessen", label: "Lessen" },
-  { id: "snapshots", label: "Snapshots" },
+  { id: "overzicht", label: tr("common.overzicht") },
+  { id: "nodes", label: tr("common.nodes") },
+  { id: "apps", label: tr("p.kubernetes.cluster.apps") },
+  { id: "toepassen", label: tr("common.toepassen") },
+  { id: "pods", label: tr("common.pods") },
+  { id: "netwerk", label: tr("common.netwerk") },
+  { id: "opslag", label: tr("p.kubernetes.cluster.opslag") },
+  { id: "configuratie", label: tr("p.kubernetes.cluster.configuratie") },
+  { id: "gebeurtenissen", label: tr("common.gebeurtenissen") },
+  { id: "alles", label: tr("p.kubernetes.cluster.alles") },
+  { id: "lessen", label: tr("p.kubernetes.cluster.lessen") },
+  { id: "snapshots", label: tr("p.kubernetes.cluster.snapshots") },
   { id: "kubectl", label: "kubectl" },
 ];
 
@@ -132,22 +133,20 @@ function KubeClusterInner() {
   // Toepassen is alleen voor beheerders; de server controleert hetzelfde.
   const shown = tabs.filter((t) => t.id !== "toepassen" || isAdmin);
 
-  if (p.id === "") return <Alert>Geen cluster opgegeven.</Alert>;
+  if (p.id === "") return <Alert>{tr("common.geen_cluster_opgegeven")}</Alert>;
 
   return (
     <div className="space-y-6">
       <div className="text-sm">
         <Link href="/kubernetes" className="text-brand-700 hover:underline dark:text-sky-300">
-          ← Kubernetes
-        </Link>
+          {tr("p.kubernetes.cluster.kubernetes")}</Link>
       </div>
       <PageHeader
-        title={cluster.data?.name ?? "Kubernetes-cluster"}
+        title={cluster.data?.name ?? tr("p.kubernetes.cluster.kubernetes_cluster")}
         description={
           o ? (
             <span>
-              k3s {o.version} · via {o.via}
-              {o.vip && <> · VIP {o.vip}</>}
+              {tr("p.kubernetes.cluster.k3s_via", { version: o.version, via: o.via })}{o.vip && <> · VIP {o.vip}</>}
             </span>
           ) : undefined
         }
@@ -160,14 +159,13 @@ function KubeClusterInner() {
               href={`/clusters/detail?id=${p.id}`}
               className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
             >
-              Cluster in ClusterForge
-            </Link>
+              {tr("p.kubernetes.cluster.cluster_in_clusterforge")}</Link>
           </>
         }
       />
 
       <Tabs
-        label="Onderdelen"
+        label={tr("p.kubernetes.cluster.onderdelen")}
         className="sm:flex-wrap"
         tabs={shown.map((t) => ({ key: t.id, label: t.label }))}
         value={p.tab}
@@ -175,7 +173,7 @@ function KubeClusterInner() {
       />
 
       {overview.isLoading ? (
-        <p className="text-sm text-slate-500">Laden…</p>
+        <p className="text-sm text-slate-500">{tr("common.laden")}</p>
       ) : overview.isError && !o ? (
         <KubeError error={overview.error} />
       ) : (
@@ -199,7 +197,7 @@ function KubeClusterInner() {
               (isAdmin ? (
                 <ApplyTab id={p.id} o={o} mode={p.mode} onMode={(m) => p.set({ mode: m === "app" ? undefined : m })} />
               ) : (
-                <Alert>Alleen een beheerder kan iets uitrollen.</Alert>
+                <Alert>{tr("p.kubernetes.cluster.alleen_een_beheerder_kan_iets")}</Alert>
               ))}
             {p.tab === "pods" && <PodsTab id={p.id} namespace={p.namespace} system={p.system} node={p.node} />}
             {p.tab === "netwerk" && <NetworkTab id={p.id} namespace={p.namespace} system={p.system} />}
@@ -247,11 +245,11 @@ function Filters({
     <div className="flex flex-wrap items-center gap-3">
       <Select
         className="w-auto"
-        aria-label="Namespace"
+        aria-label={tr("p.kubernetes.cluster.namespace")}
         value={namespace}
         onChange={(e) => set({ ns: e.target.value || undefined })}
       >
-        <option value="">Alle namespaces</option>
+        <option value="">{tr("p.kubernetes.cluster.alle_namespaces")}</option>
         {shown.map((n) => (
           <option key={n} value={n}>
             {n}
@@ -265,16 +263,14 @@ function Filters({
           checked={system}
           onChange={(e) => set({ system: e.target.checked ? "1" : undefined })}
         />
-        <Term help="kube-system, kube-public en kube-node-lease: de onderdelen van Kubernetes zelf, zoals DNS en Traefik.">
-          Systeem tonen
-        </Term>
+        <Term help={tr("p.kubernetes.cluster.kube_system_kube_public_en")}>
+          {tr("p.kubernetes.cluster.systeem_tonen")}</Term>
       </label>
       {node && (
         <span className="inline-flex items-center gap-1">
-          <Badge tone="blue">node {node}</Badge>
+          <Badge tone="blue">{tr("p.kubernetes.cluster.node", { node })}</Badge>
           <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => set({ node: undefined })}>
-            filter weg
-          </button>
+            {tr("p.kubernetes.cluster.filter_weg")}</button>
         </span>
       )}
     </div>
@@ -287,87 +283,81 @@ function OverviewTab({ o, onTab }: { o: KubeOverview; onTab: (patch: Record<stri
     <div className="space-y-6">
       <Learn commands={[kubectl("get nodes"), kubectl("get deployments -A"), kubectl("get pods -A")]}>
         <p>
-          Dit is de stand van het cluster zoals de Kubernetes-API hem nu ziet. <strong>Nodes</strong> zijn de machines.{" "}
-          <strong>Apps</strong> zijn wat je laat draaien, zoals een Deployment; Kubernetes maakt er <strong>pods</strong> voor:
-          één of meer containers die samen op een node draaien. Een <strong>namespace</strong> is een map om apps te groeperen.
-        </p>
+          {tr("p.kubernetes.cluster.dit_is_de_stand_van")}{" "}<strong>{tr("common.nodes")}</strong> {" "}{tr("p.kubernetes.cluster.zijn_de_machines")}{" "}
+          <strong>{tr("p.kubernetes.cluster.apps")}</strong> {" "}{tr("p.kubernetes.cluster.zijn_wat_je_laat_draaien")}{" "}<strong>{tr("common.pods_2")}</strong> {" "}{tr("p.kubernetes.cluster.voor_een_of_meer_containers")}{" "}<strong>{tr("p.kubernetes.cluster.namespace_2")}</strong> {" "}{tr("p.kubernetes.cluster.is_een_map_om_apps")}</p>
       </Learn>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <button type="button" className="text-left" onClick={() => onTab({ tab: "nodes" })}>
           <Stat
-            label="Nodes Ready"
+            label={tr("p.kubernetes.cluster.nodes_ready")}
             value={`${o.nodes_ready}/${o.nodes_total}`}
             tone={o.nodes_ready < o.nodes_total ? "red" : undefined}
-            note={o.nodes_ready < o.nodes_total ? `${o.nodes_total - o.nodes_ready} niet Ready` : "alle nodes werken"}
+            note={o.nodes_ready < o.nodes_total ? tr("p.kubernetes.cluster.niet_ready", { v: o.nodes_total - o.nodes_ready }) : tr("p.kubernetes.cluster.alle_nodes_werken")}
           />
         </button>
         <button type="button" className="text-left" onClick={() => onTab({ tab: "apps", system: "1" })}>
           <Stat
-            label="Apps in orde"
+            label={tr("p.kubernetes.cluster.apps_in_orde")}
             value={`${o.workloads_ready}/${o.workloads_total}`}
             tone={o.workloads_ready < o.workloads_total ? "amber" : undefined}
-            note="met die van het systeem"
+            note={tr("p.kubernetes.cluster.met_die_van_het_systeem")}
           />
         </button>
         <button type="button" className="text-left" onClick={() => onTab({ tab: "pods", system: "1" })}>
           <Stat
-            label="Pods draaien"
+            label={tr("p.kubernetes.cluster.pods_draaien")}
             value={`${o.pods.running}/${o.pods.total}`}
             tone={o.pods.problem > 0 ? "red" : undefined}
             note={
               o.pods.problem > 0
-                ? `${o.pods.problem} met problemen`
+                ? tr("p.kubernetes.cluster.met_problemen", { problem: o.pods.problem })
                 : o.pods.pending > 0
                   ? `${o.pods.pending} wachten`
                   : o.pods.succeeded > 0
                     ? `${o.pods.succeeded} klaar`
-                    : "geen problemen"
+                    : tr("p.kubernetes.cluster.geen_problemen")
             }
           />
         </button>
         <Stat
-          label="Namespaces"
+          label={tr("p.kubernetes.cluster.namespaces")}
           value={o.namespaces.length}
-          note={`${o.namespaces.filter((n) => !systemNamespaces.includes(n)).length} van jou`}
+          note={tr("p.kubernetes.cluster.van_jou", { count: o.namespaces.filter((n) => !systemNamespaces.includes(n)).length })}
         />
       </div>
 
-      <Card title="Capaciteit">
+      <Card title={tr("common.capaciteit")}>
         <Usage allocatable={o.allocatable} used={o.used} />
         {!o.used && (
-          <p className="mt-3 text-xs text-slate-500">metrics-server antwoordt niet; daarom staat het gebruik er niet bij.</p>
+          <p className="mt-3 text-xs text-slate-500">{tr("p.kubernetes.cluster.metrics_server_antwoordt_niet_daarom")}</p>
         )}
         {learning.on && (
           <p className="mt-3 text-xs text-slate-500">
-            Beschikbaar is wat Kubernetes aan pods mag geven (allocatable): het geheugen en de CPU van de nodes min wat het
-            systeem nodig heeft. Gebruik komt van metrics-server, dat k3s meelevert; <code>{kubectl("top nodes")}</code> toont
-            hetzelfde.
-          </p>
+            {tr("p.kubernetes.cluster.beschikbaar_is_wat_kubernetes_aan")}{" "}<code>{kubectl("top nodes")}</code> {" "}{tr("p.kubernetes.cluster.toont_hetzelfde")}</p>
         )}
       </Card>
 
       <UpgradeCard id={o.cluster_id} />
 
-      <KubeMetrics clusterId={o.cluster_id} scope={{}} title="CPU en geheugen per namespace" />
+      <KubeMetrics clusterId={o.cluster_id} scope={{}} title={tr("p.kubernetes.cluster.cpu_en_geheugen_per_namespace")} />
 
-      <Card title="Pods met problemen">
+      <Card title={tr("p.kubernetes.cluster.pods_met_problemen")}>
         {o.problems.length === 0 ? (
-          <p className="text-sm text-slate-500">Geen pods met problemen.</p>
+          <p className="text-sm text-slate-500">{tr("p.kubernetes.cluster.geen_pods_met_problemen")}</p>
         ) : (
           <PodTable id={o.cluster_id} pods={o.problems} />
         )}
       </Card>
 
-      <Card title="Waarschuwingen">
+      <Card title={tr("common.waarschuwingen")}>
         {learning.on && (
           <p className="mb-3 text-xs text-slate-500">
-            Kubernetes schrijft events bij alles wat het doet en bewaart ze een uur; dit zijn de laatste vijf waarschuwingen,
-            zoals een image dat niet te downloaden is. Zelf: <code>{kubectl("get events -A --field-selector type=Warning")}</code>
+            {tr("p.kubernetes.cluster.kubernetes_schrijft_events_bij_alles")}{" "}<code>{kubectl("get events -A --field-selector type=Warning")}</code>
           </p>
         )}
         {o.warnings.length === 0 ? (
-          <p className="text-sm text-slate-500">Geen waarschuwingen.</p>
+          <p className="text-sm text-slate-500">{tr("p.kubernetes.cluster.geen_waarschuwingen")}</p>
         ) : (
           <EventList clusterId={o.cluster_id} events={o.warnings} />
         )}
@@ -392,23 +382,15 @@ function NodesTab({ id, onPods }: { id: string; onPods: (node: string) => void }
         ]}
       >
         <p>
-          Een <strong>server</strong> draait het brein van Kubernetes: de API, de planner die pods aan nodes geeft, en etcd met de
-          toestand van het cluster. Een <strong>agent</strong> draait alleen pods. In k3s draaien servers ook gewone pods.
-        </p>
+          {tr("p.kubernetes.cluster.een")}{" "}<strong>{tr("common.server_2")}</strong> {" "}{tr("p.kubernetes.cluster.draait_het_brein_van_kubernetes")}{" "}<strong>{tr("p.kubernetes.cluster.agent")}</strong> {" "}{tr("p.kubernetes.cluster.draait_alleen_pods_in_k3s")}</p>
         <p>
-          <strong>Ready</strong> betekent dat de kubelet, het programma op de node dat de containers start, zich op tijd meldt.
-          Een node in <strong>cordon</strong> krijgt geen nieuwe pods, bijvoorbeeld voor onderhoud. <strong>Leegmaken</strong> zet
-          hem op cordon en verhuist ook de pods die er al draaien naar andere nodes.
-        </p>
+          <strong>{tr("p.kubernetes.cluster.ready")}</strong> {" "}{tr("p.kubernetes.cluster.betekent_dat_de_kubelet_het")}{" "}<strong>{tr("p.kubernetes.cluster.cordon")}</strong> {" "}{tr("p.kubernetes.cluster.krijgt_geen_nieuwe_pods_bijvoorbeeld")}{" "}<strong>{tr("p.kubernetes.cluster.leegmaken")}</strong> {" "}{tr("p.kubernetes.cluster.zet_hem_op_cordon_en")}</p>
         <p>
-          Een node erbij is een machine erbij, dus dat kan kubectl niet alleen. <strong>Worker toevoegen</strong> maakt een VM uit
-          het golden image, en k3s meldt hem met het token van het cluster aan. <strong>Weghalen</strong> bij een worker maakt hem
-          leeg, haalt hem uit Kubernetes en verwijdert de VM.
-        </p>
+          {tr("p.kubernetes.cluster.een_node_erbij_is_een")}{" "}<strong>{tr("p.kubernetes.cluster.worker_toevoegen")}</strong> {" "}{tr("p.kubernetes.cluster.maakt_een_vm_uit_het")}{" "}<strong>{tr("common.weghalen")}</strong> {" "}{tr("p.kubernetes.cluster.bij_een_worker_maakt_hem")}</p>
       </Learn>
       {nodes.isError && <KubeError error={nodes.error} />}
       {nodes.data &&
-        (nodes.data.length === 0 ? <Empty>Geen nodes.</Empty> : <NodeTable id={id} nodes={nodes.data} onPods={onPods} />)}
+        (nodes.data.length === 0 ? <Empty>{tr("p.kubernetes.cluster.geen_nodes")}</Empty> : <NodeTable id={id} nodes={nodes.data} onPods={onPods} />)}
     </div>
   );
 }
@@ -425,8 +407,7 @@ function NodeGrowth({ id }: { id: string }) {
   if (form.error instanceof ApiError && form.error.code === "not_template") {
     return (
       <p className="text-sm text-slate-500">
-        Dit cluster komt niet uit een template van ClusterForge. Nodes toevoegen of weghalen doe je daarom zelf.
-      </p>
+        {tr("p.kubernetes.cluster.dit_cluster_komt_niet_uit")}</p>
     );
   }
   if (!c || !f) return null;
@@ -441,7 +422,7 @@ function NodeGrowth({ id }: { id: string }) {
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p>
-          Volgens de specificatie {servers === 1 ? "is er 1 server" : `zijn er ${servers} servers`} en{" "}
+          {tr("p.kubernetes.cluster.volgens_de_specificatie")}{" "}{servers === 1 ? tr("p.kubernetes.cluster.is_er_1_server") : tr("p.kubernetes.cluster.zijn_er_servers", { servers })} {" "}{tr("common.en_2")}{" "}
           {workers === 1 ? "1 worker" : `${workers} workers`}.
           {workers >= maxWorkers && ` Meer dan ${maxWorkers} workers kan niet.`}
         </p>
@@ -452,8 +433,7 @@ function NodeGrowth({ id }: { id: string }) {
             title={workersLocked || undefined}
             onClick={() => setOpen("worker")}
           >
-            Worker toevoegen…
-          </Button>
+            {tr("p.kubernetes.cluster.worker_toevoegen_2")}</Button>
           {nextServers !== undefined && (
             <Button
               variant="secondary"
@@ -461,22 +441,19 @@ function NodeGrowth({ id }: { id: string }) {
               title={serversLocked || undefined}
               onClick={() => setOpen("servers")}
             >
-              Servers naar {nextServers}…
-            </Button>
+              {tr("p.kubernetes.cluster.servers_naar", { nextServers })}</Button>
           )}
         </span>
       </div>
-      {f.blocked && <p className="mt-2 text-xs text-slate-500">{f.blocked} Het aantal nodes zet je daar.</p>}
+      {f.blocked && <p className="mt-2 text-xs text-slate-500">{tr("p.kubernetes.cluster.het_aantal_nodes_zet_je", { blocked: f.blocked })}</p>}
       {open === "worker" && (
         <SpecEditDialog
           cluster={c}
           preset={{ workers: workers + 1 }}
-          title="Worker toevoegen"
+          title={tr("p.kubernetes.cluster.worker_toevoegen")}
           intro={
             <p className="text-slate-600 dark:text-slate-400">
-              ClusterForge maakt een VM uit het golden image, installeert k3s als agent en wacht tot de node Ready is. Hieronder
-              staat het plan; er verandert pas iets als je toepast.
-            </p>
+              {tr("p.kubernetes.cluster.clusterforge_maakt_een_vm_uit")}</p>
           }
           onClose={() => setOpen(null)}
         />
@@ -485,13 +462,11 @@ function NodeGrowth({ id }: { id: string }) {
         <SpecEditDialog
           cluster={c}
           preset={{ servers: nextServers }}
-          title={`Servers naar ${nextServers}`}
+          title={tr("p.kubernetes.cluster.servers_naar_2", { nextServers })}
           intro={
             <p className="text-slate-600 dark:text-slate-400">
-              Met {nextServers} servers heeft het cluster {nextServers} keer etcd en de API: er mogen er {(nextServers - 1) / 2}{" "}
-              tegelijk uitvallen. ClusterForge maakt de nieuwe servers, laat ze aansluiten bij etcd en zet keepalived op alle
-              servers bij. Terug naar minder servers kan daarna niet.
-            </p>
+              {tr("p.kubernetes.cluster.met_servers_heeft_het_cluster", { nextServers, v: (nextServers - 1) / 2 })}{" "}
+              {tr("p.kubernetes.cluster.tegelijk_uitvallen_clusterforge_maakt_de")}</p>
           }
           onClose={() => setOpen(null)}
         />
@@ -522,14 +497,14 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Status</th>
-              <th className={thClass}>Rol</th>
-              <th className={thClass}>Adres</th>
-              <th className={`${thClass} min-w-48`}>Gebruik</th>
-              <th className={`${thClass} text-right`}>Pods</th>
-              <th className={thClass}>Leeftijd</th>
-              {isAdmin && <th className={thClass} aria-label="Acties" />}
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.status")}</th>
+              <th className={thClass}>{tr("common.rol")}</th>
+              <th className={thClass}>{tr("common.adres")}</th>
+              <th className={`${thClass} min-w-48`}>{tr("p.kubernetes.cluster.gebruik")}</th>
+              <th className={`${thClass} text-right`}>{tr("common.pods")}</th>
+              <th className={thClass}>{tr("common.leeftijd")}</th>
+              {isAdmin && <th className={thClass} aria-label={tr("common.acties")} />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -537,7 +512,7 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
               <tr key={n.name}>
                 <td className={tdClass}>
                   <div className="font-medium">
-                    <ObjectLink clusterId={id} objRef={refOf("Node", "", n.name)}>
+                    <ObjectLink clusterId={id} objRef={refOf(tr("common.node"), "", n.name)}>
                       {n.name}
                     </ObjectLink>
                   </div>
@@ -547,19 +522,19 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
                         node in ClusterForge
                       </Link>
                     ) : (
-                      <span title="Geen ClusterForge-node met dit adres of deze naam">niet in ClusterForge</span>
+                      <span title={tr("p.kubernetes.cluster.geen_clusterforge_node_met_dit")}>{tr("p.kubernetes.cluster.niet_in_clusterforge")}</span>
                     )}
-                    {n.node && !n.node.agent && " · geen agent"}
+                    {n.node && !n.node.agent && tr("p.kubernetes.cluster.geen_agent")}
                   </div>
                 </td>
                 <td className={tdClass}>
                   <span className="flex flex-wrap gap-1">
                     <span title={n.ready ? undefined : n.ready_reason}>
-                      <Badge tone={n.ready ? "green" : "red"}>{n.ready ? "Ready" : "NotReady"}</Badge>
+                      <Badge tone={n.ready ? "green" : "red"}>{n.ready ? tr("p.kubernetes.cluster.ready") : "NotReady"}</Badge>
                     </span>
                     {n.unschedulable && (
-                      <Term help="Cordon: er komen geen nieuwe pods op deze node.">
-                        <Badge tone="amber">cordon</Badge>
+                      <Term help={tr("p.kubernetes.cluster.cordon_er_komen_geen_nieuwe")}>
+                        <Badge tone="amber">{tr("p.kubernetes.cluster.cordon")}</Badge>
                       </Term>
                     )}
                     {n.pressure.map((c) => (
@@ -573,7 +548,7 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
                   )}
                 </td>
                 <td className={tdClass}>
-                  <Term help={n.roles.length ? `Rollen: ${n.roles.join(", ")}` : "Geen rollen: een gewone worker"}>
+                  <Term help={n.roles.length ? tr("p.kubernetes.cluster.rollen", { roles: n.roles.join(", ") }) : tr("p.kubernetes.cluster.geen_rollen_een_gewone_worker")}>
                     {roleLabel(n.roles)}
                   </Term>
                   <div className="text-xs text-slate-500">{n.kubelet_version}</div>
@@ -583,7 +558,7 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
                   <div className="space-y-2">
                     <UsageBar label="CPU" used={n.used?.cpu_millis ?? null} total={n.allocatable.cpu_millis} format={formatCPU} />
                     <UsageBar
-                      label="Geheugen"
+                      label={tr("common.geheugen")}
                       used={n.used?.memory_bytes ?? null}
                       total={n.allocatable.memory_bytes}
                       format={formatBytes}
@@ -609,13 +584,13 @@ function NodeTable({ id, nodes, onPods }: { id: string; nodes: KubeNode[]; onPod
                       layout="menu"
                       target={{
                         kind: "Node",
-                        ref: refOf("Node", "", n.name),
+                        ref: refOf(tr("common.node"), "", n.name),
                         actions: n.unschedulable ? ["uncordon", "drain"] : ["cordon", "drain"],
                       }}
                       extra={[
                         roleLabel(n.roles) === "server"
-                          ? { label: "Weghalen", disabled: "Een server blijft: etcd telt op zijn servers." }
-                          : { label: "Weghalen", danger: true, onClick: () => setRemove(n.name) },
+                          ? { label: tr("common.weghalen"), disabled: tr("p.kubernetes.cluster.een_server_blijft_etcd_telt") }
+                          : { label: tr("common.weghalen"), danger: true, onClick: () => setRemove(n.name) },
                       ]}
                       onDone={setDone}
                     />
@@ -638,19 +613,16 @@ function AppsTab({ id, namespace, system, onNew }: { id: string; namespace: stri
     <div className="space-y-4">
       <Learn commands={[kubectl(`get deployments,statefulsets,daemonsets,cronjobs ${nsFlag(namespace)}`)]}>
         <p>
-          Je laat een app draaien door Kubernetes te vertellen hoe hij eruitziet: welk image, hoeveel kopieën (replica&apos;s).
-          Kubernetes maakt de pods en houdt het aantal op peil. Wijs een soort aan voor meer uitleg.
-        </p>
+          {tr("p.kubernetes.cluster.je_laat_een_app_draaien")}</p>
         {isAdmin && (
           <p>
-            Met <strong>Acties</strong> schaal je een app, herstart je zijn pods of ga je terug naar een vorige versie. Weghalen
-            doe je op de pagina van de app zelf. Een nieuwe app zet je op met <strong>Nieuwe app</strong>.
+            {tr("p.kubernetes.cluster.met")}{" "}<strong>{tr("common.acties")}</strong> {" "}{tr("p.kubernetes.cluster.schaal_je_een_app_herstart")}{" "}<strong>{tr("p.kubernetes.cluster.nieuwe_app")}</strong>.
           </p>
         )}
       </Learn>
       {isAdmin && (
         <div className="flex justify-end">
-          <Button onClick={onNew}>Nieuwe app</Button>
+          <Button onClick={onNew}>{tr("p.kubernetes.cluster.nieuwe_app")}</Button>
         </div>
       )}
       <DoneAlert done={done} onClose={() => setDone(null)} />
@@ -658,21 +630,21 @@ function AppsTab({ id, namespace, system, onNew }: { id: string; namespace: stri
       {workloads.data &&
         (workloads.data.length === 0 ? (
           <Empty>
-            Geen apps{namespace ? ` in ${namespace}` : ""}.
-            {!system && !namespace && " Zet Systeem tonen aan om die van Kubernetes zelf te zien."}
+            {tr("p.kubernetes.cluster.geen_apps")}{namespace ? ` in ${namespace}` : ""}.
+            {!system && !namespace && tr("p.kubernetes.cluster.zet_systeem_tonen_aan_om")}
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <table className={tableClass}>
               <thead className="border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className={thClass}>App</th>
-                  <th className={thClass}>Soort</th>
-                  <th className={thClass}>Toestand</th>
-                  <th className={`${thClass} text-right`}>Klaar</th>
-                  <th className={thClass}>Image</th>
-                  <th className={thClass}>Leeftijd</th>
-                  {isAdmin && <th className={thClass} aria-label="Acties" />}
+                  <th className={thClass}>{tr("common.app")}</th>
+                  <th className={thClass}>{tr("common.soort")}</th>
+                  <th className={thClass}>{tr("common.toestand")}</th>
+                  <th className={`${thClass} text-right`}>{tr("common.klaar")}</th>
+                  <th className={thClass}>{tr("common.image")}</th>
+                  <th className={thClass}>{tr("common.leeftijd")}</th>
+                  {isAdmin && <th className={thClass} aria-label={tr("common.acties")} />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -744,24 +716,18 @@ function PodsTab({ id, namespace, system, node }: { id: string; namespace: strin
         ]}
       >
         <p>
-          Een <strong>pod</strong> is de kleinste eenheid in Kubernetes: één of meer containers die samen op een node draaien en
-          een eigen IP-adres hebben. Pods zijn wegwerp: bij een nieuwe versie of een kapotte node maakt Kubernetes nieuwe.
-        </p>
+          {tr("p.kubernetes.cluster.een")}{" "}<strong>{tr("common.pod")}</strong> {" "}{tr("p.kubernetes.cluster.is_de_kleinste_eenheid_in")}</p>
         <p>
-          <strong>Klaar</strong> zegt hoeveel containers klaar zijn voor verkeer. <strong>Herstarts</strong> die blijven oplopen,
-          wijzen op een container die crasht. Wijs een status aan voor uitleg.
-        </p>
+          <strong>{tr("common.klaar")}</strong> {" "}{tr("p.kubernetes.cluster.zegt_hoeveel_containers_klaar_zijn")}{" "}<strong>{tr("common.herstarts")}</strong> {" "}{tr("p.kubernetes.cluster.die_blijven_oplopen_wijzen_op")}</p>
         <p>
-          Een pod <strong>weghalen</strong> is de gewone manier om hem opnieuw te laten starten: zijn eigenaar, zoals een
-          ReplicaSet, maakt meteen een nieuwe.
-        </p>
+          {tr("p.kubernetes.cluster.een_pod")}{" "}<strong>{tr("p.kubernetes.cluster.weghalen")}</strong> {" "}{tr("p.kubernetes.cluster.is_de_gewone_manier_om")}</p>
       </Learn>
       {pods.isError && <KubeError error={pods.error} />}
       {pods.data &&
         (pods.data.length === 0 ? (
           <Empty>
-            Geen pods{namespace ? ` in ${namespace}` : ""}
-            {node ? ` op ${node}` : ""}.{!system && !namespace && " Zet Systeem tonen aan om die van Kubernetes zelf te zien."}
+            {tr("p.kubernetes.cluster.geen_pods")}{namespace ? ` in ${namespace}` : ""}
+            {node ? ` op ${node}` : ""}.{!system && !namespace && tr("p.kubernetes.cluster.zet_systeem_tonen_aan_om")}
           </Empty>
         ) : (
           <PodTable id={id} pods={pods.data} />
@@ -780,14 +746,14 @@ function PodTable({ id, pods }: { id: string; pods: KubePod[] }) {
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Pod</th>
-              <th className={thClass}>Status</th>
-              <th className={`${thClass} text-right`}>Klaar</th>
-              <th className={`${thClass} text-right`}>Herstarts</th>
-              <th className={thClass}>Node</th>
+              <th className={thClass}>{tr("p.kubernetes.cluster.pod")}</th>
+              <th className={thClass}>{tr("common.status")}</th>
+              <th className={`${thClass} text-right`}>{tr("common.klaar")}</th>
+              <th className={`${thClass} text-right`}>{tr("common.herstarts")}</th>
+              <th className={thClass}>{tr("common.node")}</th>
               <th className={thClass}>IP</th>
-              <th className={thClass}>Leeftijd</th>
-              {isAdmin && <th className={thClass} aria-label="Acties" />}
+              <th className={thClass}>{tr("common.leeftijd")}</th>
+              {isAdmin && <th className={thClass} aria-label={tr("common.acties")} />}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -795,7 +761,7 @@ function PodTable({ id, pods }: { id: string; pods: KubePod[] }) {
               <tr key={`${p.namespace}/${p.name}`}>
                 <td className={tdClass}>
                   <div className="min-w-56 font-medium break-all">
-                    <ObjectLink clusterId={id} objRef={refOf("Pod", p.namespace, p.name)}>
+                    <ObjectLink clusterId={id} objRef={refOf(tr("p.kubernetes.cluster.pod"), p.namespace, p.name)}>
                       {p.name}
                     </ObjectLink>
                   </div>
@@ -817,7 +783,7 @@ function PodTable({ id, pods }: { id: string; pods: KubePod[] }) {
                 </td>
                 <td className={`${tdClass} whitespace-nowrap`}>
                   {p.node ? (
-                    <ObjectLink clusterId={id} objRef={refOf("Node", "", p.node)}>
+                    <ObjectLink clusterId={id} objRef={refOf(tr("common.node"), "", p.node)}>
                       {p.node}
                     </ObjectLink>
                   ) : (
@@ -835,7 +801,7 @@ function PodTable({ id, pods }: { id: string; pods: KubePod[] }) {
                       layout="menu"
                       target={{
                         kind: "Pod",
-                        ref: refOf("Pod", p.namespace, p.name),
+                        ref: refOf(tr("p.kubernetes.cluster.pod"), p.namespace, p.name),
                         actions: ["delete"],
                         owner: p.owner_kind ? { kind: p.owner_kind, name: p.owner_name } : null,
                       }}

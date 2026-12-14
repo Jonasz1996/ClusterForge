@@ -14,6 +14,7 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Bug 8/12 (plugin docker-subnetten): Docker gaf op jbogaertmedia een
 // compose-netwerk 192.168.16.0/20, en de node routeerde VLAN 25/30 via die
@@ -54,7 +55,7 @@ function NodeRow({
       call<void>("POST", `/docker-subnets/nodes/${n.node_id}/restart`),
     onSuccess: () => {
       onMsg(
-        `${n.hostname}: Docker herstart nu; de containers die draaiden, start ClusterForge daarna weer.`,
+        tr("p.docker.subnetten.docker_herstart_nu_de_containers", { hostname: n.hostname }),
       );
       later();
     },
@@ -79,7 +80,7 @@ function NodeRow({
           {n.hostname}
         </Link>
         <span className="block text-xs text-slate-500">
-          {n.cluster || "geen cluster"}
+          {n.cluster || tr("common.geen_cluster")}
           {!n.online && " · offline"}
         </span>
       </td>
@@ -88,36 +89,35 @@ function NodeRow({
           <span className="text-slate-400">{n.skipped}</span>
         ) : !n.measured_at ? (
           <span className="text-slate-400">
-            {n.error || "nog niet nagekeken"}
+            {n.error || tr("p.docker.subnetten.nog_niet_nagekeken")}
           </span>
         ) : !n.docker ? (
-          <span className="text-slate-400">geen Docker</span>
+          <span className="text-slate-400">{tr("p.docker.subnetten.geen_docker")}</span>
         ) : n.pools_ok ? (
           <>
-            <Badge tone="green">in orde</Badge>
+            <Badge tone="green">{tr("common.in_orde_2")}</Badge>
             <span className="block text-xs text-slate-500">
               {n.pools.join(", ")}
             </span>
           </>
         ) : (
-          <Badge tone="amber">wordt gezet</Badge>
+          <Badge tone="amber">{tr("p.docker.subnetten.wordt_gezet")}</Badge>
         )}
       </td>
       <td className={tdClass}>
         {n.docker && n.measured_at && (
           <>
             {n.restart_needed ? (
-              <Badge tone="amber">herstart nodig</Badge>
+              <Badge tone="amber">{tr("p.docker.subnetten.herstart_nodig")}</Badge>
             ) : (
-              <span className="text-slate-500">actief</span>
+              <span className="text-slate-500">{tr("common.actief_2")}</span>
             )}
             <span className="block text-xs text-slate-500">
-              {n.running} containers
-              {n.live_restore ? " · live-restore" : ""}
+              {tr("p.docker.subnetten.containers", { running: n.running })}{n.live_restore ? " · live-restore" : ""}
             </span>
             {n.restart_needed && n.restart_at && (
               <span className="block text-xs text-slate-500">
-                gepland {timeFmt.format(new Date(n.restart_at))} ({n.window})
+                {tr("p.docker.subnetten.gepland")}{" "}{timeFmt.format(new Date(n.restart_at))} ({n.window})
               </span>
             )}
           </>
@@ -126,7 +126,7 @@ function NodeRow({
       <td className={tdClass}>
         {n.conflicts.length === 0 ? (
           n.measured_at && n.docker ? (
-            <span className="text-slate-500">geen ({n.networks} bridges)</span>
+            <span className="text-slate-500">{tr("p.docker.subnetten.geen_bridges", { networks: n.networks })}</span>
           ) : null
         ) : (
           <ul className="space-y-1">
@@ -135,8 +135,7 @@ function NodeRow({
                 <Badge tone="red">{c.subnets.join(" ")}</Badge>{" "}
                 <span className="font-mono text-xs">{c.name}</span>
                 <span className="block text-xs text-slate-500">
-                  {c.all} containers ({c.running} draaien)
-                </span>
+                  {tr("p.docker.subnetten.containers_draaien", { all: c.all, running: c.running })}</span>
               </li>
             ))}
           </ul>
@@ -167,8 +166,7 @@ function NodeRow({
               disabled={check.isPending || !n.online}
               onClick={() => check.mutate()}
             >
-              Nakijken
-            </Button>
+              {tr("p.docker.subnetten.nakijken")}</Button>
             {n.restart_needed && (
               <Button
                 variant="secondary"
@@ -182,8 +180,7 @@ function NodeRow({
                     restart.mutate();
                 }}
               >
-                Docker nu herstarten
-              </Button>
+                {tr("p.docker.subnetten.docker_nu_herstarten")}</Button>
             )}
           </span>
         </td>
@@ -204,7 +201,7 @@ export default function DockerSubnetsPage() {
   const all = useMutation({
     mutationFn: () => call<void>("POST", "/docker-subnets/check"),
     onSuccess: () => {
-      setMsg("Alle nodes worden nagekeken.");
+      setMsg(tr("p.docker.subnetten.alle_nodes_worden_nagekeken"));
       setTimeout(
         () => void qc.invalidateQueries({ queryKey: ["docker-subnets"] }),
         30_000,
@@ -216,8 +213,8 @@ export default function DockerSubnetsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Docker-subnetten"
-        description="Docker mag nooit een subnet in 192.168.0.0/16 geven: dan routeert de node dat deel van het LAN (de VLAN's) via een bridge in plaats van via de gateway. ClusterForge zet op elke node met Docker default-address-pools buiten 192.168 in /etc/docker/daemon.json (samengevoegd met wat er staat, met een kopie vooraf), ruimt ongebruikte bridges in 192.168 op en maakt gebruikte opnieuw in een vrij subnet, met dezelfde naam, labels en aliassen. De nieuwe pools gelden na een herstart van Docker: die gebeurt meteen als er geen containers draaien of live-restore aan staat, anders in het updatevenster van het cluster of met de knop."
+        title={tr("p.docker.subnetten.docker_subnetten")}
+        description={tr("p.docker.subnetten.docker_mag_nooit_een_subnet")}
         actions={
           isAdmin ? (
             <Button
@@ -225,8 +222,7 @@ export default function DockerSubnetsPage() {
               disabled={all.isPending}
               onClick={() => all.mutate()}
             >
-              Alles nakijken
-            </Button>
+              {tr("p.docker.subnetten.alles_nakijken")}</Button>
           ) : undefined
         }
       />
@@ -234,17 +230,17 @@ export default function DockerSubnetsPage() {
       <Card>
         <QueryState q={q}>
           {!v || v.nodes.length === 0 ? (
-            <Empty>Geen nodes met Docker.</Empty>
+            <Empty>{tr("p.docker.subnetten.geen_nodes_met_docker")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Node</th>
+                    <th className={thClass}>{tr("common.node")}</th>
                     <th className={thClass}>daemon.json</th>
-                    <th className={thClass}>Docker</th>
-                    <th className={thClass}>Netwerken in 192.168</th>
-                    <th className={thClass}>Laatst hersteld</th>
+                    <th className={thClass}>{tr("common.docker")}</th>
+                    <th className={thClass}>{tr("p.docker.subnetten.netwerken_in_192_168")}</th>
+                    <th className={thClass}>{tr("p.docker.subnetten.laatst_hersteld")}</th>
                     {isAdmin && <th className={thClass} />}
                   </tr>
                 </thead>
@@ -263,10 +259,7 @@ export default function DockerSubnetsPage() {
           )}
           {v && (
             <p className="mt-3 text-xs text-slate-500">
-              Pool: {v.pool} in /{v.pool_size}&apos;s. Vaste subnetten
-              (GPU-helpers van het mediaplatform) komen uit {v.reserved}.
-              ClusterForge kijkt om de {v.every_minutes} minuten.
-            </p>
+              {tr("p.docker.subnetten.pool_in_s_vaste_subnetten", { pool: v.pool, pool_size: v.pool_size, reserved: v.reserved, every_minutes: v.every_minutes })}</p>
           )}
         </QueryState>
       </Card>

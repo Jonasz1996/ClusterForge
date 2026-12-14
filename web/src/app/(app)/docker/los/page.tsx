@@ -4,6 +4,7 @@ import { useDockerRun } from "@/components/docker/common";
 import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { cpath, useDockerHosts, type DockerCall, type DockerHost, type DockerStray } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // Losse containers naast ClusterForge (plugin losse-containers, 7/12): op
 // een node van een cluster uit een template, containers die niet van
@@ -33,9 +34,7 @@ export default function Page() {
       title,
       what: (
         <>
-          Op <b>{h.hostname}</b> stoppen (als ze draaien) en verwijderen: <span className="font-mono break-all">{names}</span>. Hun images en volumes
-          blijven staan (die ruim je op bij Opruimen).
-        </>
+          {tr("common.op_2")}{" "}<b>{h.hostname}</b> {" "}{tr("p.docker.los.stoppen_als_ze_draaien_en")}{" "}<span className="font-mono break-all">{names}</span>{tr("p.docker.los.hun_images_en_volumes_blijven")}</>
       ),
     });
   }
@@ -43,13 +42,13 @@ export default function Page() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Losse containers"
-        description="Containers op de nodes van het mediaplatform (cluster uit de template) die niet van ClusterForge zijn, zoals een oude stack van vóór het cluster. Dubbele (dezelfde dienst draait ook via ClusterForge) staan bovenaan. Opruimen gebeurt alleen na bevestiging."
+        title={tr("p.docker.los.losse_containers")}
+        description={tr("p.docker.los.containers_op_de_nodes_van")}
       />
-      {hostsQ.isError && <Alert>Docker-nodes lezen mislukt.</Alert>}
-      {hostsQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {hostsQ.isError && <Alert>{tr("p.docker.los.docker_nodes_lezen_mislukt")}</Alert>}
+      {hostsQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {!hostsQ.isLoading && hosts.length === 0 && (
-        <Alert kind="success">Geen losse containers op de {watched} node(s) van het mediaplatform.</Alert>
+        <Alert kind="success">{tr("p.docker.los.geen_losse_containers_op_de", { watched })}</Alert>
       )}
       {hosts.map((h) => {
         const strays = h.summary?.strays ?? [];
@@ -61,7 +60,7 @@ export default function Page() {
               <span className="flex flex-wrap items-center gap-2">
                 {h.hostname}
                 {h.cluster && <span className="text-sm font-normal text-slate-500">{h.cluster}</span>}
-                {dubbel.length > 0 && <Badge tone="amber">{dubbel.length} dubbel</Badge>}
+                {dubbel.length > 0 && <Badge tone="amber">{tr("p.docker.los.dubbel", { count: dubbel.length })}</Badge>}
               </span>
             }
           >
@@ -69,10 +68,10 @@ export default function Page() {
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-slate-500">
                   <tr>
-                    <th className="py-1 pr-3 font-medium">Container</th>
-                    <th className="py-1 pr-3 font-medium">Project</th>
-                    <th className="py-1 pr-3 font-medium">Image</th>
-                    <th className="py-1 pr-3 font-medium">Stand</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.container")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("p.docker.los.project")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.image")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.stand")}</th>
                     <th className="py-1" />
                   </tr>
                 </thead>
@@ -83,7 +82,7 @@ export default function Page() {
                         {s.name}
                         {s.duplicate && (
                           <span className="ml-2">
-                            <Badge tone="amber">dubbel naast {s.duplicate}</Badge>
+                            <Badge tone="amber">{tr("p.docker.los.dubbel_naast", { duplicate: s.duplicate })}</Badge>
                           </span>
                         )}
                       </td>
@@ -95,9 +94,8 @@ export default function Page() {
                       </td>
                       <td className="py-1.5 text-right">
                         {isAdmin && (
-                          <Button variant="secondary-danger" onClick={() => cleanup(h, [s], `${s.name} opruimen op ${h.hostname}`)}>
-                            Opruimen
-                          </Button>
+                          <Button variant="secondary-danger" onClick={() => cleanup(h, [s], tr("p.docker.los.opruimen_op", { name: s.name, hostname: h.hostname }))}>
+                            {tr("common.opruimen")}</Button>
                         )}
                       </td>
                     </tr>
@@ -107,13 +105,11 @@ export default function Page() {
               {isAdmin && strays.length > 1 && (
                 <div className="flex flex-wrap justify-end gap-2">
                   {dubbel.length > 0 && dubbel.length < strays.length && (
-                    <Button variant="secondary-danger" onClick={() => cleanup(h, dubbel, `Dubbele containers opruimen op ${h.hostname}`)}>
-                      Alleen de dubbele opruimen ({dubbel.length})
-                    </Button>
+                    <Button variant="secondary-danger" onClick={() => cleanup(h, dubbel, tr("p.docker.los.dubbele_containers_opruimen_op", { hostname: h.hostname }))}>
+                      {tr("p.docker.los.alleen_de_dubbele_opruimen", { count: dubbel.length })}</Button>
                   )}
-                  <Button variant="danger" onClick={() => cleanup(h, strays, `Losse containers opruimen op ${h.hostname}`)}>
-                    Alles opruimen ({strays.length})
-                  </Button>
+                  <Button variant="danger" onClick={() => cleanup(h, strays, tr("p.docker.los.losse_containers_opruimen_op", { hostname: h.hostname }))}>
+                    {tr("p.docker.los.alles_opruimen", { count: strays.length })}</Button>
                 </div>
               )}
             </div>

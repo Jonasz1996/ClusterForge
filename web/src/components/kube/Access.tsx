@@ -18,12 +18,13 @@ import {
   type KubeAccessIssued,
   type KubeOverview,
 } from "@/lib/kube";
+import { tr } from "@/lib/tr";
 
 const stateBadge: Record<KubeAccess["state"], { tone: "green" | "slate" | "amber"; label: string }> = {
-  active: { tone: "green", label: "Actief" },
-  expired: { tone: "slate", label: "Verlopen" },
-  revoked: { tone: "slate", label: "Ingetrokken" },
-  revoking: { tone: "amber", label: "Wordt ingetrokken" },
+  active: { tone: "green", label: tr("c.kube.access.actief") },
+  expired: { tone: "slate", label: tr("common.verlopen_2") },
+  revoked: { tone: "slate", label: tr("c.kube.access.ingetrokken") },
+  revoking: { tone: "amber", label: tr("c.kube.access.wordt_ingetrokken") },
 };
 
 const dateFmt = new Intl.DateTimeFormat("nl-BE", {
@@ -88,46 +89,43 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
   };
 
   return (
-    <Card title="Kubeconfig maken">
+    <Card title={tr("c.kube.access.kubeconfig_maken")}>
       <form onSubmit={submit} className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
-          Met een kubeconfig praten kubectl, k9s, Headlamp en Lens op je eigen pc rechtstreeks met de Kubernetes-API
-          {server ? (
+          {tr("c.kube.access.met_een_kubeconfig_praten_kubectl")}{server ? (
             <>
               {" "}
-              op <code>{server}</code>
+              {tr("common.op_3")}{" "}<code>{server}</code>
             </>
           ) : null}
-          . Elke kubeconfig krijgt een eigen{" "}
-          <Term help="Een account voor een programma in plaats van een mens. Kubernetes kent geen gebruikers; een ServiceAccount met een token wel.">
-            ServiceAccount
-          </Term>{" "}
-          in de namespace <code>clusterforge</code>, met een token dat vanzelf verloopt.
-        </p>
+          {tr("c.kube.access.elke_kubeconfig_krijgt_een_eigen")}{" "}
+          <Term help={tr("c.kube.access.een_account_voor_een_programma")}>
+            {tr("c.kube.access.serviceaccount")}</Term>{" "}
+          {tr("c.kube.access.in_de_namespace")}{" "}<code>clusterforge</code>{tr("c.kube.access.met_een_token_dat_vanzelf")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Naam" htmlFor="access-name" hint="Waarvoor hij is, zodat je hem later terugvindt.">
+          <Field label={tr("common.naam")} htmlFor="access-name" hint={tr("c.kube.access.waarvoor_hij_is_zodat_je")}>
             <Input id="access-name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Geldig" htmlFor="access-days">
+          <Field label={tr("c.kube.access.geldig")} htmlFor="access-days">
             <Select id="access-days" value={days} onChange={(e) => setDays(e.target.value)}>
-              <option value="1">1 dag</option>
-              <option value="7">7 dagen</option>
-              <option value="30">30 dagen</option>
+              <option value="1">{tr("c.kube.access.n1_dag")}</option>
+              <option value="7">{tr("common.n7_dagen")}</option>
+              <option value="30">{tr("common.n30_dagen")}</option>
             </Select>
           </Field>
           <Field
-            label="Rechten"
+            label={tr("common.rechten")}
             htmlFor="access-role"
             hint={
               effectiveRole === "admin"
-                ? "cluster-admin: alles, ook Secrets lezen en nodes wijzigen."
-                : "view: alles lezen behalve Secrets; wijzigen kan niet."
+                ? tr("c.kube.access.cluster_admin_alles_ook_secrets")
+                : tr("c.kube.access.view_alles_lezen_behalve_secrets")
             }
           >
             {isAdmin ? (
               <Select id="access-role" value={role} onChange={(e) => setRole(e.target.value as "admin" | "view")}>
-                <option value="admin">Beheerder</option>
-                <option value="view">Alleen lezen</option>
+                <option value="admin">{tr("c.kube.access.beheerder")}</option>
+                <option value="view">{tr("c.kube.access.alleen_lezen")}</option>
               </Select>
             ) : (
               <Input id="access-role" value="Alleen lezen" disabled />
@@ -135,9 +133,9 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
           </Field>
           {!viaOidc && (
           <Field
-            label={totp ? "Code uit de app" : "Je wachtwoord"}
+            label={totp ? tr("common.code_uit_de_app") : tr("c.kube.access.je_wachtwoord")}
             htmlFor="access-secret"
-            hint="Ter bevestiging: het token werkt ook zonder ClusterForge."
+            hint={tr("c.kube.access.ter_bevestiging_het_token_werkt")}
           >
             <Input
               id="access-secret"
@@ -160,7 +158,7 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
             disabled={issue.isPending || !me.data || (prod && !prodConfirmed(clusterSlug, slug, totp))}
             variant={prod ? "danger" : "primary"}
           >
-            {issue.isPending ? "Bezig…" : "Kubeconfig maken"}
+            {issue.isPending ? tr("common.bezig_3") : tr("c.kube.access.kubeconfig_maken")}
           </Button>
         </div>
       </form>
@@ -169,8 +167,8 @@ function IssueCard({ id, server, onIssued }: { id: string; server: string | null
 }
 
 function IssueError({ error }: { error: unknown }) {
-  if (error instanceof ApiError && error.code === "invalid_totp") return <Alert>Deze code klopt niet of is al gebruikt.</Alert>;
-  if (error instanceof ApiError && error.code === "invalid_credentials") return <Alert>Het wachtwoord klopt niet.</Alert>;
+  if (error instanceof ApiError && error.code === "invalid_totp") return <Alert>{tr("c.kube.access.deze_code_klopt_niet_of")}</Alert>;
+  if (error instanceof ApiError && error.code === "invalid_credentials") return <Alert>{tr("c.kube.access.het_wachtwoord_klopt_niet")}</Alert>;
   return <KubeError error={error} />;
 }
 
@@ -188,23 +186,19 @@ function download(issued: KubeAccessIssued) {
 function IssuedCard({ issued, onClose }: { issued: KubeAccessIssued; onClose: () => void }) {
   const [shown, setShown] = useState(false);
   return (
-    <Card title={`Kubeconfig ${issued.access.name} is klaar`}>
+    <Card title={tr("c.kube.access.kubeconfig_is_klaar", { name: issued.access.name })}>
       <div className="space-y-3 text-sm">
         <Alert kind="success">
-          Download hem nu: ClusterForge bewaart het token niet en kan het later niet meer tonen. Wie het bestand heeft, kan tot{" "}
-          {dateFmt.format(new Date(issued.access.expires_at))} {issued.access.role === "admin" ? "alles" : "alles lezen"} op dit
-          cluster. Bewaar het zoals een wachtwoord.
-        </Alert>
+          {tr("c.kube.access.download_hem_nu_clusterforge_bewaart")}{" "}
+          {dateFmt.format(new Date(issued.access.expires_at))} {issued.access.role === "admin" ? tr("c.kube.access.alles") : tr("c.kube.access.alles_lezen")} {" "}{tr("c.kube.access.op_dit_cluster_bewaar_het")}</Alert>
         <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => download(issued)}>
-            {issued.filename} downloaden
-          </Button>
+            {tr("c.kube.access.downloaden", { filename: issued.filename })}</Button>
           <Button type="button" variant="secondary" onClick={() => setShown(!shown)}>
-            {shown ? "Inhoud verbergen" : "Inhoud tonen"}
+            {shown ? tr("c.kube.access.inhoud_verbergen") : tr("c.kube.access.inhoud_tonen")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
         </div>
         {shown && <CodeBlock text={issued.kubeconfig} className="max-h-80" />}
       </div>
@@ -217,10 +211,10 @@ function IssuedCard({ issued, onClose }: { issued: KubeAccessIssued; onClose: ()
 function HowTo({ slug }: { slug: string }) {
   const file = `${slug}.kubeconfig`;
   return (
-    <Card title="Zo gebruik je hem">
+    <Card title={tr("c.kube.access.zo_gebruik_je_hem")}>
       <div className="space-y-3 text-sm text-slate-700 dark:text-slate-300">
         <p>
-          Installeer kubectl via{" "}
+          {tr("c.kube.access.installeer_kubectl_via")}{" "}
           <a
             href="https://kubernetes.io/docs/tasks/tools/"
             target="_blank"
@@ -229,8 +223,7 @@ function HowTo({ slug }: { slug: string }) {
           >
             kubernetes.io
           </a>
-          . Zet het bestand daarna op een vaste plek en zeg kubectl waar het staat. Op Linux of macOS:
-        </p>
+          {tr("c.kube.access.zet_het_bestand_daarna_op")}</p>
         <CodeBlock
           text={[
             "mkdir -p ~/.kube",
@@ -240,14 +233,12 @@ function HowTo({ slug }: { slug: string }) {
             "kubectl get nodes",
           ].join("\n")}
         />
-        <p>In PowerShell op Windows:</p>
+        <p>{tr("c.kube.access.in_powershell_op_windows")}</p>
         <CodeBlock text={[`$env:KUBECONFIG = "$HOME\\Downloads\\${file}"`, "kubectl get nodes"].join("\n")} />
         <p>
-          <span className="font-medium">k9s</span> leest dezelfde <code>KUBECONFIG</code>, of start het met{" "}
-          <code>k9s --kubeconfig ~/.kube/{file}</code>. In <span className="font-medium">Headlamp</span> en{" "}
-          <span className="font-medium">Lens</span> voeg je het bestand toe als cluster. Je pc moet het VIP op poort 6443 kunnen
-          bereiken.
-        </p>
+          <span className="font-medium">k9s</span> {" "}{tr("c.kube.access.leest_dezelfde")}{" "}<code>KUBECONFIG</code>{tr("c.kube.access.of_start_het_met")}{" "}
+          <code>k9s --kubeconfig ~/.kube/{file}</code>{tr("c.kube.access.in")}{" "}<span className="font-medium">{tr("c.kube.access.headlamp")}</span> {" "}{tr("common.en_2")}{" "}
+          <span className="font-medium">{tr("c.kube.access.lens")}</span> {" "}{tr("c.kube.access.voeg_je_het_bestand_toe")}</p>
       </div>
     </Card>
   );
@@ -259,23 +250,23 @@ function AccessList({ id }: { id: string }) {
   const revoke = useRevokeKubeAccess(id);
   const items = list.data ?? [];
   return (
-    <Card title={isAdmin ? "Uitgegeven kubeconfigs" : "Jouw kubeconfigs"}>
+    <Card title={isAdmin ? tr("c.kube.access.uitgegeven_kubeconfigs") : tr("c.kube.access.jouw_kubeconfigs")}>
       <div className="space-y-3">
         {list.error ? <KubeError error={list.error} /> : null}
         {revoke.error ? <KubeError error={revoke.error} /> : null}
         {list.data && items.length === 0 ? (
-          <Empty>Nog geen kubeconfigs. Verlopen en ingetrokken kubeconfigs blijven hier 30 dagen staan.</Empty>
+          <Empty>{tr("c.kube.access.nog_geen_kubeconfigs_verlopen_en")}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  {isAdmin && <th className={thClass}>Gebruiker</th>}
-                  <th className={thClass}>Rechten</th>
-                  <th className={thClass}>Gemaakt</th>
-                  <th className={thClass}>Verloopt</th>
-                  <th className={thClass}>Status</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  {isAdmin && <th className={thClass}>{tr("common.gebruiker")}</th>}
+                  <th className={thClass}>{tr("common.rechten")}</th>
+                  <th className={thClass}>{tr("common.gemaakt")}</th>
+                  <th className={thClass}>{tr("c.kube.access.verloopt")}</th>
+                  <th className={thClass}>{tr("common.status")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -287,7 +278,7 @@ function AccessList({ id }: { id: string }) {
                       <div className="font-mono text-xs whitespace-nowrap text-slate-500">{a.account}</div>
                     </td>
                     {isAdmin && <td className={tdClass}>{a.user}</td>}
-                    <td className={tdClass}>{a.role === "admin" ? "Beheerder" : "Alleen lezen"}</td>
+                    <td className={tdClass}>{a.role === "admin" ? tr("c.kube.access.beheerder") : tr("c.kube.access.alleen_lezen")}</td>
                     <td className={`${tdClass} whitespace-nowrap`}>{auditTimeFmt.format(new Date(a.created_at))}</td>
                     <td className={`${tdClass} whitespace-nowrap`}>{auditTimeFmt.format(new Date(a.expires_at))}</td>
                     <td className={tdClass}>
@@ -304,14 +295,13 @@ function AccessList({ id }: { id: string }) {
                           onClick={async () => {
                             if (
                               await askConfirm(
-                                `Kubeconfig ${a.name} van ${a.user} intrekken? Het token werkt daarna meteen niet meer.`,
+                                tr("c.kube.access.kubeconfig_van_intrekken_het_token", { name: a.name, user: a.user }),
                               )
                             )
                               revoke.mutate(a.id);
                           }}
                         >
-                          Intrekken
-                        </Button>
+                          {tr("common.intrekken")}</Button>
                       )}
                     </td>
                   </tr>
@@ -328,7 +318,7 @@ function AccessList({ id }: { id: string }) {
 function AccessNote({ a }: { a: KubeAccess }) {
   const parts: string[] = [];
   if (a.revoked_at) {
-    const who = a.revoked_by ? `Door ${a.revoked_by}` : "Door ClusterForge";
+    const who = a.revoked_by ? tr("c.kube.access.door", { revoked_by: a.revoked_by }) : tr("c.kube.access.door_clusterforge");
     parts.push(`${who} op ${auditTimeFmt.format(new Date(a.revoked_at))}${a.revoke_reason ? `: ${a.revoke_reason}` : ""}.`);
   }
   if (a.state === "revoking") {

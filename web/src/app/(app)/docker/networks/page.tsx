@@ -7,6 +7,7 @@ import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Field, Input, PageHeader, Select, cx } from "@/components/ui";
 import { builtinNetworks, composeProject, containerName, shortId, useDockerHosts, type ContainerSummary, type DockerHost, type NetworkSummary } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -64,14 +65,14 @@ function Networks() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Netwerken"
-        description="De Docker-netwerken op elke node, met hun subnet en welke containers erop hangen. bridge, host en none zijn van Docker zelf en blijven staan."
+        title={tr("p.docker.networks.netwerken")}
+        description={tr("p.docker.networks.de_docker_netwerken_op_elke")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
         <FilterChips options={filters.map((f) => ({ ...f, count: rows.filter((r) => test(r, f.key)).length }))} value={filter} onChange={setFilter} />
       </ScopeBar>
       {(netsQ.isError || containersQ.isError) && <Alert>{errText(netsQ.error ?? containersQ.error)}</Alert>}
-      {netsQ.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {netsQ.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       <NodeSections
         hosts={hosts}
         rows={shown}
@@ -82,19 +83,17 @@ function Networks() {
           isAdmin && (
             <>
               <Button variant="secondary" onClick={() => setCreateFor(h)}>
-                Netwerk maken
-              </Button>
+                {tr("p.docker.networks.netwerk_maken")}</Button>
               {rows.some((r) => r.host.node_id === h.node_id && r.members.length === 0 && !builtinNetworks.has(r.n.Name)) && (
                 <Button
                   variant="secondary-danger"
                   onClick={() =>
                     void run(h.node_id, h.hostname, [{ method: "POST", path: "/networks/prune" }], {
-                      what: `Alle eigen netwerken zonder containers van ${h.hostname} verwijderen.`,
+                      what: tr("p.docker.networks.alle_eigen_netwerken_zonder_containers", { hostname: h.hostname }),
                     })
                   }
                 >
-                  Lege weg
-                </Button>
+                  {tr("p.docker.networks.lege_weg")}</Button>
               )}
             </>
           )
@@ -104,10 +103,10 @@ function Networks() {
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Netwerk</th>
-                <th className={cx(thClass, "hidden sm:table-cell")}>Driver</th>
-                <th className={thClass}>Subnet</th>
-                <th className={thClass}>Containers</th>
+                <th className={thClass}>{tr("common.netwerk")}</th>
+                <th className={cx(thClass, "hidden sm:table-cell")}>{tr("p.docker.networks.driver")}</th>
+                <th className={thClass}>{tr("p.docker.networks.subnet")}</th>
+                <th className={thClass}>{tr("common.containers")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -122,23 +121,23 @@ function Networks() {
                         {r.n.Name}
                         {builtin && (
                           <span className="ml-2">
-                            <Badge>Docker</Badge>
+                            <Badge>{tr("common.docker")}</Badge>
                           </span>
                         )}
                         {r.n.Internal && (
                           <span className="ml-2">
-                            <Badge tone="blue">intern</Badge>
+                            <Badge tone="blue">{tr("common.intern")}</Badge>
                           </span>
                         )}
                         <div className="mt-0.5 text-slate-500">
                           {shortId(r.n.Id)}
-                          {composeProject(r.n) && <> · stack {composeProject(r.n)}</>}
+                          {composeProject(r.n) && <> {" "}{tr("p.docker.networks.stack")}{" "}{composeProject(r.n)}</>}
                         </div>
                       </td>
                       <td className={cx(tdClass, "hidden text-xs sm:table-cell")}>{r.n.Driver}</td>
                       <td className={cx(tdClass, "font-mono text-xs")}>{subnets(r.n) || "–"}</td>
                       <td className={cx(tdClass, "text-xs")}>
-                        {r.members.length === 0 && <span className="text-slate-500">geen</span>}
+                        {r.members.length === 0 && <span className="text-slate-500">{tr("common.geen_2")}</span>}
                         <ul className="space-y-0.5">
                           {r.members.map((m) => (
                             <li key={m.id} className="flex flex-wrap items-center gap-x-2">
@@ -153,8 +152,7 @@ function Networks() {
                                     void run(h.node_id, h.hostname, [{ method: "POST", path: `/networks/${r.n.Id}/disconnect`, body: { Container: m.id } }])
                                   }
                                 >
-                                  loskoppelen
-                                </button>
+                                  {tr("p.docker.networks.loskoppelen")}</button>
                               )}
                             </li>
                           ))}
@@ -168,8 +166,7 @@ function Networks() {
                               className="rounded px-1.5 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                               onClick={() => setConnect(r)}
                             >
-                              Container koppelen
-                            </button>
+                              {tr("p.docker.networks.container_koppelen")}</button>
                           )}
                           {!builtin && r.members.length === 0 && (
                             <button
@@ -177,12 +174,11 @@ function Networks() {
                               className="rounded px-1.5 py-0.5 text-xs text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-slate-800"
                               onClick={() =>
                                 void run(h.node_id, h.hostname, [{ method: "DELETE", path: `/networks/${encodeURIComponent(r.n.Name)}` }], {
-                                  what: `Netwerk ${r.n.Name} verwijderen van ${h.hostname}.`,
+                                  what: tr("p.docker.networks.netwerk_verwijderen_van", { Name: r.n.Name, hostname: h.hostname }),
                                 })
                               }
                             >
-                              Verwijderen
-                            </button>
+                              {tr("common.verwijderen")}</button>
                           )}
                         </td>
                       )}
@@ -225,7 +221,7 @@ function CreateNetwork({ host, onClose, run }: { host: DockerHost; onClose: () =
     (!subnet.trim() || cidr.test(subnet.trim())) &&
     (!gateway.trim() || (ip.test(gateway.trim()) && !!subnet.trim()));
   return (
-    <Modal title={`Netwerk maken op ${host.hostname}`} onClose={onClose}>
+    <Modal title={tr("p.docker.networks.netwerk_maken_op", { hostname: host.hostname })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -236,33 +232,30 @@ function CreateNetwork({ host, onClose, run }: { host: DockerHost; onClose: () =
           if (await run(host.node_id, host.hostname, [{ method: "POST", path: "/networks/create", body }])) onClose();
         }}
       >
-        <Field label="Naam" htmlFor="nname">
+        <Field label={tr("common.naam")} htmlFor="nname">
           <Input id="nname" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="app_net" />
         </Field>
-        <Field label="Driver" htmlFor="ndriver">
+        <Field label={tr("p.docker.networks.driver")} htmlFor="ndriver">
           <Select id="ndriver" value={driver} onChange={(e) => setDriver(e.target.value)}>
-            <option value="bridge">bridge</option>
-            <option value="macvlan">macvlan</option>
-            <option value="ipvlan">ipvlan</option>
+            <option value="bridge">{tr("p.docker.networks.bridge")}</option>
+            <option value="macvlan">{tr("p.docker.networks.macvlan")}</option>
+            <option value="ipvlan">{tr("p.docker.networks.ipvlan")}</option>
           </Select>
         </Field>
-        <Field label="Subnet (optioneel)" htmlFor="nsubnet" hint="Leeg: Docker kiest er zelf een. Kies geen subnet dat al in je VLAN's zit.">
+        <Field label={tr("p.docker.networks.subnet_optioneel")} htmlFor="nsubnet" hint={tr("p.docker.networks.leeg_docker_kiest_er_zelf")}>
           <Input id="nsubnet" value={subnet} onChange={(e) => setSubnet(e.target.value)} placeholder="172.30.0.0/24" />
         </Field>
-        <Field label="Gateway (optioneel)" htmlFor="ngw">
+        <Field label={tr("p.docker.networks.gateway_optioneel")} htmlFor="ngw">
           <Input id="ngw" value={gateway} onChange={(e) => setGateway(e.target.value)} placeholder="172.30.0.1" disabled={!subnet.trim()} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
-          Intern: containers op dit netwerk kunnen niet naar buiten
-        </label>
+          {tr("p.docker.networks.intern_containers_op_dit_netwerk")}</label>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={!valid}>
-            Maken
-          </Button>
+            {tr("p.docker.networks.maken")}</Button>
         </div>
       </form>
     </Modal>
@@ -273,7 +266,7 @@ function ConnectModal({ row, containers, onClose, run }: { row: Row; containers:
   const free = containers.filter((c) => !row.members.some((m) => m.id === c.Id)).sort((a, b) => containerName(a).localeCompare(containerName(b)));
   const [id, setId] = useState(free[0]?.Id ?? "");
   return (
-    <Modal title={`Container koppelen aan ${row.n.Name}`} onClose={onClose}>
+    <Modal title={tr("p.docker.networks.container_koppelen_aan", { Name: row.n.Name })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -282,9 +275,9 @@ function ConnectModal({ row, containers, onClose, run }: { row: Row; containers:
         }}
       >
         {free.length === 0 ? (
-          <p className="text-sm text-slate-500">Alle containers op {row.host.hostname} hangen al aan dit netwerk.</p>
+          <p className="text-sm text-slate-500">{tr("p.docker.networks.alle_containers_op_hangen_al", { hostname: row.host.hostname })}</p>
         ) : (
-          <Field label="Container" htmlFor="ccont" hint="Een koppeling van hier verdwijnt als de stack opnieuw wordt uitgerold; zet hem in de compose om hem te houden.">
+          <Field label={tr("common.container")} htmlFor="ccont" hint={tr("p.docker.networks.een_koppeling_van_hier_verdwijnt")}>
             <Select id="ccont" value={id} onChange={(e) => setId(e.target.value)}>
               {free.map((c) => (
                 <option key={c.Id} value={c.Id}>
@@ -296,11 +289,9 @@ function ConnectModal({ row, containers, onClose, run }: { row: Row; containers:
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={!id}>
-            Koppelen
-          </Button>
+            {tr("p.docker.networks.koppelen")}</Button>
         </div>
       </form>
     </Modal>

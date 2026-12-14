@@ -23,6 +23,7 @@ import {
   type DockerStat,
 } from "@/lib/docker";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -125,7 +126,7 @@ function Containers() {
       );
       const names = rs.map((r) => r.name).join(", ");
       await run(node, rs[0].host.hostname, calls, {
-        what: verb === "remove" ? `Verwijderen op ${rs[0].host.hostname} (ook als ze draaien): ${names}` : undefined,
+        what: verb === "remove" ? tr("p.docker.containers.verwijderen_op_ook_als_ze", { hostname: rs[0].host.hostname, names }) : undefined,
       });
     }
     setSelected(new Set());
@@ -141,7 +142,7 @@ function Containers() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Containers" description="Alle containers van alle nodes met Docker, per cluster. CPU en RAM zijn live (elke 10 s)." />
+      <PageHeader title={tr("common.containers")} description={tr("p.docker.containers.alle_containers_van_alle_nodes")} />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
         <div className="flex flex-wrap gap-1">
           {filters.map((f) => (
@@ -163,25 +164,20 @@ function Containers() {
       </ScopeBar>
       {hostsQ.isError && <Alert>{errText(hostsQ.error)}</Alert>}
       {all.isError && <Alert>{errText(all.error)}</Alert>}
-      {all.isLoading && <p className="text-sm text-slate-500">Laden… (de agents worden gevraagd wat er draait)</p>}
+      {all.isLoading && <p className="text-sm text-slate-500">{tr("p.docker.containers.laden_de_agents_worden_gevraagd")}</p>}
       {isAdmin && sel.length > 0 && (
         <div className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
-          <span className="mr-2">{sel.length} gekozen</span>
+          <span className="mr-2">{tr("p.docker.containers.gekozen", { count: sel.length })}</span>
           <Button variant="secondary" onClick={() => void bulk("start")}>
-            Starten
-          </Button>
+            {tr("common.starten")}</Button>
           <Button variant="secondary" onClick={() => void bulk("stop")}>
-            Stoppen
-          </Button>
+            {tr("common.stoppen")}</Button>
           <Button variant="secondary" onClick={() => void bulk("restart")}>
-            Herstarten
-          </Button>
+            {tr("common.herstarten")}</Button>
           <Button variant="secondary-danger" onClick={() => void bulk("remove")}>
-            Verwijderen
-          </Button>
+            {tr("common.verwijderen")}</Button>
           <button type="button" className="ml-auto text-xs underline" onClick={() => setSelected(new Set())}>
-            Niets kiezen
-          </button>
+            {tr("p.docker.containers.niets_kiezen")}</button>
         </div>
       )}
       {groups.map((g) => {
@@ -217,10 +213,10 @@ function Containers() {
                     <thead>
                       <tr>
                         {isAdmin && <th className={cx(thClass, "w-8")} />}
-                        <th className={thClass}>Naam</th>
-                        <th className={thClass}>Status</th>
-                        <th className={cx(thClass, "hidden lg:table-cell")}>Image</th>
-                        <th className={cx(thClass, "hidden md:table-cell")}>Poorten</th>
+                        <th className={thClass}>{tr("common.naam")}</th>
+                        <th className={thClass}>{tr("common.status")}</th>
+                        <th className={cx(thClass, "hidden lg:table-cell")}>{tr("common.image")}</th>
+                        <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.poorten")}</th>
                         <th className={cx(thClass, "text-right")}>CPU</th>
                         <th className={cx(thClass, "text-right")}>RAM</th>
                         {isAdmin && <th className={thClass} />}
@@ -249,18 +245,18 @@ function Containers() {
                                 {r.project && (
                                   <div className="mt-0.5">
                                     {r.managed ? (
-                                      <Link href={`/containers?cluster=${r.host.cluster_id}`} title="Beheerd door ClusterForge (Stacks)">
-                                        <Badge tone="blue">stack {r.project}</Badge>
+                                      <Link href={`/containers?cluster=${r.host.cluster_id}`} title={tr("p.docker.containers.beheerd_door_clusterforge_stacks")}>
+                                        <Badge tone="blue">{tr("p.docker.containers.stack", { project: r.project })}</Badge>
                                       </Link>
                                     ) : (
-                                      <span className="text-xs text-slate-500">compose {r.project}</span>
+                                      <span className="text-xs text-slate-500">{tr("p.docker.containers.compose", { project: r.project })}</span>
                                     )}
                                   </div>
                                 )}
                               </td>
                               <td className={tdClass}>
                                 <Badge tone={stateTone(r.c.State, r.c.Status)}>
-                                  {r.c.Status.includes("(unhealthy)") ? "unhealthy" : (stateLabel[r.c.State] ?? r.c.State)}
+                                  {r.c.Status.includes("(unhealthy)") ? tr("p.docker.containers.unhealthy") : (stateLabel[r.c.State] ?? r.c.State)}
                                 </Badge>
                                 <div className="mt-0.5 text-xs text-slate-500">{r.c.Status}</div>
                               </td>
@@ -296,22 +292,18 @@ function RowActions({ r, run }: { r: Row; run: ReturnType<typeof useDockerRun>["
       {r.c.State === "running" || r.c.State === "restarting" ? (
         <>
           <button type="button" className={btn} onClick={() => go("restart")}>
-            Herstarten
-          </button>
+            {tr("common.herstarten")}</button>
           {!r.managed && (
             <button type="button" className={btn} onClick={() => go("stop")}>
-              Stoppen
-            </button>
+              {tr("common.stoppen")}</button>
           )}
         </>
       ) : r.c.State === "paused" ? (
         <button type="button" className={btn} onClick={() => go("unpause")}>
-          Hervatten
-        </button>
+          {tr("p.docker.containers.hervatten")}</button>
       ) : (
         <button type="button" className={btn} onClick={() => go("start")}>
-          Starten
-        </button>
+          {tr("common.starten")}</button>
       )}
     </span>
   );

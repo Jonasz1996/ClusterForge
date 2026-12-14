@@ -7,6 +7,7 @@ import { errText, FilterChips, inScope, ScopeBar, useScope } from "@/components/
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, PageHeader, Select, cx } from "@/components/ui";
 import { dockerGet, hostReady, useDockerHosts, type DockerHost } from "@/lib/docker";
+import { tr } from "@/lib/tr";
 
 export default function Page() {
   return (
@@ -101,11 +102,11 @@ function Events() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Gebeurtenissen"
-        description="Wat Docker op elke node deed: containers die starten, stoppen of crashen, images die gehaald worden, volumes en netwerken. Rechtstreeks uit Docker, niet bewaard in ClusterForge; Docker zelf houdt ze een beperkte tijd bij."
+        title={tr("common.gebeurtenissen")}
+        description={tr("p.docker.events.wat_docker_op_elke_node")}
       />
       <ScopeBar hosts={hostsQ.data?.hosts ?? []} scope={scope} setScope={setScope} search={search} setSearch={setSearch}>
-        <Select aria-label="Periode" value={period} onChange={(e) => setPeriod(e.target.value as typeof period)} className="w-auto">
+        <Select aria-label={tr("common.periode")} value={period} onChange={(e) => setPeriod(e.target.value as typeof period)} className="w-auto">
           {periods.map((p) => (
             <option key={p.key} value={p.key}>
               {p.label}
@@ -119,18 +120,18 @@ function Events() {
           {e.host.hostname}: {e.error}
         </Alert>
       ))}
-      {loading && <p className="text-sm text-slate-500">Laden…</p>}
-      {!loading && shown.length === 0 && <p className="text-sm text-slate-500">Geen gebeurtenissen in deze periode.</p>}
+      {loading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {!loading && shown.length === 0 && <p className="text-sm text-slate-500">{tr("p.docker.events.geen_gebeurtenissen_in_deze_periode")}</p>}
       {shown.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Tijd</th>
-                <th className={thClass}>Node</th>
-                <th className={thClass}>Wat</th>
-                <th className={thClass}>Object</th>
-                <th className={cx(thClass, "hidden md:table-cell")}>Details</th>
+                <th className={thClass}>{tr("common.tijd")}</th>
+                <th className={thClass}>{tr("common.node")}</th>
+                <th className={thClass}>{tr("common.wat")}</th>
+                <th className={thClass}>{tr("p.docker.events.object")}</th>
+                <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.details")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

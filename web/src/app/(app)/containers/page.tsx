@@ -47,9 +47,10 @@ import {
   type StackOverview,
   type StackUnmanaged,
 } from "@/lib/stacks";
+import { tr } from "@/lib/tr";
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 export default function ContainersPage() {
@@ -81,11 +82,11 @@ function Containers() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Stacks"
-        description="De Compose-projecten van een cluster als gewenste staat: ClusterForge bewaart de bestanden (versleuteld), zet ze op elke node gelijk, start, stopt en werkt bij vanuit hier en toont de gezondheid per container. Een stack met plaatsing VIP draait alleen op de node met het VIP; zijn mappen gaan met een sync naar de andere nodes."
+        title={tr("p.containers.stacks")}
+        description={tr("p.containers.de_compose_projecten_van_een")}
         actions={
           <Select
-            aria-label="Cluster"
+            aria-label={tr("common.cluster")}
             value={clusterId}
             onChange={(e) =>
               router.replace(`/containers?cluster=${e.target.value}`)
@@ -103,18 +104,15 @@ function Containers() {
       />
       {clusters.data && list.length === 0 && (
         <Alert kind="info">
-          Nog geen clusters. Maak er een bij{" "}
+          {tr("p.containers.nog_geen_clusters_maak_er")}{" "}
           <Link href="/clusters" className="underline">
-            Clusters
-          </Link>
-          , bijvoorbeeld met de template docker-ha op je bestaande Docker-hosts.
-        </Alert>
+            {tr("common.clusters")}</Link>
+          {tr("p.containers.bijvoorbeeld_met_de_template_docker")}</Alert>
       )}
       {data.isError && <Alert>{errText(data.error)}</Alert>}
       {data.isLoading && clusterId && (
         <p className="text-sm text-slate-500">
-          Laden… (de agents worden gevraagd wat er draait)
-        </p>
+          {tr("p.containers.laden_de_agents_worden_gevraagd")}</p>
       )}
       {data.data && <ClusterView o={data.data} isAdmin={isAdmin} />}
     </div>
@@ -148,9 +146,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
     <div className="space-y-6">
       {!o.available && (
         <Alert>
-          Er is geen masterkey (CF_MASTER_KEY): ClusterForge kan geen stacks
-          bewaren.
-        </Alert>
+          {tr("p.containers.er_is_geen_masterkey_cf")}</Alert>
       )}
       {msg && (
         <Alert kind={msg.ok ? "success" : "error"}>
@@ -160,24 +156,22 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
               href={`/taken/detail?id=${msg.job}`}
               className="font-medium underline"
             >
-              Taak volgen
-            </Link>
+              {tr("common.taak_volgen")}</Link>
           )}
         </Alert>
       )}
       {o.job_id && (
         <Alert kind="info">
-          Er loopt een taak voor de containers van dit cluster.{" "}
+          {tr("p.containers.er_loopt_een_taak_voor")}{" "}
           <Link
             href={`/taken/detail?id=${o.job_id}`}
             className="font-medium underline"
           >
-            Bekijken
-          </Link>
+            {tr("common.bekijken_2")}</Link>
         </Alert>
       )}
 
-      <Card title="Nodes">
+      <Card title={tr("common.nodes")}>
         <div className="flex flex-wrap gap-2">
           {o.nodes.map((n) => (
             <div
@@ -195,13 +189,13 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {!n.online ? (
-                  <Badge tone="red">agent offline</Badge>
+                  <Badge tone="red">{tr("p.containers.agent_offline")}</Badge>
                 ) : !n.supported ? (
-                  <Badge tone="amber">agent te oud ({n.protocol})</Badge>
+                  <Badge tone="amber">{tr("p.containers.agent_te_oud", { protocol: n.protocol })}</Badge>
                 ) : n.docker ? (
-                  <Badge tone="green">Docker</Badge>
+                  <Badge tone="green">{tr("common.docker")}</Badge>
                 ) : (
-                  <Badge tone="red">geen Docker</Badge>
+                  <Badge tone="red">{tr("p.containers.geen_docker")}</Badge>
                 )}
               </div>
               {n.error && (
@@ -218,37 +212,35 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
               VIP <span className="font-mono">{o.cluster.vip}</span>
               {o.cluster.vip_owner
                 ? ` op ${nodeName(o.cluster.vip_owner)}`
-                : " (niemand heeft het nu)"}
+                : tr("p.containers.niemand_heeft_het_nu")}
               .
             </>
           ) : (
-            "Dit cluster heeft geen VIP: elke stack draait op zijn nodes, zonder keepalived."
+            tr("p.containers.dit_cluster_heeft_geen_vip")
           )}{" "}
           {o.nodes.some((n) => n.online && !n.supported) &&
-            "Een agent die te oud is, werk je bij via Nodes → Agents bijwerken."}
+            tr("p.containers.een_agent_die_te_oud")}
         </p>
       </Card>
 
       <Card
         title={
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>Beheerde stacks ({o.stacks.length})</span>
+            <span>{tr("p.containers.beheerde_stacks", { count: o.stacks.length })}</span>
             {isAdmin && o.stacks.length > 0 && (
               <div className="flex gap-2">
                 <Button
                   variant="secondary"
                   onClick={() => setConfirm({ action: "lists", stacks: [] })}
                 >
-                  Lijsten en syncs vernieuwen
-                </Button>
+                  {tr("p.containers.lijsten_en_syncs_vernieuwen")}</Button>
                 <Button
                   variant={outdated ? "primary" : "secondary"}
                   onClick={() =>
                     setConfirm({ action: "apply", stacks: o.stacks })
                   }
                 >
-                  Alles toepassen
-                </Button>
+                  {tr("p.containers.alles_toepassen")}</Button>
               </div>
             )}
           </div>
@@ -256,23 +248,20 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
       >
         {o.stacks.length === 0 ? (
           <p className="text-sm text-slate-500">
-            Nog geen beheerde stacks. Neem hieronder de projecten over die al op
-            de nodes draaien; ze blijven draaien zoals ze zijn tot je ze
-            toepast.
-          </p>
+            {tr("p.containers.nog_geen_beheerde_stacks_neem")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Stack</th>
+                  <th className={thClass}>{tr("common.stack")}</th>
                   {o.nodes.map((n) => (
                     <th key={n.id} className={thClass}>
                       {n.hostname}
                       {n.holds_vip && " (VIP)"}
                     </th>
                   ))}
-                  {isAdmin && <th className={thClass}>Acties</th>}
+                  {isAdmin && <th className={thClass}>{tr("common.acties")}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -297,12 +286,12 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                           >
                             {placementLabel[s.placement]}
                           </Badge>
-                          {s.critical && <Badge tone="amber">kritiek</Badge>}
-                          {s.desired === "stopped" && <Badge>gestopt</Badge>}
+                          {s.critical && <Badge tone="amber">{tr("p.containers.kritiek")}</Badge>}
+                          {s.desired === "stopped" && <Badge>{tr("common.gestopt_2")}</Badge>}
                           {s.sync_paths.length > 0 && s.placement === "vip" && (
-                            <Badge>sync {s.sync_schedule}</Badge>
+                            <Badge>{tr("p.containers.sync", { sync_schedule: s.sync_schedule })}</Badge>
                           )}
-                          <Badge>rev {s.revision}</Badge>
+                          <Badge>{tr("p.containers.rev", { revision: s.revision })}</Badge>
                         </div>
                       </td>
                       {o.nodes.map((n) => {
@@ -323,7 +312,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                             {sn.revision < s.revision && (
                               <div className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                                 {sn.revision === 0
-                                  ? "nog niet toegepast"
+                                  ? tr("p.containers.nog_niet_toegepast")
                                   : `rev ${sn.revision}, nieuw: ${s.revision}`}
                               </div>
                             )}
@@ -339,8 +328,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                             )}
                             {sn.applied_at && (
                               <div className="mt-1 text-xs text-slate-500">
-                                toegepast {ago(sn.applied_at)}
-                              </div>
+                                {tr("p.containers.toegepast", { ago: ago(sn.applied_at) })}</div>
                             )}
                           </td>
                         );
@@ -355,8 +343,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                 setConfirm({ action: "apply", stacks: [s] })
                               }
                             >
-                              Toepassen
-                            </Button>
+                              {tr("common.toepassen")}</Button>
                             {s.desired === "running" ? (
                               <Button
                                 variant="secondary"
@@ -365,8 +352,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                   setConfirm({ action: "stop", stacks: [s] })
                                 }
                               >
-                                Stoppen
-                              </Button>
+                                {tr("common.stoppen")}</Button>
                             ) : (
                               <Button
                                 variant="secondary"
@@ -375,8 +361,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                   setConfirm({ action: "start", stacks: [s] })
                                 }
                               >
-                                Starten
-                              </Button>
+                                {tr("common.starten")}</Button>
                             )}
                             <Button
                               variant="secondary"
@@ -385,8 +370,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                 setConfirm({ action: "restart", stacks: [s] })
                               }
                             >
-                              Herstarten
-                            </Button>
+                              {tr("common.herstarten")}</Button>
                             <Button
                               variant="secondary"
                               className="px-2 py-1"
@@ -394,15 +378,13 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                 setConfirm({ action: "update", stacks: [s] })
                               }
                             >
-                              Bijwerken
-                            </Button>
+                              {tr("common.bijwerken")}</Button>
                             <Button
                               variant="ghost"
                               className="px-2 py-1"
                               onClick={() => setEdit(s.id)}
                             >
-                              Bewerken
-                            </Button>
+                              {tr("common.bewerken")}</Button>
                           </div>
                         </td>
                       )}
@@ -435,15 +417,14 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                   setConfirm({ action: "down", stacks: [s] })
                                 }
                               >
-                                Containers verwijderen (down)
-                              </Button>
+                                {tr("p.containers.containers_verwijderen_down")}</Button>
                               <Button
                                 variant="ghost"
                                 disabled={release.isPending}
                                 onClick={async () => {
                                   if (
                                     !await askConfirm(
-                                      `${s.name} loslaten? De containers en bestanden op de nodes blijven, ClusterForge beheert hem niet meer.`,
+                                      tr("p.containers.loslaten_de_containers_en_bestanden", { name: s.name }),
                                     )
                                   )
                                     return;
@@ -451,7 +432,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                     onSuccess: (r) =>
                                       setMsg({
                                         ok: true,
-                                        text: `${s.name} losgelaten; de containers blijven draaien.`,
+                                        text: tr("p.containers.losgelaten_de_containers_blijven_draaien", { name: s.name }),
                                         job: r.job_id ?? undefined,
                                       }),
                                     onError: (e) =>
@@ -459,8 +440,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                                   });
                                 }}
                               >
-                                Loslaten
-                              </Button>
+                                {tr("p.containers.loslaten")}</Button>
                             </div>
                           )}
                           {s.notes && (
@@ -530,8 +510,7 @@ function ContainerRow({
         <div className="text-xs text-slate-500">{c.status}</div>
         {(c.restarts ?? 0) > 0 && (
           <div className="text-xs text-amber-700 dark:text-amber-300">
-            {c.restarts}× herstart
-          </div>
+            {c.restarts}{tr("p.containers.herstart")}</div>
         )}
       </td>
       <td className={cx(tdClass, "font-mono text-xs")}>
@@ -540,8 +519,7 @@ function ContainerRow({
       <td className={tdClass}>
         {onLogs && (
           <Button variant="ghost" className="px-2 py-1" onClick={onLogs}>
-            Logs
-          </Button>
+            {tr("common.logs")}</Button>
         )}
       </td>
     </tr>
@@ -567,12 +545,11 @@ function StackContainers({
               ""
             ) : (
               <span className="text-slate-500">
-                (hoort hier niet te draaien)
-              </span>
+                {tr("p.containers.hoort_hier_niet_te_draaien")}</span>
             )}
           </div>
           {n.containers.length === 0 ? (
-            <p className="text-sm text-slate-500">Geen containers.</p>
+            <p className="text-sm text-slate-500">{tr("p.containers.geen_containers")}</p>
           ) : (
             <table className={tableClass}>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -609,18 +586,18 @@ function ConfirmJob({
   const [typed, setTyped] = useState("");
   const totp = useProdTotp();
   const prod = o.cluster.environment === "prod" && c.action !== "lists";
-  const names = c.stacks.map((s) => s.name).join(", ") || "alle stacks";
+  const names = c.stacks.map((s) => s.name).join(", ") || tr("p.containers.alle_stacks");
   const explain: Record<StackAction, string> = {
     apply:
-      "Zet de bestanden op de nodes en brengt elke stack in zijn gewenste stand: draaien waar hij hoort, gestopt op de andere nodes. Een stack die na de wijziging niet gezond wordt, krijgt zijn vorige bestanden terug.",
-    start: "Zet de gewenste stand op draaien en start de stack waar hij hoort.",
-    stop: "Zet de gewenste stand op gestopt en stopt de containers op alle nodes. Keepalived start hem dan ook niet meer.",
-    restart: "Herstart de containers waar de stack draait.",
+      tr("p.containers.zet_de_bestanden_op_de"),
+    start: tr("p.containers.zet_de_gewenste_stand_op"),
+    stop: tr("p.containers.zet_de_gewenste_stand_op_2"),
+    restart: tr("p.containers.herstart_de_containers_waar_de"),
     update:
-      "Haalt de nieuwste images (docker compose pull) op alle nodes en herstart de stack waar hij draait, met de gezondheidscontrole en terugdraaien.",
-    down: "Verwijdert de containers en netwerken (docker compose down) op alle nodes. Volumes en mappen blijven. Toepassen of Starten zet ze terug.",
+      tr("p.containers.haalt_de_nieuwste_images_docker"),
+    down: tr("p.containers.verwijdert_de_containers_en_netwerken"),
     lists:
-      "Schrijft de lijst voor keepalived op elke node en zet de syncs van de stacks met plaatsing VIP goed. Er start of stopt niets.",
+      tr("p.containers.schrijft_de_lijst_voor_keepalived"),
   };
   const ok = !prod || prodConfirmed(o.cluster.slug, typed, totp);
   return (
@@ -637,8 +614,7 @@ function ConfirmJob({
         {job.isError && <Alert>{errText(job.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             variant={c.action === "down" ? "danger" : "primary"}
             disabled={!ok || job.isPending}
@@ -656,7 +632,7 @@ function ConfirmJob({
                   onSuccess: (r) => {
                     onDone({
                       ok: true,
-                      text: `${actionLabel[c.action]} gestart voor ${names}.`,
+                      text: tr("p.containers.gestart_voor", { v: actionLabel[c.action], names }),
                       job: r.job_id,
                     });
                     onClose();
@@ -726,11 +702,9 @@ function ImportCard({
 
   if (groups.length === 0) {
     return (
-      <Card title="Overnemen">
+      <Card title={tr("common.overnemen")}>
         <p className="text-sm text-slate-500">
-          Er draaien geen Compose-projecten op de nodes die ClusterForge nog
-          niet beheert.
-        </p>
+          {tr("p.containers.er_draaien_geen_compose_projecten")}</p>
         {results.length > 0 && <ImportResults results={results} />}
       </Card>
     );
@@ -768,8 +742,8 @@ function ImportCard({
       onDone({
         ok: bad === 0,
         text: bad
-          ? `${all.length - bad} overgenomen, ${bad} mislukt (zie Overnemen).`
-          : `${all.length} overgenomen. Er veranderde nog niets op de nodes: kijk de bestanden na met Bewerken en kies dan Toepassen.`,
+          ? tr("p.containers.overgenomen_mislukt_zie_overnemen", { v: all.length - bad, bad })
+          : tr("p.containers.overgenomen_er_veranderde_nog_niets", { count: all.length }),
       });
     } catch (e) {
       onDone({ ok: false, text: errText(e) });
@@ -777,26 +751,22 @@ function ImportCard({
   };
 
   return (
-    <Card title={`Overnemen (${groups.length} projecten)`}>
+    <Card title={tr("p.containers.overnemen_projecten", { count: groups.length })}>
       <div className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
-          Deze Compose-projecten draaien al op de nodes. Overnemen leest hun
-          bestanden (compose, .env en kleine configuratie) van de bronnode en
-          bewaart ze versleuteld; data, volumes en grote bestanden blijven waar
-          ze zijn. Er verandert niets op de nodes tot je Toepassen kiest.
-          {multi &&
-            " Met plaatsing VIP draait de stack alleen op de node met het VIP en gaan de sync-mappen elk kwartier naar de andere nodes (containers kort gepauzeerd); Toepassen stopt hem dan op de andere nodes."}
+          {tr("p.containers.deze_compose_projecten_draaien_al")}{multi &&
+            tr("p.containers.met_plaatsing_vip_draait_de")}
         </p>
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
                 <th className={thClass}></th>
-                <th className={thClass}>Project</th>
-                <th className={thClass}>Bron</th>
-                <th className={thClass}>Plaatsing</th>
-                <th className={thClass}>Kritiek</th>
-                <th className={thClass}>Sync-mappen (bij VIP)</th>
+                <th className={thClass}>{tr("p.containers.project")}</th>
+                <th className={thClass}>{tr("common.bron")}</th>
+                <th className={thClass}>{tr("p.containers.plaatsing")}</th>
+                <th className={thClass}>{tr("common.kritiek")}</th>
+                <th className={thClass}>{tr("p.containers.sync_mappen_bij_vip")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -823,24 +793,22 @@ function ImportCard({
                         {src.project.working_dir}
                       </div>
                       <div className="text-xs text-slate-500">
-                        {src.containers.length} containers op{" "}
+                        {tr("p.containers.containers_op", { count: src.containers.length })}{" "}
                         {us.map((u) => u.hostname).join(", ")}
                         {bad > 0 && (
                           <span className="text-red-600 dark:text-red-400">
                             {" "}
-                            · {bad} kapot
-                          </span>
+                            {tr("p.containers.kapot", { bad })}</span>
                         )}
                       </div>
                       {(src.project.missing ?? []).length > 0 && (
                         <div className="text-xs text-red-600 dark:text-red-400">
-                          ontbreekt: {(src.project.missing ?? []).join(", ")}
-                        </div>
+                          {tr("p.containers.ontbreekt", { missing: (src.project.missing ?? []).join(", ") })}</div>
                       )}
                     </td>
                     <td className={tdClass}>
                       <Select
-                        aria-label="Bron"
+                        aria-label={tr("common.bron")}
                         value={c.source}
                         onChange={(e) =>
                           set(name, {
@@ -862,7 +830,7 @@ function ImportCard({
                     </td>
                     <td className={tdClass}>
                       <Select
-                        aria-label="Plaatsing"
+                        aria-label={tr("p.containers.plaatsing")}
                         value={c.placement}
                         onChange={(e) =>
                           set(name, { placement: e.target.value as Placement })
@@ -871,7 +839,7 @@ function ImportCard({
                         {(["vip", "alle", "node"] as Placement[]).map((p) => (
                           <option key={p} value={p}>
                             {p === "node"
-                              ? "Alleen de bronnode"
+                              ? tr("p.containers.alleen_de_bronnode")
                               : placementLabel[p]}
                           </option>
                         ))}
@@ -897,8 +865,7 @@ function ImportCard({
                         />
                       ) : (
                         <span className="text-xs text-slate-500">
-                          geen sync
-                        </span>
+                          {tr("p.containers.geen_sync")}</span>
                       )}
                     </td>
                   </tr>
@@ -912,7 +879,7 @@ function ImportCard({
             disabled={chosen.length === 0 || imp.isPending || !o.available}
             onClick={run}
           >
-            {imp.isPending ? "Overnemen…" : `${chosen.length} overnemen`}
+            {imp.isPending ? tr("p.containers.overnemen") : `${chosen.length} overnemen`}
           </Button>
           <Button
             variant="ghost"
@@ -927,8 +894,7 @@ function ImportCard({
               )
             }
           >
-            Alles aanvinken
-          </Button>
+            {tr("p.containers.alles_aanvinken")}</Button>
         </div>
         {results.length > 0 && <ImportResults results={results} />}
       </div>
@@ -946,12 +912,10 @@ function ImportResults({ results }: { results: StackImportResult[] }) {
             <span className="text-red-600 dark:text-red-400">{r.error}</span>
           ) : (
             <>
-              {r.files.length} bestanden ({r.files.join(", ")})
-              {r.skipped.length > 0 && (
+              {tr("p.containers.bestanden", { count: r.files.length, files: r.files.join(", ") })}{r.skipped.length > 0 && (
                 <span className="text-slate-500">
                   {" "}
-                  · niet meegenomen: {r.skipped.join(", ")}
-                </span>
+                  {tr("p.containers.niet_meegenomen", { skipped: r.skipped.join(", ") })}</span>
               )}
             </>
           )}
@@ -963,11 +927,9 @@ function ImportResults({ results }: { results: StackImportResult[] }) {
 
 function OthersCard({ o }: { o: StackOverview }) {
   return (
-    <Card title="Containers zonder Compose-project">
+    <Card title={tr("p.containers.containers_zonder_compose_project")}>
       <p className="mb-2 text-sm text-slate-500">
-        Deze containers zijn met docker run gemaakt. ClusterForge toont ze, maar
-        kan ze pas beheren als ze in een compose-bestand staan.
-      </p>
+        {tr("p.containers.deze_containers_zijn_met_docker")}</p>
       <table className={tableClass}>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {o.others.flatMap((u) =>
@@ -1002,12 +964,12 @@ function EditStack({
   const d = useStack(id);
   return (
     <Modal
-      title={d.data ? `${d.data.stack.name} bewerken` : "Stack"}
+      title={d.data ? `${d.data.stack.name} bewerken` : tr("common.stack")}
       onClose={onClose}
       wide
     >
       {d.isError && <Alert>{errText(d.error)}</Alert>}
-      {d.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
+      {d.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
       {d.data && (
         <EditForm
           key={d.data.stack.revision}
@@ -1058,30 +1020,23 @@ function EditForm({
       {saved ? (
         <div className="space-y-3">
           <Alert kind="success">
-            Bewaard als revisie {saved.revision}. Er veranderde nog niets op de
-            nodes; Toepassen zet de wijziging erop (met terugdraaien als de
-            stack niet gezond wordt).
-          </Alert>
+            {tr("p.containers.bewaard_als_revisie_er_veranderde", { revision: saved.revision })}</Alert>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Later
-            </Button>
+              {tr("p.containers.later")}</Button>
             <Button
               onClick={() => {
                 onClose();
                 onApply(saved);
               }}
             >
-              Nu toepassen
-            </Button>
+              {tr("p.containers.nu_toepassen")}</Button>
           </div>
         </div>
       ) : (
         <>
           <p className="text-slate-500">
-            Wachtwoorden staan als «geheim-N»: laat die staan om ze te houden.
-            Een nieuwe waarde typ je gewoon in de plaats.
-          </p>
+            {tr("p.containers.wachtwoorden_staan_als_geheim_n")}</p>
           <div className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
             {files.map((f, i) => (
               <button
@@ -1121,13 +1076,12 @@ function EditForm({
                   setTab(0);
                 }}
               >
-                {files[tab].path} uit de stack halen
-              </Button>
+                {tr("p.containers.uit_de_stack_halen", { path: files[tab].path })}</Button>
             </div>
           )}
           <div className="flex gap-2">
             <Input
-              placeholder="nieuw bestand, bv. config/app.ini"
+              placeholder={tr("p.containers.nieuw_bestand_bv_config_app")}
               className="font-mono text-xs"
               value={newPath}
               onChange={(e) => setNewPath(e.target.value.trim())}
@@ -1144,12 +1098,11 @@ function EditForm({
                 setNewPath("");
               }}
             >
-              Toevoegen
-            </Button>
+              {tr("common.toevoegen")}</Button>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
-            <Field label="Plaatsing" htmlFor="st-placement">
+            <Field label={tr("p.containers.plaatsing")} htmlFor="st-placement">
               <Select
                 id="st-placement"
                 value={form.placement}
@@ -1165,9 +1118,9 @@ function EditForm({
               </Select>
             </Field>
             <Field
-              label="Compose-bestanden"
+              label={tr("p.containers.compose_bestanden")}
               htmlFor="st-compose"
-              hint="In volgorde, met komma's"
+              hint={tr("p.containers.in_volgorde_met_komma_s")}
             >
               <Input
                 id="st-compose"
@@ -1207,9 +1160,7 @@ function EditForm({
                   setForm({ ...form, critical: e.target.checked })
                 }
               />
-              Kritiek: het VIP gaat weg als deze stack op de VIP-node niet
-              gezond draait
-            </label>
+              {tr("p.containers.kritiek_het_vip_gaat_weg")}</label>
             <label className="flex items-center gap-1">
               <input
                 type="checkbox"
@@ -1221,15 +1172,14 @@ function EditForm({
                   })
                 }
               />
-              Hoort te draaien
-            </label>
+              {tr("p.containers.hoort_te_draaien")}</label>
           </div>
           {form.placement === "vip" && (
             <div className="grid gap-3 md:grid-cols-2">
               <Field
-                label="Sync-mappen"
+                label={tr("p.containers.sync_mappen")}
                 htmlFor="st-sync"
-                hint="Eén per regel; van de VIP-node naar de andere nodes"
+                hint={tr("p.containers.een_per_regel_van_de")}
               >
                 <Textarea
                   id="st-sync"
@@ -1239,7 +1189,7 @@ function EditForm({
                   onChange={(e) => setForm({ ...form, sync: e.target.value })}
                 />
               </Field>
-              <Field label="Sync-schema (cron)" htmlFor="st-sched">
+              <Field label={tr("p.containers.sync_schema_cron")} htmlFor="st-sched">
                 <Input
                   id="st-sched"
                   className="font-mono text-xs"
@@ -1251,7 +1201,7 @@ function EditForm({
               </Field>
             </div>
           )}
-          <Field label="Notities" htmlFor="st-notes">
+          <Field label={tr("p.containers.notities")} htmlFor="st-notes">
             <Textarea
               id="st-notes"
               rows={2}
@@ -1259,7 +1209,7 @@ function EditForm({
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </Field>
-          <Field label="Wat veranderde er? (bij de revisie)" htmlFor="st-note">
+          <Field label={tr("p.containers.wat_veranderde_er_bij_de")} htmlFor="st-note">
             <Input
               id="st-note"
               value={form.note}
@@ -1269,8 +1219,7 @@ function EditForm({
           {save.isError && <Alert>{errText(save.error)}</Alert>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button
               disabled={save.isPending}
               onClick={() =>
@@ -1300,19 +1249,17 @@ function EditForm({
                 )
               }
             >
-              Bewaren
-            </Button>
+              {tr("common.bewaren_2")}</Button>
           </div>
           {d.revisions.length > 0 && (
             <details>
               <summary className="cursor-pointer text-slate-500">
-                Revisies ({d.revisions.length})
-              </summary>
+                {tr("p.containers.revisies", { count: d.revisions.length })}</summary>
               <ul className="mt-2 space-y-1">
                 {d.revisions.map((r) => (
                   <li key={r.revision}>
-                    rev {r.revision} · {ago(r.created_at)} ·{" "}
-                    {r.username || "systeem"}
+                    {tr("p.containers.rev_2", { revision: r.revision, ago: ago(r.created_at) })}{" "}
+                    {r.username || tr("common.systeem")}
                     {r.note && ` · ${r.note}`}
                   </li>
                 ))}
@@ -1348,34 +1295,32 @@ function LogsModal({
   const err = q.isError ? errText(q.error) : "";
   return (
     <Modal
-      title={`Logs van ${container} op ${hostname}`}
+      title={tr("p.containers.logs_van_op", { container, hostname })}
       onClose={onClose}
       wide
     >
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-sm">
-          <span>Laatste</span>
+          <span>{tr("p.containers.laatste")}</span>
           <Select
-            aria-label="Aantal regels"
+            aria-label={tr("p.containers.aantal_regels")}
             value={tail}
             onChange={(e) => setTail(Number(e.target.value))}
           >
             {[100, 300, 1000, 3000].map((n) => (
               <option key={n} value={n}>
-                {n} regels
-              </option>
+                {tr("p.containers.regels", { n })}</option>
             ))}
           </Select>
           <Link
             className="ml-auto text-brand-600 hover:underline"
             href={`/logs?node=${nodeId}&kind=docker&name=${encodeURIComponent(container)}&cluster=1`}
           >
-            Filteren en vergelijken met de andere nodes →
-          </Link>
+            {tr("p.containers.filteren_en_vergelijken_met_de")}</Link>
         </div>
         {err && <Alert>{err}</Alert>}
         {text === null && !err ? (
-          <p className="text-sm text-slate-500">Laden…</p>
+          <p className="text-sm text-slate-500">{tr("common.laden")}</p>
         ) : (
           <pre className="max-h-[60vh] overflow-auto rounded bg-slate-950 p-3 text-xs whitespace-pre-wrap text-slate-100">
             {text || "(leeg)"}
