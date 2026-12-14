@@ -22,14 +22,33 @@ Het script controleert je machine, biedt aan Docker te installeren als het ontbr
 
 ## Vereisten
 
+Gemeten op een verse installatie (Debian 13-LXC, in rust na het inrichten): ClusterForge gebruikt ongeveer **410 MB RAM** en **1,1 GB schijf** plus de container-images.
+
+**Alleen de kern** (server, PostgreSQL, VictoriaMetrics, NATS; optionele onderdelen uit):
+
 |  | Minimum | Aanbevolen |
 | --- | --- | --- |
-| CPU | 2 kernen, x86-64 (amd64) of ARM64 | 4 kernen |
-| RAM | 2 GB (Windows met Docker Desktop: 4 GB) | 4 GB (Windows: 8 GB) |
-| Schijf | 10 GB vrij | 40 GB op SSD (meer als je metrics langer dan 90 dagen bewaart) |
-| Besturingssysteem | 64-bit Linux, of Windows 10/11 met Docker Desktop (WSL 2) | Debian 12/13 of Ubuntu 24.04 LTS |
-| Software | Docker Engine met Docker Compose v2 (het Linux-script biedt aan Docker te installeren) | De nieuwste Docker Engine |
-| Netwerk | Poort 8080 (webinterface) en 4222 (agents) bereikbaar | Een reverse proxy met TLS vóór poort 8080 |
+| CPU | 2 kernen, x86-64 (amd64) of ARM64 | 2–4 kernen |
+| RAM | 1 GB | 2 GB |
+| Schijf | 10 GB vrij | 20 GB op SSD |
+
+**Met alles** (netwerkscannercontainer, alle plugins aan, veel nodes, 90 dagen metrics):
+
+|  | Minimum | Aanbevolen |
+| --- | --- | --- |
+| CPU | 2 kernen | 4 kernen |
+| RAM | 2 GB | 4 GB |
+| Schijf | 20 GB vrij | 40 GB op SSD (meer als je metrics langer dan 90 dagen bewaart) |
+
+| Software en netwerk | |
+| --- | --- |
+| Besturingssysteem | 64-bit Linux (Debian 12/13 of Ubuntu 24.04 LTS aangeraden), of Windows 10/11 met Docker Desktop (WSL 2) |
+| Docker | Docker Engine met Docker Compose v2 (het Linux-script biedt aan Docker te installeren) |
+| Poorten | 8080 (webinterface, achter een reverse proxy met TLS) en 4222 (agents) |
+
+- **Windows:** Docker Desktop heeft zelf geheugen nodig: reken op minstens **4 GB** RAM in de pc (8 GB aanbevolen).
+- **ClusterForge als eigen HA-cluster** (3 nodes): per node ongeveer hetzelfde als hierboven, plus 150–250 MB voor PostgreSQL/Patroni.
+- **AI-plugins:** het model draait op je eigen Ollama-machine, niet op ClusterForge; RAM/VRAM hangt af van het model (ongeveer 0,5 GB voor qwen3:0.6b, 5–6 GB voor 8B-modellen).
 
 > **Stand:** vóór 1.0. ClusterForge beheert elke dag een echt homelab, maar API's en templates kunnen nog veranderen tussen kleine versies. Lees de [wijzigingen](CHANGELOG.md) voor je bijwerkt.
 

@@ -13,7 +13,7 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 ### Added
 - One-line install and update: `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash` (Linux) and `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex` (Windows with Docker Desktop). They check CPU, RAM and disk against the minimum requirements, offer to install Docker, download `compose.yaml`, create `.env` with random secrets (never overwritten, so the same line updates), back up the database before an update and offer to create the first admin account.
 - `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.
-- Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation.
+- Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation, measured on a fresh install (core only and with everything); the installers check the core minimum (1 GB RAM, 10 GB disk; Windows 4 GB RAM).
 
 ### Fixed
 - Test install 14/12: the command line (`clusterforge-server admin create`, `user ...`, `db selfheal`) speaks English; `admin create` asks for the password also without a terminal and explains what to do when standard input is empty; the old Dutch flags (`-rol`, `-geldig`, `-gebruiker`, `aan|uit`) keep working next to `-role`, `-valid`, `-user`, `on|off`.

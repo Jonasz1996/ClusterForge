@@ -14,8 +14,9 @@
 #   NONINTERACTIVE  1 = ask nothing (installs Docker when it is missing)
 #   CF_SKIP_CHECKS  1 = continue below the minimum requirements
 #
-# Minimum: 2 CPU cores (amd64 or arm64), 2 GB RAM, 10 GB free disk, Docker
-# with Compose v2. Recommended: 4 cores, 4 GB RAM, 40 GB SSD.
+# Minimum: 2 CPU cores (amd64 or arm64), 1 GB RAM, 10 GB free disk, Docker
+# with Compose v2. Recommended: 2-4 cores, 2 GB RAM, 20 GB SSD (with every
+# optional part: 4 cores, 4 GB, 40 GB).
 # Docs: https://docs.jbogaert.be/clusterforge/install/
 set -euo pipefail
 
@@ -26,13 +27,14 @@ DOCS=https://docs.jbogaert.be/clusterforge/
 COMPOSE_URL=${CF_COMPOSE_URL:-https://raw.githubusercontent.com/$GH_REPO/main/compose.yaml}
 DIR=${CF_DIR:-/opt/$APP}
 
+# Measured 14/12: ~410 MB RAM and 1.1 GB disk (+ images) at rest; core-only values.
 # Keep these in step with the requirements table in README.md and docs/install(.nl).md.
 MIN_CPU=2
-REC_CPU=4
-MIN_RAM_MB=2048
-REC_RAM_MB=4096
+REC_CPU=2
+MIN_RAM_MB=1024
+REC_RAM_MB=2048
 MIN_DISK_GB=10
-REC_DISK_GB=40
+REC_DISK_GB=20
 
 NONINTERACTIVE=${NONINTERACTIVE:-0}
 CF_SKIP_CHECKS=${CF_SKIP_CHECKS:-0}

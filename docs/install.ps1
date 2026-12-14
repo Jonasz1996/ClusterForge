@@ -14,7 +14,7 @@
 #   CF_SKIP_CHECKS  1 = continue below the minimum requirements
 #
 # Minimum: 64-bit Windows 10/11 with Docker Desktop (WSL 2), 2 CPU cores,
-# 4 GB RAM, 10 GB free disk. Recommended: 4 cores, 8 GB RAM, 40 GB SSD.
+# 4 GB RAM, 10 GB free disk. Recommended: 2-4 cores, 8 GB RAM, 20 GB SSD.
 # Docs: https://docs.jbogaert.be/clusterforge/install/
 
 & {
@@ -28,10 +28,11 @@
   $ComposeUrl = if ($env:CF_COMPOSE_URL) { $env:CF_COMPOSE_URL } else { "https://raw.githubusercontent.com/$GhRepo/main/compose.yaml" }
   $Dir = if ($env:CF_DIR) { $env:CF_DIR } else { Join-Path $env:USERPROFILE $App }
 
-  # Keep these in step with the requirements table in README.md and docs/install(.nl).md.
-  $MinCpu = 2;  $RecCpu = 4
+  # ClusterForge needs ~1 GB itself (measured 14/12: ~410 MB at rest); Docker Desktop
+  # and Windows need the rest, hence 4 GB. Keep these in step with the requirements table in README.md and docs/install(.nl).md.
+  $MinCpu = 2;  $RecCpu = 2
   $MinRamGB = 4; $RecRamGB = 8
-  $MinDiskGB = 10; $RecDiskGB = 40
+  $MinDiskGB = 10; $RecDiskGB = 20
 
   $NonInteractive = $env:NONINTERACTIVE -eq '1'
   $SkipChecks = $env:CF_SKIP_CHECKS -eq '1'

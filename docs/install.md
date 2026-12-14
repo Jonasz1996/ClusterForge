@@ -18,16 +18,35 @@ Run the same line again to **update**: your `.env` is never overwritten.
 
 ## Requirements
 
+Measured on a fresh install (Debian 13 LXC, at rest after setting up): ClusterForge uses about **410 MB RAM** and **1.1 GB disk** plus the container images.
+
+**Core only** (server, PostgreSQL, VictoriaMetrics, NATS; optional parts off):
+
 |  | Minimum | Recommended |
 | --- | --- | --- |
-| CPU | 2 cores, x86-64 (amd64) or ARM64 | 4 cores |
-| RAM | 2 GB (Windows with Docker Desktop: 4 GB) | 4 GB (Windows: 8 GB) |
-| Disk | 10 GB free | 40 GB on SSD (more if you keep metrics longer than 90 days) |
-| Operating system | 64-bit Linux, or Windows 10/11 with Docker Desktop (WSL 2) | Debian 12/13 or Ubuntu 24.04 LTS |
-| Software | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) | The latest Docker Engine |
-| Network | Port 8080 (web interface) and 4222 (agents) reachable | A reverse proxy with TLS in front of port 8080 |
+| CPU | 2 cores, x86-64 (amd64) or ARM64 | 2–4 cores |
+| RAM | 1 GB | 2 GB |
+| Disk | 10 GB free | 20 GB on SSD |
 
-The installers check CPU, RAM and free disk space against the minimum and stop below it (`CF_SKIP_CHECKS=1` continues anyway). Windows is fine to try ClusterForge; run it on Linux for real clusters: the network scanner and moving ClusterForge onto its own cluster need Linux.
+**With everything** (network scanner container, all plugins on, many nodes, 90 days of metrics):
+
+|  | Minimum | Recommended |
+| --- | --- | --- |
+| CPU | 2 cores | 4 cores |
+| RAM | 2 GB | 4 GB |
+| Disk | 20 GB free | 40 GB on SSD (more if you keep metrics longer than 90 days) |
+
+| Software and network | |
+| --- | --- |
+| Operating system | 64-bit Linux (Debian 12/13 or Ubuntu 24.04 LTS recommended), or Windows 10/11 with Docker Desktop (WSL 2) |
+| Docker | Docker Engine with Docker Compose v2 (the Linux installer offers to install Docker) |
+| Ports | 8080 (web interface, behind a reverse proxy with TLS) and 4222 (agents) |
+
+- **Windows:** Docker Desktop needs memory of its own: count on at least **4 GB** RAM in the PC (8 GB recommended).
+- **ClusterForge as its own HA cluster** (3 nodes): per node about the same as above, plus 150–250 MB for PostgreSQL/Patroni.
+- **AI plugins:** the model runs on your own Ollama machine, not on ClusterForge; its RAM/VRAM depends on the model (about 0.5 GB for qwen3:0.6b, 5–6 GB for 8B models).
+
+The installers check CPU, RAM and free disk space against the core minimum (Windows: 4 GB RAM for Docker Desktop) and stop below it (`CF_SKIP_CHECKS=1` continues anyway); below the recommended values they only warn. Windows is fine to try ClusterForge; run it on Linux for real clusters: the network scanner and moving ClusterForge onto its own cluster need Linux.
 
 ## What the installer does
 
