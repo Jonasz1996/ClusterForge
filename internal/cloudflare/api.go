@@ -96,6 +96,21 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) error
 	return nil
 }
 
+// MinTLS leest de minimale TLS-versie van de zone ("1.0" .. "1.3").
+func (c *Client) MinTLS(ctx context.Context, zoneID string) (string, error) {
+	var out struct {
+		Value string `json:"value"`
+	}
+	err := c.do(ctx, http.MethodGet, "/zones/"+url.PathEscape(zoneID)+"/settings/min_tls_version", nil, &out)
+	return out.Value, err
+}
+
+// SetMinTLS zet de minimale TLS-versie van de zone; het token heeft daarvoor
+// Zone: Zone Settings: Edit nodig.
+func (c *Client) SetMinTLS(ctx context.Context, zoneID, v string) error {
+	return c.do(ctx, http.MethodPatch, "/zones/"+url.PathEscape(zoneID)+"/settings/min_tls_version", map[string]any{"value": v}, nil)
+}
+
 // ZoneID zoekt de zone op naam.
 func (c *Client) ZoneID(ctx context.Context, zone string) (string, error) {
 	var zs []struct {

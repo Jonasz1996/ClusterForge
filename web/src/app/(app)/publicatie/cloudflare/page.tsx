@@ -31,6 +31,7 @@ const recBadge: Record<
   conflict: { text: "zelf doen", tone: "amber" },
   error: { text: "fout", tone: "amber" },
   outside: { text: "buiten de zone", tone: "slate" },
+  tls_low: { text: "TLS te laag", tone: "red" },
 };
 
 const ripBadge: Record<
@@ -63,7 +64,10 @@ function Body({ v }: { v: CfView }) {
   const refresh = useCloudflareRefresh();
   const fix = useCloudflareFix();
   const bad = v.records.filter(
-    (r) => r.state === "not_proxied" || r.state === "missing",
+    (r) =>
+      r.state === "not_proxied" ||
+      r.state === "missing" ||
+      r.state === "tls_low",
   ).length;
   return (
     <>
@@ -93,13 +97,15 @@ function Body({ v }: { v: CfView }) {
                 onClick={() =>
                   fix.mutate(undefined, {
                     onSuccess: () =>
-                      toast("Oranje wolk gezet waar hij ontbrak."),
+                      toast(
+                        "Oranje wolk gezet waar hij ontbrak, minimum TLS 1.2.",
+                      ),
                     onError: (e) =>
                       toast(errText(e, "Proxied zetten mislukte."), "error"),
                   })
                 }
               >
-                {bad} proxied zetten
+                {bad} herstellen
               </Button>
             )}
           </div>

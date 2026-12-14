@@ -18,3 +18,5 @@ services:
     volumes:
       - /opt/cf-npm/data:/data
       - /opt/cf-npm/letsencrypt:/etc/letsencrypt
+      # TLS van ClusterForge: de server kiest de cipher (pentest 14/12).
+      - /opt/cf-npm/ssl-ciphers.conf:/etc/nginx/conf.d/include/ssl-ciphers.conf:ro

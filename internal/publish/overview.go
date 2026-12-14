@@ -667,7 +667,26 @@ func buildHosts(st Settings, nodes []nodeRow, clusters []clusterRow, services []
 	}
 	otherApps(out, probes)
 	wrongPage(out, probes, outpost)
+	dupHeaders(out, probes)
 	return out
+}
+
+// dupHeaders markeert een host waarvan het antwoord (via NPM, https) een
+// beveiligingsheader meer dan één keer heeft (webcheck 14/12: media stuurde
+// HSTS twee keer). Meestal zet de app of een eigen add_header in Advanced
+// hem al, naast de centrale headers van NPM.
+func dupHeaders(out []HostView, probes Probes) {
+	for i, v := range out {
+		if !v.Enabled || len(v.Domains) == 0 {
+			continue
+		}
+		p, ok := probes[headerProbeKey(v.Domains[0])]
+		if !ok || len(p.Dup) == 0 {
+			continue
+		}
+		out[i].Problems = append(out[i].Problems, Problem{Code: "dubbele_header", Level: "warn",
+			Text: fmt.Sprintf("stuurt %s meer dan één keer; haal de add_header uit Advanced (of het sjabloon) of zet hem uit in de app: NPM zet ze centraal", strings.Join(p.Dup, ", "))})
+	}
 }
 
 // wrongPage markeert een host waarvan het doel de pagina van een andere

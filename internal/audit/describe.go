@@ -1148,6 +1148,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "DNS-record " + str(p, "name") + " bij Cloudflare op proxied gezet"
 	case "cloudflare.records_fixed":
 		return "DNS-records bij Cloudflare rechtgezet"
+	case "cloudflare.min_tls_set":
+		return "Minimum TLS-versie bij Cloudflare van " + or(str(p, "from"), "?") + " naar " + or(str(p, "to"), "1.2") + " gezet"
 	case "cloudflare.ranges_changed":
 		return "IP-reeksen van Cloudflare gewijzigd"
 	case "cloudflare.realip_applied":

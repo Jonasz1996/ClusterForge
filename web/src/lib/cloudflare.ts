@@ -26,7 +26,14 @@ export type CfRealIP = {
 
 export type CfRecord = {
   name: string;
-  state: "ok" | "not_proxied" | "missing" | "conflict" | "error" | "outside";
+  state:
+    | "ok"
+    | "not_proxied"
+    | "missing"
+    | "conflict"
+    | "error"
+    | "outside"
+    | "tls_low";
   detail?: string;
   type?: string;
   content?: string;

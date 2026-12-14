@@ -270,6 +270,20 @@ type WebCheckResult struct {
 	CertError    string     `json:"cert_error,omitempty"`
 	// Error is een fout bij het verbinden; dan is Status 0.
 	Error string `json:"error,omitempty"`
+	// HeadersChecked: de agent keek naar dubbele beveiligingsheaders
+	// (webcheck 14/12); een oudere agent laat het weg.
+	HeadersChecked bool `json:"headers_checked,omitempty"`
+	// DupHeaders zijn de beveiligingsheaders die het antwoord meer dan één
+	// keer had, zoals Strict-Transport-Security.
+	DupHeaders []string `json:"dup_headers,omitempty"`
+}
+
+// SecurityHeaders zijn de headers die een antwoord maar één keer mag hebben:
+// een browser of scanner leest twee waarden als fout of neemt de strengste.
+var SecurityHeaders = []string{
+	"Strict-Transport-Security", "Content-Security-Policy", "Content-Security-Policy-Report-Only",
+	"Permissions-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
+	"Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy", "Cross-Origin-Embedder-Policy",
 }
 
 // WebNPMResult is de uitkomst van een NPM-verzoek.

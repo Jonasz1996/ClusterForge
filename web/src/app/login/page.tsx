@@ -7,9 +7,11 @@ import { Alert, Button, Input, Label } from "@/components/ui";
 import { api, ApiError, setCsrfToken, unwrap } from "@/lib/api/client";
 import { AccountSetup, RecoveryForm } from "@/components/auth/AccountRecovery";
 import { meQueryKey, returnPath, setupPending, useLogout, useMe } from "@/lib/auth";
+import { useT } from "@/lib/i18n";
 
 export default function LoginPage() {
   const router = useRouter();
+  const t = useT();
   const qc = useQueryClient();
   const me = useMe();
   const [username, setUsername] = useState("");
@@ -80,19 +82,19 @@ export default function LoginPage() {
       if (err instanceof ApiError && err.code === "totp_required") {
         setNeedsCode(true);
       } else if (err instanceof ApiError && err.code === "invalid_totp") {
-        setError("Deze code klopt niet of is al gebruikt. Wacht op de volgende code.");
+        setError(t("login.error.invalidCode"));
         setCode("");
       } else if (err instanceof ApiError && err.code === "invalid_credentials") {
-        setError("Onjuiste gebruikersnaam of wachtwoord.");
+        setError(t("login.error.credentials"));
       } else if (err instanceof ApiError && err.code === "timeout") {
-        setError("De server antwoordt niet op tijd. Probeer het zo opnieuw; blijft het zo, herstart dan de server.");
+        setError(t("login.error.timeout"));
       } else if (err instanceof ApiError && err.code === "login_blocked") {
         // Backlog 13: de server zegt hoe lang en voor wie.
         setError(err.message.charAt(0).toUpperCase() + err.message.slice(1) + ".");
       } else if (err instanceof ApiError && err.status === 429) {
-        setError("Te veel pogingen. Probeer het over een minuut opnieuw.");
+        setError(t("login.error.tooMany"));
       } else {
-        setError(err instanceof Error ? err.message : "Inloggen mislukt.");
+        setError(err instanceof Error ? err.message : t("login.error.failed"));
       }
     } finally {
       setBusy(false);
@@ -101,11 +103,11 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <title>Inloggen · ClusterForge</title>
+      <title>{`${t("login.title")} · ClusterForge`}</title>
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Logo />
-          <h1 className="mt-3 text-xl font-semibold">Inloggen bij ClusterForge</h1>
+          <h1 className="mt-3 text-xl font-semibold">{t("login.heading")}</h1>
         </div>
         {pending && me.data ? (
           <AccountSetup mustChangePassword={me.data.user.must_change_password} onLogout={logout} />
@@ -118,26 +120,25 @@ export default function LoginPage() {
         >
           {oidcError && (
             <Alert>
-              Inloggen via Authentik lukte niet: {oidcError}
+              {t("login.oidc.failed", { error: oidcError })}
               <span className="mt-1 block">
                 {naarKoppelen
-                  ? "Meld je hieronder lokaal aan; daarna ga je meteen naar Authentik koppelen."
-                  : "Lokaal aanmelden met gebruikersnaam, wachtwoord en code werkt altijd."}
+                  ? t("login.oidc.thenLink")
+                  : t("login.oidc.localAlways")}
               </span>
             </Alert>
           )}
           {authentikDown && !oidcError && (
             <Alert kind="info">
-              Authentik antwoordt nu niet. Meld je hieronder lokaal aan met gebruikersnaam, wachtwoord en code (of met het
-              break-glass-account).
+              {t("login.oidc.down")}
             </Alert>
           )}
           {error && <Alert>{error}</Alert>}
-          {!error && !oidcError && expired && <Alert kind="info">Je sessie is verlopen of beëindigd. Log opnieuw in; daarna ga je terug naar waar je was.</Alert>}
+          {!error && !oidcError && expired && <Alert kind="info">{t("login.expired")}</Alert>}
           {oidcOn && !needsCode && (
             <>
               <Button type="button" className="w-full" onClick={startOidc}>
-                {oidc.data?.button_label || "Inloggen met Authentik"}
+                {oidc.data?.button_label || t("login.oidc.button")}
               </Button>
               {!showLocal && (
                 <button
@@ -145,16 +146,16 @@ export default function LoginPage() {
                   className="block w-full text-center text-sm text-slate-500 hover:underline dark:text-slate-400"
                   onClick={() => setShowLocal(true)}
                 >
-                  Lokaal inloggen (noodweg)
+                  {t("login.local.show")}
                 </button>
               )}
             </>
           )}
           {oidcOn && !showLocal && !needsCode ? null : !needsCode ? (
             <>
-              {oidcOn && <p className="border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">Lokaal inloggen met wachtwoord en code, als Authentik niet bereikbaar is.</p>}
+              {oidcOn && <p className="border-t border-slate-200 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">{t("login.local.hint")}</p>}
               <div>
-                <Label htmlFor="username">Gebruikersnaam</Label>
+                <Label htmlFor="username">{t("login.username")}</Label>
                 <Input
                   id="username"
                   autoComplete="username"
@@ -165,7 +166,7 @@ export default function LoginPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="password">Wachtwoord</Label>
+                <Label htmlFor="password">{t("login.password")}</Label>
                 <Input
                   id="password"
                   type="password"
@@ -178,7 +179,7 @@ export default function LoginPage() {
             </>
           ) : (
             <div>
-              <Label htmlFor="code">Code uit je authenticator-app</Label>
+              <Label htmlFor="code">{t("login.code")}</Label>
               <Input
                 id="code"
                 inputMode="numeric"
@@ -195,7 +196,7 @@ export default function LoginPage() {
           )}
           {(!oidcOn || showLocal || needsCode) && (
             <Button type="submit" disabled={busy} className="w-full" variant={oidcOn && !needsCode ? "secondary" : undefined}>
-              {busy ? "Bezig…" : needsCode ? "Bevestigen" : "Inloggen"}
+              {busy ? t("login.busy") : needsCode ? t("login.confirm") : t("login.submit")}
             </Button>
           )}
           {needsCode && (
@@ -209,7 +210,7 @@ export default function LoginPage() {
                 setError(null);
               }}
             >
-              Terug
+              {t("login.back")}
             </Button>
           )}
           {!needsCode && (!oidcOn || showLocal) && (
@@ -221,7 +222,7 @@ export default function LoginPage() {
                 setRecovering(true);
               }}
             >
-              Wachtwoord vergeten of kan niet inloggen?
+              {t("login.forgot")}
             </button>
           )}
           {needsCode && (
@@ -235,7 +236,7 @@ export default function LoginPage() {
                 setRecovering(true);
               }}
             >
-              Authenticator-app kwijt?
+              {t("login.lostApp")}
             </button>
           )}
         </form>
