@@ -269,6 +269,11 @@ roles:
           path: /usr/local/sbin/cssthema-account
           template: cssthema-account.sh.tmpl
           mode: "0755"
+      # Testronde 14/12: demodata ook op een cluster (test/lab).
+      - file:
+          path: /usr/local/sbin/cssthema-demo
+          template: cssthema-demo.sh.tmpl
+          mode: "0755"
       - command:
           title: mappen voor de bestanden van cssthema
           run: /usr/local/lib/clusterforge/cssthema-ctl.sh mappen
@@ -378,6 +383,7 @@ runbook:
     - { title: "Back-up van vóór de update terugzetten (eerst Versie terug op die commit)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh terugzetten", on: vip }
     - { title: "cssthema herstarten", run: "systemctl try-restart cf-cssthema-api", on: all }
     - { title: "Accounts van het dashboard", run: "cssthema-account lijst" }
+    - { title: "Demodata toevoegen (test- of labcluster)", run: "cssthema-demo", on: vip }
     - { title: "Nieuw account (pas e-mail en rol aan)", run: "cssthema-account nieuw naam@jouwdomein.be --rol admin" }
     - { title: "Account resetten: tijdelijk wachtwoord, MFA gewist (pas e-mail aan)", run: "cssthema-account reset naam@jouwdomein.be" }
     - { title: "Oude PostgreSQL cssthemaoud opruimen (eerst een back-up; daarna geen terugweg meer naar de oude cssthema)", run: "/usr/local/lib/clusterforge/cssthema-ctl.sh oud-opruimen", on: all }

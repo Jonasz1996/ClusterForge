@@ -97,6 +97,8 @@ func TestRenderCssthema(t *testing.T) {
 			"alembic upgrade head", "EnvironmentFile=-/etc/cf-cssthema/cssthema.env", "Restart=always", "User=cssthema",
 			"uvicorn cssthema.main:app --host 127.0.0.1 --port 8000",
 			"ExecStartPost=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-start"},
+		// Testronde 14/12: demodata ook op een cluster.
+		"/usr/local/sbin/cssthema-demo": {`exec "$VENV/bin/cssthema-demo" "$@"`, "/etc/cf-cssthema/cssthema.env"},
 		"/etc/systemd/system/cf-cssthema-worker.service": {"ExecCondition=+/usr/local/lib/clusterforge/cssthema-ctl.sh worker-mag",
 			"arq cssthema.worker.WorkerSettings", "PartOf=cf-cssthema-api.service", "Restart=always"},
 		"/etc/systemd/system/cf-cssthema-backup.timer":   {"OnCalendar=*-*-* 03:25"},
