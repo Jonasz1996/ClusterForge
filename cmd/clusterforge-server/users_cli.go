@@ -55,7 +55,7 @@ func userList() error {
 		return err
 	}
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(w, "GEBRUIKER\tROL\t2FA\tSOORT\tAUTHENTIK\tSTAAT\tLAATSTE LOGIN\tNOTITIE")
+	_, _ = fmt.Fprintln(w, "USER\tROLE\t2FA\tKIND\tAUTHENTIK\tSTATE\tLAST SIGN-IN\tNOTE")
 	yes := func(b bool, y, n string) string {
 		if b {
 			return y
@@ -63,7 +63,7 @@ func userList() error {
 		return n
 	}
 	for _, r := range rows {
-		last := "nooit"
+		last := "never"
 		if r.LastLogin.After(time.Unix(0, 0)) {
 			last = r.LastLogin.Local().Format("2006-01-02 15:04")
 		}
@@ -71,16 +71,17 @@ func userList() error {
 		if r := []rune(note); len(r) > 40 {
 			note = string(r[:39]) + "…"
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Username, r.Role, yes(r.Totp, "ja", "nee"),
-			yes(r.BreakGlass, "break-glass", "gewoon"), yes(r.Linked, "gekoppeld", "-"), yes(r.Disabled, "uitgeschakeld", "actief"), last, note)
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Username, r.Role, yes(r.Totp, "yes", "no"),
+			yes(r.BreakGlass, "break-glass", "normal"), yes(r.Linked, "linked", "-"), yes(r.Disabled, "disabled", "active"), last, note)
 	}
 	return w.Flush()
 }
 
 // userBreakGlass (backlog 338): `user break-glass <naam> aan|uit`.
 func userBreakGlass(args []string) error {
-	if len(args) != 2 || (args[1] != "aan" && args[1] != "uit") {
-		return errors.New("gebruik: clusterforge-server user break-glass <naam> aan|uit")
+	on := len(args) == 2 && (args[1] == "on" || args[1] == "aan")
+	if len(args) != 2 || (!on && args[1] != "off" && args[1] != "uit") {
+		return errors.New("usage: clusterforge-server user break-glass <name> on|off")
 	}
 	ctx := context.Background()
 	_, authSvc, done, err := cliStore(ctx)
@@ -88,17 +89,17 @@ func userBreakGlass(args []string) error {
 		return err
 	}
 	defer done()
-	u, err := authSvc.SetBreakGlassByCLI(ctx, args[0], args[1] == "aan")
+	u, err := authSvc.SetBreakGlassByCLI(ctx, args[0], on)
 	if errors.Is(err, auth.ErrUnknownUser) {
-		return fmt.Errorf("gebruiker %q bestaat niet (clusterforge-server user list)", args[0])
+		return fmt.Errorf("user %q does not exist (clusterforge-server user list)", args[0])
 	}
 	if err != nil {
 		return err
 	}
 	if u.BreakGlass {
-		fmt.Printf("%s is nu het break-glass-account: altijd beheerder, nooit aan Authentik gekoppeld; elke login geeft een kritieke melding.\n", u.Username)
+		fmt.Printf("%s is now the break-glass account: always admin, never linked to Authentik; every sign-in raises a critical notification.\n", u.Username)
 	} else {
-		fmt.Printf("%s is geen break-glass-account meer.\n", u.Username)
+		fmt.Printf("%s is no longer the break-glass account.\n", u.Username)
 	}
 	return nil
 }
@@ -109,10 +110,12 @@ func userBreakGlass(args []string) error {
 // een tweede account (bv. break-glass) zonder webinterface.
 func userCreate(args []string) error {
 	fs := flag.NewFlagSet("user create", flag.ContinueOnError)
-	role := fs.String("rol", "viewer", "rol: admin (beheerder) of viewer (alleen-lezen)")
-	ttl := fs.Duration("geldig", 24*time.Hour, "hoe lang het tijdelijke wachtwoord werkt (hoogstens 24h)")
+	role := fs.String("role", "viewer", "role: admin or viewer (read-only)")
+	fs.StringVar(role, "rol", "viewer", "same as -role")
+	ttl := fs.Duration("valid", 24*time.Hour, "how long the temporary password works (at most 24h)")
+	fs.DurationVar(ttl, "geldig", 24*time.Hour, "same as -valid")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "gebruik: clusterforge-server user create <naam> [-rol admin|viewer] [-geldig 24h]")
+		fmt.Fprintln(os.Stderr, "usage: clusterforge-server user create <name> [-role admin|viewer] [-valid 24h]")
 		fs.PrintDefaults()
 	}
 	var name string
@@ -127,10 +130,10 @@ func userCreate(args []string) error {
 	}
 	if name == "" {
 		fs.Usage()
-		return errors.New("geef een gebruikersnaam")
+		return errors.New("give a username")
 	}
 	if *role != "admin" && *role != "viewer" {
-		return errors.New("-rol is admin of viewer")
+		return errors.New("-role is admin or viewer")
 	}
 	ctx := context.Background()
 	_, authSvc, done, err := cliStore(ctx)
@@ -142,8 +145,8 @@ func userCreate(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("gebruiker %s aangemaakt met rol %s\n", res.User.Username, res.User.Role)
-	fmt.Printf("tijdelijk wachtwoord (één keer, tot %s): %s\n", res.ExpiresAt.Local().Format("2006-01-02 15:04"), res.TempPassword)
-	fmt.Println("Bij de eerste login stelt de gebruiker een eigen wachtwoord en 2FA in. Dit wachtwoord wordt nergens bewaard.")
+	fmt.Printf("user %s created with role %s\n", res.User.Username, res.User.Role)
+	fmt.Printf("temporary password (works once, until %s): %s\n", res.ExpiresAt.Local().Format("2006-01-02 15:04"), res.TempPassword)
+	fmt.Println("At the first sign-in, the user sets their own password and two-factor authentication. This password is not stored anywhere.")
 	return nil
 }

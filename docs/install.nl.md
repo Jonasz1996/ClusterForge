@@ -62,7 +62,7 @@ Het script vraagt een gebruikersnaam en wachtwoord voor het eerste beheerdersacc
 cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create -username admin
 ```
 
-Open `http://<deze machine>:8080`, meld je aan en zet tweestapsverificatie aan.
+Open `http://<deze machine>:8080` en meld je aan. Een beheerdersaccount stelt bij de eerste aanmelding tweestapsverificatie in (een authenticator-app).
 
 !!! warning "Bewaar je hoofdsleutel"
     `CF_MASTER_KEY` in `.env` versleutelt de opgeslagen geheimen (Proxmox-token, Git-tokens, ...). Bewaar een kopie buiten de machine. Zonder moet je die geheimen opnieuw invullen.

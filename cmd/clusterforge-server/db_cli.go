@@ -45,7 +45,7 @@ func dbSelfHealRun(ctx context.Context, svc *databases.Service, args []string) e
 			return err
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-		_, _ = fmt.Fprintln(w, "CLUSTER\tSLUG\tNODES\tSTAND")
+		_, _ = fmt.Fprintln(w, "CLUSTER\tSLUG\tNODES\tMODE")
 		for _, r := range rows {
 			_, _ = fmt.Fprintf(w, "%s\t%s\t%d\t%s\n", r.Name, r.Slug, r.Nodes, selfHealWord(r.Mode))
 		}
@@ -58,7 +58,7 @@ func dbSelfHealRun(ctx context.Context, svc *databases.Service, args []string) e
 		if err := svc.SetSelfHealMode(ctx, events.System(), id, args[1]); err != nil {
 			return err
 		}
-		fmt.Printf("Vastgelopen MariaDB op %s: %s\n", args[0], selfHealWord(args[1]))
+		fmt.Printf("Stuck MariaDB on %s: %s\n", args[0], selfHealWord(args[1]))
 		return nil
 	}
 	return usage()
@@ -67,11 +67,11 @@ func dbSelfHealRun(ctx context.Context, svc *databases.Service, args []string) e
 func selfHealWord(mode string) string {
 	switch mode {
 	case databases.SelfHealAuto:
-		return "zelf herstellen (auto)"
+		return "heal automatically (auto)"
 	case databases.SelfHealNotify:
-		return "alleen melden (notify)"
+		return "notify only (notify)"
 	case databases.SelfHealOff:
-		return "uit (off)"
+		return "off (off)"
 	}
 	return mode
 }

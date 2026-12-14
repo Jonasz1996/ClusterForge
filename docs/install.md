@@ -62,7 +62,7 @@ The installer asks for a username and password for the first admin account. Skip
 cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create -username admin
 ```
 
-Open `http://<this machine>:8080`, sign in and turn on two-factor authentication.
+Open `http://<this machine>:8080` and sign in. An admin account sets up two-factor authentication (an authenticator app) at its first sign-in.
 
 !!! warning "Keep your master key"
     `CF_MASTER_KEY` in `.env` encrypts stored secrets (Proxmox token, Git tokens, ...). Keep a copy outside the machine. Without it, you have to enter those secrets again.

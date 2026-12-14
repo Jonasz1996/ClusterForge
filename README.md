@@ -61,7 +61,7 @@ ClusterForge is a single Go binary with PostgreSQL, NATS (embedded) and Victoria
 
 ## After installing
 
-Sign in with the admin account the installer created, turn on two-factor authentication, install the agent on a node (Nodes → Install agent) and connect Proxmox (Settings → Proxmox connection).
+Sign in with the admin account the installer created and set up two-factor authentication (asked at the first sign-in), then install the agent on a node (Nodes → Install agent) and connect Proxmox (Settings → Proxmox connection).
 
 Put ClusterForge behind a reverse proxy with TLS and set `CF_SECURE_COOKIES=true` in `/opt/clusterforge/.env`. Keep a copy of `.env` outside the machine: it holds `CF_MASTER_KEY`, which encrypts stored secrets. Prefer to do it by hand, or build from source? See [Installation](docs/install.md).
 

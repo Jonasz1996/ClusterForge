@@ -15,6 +15,11 @@ A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z`
 - `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.
 - Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation.
 
+### Fixed
+- Test install 14/12: the command line (`clusterforge-server admin create`, `user ...`, `db selfheal`) speaks English; `admin create` asks for the password also without a terminal and explains what to do when standard input is empty; the old Dutch flags (`-rol`, `-geldig`, `-gebruiker`, `aan|uit`) keep working next to `-role`, `-valid`, `-user`, `on|off`.
+- An admin created with `admin create` must set up two-factor authentication at the first sign-in before it can do anything else.
+- The sign-in page follows the installation's default language before you sign in (and sets `<html lang>`); the "session expired" notice and the return to the previous page work again in English.
+
 ### Changed
 - The release workflow runs when you publish a release on GitHub and no longer creates one itself; `deploy/install.sh` is replaced by the one-line installers.
 

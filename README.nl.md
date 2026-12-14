@@ -59,7 +59,7 @@ De meeste HA-opstellingen buiten Kubernetes zijn een hoop zelfgeschreven keepali
 
 ## Na het installeren
 
-Meld je aan met het beheerdersaccount dat het script maakte, zet tweestapsverificatie aan, installeer de agent op een node (Nodes → Agent installeren) en koppel Proxmox (Instellingen → Proxmox-koppeling).
+Meld je aan met het beheerdersaccount dat het script maakte en stel tweestapsverificatie in (gevraagd bij de eerste aanmelding); installeer daarna de agent op een node (Nodes → Agent installeren) en koppel Proxmox (Instellingen → Proxmox-koppeling).
 
 Zet ClusterForge achter een reverse proxy met TLS en zet `CF_SECURE_COOKIES=true` in `/opt/clusterforge/.env`. Bewaar een kopie van `.env` buiten de machine: daarin staat `CF_MASTER_KEY`, die de opgeslagen geheimen versleutelt. Liever met de hand, of zelf bouwen? Zie [Installatie](docs/install.nl.md).
 
