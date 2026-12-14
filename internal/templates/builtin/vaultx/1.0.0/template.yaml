@@ -44,9 +44,9 @@ params:
   - name: nodes
     type: int
     label: Aantal nodes
-    help: Patroni wil een meerderheid; met drie mag er één uitvallen.
+    help: Patroni wil een meerderheid; met drie mag er één uitvallen. Eén node (zonder HA) kan alleen in een cluster van omgeving lab of test.
     default: 3
-    choices: [3, 5]
+    choices: [1, 3, 5]
   - name: version
     type: string
     label: Versie van VaultX
@@ -63,13 +63,14 @@ params:
   - name: public_url
     type: string
     label: Publieke URL (nieuw cluster)
-    help: Zoals gebruikers VaultX openen, zonder slash, zoals https://vaultx.jouwdomein.be. Bij een overname komt de URL van de oude node en geldt deze niet.
+    help: Zoals gebruikers VaultX openen, zonder slash, zoals https://vaultx.jouwdomein.be. Verplicht bij een nieuw cluster. Bij een overname komt de URL van de oude node en geldt deze niet.
     optional: true
+    required_if: nieuw
     pattern: 'https?://[A-Za-z0-9.:-]+'
   - name: oidc_issuer
     type: string
     label: OIDC-issuer (nieuw cluster)
-    help: De issuer van de Authentik-provider, met slash. Bij een overname komen de OIDC-instellingen van de oude node.
+    help: Optioneel. De issuer van de Authentik-provider, met slash; leeg is alleen lokaal inloggen (wachtwoord en MFA), dat altijd blijft werken. Bij een overname komen de OIDC-instellingen van de oude node.
     optional: true
     pattern: 'https?://[^\s''"]+'
   - name: oidc_client_id
@@ -233,7 +234,7 @@ syncs:
 
 # VaultX start pas na de overname; daarom controleert de uitrol alleen het VIP.
 checks:
-  - vip_owned: { vip: "{{ .params.vip }}", within: 120s }
+  - vip_owned: { vip: "{{ .params.vip }}", within: 300s }
 
 services:
   - { name: vaultx, kind: app, unit: cf-vaultx, port: 80 }

@@ -10,7 +10,7 @@ import (
 // TestCheckSingleDatabase (wens 14/12): homepage en cssthema met één node
 // alleen in lab en test.
 func TestCheckSingleDatabase(t *testing.T) {
-	for _, name := range []string{"homepage", "cssthema"} {
+	for _, name := range []string{"homepage", "cssthema", "vaultx"} {
 		tpl, ok := templates.Latest(name)
 		if !ok {
 			t.Fatalf("geen template %s", name)
@@ -18,6 +18,9 @@ func TestCheckSingleDatabase(t *testing.T) {
 		in := map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "nodes": 1}
 		if name == "cssthema" {
 			in["trusted_proxies"] = "192.0.2.10"
+		}
+		if name == "vaultx" {
+			in["public_url"] = "https://vaultx.example.be"
 		}
 		values, err := tpl.Validate(in)
 		if err != nil {
