@@ -53,7 +53,9 @@ Doel: drie nodes (de bestaande wordt node 1), overname **zonder verlies**.
 - **Syncs** (elke minuut, van de VIP-node, zonder `--delete`):
   `cssthema-instellingen` (`/opt/cf-cssthema/files/`) en
   `cssthema-bestanden` (`/var/lib/cssthema/`, zonder
-  `geinstalleerde-commit` en `laatste-backup`).
+  `geinstalleerde-commit`). `laatste-backup` gaat wel mee: de nachtelijke
+  back-up draait sinds de webcheck van 13/12 op de VIP-node en zet daar het
+  tijdstip dat het dashboard toont.
 - **Keepalived** met `nopreempt` en `cssthema-ctl.sh check` (nginx +
   `/readyz`) zonder gewicht: een ongezonde node geeft het VIP af, een gezonde
   VIP-node houdt het. Terugspringen zou het VIP naar een node brengen die de
@@ -62,9 +64,9 @@ Doel: drie nodes (de bestaande wordt node 1), overname **zonder verlies**.
 - **ufw**: als ufw actief is, regels voor etcd, Patroni, PostgreSQL, SSH
   (syncs) en VRRP tussen de nodes.
 - **Back-up**: `cf-cssthema-backup.timer` elke nacht; alleen de node met het
-  database-VIP maakt `pg_dump -Fc`, `css-files.tar.gz`, `storage.tar.gz`,
-  de instellingen en de commit in `/var/backups/cf-cssthema` (0700),
-  laatste 14.
+  VIP van cssthema maakt `pg_dump -Fc` (via het db-VIP), `css-files.tar.gz`,
+  `storage.tar.gz`, de instellingen en de commit in `/var/backups/cf-cssthema`
+  (0700), laatste 14, en zet daarna `/var/lib/cssthema/laatste-backup`.
 
 Venster: een bestand dat in de laatste minuut vóór een onverwachte uitval
 van de VIP-node gemaakt werd, staat nog niet op de andere nodes.
