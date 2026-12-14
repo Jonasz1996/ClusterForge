@@ -1,6 +1,6 @@
 # Documentatie
 
-Wat waar staat. De [handleiding](handleiding.md) legt uit wat ClusterForge doet en hoe je het gebruikt (Engels: [README](../README.md) en de documentatiesite in `website/`); hier staan de aparte handleidingen en de ontwerpen.
+Wat waar staat. De [handleiding](handleiding.md) legt uit wat ClusterForge doet en hoe je het gebruikt (Engels: [README](../README.md) en de documentatiesite: de Engels/Nederlandse pagina's `*.md`/`*.nl.md` in deze map, zie `mkdocs.yml`); hier staan de aparte handleidingen en de ontwerpen.
 
 ## Installeren en bijwerken
 

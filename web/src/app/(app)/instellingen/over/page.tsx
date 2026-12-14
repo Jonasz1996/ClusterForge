@@ -72,10 +72,16 @@ function VersionCard({ d }: { d: AboutStatus }) {
   );
 }
 
+const SPONSOR_URL = "https://github.com/sponsors/Jonasz1996";
+const COFFEE_URL = "https://buymeacoffee.com/jbogaertlabs";
+const supportButton =
+  "inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700";
+
 function LinksCard({ s }: { s: AboutSettings }) {
   const t = useT();
   const docs = externalHref(s.docs_url);
-  const coffee = externalHref(s.coffee_url);
+  // Steunen (14/12): vaste knoppen; een eigen koffielink in de instellingen wint.
+  const coffee = externalHref(s.coffee_url) ?? COFFEE_URL;
   return (
     <Card title={t("about.links.title")}>
       <div className="space-y-4 text-sm">
@@ -88,14 +94,17 @@ function LinksCard({ s }: { s: AboutSettings }) {
         ) : (
           <p className="text-slate-500">{t("about.links.noDocs")}</p>
         )}
-        {coffee && (
-          <p className="text-slate-600 dark:text-slate-400">
-            {t("about.links.coffeeText")}{" "}
-            <a href={coffee} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap underline">
+        <div className="space-y-2">
+          <p className="text-slate-600 dark:text-slate-400">{t("about.links.coffeeText")}</p>
+          <div className="flex flex-wrap gap-2">
+            <a href={SPONSOR_URL} target="_blank" rel="noopener noreferrer" className={supportButton}>
+              💖 {t("about.links.sponsor")}
+            </a>
+            <a href={coffee} target="_blank" rel="noopener noreferrer" className={supportButton}>
               ☕ {t("about.links.coffee")}
             </a>
-          </p>
-        )}
+          </div>
+        </div>
       </div>
     </Card>
   );

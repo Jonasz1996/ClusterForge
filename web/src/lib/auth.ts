@@ -79,7 +79,7 @@ export function useLogout() {
 // returnPath is de pagina om na het inloggen naar terug te keren: alleen een
 // pad binnen ClusterForge, nooit een ander adres.
 export function returnPath(search: string): string {
-  const t = new URLSearchParams(search).get(tr("l.auth.terug")) ?? "";
+  const t = new URLSearchParams(search).get("terug") ?? "";
   return t.startsWith("/") && !t.startsWith("//") && !t.startsWith("/\\") && !t.startsWith("/login") ? t : "/";
 }
 

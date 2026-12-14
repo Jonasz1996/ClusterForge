@@ -14,14 +14,15 @@ import { serve } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = new URL(".", import.meta.url).pathname;
-const outDir = process.argv[2] ?? join(here, "../../website/docs/assets/screenshots");
+const outDir = process.argv[2] ?? join(here, "../../docs/assets/screenshots");
 mkdirSync(outDir, { recursive: true });
 
 const shots = [
   { path: "/", name: "overview" },
   { path: "/clusters", name: "clusters" },
   { path: "/nodes", name: "nodes" },
-  { path: "/instellingen/over", name: "about-updates" },
+  { path: "/updates", name: "updates" },
+  { path: "/back-ups", name: "backups" },
 ];
 
 const srv = await serve(join(here, "../out"));
@@ -64,8 +65,10 @@ for (const locale of ["en", "nl"]) {
     await page.goto(base + s.path);
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(800);
-    await page.screenshot({ path: join(outDir, `${s.name}.${locale}.png`) });
-    console.log(`${s.name}.${locale}.png`);
+        // Engels zonder taal in de naam (README.md), Nederlands met .nl (README.nl.md).
+    const file = locale === "en" ? `${s.name}.png` : `${s.name}.${locale}.png`;
+    await page.screenshot({ path: join(outDir, file) });
+    console.log(file);
   }
   await ctx.close();
 }

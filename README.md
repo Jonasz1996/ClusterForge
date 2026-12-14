@@ -1,81 +1,112 @@
-# ClusterForge
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="ClusterForge" width="96">
+</p>
 
-**One web interface to manage, monitor, deploy and maintain classic Linux high-availability clusters** — Proxmox, Debian/Ubuntu, Keepalived, shared databases (Galera, Patroni), Docker and cron clusters — without turning your homelab or small datacenter into Kubernetes.
+<h1 align="center">ClusterForge</h1>
 
-[Nederlands](README.nl.md) · [Documentation](website/docs/index.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+<p align="center">
+  <b>A homelab manager for Proxmox and Linux nodes: clusters with high availability, updates, backups, firewall and monitoring from one place.</b><br>
+  English · <a href="README.nl.md">Nederlands</a>
+</p>
 
-> **Status:** pre-1.0. ClusterForge runs a real homelab every day, but APIs and templates can still change between minor versions. Read the [changelog](CHANGELOG.md) before you update.
+<p align="center">
+  <a href="https://github.com/jbogaert-labs/clusterforge/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/clusterforge?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/clusterforge" alt="License"></a>
+  <!-- Activated after the security test round:
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/clusterforge"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/clusterforge/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/clusterforge/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/clusterforge/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
+  <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
+  -->
+</p>
 
-![ClusterForge demo](website/docs/assets/screenshots/demo.gif)
+<p align="center">
+  <a href="https://docs.jbogaert.be/clusterforge/"><b>📖 Documentation</b></a> ·
+  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
+  <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
+</p>
 
-| Overview | Clusters |
+<p align="center">
+  <img src="docs/assets/screenshots/overview.png" alt="ClusterForge overview" width="900">
+</p>
+
+<details>
+<summary>More screenshots</summary>
+
+| | |
 |---|---|
-| ![Overview](website/docs/assets/screenshots/overview.en.png) | ![Clusters](website/docs/assets/screenshots/clusters.en.png) |
-| **Nodes** | **About & updates** |
-| ![Nodes](website/docs/assets/screenshots/nodes.en.png) | ![About & updates](website/docs/assets/screenshots/about-updates.en.png) |
+| ![Clusters](docs/assets/screenshots/clusters.png) | ![Nodes](docs/assets/screenshots/nodes.png) |
+| ![Updates](docs/assets/screenshots/updates.png) | ![Backups](docs/assets/screenshots/backups.png) |
 
-<sub>Screenshots use made-up demo data (`web/demo`), not a real environment. Parts of the interface are still being translated from Dutch.</sub>
+<sub>Screenshots with made-up demo data.</sub>
 
-## Why ClusterForge
+</details>
 
-Most HA setups outside Kubernetes are a pile of hand-written keepalived configs, database replicas and cron jobs. ClusterForge gives them one place:
+> [!WARNING]
+> **Experimental.** ClusterForge manages my own 5-node Proxmox homelab every day, but it changes fast and makes real changes on your servers (packages, firewall, databases). Start on test machines, keep backups, and expect breaking changes before v1.0.
 
-- **Inventory and health** — clusters, nodes, VIPs and services with a health score and the reason behind every warning.
-- **Templates and deployment** — PostgreSQL (Patroni), MariaDB (Galera), Nginx, Docker, cron and your own applications, rolled out on Proxmox VMs or containers.
-- **Drift detection and GitOps** — see what differs from the template, review a plan, apply it node by node with the VIP owner last.
-- **Failover and backup testing** — kill keepalived, measure how long the VIP takes to move; restore a backup in a sandbox and verify it.
-- **What broke** — a timeline of changes, symptoms and likely causes per incident.
-- **Security** — CrowdSec, firewall per node, vulnerability scans, audit log.
-- **A small agent** on every node (metrics, commands, status) instead of SSH everywhere.
-- **Plugins** — every feature outside the core can be switched off; nothing of it runs when it is off.
-- **Multilingual** — English and Dutch, per user, with translation files.
+## Key features
 
-ClusterForge is a single Go binary with PostgreSQL, NATS (embedded) and VictoriaMetrics. The web interface is Next.js.
+- **Clusters with HA**: 3-node app clusters with a shared virtual IP, PostgreSQL (Patroni) or MariaDB (Galera) with automatic failover and self-healing.
+- **Lightweight agent** on every node: inventory, health, package updates and commands, no SSH keys needed.
+- **Updates you can trust**: a database dump or snapshot before app updates (on by default when the database changes), rolling updates node by node.
+- **Backups**: nightly dumps of the databases it manages, Proxmox and PBS backups in view, and restore tests in a sandbox.
+- **Firewall and hardening** per node, with automatic rollback when a check fails after applying.
+- **Monitoring**: Zabbix integration, a security overview (SOC) and notifications via ntfy and mail.
+- **Publishing**: put an app online behind your reverse proxy (Nginx Proxy Manager) and SSO (Authentik) in a few clicks.
+- **App catalogue**: install the other jbogaert-labs apps as HA packages. English and Dutch interface.
 
 ## Quick start
 
-Requirements: a Linux VM or container with Docker and the Compose plugin, 2 GB RAM, 10 GB disk.
-
-```sh
-curl -fsSL https://github.com/Jonasz1996/ClusterForge/releases/latest/download/install.sh | sudo sh
+**Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
+```bash
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
 ```
 
-Then create the first admin account and open `http://127.0.0.1:8080` (use `CF_BIND=0.0.0.0` before `sudo sh` to listen on your LAN):
+**Windows** (PowerShell, with Docker Desktop): `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex`
 
-```sh
-cd /opt/clusterforge && sudo docker compose exec server clusterforge-server admin create
-```
+The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts ClusterForge.
+Running the same command again updates it; your `.env` is never overwritten.
+It then asks for the first admin account (which sets up two-factor authentication at its first sign-in) and prints the URL to open.
 
-Put ClusterForge behind a reverse proxy with TLS and set `CF_SECURE_COOKIES=true` in `/opt/clusterforge/.env`. Keep a copy of `.env` outside the machine: it holds `CF_MASTER_KEY`, which encrypts stored secrets.
+## Requirements
 
-Prefer to do it by hand? See [Installation](website/docs/install.md) (Docker Compose, Proxmox LXC, building from source).
+| | Minimum | Recommended |
+|---|---|---|
+| CPU | 2 cores (amd64 or arm64) | 2-4 cores |
+| RAM | 1 GB | 2 GB |
+| Disk | 10 GB | 20 GB SSD |
+| Software | Docker with Compose v2 (the installer can install Docker) | Proxmox VE 8+ for the managed nodes |
 
-## Updating
+Measured at rest on a fresh install: about 410 MB RAM and 1.1 GB disk plus the images. With every optional part on (network scanner, all plugins, many nodes): 2 GB RAM and 20 GB minimum, 4 cores, 4 GB and 40 GB recommended. Windows with Docker Desktop needs 4 GB RAM. Details: [Installation](https://docs.jbogaert.be/clusterforge/install/#requirements).
 
-- **In the web interface:** Settings → About & updates shows new releases with their notes and updates with one click: database and configuration backup first, then the new image, a health check, and an automatic rollback if the new version is not healthy.
-- **From the command line:**
-  ```sh
-  curl -fsSL https://github.com/Jonasz1996/ClusterForge/releases/latest/download/install.sh | sudo sh -s -- update
-  ```
-- **ClusterForge as its own HA cluster:** the update rolls node by node from Settings → ClusterForge itself.
+## Other ways to install
 
-See [Updating](website/docs/update.md).
-
-## Privacy
-
-ClusterForge has **no telemetry**. It only connects out for what you configure (Proxmox, your Git repository, notifications, and — only if you set a release URL — an anonymous check for new releases). See [Privacy](website/docs/privacy.md).
+- **Docker Compose by hand**: download [`compose.yaml`](compose.yaml) and [`.env.example`](.env.example), fill in the secrets, `docker compose up -d`. See [Installation](https://docs.jbogaert.be/clusterforge/install/).
+- **Agent on your nodes**: after the first login, *Nodes → Install agent* shows a one-line command for each Linux host or LXC container.
+- **ClusterForge in HA**: run the server itself on 3 nodes with a shared VIP. See [High availability](https://docs.jbogaert.be/clusterforge/ha/).
 
 ## Documentation
 
-- [Installation](website/docs/install.md) · [Configuration](website/docs/configuration.md) · [Backup and restore](website/docs/backup.md) · [Updating](website/docs/update.md) · [FAQ](website/docs/faq.md)
-- The full Dutch handbook: [docs/handleiding.md](docs/handleiding.md)
+[Installation](https://docs.jbogaert.be/clusterforge/install/) ·
+[Agents](https://docs.jbogaert.be/clusterforge/agents/) ·
+[Clusters &amp; HA](https://docs.jbogaert.be/clusterforge/ha/) ·
+[Updating](https://docs.jbogaert.be/clusterforge/updating/) ·
+[Security](https://docs.jbogaert.be/clusterforge/security/)
 
-## Contributing and support
+## Security
 
-Bug reports and feature requests are welcome through [issues](../../issues/new/choose). Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and report security problems privately as described in [SECURITY.md](SECURITY.md).
+Found a vulnerability? Please **do not** open a public issue. Report it privately as described in [SECURITY.md](SECURITY.md).
 
-If ClusterForge saves you time and you want to keep receiving patches, new features and new projects, consider buying me a coffee (link in Settings → About & updates).
+## Support the project
+
+ClusterForge is free. If it helps you, you can [💖 sponsor me on GitHub](https://github.com/sponsors/Jonasz1996) or [☕ buy me a coffee](https://buymeacoffee.com/jbogaertlabs). It keeps the updates coming.
+
+## About this project
+
+Built by a sysadmin as a homelab hobby, developed with the help of AI (Claude) and tested daily on a multi-node Proxmox cluster.
+The code is largely "vibe-coded" with Claude: I design, test and run it, the AI writes most of the code. Review it like you would any young project before trusting it with important data.
 
 ## License
 
-ClusterForge is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You can use, change and share it; if you offer a changed version to others over a network, you must publish your changes under the same license.
+[GNU AGPL-3.0](LICENSE). You may use, change and share it; if you offer a modified version as a service, you must share your changes too.

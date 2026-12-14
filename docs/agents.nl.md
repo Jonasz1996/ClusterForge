@@ -7,7 +7,7 @@ Elke node draait een kleine `cf-agent`. Deze pagina gaat over installeren, hoe r
 Maak in ClusterForge een aanmeldtoken (Nodes → Node toevoegen). Het venster toont het exacte commando voor je server. Wil je installeren met een script van GitHub in plaats van van je server (aanbevolen als je de release zelf wilt nakijken):
 
 ```sh
-curl -fsSLO https://github.com/<org>/<repo>/releases/download/vX.Y.Z/agent.sh
+curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
 sudo sh agent.sh --server https://clusterforge.example --token cfe_...
 ```
 

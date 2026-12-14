@@ -6,7 +6,7 @@ Most settings live in the web interface (Settings). The server itself is configu
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | — (required) | Password of the bundled PostgreSQL |
 | `CF_MASTER_KEY` | — | 64 hex characters (`openssl rand -hex 32`); encrypts stored secrets |
-| `CF_IMAGE` | — | The image and tag that runs, e.g. `ghcr.io/<org>/clusterforge-server:v1.2.0` |
+| `CF_IMAGE` | — | The image and tag that runs, e.g. `ghcr.io/jbogaert-labs/clusterforge-server:v1.2.0` |
 | `CF_BIND` | `127.0.0.1` | Address of the web interface on the host |
 | `CF_SECURE_COOKIES` | `true` | `false` only while testing without TLS |
 | `CF_TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-For` from your reverse proxy |
@@ -15,7 +15,7 @@ Most settings live in the web interface (Settings). The server itself is configu
 | `CF_TEST_WINDOW` | `zo 03:00-05:00` | Window for scheduled failover and backup tests |
 | `CF_VM_RETENTION` | `90d` | How long metrics are kept |
 | `CF_DEFAULT_LANGUAGE` | `en` | Default language of the web interface (`en`, `nl`) |
-| `CF_RELEASES_URL` | — | Where to look for new releases (`https://github.com/<org>/<repo>`); empty = never |
+| `CF_RELEASES_URL` | — | Where to look for new releases (`https://github.com/jbogaert-labs/clusterforge`); empty = never |
 | `CF_RELEASES_IMAGE` | — | Image of the releases, without tag |
 | `CF_DOCS_URL` / `CF_COFFEE_URL` | — | Links on Settings → About & updates |
 | `TZ` | `Europe/Brussels` | Time zone of schedules |

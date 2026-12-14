@@ -52,6 +52,11 @@ export function PluginsCard({ isAdmin }: { isAdmin: boolean }) {
                   tOr(`plugin.${p.key}.name`, p.name)
                 )}
                 {p.enabled ? <Badge tone="green">{tr("common.aan_2")}</Badge> : <Badge>{tr("common.uit")}</Badge>}
+                {p.experimental && (
+                  <span title={tr("c.settings.pluginscard.experimental_hint")}>
+                    <Badge tone="amber">{tr("c.settings.pluginscard.experimental")}</Badge>
+                  </span>
+                )}
               </div>
               <p className="text-sm text-slate-600 dark:text-slate-400">{tOr(`plugin.${p.key}.description`, p.description)}</p>
               {(p.requires.length > 0 || p.containers.length > 0) && (

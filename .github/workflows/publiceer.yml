@@ -1,0 +1,19 @@
+# In de PRIVATE dev-repo. Start handmatig: Actions > Publiceer > Run workflow.
+# Laat dry_run AAN voor de eerste keer en kijk het artifact na (zie .publicignore).
+# Daarna publiceert Jonas de release zelf in jbogaert-labs/clusterforge; release.yml
+# daar bouwt de images bij "release: published".
+name: Publiceer
+on:
+  workflow_dispatch:
+    inputs:
+      version: {description: "Versie (bv 0.9.0)", required: true}
+      dry_run: {description: "Alleen controleren, niets pushen", type: boolean, default: true}
+jobs:
+  publish:
+    uses: jbogaert-labs/.github/.github/workflows/publish-to-public.yml@main
+    with:
+      version: ${{ inputs.version }}
+      public_repo: jbogaert-labs/clusterforge
+      dry_run: ${{ inputs.dry_run }}
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

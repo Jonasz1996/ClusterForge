@@ -167,7 +167,8 @@ var commitLike = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "fout:", err)
+		// Fouten uit de pakketten zijn nog Nederlands: de CLI is Engels.
+		fmt.Fprintln(os.Stderr, "error:", locale.Translate("en", err.Error()))
 		os.Exit(1)
 	}
 }
@@ -184,11 +185,11 @@ func run(args []string) error {
 	case "healthcheck":
 		return healthcheck()
 	case "update-script":
-		// Installaties zonder agent (deploy/install.sh update): het script
+		// Installaties zonder agent (docs/updating.md, één bepaalde versie): het script
 		// van de zelfupdate (back-up, nieuw image, healthcheck,
 		// terugdraaien), om op de host met sh te draaien.
 		if len(args) != 2 {
-			return errors.New("gebruik: clusterforge-server update-script <image>")
+			return errors.New("usage: clusterforge-server update-script <image>")
 		}
 		fmt.Print(selfhost.UpdateScript(args[1], 7*time.Minute, false))
 		return nil
@@ -226,7 +227,22 @@ func run(args []string) error {
 }
 
 func usage() error {
-	return errors.New(`gebruik: clusterforge-server <serve|migrate|admin create|user create <naam> [-rol admin|viewer]|user reset|user list|user break-glass <naam> aan|uit|db selfheal [<cluster> auto|notify|off]|healthcheck|update-script <image>|version>`)
+	return errors.New(`usage: clusterforge-server <command>
+
+  serve                                   run the server
+  migrate                                 run the database migrations
+  admin create -username <name> [-role admin|viewer]
+                                          create an account with a password you type (admins set up 2FA at first login)
+  user create <name> [-role admin|viewer] [-valid 24h]
+                                          create an account with a one-time temporary password
+  user reset <recovery code> | -user <name>
+                                          reset a locked-out account
+  user list                               list all accounts
+  user break-glass <name> on|off          mark the break-glass account
+  db selfheal [<cluster> auto|notify|off] show or set MariaDB self-healing
+  healthcheck                             exit 0 when the server is healthy
+  update-script <image>                   print the update script for that image
+  version                                 print the version`)
 }
 
 func newLogger(level string) *slog.Logger {
@@ -968,8 +984,8 @@ func goLoop(ctx context.Context, log *slog.Logger, name string, run func(context
 func serveSafe() (err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			fmt.Fprintf(os.Stderr, "panic in de server: %v\n%s", p, debug.Stack())
-			err = fmt.Errorf("panic in de server: %v", p)
+			fmt.Fprintf(os.Stderr, "panic in the server: %v\n%s", p, debug.Stack())
+			err = fmt.Errorf("panic in the server: %v", p)
 		}
 	}()
 	return serve()
@@ -1082,23 +1098,26 @@ func migrateOnly() error {
 	if err := store.Migrate(ctx, pool); err != nil {
 		return err
 	}
-	fmt.Println("migraties uitgevoerd")
+	fmt.Println("migrations done")
 	return nil
 }
 
 func adminCreate(args []string) error {
 	fs := flag.NewFlagSet("admin create", flag.ContinueOnError)
-	username := fs.String("username", "", "gebruikersnaam (verplicht)")
-	role := fs.String("role", "admin", "rol: admin of viewer")
+	username := fs.String("username", "", "username (required)")
+	role := fs.String("role", "admin", "role: admin or viewer")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if *username == "" {
-		return errors.New("-username is verplicht")
+		return errors.New("-username is required, e.g. admin create -username admin")
 	}
 	password, err := readPassword()
 	if err != nil {
 		return err
+	}
+	if n := len([]rune(password)); n < auth.MinPasswordLength {
+		return fmt.Errorf("the password has %d characters; use at least %d", n, auth.MinPasswordLength)
 	}
 
 	cfg, err := config.FromEnv()
@@ -1124,7 +1143,17 @@ func adminCreate(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("gebruiker %s aangemaakt met rol %s\n", u.Username, u.Role)
+	// Beheerders zonder tweede factor kunnen niet verder: bij de eerste
+	// login stellen ze eerst TOTP in (testronde 14/12).
+	if u.Role == store.UserRoleAdmin {
+		if _, err := pool.Exec(ctx, "UPDATE users SET must_setup_totp = true, updated_at = now() WHERE id = $1", u.ID); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("user %s created with role %s\n", u.Username, u.Role)
+	if u.Role == store.UserRoleAdmin {
+		fmt.Println("At the first sign-in, this account sets up two-factor authentication (an authenticator app) before it can do anything else.")
+	}
 	return nil
 }
 
@@ -1135,11 +1164,13 @@ func adminCreate(args []string) error {
 // webinterface niet bereikbaar is.
 func userReset(args []string) error {
 	fs := flag.NewFlagSet("user reset", flag.ContinueOnError)
-	ttl := fs.Duration("geldig", auth.TempPasswordTTL, "hoe lang het tijdelijke wachtwoord werkt (hoogstens 24h)")
-	byName := fs.String("gebruiker", "", "noodweg zonder code: deze gebruikersnaam resetten")
+	ttl := fs.Duration("valid", auth.TempPasswordTTL, "how long the temporary password works (at most 24h)")
+	fs.DurationVar(ttl, "geldig", auth.TempPasswordTTL, "same as -valid")
+	byName := fs.String("user", "", "emergency way without a code: reset this username")
+	fs.StringVar(byName, "gebruiker", "", "same as -user")
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "gebruik: clusterforge-server user reset <herstelcode>")
-		fmt.Fprintln(os.Stderr, "   of:   clusterforge-server user reset -gebruiker <naam>   (als de loginpagina niet bereikbaar is)")
+		fmt.Fprintln(os.Stderr, "usage: clusterforge-server user reset <recovery code>")
+		fmt.Fprintln(os.Stderr, "   or: clusterforge-server user reset -user <name>   (when the sign-in page is not reachable)")
 		fs.PrintDefaults()
 	}
 	// De code mag voor of na de vlaggen staan.
@@ -1156,11 +1187,11 @@ func userReset(args []string) error {
 	switch {
 	case code == "" && *byName == "":
 		fs.Usage()
-		return errors.New("geef de herstelcode van de loginpagina")
+		return errors.New("give the recovery code from the sign-in page")
 	case code != "" && *byName != "":
-		return errors.New("geef een herstelcode of -gebruiker, niet allebei")
+		return errors.New("give a recovery code or -user, not both")
 	case code != "" && !auth.LooksLikeCode(code):
-		return fmt.Errorf("%q is geen herstelcode (die ziet eruit als naam.ABCD-EFGH-JKLM-NPQR); de gebruiker vraagt er een aan via \"Wachtwoord vergeten of kan niet inloggen?\" op de loginpagina, of gebruik -gebruiker <naam>", code)
+		return fmt.Errorf("%q is not a recovery code (it looks like name.ABCD-EFGH-JKLM-NPQR); the user requests one with \"Forgot your password or cannot sign in?\" on the sign-in page, or use -user <name>", code)
 	}
 
 	cfg, err := config.FromEnv()
@@ -1191,48 +1222,50 @@ func userReset(args []string) error {
 	}
 	switch {
 	case errors.Is(err, auth.ErrUnknownCode):
-		return errors.New("deze herstelcode is onbekend, verlopen (na 24 uur) of al gebruikt; laat de gebruiker een nieuwe aanvragen")
+		return errors.New("this recovery code is unknown, expired (after 24 hours) or already used; let the user request a new one")
 	case errors.Is(err, auth.ErrUnknownUser) && code != "":
-		return fmt.Errorf("er bestaat geen account %q; de code is nu opgebruikt", name)
+		return fmt.Errorf("there is no account %q; the code is now used up", name)
 	case errors.Is(err, auth.ErrUnknownUser):
-		return fmt.Errorf("gebruiker %q bestaat niet", name)
+		return fmt.Errorf("user %q does not exist (clusterforge-server user list)", name)
 	case err != nil:
 		return err
 	}
-	fmt.Printf("Account %s is gereset.\n\n", res.User.Username)
-	fmt.Printf("  Tijdelijk wachtwoord: %s\n", res.TempPassword)
-	fmt.Printf("  Geldig tot:           %s (werkt één keer)\n\n", res.ExpiresAt.Local().Format("2006-01-02 15:04 MST"))
-	fmt.Println("Tweestapsverificatie staat uit en alle sessies zijn beëindigd.")
-	fmt.Println("Bij de volgende login moet de gebruiker een nieuw wachtwoord en een nieuwe TOTP instellen.")
-	fmt.Println("De reset staat in het logboek (user.reset).")
+	fmt.Printf("Account %s has been reset.\n\n", res.User.Username)
+	fmt.Printf("  Temporary password: %s\n", res.TempPassword)
+	fmt.Printf("  Valid until:        %s (works once)\n\n", res.ExpiresAt.Local().Format("2006-01-02 15:04 MST"))
+	fmt.Println("Two-factor authentication is off and all sessions have ended.")
+	fmt.Println("At the next sign-in, the user sets a new password and a new authenticator (TOTP).")
+	fmt.Println("The reset is in the audit log (user.reset).")
 	return nil
 }
 
 // readPassword vraagt het wachtwoord twee keer in een terminal, of leest één
-// regel van stdin als die geen terminal is (handig in scripts).
+// regel van stdin als die geen terminal is (handig in scripts). De vraag
+// staat altijd op stderr, ook zonder terminal (testronde 14/12).
 func readPassword() (string, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
+		fmt.Fprintln(os.Stderr, "Password (one line on standard input, at least 12 characters):")
 		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 		if err != nil && line == "" {
-			return "", fmt.Errorf("wachtwoord lezen van stdin: %w", err)
+			return "", errors.New("no password on standard input. Run it in a terminal (docker compose exec without -T, or with -it), or pipe the password: echo 'your password' | docker compose exec -T server clusterforge-server admin create -username admin")
 		}
 		return strings.TrimRight(line, "\r\n"), nil
 	}
-	fmt.Fprint(os.Stderr, "Wachtwoord: ")
+	fmt.Fprint(os.Stderr, "Password: ")
 	p1, err := term.ReadPassword(fd)
 	fmt.Fprintln(os.Stderr)
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprint(os.Stderr, "Herhaal wachtwoord: ")
+	fmt.Fprint(os.Stderr, "Repeat password: ")
 	p2, err := term.ReadPassword(fd)
 	fmt.Fprintln(os.Stderr)
 	if err != nil {
 		return "", err
 	}
 	if string(p1) != string(p2) {
-		return "", errors.New("wachtwoorden komen niet overeen")
+		return "", errors.New("the passwords do not match")
 	}
 	return string(p1), nil
 }

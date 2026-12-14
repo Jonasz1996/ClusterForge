@@ -16574,8 +16574,11 @@ type Plugin struct {
 	Default     bool   `json:"default"`
 	Description string `json:"description"`
 	Enabled     bool   `json:"enabled"`
-	Key         string `json:"key"`
-	Name        string `json:"name"`
+
+	// Experimental Nog niet stabiel: de webinterface toont het label Experimental
+	Experimental *bool  `json:"experimental,omitempty"`
+	Key          string `json:"key"`
+	Name         string `json:"name"`
 
 	// Requires Plugins die eerst aan moeten
 	Requires  []string   `json:"requires"`

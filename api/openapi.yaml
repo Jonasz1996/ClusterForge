@@ -16294,6 +16294,7 @@ components:
         description: { type: string }
         enabled: { type: boolean }
         default: { type: boolean, description: "De stand als niemand hem ooit aan- of uitzette" }
+        experimental: { type: boolean, description: "Nog niet stabiel: de webinterface toont het label Experimental" }
         requires: { type: array, items: { type: string }, description: "Plugins die eerst aan moeten" }
         containers: { type: array, items: { type: string }, description: "Containers of compose-profielen die hij nodig heeft" }
         web: { type: array, items: { type: string }, description: "Paden in de webinterface die bij hem horen" }

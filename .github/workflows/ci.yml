@@ -15,6 +15,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  docs:
+    name: Docs en installatiescripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-docs.txt
+      # De site zelf wordt buiten deze repo gepubliceerd (docs.jbogaert.be).
+      - run: mkdocs build --strict -d "$RUNNER_TEMP/site"
+      - run: test -f "$RUNNER_TEMP/site/install.sh" && test -f "$RUNNER_TEMP/site/install.ps1"
+      - run: shellcheck -S warning docs/install.sh
+      - name: install.ps1 parsen
+        shell: pwsh
+        run: |
+          $t = $null; $e = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/docs/install.ps1", [ref]$t, [ref]$e) | Out-Null
+          if ($e) { $e | ForEach-Object { Write-Error $_.ToString() }; exit 1 }
+
   go:
     name: Go
     runs-on: ubuntu-latest

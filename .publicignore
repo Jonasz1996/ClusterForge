@@ -1,0 +1,22 @@
+# Paden die NOOIT naar de publieke repo gaan (rsync-patronen). Paths never exported to the public repo.
+# interne plannen en Nederlandstalige werkdocumentatie (ook uitgesloten in mkdocs.yml exclude_docs)
+/BACKLOG.md
+/docs/README.md
+/docs/design/
+/docs/runbooks/
+/docs/handleiding.md
+/docs/aanmelden.md
+/docs/grafana.md
+/docs/grafana-dashboard.json
+/docs/install-proxmox-lxc.md
+/docs/meldingen.md
+/docs/powerbi.md
+/docs/prometheus.md
+/docs/recepten-bijwerken.md
+# de lijst met eigen namen voor de lekscan
+/.release-scan.local
+/.release-eigen
+# alleen voor de dev-repo
+/.github/workflows/publiceer.yml
+CLAUDE.md
+*.local.yml

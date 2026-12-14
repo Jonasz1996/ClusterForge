@@ -44,6 +44,8 @@ type Plugin struct {
 	Key         string
 	Name        string
 	Description string
+	// Experimental: nog niet stabiel (label in de webinterface, 14/12).
+	Experimental bool
 	// Default is de stand zonder rij in de tabel plugins.
 	Default    bool
 	Requires   []string
@@ -94,9 +96,9 @@ var Catalog = []Plugin{
 	{Key: "publicatie", Name: "Publicatie", Description: "Apps publiceren via Nginx Proxy Manager en Authentik: proxy hosts, certificaten, CSS-thema, verkeer en logins.",
 		Default: true, Loops: []string{"publish", "publish-feeds"}, API: []string{"/publish"}, Web: []string{"/publicatie"}, Events: []string{"publish."}},
 	// Jonas 13/12: WAN 80/443 naar NPM alleen nog vanaf Cloudflare.
-	{Key: "cloudflare", Name: "Extern publiceren via Cloudflare", Description: "De firewall laat WAN 80/443 naar NPM alleen toe vanaf Cloudflare. Publiceren maakt of controleert eerst het proxied record (oranje wolk) in Cloudflare, en elke 6 uur kijkt ClusterForge na of alle gepubliceerde namen nog proxied staan. NPM krijgt real_ip: alleen de reeksen van Cloudflare (elke dag opgehaald) zijn vertrouwd en het echte client-IP komt uit CF-Connecting-IP, zodat NPM, zijn logs, CrowdSec en de apps het echte IP zien. CrowdSec bant op de NPM-nodes nooit een adres van Cloudflare. RustDesk, TURN en torrent blijven rechtstreeks.",
+	{Key: "cloudflare", Experimental: true, Name: "Extern publiceren via Cloudflare", Description: "De firewall laat WAN 80/443 naar NPM alleen toe vanaf Cloudflare. Publiceren maakt of controleert eerst het proxied record (oranje wolk) in Cloudflare, en elke 6 uur kijkt ClusterForge na of alle gepubliceerde namen nog proxied staan. NPM krijgt real_ip: alleen de reeksen van Cloudflare (elke dag opgehaald) zijn vertrouwd en het echte client-IP komt uit CF-Connecting-IP, zodat NPM, zijn logs, CrowdSec en de apps het echte IP zien. CrowdSec bant op de NPM-nodes nooit een adres van Cloudflare. RustDesk, TURN en torrent blijven rechtstreeks.",
 		Default: true, Requires: []string{"publicatie"}, Loops: []string{"cloudflare"}, API: []string{"/cloudflare"}, Web: []string{"/publicatie/cloudflare"}, Events: []string{"cloudflare."}},
-	{Key: "kubernetes", Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
+	{Key: "kubernetes", Experimental: true, Name: "Kubernetes", Description: "k3s-clusters uitrollen en bewaken.",
 		Default: true, Loops: []string{"kub"}, API: []string{"/kubernetes"}, Web: []string{"/kubernetes"}, Events: []string{"kube."}},
 	{Key: "gitops", Name: "GitOps", Description: "Wijzigingen lezen uit en schrijven naar Git.",
 		Default: true, Loops: []string{"git"}, API: []string{"/gitops"}, Web: []string{"/gitops"}, Events: []string{"gitops."}},
@@ -123,13 +125,13 @@ var Catalog = []Plugin{
 		Default: true, Loops: []string{"vipbereik"}, Events: []string{"vipreach."}},
 	{Key: "zfs", Name: "ZFS-instellingen", Description: "ZFS op de Proxmox-hosts: de dnode-limiet van de ARC beheren en een alarm als arc_prune de CPU opeet.",
 		Default: true, Loops: []string{"zfstune"}, API: []string{"/zfs"}, Web: []string{"/proxmox/zfs"}, Events: []string{"zfs."}},
-	{Key: "firewallvereisten", Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",
+	{Key: "firewallvereisten", Experimental: true, Name: "Firewall-vereisten per app", Description: "Elke rol zegt wat hij op de firewall nodig heeft (uitgaande namen en poorten, LAN-toegang, port forwards, publiceren via NPM). ClusterForge toont het verschil met OPNsense als voorbeeld en checklist en zet het na bevestiging als aliassen en regels, met herstelpunt en terugdraaitimer. Beheertoegang (anti-lockout, Proxmox, ClusterForge, SSH, VLAN 90) raakt het nooit.",
 		Default: true, Requires: []string{"opnsense"}, Loops: []string{"netreqs"}, API: []string{"/firewall-requirements"}, Web: []string{"/opnsense/vereisten"}, Events: []string{"netreqs."}},
 	// Jonas 8/12: config-back-up van hosts en OPNsense.
 	{Key: "configbackup", Name: "Config-back-up", Description: "De configuratie van de nodes via de agent (Proxmox /etc/pve, /etc/network/interfaces, keepalived, ...) en van OPNsense-firewalls via de API: versleuteld bewaard met versies, verschil, vastzetten en terugzetten. Een ongewijzigde configuratie geeft geen nieuwe versie.",
 		Default: true, Loops: []string{"configbackup"}, API: []string{"/config-backups"}, Web: []string{"/config-backup"}, Events: []string{"configbackup."}},
 	// Jonas 8/12: de configbestanden van de clusters beheren.
-	{Key: "configbestanden", Name: "Configbestanden beheren", Description: "Per cluster en node de configbestanden uit de config-back-up: welke tussen de nodes verschillen, live bekijken, geschiedenis, vergelijken (versies, nu, tussen nodes) en bewerken of een oude inhoud terugzetten als taak, met kopie vooraf, controle (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen; bij een fout staat de vorige inhoud terug.",
+	{Key: "configbestanden", Experimental: true, Name: "Configbestanden beheren", Description: "Per cluster en node de configbestanden uit de config-back-up: welke tussen de nodes verschillen, live bekijken, geschiedenis, vergelijken (versies, nu, tussen nodes) en bewerken of een oude inhoud terugzetten als taak, met kopie vooraf, controle (nginx -t, keepalived -t, haproxy -c, sshd -t, ...) en herladen; bij een fout staat de vorige inhoud terug.",
 		Default: true, Requires: []string{"configbackup"}, API: []string{"/config-files"}, Web: []string{"/configbestanden"}, Events: []string{"configfile."}},
 	// Jonas 7/12 (groen licht 8/12): veiligheidskopie vóór updates.
 	{Key: "veiligheidskopie", Name: "Veiligheidskopie vóór updates", Description: "Bij Bijwerken de vinkjes Snapshot vooraf en Dump vooraf. Bij een update die de database kan migreren (nieuwe versie, cluster met database) staan ze standaard aan: een dump (pg_dump of mariadb-dump) onder 5 GB, daarboven alleen de Proxmox-snapshot. Ook updates uit Git krijgen dan vanzelf een kopie. Dumps volgen de bewaardagen van de database; snapshots van ClusterForge ouder dan 7 dagen ruimt de plugin op.",
@@ -142,27 +144,27 @@ var Catalog = []Plugin{
 		Default: true, API: []string{"/assistant"}, Web: []string{"/assistent"}, Events: []string{"assistant."}},
 	// Jonas 7/12: AI met het lokale model op de AI-machine (Ollama, Qwen).
 	// Standaard uit; ClusterForge werkt volledig zonder.
-	{Key: "ai", Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
+	{Key: "ai", Experimental: true, Name: "AI-assistent en AI-scan (lokaal model)", Description: "Vragen over ClusterForge aan het lokale model (Ollama op de AI-machine), een AI-scan van de hele toestand met impact en fixes, en de AI-API met scopes. De AI stelt acties alleen voor: elke actie pas na bevestiging, met auditlog. Vragen wachten op de GPU-vensters.",
 		Default: false, Loops: []string{"aiqueue"}, API: []string{"/ai"}, Web: []string{"/ai"}, Events: []string{"ai."}},
 	// Jonas 13/12: diagnose van het hele systeem met vijf ernstniveaus en
 	// een Ja/Nee per fix. De AI leest alleen; de vangrails (kill-switch,
 	// nooit firewall of SSH, nooit twee clusterleden tegelijk, snapshot
 	// vooraf) gelden voor elke fix van de AI.
-	{Key: "ai-diagnose", Name: "AI-diagnose (alleen lezen, Ja/Nee per fix)", Description: "Een diagnose van het hele systeem door de AI (lokale Ollama, of optioneel de API van Anthropic): bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek) met oorzaak, impact en een fix met het exacte commando of de diff. De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak met een snapshot vooraf, nooit op twee clusterleden tegelijk en nooit aan firewall of SSH. Met kill-switch. Ook de AI-CVE-check: elke nacht weegt de AI de open kwetsbaarheden (apt, images, app-mappen, pentest): uitbuitbaar, prioriteit en fix, met een knop Oplossen (rolling update met snapshot; Proxmox-hosts en PBS alleen advies).",
+	{Key: "ai-diagnose", Experimental: true, Name: "AI-diagnose (alleen lezen, Ja/Nee per fix)", Description: "Een diagnose van het hele systeem door de AI (lokale Ollama, of optioneel de API van Anthropic): bevindingen in vijf ernstniveaus (info, laag, middel, hoog, kritiek) met oorzaak, impact en een fix met het exacte commando of de diff. De AI leest alleen; een fix gebeurt pas na Ja, als gewone taak met een snapshot vooraf, nooit op twee clusterleden tegelijk en nooit aan firewall of SSH. Met kill-switch. Ook de AI-CVE-check: elke nacht weegt de AI de open kwetsbaarheden (apt, images, app-mappen, pentest): uitbuitbaar, prioriteit en fix, met een knop Oplossen (rolling update met snapshot; Proxmox-hosts en PBS alleen advies).",
 		Default: false, Requires: []string{"ai"}, API: []string{"/ai/diagnose", "/ai/cve"}, Web: []string{"/ai/diagnose", "/kwetsbaarheden/ai"},
 		Events: []string{"ai.diagnose_", "ai.cve_"}},
-	{Key: "ollama-toegang", Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
+	{Key: "ollama-toegang", Experimental: true, Name: "Toegang tot Ollama", Description: "De nodes van een mediacluster met de AI-assistent (en ClusterForge zelf met de plugin AI) mogen naar Ollama op de AI-machine: eigen firewallregels daar, alleen de Ollama-poort en alleen vanaf die nodes. Ollama zelf beheert ClusterForge niet.",
 		Default: true, Loops: []string{"ollamatoegang"}, API: []string{"/ollama-access"}, Web: []string{"/firewall/ollama"}, Events: []string{"ollama_access."}},
 	// Jonas 13/12: ModLab (repo game-modding, game-modding-werkbank) als app
 	// op één standalone host, met .env-geheimen, updates per commit-tag en
 	// een kopie vooraf. Later Lokale AI erbij op dezelfde host.
-	{Key: "modlab", Name: "ModLab", Description: "ModLab (game-modding) op één standalone host uitrollen en beheren: de template modlab, updates per commit-tag uit GHCR (of lokaal gebouwd) met een kopie van modlab.db en de kleine gegevens vooraf en terugzetten, en de .env-geheimen (zoals de Freesound-sleutel of de SMB-gegevens naar de game-pc) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie (map met docker-compose.yaml en data/) neemt hij over zonder dataverlies.",
+	{Key: "modlab", Experimental: true, Name: "ModLab", Description: "ModLab (game-modding) op één standalone host uitrollen en beheren: de template modlab, updates per commit-tag uit GHCR (of lokaal gebouwd) met een kopie van modlab.db en de kleine gegevens vooraf en terugzetten, en de .env-geheimen (zoals de Freesound-sleutel of de SMB-gegevens naar de game-pc) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie (map met docker-compose.yaml en data/) neemt hij over zonder dataverlies.",
 		Default: false, Loops: []string{"modlabsecrets"}, API: []string{"/modlab"}, Web: []string{"/apps/modlab"}, Events: []string{"modlab."}, Templates: []string{"modlab"}},
 	// Jonas 13/12: Lokale AI (repo lokale-ai) als app op één standalone host,
 	// de laatste app vóór online gaan; samen met ModLab op dezelfde host via
 	// modlab 1.1.0 (parameter lokale_ai). Ollama op die host beheert
 	// ClusterForge nooit.
-	{Key: "lokale-ai", Name: "Lokale AI", Description: "Lokale AI (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
+	{Key: "lokale-ai", Experimental: true, Name: "Lokale AI", Description: "Lokale AI (de webinterface van de lokale AI-machine) op één standalone host uitrollen en beheren: de template lokale-ai (of naast ModLab met de template modlab), installeren en bijwerken met install.sh van een vaste release met --managed-by clusterforge, een kopie van de database vooraf en vanzelf terug bij een mislukte update, en de geheimen (zoals het OIDC client secret) versleuteld in ClusterForge, alleen de laatste 4 tekens zichtbaar. Een bestaande installatie neemt hij over zonder dataverlies. Ollama en Docker op die host herstart hij nooit.",
 		Default: false, Loops: []string{"lokaleaisecrets"}, API: []string{"/lokale-ai"}, Web: []string{"/apps/lokale-ai"}, Events: []string{"lokale_ai."}, Templates: []string{"lokale-ai"}},
 }
 

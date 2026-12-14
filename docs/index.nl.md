@@ -17,4 +17,4 @@ ClusterForge beheert, bewaakt, rolt uit en onderhoudt klassieke Linux-HA-cluster
 3. Installeer de agent op een node (Nodes → Agent installeren) en koppel Proxmox (Instellingen → Proxmox-koppeling).
 4. Rol een cluster uit vanuit een template, of neem een bestaand cluster over.
 
-Zie ook: [Configuratie](configuration.nl.md) · [Back-up en terugzetten](backup.nl.md) · [Bijwerken](update.nl.md) · [Veelgestelde vragen](faq.nl.md) · [Privacy](privacy.nl.md)
+Zie ook: [Configuratie](configuration.nl.md) · [Back-up en terugzetten](backup.nl.md) · [Bijwerken](updating.nl.md) · [Beveiliging](security.nl.md) · [Veelgestelde vragen](faq.nl.md) · [Privacy](privacy.nl.md)

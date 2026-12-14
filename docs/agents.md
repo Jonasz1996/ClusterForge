@@ -7,7 +7,7 @@ Every node runs a small `cf-agent`. This page covers installing it, how releases
 Create an enrollment token in ClusterForge (Nodes → Add node). The dialog shows the exact command for your server. To install with a script you got from GitHub instead of from your server (recommended when you want to check the release yourself):
 
 ```sh
-curl -fsSLO https://github.com/<org>/<repo>/releases/download/vX.Y.Z/agent.sh
+curl -fsSLO https://github.com/jbogaert-labs/clusterforge/releases/download/vX.Y.Z/agent.sh
 sudo sh agent.sh --server https://clusterforge.example --token cfe_...
 ```
 

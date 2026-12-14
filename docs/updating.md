@@ -1,6 +1,6 @@
 # Updating
 
-ClusterForge uses [semantic versioning](https://semver.org/): a **patch** (1.2.**3**) only fixes things, a **minor** (1.**3**.0) adds features with automatic database migrations, a **major** (**2**.0.0) needs manual steps that the release notes describe. Read the [changelog](https://github.com/<org>/<repo>/blob/main/CHANGELOG.md) first.
+ClusterForge uses [semantic versioning](https://semver.org/): a **patch** (1.2.**3**) only fixes things, a **minor** (1.**3**.0) adds features with automatic database migrations, a **major** (**2**.0.0) needs manual steps that the release notes describe. Read the [changelog](https://github.com/jbogaert-labs/clusterforge/blob/main/CHANGELOG.md) first.
 
 ## From the web interface (recommended)
 
@@ -15,13 +15,22 @@ This needs the ClusterForge agent on the machine that runs the server (Nodes →
 
 ## From the command line
 
+Run the install line again. It keeps your `.env`, backs up the database to `backups/`, downloads the current `compose.yaml`, pulls the new images and restarts:
+
 ```sh
-curl -fsSL https://github.com/<org>/<repo>/releases/latest/download/install.sh | sudo sh -s -- update
-# or a specific version:
-curl -fsSL https://github.com/<org>/<repo>/releases/latest/download/install.sh | sudo sh -s -- update v1.3.0
+curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash
 ```
 
-The new image brings its own update script (`clusterforge-server update-script`), so backup, health check and rollback always match that version.
+On Windows: `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex`.
+
+This follows `latest`. If `CF_IMAGE` in `.env` names a fixed version (the web interface sets one when it updates), the installer leaves it alone and says so. To move to one specific version with the automatic rollback of the web interface, use the update script that ships in that image:
+
+```sh
+cd /opt/clusterforge
+IMAGE=ghcr.io/jbogaert-labs/clusterforge-server:v1.3.0
+sudo docker run --rm --entrypoint /usr/local/bin/clusterforge-server "$IMAGE" update-script "$IMAGE" > update.sh
+sudo sh update.sh
+```
 
 ## ClusterForge as its own cluster
 

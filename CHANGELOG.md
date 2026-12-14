@@ -6,9 +6,27 @@ All notable changes to ClusterForge are listed here. The format follows [Keep a 
 - **MINOR** — new features and new templates, with automatic migrations,
 - **PATCH** — fixes only.
 
-A release is a tag `vX.Y.Z` on `main`. The release workflow takes the notes for that version from this file (the `## [X.Y.Z]` section), so add the section before you tag.
+A release is published on GitHub (Releases → Draft a new release, tag `vX.Y.Z` on `main`). The release workflow then builds the images and attaches the agents; when the release has no notes, it fills them from this file (the `## [X.Y.Z]` section).
 
 ## [Unreleased]
+
+### Added
+- One-line install and update: `curl -fsSL https://docs.jbogaert.be/clusterforge/install.sh | bash` (Linux) and `irm https://docs.jbogaert.be/clusterforge/install.ps1 | iex` (Windows with Docker Desktop). They check CPU, RAM and disk against the minimum requirements, offer to install Docker, download `compose.yaml`, create `.env` with random secrets (never overwritten, so the same line updates), back up the database before an update and offer to create the first admin account.
+- `compose.yaml` in the repository root: the published images, without building. The image ships the same file for updates from the web interface.
+- Documentation: `docs/` + `mkdocs.yml` in the root (site `https://docs.jbogaert.be/clusterforge/`), new page Security, Update renamed to Updating, minimum and recommended requirements in the README and on Installation, measured on a fresh install (core only and with everything); the installers check the core minimum (1 GB RAM, 10 GB disk; Windows 4 GB RAM).
+
+### Fixed
+- `install.sh` never stops silently: started with `sh` instead of `bash` it says so, any unexpected failure names the line and command, and inside an LXC container where Docker cannot start it points to the Proxmox options `nesting=1,keyctl=1`.
+- Test install 14/12: the command line (`clusterforge-server admin create`, `user ...`, `db selfheal`) speaks English; `admin create` asks for the password also without a terminal and explains what to do when standard input is empty; the old Dutch flags (`-rol`, `-geldig`, `-gebruiker`, `aan|uit`) keep working next to `-role`, `-valid`, `-user`, `on|off`.
+- An admin created with `admin create` must set up two-factor authentication at the first sign-in before it can do anything else.
+- The sign-in page follows the installation's default language before you sign in (and sets `<html lang>`); the "session expired" notice and the return to the previous page work again in English.
+
+- GitHub start page: new README (EN/NL) with logo, screenshots with demo data (overview, clusters, nodes, updates, backups), `.env.example` next to `compose.yaml`, documentation page Clusters & HA.
+- Settings → About & updates: "Sponsor on GitHub" and "Buy me a coffee" buttons (a coffee link in the settings still wins).
+- Plugins that are not stable yet carry the label **Experimental** (Kubernetes, Cloudflare, firewall requirements, config files, the AI plugins, ModLab, Local AI).
+
+### Changed
+- The release workflow runs when you publish a release on GitHub and no longer creates one itself; `deploy/install.sh` is replaced by the one-line installers.
 
 ### Fixed
 - Web check 14/12 round 2 (template `nginx-proxy-manager`): TLS 1.2/1.3 with ECDHE ciphers only and `ssl_prefer_server_ciphers on` (NPM ships it off, the pentest flagged "cipher order not enforced"); the file replaces NPM's `ssl-ciphers.conf` through compose, so Apply restarts NPM once on the VIP node.
