@@ -383,6 +383,9 @@ func (s *Service) planVersion(ctx context.Context, req Request, version string, 
 	if err := s.checkCluster(ctx, p.Cluster); err != nil {
 		return nil, nil, err
 	}
+	if err := checkSingleDatabase(tpl, p); err != nil {
+		return nil, nil, err
+	}
 	used, err := s.usedAddresses(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -1084,4 +1087,30 @@ func (s *Service) noteClonedFrom(ctx context.Context, st *jobs.Step, id uuid.UUI
 		ON CONFLICT (node_id) DO UPDATE SET cloned_from = EXCLUDED.cloned_from`, id, from); err != nil {
 		st.Logf("herkomst niet vastgelegd: %v", err)
 	}
+}
+
+// checkSingleDatabase (wens 14/12): een template met een eigen database op
+// één node (zonder HA, zoals homepage of cssthema met 1 node) mag alleen in
+// lab of test. In productie hoort er een meerderheid bij.
+func checkSingleDatabase(tpl *templates.Template, p *params) error {
+	if tpl.Database == nil {
+		return nil
+	}
+	labTest := p.Cluster.Environment == string(store.EnvironmentLab) || p.Cluster.Environment == string(store.EnvironmentTest)
+	if labTest && tpl.Database.Engine == protocol.DBPostgreSQL {
+		return nil
+	}
+	counts, err := tpl.Counts(templates.Context{Params: p.Params, Cluster: p.Cluster})
+	if err != nil {
+		return nil //nolint:nilerr // planNodes meldt dezelfde fout met het juiste veld
+	}
+	for i, r := range tpl.Roles {
+		if r.Name == tpl.Database.Role && counts[i] == 1 {
+			if tpl.Database.Engine != protocol.DBPostgreSQL {
+				return invalid("params.nodes", "%s heeft minstens twee nodes; met één node is er niets om op terug te vallen", tpl.Database.Engine)
+			}
+			return invalid("params.nodes", "één node heeft geen HA voor de database; dat kan alleen in een cluster van omgeving lab of test")
+		}
+	}
+	return nil
 }
