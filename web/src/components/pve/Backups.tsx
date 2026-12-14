@@ -21,6 +21,7 @@ import {
   type PveBackup,
   type PveResource,
 } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Back-ups lezen, terugzetten, op proef terugzetten en een back-up nu maken
 // (fase 26 M3).
@@ -37,9 +38,9 @@ function age(t: number) {
 
 export function VerifyBadge({ b }: { b: PveBackup }) {
   const s = b.verification?.state;
-  if (s === "ok") return <Badge tone="green">geverifieerd</Badge>;
-  if (s === "failed") return <Badge tone="red">verificatie mislukt</Badge>;
-  if (b.format === "pbs-vm" || b.format === "pbs-ct" || b.volid.includes(":backup/")) return <Badge tone="amber">niet geverifieerd</Badge>;
+  if (s === "ok") return <Badge tone="green">{tr("c.pve.backups.geverifieerd")}</Badge>;
+  if (s === "failed") return <Badge tone="red">{tr("c.pve.backups.verificatie_mislukt")}</Badge>;
+  if (b.format === "pbs-vm" || b.format === "pbs-ct" || b.volid.includes(":backup/")) return <Badge tone="amber">{tr("c.pve.backups.niet_geverifieerd")}</Badge>;
   return null;
 }
 
@@ -61,11 +62,10 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Back-ups</span>
+          <span>{tr("common.back_ups")}</span>
           {isAdmin && (
             <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "now" })}>
-              Nu een back-up maken
-            </Button>
+              {tr("c.pve.backups.nu_een_back_up_maken")}</Button>
           )}
         </span>
       }
@@ -73,12 +73,12 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
       <div className="space-y-3">
         {banner}
         {stores.length === 0 ? (
-          <Empty>Geen storage voor back-ups. Voeg er een toe (bijvoorbeeld Proxmox Backup Server) in de Proxmox-instellingen van de storage.</Empty>
+          <Empty>{tr("c.pve.backups.geen_storage_voor_back_ups")}</Empty>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <Select aria-label="Storage" value={store} onChange={(e) => setStore(e.target.value)} className="w-auto">
-                <option value="">Alle back-upopslag ({stores.length})</option>
+              <Select aria-label={tr("common.storage")} value={store} onChange={(e) => setStore(e.target.value)} className="w-auto">
+                <option value="">{tr("c.pve.backups.alle_back_upopslag", { count: stores.length })}</option>
                 {stores.map((s) => (
                   <option key={`${s.node}/${s.storage}`} value={`${s.node}/${s.storage}`}>
                     {s.storage}
@@ -87,25 +87,25 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
                   </option>
                 ))}
               </Select>
-              {!vmid && <Input aria-label="Zoeken" placeholder="Zoek op ID, naam of notitie" value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-72" />}
-              <span className="text-xs text-slate-500">{b.loading ? "Laden…" : `${items.length} back-up${items.length === 1 ? "" : "s"}`}</span>
+              {!vmid && <Input aria-label={tr("common.zoeken")} placeholder={tr("c.pve.backups.zoek_op_id_naam_of")} value={query} onChange={(e) => setQuery(e.target.value)} className="w-full sm:w-72" />}
+              <span className="text-xs text-slate-500">{b.loading ? tr("common.laden") : `${items.length} back-up${items.length === 1 ? "" : "s"}`}</span>
             </div>
             {b.errors.length > 0 && <Alert>{b.errors.join(" · ")}</Alert>}
             {!b.loading && items.length === 0 ? (
-              <Empty>{vmid ? "Nog geen back-ups van deze gast." : "Geen back-ups gevonden."}</Empty>
+              <Empty>{vmid ? tr("c.pve.backups.nog_geen_back_ups_van") : tr("c.pve.backups.geen_back_ups_gevonden")}</Empty>
             ) : (
               <div className="relative -mx-4 overflow-x-auto sm:mx-0">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      {!vmid && <th className={thClass}>Gast</th>}
-                      <th className={thClass}>Gemaakt</th>
-                      <th className={thClass}>Grootte</th>
-                      <th className={thClass}>Storage</th>
-                      <th className={thClass}>Notitie</th>
-                      <th className={thClass}>Staat</th>
+                      {!vmid && <th className={thClass}>{tr("common.gast")}</th>}
+                      <th className={thClass}>{tr("common.gemaakt")}</th>
+                      <th className={thClass}>{tr("common.grootte")}</th>
+                      <th className={thClass}>{tr("common.storage")}</th>
+                      <th className={thClass}>{tr("common.notitie")}</th>
+                      <th className={thClass}>{tr("c.pve.backups.staat")}</th>
                       <th className={thClass}>
-                        <span className="sr-only">Acties</span>
+                        <span className="sr-only">{tr("common.acties")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -124,12 +124,12 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
                                 </Link>
                               ) : (
                                 <span>
-                                  {guestLabel(kind)} {x.vmid} <span className="text-xs text-slate-500">(bestaat niet meer)</span>
+                                  {guestLabel(kind)} {x.vmid} <span className="text-xs text-slate-500">{tr("c.pve.backups.bestaat_niet_meer")}</span>
                                 </span>
                               )}
                             </td>
                           )}
-                          <td className={cx(tdClass, "whitespace-nowrap", old && "text-amber-700 dark:text-amber-300")} title={old ? "Ouder dan een week" : undefined}>
+                          <td className={cx(tdClass, "whitespace-nowrap", old && "text-amber-700 dark:text-amber-300")} title={old ? tr("c.pve.backups.ouder_dan_een_week") : undefined}>
                             {when(x.ctime)}
                           </td>
                           <td className={tdClass + " whitespace-nowrap tabular-nums"}>{formatBytes(x.size)}</td>
@@ -138,8 +138,8 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
                           <td className={tdClass}>
                             <span className="flex flex-wrap gap-1">
                               <VerifyBadge b={x} />
-                              {x.protected ? <Badge tone="blue">beschermd</Badge> : null}
-                              {x.encrypted ? <Badge>versleuteld</Badge> : null}
+                              {x.protected ? <Badge tone="blue">{tr("c.pve.backups.beschermd")}</Badge> : null}
+                              {x.encrypted ? <Badge>{tr("common.versleuteld")}</Badge> : null}
                             </span>
                           </td>
                           <td className={tdClass + " text-right"}>
@@ -147,10 +147,10 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
                               <ActionMenu
                                 disabled={pending}
                                 items={[
-                                  { label: "Terugzetten…", onClick: () => setDialog({ kind: "restore", b: x }) },
-                                  { label: "Terugzettest…", onClick: () => setDialog({ kind: "test", b: x }) },
-                                  { label: "Notitie en bescherming", onClick: () => setDialog({ kind: "notes", b: x }) },
-                                  ...(x.protected ? [] : [{ label: "Verwijderen…", onClick: () => setDialog({ kind: "delete", b: x }), danger: true }]),
+                                  { label: tr("c.pve.backups.terugzetten"), onClick: () => setDialog({ kind: "restore", b: x }) },
+                                  { label: tr("c.pve.backups.terugzettest"), onClick: () => setDialog({ kind: "test", b: x }) },
+                                  { label: tr("c.pve.backups.notitie_en_bescherming"), onClick: () => setDialog({ kind: "notes", b: x }) },
+                                  ...(x.protected ? [] : [{ label: tr("common.verwijderen_3"), onClick: () => setDialog({ kind: "delete", b: x }), danger: true }]),
                                 ]}
                               />
                             )}
@@ -171,9 +171,9 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
       {dialog?.kind === "now" && <BackupNowDialog res={res} vmid={vmid} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "delete" && (
         <TypedConfirm
-          title="Back-up verwijderen"
+          title={tr("c.pve.backups.back_up_verwijderen")}
           expect={dialog.b.volid}
-          confirmLabel="Verwijderen"
+          confirmLabel={tr("common.verwijderen")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) =>
@@ -183,8 +183,7 @@ export function BackupList({ dc, res, vmid }: { dc: Datacenter; res: PveResource
           }
         >
           <p>
-            De back-up van {when(dialog.b.ctime)} ({formatBytes(dialog.b.size)}) wordt gewist. Dat kan niet ongedaan gemaakt worden.
-          </p>
+            {tr("c.pve.backups.de_back_up_van_wordt", { when: when(dialog.b.ctime), formatBytes: formatBytes(dialog.b.size) })}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -211,11 +210,11 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
   const vmid = mode === "over" ? String(b.vmid ?? "") : newid;
   const taken = mode === "new" && res.some((r) => String(r.vmid) === newid);
   const error = !/^\d+$/.test(vmid) || Number(vmid) < 100
-    ? "Geef een ID vanaf 100."
+    ? tr("c.pve.backups.geef_een_id_vanaf_100")
     : taken
-      ? `ID ${newid} bestaat al.`
+      ? tr("c.pve.backups.id_bestaat_al", { newid })
       : mode === "over" && existing && existing.status === "running"
-        ? `${guestLabel(kind)} ${b.vmid} draait; zet hem eerst uit om eroverheen terug te zetten.`
+        ? tr("c.pve.backups.draait_zet_hem_eerst_uit", { guestLabel: guestLabel(kind), vmid: b.vmid })
         : null;
   const submit = () => {
     const p: Record<string, string> = { vmid };
@@ -230,10 +229,10 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
   const needTyped = mode === "over" && !!existing;
   return (
     <FormModal
-      title={`Terugzetten: ${guestLabel(kind)} ${b.vmid ?? ""} van ${when(b.ctime)}`}
+      title={tr("c.pve.backups.terugzetten_van", { guestLabel: guestLabel(kind), vmid: b.vmid ?? "", when: when(b.ctime) })}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Terugzetten"
+      submitLabel={tr("common.terugzetten")}
       disabled={pending || (needTyped && typed.trim() !== vmid)}
       error={error}
     >
@@ -241,12 +240,12 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
         <fieldset className="space-y-2 text-sm">
           <label className="flex items-start gap-2">
             <input type="radio" name="rs-mode" checked={mode === "new"} onChange={() => setMode("new")} className="mt-0.5" />
-            <span>Als nieuwe gast naast {existing.name ?? b.vmid} (nieuwe MAC-adressen; zet het netwerk zelf goed voor je hem start)</span>
+            <span>{tr("c.pve.backups.als_nieuwe_gast_naast")}{" "}{existing.name ?? b.vmid} {" "}{tr("c.pve.backups.nieuwe_mac_adressen_zet_het")}</span>
           </label>
           <label className="flex items-start gap-2">
             <input type="radio" name="rs-mode" checked={mode === "over"} onChange={() => setMode("over")} className="mt-0.5" />
             <span>
-              Over {guestLabel(kind)} {b.vmid} {existing.name} heen: <strong>alles van nu gaat verloren</strong>
+              {tr("c.pve.backups.over", { guestLabel: guestLabel(kind) })}{" "}{b.vmid} {existing.name} {" "}{tr("c.pve.backups.heen")}{" "}<strong>{tr("c.pve.backups.alles_van_nu_gaat_verloren")}</strong>
             </span>
           </label>
         </fieldset>
@@ -254,10 +253,10 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
       <div className="grid gap-3 sm:grid-cols-2">
         {mode === "new" ? (
           <>
-            <Field label="Nieuw ID" htmlFor="rs-id">
+            <Field label={tr("c.pve.backups.nieuw_id")} htmlFor="rs-id">
               <Input id="rs-id" inputMode="numeric" value={newid} onChange={(e) => setTypedId(e.target.value)} />
             </Field>
-            <Field label="Host" htmlFor="rs-node">
+            <Field label={tr("common.host")} htmlFor="rs-node">
               <Select id="rs-node" value={node} onChange={(e) => setNode(e.target.value)}>
                 {online.map((n) => (
                   <option key={n}>{n}</option>
@@ -267,12 +266,11 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
           </>
         ) : (
           <p className="text-sm sm:col-span-2">
-            Op {target}, met ID {vmid}.
-          </p>
+            {tr("c.pve.backups.op_met_id", { target, vmid })}</p>
         )}
-        <Field label="Storage" htmlFor="rs-st" hint="Leeg: dezelfde als in de back-up">
+        <Field label={tr("common.storage")} htmlFor="rs-st" hint={tr("c.pve.backups.leeg_dezelfde_als_in_de")}>
           <Select id="rs-st" value={storage} onChange={(e) => setStorage(e.target.value)}>
-            <option value="">zoals in de back-up</option>
+            <option value="">{tr("c.pve.backups.zoals_in_de_back_up")}</option>
             {stores.map((s) => (
               <option key={s.storage} value={s.storage}>
                 {s.storage}
@@ -283,10 +281,9 @@ function RestoreDialog({ dc, res, b, run, pending, onClose }: { dc: Datacenter; 
         </Field>
       </div>
       <Check id="rs-start" checked={start} onChange={setStart}>
-        Daarna starten
-      </Check>
+        {tr("c.pve.backups.daarna_starten")}</Check>
       {needTyped && (
-        <Field label={`Tik ${vmid} over om te bevestigen`} htmlFor="rs-typed">
+        <Field label={tr("c.pve.backups.tik_over_om_te_bevestigen", { vmid })} htmlFor="rs-typed">
           <Input id="rs-typed" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
         </Field>
       )}
@@ -306,40 +303,36 @@ function RestoreTestDialog({ dc, b, onClose }: { dc: Datacenter; b: PveBackup; o
   const [done, setDone] = useState<{ id: string; title: string } | null>(null);
   if (done)
     return (
-      <FormModal title="Terugzettest gestart" onClose={onClose} onSubmit={onClose} submitLabel="Sluiten">
+      <FormModal title={tr("c.pve.backups.terugzettest_gestart")} onClose={onClose} onSubmit={onClose} submitLabel={tr("common.sluiten")}>
         <Alert kind="success">
           {done.title}.{" "}
           <Link href={`/taken/detail?id=${done.id}`} className="underline">
-            Volgen
-          </Link>
+            {tr("common.volgen")}</Link>
         </Alert>
       </FormModal>
     );
   return (
     <FormModal
-      title="Terugzettest"
+      title={tr("c.pve.backups.terugzettest_2")}
       onClose={onClose}
-      submitLabel="Test starten"
+      submitLabel={tr("c.pve.backups.test_starten")}
       disabled={test.isPending || !st || !node}
-      error={test.error ? (test.error instanceof Error ? test.error.message : "Mislukt") : !node ? "Geen host met een bijgewerkte agent." : null}
+      error={test.error ? (test.error instanceof Error ? test.error.message : tr("common.mislukt_2")) : !node ? tr("c.pve.backups.geen_host_met_een_bijgewerkte") : null}
       onSubmit={() =>
         test.mutate({ node, archive: b.volid, type: kind as GuestType, storage: st }, { onSuccess: (j) => setDone({ id: j.id, title: j.title }) })
       }
     >
       <p className="text-sm">
-        ClusterForge zet de back-up van {guestLabel(kind)} {b.vmid} ({when(b.ctime)}) terug als een nieuwe gast met een vrij ID, met de netwerkkaarten los en zonder
-        doorgegeven hardware. Hij start hem, wacht tot hij draait{kind === "qemu" ? " (en tot de guest agent antwoordt, als die aan staat)" : ""} en verwijdert hem
-        daarna weer. Het origineel merkt er niets van.
-      </p>
+        {tr("c.pve.backups.clusterforge_zet_de_back_up", { guestLabel: guestLabel(kind) })}{" "}{b.vmid} {" "}{tr("c.pve.backups.terug_als_een_nieuwe_gast", { when: when(b.ctime) })}{kind === "qemu" ? tr("c.pve.backups.en_tot_de_guest_agent") : ""} {" "}{tr("c.pve.backups.en_verwijdert_hem_daarna_weer")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Host" htmlFor="rt-node">
+        <Field label={tr("common.host")} htmlFor="rt-node">
           <Select id="rt-node" value={node} onChange={(e) => setNode(e.target.value)}>
             {ready.map((n) => (
               <option key={n}>{n}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Storage voor de test" htmlFor="rt-st" hint="Er moet plaats zijn voor de hele gast">
+        <Field label={tr("c.pve.backups.storage_voor_de_test")} htmlFor="rt-st" hint={tr("c.pve.backups.er_moet_plaats_zijn_voor")}>
           <Select id="rt-st" value={st} onChange={(e) => setStorage(e.target.value)}>
             {stores.map((s) => (
               <option key={s.storage} value={s.storage}>
@@ -350,7 +343,7 @@ function RestoreTestDialog({ dc, b, onClose }: { dc: Datacenter; b: PveBackup; o
           </Select>
         </Field>
       </div>
-      {b.size > 0 && <p className="text-xs text-slate-500">De back-up is {formatBytes(b.size)}; teruggezet neemt de gast meestal meer plaats in.</p>}
+      {b.size > 0 && <p className="text-xs text-slate-500">{tr("c.pve.backups.de_back_up_is_teruggezet", { formatBytes: formatBytes(b.size) })}</p>}
     </FormModal>
   );
 }
@@ -360,9 +353,9 @@ function NotesDialog({ b, run, pending, onClose }: { b: PveBackup; run: Runner; 
   const [prot, setProt] = useState(!!b.protected);
   return (
     <FormModal
-      title="Notitie en bescherming"
+      title={tr("c.pve.backups.notitie_en_bescherming")}
       onClose={onClose}
-      submitLabel="Opslaan"
+      submitLabel={tr("common.opslaan")}
       disabled={pending}
       onSubmit={() =>
         void run({
@@ -372,12 +365,11 @@ function NotesDialog({ b, run, pending, onClose }: { b: PveBackup; run: Runner; 
         }).then((ok) => ok && onClose())
       }
     >
-      <Field label="Notitie" htmlFor="bn-notes">
+      <Field label={tr("common.notitie")} htmlFor="bn-notes">
         <Textarea id="bn-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       <Check id="bn-prot" checked={prot} onChange={setProt}>
-        Beschermd: opruimen (retentie) en verwijderen slaan deze back-up over
-      </Check>
+        {tr("c.pve.backups.beschermd_opruimen_retentie_en_verwijder")}</Check>
     </FormModal>
   );
 }
@@ -400,9 +392,9 @@ export function BackupNowDialog({ res, vmid, run, pending, onClose }: { res: Pve
     void run({ method: "create", path: `/nodes/${g.node}/vzdump`, params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Nu een back-up maken" onClose={onClose} onSubmit={submit} submitLabel="Back-up maken" disabled={pending || !g || !st} error={!st && g ? `Geen back-upopslag die ${g.node} kan bereiken.` : null}>
+    <FormModal title={tr("c.pve.backups.nu_een_back_up_maken")} onClose={onClose} onSubmit={submit} submitLabel={tr("c.pve.backups.back_up_maken")} disabled={pending || !g || !st} error={!st && g ? tr("c.pve.backups.geen_back_upopslag_die_kan", { node: g.node }) : null}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Gast" htmlFor="bk-g">
+        <Field label={tr("common.gast")} htmlFor="bk-g">
           <Select id="bk-g" value={pick} onChange={(e) => setPick(e.target.value)} disabled={!!vmid}>
             {guests.map((x) => (
               <option key={x.vmid} value={String(x.vmid)}>
@@ -411,7 +403,7 @@ export function BackupNowDialog({ res, vmid, run, pending, onClose }: { res: Pve
             ))}
           </Select>
         </Field>
-        <Field label="Naar" htmlFor="bk-st">
+        <Field label={tr("common.naar")} htmlFor="bk-st">
           <Select id="bk-st" value={st} onChange={(e) => setStorage(e.target.value)}>
             {stores.map((s) => (
               <option key={`${s.node}/${s.storage}`} value={s.storage}>
@@ -421,20 +413,19 @@ export function BackupNowDialog({ res, vmid, run, pending, onClose }: { res: Pve
             ))}
           </Select>
         </Field>
-        <Field label="Modus" htmlFor="bk-mode" hint="Snapshot: de gast blijft draaien">
+        <Field label={tr("common.modus")} htmlFor="bk-mode" hint={tr("c.pve.backups.snapshot_de_gast_blijft_draaien")}>
           <Select id="bk-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="snapshot">Snapshot</option>
-            <option value="suspend">Pauzeren</option>
-            <option value="stop">Stoppen</option>
+            <option value="snapshot">{tr("common.snapshot")}</option>
+            <option value="suspend">{tr("common.pauzeren")}</option>
+            <option value="stop">{tr("common.stoppen")}</option>
           </Select>
         </Field>
-        <Field label="Notitie" htmlFor="bk-notes" hint="{{guestname}}, {{vmid}}, {{node}}, {{cluster}}">
+        <Field label={tr("common.notitie")} htmlFor="bk-notes" hint="{{guestname}}, {{vmid}}, {{node}}, {{cluster}}">
           <Input id="bk-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
       <Check id="bk-prot" checked={prot} onChange={setProt}>
-        Beschermen tegen opruimen
-      </Check>
+        {tr("c.pve.backups.beschermen_tegen_opruimen")}</Check>
     </FormModal>
   );
 }

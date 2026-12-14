@@ -4,6 +4,7 @@ import Link from "next/link";
 import { tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Button, Card, cx } from "@/components/ui";
 import { useDecideNodeLink, useNodeLinks } from "@/lib/map";
+import { tr } from "@/lib/tr";
 
 // NodeLinkProposals toont de VM's met het MAC-adres van een node die nog
 // niet aan een VM hangt. Bevestigen koppelt ze, zoals Koppelen bij de node.
@@ -16,12 +17,9 @@ export function NodeLinkProposals({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div id="koppelvoorstellen" className="scroll-mt-4">
-      <Card title={items.length === 1 ? "1 VM lijkt een node te zijn" : `${items.length} VM's lijken een node te zijn`}>
+      <Card title={items.length === 1 ? tr("c.proxmox.nodelinkproposals.n1_vm_lijkt_een_node") : tr("c.proxmox.nodelinkproposals.vm_s_lijken_een_node", { count: items.length })}>
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-          Deze VM&apos;s en containers hebben hetzelfde MAC-adres als een node met een agent, maar zijn nog niet aan die node
-          gekoppeld. Gekoppeld staan ze op de kaart en tellen ze mee in de wat-als en de health score. Een genegeerd voorstel komt
-          niet terug.
-        </p>
+          {tr("c.proxmox.nodelinkproposals.deze_vm_s_en_containers")}</p>
         {err && (
           <div className="mb-3">
             <Alert>{err}</Alert>
@@ -31,9 +29,9 @@ export function NodeLinkProposals({ isAdmin }: { isAdmin: boolean }) {
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className={thClass}>Node</th>
-                <th className={thClass}>Is waarschijnlijk</th>
-                <th className={thClass}>Zelfde MAC-adres</th>
+                <th className={thClass}>{tr("common.node")}</th>
+                <th className={thClass}>{tr("c.proxmox.nodelinkproposals.is_waarschijnlijk")}</th>
+                <th className={thClass}>{tr("c.proxmox.nodelinkproposals.zelfde_mac_adres")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -47,11 +45,10 @@ export function NodeLinkProposals({ isAdmin }: { isAdmin: boolean }) {
                     {l.cluster && <span className="text-slate-500"> · {l.cluster}</span>}
                   </td>
                   <td className={tdClass}>
-                    {l.guest_type === "lxc" ? "Container" : "VM"} {l.vmid}
+                    {l.guest_type === "lxc" ? tr("common.container") : "VM"} {l.vmid}
                     {l.guest && ` (${l.guest})`}{" "}
                     <span className="text-slate-500">
-                      op {l.host} in {l.connection}
-                    </span>
+                      {tr("c.proxmox.nodelinkproposals.op_in", { host: l.host, connection: l.connection })}</span>
                   </td>
                   <td className={cx(tdClass, "font-mono text-xs")}>{l.mac}</td>
                   {isAdmin && (
@@ -61,16 +58,14 @@ export function NodeLinkProposals({ isAdmin }: { isAdmin: boolean }) {
                         disabled={decide.isPending}
                         onClick={() => decide.mutate({ id: l.id, confirm: true })}
                       >
-                        Bevestigen
-                      </Button>{" "}
+                        {tr("common.bevestigen")}</Button>{" "}
                       <Button
                         variant="secondary"
                         className="px-2.5 py-1"
                         disabled={decide.isPending}
                         onClick={() => decide.mutate({ id: l.id, confirm: false })}
                       >
-                        Negeren
-                      </Button>
+                        {tr("common.negeren")}</Button>
                     </td>
                   )}
                 </tr>

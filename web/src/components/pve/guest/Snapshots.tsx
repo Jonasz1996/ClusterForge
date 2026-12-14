@@ -8,6 +8,7 @@ import { ActionMenu, TypedConfirm } from "@/components/pve/bits";
 import { Check, FormModal } from "@/components/pve/guest/common";
 import { Badge, Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { usePveGet, type PveSnapshotEntry } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 const nameRe = /^[A-Za-z][A-Za-z0-9_-]{1,39}$/;
 
@@ -24,7 +25,7 @@ export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {
   const current = (q.data ?? []).find((s) => s.name === "current");
 
   const remove = async (name: string) => {
-    if (!(await askConfirm(`Snapshot ${name} verwijderen? De gast zelf blijft zoals hij nu is.`))) return;
+    if (!(await askConfirm(tr("c.pve.guest.snapshots.snapshot_verwijderen_de_gast_zelf", { name })))) return;
     void ctx.run({ method: "delete", path: `${ctx.path}/snapshot/${name}` });
   };
 
@@ -32,28 +33,27 @@ export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {
     <Card
       title={
         <span className="flex items-center justify-between gap-2">
-          <span>Snapshots</span>
+          <span>{tr("common.snapshots")}</span>
           {ctx.isAdmin && (
             <Button variant="secondary" disabled={ctx.pending} onClick={() => setDialog({ kind: "create" })}>
-              Snapshot maken
-            </Button>
+              {tr("common.snapshot_maken")}</Button>
           )}
         </span>
       }
     >
       <QueryState q={q}>
         {list.length === 0 ? (
-          <Empty>Nog geen snapshots. Een snapshot is geen back-up: hij staat op dezelfde storage als de gast.</Empty>
+          <Empty>{tr("c.pve.guest.snapshots.nog_geen_snapshots_een_snapshot")}</Empty>
         ) : (
           <div className="relative -mx-4 overflow-x-auto sm:mx-0">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Naam</th>
-                  <th className={thClass}>Gemaakt</th>
-                  <th className={thClass}>Beschrijving</th>
+                  <th className={thClass}>{tr("common.naam")}</th>
+                  <th className={thClass}>{tr("common.gemaakt")}</th>
+                  <th className={thClass}>{tr("common.beschrijving")}</th>
                   <th className={thClass}>
-                    <span className="sr-only">Acties</span>
+                    <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>
               </thead>
@@ -62,8 +62,8 @@ export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {
                   <tr key={s.name}>
                     <td className={tdClass + " font-medium"}>
                       {s.name}{" "}
-                      {s.vmstate ? <Badge tone="blue">met geheugen</Badge> : null}{" "}
-                      {current?.parent === s.name && <Badge tone="green">nu hierop</Badge>}
+                      {s.vmstate ? <Badge tone="blue">{tr("c.pve.guest.snapshots.met_geheugen")}</Badge> : null}{" "}
+                      {current?.parent === s.name && <Badge tone="green">{tr("c.pve.guest.snapshots.nu_hierop")}</Badge>}
                     </td>
                     <td className={tdClass + " whitespace-nowrap"}>{when(s.snaptime)}</td>
                     <td className={tdClass + " text-slate-600 dark:text-slate-300"}>{s.description?.trim() || "–"}</td>
@@ -72,9 +72,9 @@ export function SnapshotsTab({ ctx }: { ctx: GuestCtx }) {
                         <ActionMenu
                           disabled={ctx.pending}
                           items={[
-                            { label: "Terugzetten", onClick: () => setDialog({ kind: "rollback", name: s.name }), danger: true },
-                            { label: "Beschrijving", onClick: () => setDialog({ kind: "describe", snap: s }) },
-                            { label: "Verwijderen", onClick: () => void remove(s.name), danger: true },
+                            { label: tr("common.terugzetten"), onClick: () => setDialog({ kind: "rollback", name: s.name }), danger: true },
+                            { label: tr("common.beschrijving"), onClick: () => setDialog({ kind: "describe", snap: s }) },
+                            { label: tr("common.verwijderen"), onClick: () => void remove(s.name), danger: true },
                           ]}
                         />
                       )}
@@ -101,7 +101,7 @@ function CreateSnapshot({ ctx, taken, onClose }: { ctx: GuestCtx; taken: string[
   });
   const [description, setDescription] = useState("");
   const [vmstate, setVmstate] = useState(false);
-  const error = !nameRe.test(name) ? "De naam begint met een letter en bevat letters, cijfers, _ of - (2 tot 40 tekens)." : taken.includes(name) ? "Die naam bestaat al." : null;
+  const error = !nameRe.test(name) ? tr("c.pve.guest.snapshots.de_naam_begint_met_een") : taken.includes(name) ? tr("common.die_naam_bestaat_al") : null;
   const submit = () => {
     const params: Record<string, string> = { snapname: name };
     if (description.trim()) params.description = description.trim();
@@ -109,17 +109,16 @@ function CreateSnapshot({ ctx, taken, onClose }: { ctx: GuestCtx; taken: string[
     void ctx.run({ method: "create", path: `${ctx.path}/snapshot`, params }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Snapshot maken" onClose={onClose} onSubmit={submit} submitLabel="Maken" disabled={ctx.pending} error={error}>
-      <Field label="Naam" htmlFor="sn-name">
+    <FormModal title={tr("common.snapshot_maken")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.maken")} disabled={ctx.pending} error={error}>
+      <Field label={tr("common.naam")} htmlFor="sn-name">
         <Input id="sn-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </Field>
-      <Field label="Beschrijving" htmlFor="sn-desc">
+      <Field label={tr("common.beschrijving")} htmlFor="sn-desc">
         <Textarea id="sn-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
       {ctx.type === "qemu" && ctx.running && (
         <Check id="sn-vmstate" checked={vmstate} onChange={setVmstate}>
-          Ook het geheugen bewaren (terugzetten gaat dan verder waar de VM was; duurt langer en neemt evenveel ruimte als het RAM)
-        </Check>
+          {tr("c.pve.guest.snapshots.ook_het_geheugen_bewaren_terugzetten")}</Check>
       )}
     </FormModal>
   );
@@ -129,15 +128,15 @@ function DescribeSnapshot({ ctx, snap, onClose }: { ctx: GuestCtx; snap: PveSnap
   const [description, setDescription] = useState(snap.description ?? "");
   return (
     <FormModal
-      title={`Beschrijving van ${snap.name}`}
+      title={tr("c.pve.guest.snapshots.beschrijving_van", { name: snap.name })}
       onClose={onClose}
-      submitLabel="Opslaan"
+      submitLabel={tr("common.opslaan")}
       disabled={ctx.pending}
       onSubmit={() =>
         void ctx.run({ method: "set", path: `${ctx.path}/snapshot/${snap.name}/config`, params: { description } }).then((ok) => ok && onClose())
       }
     >
-      <Field label="Beschrijving" htmlFor="sd-desc">
+      <Field label={tr("common.beschrijving")} htmlFor="sd-desc">
         <Textarea id="sd-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} autoFocus />
       </Field>
     </FormModal>
@@ -148,9 +147,9 @@ function Rollback({ ctx, name, onClose }: { ctx: GuestCtx; name: string; onClose
   const [start, setStart] = useState(ctx.running);
   return (
     <TypedConfirm
-      title={`Terugzetten naar ${name}`}
+      title={tr("c.pve.guest.snapshots.terugzetten_naar", { name })}
       expect={name}
-      confirmLabel="Terugzetten"
+      confirmLabel={tr("common.terugzetten")}
       pending={ctx.pending}
       onClose={onClose}
       onConfirm={(typed) =>
@@ -159,10 +158,9 @@ function Rollback({ ctx, name, onClose }: { ctx: GuestCtx; name: string; onClose
           .then((ok) => ok && onClose())
       }
     >
-      <p>Alles wat na deze snapshot veranderde, gaat verloren. De gast wordt eerst gestopt.</p>
+      <p>{tr("c.pve.guest.snapshots.alles_wat_na_deze_snapshot")}</p>
       <Check id="rb-start" checked={start} onChange={setStart}>
-        Daarna weer starten
-      </Check>
+        {tr("c.pve.guest.snapshots.daarna_weer_starten")}</Check>
     </TypedConfirm>
   );
 }

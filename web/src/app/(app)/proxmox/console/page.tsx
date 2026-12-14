@@ -6,6 +6,7 @@ import { Alert, Badge, Button, PageHeader } from "@/components/ui";
 import { TermView, VncView, type ConsoleState, type VncHandle } from "@/components/pve/Console";
 import { useIsAdmin } from "@/lib/inventory";
 import { consoleSocketURL, openPveConsole, type ConsoleKind, type PveConsoleOpened } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // De console van een gast of host (fase 26 M7), zoals de knop Console in de
 // Proxmox-GUI: opent in een eigen tabblad. Het verkeer loopt via de agent
@@ -65,18 +66,20 @@ function ConsoleScreen() {
     setAttempt((a) => a + 1);
   };
 
-  if (!isAdmin) return <Alert kind="info">Een console is alleen voor beheerders.</Alert>;
-  if (!valid) return <Alert>Onvolledige link: kies een console vanaf de pagina van een gast of host.</Alert>;
+  if (!isAdmin) return <Alert kind="info">{tr("p.proxmox.console.een_console_is_alleen_voor")}</Alert>;
+  if (!valid) return <Alert>{tr("p.proxmox.console.onvolledige_link_kies_een_console")}</Alert>;
 
-  const title = opened?.title ?? (kind === "host" ? `Shell op ${node}` : `${kind === "ct" ? "CT" : "VM"} ${vmid} op ${node}`);
+  const title =
+    opened?.title ??
+    (kind === "host" ? tr("p.proxmox.console.shell_op", { node }) : tr("p.proxmox.console.op", { v: kind === "ct" ? "CT" : "VM", vmid, node }));
   const badge = error ? (
-    <Badge tone="red">Mislukt</Badge>
+    <Badge tone="red">{tr("common.mislukt_2")}</Badge>
   ) : state.phase === "open" ? (
-    <Badge tone="green">Verbonden</Badge>
+    <Badge tone="green">{tr("p.proxmox.console.verbonden")}</Badge>
   ) : state.phase === "closed" ? (
-    <Badge tone="slate">Gesloten</Badge>
+    <Badge tone="slate">{tr("p.proxmox.console.gesloten")}</Badge>
   ) : (
-    <Badge tone="amber">Verbinden…</Badge>
+    <Badge tone="amber">{tr("p.proxmox.console.verbinden")}</Badge>
   );
 
   return (
@@ -89,24 +92,24 @@ function ConsoleScreen() {
         }
         description={
           kind === "serial"
-            ? "Seriële poort (qm terminal). Ctrl+O verlaat de terminal."
+            ? tr("p.proxmox.console.seriele_poort_qm_terminal_ctrl")
             : kind === "vnc"
-              ? "Scherm van de VM. Toetsen gaan naar de VM zolang het scherm de focus heeft."
+              ? tr("p.proxmox.console.scherm_van_de_vm_toetsen")
               : kind === "ct"
-                ? "Rootshell in de container (pct enter)."
-                : "Rootshell op de Proxmox-host."
+                ? tr("p.proxmox.console.rootshell_in_de_container_pct")
+                : tr("p.proxmox.console.rootshell_op_de_proxmox_host")
         }
         actions={
           <div className="flex flex-wrap gap-2">
             {kind === "vnc" && state.phase === "open" && (
               <Button variant="secondary" onClick={() => vnc.current?.ctrlAltDel()}>
-                Ctrl+Alt+Del
+                {tr("p.proxmox.console.ctrl_alt_del")}
               </Button>
             )}
             <Button variant="secondary" onClick={() => void area.current?.requestFullscreen?.()}>
-              Volledig scherm
+              {tr("p.proxmox.console.volledig_scherm")}
             </Button>
-            {(error || state.phase === "closed") && <Button onClick={reconnect}>Opnieuw verbinden</Button>}
+            {(error || state.phase === "closed") && <Button onClick={reconnect}>{tr("p.proxmox.console.opnieuw_verbinden")}</Button>}
           </div>
         }
       />

@@ -7,6 +7,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { storesWith, usePerStorage, usePveGet, type AplTemplate, type Datacenter, type PveResource, type StorageItem } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // ISO's en CT-templates (fase 26 M5): wat er op de opslag staat, downloaden
 // van een URL of uit de Proxmox-templatelijst, en weghalen.
@@ -41,14 +42,14 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>ISO&apos;s en CT-templates</span>
+          <span>{tr("c.pve.media.iso_s_en_ct_templates")}</span>
           {isAdmin && stores.length > 0 && (
             <span className="flex gap-2">
               <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "url" })}>
-                Downloaden van URL
+                {tr("c.pve.media.downloaden_van_url")}
               </Button>
               <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "apl" })}>
-                CT-template kiezen
+                {tr("c.pve.media.ct_template_kiezen")}
               </Button>
             </span>
           )}
@@ -57,26 +58,36 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
     >
       <div className="space-y-3">
         {banner}
-        {errors.length > 0 && <Alert kind="info">Niet te lezen: {errors.map((e) => `${e.storage} op ${e.node} (${e.error})`).join(", ")}.</Alert>}
+        {errors.length > 0 && (
+          <Alert kind="info">
+            {tr("c.pve.media.niet_te_lezen")} {errors.map((e) => tr("c.pve.media.op", { storage: e.storage, node: e.node, error: e.error })).join(", ")}.
+          </Alert>
+        )}
         {stores.length === 0 ? (
-          <Empty>Geen opslag voor ISO&apos;s of templates. Zet bij een opslag de inhoud ISO&apos;s of CT-templates aan.</Empty>
+          <Empty>{tr("c.pve.media.geen_opslag_voor_iso_s")}</Empty>
         ) : (
           <>
-            <Input aria-label="Zoeken" placeholder="Zoeken…" value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs" />
+            <Input
+              aria-label={tr("common.zoeken")}
+              placeholder={tr("common.zoeken_2")}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="max-w-xs"
+            />
             {rows.length === 0 ? (
-              <Empty>{lists.some((l) => l.loading) ? "Laden…" : "Nog geen ISO's of templates."}</Empty>
+              <Empty>{lists.some((l) => l.loading) ? tr("common.laden") : tr("c.pve.media.nog_geen_iso_s_of")}</Empty>
             ) : (
               <div className="relative -mx-4 overflow-x-auto sm:mx-0">
                 <table className={tableClass}>
                   <thead>
                     <tr>
-                      <th className={thClass}>Bestand</th>
-                      <th className={thClass}>Soort</th>
-                      <th className={thClass}>Opslag</th>
-                      <th className={thClass}>Grootte</th>
-                      <th className={thClass}>Datum</th>
+                      <th className={thClass}>{tr("common.bestand_2")}</th>
+                      <th className={thClass}>{tr("common.soort")}</th>
+                      <th className={thClass}>{tr("common.opslag")}</th>
+                      <th className={thClass}>{tr("common.grootte")}</th>
+                      <th className={thClass}>{tr("c.pve.media.datum")}</th>
                       <th className={thClass}>
-                        <span className="sr-only">Acties</span>
+                        <span className="sr-only">{tr("common.acties")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -84,7 +95,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
                     {rows.map((r) => (
                       <tr key={`${r.node}-${r.volid}`}>
                         <td className={tdClass + " break-all"}>{fileName(r.volid)}</td>
-                        <td className={tdClass}>{r.content === "iso" ? "ISO" : "CT-template"}</td>
+                        <td className={tdClass}>{r.content === "iso" ? "ISO" : tr("c.pve.media.ct_template")}</td>
                         <td className={tdClass}>
                           {r.storage}
                           {!r.shared && <span className="block text-xs text-slate-500">{r.node}</span>}
@@ -94,7 +105,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
                         <td className={tdClass + " text-right"}>
                           {isAdmin && (
                             <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "delete", r })}>
-                              Weghalen
+                              {tr("common.weghalen")}
                             </Button>
                           )}
                         </td>
@@ -113,7 +124,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
         <TypedConfirm
           title={`${fileName(dialog.r.volid)} weghalen`}
           expect={dialog.r.volid}
-          confirmLabel="Weghalen"
+          confirmLabel={tr("common.weghalen")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) =>
@@ -124,7 +135,7 @@ export function MediaView({ dc, res }: { dc: Datacenter; res: PveResource[] }) {
             }).then((ok) => ok && close())
           }
         >
-          <p className="text-sm">Een gast die deze ISO nog in zijn cd-station heeft, start daarna niet meer tot je het station leegmaakt.</p>
+          <p className="text-sm">{tr("c.pve.media.een_gast_die_deze_iso")}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -161,17 +172,17 @@ function UrlDialog({ stores, res, run, pending, onClose }: { stores: Store[]; re
   })();
   const filename = name || guess;
   const error = !chosen
-    ? "Geen opslag voor deze soort."
+    ? tr("c.pve.media.geen_opslag_voor_deze_soort")
     : !/^https?:\/\/\S+$/.test(url)
-      ? "Geef een http- of https-adres."
+      ? tr("c.pve.media.geef_een_http_of_https")
       : !/^[\w.+-]+$/.test(filename)
-        ? "Geef een bestandsnaam (letters, cijfers, . - _ +)."
+        ? tr("c.pve.media.geef_een_bestandsnaam_letters_cijfers")
         : content === "iso" && !/\.(iso|img)$/i.test(filename)
-          ? "Een ISO eindigt op .iso of .img."
+          ? tr("c.pve.media.een_iso_eindigt_op_iso")
           : content === "vztmpl" && !/\.tar\.(gz|xz|zst)$/i.test(filename)
-            ? "Een CT-template eindigt op .tar.gz, .tar.xz of .tar.zst."
+            ? tr("c.pve.media.een_ct_template_eindigt_op")
             : sum && !/^[0-9a-fA-F]+$/.test(sum.trim())
-              ? "De checksum is hexadecimaal."
+              ? tr("c.pve.media.de_checksum_is_hexadecimaal")
               : null;
   const submit = () => {
     const p: Record<string, string> = {
@@ -192,15 +203,23 @@ function UrlDialog({ stores, res, run, pending, onClose }: { stores: Store[]; re
     }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Downloaden van URL" onClose={onClose} onSubmit={submit} submitLabel="Downloaden" disabled={pending} error={error} wide>
+    <FormModal
+      title={tr("c.pve.media.downloaden_van_url")}
+      onClose={onClose}
+      onSubmit={submit}
+      submitLabel={tr("common.downloaden")}
+      disabled={pending}
+      error={error}
+      wide
+    >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Soort" htmlFor="md-c">
+        <Field label={tr("common.soort")} htmlFor="md-c">
           <Select id="md-c" value={content} onChange={(e) => setContent(e.target.value as "iso" | "vztmpl")}>
             <option value="iso">ISO</option>
-            <option value="vztmpl">CT-template</option>
+            <option value="vztmpl">{tr("c.pve.media.ct_template")}</option>
           </Select>
         </Field>
-        <Field label="Naar opslag" htmlFor="md-s">
+        <Field label={tr("c.pve.media.naar_opslag")} htmlFor="md-s">
           <Select id="md-s" value={chosen ? storeKey(chosen) : ""} onChange={(e) => setStore(e.target.value)}>
             {fit.map((s) => (
               <option key={storeKey(s)} value={storeKey(s)}>
@@ -211,7 +230,7 @@ function UrlDialog({ stores, res, run, pending, onClose }: { stores: Store[]; re
           </Select>
         </Field>
       </div>
-      <Field label="Adres" htmlFor="md-u">
+      <Field label={tr("common.adres")} htmlFor="md-u">
         <Input
           id="md-u"
           value={url}
@@ -219,24 +238,24 @@ function UrlDialog({ stores, res, run, pending, onClose }: { stores: Store[]; re
           placeholder="https://cdimage.debian.org/…/debian-13.2.0-amd64-netinst.iso"
         />
       </Field>
-      <Field label="Bestandsnaam" htmlFor="md-n" hint={guess ? `Leeg is ${guess}` : undefined}>
+      <Field label={tr("c.pve.media.bestandsnaam")} htmlFor="md-n" hint={guess ? tr("c.pve.media.leeg_is", { guess }) : undefined}>
         <Input id="md-n" value={name} onChange={(e) => setName(e.target.value.trim())} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
-        <Field label="Checksum" htmlFor="md-a">
+        <Field label={tr("c.pve.media.checksum")} htmlFor="md-a">
           <Select id="md-a" value={algo} onChange={(e) => setAlgo(e.target.value)}>
-            <option>sha256</option>
-            <option>sha512</option>
-            <option>sha1</option>
-            <option>md5</option>
+            <option>{tr("c.pve.media.sha256")}</option>
+            <option>{tr("c.pve.media.sha512")}</option>
+            <option>{tr("c.pve.media.sha1")}</option>
+            <option>{tr("c.pve.media.md5")}</option>
           </Select>
         </Field>
-        <Field label="Waarde" htmlFor="md-sum" hint="Optioneel; Proxmox gooit het bestand weg als het niet klopt">
+        <Field label={tr("common.waarde")} htmlFor="md-sum" hint={tr("c.pve.media.optioneel_proxmox_gooit_het_bestand")}>
           <Input id="md-sum" value={sum} onChange={(e) => setSum(e.target.value)} className="font-mono" />
         </Field>
       </div>
       <Check id="md-v" checked={verify} onChange={setVerify}>
-        Certificaat van de server controleren
+        {tr("c.pve.media.certificaat_van_de_server_controleren")}
       </Check>
     </FormModal>
   );
@@ -251,10 +270,10 @@ function AplDialog({ dc, stores, run, pending, onClose }: { dc: Datacenter; stor
   const items = (list.data ?? [])
     .filter((t) => !q || `${t.template} ${t.headline ?? ""} ${t.os ?? ""}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (a.section ?? "").localeCompare(b.section ?? "") || a.template.localeCompare(b.template));
-  const error = !chosen ? "Geen opslag voor CT-templates." : !tpl ? "Kies een template." : null;
+  const error = !chosen ? tr("c.pve.media.geen_opslag_voor_ct_templates") : !tpl ? tr("c.pve.media.kies_een_template") : null;
   return (
     <FormModal
-      title="CT-template downloaden"
+      title={tr("c.pve.media.ct_template_downloaden")}
       onClose={onClose}
       onSubmit={() =>
         void run({
@@ -263,13 +282,13 @@ function AplDialog({ dc, stores, run, pending, onClose }: { dc: Datacenter; stor
           params: { storage: chosen!.storage, template: tpl },
         }).then((ok) => ok && onClose())
       }
-      submitLabel="Downloaden"
+      submitLabel={tr("common.downloaden")}
       disabled={pending}
       error={error}
       wide
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naar opslag" htmlFor="apl-s">
+        <Field label={tr("c.pve.media.naar_opslag")} htmlFor="apl-s">
           <Select id="apl-s" value={chosen ? storeKey(chosen) : ""} onChange={(e) => setStore(e.target.value)}>
             {stores.map((s) => (
               <option key={storeKey(s)} value={storeKey(s)}>
@@ -279,14 +298,14 @@ function AplDialog({ dc, stores, run, pending, onClose }: { dc: Datacenter; stor
             ))}
           </Select>
         </Field>
-        <Field label="Zoeken" htmlFor="apl-q">
-          <Input id="apl-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="debian, ubuntu, alpine…" />
+        <Field label={tr("common.zoeken")} htmlFor="apl-q">
+          <Input id="apl-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("c.pve.media.debian_ubuntu_alpine")} />
         </Field>
       </div>
       {list.isLoading ? (
-        <p className="text-sm text-slate-500">Lijst laden…</p>
+        <p className="text-sm text-slate-500">{tr("c.pve.media.lijst_laden")}</p>
       ) : list.isError ? (
-        <Alert kind="error">De templatelijst is niet te lezen. Proxmox vernieuwt hem elke nacht vanzelf; probeer later opnieuw.</Alert>
+        <Alert kind="error">{tr("c.pve.media.de_templatelijst_is_niet_te")}</Alert>
       ) : (
         <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-700">
           {items.map((t) => (

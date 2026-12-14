@@ -15,6 +15,7 @@ import { Alert, Badge, Button, Card, Input, PageHeader } from "@/components/ui";
 import type { components } from "@/lib/api/schema";
 import { useIsAdmin } from "@/lib/inventory";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Bugs 7/12 punt 2 (plugin zfs): de dnode-limiet van de ARC per
 // Proxmox-host. Met veel CT's en Docker-lagen is de standaard van 10% te
@@ -56,10 +57,10 @@ function HostRow({
     onSuccess: (r) => {
       onMsg(
         r.mode === "manual"
-          ? `${h.hostname}: limiet ${pct}% gekozen; ClusterForge past hem nu toe.`
+          ? tr("p.proxmox.zfs.limiet_gekozen_clusterforge_past_hem", { hostname: h.hostname, pct })
           : r.mode === "auto"
             ? `${h.hostname}: weer automatisch (minstens ${view.recommended}%).`
-            : `${h.hostname}: ClusterForge meet alleen nog.`,
+            : tr("p.proxmox.zfs.clusterforge_meet_alleen_nog", { hostname: h.hostname }),
       );
       void qc.invalidateQueries({ queryKey: ["zfs"] });
       setTimeout(
@@ -70,7 +71,7 @@ function HostRow({
     onError: (e) => onMsg(String(e)),
   });
   const over = h.dnode_limit > 0 && h.dnode_size > h.dnode_limit;
-  const modeText = h.mode === "auto" ? "automatisch" : "eigen waarde";
+  const modeText = h.mode === "auto" ? "automatisch" : tr("p.proxmox.zfs.eigen_waarde");
   return (
     <tr>
       <td className={tdClass}>
@@ -81,22 +82,22 @@ function HostRow({
           {h.hostname}
         </Link>
         {!h.online && (
-          <span className="block text-xs text-slate-500">offline</span>
+          <span className="block text-xs text-slate-500">{tr("common.offline")}</span>
         )}
       </td>
       <td className={tdClass + " tabular-nums"}>
         {!h.measured_at ? (
           <span className="text-slate-400">
-            {h.error || "nog niet gemeten"}
+            {h.error || tr("common.nog_niet_gemeten")}
           </span>
         ) : !h.zfs ? (
-          <span className="text-slate-400">geen ZFS</span>
+          <span className="text-slate-400">{tr("p.proxmox.zfs.geen_zfs")}</span>
         ) : (
           <>
             {h.current}%
             <span className="block text-xs text-slate-500">
               {h.configured == null
-                ? "niet in modprobe.d (na herstart 10%)"
+                ? tr("p.proxmox.zfs.niet_in_modprobe_d_na")
                 : `modprobe.d: ${h.configured}%`}
             </span>
           </>
@@ -134,19 +135,19 @@ function HostRow({
       </td>
       <td className={tdClass}>
         {h.mode === "off" ? (
-          <span className="text-slate-500">alleen meten</span>
+          <span className="text-slate-500">{tr("p.proxmox.zfs.alleen_meten")}</span>
         ) : h.desired == null ? (
           <span className="text-slate-500">{modeText}</span>
         ) : (
           <Badge tone={h.pending ? "amber" : "green"}>
             {h.pending
-              ? `${h.desired}% wordt toegepast`
+              ? tr("p.proxmox.zfs.wordt_toegepast", { desired: h.desired })
               : `${modeText}: ${h.desired}%`}
           </Badge>
         )}
         {h.applied_at && (
           <span className="block text-xs text-slate-500">
-            toegepast {timeFmt.format(new Date(h.applied_at))}
+            {tr("p.proxmox.zfs.toegepast")}{" "}{timeFmt.format(new Date(h.applied_at))}
           </span>
         )}
         {h.error && h.measured_at && (
@@ -173,16 +174,14 @@ function HostRow({
                 disabled={set.isPending}
                 onClick={() => set.mutate("manual")}
               >
-                Instellen
-              </Button>
+                {tr("common.instellen")}</Button>
               {h.mode !== "auto" && (
                 <Button
                   variant="ghost"
                   disabled={set.isPending}
                   onClick={() => set.mutate("auto")}
                 >
-                  Automatisch
-                </Button>
+                  {tr("common.automatisch_2")}</Button>
               )}
               {h.mode !== "off" && (
                 <Button
@@ -190,8 +189,7 @@ function HostRow({
                   disabled={set.isPending}
                   onClick={() => set.mutate("off")}
                 >
-                  Alleen meten
-                </Button>
+                  {tr("p.proxmox.zfs.alleen_meten_2")}</Button>
               )}
             </span>
           )}
@@ -213,25 +211,25 @@ export default function ZfsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="ZFS-instellingen"
-        description="De ARC van ZFS houdt metadata van bestanden (dnodes) bij tot een limiet: zfs_arc_dnode_limit_percent van de ARC. Met veel CT's en Docker-lagen is de standaard van 10% te laag; dan draait arc_prune continu en eet het de CPU van de host op. Elke host met ZFS krijgt automatisch minstens de aangeraden limiet (nooit lager dan wat er staat): live en in /etc/modprobe.d/zfs.conf, met een nieuwe initramfs als / op ZFS staat, en terug als hij later afwijkt. Per host kun je een eigen waarde instellen of alleen meten."
+        title={tr("p.proxmox.zfs.zfs_instellingen")}
+        description={tr("p.proxmox.zfs.de_arc_van_zfs_houdt")}
       />
       {msg && <Alert kind="info">{msg}</Alert>}
       <Card>
         <QueryState q={q}>
           {!v || v.hosts.length === 0 ? (
-            <Empty>Geen Proxmox-hosts met een agent.</Empty>
+            <Empty>{tr("p.proxmox.zfs.geen_proxmox_hosts_met_een")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Host</th>
-                    <th className={thClass}>dnode-limiet</th>
-                    <th className={thClass}>dnode-cache</th>
+                    <th className={thClass}>{tr("common.host")}</th>
+                    <th className={thClass}>{tr("p.proxmox.zfs.dnode_limiet")}</th>
+                    <th className={thClass}>{tr("p.proxmox.zfs.dnode_cache")}</th>
                     <th className={thClass}>arc_prune</th>
-                    <th className={thClass}>ClusterForge</th>
-                    {isAdmin && <th className={thClass}>Limiet (%)</th>}
+                    <th className={thClass}>{tr("p.proxmox.zfs.clusterforge")}</th>
+                    {isAdmin && <th className={thClass}>{tr("p.proxmox.zfs.limiet")}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -250,11 +248,8 @@ export default function ZfsPage() {
           )}
           {v && (
             <p className="mt-3 text-xs text-slate-500">
-              ClusterForge meet om de {v.every_minutes} minuten. Aangeraden:{" "}
-              {v.recommended}%. Een alarm komt als arc_prune in twee metingen na
-              elkaar meer dan {v.prune_alarm_pct}% CPU gebruikt, of als de
-              dnode-cache boven zijn limiet zit.
-            </p>
+              {tr("p.proxmox.zfs.clusterforge_meet_om_de_minuten", { every_minutes: v.every_minutes })}{" "}
+              {tr("p.proxmox.zfs.een_alarm_komt_als_arc", { recommended: v.recommended, prune_alarm_pct: v.prune_alarm_pct })}</p>
           )}
         </QueryState>
       </Card>

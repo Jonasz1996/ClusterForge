@@ -13,13 +13,14 @@ import { useIsAdmin } from "@/lib/inventory";
 import { consoleHref, pct, pveHostAction, usePveGet, usePveOverview, type Datacenter, type Overview, type OverviewNode, type PveTask } from "@/lib/pve";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { tr } from "@/lib/tr";
 
 export default function DatacenterPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Datacenter"
-        description="Het Proxmox-cluster in één blik: quorum en corosync, de hosts, wat er draait, storage, HA en of de capaciteit klopt. Alles via de ClusterForge-agent op de hosts."
+        title={tr("p.proxmox.datacenter.datacenter")}
+        description={tr("p.proxmox.datacenter.het_proxmox_cluster_in_een")}
       />
       <Suspense>
         <DatacenterGate>{(dc) => <DatacenterView key={dc.id} dc={dc} />}</DatacenterGate>
@@ -52,7 +53,7 @@ function DatacenterView({ dc }: { dc: Datacenter }) {
             </Win>
           </TileGrid>
           {o.data.errors.length > 0 && (
-            <p className="text-xs text-slate-500">Niet gelezen: {o.data.errors.join(" · ")}</p>
+            <p className="text-xs text-slate-500">{tr("common.niet_gelezen", { errors: o.data.errors.join(" · ") })}</p>
           )}
         </div>
       )}
@@ -85,28 +86,28 @@ function Strip({ o }: { o: Overview }) {
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <Tile
-        label="Quorum"
-        value={o.datacenter.standalone ? "Losse host" : o.quorate ? "OK" : "Weg"}
+        label={tr("p.proxmox.datacenter.quorum")}
+        value={o.datacenter.standalone ? tr("p.proxmox.datacenter.losse_host") : o.quorate ? "OK" : tr("common.weg_2")}
         sub={o.datacenter.standalone ? undefined : `${o.name}${o.qdevice ? " · met QDevice" : ""}`}
         tone={o.datacenter.standalone ? undefined : o.quorate ? "green" : "red"}
       />
-      <Tile label="Hosts" value={`${online} / ${o.nodes.length}`} sub="online" tone={online < o.nodes.length ? "red" : undefined} />
-      <Tile label="Gasten" value={`${o.running} / ${o.vms + o.cts}`} sub={`draaien · ${o.vms} VM, ${o.cts} CT`} />
+      <Tile label={tr("common.hosts")} value={`${online} / ${o.nodes.length}`} sub="online" tone={online < o.nodes.length ? "red" : undefined} />
+      <Tile label={tr("common.gasten")} value={`${o.running} / ${o.vms + o.cts}`} sub={`draaien · ${o.vms} VM, ${o.cts} CT`} />
       <Tile
-        label="Geheugen"
+        label={tr("common.geheugen")}
         value={`${pct(o.capacity.mem_used, o.capacity.mem_total)}%`}
-        sub={`${gb(o.capacity.mem_used, 0)} van ${gb(o.capacity.mem_total, 0)} in gebruik`}
+        sub={tr("p.proxmox.datacenter.van_in_gebruik", { gb: gb(o.capacity.mem_used, 0), gb2: gb(o.capacity.mem_total, 0) })}
       />
       <Tile
         label="HA"
-        value={o.ha.enabled ? `${o.ha.resources}` : "Uit"}
-        sub={o.ha.enabled ? `resources${o.ha.master ? ` · master ${o.ha.master}` : ""}` : "geen resources"}
+        value={o.ha.enabled ? `${o.ha.resources}` : tr("common.uit_2")}
+        sub={o.ha.enabled ? `resources${o.ha.master ? ` · master ${o.ha.master}` : ""}` : tr("p.proxmox.datacenter.geen_resources")}
         tone={o.ha.problems.length > 0 ? "red" : undefined}
       />
       <Tile
-        label="Aandacht"
-        value={o.warnings.length === 0 ? "Niets" : String(o.warnings.length)}
-        sub={crit > 0 ? `${crit} ernstig` : o.warnings.length > 0 ? "waarschuwingen" : "alles in orde"}
+        label={tr("common.aandacht")}
+        value={o.warnings.length === 0 ? tr("p.proxmox.datacenter.niets") : String(o.warnings.length)}
+        sub={crit > 0 ? `${crit} ernstig` : o.warnings.length > 0 ? "waarschuwingen" : tr("common.alles_in_orde")}
         tone={crit > 0 ? "red" : o.warnings.length > 0 ? "amber" : "green"}
       />
     </div>
@@ -115,11 +116,11 @@ function Strip({ o }: { o: Overview }) {
 
 function WarningsCard({ o }: { o: Overview }) {
   return (
-    <Card title="Aandacht nodig">
+    <Card title={tr("common.aandacht_nodig")}>
       <ul className="space-y-1.5 text-sm">
         {o.warnings.map((w) => (
           <li key={w.text} className="flex items-start gap-2">
-            <Badge tone={w.level === "crit" ? "red" : "amber"}>{w.level === "crit" ? "Ernstig" : "Let op"}</Badge>
+            <Badge tone={w.level === "crit" ? "red" : "amber"}>{w.level === "crit" ? tr("common.ernstig") : tr("common.let_op")}</Badge>
             <span>{w.text}</span>
           </li>
         ))}
@@ -140,23 +141,23 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
   const maintenance = async (n: OverviewNode, on: boolean) => {
     const ok = await askConfirm(
       on
-        ? `${n.name} in onderhoudsmodus zetten? HA verhuist de gasten onder HA naar andere hosts en zet er niets meer op tot de onderhoudsmodus uit is.`
-        : `${n.name} uit onderhoudsmodus halen? HA mag er dan weer gasten op zetten.`,
-      { confirmLabel: on ? "Onderhoud aan" : "Onderhoud uit" },
+        ? tr("p.proxmox.datacenter.in_onderhoudsmodus_zetten_ha_verhuist", { name: n.name })
+        : tr("p.proxmox.datacenter.uit_onderhoudsmodus_halen_ha_mag", { name: n.name }),
+      { confirmLabel: on ? tr("p.proxmox.datacenter.onderhoud_aan") : tr("p.proxmox.datacenter.onderhoud_uit") },
     );
     if (!ok || !n.agent_node_id) return;
     try {
       const j = await pveHostAction(n.agent_node_id, { op: { action: "maintenance", enable: on } });
-      setMaintResult({ ok: true, text: `Taak gestart: ${j.title}.` });
+      setMaintResult({ ok: true, text: tr("common.taak_gestart_2", { title: j.title }) });
       qc.invalidateQueries({ queryKey: ["jobs"] });
       setTimeout(() => qc.invalidateQueries({ queryKey: ["pve"] }), 5_000);
     } catch (e) {
-      setMaintResult({ ok: false, text: e instanceof Error ? e.message : "Mislukt" });
+      setMaintResult({ ok: false, text: e instanceof Error ? e.message : tr("common.mislukt_2") });
     }
   };
 
   return (
-    <Card title="Hosts">
+    <Card title={tr("common.hosts")}>
       <div className="space-y-3">
         {banner}
         {maintResult && <Alert kind={maintResult.ok ? "success" : "error"}>{maintResult.text}</Alert>}
@@ -164,14 +165,14 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Host</th>
+                <th className={thClass}>{tr("common.host")}</th>
                 <th className={thClass}>CPU</th>
-                <th className={thClass}>Geheugen</th>
-                <th className={thClass}>Gasten</th>
-                <th className={cx(thClass, "hidden md:table-cell")}>Versie</th>
-                <th className={cx(thClass, "hidden lg:table-cell")}>Corosync</th>
+                <th className={thClass}>{tr("common.geheugen")}</th>
+                <th className={thClass}>{tr("common.gasten")}</th>
+                <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.versie")}</th>
+                <th className={cx(thClass, "hidden lg:table-cell")}>{tr("p.proxmox.datacenter.corosync")}</th>
                 <th className={thClass}>
-                  <span className="sr-only">Acties</span>
+                  <span className="sr-only">{tr("common.acties")}</span>
                 </th>
               </tr>
             </thead>
@@ -182,16 +183,16 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{n.name}</span>
                       {!n.online ? (
-                        <Badge tone="red">Offline</Badge>
+                        <Badge tone="red">{tr("common.offline_2")}</Badge>
                       ) : n.lrm?.includes("maintenance") ? (
-                        <Badge tone="amber">Onderhoud</Badge>
+                        <Badge tone="amber">{tr("p.proxmox.datacenter.onderhoud")}</Badge>
                       ) : (
-                        <Badge tone="green">Online</Badge>
+                        <Badge tone="green">{tr("common.online")}</Badge>
                       )}
-                      {!n.has_agent && <Badge tone="slate">Geen agent</Badge>}
+                      {!n.has_agent && <Badge tone="slate">{tr("p.proxmox.datacenter.geen_agent")}</Badge>}
                       {n.reboot_required && (
                         <span title={(n.reboot_reasons ?? []).join("; ")}>
-                          <Badge tone="amber">Herstart nodig</Badge>
+                          <Badge tone="amber">{tr("p.proxmox.datacenter.herstart_nodig")}</Badge>
                         </span>
                       )}
                     </div>
@@ -200,15 +201,14 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
                     </div>
                   </td>
                   <td className={cx(tdClass, "min-w-32")}>
-                    <Meter value={n.cpu * 100} warn={80} crit={95} label={`CPU van ${n.name}`} />
-                    <div className="mt-0.5 text-xs text-slate-500" title="vCPU's van draaiende gasten op het aantal threads">
-                      {n.vcpu_running} vCPU op {n.cores} threads
-                    </div>
+                    <Meter value={n.cpu * 100} warn={80} crit={95} label={tr("p.proxmox.datacenter.cpu_van", { name: n.name })} />
+                    <div className="mt-0.5 text-xs text-slate-500" title={tr("p.proxmox.datacenter.vcpu_s_van_draaiende_gasten")}>
+                      {tr("p.proxmox.datacenter.vcpu_op_threads", { vcpu_running: n.vcpu_running, cores: n.cores })}</div>
                   </td>
                   <td className={cx(tdClass, "min-w-40")}>
-                    <Meter value={pct(n.mem, n.maxmem)} label={`Geheugen van ${n.name}`} />
+                    <Meter value={pct(n.mem, n.maxmem)} label={tr("p.proxmox.datacenter.geheugen_van", { name: n.name })} />
                     <div className="mt-0.5 text-xs text-slate-500">
-                      {gb(n.mem, 0)} / {gb(n.maxmem, 0)} · toegewezen {pct(n.mem_assigned_running, n.maxmem)}%
+                      {tr("p.proxmox.datacenter.toegewezen", { gb: gb(n.mem, 0), gb2: gb(n.maxmem, 0) })}{" "}{pct(n.mem_assigned_running, n.maxmem)}%
                     </div>
                   </td>
                   <td className={cx(tdClass, "tabular-nums")}>
@@ -232,26 +232,26 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
                       <ActionMenu
                         disabled={pending}
                         items={[
-                          { label: "Hardware en passthrough", onClick: () => router.push(`/proxmox/hardware?dc=${encodeURIComponent(dc.id)}&node=${encodeURIComponent(n.name)}`) },
-                          ...(n.agent_node_id ? [{ label: "Shell", onClick: () => void window.open(consoleHref(dc.id, { node: n.name, kind: "host" }), "_blank") }] : []),
+                          { label: tr("p.proxmox.datacenter.hardware_en_passthrough"), onClick: () => router.push(`/proxmox/hardware?dc=${encodeURIComponent(dc.id)}&node=${encodeURIComponent(n.name)}`) },
+                          ...(n.agent_node_id ? [{ label: tr("p.proxmox.datacenter.shell"), onClick: () => void window.open(consoleHref(dc.id, { node: n.name, kind: "host" }), "_blank") }] : []),
                           ...(n.agent_node_id
                             ? [
                                 {
-                                  label: n.lrm?.includes("maintenance") ? "Onderhoudsmodus uit" : "Onderhoudsmodus aan",
+                                  label: n.lrm?.includes("maintenance") ? tr("p.proxmox.datacenter.onderhoudsmodus_uit") : tr("p.proxmox.datacenter.onderhoudsmodus_aan"),
                                   onClick: () => void maintenance(n, !n.lrm?.includes("maintenance")),
                                 },
                               ]
                             : []),
                           {
-                            label: "Alle gasten starten",
+                            label: tr("p.proxmox.datacenter.alle_gasten_starten"),
                             onClick: async () => {
-                              if (await askConfirm(`Alle gasten met "starten bij opstarten" op ${n.name} starten?`))
+                              if (await askConfirm(tr("p.proxmox.datacenter.alle_gasten_met_starten_bij", { name: n.name })))
                                 void run({ method: "create", path: `/nodes/${n.name}/startall` });
                             },
                           },
-                          { label: "Alle gasten stoppen…", onClick: () => setDialog({ node: n, kind: "stopall" }), danger: true },
-                          { label: "Herstarten…", onClick: () => setDialog({ node: n, kind: "reboot" }), danger: true },
-                          { label: "Uitzetten…", onClick: () => setDialog({ node: n, kind: "shutdown" }), danger: true },
+                          { label: tr("p.proxmox.datacenter.alle_gasten_stoppen"), onClick: () => setDialog({ node: n, kind: "stopall" }), danger: true },
+                          { label: tr("p.proxmox.datacenter.herstarten"), onClick: () => setDialog({ node: n, kind: "reboot" }), danger: true },
+                          { label: tr("p.proxmox.datacenter.uitzetten"), onClick: () => setDialog({ node: n, kind: "shutdown" }), danger: true },
                         ]}
                       />
                     )}
@@ -262,18 +262,17 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
           </table>
         </div>
         <p className="text-xs text-slate-500">
-          Alle VM&apos;s en CT&apos;s beheren, aanmaken en taggen:{" "}
+          {tr("p.proxmox.datacenter.alle_vm_s_en_ct")}{" "}
           <Link href="/proxmox/gasten" className="underline">
-            Gasten
-          </Link>
+            {tr("common.gasten")}</Link>
           .
         </p>
       </div>
       {dialog && (
         <TypedConfirm
-          title={dialog.kind === "reboot" ? `${dialog.node.name} herstarten` : dialog.kind === "shutdown" ? `${dialog.node.name} uitzetten` : `Alle gasten op ${dialog.node.name} stoppen`}
+          title={dialog.kind === "reboot" ? `${dialog.node.name} herstarten` : dialog.kind === "shutdown" ? `${dialog.node.name} uitzetten` : tr("p.proxmox.datacenter.alle_gasten_op_stoppen", { name: dialog.node.name })}
           expect={dialog.node.name}
-          confirmLabel={dialog.kind === "reboot" ? "Herstarten" : dialog.kind === "shutdown" ? "Uitzetten" : "Alles stoppen"}
+          confirmLabel={dialog.kind === "reboot" ? tr("common.herstarten") : dialog.kind === "shutdown" ? tr("common.uitzetten") : tr("p.proxmox.datacenter.alles_stoppen")}
           pending={pending}
           onClose={() => setDialog(null)}
           onConfirm={async (typed) => {
@@ -285,18 +284,18 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
           }}
         >
           {dialog.kind === "stopall" ? (
-            <p>Alle {dialog.node.running} draaiende gasten op deze host worden afgesloten.</p>
+            <p>{tr("p.proxmox.datacenter.alle_draaiende_gasten_op_deze", { running: dialog.node.running })}</p>
           ) : (
             <>
               <p>
                 {dialog.node.running > 0
-                  ? `Er draaien ${dialog.node.running} gasten op ${dialog.node.name}. Gasten onder HA verhuizen eerst (of stoppen, afhankelijk van de HA-instelling); de rest wordt afgesloten.`
-                  : `Er draaien geen gasten op ${dialog.node.name}.`}
+                  ? tr("p.proxmox.datacenter.er_draaien_gasten_op_gasten", { running: dialog.node.running, name: dialog.node.name })
+                  : tr("p.proxmox.datacenter.er_draaien_geen_gasten_op", { name: dialog.node.name })}
               </p>
               {!o.datacenter.standalone && o.nodes.filter((x) => x.online).length <= 2 && (
-                <p className="text-red-700 dark:text-red-300">Met deze host weg kan het cluster zijn quorum verliezen.</p>
+                <p className="text-red-700 dark:text-red-300">{tr("p.proxmox.datacenter.met_deze_host_weg_kan")}</p>
               )}
-              <p className="text-slate-500">Zet de host eerst in onderhoudsmodus als je HA-gasten vooraf wil laten verhuizen.</p>
+              <p className="text-slate-500">{tr("p.proxmox.datacenter.zet_de_host_eerst_in")}</p>
             </>
           )}
         </TypedConfirm>
@@ -308,30 +307,29 @@ function HostsCard({ dc, o }: { dc: Datacenter; o: Overview }) {
 function CapacityCard({ o }: { o: Overview }) {
   const c = o.capacity;
   return (
-    <Card title="Capaciteit">
+    <Card title={tr("common.capaciteit")}>
       <div className="space-y-4 text-sm">
         <div>
           <div className="mb-1 flex justify-between text-xs text-slate-500">
-            <span>Geheugen in gebruik</span>
+            <span>{tr("p.proxmox.datacenter.geheugen_in_gebruik")}</span>
             <span>
               {gb(c.mem_used, 0)} / {gb(c.mem_total, 0)}
             </span>
           </div>
-          <Meter value={pct(c.mem_used, c.mem_total)} label="Geheugen in gebruik" />
+          <Meter value={pct(c.mem_used, c.mem_total)} label={tr("p.proxmox.datacenter.geheugen_in_gebruik")} />
         </div>
         <div>
           <div className="mb-1 flex justify-between text-xs text-slate-500">
-            <span>Toegewezen aan draaiende gasten</span>
+            <span>{tr("p.proxmox.datacenter.toegewezen_aan_draaiende_gasten")}</span>
             <span>{gb(c.mem_assigned_running, 0)}</span>
           </div>
-          <Meter value={pct(c.mem_assigned_running, c.mem_total)} warn={90} crit={100} label="Toegewezen geheugen" />
-          <div className="mt-1 text-xs text-slate-500">Met alle gasten aan: {gb(c.mem_assigned_all, 0)} ({pct(c.mem_assigned_all, c.mem_total)}%)</div>
+          <Meter value={pct(c.mem_assigned_running, c.mem_total)} warn={90} crit={100} label={tr("p.proxmox.datacenter.toegewezen_geheugen")} />
+          <div className="mt-1 text-xs text-slate-500">{tr("p.proxmox.datacenter.met_alle_gasten_aan", { gb: gb(c.mem_assigned_all, 0) })}{pct(c.mem_assigned_all, c.mem_total)}%)</div>
         </div>
         <div className="flex justify-between">
-          <span className="text-slate-500">vCPU&apos;s</span>
+          <span className="text-slate-500">{tr("p.proxmox.datacenter.vcpu_s")}</span>
           <span className="tabular-nums">
-            {c.vcpu_running} draaiend · {c.vcpu_all} totaal op {c.cores} threads ({c.cores ? (c.vcpu_running / c.cores).toFixed(1) : "–"} : 1)
-          </span>
+            {tr("p.proxmox.datacenter.draaiend_totaal_op_threads_1", { vcpu_running: c.vcpu_running, vcpu_all: c.vcpu_all, cores: c.cores, v: c.cores ? (c.vcpu_running / c.cores).toFixed(1) : "–" })}</span>
         </div>
         {!o.datacenter.standalone && (
           <div
@@ -341,8 +339,8 @@ function CapacityCard({ o }: { o: Overview }) {
             )}
           >
             {c.failover
-              ? "Valt de grootste host uit, dan past alles wat nu draait nog op de andere hosts."
-              : `Valt ${c.failover_host} uit, dan is er ${gb(c.failover_short ?? 0)} geheugen tekort om alles wat draait elders te starten.`}
+              ? tr("p.proxmox.datacenter.valt_de_grootste_host_uit")
+              : tr("p.proxmox.datacenter.valt_uit_dan_is_er", { failover_host: c.failover_host, gb: gb(c.failover_short ?? 0) })}
           </div>
         )}
       </div>
@@ -352,9 +350,9 @@ function CapacityCard({ o }: { o: Overview }) {
 
 function StorageCard({ o }: { o: Overview }) {
   return (
-    <Card title="Storage">
+    <Card title={tr("common.storage")}>
       {o.storages.length === 0 ? (
-        <Empty>Geen storage.</Empty>
+        <Empty>{tr("p.proxmox.datacenter.geen_storage")}</Empty>
       ) : (
         <ul className="space-y-3 text-sm">
           {o.storages.map((s) => (
@@ -371,7 +369,7 @@ function StorageCard({ o }: { o: Overview }) {
                   {s.total > 0 ? `${gb(s.used, 0)} / ${gb(s.total, 0)}` : s.status}
                 </span>
               </div>
-              {s.total > 0 && <Meter value={pct(s.used, s.total)} label={`Storage ${s.name}`} />}
+              {s.total > 0 && <Meter value={pct(s.used, s.total)} label={tr("p.proxmox.datacenter.storage", { name: s.name })} />}
             </li>
           ))}
         </ul>
@@ -386,10 +384,9 @@ function RecentTasks({ dc }: { dc: Datacenter }) {
     <Card
       title={
         <div className="flex items-center justify-between gap-2">
-          <span>Recente Proxmox-taken</span>
+          <span>{tr("p.proxmox.datacenter.recente_proxmox_taken")}</span>
           <Link href={`/proxmox/taken?dc=${encodeURIComponent(dc.id)}`} className="text-sm font-normal text-brand-700 hover:underline dark:text-sky-300">
-            Alle taken →
-          </Link>
+            {tr("p.proxmox.datacenter.alle_taken")}</Link>
         </div>
       }
     >

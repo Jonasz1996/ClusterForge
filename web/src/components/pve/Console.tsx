@@ -2,6 +2,7 @@
 
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { tr } from "@/lib/tr";
 
 // De twee soorten console (fase 26 M7): het scherm van een VM met noVNC, en
 // een terminal (CT, seriële poort, host) met xterm. Beide praten met de
@@ -39,11 +40,11 @@ export function VncView({ url, password, onState, ref }: { url: string; password
       r.addEventListener("credentialsrequired", () => r?.sendCredentials({ password }));
       r.addEventListener("securityfailure", (e) => {
         const reason = (e as CustomEvent<{ reason?: string }>).detail?.reason;
-        report.current({ phase: "closed", reason: reason ? `VNC weigert: ${reason}` : "VNC weigert het wachtwoord; het vervalt na 30 seconden. Verbind opnieuw." });
+        report.current({ phase: "closed", reason: reason ? tr("c.pve.console.vnc_weigert", { reason }) : tr("c.pve.console.vnc_weigert_het_wachtwoord_het") });
       });
       r.addEventListener("disconnect", (e) => {
         const clean = (e as CustomEvent<{ clean: boolean }>).detail?.clean;
-        report.current({ phase: "closed", reason: clean ? undefined : "De verbinding viel weg." });
+        report.current({ phase: "closed", reason: clean ? undefined : tr("c.pve.console.de_verbinding_viel_weg") });
       });
       rfb.current = r;
     });
@@ -98,7 +99,7 @@ export function TermView({ url, onState }: { url: string; onState: (s: ConsoleSt
       ws.onclose = (e) => {
         if (cancelled) return;
         term.write("\r\n\x1b[90m[verbinding gesloten]\x1b[0m\r\n");
-        report.current({ phase: "closed", reason: e.reason || (e.wasClean ? undefined : "De verbinding viel weg.") });
+        report.current({ phase: "closed", reason: e.reason || (e.wasClean ? undefined : tr("c.pve.console.de_verbinding_viel_weg")) });
       };
       cleanup.push(() => ws.close());
       const d1 = term.onData((d) => send(enc.encode(d)));

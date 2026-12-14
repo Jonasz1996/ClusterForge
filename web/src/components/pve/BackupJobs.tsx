@@ -11,6 +11,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { backupStores, guestHref, guestLabel, parseProps, usePveGet, type Datacenter, type PveBackupJob, type PveResource } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Back-upjobs van het datacenter (/cluster/backup) en welke gasten geen
 // back-up krijgen (fase 26 M3).
@@ -30,22 +31,22 @@ function retention(v: PveBackupJob["prune-backups"]): Record<string, string> {
 
 function retentionText(v: PveBackupJob["prune-backups"]) {
   const r = retention(v);
-  if (r["keep-all"] === "1") return "alles bewaren";
+  if (r["keep-all"] === "1") return tr("c.pve.backupjobs.alles_bewaren");
   const parts = keepKeys.filter((k) => r[k.key]).map((k) => `${r[k.key]} ${k.label.toLowerCase()}`);
-  return parts.length ? parts.join(", ") : "zoals de storage";
+  return parts.length ? parts.join(", ") : tr("c.pve.backupjobs.zoals_de_storage");
 }
 
 const scheduleHelp: Record<string, string> = {
   daily: "elke dag om 00:00",
   weekly: "elke maandag om 00:00",
-  monthly: "de eerste van de maand",
-  hourly: "elk uur",
+  monthly: tr("c.pve.backupjobs.de_eerste_van_de_maand"),
+  hourly: tr("c.pve.backupjobs.elk_uur"),
 };
 
 function scheduleText(s?: string) {
   if (!s) return "–";
   if (scheduleHelp[s]) return scheduleHelp[s];
-  if (/^\d{1,2}:\d{2}$/.test(s)) return `elke dag om ${s}`;
+  if (/^\d{1,2}:\d{2}$/.test(s)) return tr("c.pve.backupjobs.elke_dag_om", { s });
   return s;
 }
 
@@ -59,7 +60,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
   const guests = res.filter((r) => r.type === "qemu" || r.type === "lxc");
 
   const runNow = async (j: PveBackupJob) => {
-    if (!(await askConfirm(`Back-upjob ${j.comment || j.id} nu uitvoeren?`))) return;
+    if (!(await askConfirm(tr("c.pve.backupjobs.back_upjob_nu_uitvoeren", { comment: j.comment || j.id })))) return;
     const ids = (j.vmid ?? "").split(",").filter(Boolean);
     for (const h of dc.hosts.filter((x) => x.online)) {
       if (j.node && j.node !== h.pve_node) continue;
@@ -81,7 +82,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
 
   const toggle = (j: PveBackupJob) => void run({ method: "set", path: `/cluster/backup/${j.id}`, params: { enabled: j.enabled === 0 ? "1" : "0" } });
   const remove = async (j: PveBackupJob) => {
-    if (!(await askConfirm(`Back-upjob ${j.comment || j.id} verwijderen? Bestaande back-ups blijven staan.`))) return;
+    if (!(await askConfirm(tr("c.pve.backupjobs.back_upjob_verwijderen_bestaande_back", { comment: j.comment || j.id })))) return;
     void run({ method: "delete", path: `/cluster/backup/${j.id}` });
   };
 
@@ -91,7 +92,7 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
       <BackupOverlapAlert res={res} jobs={jobs.data ?? []} />
       {(missing.data ?? []).length > 0 && (
         <Alert kind="info">
-          Geen back-upjob voor:{" "}
+          {tr("c.pve.backupjobs.geen_back_upjob_voor")}{" "}
           {missing.data!.map((g, i) => {
             const r = guests.find((x) => x.vmid === g.vmid);
             return (
@@ -113,15 +114,13 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Back-upjobs</span>
+            <span>{tr("c.pve.backupjobs.back_upjobs")}</span>
             {isAdmin && (
               <span className="flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={pending} onClick={() => setSpread(true)}>
-                  Clusterleden gespreid plannen
-                </Button>
+                  {tr("c.pve.backupjobs.clusterleden_gespreid_plannen")}</Button>
                 <Button variant="secondary" disabled={pending} onClick={() => setEdit("new")}>
-                  Job toevoegen
-                </Button>
+                  {tr("c.pve.backupjobs.job_toevoegen")}</Button>
               </span>
             )}
           </span>
@@ -129,20 +128,20 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
       >
         <QueryState q={jobs}>
           {(jobs.data ?? []).length === 0 ? (
-            <Empty>Nog geen back-upjobs.</Empty>
+            <Empty>{tr("c.pve.backupjobs.nog_geen_back_upjobs")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Job</th>
-                    <th className={thClass}>Wanneer</th>
-                    <th className={thClass}>Wat</th>
-                    <th className={thClass}>Naar</th>
-                    <th className={thClass}>Bewaren</th>
-                    <th className={thClass}>Volgende</th>
+                    <th className={thClass}>{tr("common.job")}</th>
+                    <th className={thClass}>{tr("common.wanneer")}</th>
+                    <th className={thClass}>{tr("common.wat")}</th>
+                    <th className={thClass}>{tr("common.naar")}</th>
+                    <th className={thClass}>{tr("common.bewaren_2")}</th>
+                    <th className={thClass}>{tr("common.volgende")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -151,13 +150,13 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
                     <tr key={j.id}>
                       <td className={tdClass}>
                         <span className="font-medium">{j.comment || j.id}</span>{" "}
-                        {j.enabled === 0 && <Badge tone="amber">uit</Badge>}
-                        <span className="block text-xs text-slate-500">{j.mode ?? "snapshot"}</span>
+                        {j.enabled === 0 && <Badge tone="amber">{tr("common.uit")}</Badge>}
+                        <span className="block text-xs text-slate-500">{j.mode ?? tr("c.pve.backupjobs.snapshot")}</span>
                       </td>
                       <td className={tdClass}>{scheduleText(j.schedule)}</td>
                       <td className={tdClass + " text-sm"}>
                         {j.all ? `alles${j.exclude ? ` behalve ${j.exclude}` : ""}` : j.pool ? `pool ${j.pool}` : (j.vmid ?? "").split(",").join(", ")}
-                        {j.node && <span className="block text-xs text-slate-500">alleen op {j.node}</span>}
+                        {j.node && <span className="block text-xs text-slate-500">{tr("c.pve.backupjobs.alleen_op", { node: j.node })}</span>}
                       </td>
                       <td className={tdClass}>{j.storage ?? "–"}</td>
                       <td className={tdClass + " text-xs"}>{retentionText(j["prune-backups"])}</td>
@@ -167,10 +166,10 @@ export function BackupJobs({ dc, res }: { dc: Datacenter; res: PveResource[] }) 
                           <ActionMenu
                             disabled={pending}
                             items={[
-                              { label: "Nu uitvoeren", onClick: () => void runNow(j) },
-                              { label: "Wijzigen", onClick: () => setEdit(j) },
-                              { label: j.enabled === 0 ? "Aanzetten" : "Uitzetten", onClick: () => toggle(j) },
-                              { label: "Verwijderen", onClick: () => void remove(j), danger: true },
+                              { label: tr("common.nu_uitvoeren"), onClick: () => void runNow(j) },
+                              { label: tr("common.wijzigen"), onClick: () => setEdit(j) },
+                              { label: j.enabled === 0 ? tr("common.aanzetten") : tr("common.uitzetten"), onClick: () => toggle(j) },
+                              { label: tr("common.verwijderen"), onClick: () => void remove(j), danger: true },
                             ]}
                           />
                         )}
@@ -211,13 +210,13 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
       return n;
     });
   const error = !/^[\w :.,/*-]{1,64}$/.test(schedule.trim())
-    ? "Geef een tijd (02:00) of een Proxmox-schema, zoals sat 03:00 of mon..fri 22:30."
+    ? tr("c.pve.backupjobs.geef_een_tijd_02_00")
     : !storage
-      ? "Kies een storage."
+      ? tr("c.pve.backupjobs.kies_een_storage")
       : sel === "some" && ids.size === 0
-        ? "Kies minstens één gast."
+        ? tr("c.pve.backupjobs.kies_minstens_een_gast")
         : Object.values(keep).some((v) => v && !/^\d+$/.test(v))
-          ? "Bewaren is een aantal."
+          ? tr("c.pve.backupjobs.bewaren_is_een_aantal")
           : null;
   const submit = () => {
     const p: Record<string, string> = { schedule: schedule.trim(), storage, mode, enabled: enabled ? "1" : "0", "notes-template": notes };
@@ -242,15 +241,15 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
     void run(call).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={job ? `Back-upjob ${job.comment || job.id}` : "Nieuwe back-upjob"} onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={pending} error={error} wide>
+    <FormModal title={job ? tr("c.pve.backupjobs.back_upjob", { comment: job.comment || job.id }) : tr("c.pve.backupjobs.nieuwe_back_upjob")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error} wide>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="bj-c">
-          <Input id="bj-c" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Nachtelijk naar PBS" />
+        <Field label={tr("common.naam")} htmlFor="bj-c">
+          <Input id="bj-c" value={comment} onChange={(e) => setComment(e.target.value)} placeholder={tr("c.pve.backupjobs.nachtelijk_naar_pbs")} />
         </Field>
-        <Field label="Wanneer" htmlFor="bj-s" hint="02:00 = elke dag; sat 03:00; mon..fri 22:30">
+        <Field label={tr("common.wanneer")} htmlFor="bj-s" hint={tr("c.pve.backupjobs.n02_00_elke_dag_sat")}>
           <Input id="bj-s" value={schedule} onChange={(e) => setSchedule(e.target.value)} />
         </Field>
-        <Field label="Naar" htmlFor="bj-st">
+        <Field label={tr("common.naar")} htmlFor="bj-st">
           <Select id="bj-st" value={storage} onChange={(e) => setStorage(e.target.value)}>
             {stores.map((s) => (
               <option key={`${s.node}/${s.storage}`} value={s.storage}>
@@ -261,25 +260,23 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
             ))}
           </Select>
         </Field>
-        <Field label="Modus" htmlFor="bj-m">
+        <Field label={tr("common.modus")} htmlFor="bj-m">
           <Select id="bj-m" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="snapshot">Snapshot (blijft draaien)</option>
-            <option value="suspend">Pauzeren</option>
-            <option value="stop">Stoppen</option>
+            <option value="snapshot">{tr("c.pve.backupjobs.snapshot_blijft_draaien")}</option>
+            <option value="suspend">{tr("common.pauzeren")}</option>
+            <option value="stop">{tr("common.stoppen")}</option>
           </Select>
         </Field>
       </div>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Welke gasten</legend>
+        <legend className="text-sm font-medium">{tr("c.pve.backupjobs.welke_gasten")}</legend>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
-            <input type="radio" name="bj-sel" checked={sel === "all"} onChange={() => setSel("all")} /> Alle, ook nieuwe
-          </label>
+            <input type="radio" name="bj-sel" checked={sel === "all"} onChange={() => setSel("all")} /> {" "}{tr("c.pve.backupjobs.alle_ook_nieuwe")}</label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="bj-sel" checked={sel === "some"} onChange={() => setSel("some")} /> Alleen deze
-          </label>
+            <input type="radio" name="bj-sel" checked={sel === "some"} onChange={() => setSel("some")} /> {" "}{tr("c.pve.backupjobs.alleen_deze")}</label>
         </div>
-        <p className="text-xs text-slate-500">{sel === "all" ? "Aangevinkt = overslaan." : "Aangevinkt = meenemen."}</p>
+        <p className="text-xs text-slate-500">{sel === "all" ? tr("c.pve.backupjobs.aangevinkt_overslaan") : tr("c.pve.backupjobs.aangevinkt_meenemen")}</p>
         <div className="grid max-h-48 gap-1 overflow-y-auto rounded border border-slate-200 p-2 text-sm sm:grid-cols-2 dark:border-slate-800">
           {guests.map((g) => (
             <label key={g.vmid} className="flex items-center gap-2">
@@ -292,7 +289,7 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Bewaren</legend>
+        <legend className="mb-1 text-sm font-medium">{tr("common.bewaren_2")}</legend>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {keepKeys.map((k) => (
             <Field key={k.key} label={k.label} htmlFor={`bj-${k.key}`}>
@@ -300,14 +297,13 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
             </Field>
           ))}
         </div>
-        <p className="mt-1 text-xs text-slate-500">Alles leeg: alles bewaren. Beschermde back-ups ruimt Proxmox nooit op.</p>
+        <p className="mt-1 text-xs text-slate-500">{tr("c.pve.backupjobs.alles_leeg_alles_bewaren_beschermde")}</p>
       </fieldset>
-      <Field label="Notitie bij elke back-up" htmlFor="bj-n" hint="{{guestname}}, {{vmid}}, {{node}}, {{cluster}}">
+      <Field label={tr("c.pve.backupjobs.notitie_bij_elke_back_up")} htmlFor="bj-n" hint="{{guestname}}, {{vmid}}, {{node}}, {{cluster}}">
         <Input id="bj-n" value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       <Check id="bj-en" checked={enabled} onChange={setEnabled}>
-        Aan
-      </Check>
+        {tr("common.aan")}</Check>
     </FormModal>
   );
 }

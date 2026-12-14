@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, Select } from "@/components/ui";
 import { useUpdateNode, type Node } from "@/lib/inventory";
 import { useDecideNodeLink, useNodeLinks } from "@/lib/map";
 import { useProxmoxConnections, useProxmoxResources, useVmSnapshots, vmStatusInfo } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 const dlClass = "grid grid-cols-[9rem_1fr] gap-x-4 gap-y-2.5 text-sm";
 const dtClass = "text-slate-500";
@@ -30,24 +31,24 @@ export function NodeProxmoxCard({ node, isAdmin }: { node: Node; isAdmin: boolea
   const hosts = (res.data?.hosts ?? []).filter((h) => h.status === "online").map((h) => h.name);
   const st = vmStatusInfo(p.status);
   return (
-    <Card title="Proxmox">
+    <Card title={tr("common.proxmox")}>
       <dl className={dlClass}>
-        <dt className={dtClass}>Omgeving</dt>
+        <dt className={dtClass}>{tr("common.omgeving")}</dt>
         <dd>
           <Link href="/proxmox" className="hover:underline">
             {p.connection_name}
           </Link>
         </dd>
-        <dt className={dtClass}>{p.type === "lxc" ? "Container" : "VM"}</dt>
+        <dt className={dtClass}>{p.type === "lxc" ? tr("common.container") : "VM"}</dt>
         <dd>
           {p.vmid}
           {p.name && p.name !== node.hostname && <span className="text-slate-500"> · {p.name}</span>}
         </dd>
         {p.found ? (
           <>
-            <dt className={dtClass}>Host</dt>
+            <dt className={dtClass}>{tr("common.host")}</dt>
             <dd>{p.host}</dd>
-            <dt className={dtClass}>Status</dt>
+            <dt className={dtClass}>{tr("common.status")}</dt>
             <dd>
               <Badge tone={st.tone}>{st.label}</Badge>
               {p.status === "running" && p.uptime > 0 && <span className="text-slate-500"> · {formatDuration(p.uptime)}</span>}
@@ -55,7 +56,7 @@ export function NodeProxmoxCard({ node, isAdmin }: { node: Node; isAdmin: boolea
           </>
         ) : (
           <dd className="col-span-2">
-            <Alert kind="info">Deze VM zat niet in de laatste sync. Is hij verwijderd of heeft het token er geen rechten op?</Alert>
+            <Alert kind="info">{tr("c.proxmox.nodeproxmoxcard.deze_vm_zat_niet_in")}</Alert>
           </dd>
         )}
       </dl>
@@ -64,10 +65,9 @@ export function NodeProxmoxCard({ node, isAdmin }: { node: Node; isAdmin: boolea
           <Alert kind={result.kind === "success" ? "success" : "error"}>
             {result.kind === "success" ? (
               <>
-                Taak gestart.{" "}
+                {tr("common.taak_gestart")}{" "}
                 <Link href={`/taken/detail?id=${result.job.id}`} className="font-medium underline">
-                  Volgen
-                </Link>
+                  {tr("common.volgen")}</Link>
               </>
             ) : (
               result.message
@@ -84,21 +84,20 @@ export function NodeProxmoxCard({ node, isAdmin }: { node: Node; isAdmin: boolea
         <div className="mt-4 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
           {!showSnaps ? (
             <button type="button" className="text-brand-600 hover:underline dark:text-brand-500" onClick={() => setShowSnaps(true)}>
-              Snapshots tonen
-            </button>
+              {tr("c.proxmox.nodeproxmoxcard.snapshots_tonen")}</button>
           ) : snaps.isLoading ? (
-            <span className="text-slate-500">Snapshots laden…</span>
+            <span className="text-slate-500">{tr("c.proxmox.nodeproxmoxcard.snapshots_laden")}</span>
           ) : snaps.isError ? (
             <span className="text-red-700 dark:text-red-300">{snaps.error.message}</span>
           ) : (snaps.data?.length ?? 0) === 0 ? (
-            <span className="text-slate-500">Geen snapshots.</span>
+            <span className="text-slate-500">{tr("common.geen_snapshots")}</span>
           ) : (
             <ul className="space-y-1">
               {snaps.data!.map((s) => (
                 <li key={s.name} className="flex justify-between gap-2">
                   <span>
                     <span className="font-mono text-xs">{s.name}</span>
-                    {s.vmstate && <span className="text-xs text-slate-500"> · met geheugen</span>}
+                    {s.vmstate && <span className="text-xs text-slate-500"> {" "}{tr("c.proxmox.nodeproxmoxcard.met_geheugen")}</span>}
                     {s.description && <span className="block text-xs text-slate-500">{s.description}</span>}
                   </span>
                   <span className="text-xs whitespace-nowrap text-slate-500">{s.time ? snapFmt.format(new Date(s.time)) : ""}</span>
@@ -115,12 +114,11 @@ export function NodeProxmoxCard({ node, isAdmin }: { node: Node; isAdmin: boolea
             className="px-2 py-1 text-xs"
             disabled={update.isPending}
             onClick={async () => {
-              if (await askConfirm("Koppeling met deze VM verwijderen? De VM zelf blijft ongemoeid."))
+              if (await askConfirm(tr("c.proxmox.nodeproxmoxcard.koppeling_met_deze_vm_verwijderen")))
                 update.mutate({ id: node.id, body: { proxmox: null } });
             }}
           >
-            Ontkoppelen
-          </Button>
+            {tr("common.ontkoppelen")}</Button>
         </div>
       )}
     </Card>
@@ -151,12 +149,11 @@ function LinkCard({ node }: { node: Node }) {
   const decideError = decide.error instanceof Error ? decide.error.message : null;
 
   return (
-    <Card title="Proxmox">
+    <Card title={tr("common.proxmox")}>
       {proposal ? (
         <div className="mb-4 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm dark:border-sky-900 dark:bg-sky-950/40">
           <p>
-            Deze node lijkt {proposal.guest_type === "lxc" ? "container" : "VM"} {proposal.vmid}
-            {proposal.guest && ` (${proposal.guest})`} op {proposal.host} te zijn: die heeft hetzelfde MAC-adres,{" "}
+            {tr("c.proxmox.nodeproxmoxcard.deze_node_lijkt")}{" "}{proposal.guest_type === "lxc" ? tr("common.container_2") : "VM"} {" "}{tr("c.proxmox.nodeproxmoxcard.op_te_zijn_die_heeft", { vmid: proposal.vmid, v: proposal.guest && ` (${proposal.guest})`, host: proposal.host })}{" "}
             <span className="font-mono text-xs">{proposal.mac}</span>.
           </p>
           {decideError && <p className="mt-2 text-red-700 dark:text-red-300">{decideError}</p>}
@@ -166,23 +163,19 @@ function LinkCard({ node }: { node: Node }) {
               disabled={decide.isPending}
               onClick={() => decide.mutate({ id: proposal.id, confirm: true })}
             >
-              Bevestigen
-            </Button>
+              {tr("common.bevestigen")}</Button>
             <Button
               variant="secondary"
               className="px-2.5 py-1"
               disabled={decide.isPending}
               onClick={() => decide.mutate({ id: proposal.id, confirm: false })}
             >
-              Negeren
-            </Button>
+              {tr("common.negeren")}</Button>
           </div>
         </div>
       ) : (
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-          Is deze node een VM of container in Proxmox? Koppel hem, dan zie je de VM hier en kun je hem starten, stoppen of
-          migreren.
-        </p>
+          {tr("c.proxmox.nodeproxmoxcard.is_deze_node_een_vm")}</p>
       )}
       {error && (
         <div className="mb-3">
@@ -191,7 +184,7 @@ function LinkCard({ node }: { node: Node }) {
       )}
       <div className="flex flex-wrap gap-2">
         {conns.data.items.length > 1 && (
-          <Select className="w-auto" value={active} onChange={(e) => setConnId(e.target.value)} aria-label="Omgeving">
+          <Select className="w-auto" value={active} onChange={(e) => setConnId(e.target.value)} aria-label={tr("common.omgeving")}>
             {conns.data.items.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -200,7 +193,7 @@ function LinkCard({ node }: { node: Node }) {
           </Select>
         )}
         <Select className="w-auto min-w-48" value={chosen} onChange={(e) => setVmid(e.target.value)} aria-label="VM">
-          <option value="">Kies een VM…</option>
+          <option value="">{tr("c.proxmox.nodeproxmoxcard.kies_een_vm")}</option>
           {free.map((g) => (
             <option key={g.vmid} value={g.vmid}>
               {g.vmid} · {g.name}
@@ -215,12 +208,11 @@ function LinkCard({ node }: { node: Node }) {
             try {
               await update.mutateAsync({ id: node.id, body: { proxmox: { connection_id: active, vmid: Number(chosen) } } });
             } catch (e) {
-              setError(e instanceof Error ? e.message : "Koppelen mislukt");
+              setError(e instanceof Error ? e.message : tr("c.proxmox.nodeproxmoxcard.koppelen_mislukt"));
             }
           }}
         >
-          Koppelen
-        </Button>
+          {tr("common.koppelen")}</Button>
       </div>
     </Card>
   );

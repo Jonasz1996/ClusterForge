@@ -10,6 +10,7 @@ import { Tabs } from "@/components/Tabs";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { isGatewayAddress, usePveGet, type Datacenter, type NetIface, type SdnSubnet, type SdnVnet, type SdnZone } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Netwerk van de Proxmox-hosts (fase 26 M6): bridges, bonds en VLAN's per
 // host, en SDN (zones, VNets, subnets) voor het hele datacenter. Proxmox zet
@@ -19,8 +20,8 @@ export default function NetworkPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Netwerk"
-        description="Bridges, bonds en VLAN's van elke host, en SDN voor het datacenter. Wijzigingen staan klaar tot je ze toepast, zodat je ze eerst kunt nakijken."
+        title={tr("common.netwerk")}
+        description={tr("p.proxmox.netwerk.bridges_bonds_en_vlan_s")}
       />
       <Suspense>
         <DatacenterGate>{(dc) => <NetworkView key={dc.id} dc={dc} />}</DatacenterGate>
@@ -41,16 +42,16 @@ function NetworkView({ dc }: { dc: Datacenter }) {
       <Tabs
         value={tab}
         onChange={setTab}
-        label="Netwerk"
+        label={tr("common.netwerk")}
         tabs={[
-          { key: "ifaces", label: "Interfaces per host" },
+          { key: "ifaces", label: tr("p.proxmox.netwerk.interfaces_per_host") },
           { key: "sdn", label: "SDN" },
         ]}
       />
       {tab === "ifaces" && (
         <>
           {nodes.length > 1 && (
-            <Field label="Host" htmlFor="nw-node">
+            <Field label={tr("common.host")} htmlFor="nw-node">
               <Select id="nw-node" value={node} onChange={(e) => setNode(e.target.value)} className="max-w-xs">
                 {nodes.map((n) => (
                   <option key={n}>{n}</option>
@@ -66,7 +67,7 @@ function NetworkView({ dc }: { dc: Datacenter }) {
   );
 }
 
-const typeWord: Record<string, string> = { bridge: "Bridge", bond: "Bond", eth: "Netwerkkaart", vlan: "VLAN", OVSBridge: "OVS-bridge", OVSBond: "OVS-bond", OVSPort: "OVS-poort", OVSIntPort: "OVS-intern", alias: "Alias", unknown: "Onbekend" };
+const typeWord: Record<string, string> = { bridge: tr("common.bridge"), bond: tr("p.proxmox.netwerk.bond"), eth: tr("p.proxmox.netwerk.netwerkkaart"), vlan: "VLAN", OVSBridge: tr("p.proxmox.netwerk.ovs_bridge"), OVSBond: tr("p.proxmox.netwerk.ovs_bond"), OVSPort: tr("p.proxmox.netwerk.ovs_poort"), OVSIntPort: tr("p.proxmox.netwerk.ovs_intern"), alias: tr("p.proxmox.netwerk.alias"), unknown: tr("common.onbekend") };
 
 function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
   const isAdmin = useIsAdmin();
@@ -77,7 +78,7 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
   const list = [...(q.data ?? [])].sort((a, b) => order(a) - order(b) || a.iface.localeCompare(b.iface, undefined, { numeric: true }));
 
   const remove = async (i: NetIface) => {
-    if (!(await askConfirm(`${i.iface} weghalen? Dat staat klaar tot je de wijzigingen toepast.`))) return;
+    if (!(await askConfirm(tr("p.proxmox.netwerk.weghalen_dat_staat_klaar_tot", { iface: i.iface })))) return;
     void run({ method: "delete", path: `/nodes/${node}/network/${i.iface}` });
   };
 
@@ -87,18 +88,16 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
       <Card
         title={
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>Interfaces van {node}</span>
+            <span>{tr("p.proxmox.netwerk.interfaces_van", { node })}</span>
             {isAdmin && (
               <span className="flex flex-wrap gap-2">
                 <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "add", type: "bridge" })}>
-                  Bridge
-                </Button>
+                  {tr("common.bridge")}</Button>
                 <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "add", type: "vlan" })}>
                   VLAN
                 </Button>
                 <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "add", type: "bond" })}>
-                  Bond
-                </Button>
+                  {tr("p.proxmox.netwerk.bond")}</Button>
               </span>
             )}
           </span>
@@ -106,20 +105,20 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
       >
         <QueryState q={q}>
           {list.length === 0 ? (
-            <Empty>Geen interfaces gevonden.</Empty>
+            <Empty>{tr("p.proxmox.netwerk.geen_interfaces_gevonden")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Naam</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Adres</th>
-                    <th className={thClass}>Gateway</th>
-                    <th className={thClass}>Poorten</th>
-                    <th className={thClass}>Status</th>
+                    <th className={thClass}>{tr("common.naam")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("common.adres")}</th>
+                    <th className={thClass}>{tr("common.gateway")}</th>
+                    <th className={thClass}>{tr("common.poorten")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -132,7 +131,7 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
                       </td>
                       <td className={tdClass}>
                         {typeWord[i.type] ?? i.type}
-                        {i.bridge_vlan_aware ? <span className="block text-xs text-slate-500">VLAN-bewust</span> : null}
+                        {i.bridge_vlan_aware ? <span className="block text-xs text-slate-500">{tr("p.proxmox.netwerk.vlan_bewust")}</span> : null}
                         {i.type === "bond" && i.bond_mode ? <span className="block text-xs text-slate-500">{i.bond_mode}</span> : null}
                       </td>
                       <td className={tdClass + " font-mono text-xs"}>
@@ -142,21 +141,21 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
                       <td className={tdClass + " font-mono text-xs"}>{i.gateway ?? "–"}</td>
                       <td className={tdClass + " font-mono text-xs"}>{i.bridge_ports || i.slaves || i["vlan-raw-device"] || "–"}</td>
                       <td className={tdClass}>
-                        {i.active ? <Badge tone="green">actief</Badge> : <Badge tone="slate">niet actief</Badge>}
-                        {!i.autostart && i.type !== "eth" ? <span className="block text-xs text-slate-500">start niet vanzelf</span> : null}
+                        {i.active ? <Badge tone="green">{tr("common.actief_2")}</Badge> : <Badge tone="slate">{tr("common.niet_actief")}</Badge>}
+                        {!i.autostart && i.type !== "eth" ? <span className="block text-xs text-slate-500">{tr("p.proxmox.netwerk.start_niet_vanzelf")}</span> : null}
                       </td>
                       <td className={tdClass + " text-right"}>
                         {isAdmin && i.type !== "eth" && i.type !== "unknown" && (
                           <ActionMenu
                             disabled={pending}
                             items={[
-                              { label: "Wijzigen", onClick: () => setDialog({ kind: "edit", i }) },
-                              { label: "Weghalen", onClick: () => void remove(i), danger: true },
+                              { label: tr("common.wijzigen"), onClick: () => setDialog({ kind: "edit", i }) },
+                              { label: tr("common.weghalen"), onClick: () => void remove(i), danger: true },
                             ]}
                           />
                         )}
                         {isAdmin && i.type === "eth" && (
-                          <ActionMenu disabled={pending} items={[{ label: "Wijzigen", onClick: () => setDialog({ kind: "edit", i }) }]} />
+                          <ActionMenu disabled={pending} items={[{ label: tr("common.wijzigen"), onClick: () => setDialog({ kind: "edit", i }) }]} />
                         )}
                       </td>
                     </tr>
@@ -169,18 +168,16 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
         {isAdmin && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             <Button disabled={pending} onClick={() => setDialog({ kind: "apply" })}>
-              Wijzigingen toepassen
-            </Button>
+              {tr("p.proxmox.netwerk.wijzigingen_toepassen")}</Button>
             <Button
               variant="secondary"
               disabled={pending}
               onClick={async () => {
-                if (await askConfirm(`Alle klaargezette netwerkwijzigingen op ${node} vergeten?`)) void run({ method: "delete", path: `/nodes/${node}/network` });
+                if (await askConfirm(tr("p.proxmox.netwerk.alle_klaargezette_netwerkwijzigingen_op", { node }))) void run({ method: "delete", path: `/nodes/${node}/network` });
               }}
             >
-              Klaargezette wijzigingen vergeten
-            </Button>
-            <span className="text-xs text-slate-500">Wijzigingen worden pas actief na toepassen (ifreload, zonder herstart).</span>
+              {tr("p.proxmox.netwerk.klaargezette_wijzigingen_vergeten")}</Button>
+            <span className="text-xs text-slate-500">{tr("p.proxmox.netwerk.wijzigingen_worden_pas_actief_na")}</span>
           </div>
         )}
       </Card>
@@ -188,17 +185,15 @@ function Interfaces({ dc, node }: { dc: Datacenter; node: string }) {
       {dialog?.kind === "edit" && <IfaceDialog node={node} type={dialog.i.type} edit={dialog.i} existing={q.data ?? []} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "apply" && (
         <TypedConfirm
-          title={`Netwerk van ${node} toepassen`}
+          title={tr("p.proxmox.netwerk.netwerk_van_toepassen", { node })}
           expect={node}
-          confirmLabel="Toepassen"
+          confirmLabel={tr("common.toepassen")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) => void run({ method: "set", path: `/nodes/${node}/network`, confirm: typed }).then((ok) => ok && close())}
         >
           <p className="text-sm">
-            Proxmox herlaadt het netwerk van {node}. Klopt een adres of gateway niet, dan is de host (en de agent) niet meer bereikbaar en moet je het op de console
-            rechtzetten. Kijk de lijst dus eerst na.
-          </p>
+            {tr("p.proxmox.netwerk.proxmox_herlaadt_het_netwerk_van", { node })}</p>
         </TypedConfirm>
       )}
     </div>
@@ -232,26 +227,26 @@ function IfaceDialog({ node, type, edit, existing, run, pending, onClose }: { no
   const error =
     !edit && !/^[A-Za-z][A-Za-z0-9_.]{1,20}$/.test(iface)
       ? type === "vlan"
-        ? "Kies de onderliggende interface en een VLAN-tag."
-        : "Geef een naam (bijvoorbeeld vmbr1)."
+        ? tr("p.proxmox.netwerk.kies_de_onderliggende_interface_en")
+        : tr("p.proxmox.netwerk.geef_een_naam_bijvoorbeeld_vmbr1")
       : !edit && existing.some((e) => e.iface === iface)
-        ? `${iface} bestaat al.`
+        ? tr("p.proxmox.netwerk.bestaat_al", { iface })
         : type === "bridge" && !/^vmbr\d{1,4}$/.test(iface)
-          ? "Een bridge heet vmbrN (bijvoorbeeld vmbr1)."
+          ? tr("p.proxmox.netwerk.een_bridge_heet_vmbrn_bijvoorbeeld")
           : type === "vlan" && !edit && !(Number(tag) >= 1 && Number(tag) <= 4094)
-            ? "Een VLAN-tag ligt tussen 1 en 4094."
+            ? tr("p.proxmox.netwerk.een_vlan_tag_ligt_tussen")
             : cidr && !/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(cidr)
-              ? "Geef het adres als CIDR, bijvoorbeeld 192.168.10.11/24."
+              ? tr("p.proxmox.netwerk.geef_het_adres_als_cidr")
               : isGatewayAddress(cidr)
-                ? "Adressen .1 tot .3 zijn voor de gateway en de firewalls (CARP). Kies een ander adres."
+                ? tr("p.proxmox.netwerk.adressen_1_tot_3_zijn")
                 : gateway && !cidr
-                  ? "Een gateway heeft een adres op dezelfde interface nodig."
+                  ? tr("p.proxmox.netwerk.een_gateway_heeft_een_adres")
                   : gateway && otherGw
-                    ? `Er is al een standaardgateway op ${otherGw.iface}; Proxmox laat er maar één toe.`
+                    ? tr("p.proxmox.netwerk.er_is_al_een_standaardgateway", { iface: otherGw.iface })
                     : mtu && !(Number(mtu) >= 576 && Number(mtu) <= 65520)
-                      ? "MTU ligt tussen 576 en 65520."
+                      ? tr("p.proxmox.netwerk.mtu_ligt_tussen_576_en")
                       : type === "bond" && !ports.trim()
-                        ? "Een bond heeft minstens één netwerkkaart nodig."
+                        ? tr("p.proxmox.netwerk.een_bond_heeft_minstens_een")
                         : null;
 
   const submit = () => {
@@ -287,22 +282,22 @@ function IfaceDialog({ node, type, edit, existing, run, pending, onClose }: { no
   const eths = existing.filter((e) => e.type === "eth" || e.type === "bond").map((e) => e.iface);
   return (
     <FormModal
-      title={edit ? `${edit.iface} wijzigen` : type === "bridge" ? "Bridge toevoegen" : type === "bond" ? "Bond toevoegen" : "VLAN toevoegen"}
+      title={edit ? `${edit.iface} wijzigen` : type === "bridge" ? tr("p.proxmox.netwerk.bridge_toevoegen") : type === "bond" ? tr("p.proxmox.netwerk.bond_toevoegen") : tr("p.proxmox.netwerk.vlan_toevoegen")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Klaarzetten"
+      submitLabel={tr("p.proxmox.netwerk.klaarzetten")}
       disabled={pending}
       error={error}
       wide
     >
       <div className="grid gap-3 sm:grid-cols-2">
         {type !== "vlan" || edit ? (
-          <Field label="Naam" htmlFor="if-n">
+          <Field label={tr("common.naam")} htmlFor="if-n">
             <Input id="if-n" value={name} disabled={!!edit} onChange={(e) => setName(e.target.value)} className="font-mono" />
           </Field>
         ) : (
           <>
-            <Field label="Op interface" htmlFor="if-raw">
+            <Field label={tr("p.proxmox.netwerk.op_interface")} htmlFor="if-raw">
               <Select id="if-raw" value={raw} onChange={(e) => setRaw(e.target.value)}>
                 {existing
                   .filter((e) => ["bridge", "bond", "eth"].includes(e.type))
@@ -311,55 +306,53 @@ function IfaceDialog({ node, type, edit, existing, run, pending, onClose }: { no
                   ))}
               </Select>
             </Field>
-            <Field label="VLAN-tag" htmlFor="if-tag" hint={vlanName ? `Wordt ${vlanName}` : undefined}>
+            <Field label={tr("p.proxmox.netwerk.vlan_tag")} htmlFor="if-tag" hint={vlanName ? tr("p.proxmox.netwerk.wordt", { vlanName }) : undefined}>
               <Input id="if-tag" inputMode="numeric" value={tag} onChange={(e) => setTag(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </>
         )}
         {type === "bridge" && (
-          <Field label="Poorten" htmlFor="if-p" hint={`Netwerkkaarten of bonds, met spaties. Beschikbaar: ${eths.join(", ") || "geen"}`}>
+          <Field label={tr("common.poorten")} htmlFor="if-p" hint={tr("p.proxmox.netwerk.netwerkkaarten_of_bonds_met_spaties", { eths: eths.join(", ") || "geen" })}>
             <Input id="if-p" value={ports} onChange={(e) => setPorts(e.target.value)} className="font-mono" />
           </Field>
         )}
         {type === "bond" && (
           <>
-            <Field label="Netwerkkaarten" htmlFor="if-s" hint={`Met spaties. Beschikbaar: ${existing.filter((e) => e.type === "eth").map((e) => e.iface).join(", ")}`}>
+            <Field label={tr("p.proxmox.netwerk.netwerkkaarten")} htmlFor="if-s" hint={tr("p.proxmox.netwerk.met_spaties_beschikbaar", { v: existing.filter((e) => e.type === "eth").map((e) => e.iface).join(", ") })}>
               <Input id="if-s" value={ports} onChange={(e) => setPorts(e.target.value)} className="font-mono" />
             </Field>
-            <Field label="Modus" htmlFor="if-bm">
+            <Field label={tr("common.modus")} htmlFor="if-bm">
               <Select id="if-bm" value={bondMode} onChange={(e) => setBondMode(e.target.value)}>
-                <option value="active-backup">active-backup (werkt op elke switch)</option>
-                <option value="802.3ad">LACP (802.3ad, switch moet meedoen)</option>
-                <option value="balance-alb">balance-alb</option>
-                <option value="balance-tlb">balance-tlb</option>
-                <option value="balance-rr">balance-rr</option>
-                <option value="balance-xor">balance-xor</option>
-                <option value="broadcast">broadcast</option>
+                <option value="active-backup">{tr("p.proxmox.netwerk.active_backup_werkt_op_elke")}</option>
+                <option value="802.3ad">{tr("p.proxmox.netwerk.lacp_802_3ad_switch_moet")}</option>
+                <option value="balance-alb">{tr("p.proxmox.netwerk.balance_alb")}</option>
+                <option value="balance-tlb">{tr("p.proxmox.netwerk.balance_tlb")}</option>
+                <option value="balance-rr">{tr("p.proxmox.netwerk.balance_rr")}</option>
+                <option value="balance-xor">{tr("p.proxmox.netwerk.balance_xor")}</option>
+                <option value="broadcast">{tr("p.proxmox.netwerk.broadcast")}</option>
               </Select>
             </Field>
           </>
         )}
-        <Field label="Adres (CIDR)" htmlFor="if-c" hint="Leeg voor een bridge alleen voor gasten">
+        <Field label={tr("p.proxmox.netwerk.adres_cidr")} htmlFor="if-c" hint={tr("p.proxmox.netwerk.leeg_voor_een_bridge_alleen")}>
           <Input id="if-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" placeholder="192.168.10.11/24" />
         </Field>
-        <Field label="Gateway" htmlFor="if-g" hint="Alleen op de interface naar buiten">
+        <Field label={tr("common.gateway")} htmlFor="if-g" hint={tr("p.proxmox.netwerk.alleen_op_de_interface_naar")}>
           <Input id="if-g" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} className="font-mono" placeholder="192.168.10.1" />
         </Field>
-        <Field label="MTU" htmlFor="if-m" hint="Leeg is 1500">
+        <Field label="MTU" htmlFor="if-m" hint={tr("p.proxmox.netwerk.leeg_is_1500")}>
           <Input id="if-m" inputMode="numeric" value={mtu} onChange={(e) => setMtu(e.target.value.replace(/\D/g, ""))} />
         </Field>
-        <Field label="Opmerking" htmlFor="if-cm">
+        <Field label={tr("common.opmerking")} htmlFor="if-cm">
           <Input id="if-cm" value={comments} onChange={(e) => setComments(e.target.value)} />
         </Field>
       </div>
       {type === "bridge" && (
         <Check id="if-va" checked={vlanAware} onChange={setVlanAware}>
-          VLAN-bewust: gasten kiezen zelf hun VLAN-tag op deze bridge
-        </Check>
+          {tr("p.proxmox.netwerk.vlan_bewust_gasten_kiezen_zelf")}</Check>
       )}
       <Check id="if-as" checked={autostart} onChange={setAutostart}>
-        Vanzelf starten bij opstarten
-      </Check>
+        {tr("p.proxmox.netwerk.vanzelf_starten_bij_opstarten")}</Check>
     </FormModal>
   );
 }
@@ -374,35 +367,34 @@ function Sdn({ dc }: { dc: Datacenter }) {
   const pendingChanges = [...(zones.data ?? []), ...(vnets.data ?? [])].some((x) => x.state && x.state !== "available");
 
   const remove = async (what: string, path: string) => {
-    if (await askConfirm(`${what} weghalen? Gasten die dit gebruiken verliezen hun netwerk zodra je toepast.`)) void run({ method: "delete", path });
+    if (await askConfirm(tr("p.proxmox.netwerk.weghalen_gasten_die_dit_gebruiken", { what }))) void run({ method: "delete", path });
   };
 
   return (
     <div className="space-y-4">
       {banner}
-      {pendingChanges && <Alert kind="info">Er staan SDN-wijzigingen klaar. Ze werken pas na &quot;SDN toepassen&quot;.</Alert>}
+      {pendingChanges && <Alert kind="info">{tr("p.proxmox.netwerk.er_staan_sdn_wijzigingen_klaar")}</Alert>}
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Zones</span>
+            <span>{tr("p.proxmox.netwerk.zones")}</span>
             {isAdmin && (
               <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "zone" })}>
-                Zone toevoegen
-              </Button>
+                {tr("p.proxmox.netwerk.zone_toevoegen")}</Button>
             )}
           </span>
         }
       >
         <QueryState q={zones}>
           {(zones.data ?? []).length === 0 ? (
-            <Empty>Nog geen SDN-zones. Een VLAN-zone op vmbr0 is de eenvoudigste start.</Empty>
+            <Empty>{tr("p.proxmox.netwerk.nog_geen_sdn_zones_een")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {zones.data!.map((z) => (
                 <li key={z.zone} className="flex flex-wrap items-center justify-between gap-2 py-2">
                   <span>
                     <span className="font-medium">{z.zone}</span> <span className="text-slate-500">{z.type}</span>
-                    {z.bridge && <span className="text-slate-500"> op {z.bridge}</span>}
+                    {z.bridge && <span className="text-slate-500"> {" "}{tr("p.proxmox.netwerk.op", { bridge: z.bridge })}</span>}
                     {z.state && z.state !== "available" && (
                       <span className="ml-2">
                         <Badge tone="amber">{z.state}</Badge>
@@ -410,9 +402,8 @@ function Sdn({ dc }: { dc: Datacenter }) {
                     )}
                   </span>
                   {isAdmin && (
-                    <Button variant="secondary" disabled={pending} onClick={() => void remove(`Zone ${z.zone}`, `/cluster/sdn/zones/${z.zone}`)}>
-                      Weghalen
-                    </Button>
+                    <Button variant="secondary" disabled={pending} onClick={() => void remove(tr("p.proxmox.netwerk.zone", { zone: z.zone }), `/cluster/sdn/zones/${z.zone}`)}>
+                      {tr("common.weghalen")}</Button>
                   )}
                 </li>
               ))}
@@ -424,29 +415,28 @@ function Sdn({ dc }: { dc: Datacenter }) {
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>VNets</span>
+            <span>{tr("p.proxmox.netwerk.vnets")}</span>
             {isAdmin && (
               <Button variant="secondary" disabled={pending || (zones.data ?? []).length === 0} onClick={() => setDialog({ kind: "vnet" })}>
-                VNet toevoegen
-              </Button>
+                {tr("p.proxmox.netwerk.vnet_toevoegen")}</Button>
             )}
           </span>
         }
       >
         <QueryState q={vnets}>
           {(vnets.data ?? []).length === 0 ? (
-            <Empty>Nog geen VNets.</Empty>
+            <Empty>{tr("p.proxmox.netwerk.nog_geen_vnets")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>VNet</th>
-                    <th className={thClass}>Zone</th>
-                    <th className={thClass}>Tag</th>
-                    <th className={thClass}>Subnets</th>
+                    <th className={thClass}>{tr("p.proxmox.netwerk.vnet")}</th>
+                    <th className={thClass}>{tr("p.proxmox.netwerk.zone_2")}</th>
+                    <th className={thClass}>{tr("common.tag")}</th>
+                    <th className={thClass}>{tr("p.proxmox.netwerk.subnets")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -467,8 +457,8 @@ function Sdn({ dc }: { dc: Datacenter }) {
                           <ActionMenu
                             disabled={pending}
                             items={[
-                              { label: "Subnet toevoegen", onClick: () => setDialog({ kind: "subnet", v }) },
-                              { label: "Weghalen", onClick: () => void remove(`VNet ${v.vnet}`, `/cluster/sdn/vnets/${v.vnet}`), danger: true },
+                              { label: tr("p.proxmox.netwerk.subnet_toevoegen"), onClick: () => setDialog({ kind: "subnet", v }) },
+                              { label: tr("common.weghalen"), onClick: () => void remove(tr("p.proxmox.netwerk.vnet_2", { vnet: v.vnet }), `/cluster/sdn/vnets/${v.vnet}`), danger: true },
                             ]}
                           />
                         )}
@@ -483,22 +473,21 @@ function Sdn({ dc }: { dc: Datacenter }) {
       </Card>
       {isAdmin && (
         <Button disabled={pending} onClick={() => setDialog({ kind: "apply" })}>
-          SDN toepassen
-        </Button>
+          {tr("p.proxmox.netwerk.sdn_toepassen")}</Button>
       )}
       {dialog?.kind === "zone" && <ZoneDialog taken={(zones.data ?? []).map((z) => z.zone)} nodes={dc.hosts.map((h) => h.pve_node)} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "vnet" && <VnetDialog zones={zones.data ?? []} taken={(vnets.data ?? []).map((v) => v.vnet)} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "subnet" && <SubnetDialog vnet={dialog.v} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "apply" && (
         <TypedConfirm
-          title="SDN toepassen"
+          title={tr("p.proxmox.netwerk.sdn_toepassen")}
           expect="sdn"
-          confirmLabel="Toepassen"
+          confirmLabel={tr("common.toepassen")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) => void run({ method: "set", path: "/cluster/sdn", confirm: typed }).then((ok) => ok && close())}
         >
-          <p className="text-sm">Elke host herlaadt zijn netwerk met de nieuwe zones en VNets. Gasten op een weggehaald VNet verliezen hun netwerk.</p>
+          <p className="text-sm">{tr("p.proxmox.netwerk.elke_host_herlaadt_zijn_netwerk")}</p>
         </TypedConfirm>
       )}
     </div>
@@ -527,13 +516,13 @@ function ZoneDialog({ taken, nodes, run, pending, onClose }: { taken: string[]; 
   const [bridge, setBridge] = useState("vmbr0");
   const [tag, setTag] = useState("");
   const error = !/^[a-z][a-z0-9]{0,7}$/.test(zone)
-    ? "Een zonenaam is 1 tot 8 kleine letters of cijfers en begint met een letter."
+    ? tr("p.proxmox.netwerk.een_zonenaam_is_1_tot")
     : taken.includes(zone)
-      ? "Die zone bestaat al."
+      ? tr("p.proxmox.netwerk.die_zone_bestaat_al")
       : type !== "simple" && !bridge
-        ? "Geef de bridge."
+        ? tr("p.proxmox.netwerk.geef_de_bridge")
         : type === "qinq" && !(Number(tag) >= 1 && Number(tag) <= 4094)
-          ? "Geef de buitenste VLAN-tag."
+          ? tr("p.proxmox.netwerk.geef_de_buitenste_vlan_tag")
           : null;
   const submit = () => {
     const p: Record<string, string> = { zone, type, nodes: nodes.join(",") };
@@ -542,25 +531,25 @@ function ZoneDialog({ taken, nodes, run, pending, onClose }: { taken: string[]; 
     void run({ method: "create", path: "/cluster/sdn/zones", params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Zone toevoegen" onClose={onClose} onSubmit={submit} submitLabel="Klaarzetten" disabled={pending} error={error}>
+    <FormModal title={tr("p.proxmox.netwerk.zone_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("p.proxmox.netwerk.klaarzetten")} disabled={pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="z-n">
+        <Field label={tr("common.naam")} htmlFor="z-n">
           <Input id="z-n" value={zone} onChange={(e) => setZone(e.target.value)} />
         </Field>
-        <Field label="Soort" htmlFor="z-t">
+        <Field label={tr("common.soort")} htmlFor="z-t">
           <Select id="z-t" value={type} onChange={(e) => setType(e.target.value)}>
-            <option value="vlan">VLAN (tags op een bestaande bridge)</option>
-            <option value="simple">Simple (los netwerk per host, met NAT)</option>
-            <option value="qinq">QinQ</option>
+            <option value="vlan">{tr("p.proxmox.netwerk.vlan_tags_op_een_bestaande")}</option>
+            <option value="simple">{tr("p.proxmox.netwerk.simple_los_netwerk_per_host")}</option>
+            <option value="qinq">{tr("p.proxmox.netwerk.qinq")}</option>
           </Select>
         </Field>
         {type !== "simple" && (
-          <Field label="Bridge" htmlFor="z-b">
+          <Field label={tr("common.bridge")} htmlFor="z-b">
             <Input id="z-b" value={bridge} onChange={(e) => setBridge(e.target.value)} className="font-mono" />
           </Field>
         )}
         {type === "qinq" && (
-          <Field label="Buitenste tag" htmlFor="z-tag">
+          <Field label={tr("p.proxmox.netwerk.buitenste_tag")} htmlFor="z-tag">
             <Input id="z-tag" inputMode="numeric" value={tag} onChange={(e) => setTag(e.target.value.replace(/\D/g, ""))} />
           </Field>
         )}
@@ -577,11 +566,11 @@ function VnetDialog({ zones, taken, run, pending, onClose }: { zones: SdnZone[];
   const z = zones.find((x) => x.zone === zone);
   const needsTag = z?.type === "vlan" || z?.type === "qinq" || z?.type === "vxlan";
   const error = !/^[a-z][a-z0-9]{0,7}$/.test(vnet)
-    ? "Een VNet-naam is 1 tot 8 kleine letters of cijfers en begint met een letter."
+    ? tr("p.proxmox.netwerk.een_vnet_naam_is_1")
     : taken.includes(vnet)
-      ? "Dat VNet bestaat al."
+      ? tr("p.proxmox.netwerk.dat_vnet_bestaat_al")
       : needsTag && !(Number(tag) >= 1 && Number(tag) <= 16777215)
-        ? "Geef de VLAN-tag van dit VNet."
+        ? tr("p.proxmox.netwerk.geef_de_vlan_tag_van")
         : null;
   const submit = () => {
     const p: Record<string, string> = { vnet, zone };
@@ -590,12 +579,12 @@ function VnetDialog({ zones, taken, run, pending, onClose }: { zones: SdnZone[];
     void run({ method: "create", path: "/cluster/sdn/vnets", params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="VNet toevoegen" onClose={onClose} onSubmit={submit} submitLabel="Klaarzetten" disabled={pending} error={error}>
+    <FormModal title={tr("p.proxmox.netwerk.vnet_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("p.proxmox.netwerk.klaarzetten")} disabled={pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="v-n" hint="Gasten kiezen dit als bridge">
+        <Field label={tr("common.naam")} htmlFor="v-n" hint={tr("p.proxmox.netwerk.gasten_kiezen_dit_als_bridge")}>
           <Input id="v-n" value={vnet} onChange={(e) => setVnet(e.target.value)} />
         </Field>
-        <Field label="Zone" htmlFor="v-z">
+        <Field label={tr("p.proxmox.netwerk.zone_2")} htmlFor="v-z">
           <Select id="v-z" value={zone} onChange={(e) => setZone(e.target.value)}>
             {zones.map((x) => (
               <option key={x.zone}>{x.zone}</option>
@@ -603,11 +592,11 @@ function VnetDialog({ zones, taken, run, pending, onClose }: { zones: SdnZone[];
           </Select>
         </Field>
         {needsTag && (
-          <Field label="VLAN-tag" htmlFor="v-t">
+          <Field label={tr("p.proxmox.netwerk.vlan_tag")} htmlFor="v-t">
             <Input id="v-t" inputMode="numeric" value={tag} onChange={(e) => setTag(e.target.value.replace(/\D/g, ""))} />
           </Field>
         )}
-        <Field label="Beschrijving" htmlFor="v-a" hint="Bijvoorbeeld Zabbix-VLAN">
+        <Field label={tr("common.beschrijving")} htmlFor="v-a" hint={tr("p.proxmox.netwerk.bijvoorbeeld_zabbix_vlan")}>
           <Input id="v-a" value={alias} onChange={(e) => setAlias(e.target.value)} />
         </Field>
       </div>
@@ -619,7 +608,7 @@ function SubnetDialog({ vnet, run, pending, onClose }: { vnet: SdnVnet; run: Run
   const [cidr, setCidr] = useState("");
   const [gateway, setGateway] = useState("");
   const [snat, setSnat] = useState(false);
-  const error = !/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(cidr) ? "Geef het subnet als CIDR, bijvoorbeeld 192.168.199.0/24." : gateway && !/^\d{1,3}(\.\d{1,3}){3}$/.test(gateway) ? "De gateway is een IPv4-adres." : null;
+  const error = !/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(cidr) ? tr("p.proxmox.netwerk.geef_het_subnet_als_cidr") : gateway && !/^\d{1,3}(\.\d{1,3}){3}$/.test(gateway) ? tr("p.proxmox.netwerk.de_gateway_is_een_ipv4") : null;
   const submit = () => {
     const p: Record<string, string> = { subnet: cidr, type: "subnet" };
     if (gateway) p.gateway = gateway;
@@ -627,18 +616,17 @@ function SubnetDialog({ vnet, run, pending, onClose }: { vnet: SdnVnet; run: Run
     void run({ method: "create", path: `/cluster/sdn/vnets/${vnet.vnet}/subnets`, params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={`Subnet op ${vnet.vnet}`} onClose={onClose} onSubmit={submit} submitLabel="Klaarzetten" disabled={pending} error={error}>
+    <FormModal title={tr("p.proxmox.netwerk.subnet_op", { vnet: vnet.vnet })} onClose={onClose} onSubmit={submit} submitLabel={tr("p.proxmox.netwerk.klaarzetten")} disabled={pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Subnet" htmlFor="s-c">
+        <Field label={tr("common.subnet")} htmlFor="s-c">
           <Input id="s-c" value={cidr} onChange={(e) => setCidr(e.target.value.trim())} className="font-mono" />
         </Field>
-        <Field label="Gateway" htmlFor="s-g" hint="Bij een VLAN-zone is dat de firewall (.1)">
+        <Field label={tr("common.gateway")} htmlFor="s-g" hint={tr("p.proxmox.netwerk.bij_een_vlan_zone_is")}>
           <Input id="s-g" value={gateway} onChange={(e) => setGateway(e.target.value.trim())} className="font-mono" />
         </Field>
       </div>
       <Check id="s-snat" checked={snat} onChange={setSnat}>
-        SNAT: gasten gaan via het adres van de host naar buiten (alleen bij een simple-zone)
-      </Check>
+        {tr("p.proxmox.netwerk.snat_gasten_gaan_via_het")}</Check>
     </FormModal>
   );
 }

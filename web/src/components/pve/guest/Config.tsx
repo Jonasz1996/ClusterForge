@@ -9,6 +9,7 @@ import { checkAddress, firstHost, holds, useNodeBits, VolumePicker } from "@/com
 import { Check, FormModal, freeIndex, joinProps } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { diskKeys, parseProps, splitTags, type GuestConfig, type PveCall } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Hardware, cloud-init en opties van één gast (fase 26 M2). Alles gaat als
 // pvesh set op .../config; wat pas na een herstart werkt, toont de pagina als
@@ -56,8 +57,8 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
   const detach = async (key: string) => {
     const cd = isCdrom(cfg[key]);
     const msg = cd
-      ? `Het cd-station ${key} verwijderen?`
-      : `${key} loskoppelen? De schijf blijft bestaan als "ongebruikt" en kan daarna weer gekoppeld of verwijderd worden.`;
+      ? tr("c.pve.guest.config.het_cd_station_verwijderen", { key })
+      : tr("c.pve.guest.config.loskoppelen_de_schijf_blijft_bestaan", { key });
     if (!(await askConfirm(msg))) return;
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { delete: key } });
   };
@@ -70,7 +71,7 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
   };
 
   const removeNet = async (key: string) => {
-    if (!(await askConfirm(`Netwerkkaart ${key} verwijderen?`))) return;
+    if (!(await askConfirm(tr("c.pve.guest.config.netwerkkaart_verwijderen", { key })))) return;
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { delete: key } });
   };
 
@@ -79,33 +80,32 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Processor en geheugen</span>
+            <span>{tr("c.pve.guest.config.processor_en_geheugen")}</span>
             {edit && (
               <Button variant="secondary" disabled={ctx.pending} onClick={() => setDialog({ kind: "resources" })}>
-                Wijzigen
-              </Button>
+                {tr("common.wijzigen")}</Button>
             )}
           </span>
         }
       >
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <Item label="Geheugen" value={`${n(cfg.memory) || 512} MiB`} />
+          <Item label={tr("common.geheugen")} value={`${n(cfg.memory) || 512} MiB`} />
           {type === "qemu" ? (
             <>
-              <Item label="Ballon (minimum)" value={cfg.balloon === undefined ? "standaard" : n(cfg.balloon) === 0 ? "uit" : `${n(cfg.balloon)} MiB`} />
+              <Item label={tr("c.pve.guest.config.ballon_minimum")} value={cfg.balloon === undefined ? "standaard" : n(cfg.balloon) === 0 ? tr("common.uit") : `${n(cfg.balloon)} MiB`} />
               <Item label="vCPU's" value={`${(n(cfg.sockets) || 1) * (n(cfg.cores) || 1)} (${n(cfg.sockets) || 1} × ${n(cfg.cores) || 1})`} />
-              <Item label="CPU-type" value={String(cfg.cpu ?? "kvm64 (standaard)")} />
+              <Item label={tr("c.pve.guest.config.cpu_type")} value={String(cfg.cpu ?? tr("c.pve.guest.config.kvm64_standaard"))} />
               <Item label="BIOS" value={cfg.bios === "ovmf" ? "UEFI (OVMF)" : "SeaBIOS"} />
-              <Item label="Machine" value={String(cfg.machine ?? "i440fx")} />
-              <Item label="SCSI-controller" value={String(cfg.scsihw ?? "lsi")} />
-              <Item label="Besturingssysteem" value={String(cfg.ostype ?? "–")} />
+              <Item label={tr("common.machine")} value={String(cfg.machine ?? "i440fx")} />
+              <Item label={tr("c.pve.guest.config.scsi_controller")} value={String(cfg.scsihw ?? "lsi")} />
+              <Item label={tr("c.pve.guest.config.besturingssysteem")} value={String(cfg.ostype ?? "–")} />
             </>
           ) : (
             <>
-              <Item label="Swap" value={`${n(cfg.swap)} MiB`} />
-              <Item label="Kernen" value={cfg.cores === undefined ? "alle" : String(cfg.cores)} />
-              <Item label="CPU-limiet" value={cfg.cpulimit ? String(cfg.cpulimit) : "geen"} />
-              <Item label="Soort" value={n(cfg.unprivileged) ? "zonder rechten (unprivileged)" : "met rechten (privileged)"} />
+              <Item label={tr("c.pve.guest.config.swap")} value={`${n(cfg.swap)} MiB`} />
+              <Item label={tr("c.pve.guest.config.kernen")} value={cfg.cores === undefined ? tr("common.alle") : String(cfg.cores)} />
+              <Item label={tr("c.pve.guest.config.cpu_limiet")} value={cfg.cpulimit ? String(cfg.cpulimit) : tr("common.geen_2")} />
+              <Item label={tr("common.soort")} value={n(cfg.unprivileged) ? tr("c.pve.guest.config.zonder_rechten_unprivileged") : tr("c.pve.guest.config.met_rechten_privileged")} />
             </>
           )}
         </dl>
@@ -114,28 +114,27 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Schijven</span>
+            <span>{tr("common.schijven")}</span>
             {edit && (
               <Button variant="secondary" disabled={ctx.pending} onClick={() => setDialog({ kind: "disk" })}>
-                Schijf toevoegen
-              </Button>
+                {tr("c.pve.guest.config.schijf_toevoegen")}</Button>
             )}
           </span>
         }
       >
         {disks.length === 0 ? (
-          <Empty>Geen schijven.</Empty>
+          <Empty>{tr("c.pve.guest.config.geen_schijven")}</Empty>
         ) : (
           <div className="relative -mx-4 overflow-x-auto sm:mx-0">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Sleutel</th>
-                  <th className={thClass}>Volume</th>
-                  <th className={thClass}>Grootte</th>
-                  <th className={thClass}>Opties</th>
+                  <th className={thClass}>{tr("common.sleutel")}</th>
+                  <th className={thClass}>{tr("common.volume")}</th>
+                  <th className={thClass}>{tr("common.grootte")}</th>
+                  <th className={thClass}>{tr("common.opties")}</th>
                   <th className={thClass}>
-                    <span className="sr-only">Acties</span>
+                    <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>
               </thead>
@@ -153,15 +152,15 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
                     .join(", ");
                   const items: { label: string; onClick: () => void; danger?: boolean }[] = [];
                   if (cd) {
-                    items.push({ label: "ISO wisselen", onClick: () => setDialog({ kind: "iso", key: k }) });
-                    items.push({ label: "Cd-station verwijderen", onClick: () => void detach(k), danger: true });
+                    items.push({ label: tr("c.pve.guest.config.iso_wisselen"), onClick: () => setDialog({ kind: "iso", key: k }) });
+                    items.push({ label: tr("c.pve.guest.config.cd_station_verwijderen"), onClick: () => void detach(k), danger: true });
                   } else if (unused) {
-                    if (type === "qemu") items.push({ label: "Weer koppelen", onClick: () => reattach(k) });
-                    items.push({ label: "Definitief verwijderen", onClick: () => setDialog({ kind: "unused", key: k }), danger: true });
+                    if (type === "qemu") items.push({ label: tr("c.pve.guest.config.weer_koppelen"), onClick: () => reattach(k) });
+                    items.push({ label: tr("common.definitief_verwijderen"), onClick: () => setDialog({ kind: "unused", key: k }), danger: true });
                   } else {
-                    if (stored && !k.startsWith("efidisk") && !k.startsWith("tpmstate")) items.push({ label: "Groter maken", onClick: () => setDialog({ kind: "resize", key: k }) });
-                    if (stored) items.push({ label: "Naar andere storage", onClick: () => setDialog({ kind: "move", key: k }) });
-                    if (k !== "rootfs") items.push({ label: "Loskoppelen", onClick: () => void detach(k), danger: true });
+                    if (stored && !k.startsWith("efidisk") && !k.startsWith("tpmstate")) items.push({ label: tr("c.pve.guest.config.groter_maken"), onClick: () => setDialog({ kind: "resize", key: k }) });
+                    if (stored) items.push({ label: tr("c.pve.guest.config.naar_andere_storage"), onClick: () => setDialog({ kind: "move", key: k }) });
+                    if (k !== "rootfs") items.push({ label: tr("c.pve.guest.config.loskoppelen"), onClick: () => void detach(k), danger: true });
                   }
                   return (
                     <tr key={k}>
@@ -175,7 +174,7 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
                         )}
                         {unused && (
                           <span className="ml-1">
-                            <Badge tone="amber">ongebruikt</Badge>
+                            <Badge tone="amber">{tr("common.ongebruikt")}</Badge>
                           </span>
                         )}
                       </td>
@@ -194,34 +193,33 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Netwerk</span>
+            <span>{tr("common.netwerk")}</span>
             {edit && (
               <Button
                 variant="secondary"
                 disabled={ctx.pending}
                 onClick={() => setDialog({ kind: "net", key: `net${freeIndex(cfg, "net")}`, isNew: true })}
               >
-                Netwerkkaart toevoegen
-              </Button>
+                {tr("c.pve.guest.config.netwerkkaart_toevoegen")}</Button>
             )}
           </span>
         }
       >
         {nets.length === 0 ? (
-          <Empty>Geen netwerkkaarten.</Empty>
+          <Empty>{tr("c.pve.guest.config.geen_netwerkkaarten")}</Empty>
         ) : (
           <div className="relative -mx-4 overflow-x-auto sm:mx-0">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Sleutel</th>
-                  <th className={thClass}>Bridge</th>
+                  <th className={thClass}>{tr("common.sleutel")}</th>
+                  <th className={thClass}>{tr("common.bridge")}</th>
                   <th className={thClass}>VLAN</th>
                   <th className={thClass}>MAC</th>
-                  <th className={thClass}>{type === "lxc" ? "Adres" : "Model"}</th>
-                  <th className={thClass}>Firewall</th>
+                  <th className={thClass}>{type === "lxc" ? tr("common.adres") : tr("common.model")}</th>
+                  <th className={thClass}>{tr("common.firewall")}</th>
                   <th className={thClass}>
-                    <span className="sr-only">Acties</span>
+                    <span className="sr-only">{tr("common.acties")}</span>
                   </th>
                 </tr>
               </thead>
@@ -239,14 +237,14 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
                       <td className={tdClass}>{p.tag ?? "–"}</td>
                       <td className={tdClass + " font-mono text-xs"}>{type === "lxc" ? (p.hwaddr ?? "–") : model ? p[model] : "–"}</td>
                       <td className={tdClass + " text-xs"}>{type === "lxc" ? [p.ip, p.gw && `gw ${p.gw}`].filter(Boolean).join(", ") || "–" : (model ?? "–")}</td>
-                      <td className={tdClass}>{p.firewall === "1" ? "aan" : "uit"}</td>
+                      <td className={tdClass}>{p.firewall === "1" ? tr("common.aan_2") : tr("common.uit")}</td>
                       <td className={tdClass + " text-right"}>
                         {edit && (
                           <ActionMenu
                             disabled={ctx.pending}
                             items={[
-                              { label: "Wijzigen", onClick: () => setDialog({ kind: "net", key: k, isNew: false }) },
-                              { label: "Verwijderen", onClick: () => void removeNet(k), danger: true },
+                              { label: tr("common.wijzigen"), onClick: () => setDialog({ kind: "net", key: k, isNew: false }) },
+                              { label: tr("common.verwijderen"), onClick: () => void removeNet(k), danger: true },
                             ]}
                           />
                         )}
@@ -268,9 +266,9 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
       {dialog?.kind === "net" && <NetDialog ctx={ctx} netKey={dialog.key} isNew={dialog.isNew} onClose={close} />}
       {dialog?.kind === "unused" && (
         <TypedConfirm
-          title={`${dialog.key} definitief verwijderen`}
+          title={tr("c.pve.guest.config.definitief_verwijderen", { key: dialog.key })}
           expect={String(ctx.vmid)}
-          confirmLabel="Volume verwijderen"
+          confirmLabel={tr("c.pve.guest.config.volume_verwijderen")}
           pending={ctx.pending}
           onClose={close}
           onConfirm={(typed) => {
@@ -282,8 +280,7 @@ export function HardwareTab({ ctx }: { ctx: GuestCtx }) {
           }}
         >
           <p>
-            Het volume <span className="font-mono">{volumeOf(cfg[dialog.key])}</span> wordt van de storage gewist. Dat kan niet ongedaan gemaakt worden.
-          </p>
+            {tr("c.pve.guest.config.het_volume")}{" "}<span className="font-mono">{volumeOf(cfg[dialog.key])}</span> {" "}{tr("c.pve.guest.config.wordt_van_de_storage_gewist")}</p>
         </TypedConfirm>
       )}
     </div>
@@ -315,17 +312,17 @@ function ResourcesDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void 
   const int = (s: string) => /^\d+$/.test(s.trim());
   const error =
     !int(memory) || Number(memory) < 16
-      ? "Geef het geheugen in MiB (minstens 16)."
+      ? tr("c.pve.guest.config.geef_het_geheugen_in_mib")
       : balloon && (!int(balloon) || Number(balloon) > Number(memory))
-        ? "De ballon is een getal in MiB, niet groter dan het geheugen."
+        ? tr("c.pve.guest.config.de_ballon_is_een_getal")
         : cores && (!int(cores) || Number(cores) < 1)
-          ? "Het aantal kernen is een getal vanaf 1."
+          ? tr("c.pve.guest.config.het_aantal_kernen_is_een")
           : ctx.type === "qemu" && (!int(sockets) || Number(sockets) < 1)
-            ? "Het aantal sockets is een getal vanaf 1."
+            ? tr("c.pve.guest.config.het_aantal_sockets_is_een")
             : ctx.type === "lxc" && !int(swap)
-              ? "Geef de swap in MiB."
+              ? tr("c.pve.guest.config.geef_de_swap_in_mib")
               : cpulimit && !/^\d+(\.\d+)?$/.test(cpulimit)
-                ? "De CPU-limiet is een getal, zoals 2 of 1.5."
+                ? tr("c.pve.guest.config.de_cpu_limiet_is_een")
                 : null;
   const submit = () => {
     const params: Record<string, string> = { memory: memory.trim() };
@@ -348,25 +345,25 @@ function ResourcesDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void 
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Processor en geheugen" onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={ctx.pending} error={error}>
+    <FormModal title={tr("c.pve.guest.config.processor_en_geheugen")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={ctx.pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Geheugen (MiB)" htmlFor="r-mem">
+        <Field label={tr("c.pve.guest.config.geheugen_mib")} htmlFor="r-mem">
           <Input id="r-mem" inputMode="numeric" value={memory} onChange={(e) => setMemory(e.target.value)} />
         </Field>
         {ctx.type === "qemu" ? (
           <>
-            <Field label="Ballon, minimum (MiB)" htmlFor="r-bal" hint="Leeg: standaard; 0: ballon uit (nodig voor passthrough)">
+            <Field label={tr("c.pve.guest.config.ballon_minimum_mib")} htmlFor="r-bal" hint={tr("c.pve.guest.config.leeg_standaard_0_ballon_uit")}>
               <Input id="r-bal" inputMode="numeric" value={balloon} onChange={(e) => setBalloon(e.target.value)} />
             </Field>
-            <Field label="Sockets" htmlFor="r-sock">
+            <Field label={tr("c.pve.guest.config.sockets")} htmlFor="r-sock">
               <Input id="r-sock" inputMode="numeric" value={sockets} onChange={(e) => setSockets(e.target.value)} />
             </Field>
-            <Field label="Kernen per socket" htmlFor="r-cores">
+            <Field label={tr("c.pve.guest.config.kernen_per_socket")} htmlFor="r-cores">
               <Input id="r-cores" inputMode="numeric" value={cores} onChange={(e) => setCores(e.target.value)} />
             </Field>
-            <Field label="CPU-type" htmlFor="r-cpu" hint="host is het snelst, maar verhuizen kan dan alleen naar dezelfde CPU">
+            <Field label={tr("c.pve.guest.config.cpu_type")} htmlFor="r-cpu" hint={tr("c.pve.guest.config.host_is_het_snelst_maar")}>
               <Select id="r-cpu" value={cpu} onChange={(e) => setCpu(e.target.value)}>
-                <option value="">standaard (kvm64)</option>
+                <option value="">{tr("c.pve.guest.config.standaard_kvm64")}</option>
                 {[...new Set([...cpuTypes, ...(cpu && !cpuTypes.includes(cpu) ? [cpu] : [])])].map((c) => (
                   <option key={c}>{c}</option>
                 ))}
@@ -375,19 +372,19 @@ function ResourcesDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void 
           </>
         ) : (
           <>
-            <Field label="Swap (MiB)" htmlFor="r-swap">
+            <Field label={tr("c.pve.guest.config.swap_mib")} htmlFor="r-swap">
               <Input id="r-swap" inputMode="numeric" value={swap} onChange={(e) => setSwap(e.target.value)} />
             </Field>
-            <Field label="Kernen" htmlFor="r-cores" hint="Leeg: alle kernen van de host">
+            <Field label={tr("c.pve.guest.config.kernen")} htmlFor="r-cores" hint={tr("c.pve.guest.config.leeg_alle_kernen_van_de")}>
               <Input id="r-cores" inputMode="numeric" value={cores} onChange={(e) => setCores(e.target.value)} />
             </Field>
-            <Field label="CPU-limiet" htmlFor="r-lim" hint="Leeg of 0: geen limiet">
+            <Field label={tr("c.pve.guest.config.cpu_limiet")} htmlFor="r-lim" hint={tr("c.pve.guest.config.leeg_of_0_geen_limiet")}>
               <Input id="r-lim" inputMode="decimal" value={cpulimit} onChange={(e) => setCpulimit(e.target.value)} />
             </Field>
           </>
         )}
       </div>
-      {ctx.running && <p className="text-xs text-slate-500">Draait de gast, dan werkt een wijziging die niet live kan pas na een herstart; de pagina meldt dat.</p>}
+      {ctx.running && <p className="text-xs text-slate-500">{tr("c.pve.guest.config.draait_de_gast_dan_werkt")}</p>}
     </FormModal>
   );
 }
@@ -395,21 +392,20 @@ function ResourcesDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void 
 function ResizeDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; onClose: () => void }) {
   const [add, setAdd] = useState("10");
   const now = sizeOf(ctx.config[disk]);
-  const error = !/^\d+$/.test(add.trim()) || Number(add) < 1 ? "Geef het aantal GB dat erbij komt." : null;
+  const error = !/^\d+$/.test(add.trim()) || Number(add) < 1 ? tr("c.pve.guest.config.geef_het_aantal_gb_dat") : null;
   return (
     <FormModal
       title={`${disk} groter maken`}
       onClose={onClose}
-      submitLabel="Groter maken"
+      submitLabel={tr("c.pve.guest.config.groter_maken")}
       disabled={ctx.pending}
       error={error}
       onSubmit={() => void ctx.run({ method: "set", path: `${ctx.path}/resize`, params: { disk, size: `+${add.trim()}G` } }).then((ok) => ok && onClose())}
     >
       <p className="text-sm">
-        Nu {now ? formatBytes(now) : "onbekend"}. Kleiner maken kan niet. Het bestandssysteem in de gast groeit niet altijd vanzelf mee
-        {ctx.type === "qemu" ? " (in Linux: growpart en resize2fs of xfs_growfs)" : ""}.
+        {tr("common.nu")}{" "}{now ? formatBytes(now) : tr("common.onbekend_2")}{tr("c.pve.guest.config.kleiner_maken_kan_niet_het")}{ctx.type === "qemu" ? tr("c.pve.guest.config.in_linux_growpart_en_resize2fs") : ""}.
       </p>
-      <Field label="Erbij (GB)" htmlFor="rs-add">
+      <Field label={tr("c.pve.guest.config.erbij_gb")} htmlFor="rs-add">
         <Input id="rs-add" inputMode="numeric" value={add} onChange={(e) => setAdd(e.target.value)} autoFocus />
       </Field>
     </FormModal>
@@ -433,17 +429,17 @@ function MoveDiskDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; o
   };
   return (
     <FormModal
-      title={`${disk} naar andere storage`}
+      title={tr("c.pve.guest.config.naar_andere_storage_2", { disk })}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Verplaatsen"
+      submitLabel={tr("c.pve.guest.config.verplaatsen")}
       disabled={ctx.pending || !target}
-      error={ctRunning ? "Een CT moet uit staan om een volume te verplaatsen." : options.length === 0 ? "Geen andere storage op deze host die dit kan bewaren." : null}
+      error={ctRunning ? tr("c.pve.guest.config.een_ct_moet_uit_staan") : options.length === 0 ? tr("c.pve.guest.config.geen_andere_storage_op_deze") : null}
     >
       <p className="text-sm">
-        Nu op <span className="font-mono">{cur}</span>.{ctx.type === "qemu" && ctx.running ? " Dat kan terwijl de VM draait." : ""}
+        {tr("c.pve.guest.config.nu_op")}{" "}<span className="font-mono">{cur}</span>.{ctx.type === "qemu" && ctx.running ? tr("c.pve.guest.config.dat_kan_terwijl_de_vm") : ""}
       </p>
-      <Field label="Naar" htmlFor="mv-st">
+      <Field label={tr("common.naar")} htmlFor="mv-st">
         <Select id="mv-st" value={target} onChange={(e) => setStorage(e.target.value)}>
           {options.map((s) => (
             <option key={s.storage} value={s.storage}>
@@ -454,8 +450,7 @@ function MoveDiskDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; o
         </Select>
       </Field>
       <Check id="mv-del" checked={del} onChange={setDel}>
-        Het oude volume daarna weghalen (anders blijft het als ongebruikte schijf staan)
-      </Check>
+        {tr("c.pve.guest.config.het_oude_volume_daarna_weghalen")}</Check>
     </FormModal>
   );
 }
@@ -465,13 +460,12 @@ function IsoDialog({ ctx, disk, onClose }: { ctx: GuestCtx; disk: string; onClos
   const [iso, setIso] = useState("");
   const set = (vol: string) => void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [disk]: `${vol},media=cdrom` } }).then((ok) => ok && onClose());
   return (
-    <FormModal title={`ISO in ${disk}`} onClose={onClose} onSubmit={() => set(iso)} submitLabel="Plaatsen" disabled={ctx.pending || !iso}>
+    <FormModal title={tr("c.pve.guest.config.iso_in", { disk })} onClose={onClose} onSubmit={() => set(iso)} submitLabel={tr("c.pve.guest.config.plaatsen")} disabled={ctx.pending || !iso}>
       <Field label="ISO" htmlFor="iso-pick">
-        <VolumePicker dc={ctx.dc.id} node={ctx.node} storages={bits.storages} content="iso" value={iso} onChange={setIso} id="iso-pick" empty="Geen ISO's op deze storage" />
+        <VolumePicker dc={ctx.dc.id} node={ctx.node} storages={bits.storages} content="iso" value={iso} onChange={setIso} id="iso-pick" empty={tr("c.pve.guest.config.geen_iso_s_op_deze")} />
       </Field>
       <Button type="button" variant="ghost" disabled={ctx.pending} onClick={() => set("none")}>
-        Station leegmaken
-      </Button>
+        {tr("c.pve.guest.config.station_leegmaken")}</Button>
     </FormModal>
   );
 }
@@ -488,11 +482,11 @@ function AddDiskDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void })
   const key = ctx.type === "qemu" ? `${bus}${freeIndex(ctx.config, bus)}` : `mp${freeIndex(ctx.config, "mp", 255)}`;
   const error =
     !/^\d+$/.test(size.trim()) || Number(size) < 1
-      ? "Geef de grootte in GB."
+      ? tr("c.pve.guest.config.geef_de_grootte_in_gb")
       : ctx.type === "lxc" && !/^\/[\w./-]+$/.test(mp.trim())
-        ? "Geef een absoluut pad in de CT, zoals /data."
+        ? tr("c.pve.guest.config.geef_een_absoluut_pad_in")
         : options.length === 0
-          ? "Geen storage op deze host die schijven kan bewaren."
+          ? tr("c.pve.guest.config.geen_storage_op_deze_host")
           : null;
   const submit = () => {
     let value = `${target}:${size.trim()}`;
@@ -504,9 +498,9 @@ function AddDiskDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void })
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [key]: value } }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="Schijf toevoegen" onClose={onClose} onSubmit={submit} submitLabel={`${key} toevoegen`} disabled={ctx.pending || !target} error={error}>
+    <FormModal title={tr("c.pve.guest.config.schijf_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={`${key} toevoegen`} disabled={ctx.pending || !target} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Storage" htmlFor="ad-st">
+        <Field label={tr("common.storage")} htmlFor="ad-st">
           <Select id="ad-st" value={target} onChange={(e) => setStorage(e.target.value)}>
             {options.map((s) => (
               <option key={s.storage} value={s.storage}>
@@ -516,27 +510,26 @@ function AddDiskDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void })
             ))}
           </Select>
         </Field>
-        <Field label="Grootte (GB)" htmlFor="ad-size">
+        <Field label={tr("c.pve.guest.config.grootte_gb")} htmlFor="ad-size">
           <Input id="ad-size" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} />
         </Field>
         {ctx.type === "qemu" ? (
-          <Field label="Bus" htmlFor="ad-bus">
+          <Field label={tr("c.pve.guest.config.bus")} htmlFor="ad-bus">
             <Select id="ad-bus" value={bus} onChange={(e) => setBus(e.target.value)}>
-              <option value="scsi">SCSI (aanbevolen)</option>
-              <option value="virtio">VirtIO Block</option>
+              <option value="scsi">{tr("c.pve.guest.config.scsi_aanbevolen")}</option>
+              <option value="virtio">{tr("c.pve.guest.config.virtio_block")}</option>
               <option value="sata">SATA</option>
             </Select>
           </Field>
         ) : (
-          <Field label="Pad in de CT" htmlFor="ad-mp">
+          <Field label={tr("c.pve.guest.config.pad_in_de_ct")} htmlFor="ad-mp">
             <Input id="ad-mp" value={mp} onChange={(e) => setMp(e.target.value)} />
           </Field>
         )}
       </div>
       {ctx.type === "qemu" && (
         <Check id="ad-discard" checked={discard} onChange={setDiscard}>
-          Discard aan (vrije ruimte teruggeven aan thin storage)
-        </Check>
+          {tr("c.pve.guest.config.discard_aan_vrije_ruimte_teruggeven")}</Check>
       )}
     </FormModal>
   );
@@ -556,9 +549,9 @@ function NetDialog({ ctx, netKey, isNew, onClose }: { ctx: GuestCtx; netKey: str
   const br = bridge || bits.bridges[0]?.iface || "vmbr0";
   const error =
     tag && (!/^\d+$/.test(tag) || Number(tag) < 1 || Number(tag) > 4094)
-      ? "Een VLAN ligt tussen 1 en 4094."
+      ? tr("c.pve.guest.config.een_vlan_ligt_tussen_1")
       : ctx.type === "lxc" && !/^[a-z][a-z0-9]{0,14}$/.test(name)
-        ? "Geef een naam voor de kaart in de CT, zoals eth0."
+        ? tr("c.pve.guest.config.geef_een_naam_voor_de")
         : ctx.type === "lxc" && ip
           ? checkAddress(ip, gw)
           : null;
@@ -579,10 +572,10 @@ function NetDialog({ ctx, netKey, isNew, onClose }: { ctx: GuestCtx; netKey: str
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [netKey]: joinProps(p) } }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={isNew ? `Netwerkkaart ${netKey} toevoegen` : `${netKey} wijzigen`} onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={ctx.pending} error={error}>
+    <FormModal title={isNew ? tr("c.pve.guest.config.netwerkkaart_toevoegen_2", { netKey }) : `${netKey} wijzigen`} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={ctx.pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
         {ctx.type === "qemu" ? (
-          <Field label="Model" htmlFor="nd-model">
+          <Field label={tr("common.model")} htmlFor="nd-model">
             <Select id="nd-model" value={model} onChange={(e) => setModel(e.target.value)}>
               {nicModels.map((m) => (
                 <option key={m}>{m}</option>
@@ -590,34 +583,33 @@ function NetDialog({ ctx, netKey, isNew, onClose }: { ctx: GuestCtx; netKey: str
             </Select>
           </Field>
         ) : (
-          <Field label="Naam in de CT" htmlFor="nd-name">
+          <Field label={tr("c.pve.guest.config.naam_in_de_ct")} htmlFor="nd-name">
             <Input id="nd-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
-        <Field label="Bridge" htmlFor="nd-br">
+        <Field label={tr("common.bridge")} htmlFor="nd-br">
           <Select id="nd-br" value={br} onChange={(e) => setBridge(e.target.value)}>
             {[...new Set([br, ...bits.bridges.map((b) => b.iface)])].map((b) => (
               <option key={b}>{b}</option>
             ))}
           </Select>
         </Field>
-        <Field label="VLAN" htmlFor="nd-tag" hint="Leeg: geen tag">
+        <Field label="VLAN" htmlFor="nd-tag" hint={tr("c.pve.guest.config.leeg_geen_tag")}>
           <Input id="nd-tag" inputMode="numeric" value={tag} onChange={(e) => setTag(e.target.value.replace(/\D/g, ""))} />
         </Field>
         {ctx.type === "lxc" && (
           <>
-            <Field label="Adres" htmlFor="nd-ip" hint="Leeg: DHCP">
+            <Field label={tr("common.adres")} htmlFor="nd-ip" hint={tr("c.pve.guest.config.leeg_dhcp")}>
               <Input id="nd-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" />
             </Field>
-            <Field label="Gateway" htmlFor="nd-gw" hint="Leeg: het eerste adres van het subnet">
+            <Field label={tr("common.gateway")} htmlFor="nd-gw" hint={tr("c.pve.guest.config.leeg_het_eerste_adres_van")}>
               <Input id="nd-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} />
             </Field>
           </>
         )}
       </div>
       <Check id="nd-fw" checked={fw} onChange={setFw}>
-        Proxmox-firewall op deze kaart
-      </Check>
+        {tr("c.pve.guest.config.proxmox_firewall_op_deze_kaart")}</Check>
     </FormModal>
   );
 }
@@ -641,7 +633,7 @@ export function CloudInitTab({ ctx }: { ctx: GuestCtx }) {
   const [dns, setDns] = useState(String(cfg.nameserver ?? ""));
   const [search, setSearch] = useState(String(cfg.searchdomain ?? ""));
   const [saved, setSaved] = useState(false);
-  const error = ip ? checkAddress(ip, gw) : dns && !/^[\d.:a-fA-F ]+$/.test(dns) ? "De DNS-servers zijn IP-adressen, met een spatie ertussen." : null;
+  const error = ip ? checkAddress(ip, gw) : dns && !/^[\d.:a-fA-F ]+$/.test(dns) ? tr("c.pve.guest.config.de_dns_servers_zijn_ip") : null;
   const save = async () => {
     const params: Record<string, string> = {};
     const del: string[] = [];
@@ -663,7 +655,7 @@ export function CloudInitTab({ ctx }: { ctx: GuestCtx }) {
     }
   };
   return (
-    <Card title="Cloud-init">
+    <Card title={tr("common.cloud_init")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -672,33 +664,32 @@ export function CloudInitTab({ ctx }: { ctx: GuestCtx }) {
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Gebruiker" htmlFor="ci-user">
+          <Field label={tr("common.gebruiker")} htmlFor="ci-user">
             <Input id="ci-user" value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" disabled={!ctx.isAdmin} />
           </Field>
-          <Field label="Wachtwoord" htmlFor="ci-pw" hint={cfg.cipassword ? "Er is een wachtwoord ingesteld; leeg laten houdt het" : "Leeg: geen wachtwoord, alleen sleutels"}>
+          <Field label={tr("common.wachtwoord")} htmlFor="ci-pw" hint={cfg.cipassword ? tr("c.pve.guest.config.er_is_een_wachtwoord_ingesteld") : tr("c.pve.guest.config.leeg_geen_wachtwoord_alleen_sleutels")}>
             <Input id="ci-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" disabled={!ctx.isAdmin} />
           </Field>
-          <Field label="Adres" htmlFor="ci-ip" hint="Leeg: DHCP">
+          <Field label={tr("common.adres")} htmlFor="ci-ip" hint={tr("c.pve.guest.config.leeg_dhcp")}>
             <Input id="ci-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" disabled={!ctx.isAdmin} />
           </Field>
-          <Field label="Gateway" htmlFor="ci-gw" hint="Leeg: het eerste adres van het subnet">
+          <Field label={tr("common.gateway")} htmlFor="ci-gw" hint={tr("c.pve.guest.config.leeg_het_eerste_adres_van")}>
             <Input id="ci-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} disabled={!ctx.isAdmin} />
           </Field>
-          <Field label="DNS-servers" htmlFor="ci-dns" hint="Leeg: zoals de host">
+          <Field label={tr("common.dns_servers")} htmlFor="ci-dns" hint={tr("c.pve.guest.config.leeg_zoals_de_host")}>
             <Input id="ci-dns" value={dns} onChange={(e) => setDns(e.target.value)} disabled={!ctx.isAdmin} />
           </Field>
-          <Field label="Zoekdomein" htmlFor="ci-search">
+          <Field label={tr("c.pve.guest.config.zoekdomein")} htmlFor="ci-search">
             <Input id="ci-search" value={search} onChange={(e) => setSearch(e.target.value)} disabled={!ctx.isAdmin} />
           </Field>
         </div>
-        <Field label="SSH-sleutels" htmlFor="ci-keys" hint="Eén publieke sleutel per regel">
+        <Field label={tr("common.ssh_sleutels")} htmlFor="ci-keys" hint={tr("c.pve.guest.config.een_publieke_sleutel_per_regel")}>
           <Textarea id="ci-keys" rows={3} value={keys} onChange={(e) => setKeys(e.target.value)} className="font-mono text-xs" disabled={!ctx.isAdmin} />
         </Field>
         {error && <Alert>{error}</Alert>}
         {saved && (
           <Alert kind="info">
-            Opgeslagen. Cloud-init past het toe bij de volgende start; een gast die al eens gestart is, neemt sommige zaken (zoals de gebruiker) niet opnieuw over.
-          </Alert>
+            {tr("c.pve.guest.config.opgeslagen_cloud_init_past_het")}</Alert>
         )}
         {ctx.isAdmin && (
           <div className="flex flex-wrap justify-end gap-2">
@@ -707,13 +698,11 @@ export function CloudInitTab({ ctx }: { ctx: GuestCtx }) {
               variant="secondary"
               disabled={ctx.pending}
               onClick={() => void ctx.run({ method: "set", path: `${ctx.path}/cloudinit` })}
-              title="Maakt de cloud-init-schijf opnieuw met de huidige instellingen"
+              title={tr("c.pve.guest.config.maakt_de_cloud_init_schijf")}
             >
-              Cloud-init-schijf opnieuw maken
-            </Button>
+              {tr("c.pve.guest.config.cloud_init_schijf_opnieuw_maken")}</Button>
             <Button type="submit" disabled={ctx.pending || !!error}>
-              Opslaan
-            </Button>
+              {tr("common.opslaan")}</Button>
           </div>
         )}
       </form>
@@ -738,11 +727,11 @@ export function OptionsTab({ ctx }: { ctx: GuestCtx }) {
   const [agent, setAgent] = useState(parseProps(cfg.agent)[""] === "1" || parseProps(cfg.agent).enabled === "1");
   const tagList = splitTags(tags);
   const error = !/^[A-Za-z0-9]([A-Za-z0-9.-]{0,62})$/.test(name.trim())
-    ? "De naam mag letters, cijfers, punten en streepjes bevatten (DNS-naam)."
+    ? tr("c.pve.guest.config.de_naam_mag_letters_cijfers")
     : tagList.some((t) => !/^[a-z0-9_][a-z0-9_.+-]{0,63}$/i.test(t))
-      ? "Tags zijn woorden met letters, cijfers, _ . + of -."
+      ? tr("c.pve.guest.config.tags_zijn_woorden_met_letters")
       : [order, up, down].some((x) => x && !/^\d+$/.test(x))
-        ? "Volgorde en wachttijden zijn getallen."
+        ? tr("c.pve.guest.config.volgorde_en_wachttijden_zijn_getallen")
         : null;
   const save = () => {
     const params: Record<string, string> = { [nameKey]: name.trim(), onboot: onboot ? "1" : "0", protection: protection ? "1" : "0" };
@@ -765,7 +754,7 @@ export function OptionsTab({ ctx }: { ctx: GuestCtx }) {
   };
   const off = !ctx.isAdmin;
   return (
-    <Card title="Opties">
+    <Card title={tr("common.opties")}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -774,46 +763,42 @@ export function OptionsTab({ ctx }: { ctx: GuestCtx }) {
         }}
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={ctx.type === "qemu" ? "Naam" : "Hostnaam"} htmlFor="op-name">
+          <Field label={ctx.type === "qemu" ? tr("common.naam") : tr("c.pve.guest.config.hostnaam")} htmlFor="op-name">
             <Input id="op-name" value={name} onChange={(e) => setName(e.target.value)} disabled={off} />
           </Field>
-          <Field label="Tags" htmlFor="op-tags" hint="Met komma's ertussen">
+          <Field label={tr("common.tags")} htmlFor="op-tags" hint={tr("c.pve.guest.config.met_komma_s_ertussen")}>
             <Input id="op-tags" value={tags} onChange={(e) => setTags(e.target.value)} disabled={off} />
           </Field>
-          <Field label="Startvolgorde" htmlFor="op-order" hint="Lager start eerder; leeg: na de genummerde">
+          <Field label={tr("c.pve.guest.config.startvolgorde")} htmlFor="op-order" hint={tr("c.pve.guest.config.lager_start_eerder_leeg_na")}>
             <Input id="op-order" inputMode="numeric" value={order} onChange={(e) => setOrder(e.target.value)} disabled={off} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Wacht na start (s)" htmlFor="op-up">
+            <Field label={tr("c.pve.guest.config.wacht_na_start_s")} htmlFor="op-up">
               <Input id="op-up" inputMode="numeric" value={up} onChange={(e) => setUp(e.target.value)} disabled={off} />
             </Field>
-            <Field label="Wacht bij stoppen (s)" htmlFor="op-down">
+            <Field label={tr("c.pve.guest.config.wacht_bij_stoppen_s")} htmlFor="op-down">
               <Input id="op-down" inputMode="numeric" value={down} onChange={(e) => setDown(e.target.value)} disabled={off} />
             </Field>
           </div>
         </div>
-        <Field label="Notities" htmlFor="op-desc" hint="Verschijnt ook in de Proxmox-GUI">
+        <Field label={tr("common.notities")} htmlFor="op-desc" hint={tr("c.pve.guest.config.verschijnt_ook_in_de_proxmox")}>
           <Textarea id="op-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} disabled={off} />
         </Field>
         <div className="space-y-2">
           <Check id="op-onboot" checked={onboot} onChange={(v) => !off && setOnboot(v)}>
-            Starten als de host opstart
-          </Check>
+            {tr("c.pve.guest.config.starten_als_de_host_opstart")}</Check>
           <Check id="op-prot" checked={protection} onChange={(v) => !off && setProtection(v)}>
-            Beveiligd: niet te verwijderen en schijven niet te wissen tot dit uit staat
-          </Check>
+            {tr("c.pve.guest.config.beveiligd_niet_te_verwijderen_en")}</Check>
           {ctx.type === "qemu" && (
             <Check id="op-agent" checked={agent} onChange={(v) => !off && setAgent(v)}>
-              QEMU guest agent (voor IP-adressen, netjes afsluiten en consistente back-ups)
-            </Check>
+              {tr("c.pve.guest.config.qemu_guest_agent_voor_ip")}</Check>
           )}
         </div>
         {error && <Alert>{error}</Alert>}
         {ctx.isAdmin && (
           <div className="flex justify-end">
             <Button type="submit" disabled={ctx.pending || !!error}>
-              Opslaan
-            </Button>
+              {tr("common.opslaan")}</Button>
           </div>
         )}
       </form>
