@@ -67,6 +67,29 @@ params:
     optional: true
     required_if: nieuw
     pattern: 'https?://[A-Za-z0-9.:-]+'
+  - name: trusted_proxies
+    type: string
+    label: IP's van Nginx Proxy Manager (nieuw cluster)
+    help: >-
+      Komma-gescheiden IP's of netten die VaultX als proxy vertrouwt
+      (VAULTX_TRUSTED_PROXIES), zoals het net van Nginx Proxy Manager
+      (192.168.102.0/24). Verplicht bij een nieuw cluster: zonder ziet VaultX
+      elke login als van buitenaf en eist het een tweede stap, zodat een nieuw
+      account nooit MFA kan instellen. Bij een overname komt de waarde van de
+      oude node.
+    optional: true
+    required_if: nieuw
+    pattern: '[0-9A-Fa-f.:/, ]{1,500}'
+  - name: lan_networks
+    type: string
+    label: Thuisnetwerken (nieuw cluster)
+    help: >-
+      Komma-gescheiden netten die als thuisnetwerk tellen
+      (VAULTX_LAN_NETWORKS), zoals 192.168.90.0/24. Leeg is de standaard van
+      VaultX (alle private netten). Bij een overname komt de waarde van de
+      oude node.
+    optional: true
+    pattern: '[0-9A-Fa-f.:/, ]{1,500}'
   - name: oidc_issuer
     type: string
     label: OIDC-issuer (nieuw cluster)

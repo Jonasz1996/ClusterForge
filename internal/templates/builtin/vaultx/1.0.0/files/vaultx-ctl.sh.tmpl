@@ -202,8 +202,8 @@ voorstart() {
       fail "nieuw cluster: alleen node 1 neemt een lege database in gebruik ($tables tabellen); cf-vaultx wacht"
     fi
     # Bug 5 (14/12): OIDC is optioneel; zonder logt VaultX lokaal in (wachtwoord
-    # en MFA). Alleen de sleutel en de publieke URL zijn nodig.
-    for v in VAULTX_SECRET_KEY VAULTX_PUBLIC_URL; do
+    # en MFA). De sleutel, de publieke URL en de proxy's (bug 6) zijn nodig.
+    for v in VAULTX_SECRET_KEY VAULTX_PUBLIC_URL VAULTX_TRUSTED_PROXIES; do
       [ -n "$(settings | sed -n "s/^$v=//p")" ] || fail "nieuw cluster: $v ontbreekt (Wijzigen → parameters)"
     done
     say "Nieuw cluster: de lege database in gebruik nemen"

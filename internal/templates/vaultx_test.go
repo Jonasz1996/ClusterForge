@@ -97,9 +97,12 @@ func TestRenderVaultX(t *testing.T) {
 
 	// Bug 5 (14/12): een nieuw cluster zonder OIDC logt lokaal in; alleen
 	// de publieke URL is verplicht.
-	tplL, cL := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be"})
+	tplL, cL := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be", "trusted_proxies": "192.0.2.10, 192.0.2.0/24",
+		"lan_networks": "192.0.2.0/24"})
 	filesL, _ := npmFiles(t, tplL, cL)
-	if strings.Contains(filesL[vxBase], "OIDC") || !strings.Contains(filesL[vxBase], "VAULTX_PUBLIC_URL=https://vaultx.example.be") {
+	// Bug 6: de proxy's en het thuisnetwerk in base.env.
+	if strings.Contains(filesL[vxBase], "OIDC") || !strings.Contains(filesL[vxBase], "VAULTX_PUBLIC_URL=https://vaultx.example.be") ||
+		!strings.Contains(filesL[vxBase], "VAULTX_TRUSTED_PROXIES=192.0.2.10, 192.0.2.0/24\n") || !strings.Contains(filesL[vxBase], "VAULTX_LAN_NETWORKS=192.0.2.0/24\n") {
 		t.Errorf("nieuw cluster zonder OIDC: base.env:\n%s", filesL[vxBase])
 	}
 	for path, body := range filesL {
@@ -107,12 +110,16 @@ func TestRenderVaultX(t *testing.T) {
 			t.Error("vaultx-ctl.sh eist nog OIDC bij een nieuw cluster")
 		}
 	}
-	if _, err := tplL.Validate(map[string]any{"vip": "192.0.2.60", "db_vip": "192.0.2.59", "nieuw": true}); err == nil || !strings.Contains(err.Error(), "verplicht als") {
+	if _, err := tplL.Validate(map[string]any{"vip": "192.0.2.60", "db_vip": "192.0.2.59", "nieuw": true, "trusted_proxies": "192.0.2.10"}); err == nil || !strings.Contains(err.Error(), "verplicht als") {
 		t.Errorf("nieuw zonder publieke URL: %v", err)
+	}
+	if _, err := tplL.Validate(map[string]any{"vip": "192.0.2.60", "db_vip": "192.0.2.59", "nieuw": true, "public_url": "https://vaultx.example.be"}); err == nil ||
+		!strings.Contains(err.Error(), "IP's van Nginx Proxy Manager") {
+		t.Errorf("nieuw zonder trusted_proxies: %v", err)
 	}
 
 	// Een nieuw cluster: sleutel en OIDC in base.env.
-	tplN, cN := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be",
+	tplN, cN := vxContext(t, map[string]any{"nieuw": true, "public_url": "https://vaultx.example.be", "trusted_proxies": "192.0.2.10",
 		"oidc_issuer": "https://auth.example.be/application/o/vaultx/", "oidc_client_id": "abc123"})
 	filesN, _ := npmFiles(t, tplN, cN)
 	for _, w := range []string{"VAULTX_SECRET_KEY=sleutel-van-de-template", "VAULTX_PUBLIC_URL=https://vaultx.example.be",
