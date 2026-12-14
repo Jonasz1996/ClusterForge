@@ -7,7 +7,7 @@ import { ConfirmCode, useConfirmBody } from "@/components/settings/ConfirmCode";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader } from "@/components/ui";
 import { externalHref, useAbout, useCheckReleases, useSaveAbout, useUpdateToRelease, type AboutRelease, type AboutSettings, type AboutStatus } from "@/lib/about";
 import { useOidcSession } from "@/lib/auth";
-import { useLocale, useT } from "@/lib/i18n";
+import { useLocale, useT, tr } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
 // Instellingen → Over & updates (plugin over-updates, Jonas 13/12): de
@@ -46,7 +46,7 @@ function useWhen() {
   return (iso?: string) => {
     if (!iso) return "";
     const v = new Date(iso);
-    return Number.isNaN(v.getTime()) ? iso : v.toLocaleString(locale === "nl" ? "nl-BE" : "en-GB");
+    return Number.isNaN(v.getTime()) ? iso : v.toLocaleString(locale === "nl" ? "nl-BE" : tr("common.en_gb"));
   };
 }
 

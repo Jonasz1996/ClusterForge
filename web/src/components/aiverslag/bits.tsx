@@ -12,6 +12,7 @@ import {
   type AIVInstance,
 } from "@/lib/aiverslag";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // AIVGate kiest de machine met AI-verslag en toont de kinderen alleen als
 // ClusterForge AI-verslag via de agent kan lezen.
@@ -30,23 +31,16 @@ export function AIVGate({
     <QueryState q={q}>
       {list.length === 0 ? (
         <Alert kind="info">
-          ClusterForge ziet nog geen AI-verslag. Installeer de agent één keer op
-          de machine van AI-verslag (LokaleAI-1) via{" "}
+          {tr("c.aiverslag.bits.clusterforge_ziet_nog_geen_ai")}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agent installeren
-          </Link>
-          . De agent herkent AI-verslag vanzelf en koppelt zich daar als app
-          &quot;ClusterForge&quot; (zichtbaar onder 📱 App in AI-verslag); je
-          hoeft niets te plakken. Staat de agent er al, werk hem dan bij via
-          Nodes → Agents bijwerken (protocol 54 nodig).
-        </Alert>
+            {tr("c.aiverslag.bits.nodes_agent_installeren")}</Link>
+          {tr("c.aiverslag.bits.de_agent_herkent_ai_verslag")}</Alert>
       ) : (
         <div className="space-y-4">
           {list.length > 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="aiv-pick" className="text-slate-500">
-                Machine
-              </label>
+                {tr("common.machine")}</label>
               <Select
                 id="aiv-pick"
                 value={id}
@@ -56,7 +50,7 @@ export function AIVGate({
                 {list.map((s) => (
                   <option key={s.node_id} value={s.node_id}>
                     {s.hostname}
-                    {s.why ? " (niet bereikbaar)" : ""}
+                    {s.why ? tr("c.aiverslag.bits.niet_bereikbaar") : ""}
                   </option>
                 ))}
               </Select>
@@ -87,7 +81,7 @@ export function useAIVRunner(id: string) {
     } catch (e) {
       setResult({
         kind: "error",
-        message: e instanceof Error ? e.message : "Mislukt",
+        message: e instanceof Error ? e.message : tr("common.mislukt_2"),
       });
       return false;
     }
@@ -95,10 +89,9 @@ export function useAIVRunner(id: string) {
   const banner =
     result?.kind === "success" ? (
       <Alert kind="success">
-        Taak gestart: {result.job.title}.{" "}
+        {tr("c.aiverslag.bits.taak_gestart", { title: result.job.title })}{" "}
         <Link href={`/taken/detail?id=${result.job.id}`} className="underline">
-          Volgen
-        </Link>
+          {tr("common.volgen")}</Link>
       </Alert>
     ) : result?.kind === "error" ? (
       <Alert kind="error">{result.message}</Alert>
@@ -109,7 +102,7 @@ export function useAIVRunner(id: string) {
 export type AIVRunner = ReturnType<typeof useAIVRunner>;
 
 export function NiveauBadge({ niveau }: { niveau?: string | null }) {
-  if (!niveau) return <Badge>onbekend</Badge>;
+  if (!niveau) return <Badge>{tr("common.onbekend_2")}</Badge>;
   return <Badge tone={niveauTone[niveau] ?? "slate"}>{niveau}</Badge>;
 }
 

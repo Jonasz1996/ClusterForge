@@ -6,37 +6,38 @@ import { ago } from "@/components/inventory/bits";
 import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Card } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
+import { tr } from "@/lib/tr";
 
 const key = ["auth", "sessions"] as const;
 
 // device maakt van een user-agent iets leesbaars, zoals "Firefox op Windows".
 export function device(ua: string): string {
-  if (!ua) return "Onbekend apparaat";
+  if (!ua) return tr("c.settings.sessionscard.onbekend_apparaat");
   const browser = /Edg\//.test(ua)
-    ? "Edge"
+    ? tr("c.settings.sessionscard.edge")
     : /OPR\//.test(ua)
-      ? "Opera"
+      ? tr("c.settings.sessionscard.opera")
       : /Firefox\//.test(ua)
-        ? "Firefox"
+        ? tr("c.settings.sessionscard.firefox")
         : /Chrome\//.test(ua)
-          ? "Chrome"
+          ? tr("c.settings.sessionscard.chrome")
           : /Safari\//.test(ua)
-            ? "Safari"
+            ? tr("c.settings.sessionscard.safari")
             : /curl|Wget|Go-http|python/i.test(ua)
-              ? "Script"
-              : "Browser";
+              ? tr("c.settings.sessionscard.script")
+              : tr("c.settings.sessionscard.browser");
   const os = /iPhone|iPad/.test(ua)
     ? "iOS"
     : /Android/.test(ua)
-      ? "Android"
+      ? tr("c.settings.sessionscard.android")
       : /Windows/.test(ua)
-        ? "Windows"
+        ? tr("c.settings.sessionscard.windows")
         : /Mac OS X|Macintosh/.test(ua)
           ? "macOS"
           : /Linux/.test(ua)
-            ? "Linux"
+            ? tr("c.settings.sessionscard.linux")
             : "";
-  return os ? `${browser} op ${os}` : browser;
+  return os ? tr("c.settings.sessionscard.op", { browser, os }) : browser;
 }
 
 const dateFmt = new Intl.DateTimeFormat("nl-BE", {
@@ -59,7 +60,7 @@ export function SessionsCard() {
         await api.DELETE("/auth/sessions/{id}", { params: { path: { id } } }),
       ),
     onSuccess: () => {
-      toast("Sessie beëindigd");
+      toast(tr("c.settings.sessionscard.sessie_beeindigd"));
       void qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -92,7 +93,7 @@ export function SessionsCard() {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Sessies</span>
+          <span>{tr("common.sessies")}</span>
           {others > 0 && (
             <Button
               variant="secondary-danger"
@@ -100,31 +101,25 @@ export function SessionsCard() {
               onClick={async () => {
                 if (
                   await askConfirm(
-                    `Alle ${others} andere sessies beëindigen? Daar moet je dan opnieuw inloggen.`,
+                    tr("c.settings.sessionscard.alle_andere_sessies_beeindigen_daar", { others }),
                   )
                 )
                   endOthers.mutate();
               }}
             >
-              Alle andere beëindigen
-            </Button>
+              {tr("c.settings.sessionscard.alle_andere_beeindigen")}</Button>
           )}
         </span>
       }
     >
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Waar je nu ingelogd bent. Een sessie verloopt na een tijd zonder
-        activiteit
-        {q.data && q.data.max_age_hours > 0 && (
+        {tr("c.settings.sessionscard.waar_je_nu_ingelogd_bent")}{q.data && q.data.max_age_hours > 0 && (
           <>
-            , en hoe dan ook {Math.round(q.data.max_age_hours / 24)} dagen na
-            het inloggen
-          </>
+            {tr("c.settings.sessionscard.en_hoe_dan_ook_dagen", { Math: Math.round(q.data.max_age_hours / 24) })}</>
         )}
-        . Herken je er een niet, beëindig hem en wijzig je wachtwoord.
-      </p>
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {q.isError && <Alert>Sessies konden niet geladen worden.</Alert>}
+        {tr("c.settings.sessionscard.herken_je_er_een_niet")}</p>
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {q.isError && <Alert>{tr("c.settings.sessionscard.sessies_konden_niet_geladen_worden")}</Alert>}
       {err && <Alert>{err.message}</Alert>}
       <ul className="divide-y divide-slate-100 dark:divide-slate-800">
         {items.map((s) => (
@@ -135,17 +130,17 @@ export function SessionsCard() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 {device(s.user_agent)}
-                {s.current && <Badge tone="green">deze sessie</Badge>}
+                {s.current && <Badge tone="green">{tr("c.settings.sessionscard.deze_sessie")}</Badge>}
                 {s.new_ip && (
-                  <span title="Van dit adres werd de laatste week voor het eerst ingelogd. Herken je het niet, beëindig de sessie en wijzig je wachtwoord.">
-                    <Badge tone="amber">nieuw adres</Badge>
+                  <span title={tr("c.settings.sessionscard.van_dit_adres_werd_de")}>
+                    <Badge tone="amber">{tr("c.settings.sessionscard.nieuw_adres")}</Badge>
                   </span>
                 )}
               </div>
               <div className="text-xs text-slate-500">
-                {s.ip || "onbekend IP"} · ingelogd{" "}
-                {dateFmt.format(new Date(s.created_at))} · actief{" "}
-                {ago(s.last_seen_at)} · verloopt{" "}
+                {s.ip || "onbekend IP"} {" "}{tr("c.settings.sessionscard.ingelogd")}{" "}
+                {dateFmt.format(new Date(s.created_at))} {" "}{tr("c.settings.sessionscard.actief")}{" "}
+                {tr("c.settings.sessionscard.verloopt", { ago: ago(s.last_seen_at) })}{" "}
                 {dateFmt.format(new Date(s.expires_at))}
               </div>
             </div>
@@ -157,14 +152,13 @@ export function SessionsCard() {
                 onClick={async () => {
                   if (
                     await askConfirm(
-                      `Sessie van ${device(s.user_agent)} (${s.ip || "onbekend IP"}) beëindigen?`,
+                      tr("c.settings.sessionscard.sessie_van_beeindigen", { device: device(s.user_agent), ip: s.ip || "onbekend IP" }),
                     )
                   )
                     end.mutate(s.id);
                 }}
               >
-                Beëindigen
-              </Button>
+                {tr("c.settings.sessionscard.beeindigen")}</Button>
             )}
           </li>
         ))}
@@ -172,7 +166,7 @@ export function SessionsCard() {
       {ips.length > 0 && (
         <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">Gekende adressen</span>
+            <span className="text-sm font-medium">{tr("c.settings.sessionscard.gekende_adressen")}</span>
             <Button
               variant="ghost"
               className="px-2 py-1 text-xs text-red-600!"
@@ -180,19 +174,16 @@ export function SessionsCard() {
               onClick={async () => {
                 if (
                   await askConfirm(
-                    `De ${ips.length} gekende adressen wissen? Je volgende login geldt dan weer als eerste, zonder melding van een nieuw adres.`,
+                    tr("c.settings.sessionscard.de_gekende_adressen_wissen_je", { count: ips.length }),
                   )
                 )
                   clearIps.mutate();
               }}
             >
-              Wissen
-            </Button>
+              {tr("common.wissen")}</Button>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Een login vanaf een ander adres komt in het logboek en geeft een
-            melding. {ips.join(" · ")}
-          </p>
+            {tr("c.settings.sessionscard.een_login_vanaf_een_ander", { ips: ips.join(" · ") })}</p>
         </div>
       )}
     </Card>

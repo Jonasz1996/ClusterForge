@@ -29,6 +29,7 @@ import {
   type UpdateNode,
   type UpdatePolicy,
 } from "@/lib/updates";
+import { tr } from "@/lib/tr";
 
 type Target = {
   title: string;
@@ -49,13 +50,13 @@ export default function UpdatesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Updates"
-        description="Pakketten (apt) en Docker Compose-projecten bijwerken via de agents. Per cluster eerst de back-upnodes, dan de VIP naar een bijgewerkte node en als laatste de master; na elke node wacht ClusterForge tot alles weer draait, en bij een fout stopt het."
+        title={tr("common.updates")}
+        description={tr("p.updates.pakketten_apt_en_docker_compose")}
       />
       <Tabs
         tabs={[
-          { key: "now", label: "Bijwerken" },
-          { key: "auto", label: "Automatisch" },
+          { key: "now", label: tr("common.bijwerken") },
+          { key: "auto", label: tr("common.automatisch_2") },
         ]}
         value={tab}
         onChange={setTab}
@@ -79,7 +80,7 @@ function NowTab() {
     const key = n.cluster_id ?? "";
     let g = groups.find((x) => x.key === key);
     if (!g) {
-      g = { key, name: n.cluster_name || "Zonder cluster", env: n.cluster_environment, slug: n.cluster_slug, clusterId: n.cluster_id ?? undefined, nodes: [] };
+      g = { key, name: n.cluster_name || tr("common.zonder_cluster_2"), env: n.cluster_environment, slug: n.cluster_slug, clusterId: n.cluster_id ?? undefined, nodes: [] };
       groups.push(g);
     }
     g.nodes.push(n);
@@ -92,14 +93,13 @@ function NowTab() {
       {isAdmin && groups.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Alles in één keer: elk cluster rollend, het ene na het andere, Proxmox-hosts uitgezonderd.
-          </p>
-          <Button onClick={() => setAll(true)}>Alles bijwerken</Button>
+            {tr("p.updates.alles_in_een_keer_elk")}</p>
+          <Button onClick={() => setAll(true)}>{tr("p.updates.alles_bijwerken")}</Button>
         </div>
       )}
       {all && <UpdateAllDialog onClose={() => setAll(false)} />}
-      {updates.isError && <Alert>Updates laden mislukte.</Alert>}
-      {updates.data && groups.length === 0 && <p className="text-sm text-slate-500">Nog geen nodes met een agent.</p>}
+      {updates.isError && <Alert>{tr("p.updates.updates_laden_mislukte")}</Alert>}
+      {updates.data && groups.length === 0 && <p className="text-sm text-slate-500">{tr("common.nog_geen_nodes_met_een")}</p>}
       {groups.map((g) => {
         const prod = g.env === "prod";
         const usable = g.nodes.filter((n) => n.supported && n.online);
@@ -111,33 +111,31 @@ function NowTab() {
                 <span className="flex items-center gap-2">
                   {g.name}
                   {g.env && <Badge tone={prod ? "red" : "slate"}>{g.env}</Badge>}
-                  {g.nodes.some((n) => n.has_database) && <Badge tone="blue">database</Badge>}
+                  {g.nodes.some((n) => n.has_database) && <Badge tone="blue">{tr("common.database_2")}</Badge>}
                 </span>
                 {isAdmin && g.clusterId && (
                   <Button
                     disabled={usable.length !== g.nodes.length}
-                    title={usable.length !== g.nodes.length ? "Niet elke node is verbonden met een agent vanaf protocol " + updates.data?.run_protocol : undefined}
+                    title={usable.length !== g.nodes.length ? tr("p.updates.niet_elke_node_is_verbonden") + updates.data?.run_protocol : undefined}
                     onClick={() => setTarget({ title: `${g.name} bijwerken`, nodes: g.nodes, clusterId: g.clusterId, prodSlug: prod ? g.slug : undefined })}
                   >
-                    Cluster bijwerken
-                  </Button>
+                    {tr("p.updates.cluster_bijwerken")}</Button>
                 )}
               </span>
             }
           >
             {g.nodes.some((n) => n.has_database) && (
               <p className="mb-3 text-xs text-slate-500">
-                De databasepakketten blijven bij een update staan; die werk je bij met Bijwerken op de databasekaart van het cluster.
-              </p>
+                {tr("p.updates.de_databasepakketten_blijven_bij_een")}</p>
             )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-slate-500">
                   <tr>
-                    <th className="py-1 pr-3 font-medium">Node</th>
-                    <th className="py-1 pr-3 font-medium">Pakketten</th>
-                    <th className="py-1 pr-3 font-medium">Docker</th>
-                    <th className="py-1 pr-3 font-medium">Herstart</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.node")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.pakketten")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("common.docker")}</th>
+                    <th className="py-1 pr-3 font-medium">{tr("p.updates.herstart")}</th>
                     <th className="py-1" />
                   </tr>
                 </thead>
@@ -206,39 +204,39 @@ function NodeRow({
         </Link>
         <span className="ml-2 inline-flex flex-wrap gap-1">
           {n.vip_holder && <Badge tone="blue">VIP</Badge>}
-          {!n.online && <Badge tone="red">offline</Badge>}
-          {n.online && !n.supported && <Badge tone="amber">agent te oud (protocol {n.protocol}, nodig {runProtocol})</Badge>}
-          {n.online && n.supported && !n.smart && <Badge tone="amber">agent {n.protocol}: werk bij naar {smartProtocol} voor testen en terugzetten</Badge>}
+          {!n.online && <Badge tone="red">{tr("common.offline")}</Badge>}
+          {n.online && !n.supported && <Badge tone="amber">{tr("p.updates.agent_te_oud_protocol_nodig", { protocol: n.protocol, runProtocol })}</Badge>}
+          {n.online && n.supported && !n.smart && <Badge tone="amber">{tr("p.updates.agent_werk_bij_naar_voor", { protocol: n.protocol, smartProtocol })}</Badge>}
         </span>
       </td>
       <td className="py-2 pr-3">
         {total === null ? (
-          <span className="text-slate-500">onbekend</span>
+          <span className="text-slate-500">{tr("common.onbekend_2")}</span>
         ) : total === 0 ? (
-          <span className="text-green-700 dark:text-green-400">bij</span>
+          <span className="text-green-700 dark:text-green-400">{tr("p.updates.bij")}</span>
         ) : (
           <details>
             <summary className="cursor-pointer">
-              {total} {total === 1 ? "update" : "updates"}
+              {total} {total === 1 ? tr("p.updates.update") : tr("p.updates.updates")}
               {n.upgrades_security > 0 && (
                 <span className="ml-2">
-                  <Badge tone="red">{n.upgrades_security} beveiliging</Badge>
+                  <Badge tone="red">{tr("p.updates.beveiliging", { upgrades_security: n.upgrades_security })}</Badge>
                 </span>
               )}
             </summary>
             <p className="mt-1 max-w-md font-mono text-xs break-words text-slate-600 dark:text-slate-400">{n.packages.join(" ")}</p>
           </details>
         )}
-        {n.apt_updated_at && <p className="text-xs text-slate-500">lijsten van {new Date(n.apt_updated_at).toLocaleString("nl-BE")}</p>}
+        {n.apt_updated_at && <p className="text-xs text-slate-500">{tr("p.updates.lijsten_van")}{" "}{new Date(n.apt_updated_at).toLocaleString("nl-BE")}</p>}
       </td>
       <td className="py-2 pr-3">
         {!n.docker_version ? (
-          <span className="text-slate-500">geen</span>
+          <span className="text-slate-500">{tr("common.geen_2")}</span>
         ) : (
           <>
-            <span className="text-xs text-slate-500">Docker {n.docker_version}</span>
+            <span className="text-xs text-slate-500">{tr("p.updates.docker", { docker_version: n.docker_version })}</span>
             {n.compose_projects.length === 0 ? (
-              <p className="text-xs text-slate-500">geen Compose-projecten</p>
+              <p className="text-xs text-slate-500">{tr("p.updates.geen_compose_projecten")}</p>
             ) : (
               <ul className="space-y-0.5 text-xs">
                 {n.compose_projects.map((p) => {
@@ -249,7 +247,7 @@ function NodeRow({
                         {p.name}
                       </button>
                       <span className="text-slate-500">{p.status}</span>
-                      {p.missing.length > 0 && <Badge tone="red">compose-bestand weg</Badge>}
+                      {p.missing.length > 0 && <Badge tone="red">{tr("p.updates.compose_bestand_weg")}</Badge>}
                       {rep && rep.result !== "up_to_date" && <Badge tone={resultLabels[rep.result].tone}>{resultLabels[rep.result].text}</Badge>}
                     </li>
                   );
@@ -259,12 +257,11 @@ function NodeRow({
           </>
         )}
       </td>
-      <td className="py-2 pr-3">{n.reboot_required ? <Badge tone="amber">nodig</Badge> : <span className="text-slate-500">nee</span>}</td>
+      <td className="py-2 pr-3">{n.reboot_required ? <Badge tone="amber">{tr("p.updates.nodig")}</Badge> : <span className="text-slate-500">{tr("common.nee")}</span>}</td>
       <td className="py-2 text-right">
         {onUpdate && (
           <Button variant="secondary" disabled={!n.online || !n.supported} onClick={onUpdate}>
-            Bijwerken
-          </Button>
+            {tr("common.bijwerken")}</Button>
         )}
       </td>
     </tr>
@@ -324,12 +321,12 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
   const summary = [
     apt && (full ? "pakketten bijwerken (full-upgrade)" : "pakketten bijwerken"),
     apt && autoremove && "daarna opruimen",
-    docker && (smart && rollback ? `Docker-images bijwerken, ${health} s testen en bij een fout terugzetten` : "Docker-images bijwerken"),
+    docker && (smart && rollback ? tr("p.updates.docker_images_bijwerken_s_testen", { health }) : tr("p.updates.docker_images_bijwerken")),
     docker && prune && "oude images opruimen",
-    target.nodes.length > 1 && "één node tegelijk, de VIP-houder als laatste" + (failover && masters.length > 0 ? " na een failover" : ""),
-    snapshot && "eerst een snapshot in Proxmox per node",
-    snapshot ? "bij een fout die node terugzetten naar de snapshot en stoppen" : "stoppen bij de eerste node die niet gezond terugkomt",
-    reboot ? "herstarten als de node erom vraagt" : "niet herstarten",
+    target.nodes.length > 1 && tr("p.updates.een_node_tegelijk_de_vip") + (failover && masters.length > 0 ? tr("p.updates.na_een_failover") : ""),
+    snapshot && tr("p.updates.eerst_een_snapshot_in_proxmox"),
+    snapshot ? tr("p.updates.bij_een_fout_die_node") : tr("p.updates.stoppen_bij_de_eerste_node"),
+    reboot ? tr("p.updates.herstarten_als_de_node_erom") : tr("p.updates.niet_herstarten"),
   ]
     .filter(Boolean)
     .join("; ")
@@ -358,34 +355,33 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
     backups.map((n) => n.hostname).join(" → ") +
     (masters.length > 0
       ? (backups.length > 0 ? " → " : "") +
-        masters.map((n) => (failover && target.nodes.length > 1 ? `VIP weg van ${n.hostname} → ${n.hostname} → keepalived terug` : `${n.hostname} (VIP)`)).join(" → ")
+        masters.map((n) => (failover && target.nodes.length > 1 ? tr("p.updates.vip_weg_van_keepalived_terug", { hostname: n.hostname }) : `${n.hostname} (VIP)`)).join(" → ")
       : "");
   return (
     <Modal title={target.title} onClose={onClose}>
       {start.data ? (
         <div className="space-y-3 text-sm">
-          <Alert kind="success">De update is gestart.</Alert>
+          <Alert kind="success">{tr("p.updates.de_update_is_gestart")}</Alert>
           {start.data.jobs.map((j) => (
             <p key={j.id}>
               <Link href={`/taken/detail?id=${j.id}`} className="font-medium text-brand-700 underline dark:text-sky-300">
                 {j.title}
               </Link>{" "}
-              (uitvoer live in de taak)
-            </p>
+              {tr("p.updates.uitvoer_live_in_de_taak")}</p>
           ))}
           {start.data.skipped.map((s) => (
             <Alert key={s}>{s}</Alert>
           ))}
           <div className="flex justify-end">
-            <Button onClick={onClose}>Sluiten</Button>
+            <Button onClick={onClose}>{tr("common.sluiten")}</Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4 text-sm">
-          <p className="text-slate-600 dark:text-slate-400">Volgorde: {order}</p>
+          <p className="text-slate-600 dark:text-slate-400">{tr("p.updates.volgorde", { order })}</p>
           {tags && (
             <p className="text-slate-600 dark:text-slate-400">
-              Nieuwe versie:{" "}
+              {tr("p.updates.nieuwe_versie")}{" "}
               {tags.map((t) => (
                 <span key={t.project + t.from} className="font-mono">
                   {t.from} → {t.to}{" "}
@@ -396,7 +392,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
           {/* Fase 47: één keuze, Veilig, met de standaarden; de vinkjes
               staan onder Geavanceerd. */}
           <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-            <p className="font-medium text-emerald-900 dark:text-emerald-200">{custom ? "Eigen keuzes" : "Veilig (aanbevolen)"}</p>
+            <p className="font-medium text-emerald-900 dark:text-emerald-200">{custom ? tr("p.updates.eigen_keuzes") : tr("p.updates.veilig_aanbevolen")}</p>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{summary}</p>
           </div>
           <details className="group rounded-md border border-slate-200 dark:border-slate-800">
@@ -404,8 +400,7 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
               <span aria-hidden className="mr-1 inline-block text-slate-400 transition group-open:rotate-90">
                 ›
               </span>
-              Geavanceerd
-              {custom && (
+              {tr("p.updates.geavanceerd")}{custom && (
                 <button
                   type="button"
                   className="ml-3 text-xs text-brand-700 underline dark:text-sky-300"
@@ -414,76 +409,61 @@ function UpdateDialog({ target, onClose }: { target: Target; onClose: () => void
                     reset();
                   }}
                 >
-                  terug naar Veilig
-                </button>
+                  {tr("p.updates.terug_naar_veilig")}</button>
               )}
             </summary>
             <div className="border-t border-slate-200 p-3 dark:border-slate-800">
             <fieldset className="space-y-1">
               <Check checked={apt} onChange={setApt}>
-                Pakketten (apt)
-              </Check>
+                {tr("p.updates.pakketten_apt")}</Check>
               {apt && (
                 <div className="ml-6 space-y-1">
                   <Check checked={full} onChange={setFull}>
-                    full-upgrade (standaard; pakketten mogen erbij komen of weggaan)
-                  </Check>
+                    {tr("p.updates.full_upgrade_standaard_pakketten_mogen")}</Check>
                   <Check checked={autoremove} onChange={setAutoremove}>
-                    daarna autoremove
-                  </Check>
-                  <p className="text-xs text-slate-500">Nooit een vraag: je eigen configuratiebestanden blijven staan, een slot van een andere apt wacht tot 10 minuten, een onderbroken dpkg wordt eerst hersteld.</p>
+                    {tr("p.updates.daarna_autoremove")}</Check>
+                  <p className="text-xs text-slate-500">{tr("p.updates.nooit_een_vraag_je_eigen")}</p>
                 </div>
               )}
               <Check checked={docker} onChange={setDocker}>
-                Docker Compose (pull; bij een nieuw image down en up -d)
-              </Check>
-              {hasDocker && !docker && <p className="text-xs text-slate-500">Er draaien Compose-projecten; vink Docker Compose aan om ook de images bij te werken.</p>}
+                {tr("p.updates.docker_compose_pull_bij_een")}</Check>
+              {hasDocker && !docker && <p className="text-xs text-slate-500">{tr("p.updates.er_draaien_compose_projecten_vink")}</p>}
               {docker && (
                 <div className="ml-6 space-y-1">
                   {smart ? (
                     <>
                       <Check checked={rollback} onChange={setRollback}>
-                        terugzetten naar de vorige versie als de test mislukt
-                      </Check>
+                        {tr("p.updates.terugzetten_naar_de_vorige_versie")}</Check>
                       <Check checked={always} onChange={setAlways}>
-                        ook zonder nieuw image opnieuw opstarten
-                      </Check>
+                        {tr("p.updates.ook_zonder_nieuw_image_opnieuw")}</Check>
                       <label className="flex items-center gap-2">
-                        test hoogstens
-                        <Input className="w-20" inputMode="numeric" value={health} onChange={(e) => setHealth(e.target.value)} /> seconden
-                      </label>
+                        {tr("p.updates.test_hoogstens")}<Input className="w-20" inputMode="numeric" value={health} onChange={(e) => setHealth(e.target.value)} /> {" "}{tr("p.updates.seconden")}</label>
                     </>
                   ) : (
-                    <p className="text-xs text-amber-700 dark:text-amber-300">Niet elke agent heeft protocol 29: alleen pull en up -d, zonder test en terugzetten.</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">{tr("p.updates.niet_elke_agent_heeft_protocol")}</p>
                   )}
                   <Check checked={prune} onChange={setPrune}>
-                    daarna ongebruikte images opruimen
-                  </Check>
+                    {tr("p.updates.daarna_ongebruikte_images_opruimen")}</Check>
                 </div>
               )}
               <Check checked={reboot} onChange={setReboot}>
-                Herstarten als de node erom vraagt
-              </Check>
+                {tr("p.updates.herstarten_als_de_node_erom_2")}</Check>
               <Check checked={snapshot} onChange={setSnapshot}>
-                Eerst een snapshot in Proxmox, en terugdraaien als de update mislukt (de snapshot blijft staan tot je hem opruimt)
-              </Check>
+                {tr("p.updates.eerst_een_snapshot_in_proxmox_2")}</Check>
               {target.nodes.length > 1 && masters.length > 0 && (
                 <Check checked={failover} onChange={setFailover}>
-                  De master eerst failoveren (keepalived uit, VIP naar een bijgewerkte node)
-                </Check>
+                  {tr("p.updates.de_master_eerst_failoveren_keepalived")}</Check>
               )}
             </fieldset>
             </div>
           </details>
           {target.prodSlug && <ProdConfirm slug={target.prodSlug} value={confirm} onChange={setConfirm} />}
-          {start.error && <Alert>{errText(start.error, "Starten mislukte")}</Alert>}
+          {start.error && <Alert>{errText(start.error, tr("common.starten_mislukte"))}</Alert>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button disabled={blocked || start.isPending} onClick={submit}>
-              Bijwerken
-            </Button>
+              {tr("common.bijwerken")}</Button>
           </div>
         </div>
       )}
@@ -512,38 +492,34 @@ function UpdateAllDialog({ onClose }: { onClose: () => void }) {
   const needProd = (planned?.prod.length ?? 0) > 0;
   const blocked = !planned || planned.clusters.length === 0 || start.isPending || (needProd && !prodConfirmed("prod", confirm, totp));
   return (
-    <Modal title="Alles bijwerken" onClose={onClose}>
+    <Modal title={tr("p.updates.alles_bijwerken")} onClose={onClose}>
       {start.data?.job ? (
         <div className="space-y-3 text-sm">
-          <Alert kind="success">Gestart: {start.data.clusters.length} clusters, één na één.</Alert>
+          <Alert kind="success">{tr("p.updates.gestart_clusters_een_na_een", { count: start.data.clusters.length })}</Alert>
           <p>
             <Link href={`/taken/detail?id=${start.data.job.id}`} className="font-medium text-brand-700 underline dark:text-sky-300">
               {start.data.job.title}
             </Link>{" "}
-            (per cluster een eigen taak met de uitvoer)
-          </p>
+            {tr("p.updates.per_cluster_een_eigen_taak")}</p>
           <div className="flex justify-end">
-            <Button onClick={onClose}>Sluiten</Button>
+            <Button onClick={onClose}>{tr("common.sluiten")}</Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4 text-sm">
           <div className="rounded-md border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/30">
-            <p className="font-medium text-emerald-900 dark:text-emerald-200">Veilig (aanbevolen)</p>
+            <p className="font-medium text-emerald-900 dark:text-emerald-200">{tr("p.updates.veilig_aanbevolen")}</p>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Per cluster: pakketten (full-upgrade) en Docker-images, één node tegelijk, de VIP-houder als laatste na een failover; een
-              Docker-image dat de test niet haalt, gaat terug. Het volgende cluster begint pas als het vorige gelukt is; bij een fout stopt
-              alles en kun je vanaf die node verder gaan.
-            </p>
+              {tr("p.updates.per_cluster_pakketten_full_upgrade")}</p>
           </div>
-          {plan.isPending && <p className="text-slate-500">Plan maken…</p>}
+          {plan.isPending && <p className="text-slate-500">{tr("p.updates.plan_maken")}</p>}
           {plan.error && <Alert>{plan.error.message}</Alert>}
           {planned && (
             <>
               <div>
-                <p className="font-medium">Volgorde ({planned.clusters.length})</p>
+                <p className="font-medium">{tr("p.updates.volgorde_2", { count: planned.clusters.length })}</p>
                 {planned.clusters.length === 0 ? (
-                  <p className="text-slate-500">Niets om bij te werken.</p>
+                  <p className="text-slate-500">{tr("p.updates.niets_om_bij_te_werken")}</p>
                 ) : (
                   <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-slate-700 dark:text-slate-300">
                     {planned.clusters.map((c) => (
@@ -554,9 +530,9 @@ function UpdateAllDialog({ onClose }: { onClose: () => void }) {
               </div>
               {(planned.skipped.length > 0 || planned.hosts.length > 0) && (
                 <div className="text-xs text-slate-500">
-                  <p className="font-medium">Doen niet mee</p>
+                  <p className="font-medium">{tr("p.updates.doen_niet_mee")}</p>
                   <ul className="mt-0.5 list-disc pl-5">
-                    {planned.hosts.length > 0 && <li>Proxmox-hosts ({planned.hosts.join(", ")}): via Proxmox → Host-updates</li>}
+                    {planned.hosts.length > 0 && <li>{tr("p.updates.proxmox_hosts_via_proxmox_host", { hosts: planned.hosts.join(", ") })}</li>}
                     {planned.skipped.map((x) => (
                       <li key={x}>{x}</li>
                     ))}
@@ -567,21 +543,17 @@ function UpdateAllDialog({ onClose }: { onClose: () => void }) {
           )}
           <fieldset className="space-y-1">
             <Check checked={prod} onChange={setProd}>
-              Ook de prodclusters, als laatste
-            </Check>
+              {tr("p.updates.ook_de_prodclusters_als_laatste")}</Check>
             <Check checked={reboot} onChange={setReboot}>
-              Herstarten als een node erom vraagt
-            </Check>
+              {tr("p.updates.herstarten_als_een_node_erom")}</Check>
           </fieldset>
           {needProd && <ProdConfirm slug="prod" value={confirm} onChange={setConfirm} />}
-          {start.error && <Alert>{errText(start.error, "Starten mislukte")}</Alert>}
+          {start.error && <Alert>{errText(start.error, tr("common.starten_mislukte"))}</Alert>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button disabled={blocked} onClick={() => start.mutate({ ...body, ...(needProd ? { confirm } : {}) })}>
-              Alles bijwerken
-            </Button>
+              {tr("p.updates.alles_bijwerken")}</Button>
           </div>
         </div>
       )}
@@ -629,31 +601,31 @@ function ProjectDialog({
     .filter((img) => tags[img] && tags[img] !== splitImage(img).tag)
     .map((img) => ({ project: project.name, from: img, to: splitImage(img).repo + ":" + tags[img] }));
   return (
-    <Modal title={`${project.name} op ${node.hostname}`} onClose={onClose} wide>
+    <Modal title={tr("p.updates.op", { name: project.name, hostname: node.hostname })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <div className="space-y-1 text-xs text-slate-600 dark:text-slate-400">
           <p>
-            Werkmap <span className="font-mono">{project.working_dir || "?"}</span>
+            {tr("p.updates.werkmap")}{" "}<span className="font-mono">{project.working_dir || "?"}</span>
           </p>
           <p>
-            Compose <span className="font-mono">{project.config_files.join(", ")}</span>
+            {tr("p.updates.compose")}{" "}<span className="font-mono">{project.config_files.join(", ")}</span>
             {project.env_files.length > 0 && (
               <>
                 {" "}
-                · env <span className="font-mono">{project.env_files.join(", ")}</span>
+                {tr("p.updates.env")}{" "}<span className="font-mono">{project.env_files.join(", ")}</span>
               </>
             )}
           </p>
-          {project.missing.length > 0 && <Alert>Het compose-bestand {project.missing.join(", ")} bestaat niet meer; dit project kan ClusterForge niet opnieuw maken.</Alert>}
+          {project.missing.length > 0 && <Alert>{tr("p.updates.het_compose_bestand_bestaat_niet", { missing: project.missing.join(", ") })}</Alert>}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-left text-slate-500">
               <tr>
-                <th className="py-1 pr-2 font-medium">Dienst</th>
-                <th className="py-1 pr-2 font-medium">Image</th>
-                <th className="py-1 pr-2 font-medium">Toestand</th>
-                <th className="py-1 font-medium">Gemapt</th>
+                <th className="py-1 pr-2 font-medium">{tr("common.dienst")}</th>
+                <th className="py-1 pr-2 font-medium">{tr("common.image")}</th>
+                <th className="py-1 pr-2 font-medium">{tr("common.toestand")}</th>
+                <th className="py-1 font-medium">{tr("p.updates.gemapt")}</th>
               </tr>
             </thead>
             <tbody>
@@ -664,7 +636,7 @@ function ProjectDialog({
                   <td className="py-1 pr-2">
                     <Badge tone={s.state === "running" && s.health !== "unhealthy" ? "green" : "red"}>{s.state}</Badge>
                     {s.health && <span className="ml-1 text-slate-500">{s.health}</span>}
-                    {s.restarts > 0 && <span className="ml-1 text-amber-700">{s.restarts}× herstart</span>}
+                    {s.restarts > 0 && <span className="ml-1 text-amber-700">{tr("p.updates.herstart_2", { restarts: s.restarts })}</span>}
                   </td>
                   <td className="py-1 font-mono break-all text-slate-600 dark:text-slate-400">{s.mounts.join(" ")}</td>
                 </tr>
@@ -677,7 +649,7 @@ function ProjectDialog({
 
         {admin && node.smart && (
           <details className="rounded-md border border-slate-200 p-3 dark:border-slate-800">
-            <summary className="cursor-pointer font-medium">Nieuwe versie (image-tag aanpassen)</summary>
+            <summary className="cursor-pointer font-medium">{tr("p.updates.nieuwe_versie_image_tag_aanpassen")}</summary>
             <div className="mt-2 space-y-2">
               {images.map((img) => (
                 <label key={img} className="flex flex-wrap items-center gap-2">
@@ -685,13 +657,12 @@ function ProjectDialog({
                   <Input className="w-40 font-mono" placeholder={splitImage(img).tag} value={tags[img] ?? ""} onChange={(e) => setTags({ ...tags, [img]: e.target.value.trim() })} />
                 </label>
               ))}
-              <p className="text-xs text-slate-500">ClusterForge past de image-regel in het compose-bestand aan (of de variabele in het env-bestand), haalt het image op, start opnieuw en test. Mislukt het, dan komt de oude versie terug.</p>
+              <p className="text-xs text-slate-500">{tr("p.updates.clusterforge_past_de_image_regel")}</p>
               <Button
                 disabled={changes.length === 0}
                 onClick={() => onTag({ title: `${project.name} op ${node.hostname}: nieuwe versie`, nodes: [node], prodSlug: refd.prodSlug, tags: changes })}
               >
-                Verder
-              </Button>
+                {tr("p.updates.verder")}</Button>
             </div>
           </details>
         )}
@@ -702,12 +673,10 @@ function ProjectDialog({
           {admin && node.smart && rep && !fix && <FixButton onClick={() => setFix(true)} />}
           {admin && node.smart && (
             <Button variant="secondary" onClick={() => onEdit()}>
-              Compose-bestand
-            </Button>
+              {tr("p.updates.compose_bestand")}</Button>
           )}
           <Button variant="secondary" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
         </div>
       </div>
     </Modal>
@@ -717,7 +686,7 @@ function ProjectDialog({
 function FixButton({ onClick }: { onClick: () => void }) {
   const settings = useAssistantSettings();
   if (!settings.data?.can_use) return null;
-  return <Button onClick={onClick}>Fix voorstellen</Button>;
+  return <Button onClick={onClick}>{tr("p.updates.fix_voorstellen")}</Button>;
 }
 
 function ReportView({ rep }: { rep: DockerReport }) {
@@ -725,18 +694,16 @@ function ReportView({ rep }: { rep: DockerReport }) {
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
       <p className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">Laatste update</span>
+        <span className="font-medium">{tr("p.updates.laatste_update")}</span>
         <Badge tone={label.tone}>{label.text}</Badge>
         <span className="text-xs text-slate-500">{new Date(rep.created_at).toLocaleString("nl-BE")}</span>
         {rep.job_id && (
           <Link href={`/taken/detail?id=${rep.job_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
-            taak
-          </Link>
+            {tr("common.taak")}</Link>
         )}
         {rep.conversation_id && (
           <Link href={`/assistent?gesprek=${rep.conversation_id}`} className="text-xs text-brand-700 hover:underline dark:text-sky-300">
-            voorstel voor een fix
-          </Link>
+            {tr("p.updates.voorstel_voor_een_fix")}</Link>
         )}
       </p>
       {rep.problem && <p className="text-red-700 dark:text-red-300">{rep.problem}</p>}
@@ -754,23 +721,22 @@ function ReportView({ rep }: { rep: DockerReport }) {
               )}
               {s.env_added.length > 0 && (
                 <span className="ml-2">
-                  <Badge tone="amber">nieuwe variabelen: {s.env_added.join(", ")}</Badge>
+                  <Badge tone="amber">{tr("p.updates.nieuwe_variabelen", { env_added: s.env_added.join(", ") })}</Badge>
                 </span>
               )}
               {s.env_removed.length > 0 && (
                 <span className="ml-2">
-                  <Badge tone="red">verdwenen: {s.env_removed.join(", ")}</Badge>
+                  <Badge tone="red">{tr("p.updates.verdwenen", { env_removed: s.env_removed.join(", ") })}</Badge>
                 </span>
               )}
               {s.source && (
                 <a href={s.source} target="_blank" rel="noreferrer" className="ml-2 text-brand-700 hover:underline dark:text-sky-300">
-                  bron
-                </a>
+                  {tr("p.updates.bron")}</a>
               )}
             </li>
           ))}
       </ul>
-      {rep.edited.length > 0 && <p className="text-xs text-slate-500">Aangepast: {rep.edited.join(", ")}</p>}
+      {rep.edited.length > 0 && <p className="text-xs text-slate-500">{tr("p.updates.aangepast", { edited: rep.edited.join(", ") })}</p>}
       {rep.logs && (
         <details>
           <summary className="cursor-pointer text-xs">docker compose logs</summary>
@@ -789,13 +755,13 @@ function FixView({ node, project, onEdit }: { node: UpdateNode; project: string;
   if (!started) {
     setStarted(true);
     void stream
-      .run((onEvent, signal) => proposeDockerFix(node.node_id, project, onEvent, signal), "Het voorstel kon niet beginnen.")
+      .run((onEvent, signal) => proposeDockerFix(node.node_id, project, onEvent, signal), tr("p.updates.het_voorstel_kon_niet_beginnen"))
       .then((res) => res && qc.invalidateQueries({ queryKey: ["updates"] }));
   }
   const proposal = stream.live?.done ? proposalFile(stream.live.text) : null;
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500">ClusterForge haalt de release notes van GitHub of Docker Hub op en geeft ze met de logs en het compose-bestand (zonder wachtwoorden) aan de assistent.</p>
+      <p className="text-xs text-slate-500">{tr("p.updates.clusterforge_haalt_de_release_notes")}</p>
       {stream.live && (
         <Answer>
           <LiveAnswer live={stream.live} catalog={settings.data?.models} />
@@ -804,7 +770,7 @@ function FixView({ node, project, onEdit }: { node: UpdateNode; project: string;
       {stream.error && <Alert>{stream.error}</Alert>}
       {proposal && (
         <div className="flex justify-end">
-          <Button onClick={() => onEdit(proposal)}>Voorstel openen in de editor</Button>
+          <Button onClick={() => onEdit(proposal)}>{tr("p.updates.voorstel_openen_in_de_editor")}</Button>
         </div>
       )}
     </div>
@@ -842,21 +808,20 @@ function ComposeEditor({ open, onClose }: { open: EditorOpen; onClose: () => voi
   const changed = !!file && value !== file.content;
   const blocked = !changed || (!!open.prodSlug && !prodConfirmed(open.prodSlug, confirm, totp));
   return (
-    <Modal title={`Compose-bestand: ${open.project.name} op ${open.node.hostname}`} onClose={onClose} wide>
+    <Modal title={tr("p.updates.compose_bestand_op", { name: open.project.name, hostname: open.node.hostname })} onClose={onClose} wide>
       <div className="space-y-3 text-sm">
-        {read.isPending && <p className="text-slate-500">De agent leest de bestanden…</p>}
-        {read.error && <Alert>{errText(read.error, "Lezen mislukte")}</Alert>}
+        {read.isPending && <p className="text-slate-500">{tr("p.updates.de_agent_leest_de_bestanden")}</p>}
+        {read.error && <Alert>{errText(read.error, tr("p.updates.lezen_mislukte"))}</Alert>}
         {write.data ? (
           <>
             <Alert kind="success">
-              Opgeslagen; het project start opnieuw en wordt getest.{" "}
+              {tr("p.updates.opgeslagen_het_project_start_opnieuw")}{" "}
               <Link href={`/taken/detail?id=${write.data.id}`} className="font-medium underline">
-                Volg de taak
-              </Link>
+                {tr("common.volg_de_taak")}</Link>
               .
             </Alert>
             <div className="flex justify-end">
-              <Button onClick={onClose}>Sluiten</Button>
+              <Button onClick={onClose}>{tr("common.sluiten")}</Button>
             </div>
           </>
         ) : (
@@ -876,8 +841,8 @@ function ComposeEditor({ open, onClose }: { open: EditorOpen; onClose: () => voi
                 <>
                   <p className="text-xs text-slate-500">
                     <span className="font-mono">{file.path}</span>
-                    {file.secrets > 0 && <> · {file.secrets} wachtwoorden staan als «geheim-N»; laat die staan, de agent zet de echte waarden terug.</>}
-                    {open.proposal && changed && <> · met het voorstel van de assistent, kijk het na</>}
+                    {file.secrets > 0 && <> {" "}{tr("p.updates.wachtwoorden_staan_als_geheim_n", { secrets: file.secrets })}</>}
+                    {open.proposal && changed && <> {" "}{tr("p.updates.met_het_voorstel_van_de")}</>}
                   </p>
                   <Textarea
                     className="h-96 font-mono text-xs"
@@ -887,13 +852,12 @@ function ComposeEditor({ open, onClose }: { open: EditorOpen; onClose: () => voi
                   />
                 </>
               )}
-              <p className="text-xs text-slate-500">Opslaan: de agent bewaart een kopie, controleert met docker compose config, haalt de images op, doet down en up -d en test. Lukt de test niet, dan komt het oude bestand terug.</p>
+              <p className="text-xs text-slate-500">{tr("p.updates.opslaan_de_agent_bewaart_een")}</p>
               {open.prodSlug && <ProdConfirm slug={open.prodSlug} value={confirm} onChange={setConfirm} />}
-              {write.error && <Alert>{errText(write.error, "Opslaan mislukte")}</Alert>}
+              {write.error && <Alert>{errText(write.error, tr("p.updates.opslaan_mislukte"))}</Alert>}
               <div className="flex justify-end gap-2">
                 <Button variant="secondary" onClick={onClose}>
-                  Annuleren
-                </Button>
+                  {tr("common.annuleren")}</Button>
                 <Button
                   disabled={blocked || write.isPending}
                   onClick={() =>
@@ -908,8 +872,7 @@ function ComposeEditor({ open, onClose }: { open: EditorOpen; onClose: () => voi
                     })
                   }
                 >
-                  Opslaan en opnieuw opstarten
-                </Button>
+                  {tr("p.updates.opslaan_en_opnieuw_opstarten")}</Button>
               </div>
             </>
           )
@@ -921,11 +884,11 @@ function ComposeEditor({ open, onClose }: { open: EditorOpen; onClose: () => voi
 
 // ------------------------------------------------------------- Automatisch
 
-const envNames: Record<string, string> = { lab: "Lab", test: "Test", prod: "Prod" };
+const envNames: Record<string, string> = { lab: tr("p.updates.lab"), test: tr("common.test"), prod: tr("p.updates.prod") };
 
 function policyText(p: UpdatePolicy) {
-  if (!p.enabled) return "uit";
-  const what = [p.apt ? (p.apt_full ? "apt full-upgrade" : "apt upgrade") : "", p.docker ? "Docker" : ""].filter(Boolean).join(" en ");
+  if (!p.enabled) return tr("common.uit");
+  const what = [p.apt ? (p.apt_full ? "apt full-upgrade" : "apt upgrade") : "", p.docker ? tr("common.docker") : ""].filter(Boolean).join(tr("common.en"));
   return `${what}, ${p.window}${p.reboot ? ", herstart als nodig" : ""}${p.snapshot ? ", met snapshot" : ""}`;
 }
 
@@ -934,41 +897,39 @@ function AutoTab() {
   const isAdmin = useIsAdmin();
   const [envEdit, setEnvEdit] = useState<{ env: string; policy: UpdatePolicy } | null>(null);
   const [clusterEdit, setClusterEdit] = useState<ClusterPolicy | null>(null);
-  if (pol.isError) return <Alert>Het beleid laden mislukte.</Alert>;
+  if (pol.isError) return <Alert>{tr("p.updates.het_beleid_laden_mislukte")}</Alert>;
   if (!pol.data) return null;
   return (
     <div className="space-y-6">
       <Alert kind="info">
-        In het venster werkt ClusterForge elk cluster met een beleid dat aan staat één keer bij, met dezelfde volgorde als met de hand: back-upnodes, failover, master. Een cluster met een node die offline is of een te oude agent slaat het over. Mislukt een Docker-update, dan stelt de assistent vanzelf een fix voor (als die ingesteld is). Tijden in {pol.data.timezone}.
-      </Alert>
-      <Card title="Per omgeving">
+        {tr("p.updates.in_het_venster_werkt_clusterforge", { timezone: pol.data.timezone })}</Alert>
+      <Card title={tr("p.updates.per_omgeving")}>
         <div className="grid gap-3 sm:grid-cols-3">
           {pol.data.environments.map((e) => (
             <div key={e.environment} className="space-y-2 rounded-md border border-slate-200 p-3 dark:border-slate-800">
               <p className="flex items-center justify-between font-medium">
                 {envNames[e.environment] ?? e.environment}
-                <Badge tone={e.policy.enabled ? "green" : "slate"}>{e.policy.enabled ? "aan" : "uit"}</Badge>
+                <Badge tone={e.policy.enabled ? "green" : "slate"}>{e.policy.enabled ? tr("common.aan_2") : tr("common.uit")}</Badge>
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-400">{policyText(e.policy)}</p>
-              {e.updated_by && <p className="text-xs text-slate-500">door {e.updated_by}</p>}
+              {e.updated_by && <p className="text-xs text-slate-500">{tr("p.updates.door", { updated_by: e.updated_by })}</p>}
               {isAdmin && (
                 <Button variant="secondary" onClick={() => setEnvEdit({ env: e.environment, policy: e.policy })}>
-                  Wijzigen
-                </Button>
+                  {tr("common.wijzigen")}</Button>
               )}
             </div>
           ))}
         </div>
       </Card>
-      <Card title="Per cluster">
+      <Card title={tr("p.updates.per_cluster")}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr>
-                <th className="py-1 pr-3 font-medium">Cluster</th>
-                <th className="py-1 pr-3 font-medium">Beleid</th>
-                <th className="py-1 pr-3 font-medium">Volgende venster</th>
-                <th className="py-1 pr-3 font-medium">Laatst</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.cluster")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("p.updates.beleid")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("p.updates.volgende_venster")}</th>
+                <th className="py-1 pr-3 font-medium">{tr("common.laatst")}</th>
                 <th className="py-1" />
               </tr>
             </thead>
@@ -982,7 +943,7 @@ function AutoTab() {
                     <Badge tone={c.environment === "prod" ? "red" : "slate"}>{c.environment}</Badge>
                   </td>
                   <td className="py-2 pr-3 text-xs">
-                    <span className="font-medium">{c.mode === "inherit" ? "zoals de omgeving" : c.mode === "own" ? "eigen beleid" : "uit"}</span>
+                    <span className="font-medium">{c.mode === "inherit" ? tr("p.updates.zoals_de_omgeving") : c.mode === "own" ? tr("p.updates.eigen_beleid") : tr("common.uit")}</span>
                     <br />
                     <span className="text-slate-600 dark:text-slate-400">{policyText(c.effective)}</span>
                   </td>
@@ -993,8 +954,7 @@ function AutoTab() {
                       <>
                         {" "}
                         <Link href={`/taken/detail?id=${c.last_job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                          taak
-                        </Link>
+                          {tr("common.taak")}</Link>
                       </>
                     )}
                     {c.last_note && <p className="text-slate-500">{c.last_note}</p>}
@@ -1002,8 +962,7 @@ function AutoTab() {
                   <td className="py-2 text-right">
                     {isAdmin && (
                       <Button variant="secondary" onClick={() => setClusterEdit(c)}>
-                        Wijzigen
-                      </Button>
+                        {tr("common.wijzigen")}</Button>
                     )}
                   </td>
                 </tr>
@@ -1024,44 +983,36 @@ function PolicyForm({ p, onChange, showEnabled = true }: { p: UpdatePolicy; onCh
     <fieldset className="space-y-1 text-sm">
       {showEnabled && (
         <Check checked={p.enabled} onChange={(v) => set({ enabled: v })}>
-          Automatisch bijwerken aan
-        </Check>
+          {tr("p.updates.automatisch_bijwerken_aan")}</Check>
       )}
       <Check checked={p.apt} onChange={(v) => set({ apt: v })}>
-        Pakketten (apt)
-      </Check>
+        {tr("p.updates.pakketten_apt")}</Check>
       {p.apt && (
         <div className="ml-6 space-y-1">
           <Check checked={p.apt_full} onChange={(v) => set({ apt_full: v })}>
-            full-upgrade
-          </Check>
+            {tr("p.updates.full_upgrade")}</Check>
           <Check checked={p.apt_autoremove} onChange={(v) => set({ apt_autoremove: v })}>
-            autoremove
-          </Check>
+            {tr("p.updates.autoremove")}</Check>
         </div>
       )}
       <Check checked={p.docker} onChange={(v) => set({ docker: v })}>
-        Docker Compose (met test en terugzetten)
-      </Check>
+        {tr("p.updates.docker_compose_met_test_en")}</Check>
       {p.docker && (
         <div className="ml-6">
           <Check checked={p.docker_prune} onChange={(v) => set({ docker_prune: v })}>
-            ongebruikte images opruimen
-          </Check>
+            {tr("p.updates.ongebruikte_images_opruimen")}</Check>
         </div>
       )}
       <Check checked={p.reboot} onChange={(v) => set({ reboot: v })}>
-        Herstarten als de node erom vraagt
-      </Check>
+        {tr("p.updates.herstarten_als_de_node_erom_2")}</Check>
       <Check checked={!!p.snapshot} onChange={(v) => set({ snapshot: v })}>
-        Eerst een snapshot in Proxmox per node; mislukt de update, dan zet ClusterForge die node terug en stopt. Snapshots blijven staan tot je ze opruimt bij{" "}
+        {tr("p.updates.eerst_een_snapshot_in_proxmox_3")}{" "}
         <Link href="/updates/snapshots" className="underline">
-          Snapshots
-        </Link>
+          {tr("p.updates.snapshots")}</Link>
         .
       </Check>
       <label className="block pt-2">
-        <span className="text-xs text-slate-500">Venster, zoals “zo 03:00-05:00”, “za,zo 02:00-04:00” of “dagelijks 03:00-05:00”</span>
+        <span className="text-xs text-slate-500">{tr("p.updates.venster_zoals_zo_03_00")}</span>
         <Input className="font-mono" value={p.window} onChange={(e) => set({ window: e.target.value })} />
       </label>
     </fieldset>
@@ -1076,21 +1027,19 @@ function EnvPolicyDialog({ env, initial, onClose }: { env: string; initial: Upda
   const prod = env === "prod";
   const blocked = prod && !prodConfirmed("prod", confirm, totp);
   return (
-    <Modal title={`Automatisch bijwerken: ${envNames[env] ?? env}`} onClose={onClose}>
+    <Modal title={tr("p.updates.automatisch_bijwerken", { v: envNames[env] ?? env })} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <PolicyForm p={p} onChange={setP} />
         {prod && <ProdConfirm slug="prod" value={confirm} onChange={setConfirm} />}
-        {save.error && <Alert>{errText(save.error, "Bewaren mislukte")}</Alert>}
+        {save.error && <Alert>{errText(save.error, tr("common.bewaren_mislukte"))}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={blocked || save.isPending}
             onClick={() => save.mutate({ env: env as "lab" | "test" | "prod", body: { ...p, ...(prod ? { confirm } : {}) } }, { onSuccess: onClose })}
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>
@@ -1106,20 +1055,19 @@ function ClusterPolicyDialog({ c, onClose }: { c: ClusterPolicy; onClose: () => 
   const prod = c.environment === "prod";
   const blocked = prod && !prodConfirmed(c.slug, confirm, totp);
   return (
-    <Modal title={`Automatisch bijwerken: ${c.name}`} onClose={onClose}>
+    <Modal title={tr("p.updates.automatisch_bijwerken_2", { name: c.name })} onClose={onClose}>
       <div className="space-y-4 text-sm">
         <Select value={mode} onChange={(e) => setMode(e.target.value as ClusterPolicy["mode"])}>
-          <option value="inherit">Zoals de omgeving ({c.environment})</option>
-          <option value="own">Eigen beleid</option>
-          <option value="off">Uit (nooit vanzelf)</option>
+          <option value="inherit">{tr("p.updates.zoals_de_omgeving_2", { environment: c.environment })}</option>
+          <option value="own">{tr("p.updates.eigen_beleid_2")}</option>
+          <option value="off">{tr("p.updates.uit_nooit_vanzelf")}</option>
         </Select>
         {mode === "own" && <PolicyForm p={p} onChange={setP} showEnabled={false} />}
         {prod && <ProdConfirm slug={c.slug} value={confirm} onChange={setConfirm} />}
-        {save.error && <Alert>{errText(save.error, "Bewaren mislukte")}</Alert>}
+        {save.error && <Alert>{errText(save.error, tr("common.bewaren_mislukte"))}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={blocked || save.isPending}
             onClick={() =>
@@ -1129,8 +1077,7 @@ function ClusterPolicyDialog({ c, onClose }: { c: ClusterPolicy; onClose: () => 
               )
             }
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>

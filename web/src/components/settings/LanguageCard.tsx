@@ -2,7 +2,7 @@
 
 import { Alert, Card, Field, Select } from "@/components/ui";
 import { useMe } from "@/lib/auth";
-import { languageNames, usePublicLocale, useSetDefaultLocale, useSetMyLocale, useT } from "@/lib/i18n";
+import { languageNames, usePublicLocale, useSetDefaultLocale, useSetMyLocale, useT, tr } from "@/lib/i18n";
 
 // Taal (meertaligheid, Jonas 13/12): je eigen taal en, voor beheerders, de
 // standaardtaal van de installatie.
@@ -13,7 +13,7 @@ export function LanguageCard({ isAdmin }: { isAdmin: boolean }) {
   const mine = useSetMyLocale();
   const def = useSetDefaultLocale();
   const available = pub?.available ?? Object.keys(languageNames);
-  const defaultLocale = me?.default_locale ?? pub?.default_locale ?? "en";
+  const defaultLocale = me?.default_locale ?? pub?.default_locale ?? tr("common.en_2");
   return (
     <Card title={t("lang.title")}>
       <div className="space-y-4 text-sm">

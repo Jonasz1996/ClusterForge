@@ -8,7 +8,7 @@ import { Alert, Badge, Button, Field, Input } from "@/components/ui";
 import { ago } from "@/components/inventory/bits";
 import { ApiError } from "@/lib/api/client";
 import { actionStatusLabel, riskTone, sourceLabel, useExecuteAiAction, useRejectAiAction, type AiAction } from "@/lib/ai";
-import { useT } from "@/lib/i18n";
+import { useT, tr } from "@/lib/i18n";
 import { useIsAdmin } from "@/lib/inventory";
 
 // ActionCard is één voorstel van de AI: wat het doet, waarom, met welk
@@ -28,24 +28,22 @@ export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction;
     <div className="rounded-md border border-slate-200 px-3 py-2.5 text-sm dark:border-slate-700">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{a.title}</span>
-        <Badge tone={riskTone[a.risk as keyof typeof riskTone] ?? "slate"}>risico {a.risk}</Badge>
+        <Badge tone={riskTone[a.risk as keyof typeof riskTone] ?? "slate"}>{tr("c.ai.actioncard.risico", { risk: a.risk })}</Badge>
         <Badge tone={tone}>{actionStatusLabel[a.status] ?? a.status}</Badge>
         {a.disruptive && <Badge tone="amber">{t("aidiag.action.disruptive")}</Badge>}
         {a.lockout && <Badge tone="red">{t("aidiag.action.lockout")}</Badge>}
         {!compact && <span className="text-xs text-slate-500">{sourceLabel[a.source] ?? a.source}{a.token_name ? ` (${a.token_name})` : ""}</span>}
       </div>
-      {a.reason && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Waarom: {a.reason}</p>}
+      {a.reason && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{tr("c.ai.actioncard.waarom", { reason: a.reason })}</p>}
       <p className="mt-1 font-mono text-[11px] break-all text-slate-500">
-        {a.method} /api/v1{a.path}
-      </p>
+        {tr("c.ai.actioncard.api_v1", { method: a.method, path: a.path })}</p>
       {a.status === "pending" && (
         <p className="mt-1 text-xs text-slate-500">
-          Voorgesteld {ago(a.created_at)}; vervalt op {new Date(a.expires_at).toLocaleString("nl-BE")} als niemand het uitvoert.
-        </p>
+          {tr("c.ai.actioncard.voorgesteld_vervalt_op", { ago: ago(a.created_at) })}{" "}{new Date(a.expires_at).toLocaleString("nl-BE")} {" "}{tr("c.ai.actioncard.als_niemand_het_uitvoert")}</p>
       )}
       {(a.status === "done" || a.status === "failed") && (
         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-          {a.status === "done" ? "Uitgevoerd" : "Mislukt"}
+          {a.status === "done" ? tr("c.ai.actioncard.uitgevoerd") : tr("common.mislukt_2")}
           {a.decided_by ? ` door ${a.decided_by}` : ""}
           {a.decided_at ? `, ${ago(a.decided_at)}` : ""}
           {a.result_status ? ` (HTTP ${a.result_status})` : ""}
@@ -54,8 +52,7 @@ export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction;
             <>
               {" · "}
               <Link href={`/taken/detail?id=${a.job_id}`} className="underline">
-                taak bekijken
-              </Link>
+                {tr("c.ai.actioncard.taak_bekijken")}</Link>
             </>
           )}
         </p>
@@ -65,19 +62,19 @@ export function ActionCard({ a, compact = false, yesNo = false }: { a: AiAction;
           {backup.snapshot ? t("aidiag.action.snapshot", { name: backup.snapshot }) : (backup.own ?? backup.skipped)}
         </p>
       )}
-      {a.status === "rejected" && <p className="mt-1 text-xs text-slate-500">Geweigerd{a.decided_by ? ` door ${a.decided_by}` : ""}{result?.message ? `: ${result.message}` : ""}</p>}
+      {a.status === "rejected" && <p className="mt-1 text-xs text-slate-500">{tr("c.ai.actioncard.geweigerd")}{a.decided_by ? ` door ${a.decided_by}` : ""}{result?.message ? `: ${result.message}` : ""}</p>}
       {pending && admin && (
         <div className="mt-2 flex flex-wrap gap-2">
           <Button onClick={() => setOpen(true)} className="px-2.5 py-1 text-xs">
-            {yesNo ? t("aidiag.yes") : "Uitvoeren…"}
+            {yesNo ? t("aidiag.yes") : tr("common.uitvoeren")}
           </Button>
           <Button
             variant="secondary"
             className="px-2.5 py-1 text-xs"
             disabled={reject.isPending}
-            onClick={() => reject.mutate({ id: a.id }, { onSuccess: () => toast("Voorstel geweigerd.") })}
+            onClick={() => reject.mutate({ id: a.id }, { onSuccess: () => toast(tr("c.ai.actioncard.voorstel_geweigerd")) })}
           >
-            {yesNo ? t("aidiag.no") : "Weigeren"}
+            {yesNo ? t("aidiag.no") : tr("c.ai.actioncard.weigeren")}
           </Button>
         </div>
       )}
@@ -100,7 +97,7 @@ export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void
   const [slug, setSlug] = useState("");
   const [needSecret, setNeedSecret] = useState(high);
   const [needSlug, setNeedSlug] = useState(false);
-  const [hint, setHint] = useState(high ? "Een actie met hoog risico: bevestig met je wachtwoord of de code van je tweestapsverificatie." : "");
+  const [hint, setHint] = useState(high ? tr("c.ai.actioncard.een_actie_met_hoog_risico") : "");
   const [err, setErr] = useState("");
   const body = a.body && Object.keys(a.body).length > 0 ? JSON.stringify(a.body, null, 2) : "";
 
@@ -118,12 +115,12 @@ export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void
       {
         onSuccess: (res) => {
           const snap = res.backup ? " " + t("aidiag.action.snapshot", { name: res.backup }) : "";
-          toast((res.status < 300 ? "Uitgevoerd." : `Uitgevoerd, maar de knop gaf HTTP ${res.status}.`) + snap, res.status < 300 ? "success" : "error");
+          toast((res.status < 300 ? "Uitgevoerd." : tr("c.ai.actioncard.uitgevoerd_maar_de_knop_gaf", { status: res.status })) + snap, res.status < 300 ? "success" : "error");
           onClose();
         },
         onError: (e) => {
           if (!(e instanceof ApiError)) {
-            setErr("Er ging iets mis.");
+            setErr(tr("common.er_ging_iets_mis"));
             return;
           }
           switch (e.code) {
@@ -153,27 +150,25 @@ export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void
   };
 
   return (
-    <Modal title="Actie van de AI uitvoeren" onClose={onClose} wide>
+    <Modal title={tr("c.ai.actioncard.actie_van_de_ai_uitvoeren")} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <div>
           <p className="font-medium">{a.title}</p>
-          {a.reason && <p className="mt-1 text-slate-600 dark:text-slate-400">Waarom: {a.reason}</p>}
+          {a.reason && <p className="mt-1 text-slate-600 dark:text-slate-400">{tr("c.ai.actioncard.waarom", { reason: a.reason })}</p>}
           <p className="mt-2 text-xs text-slate-500">
-            ClusterForge doet dit met jouw rechten, via dezelfde knop als in de webinterface, en zet het in het logboek en het auditlog van
-            de AI. Controleer wat er gebeurt:
-          </p>
+            {tr("c.ai.actioncard.clusterforge_doet_dit_met_jouw")}</p>
           <pre className="mt-1 overflow-x-auto rounded bg-slate-50 p-2 font-mono text-[11px] dark:bg-slate-800">
             {a.method} /api/v1{a.path}
             {body ? "\n" + body : ""}
           </pre>
         </div>
         {needSlug && (
-          <Field label="Typ ter bevestiging" htmlFor="ai-exec-slug" hint="De slug van het cluster, zoals de server vraagt.">
+          <Field label={tr("c.ai.actioncard.typ_ter_bevestiging")} htmlFor="ai-exec-slug" hint={tr("c.ai.actioncard.de_slug_van_het_cluster")}>
             <Input id="ai-exec-slug" value={slug} onChange={(e) => setSlug(e.target.value)} autoComplete="off" />
           </Field>
         )}
         {needSecret && (
-          <Field label="Wachtwoord of code" htmlFor="ai-exec-secret">
+          <Field label={tr("c.ai.actioncard.wachtwoord_of_code")} htmlFor="ai-exec-secret">
             <Input id="ai-exec-secret" type="password" autoComplete="one-time-code" value={secret} onChange={(e) => setSecret(e.target.value)} autoFocus />
           </Field>
         )}
@@ -188,14 +183,13 @@ export function ExecuteDialog({ a, onClose }: { a: AiAction; onClose: () => void
         {err && <Alert>{err}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             variant={high ? "danger" : "primary"}
             onClick={submit}
             disabled={exec.isPending || (needSecret && secret === "") || (needSlug && slug === "")}
           >
-            {exec.isPending ? "Bezig…" : "Uitvoeren"}
+            {exec.isPending ? tr("common.bezig_3") : tr("common.uitvoeren_2")}
           </Button>
         </div>
       </div>

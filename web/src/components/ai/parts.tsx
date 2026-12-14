@@ -6,7 +6,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Badge, Button, Field, Input } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { bytes, clock, jobLive, jobStatusLabel, useAiStatus, useCancelAiJob, useSetKillSwitch, type AiJob, type AiSettings, type AiStatus } from "@/lib/ai";
-import { useT } from "@/lib/i18n";
+import { useT, tr } from "@/lib/i18n";
 
 // AiStatusBar toont of de AI nu kan antwoorden en waarom niet: het venster
 // op de GPU, Ollama, het model, wat er in de GPU staat en de wachtrij. Een
@@ -18,41 +18,39 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-2">
-        {st.kill_switch && <Badge tone="red">kill-switch aan</Badge>}
-        {g.ok ? <Badge tone="green">klaar voor een vraag</Badge> : <Badge tone="amber">vragen wachten</Badge>}
+        {st.kill_switch && <Badge tone="red">{tr("c.ai.parts.kill_switch_aan")}</Badge>}
+        {g.ok ? <Badge tone="green">{tr("c.ai.parts.klaar_voor_een_vraag")}</Badge> : <Badge tone="amber">{tr("c.ai.parts.vragen_wachten")}</Badge>}
         <span className="text-slate-700 dark:text-slate-300">
-          {st.provider === "anthropic" ? `${st.cloud_model} (cloud-API)` : `${st.model} op ${st.ollama_url}`}
+          {st.provider === "anthropic" ? `${st.cloud_model} (cloud-API)` : tr("c.ai.parts.op", { model: st.model, ollama_url: st.ollama_url })}
           {g.version ? ` (Ollama ${g.version})` : ""}
         </span>
         {s.queued + s.running > 0 && (
           <span className="text-xs text-slate-500">
             {s.running > 0 ? `${s.running} bezig` : ""}
             {s.running > 0 && s.queued > 0 ? ", " : ""}
-            {s.queued > 0 ? `${s.queued} in de wachtrij` : ""}
+            {s.queued > 0 ? tr("c.ai.parts.in_de_wachtrij", { queued: s.queued }) : ""}
           </span>
         )}
         {s.can_act && s.pending_actions > 0 && (
           <Link href="/ai/acties" className="text-xs font-medium text-brand-700 underline dark:text-sky-300">
-            {s.pending_actions} {s.pending_actions === 1 ? "voorstel wacht" : "voorstellen wachten"} op bevestiging
-          </Link>
+            {s.pending_actions} {s.pending_actions === 1 ? tr("c.ai.parts.voorstel_wacht") : tr("c.ai.parts.voorstellen_wachten")} {" "}{tr("c.ai.parts.op_bevestiging")}</Link>
         )}
       </div>
-      {!g.ok && g.why && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Waarom: {g.why}.</p>}
+      {!g.ok && g.why && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{tr("c.ai.parts.waarom", { why: g.why })}</p>}
       <p className="mt-1 text-xs text-slate-500">
-        GPU-venster {st.windows_label}
-        {g.window_open
+        {tr("c.ai.parts.gpu_venster", { windows_label: st.windows_label })}{g.window_open
           ? g.closes_at
-            ? `, nu open tot ${clock(g.closes_at)}`
-            : ", nu open"
+            ? tr("c.ai.parts.nu_open_tot", { clock: clock(g.closes_at) })
+            : tr("c.ai.parts.nu_open")
           : g.next_open_at
-            ? `, opent om ${clock(g.next_open_at)}`
+            ? tr("c.ai.parts.opent_om", { clock: clock(g.next_open_at) })
             : ""}
         {g.loaded.length > 0
           ? ` · in de GPU: ${g.loaded
               .map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? `, tot ${clock(l.expires_at)}` : ""})`)
               .join(", ")}`
           : g.reachable
-            ? " · de GPU is leeg"
+            ? tr("c.ai.parts.de_gpu_is_leeg")
             : ""}
       </p>
     </div>
@@ -73,11 +71,11 @@ export function JobProgress({ job, canCancel }: { job: AiJob; canCancel: boolean
   const p = job.progress;
   let text = jobStatusLabel[job.status] ?? job.status;
   if (job.status === "queued") {
-    text = job.position > 1 ? `In de wachtrij, plaats ${job.position}` : "In de wachtrij";
+    text = job.position > 1 ? tr("c.ai.parts.in_de_wachtrij_plaats", { position: job.position }) : tr("c.ai.parts.in_de_wachtrij_2");
     if (job.waiting) text += `: ${job.waiting}`;
   } else if (job.status === "running") {
     const phase = p.phase === "lezen" ? "leest ClusterForge" : p.phase === "voorstellen" ? "schrijft voorstellen" : "denkt na";
-    text = `Bezig (ronde ${Math.max(1, p.round)}): ${phase}`;
+    text = tr("c.ai.parts.bezig_ronde", { Math: Math.max(1, p.round), phase });
     if (p.reading.length > 0) text += ` (${p.reading.join(", ")})`;
   } else if (job.error) {
     text += `: ${job.error}`;
@@ -88,13 +86,12 @@ export function JobProgress({ job, canCancel }: { job: AiJob; canCancel: boolean
       <span className="min-w-0 flex-1 text-slate-700 dark:text-slate-300">{text}</span>
       {live && (
         <span className="text-xs text-slate-500">
-          {job.status === "queued" ? `wacht hoogstens tot ${clock(job.deadline)}` : `sinds ${clock(job.started_at)}`}
+          {job.status === "queued" ? tr("c.ai.parts.wacht_hoogstens_tot", { clock: clock(job.deadline) }) : tr("c.ai.parts.sinds", { clock: clock(job.started_at) })}
         </span>
       )}
       {live && canCancel && (
         <Button variant="ghost" className="px-2 py-1 text-xs" disabled={cancel.isPending} onClick={() => cancel.mutate(job.id)}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       )}
     </div>
   );

@@ -14,6 +14,7 @@ import {
   type AgentEndpointAgent,
 } from "@/lib/agentEndpoints";
 import { ApiError } from "@/lib/api/client";
+import { tr } from "@/lib/tr";
 
 const sourceLabel = {
   setting: "ingesteld hier",
@@ -51,7 +52,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
   const groups = useMemo(() => {
     const m = new Map<string, AgentEndpointAgent[]>();
     for (const a of ov?.agents ?? []) {
-      const k = a.cluster_name || "Zonder cluster";
+      const k = a.cluster_name || tr("common.zonder_cluster_2");
       m.set(k, [...(m.get(k) ?? []), a]);
     }
     return [...m.entries()];
@@ -76,18 +77,15 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
     });
 
   return (
-    <Card title="Adres voor agents">
+    <Card title={tr("c.settings.agentendpointscard.adres_voor_agents")}>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Op dit adres bereiken de nodes ClusterForge: in het installcommando, bij nieuwe aanmeldingen en voor het downloaden van nieuwe agents.
-          Standaard is dat het interne adres (CF_NATS_ADVERTISE), niet de naam achter je reverse proxy. Bestaande agents zet je hieronder om; elke
-          agent test het nieuwe adres eerst en houdt zijn oude als hij de server daar niet bereikt.
-        </p>
+          {tr("c.settings.agentendpointscard.op_dit_adres_bereiken_de")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Server-URL voor agents"
+            label={tr("c.settings.agentendpointscard.server_url_voor_agents")}
             htmlFor="agent-server-url"
-            hint={`Nu: ${ov.server_url || "het adres van deze pagina"} (${sourceLabel[ov.server_source]}). Leeg is de standaard.`}
+            hint={tr("c.settings.agentendpointscard.nu_leeg_is_de_standaard", { server_url: ov.server_url || "het adres van deze pagina", v: sourceLabel[ov.server_source] })}
           >
             <Input
               id="agent-server-url"
@@ -101,9 +99,9 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
             />
           </Field>
           <Field
-            label="NATS-adres voor agents"
+            label={tr("c.settings.agentendpointscard.nats_adres_voor_agents")}
             htmlFor="agent-nats-url"
-            hint={`Nu: ${ov.nats_url.replace(/^tls:\/\//, "") || "onbekend"} (${sourceLabel[ov.nats_source]}). Leeg is de standaard.`}
+            hint={tr("c.settings.agentendpointscard.nu_leeg_is_de_standaard_2", { v: ov.nats_url.replace(/^tls:\/\//, "") || "onbekend", v2: sourceLabel[ov.nats_source] })}
           >
             <Input
               id="agent-nats-url"
@@ -123,12 +121,10 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
               disabled={!dirty || save.isPending}
               onClick={() => save.mutate({ server_url: server.trim(), nats_url: nats.trim() }, { onSuccess: () => setDirty(false) })}
             >
-              Bewaren
-            </Button>
+              {tr("common.bewaren_2")}</Button>
             {dirty && (
               <Button variant="secondary" onClick={() => setDirty(false)}>
-                Annuleren
-              </Button>
+                {tr("common.annuleren")}</Button>
             )}
           </div>
         )}
@@ -136,39 +132,34 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
 
         <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">
           <p className="font-medium">
-            Agents: {count("current")} op het juiste adres, {count("differs") + count("failed")} op een ander adres
-            {count("manual") > 0 && `, ${count("manual")} eerst bijwerken (protocol ${ov.protocol})`}
-            {count("unknown") > 0 && `, ${count("unknown")} nog onbekend`}.
+            {tr("c.settings.agentendpointscard.agents")}{" "}{count("current")} {" "}{tr("c.settings.agentendpointscard.op_het_juiste_adres")}{" "}{count("differs") + count("failed")} {" "}{tr("c.settings.agentendpointscard.op_een_ander_adres")}{count("manual") > 0 && tr("c.settings.agentendpointscard.eerst_bijwerken_protocol", { count: count("manual"), protocol: ov.protocol })}
+            {count("unknown") > 0 && tr("c.settings.agentendpointscard.nog_onbekend", { count: count("unknown") })}.
           </p>
           {ov.running.length > 0 && (
             <Alert kind="info">
-              Omzetten loopt:{" "}
+              {tr("c.settings.agentendpointscard.omzetten_loopt")}{" "}
               {ov.running.map((r, i) => (
                 <span key={r.job_id}>
                   {i > 0 && ", "}
                   <Link href={`/taken/detail?id=${r.job_id}`} className="underline">
-                    taak
-                  </Link>
+                    {tr("common.taak")}</Link>
                 </span>
               ))}
-              . Per cluster één node tegelijk.
-            </Alert>
+              {tr("c.settings.agentendpointscard.per_cluster_een_node_tegelijk")}</Alert>
           )}
           {count("manual") > 0 && (
             <p className="text-slate-500">
-              Agents ouder dan protocol {ov.protocol} kennen omzetten nog niet; werk ze eerst bij (Nodes, Agents bijwerken). Daarna melden ze hun
-              adres en kun je ze hier omzetten.
-            </p>
+              {tr("c.settings.agentendpointscard.agents_ouder_dan_protocol_kennen", { protocol: ov.protocol })}</p>
           )}
           <div className="max-h-96 overflow-auto rounded-md border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50 text-slate-500 dark:bg-slate-900">
                 <tr>
                   <th className="w-8 p-2" />
-                  <th className="p-2">Node</th>
+                  <th className="p-2">{tr("common.node")}</th>
                   <th className="p-2">NATS</th>
-                  <th className="hidden p-2 md:table-cell">Server</th>
-                  <th className="p-2">Toestand</th>
+                  <th className="hidden p-2 md:table-cell">{tr("common.server")}</th>
+                  <th className="p-2">{tr("common.toestand")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -178,7 +169,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                       {name}
                       {list[0].cluster_environment === "prod" && (
                         <span className="ml-2">
-                          <Badge tone="red">prod</Badge>
+                          <Badge tone="red">{tr("c.settings.agentendpointscard.prod")}</Badge>
                         </span>
                       )}
                     </td>
@@ -198,7 +189,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                         <Link href={`/nodes/detail?id=${a.node_id}`} className="font-medium hover:underline">
                           {a.hostname}
                         </Link>
-                        {!a.online && <span className="block text-slate-500">niet verbonden</span>}
+                        {!a.online && <span className="block text-slate-500">{tr("c.settings.agentendpointscard.niet_verbonden")}</span>}
                       </td>
                       <td className="p-2 font-mono break-all">{a.nats_url.replace(/^tls:\/\//, "") || "?"}</td>
                       <td className="hidden p-2 font-mono break-all md:table-cell">{a.server_url || "?"}</td>
@@ -212,8 +203,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                 {agents.length === 0 && (
                   <tr>
                     <td colSpan={5} className="p-3 text-slate-500">
-                      Nog geen agents.
-                    </td>
+                      {tr("c.settings.agentendpointscard.nog_geen_agents")}</td>
                   </tr>
                 )}
               </tbody>
@@ -227,14 +217,14 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
               <label className="flex items-start gap-2">
                 <input type="checkbox" className="mt-0.5" checked={withProd} onChange={(e) => setWithProd(e.target.checked)} />
                 <span>
-                  Ook productie ({openProd.length} {openProd.length === 1 ? "agent" : "agents"})
-                  <span className="block text-slate-500">Vraagt een code uit de app.</span>
+                  {tr("c.settings.agentendpointscard.ook_productie", { count: openProd.length })}{" "}{openProd.length === 1 ? tr("c.settings.agentendpointscard.agent") : tr("c.settings.agentendpointscard.agents_2")})
+                  <span className="block text-slate-500">{tr("c.settings.agentendpointscard.vraagt_een_code_uit_de")}</span>
                 </span>
               </label>
             )}
             {needsProd &&
               (totp && viaOidc ? null : totp ? (
-                <Field label="Code uit de app (prod)" htmlFor="agent-endpoints-code">
+                <Field label={tr("c.settings.agentendpointscard.code_uit_de_app_prod")} htmlFor="agent-endpoints-code">
                   <Input
                     id="agent-endpoints-code"
                     inputMode="numeric"
@@ -246,36 +236,33 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                   />
                 </Field>
               ) : (
-                <Alert>Op prod kan dit alleen met tweestapsverificatie. Zet die hierboven aan bij Tweestapsverificatie.</Alert>
+                <Alert>{tr("c.settings.agentendpointscard.op_prod_kan_dit_alleen")}</Alert>
               ))}
             <div className="flex flex-wrap gap-2">
               {selected.length > 0 ? (
                 <Button disabled={apply.isPending || prodBlocked} onClick={() => run({ node_ids: selected })}>
-                  {selected.length === 1 ? "Deze agent omzetten" : `${selected.length} agents omzetten`}
+                  {selected.length === 1 ? tr("c.settings.agentendpointscard.deze_agent_omzetten") : `${selected.length} agents omzetten`}
                 </Button>
               ) : (
                 <Button
                   disabled={apply.isPending || prodBlocked || (!withProd && open.length === openProd.length)}
                   onClick={() => run({ all: true, include_prod: withProd })}
                 >
-                  Alle afwijkende agents omzetten
-                </Button>
+                  {tr("c.settings.agentendpointscard.alle_afwijkende_agents_omzetten")}</Button>
               )}
             </div>
             <p className="text-xs text-slate-500">
-              Per cluster één node tegelijk. De agent herstart, de services op de node niet. Bereikt een agent de server niet binnen 2 minuten op het
-              nieuwe adres, dan zet de node zijn oude agent.json terug en stopt de taak van dat cluster; de andere nodes blijven op hun oude adres.
-            </p>
+              {tr("c.settings.agentendpointscard.per_cluster_een_node_tegelijk_2")}</p>
           </div>
         )}
         {apply.isError && (
           <Alert>
-            {apply.error instanceof ApiError && apply.error.code === "invalid_totp" ? "Deze code klopt niet of is al gebruikt." : apply.error.message}
+            {apply.error instanceof ApiError && apply.error.code === "invalid_totp" ? tr("common.deze_code_klopt_niet_of") : apply.error.message}
           </Alert>
         )}
         {apply.data && (
           <Alert kind="success">
-            {apply.data.jobs.length === 1 ? "Taak gestart: " : `${apply.data.jobs.length} taken gestart: `}
+            {apply.data.jobs.length === 1 ? tr("c.settings.agentendpointscard.taak_gestart") : `${apply.data.jobs.length} taken gestart: `}
             {apply.data.jobs.map((j, i) => (
               <span key={j.id}>
                 {i > 0 && ", "}
@@ -284,7 +271,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
                 </Link>
               </span>
             ))}
-            .{apply.data.skipped.length > 0 && <span className="block">Overgeslagen: {apply.data.skipped.join("; ")}</span>}
+            .{apply.data.skipped.length > 0 && <span className="block">{tr("common.overgeslagen_2", { skipped: apply.data.skipped.join("; ") })}</span>}
           </Alert>
         )}
       </div>

@@ -7,6 +7,7 @@ import { toast } from "@/components/Toast";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { api, ApiError, unwrap } from "@/lib/api/client";
 import { useMe } from "@/lib/auth";
+import { tr } from "@/lib/tr";
 
 const accountsKey = ["auth", "oidc", "accounts"] as const;
 
@@ -36,7 +37,7 @@ export function AccountsCard() {
     onSuccess: () => {
       setPassword("");
       void qc.invalidateQueries({ queryKey: accountsKey });
-      toast("Ontkoppeld van Authentik; de sessies van dat account zijn afgemeld.");
+      toast(tr("c.settings.accountscard.ontkoppeld_van_authentik_de_sessies"));
     },
   });
   // Backlog 313: een ander account uitschakelen of weer inschakelen.
@@ -56,7 +57,7 @@ export function AccountsCard() {
       setPassword("");
       setCode("");
       void qc.invalidateQueries({ queryKey: accountsKey });
-      toast(v.disabled ? "Account uitgeschakeld; de sessies zijn afgemeld." : "Account weer ingeschakeld.");
+      toast(v.disabled ? tr("c.settings.accountscard.account_uitgeschakeld_de_sessies_zijn") : tr("c.settings.accountscard.account_weer_ingeschakeld"));
     },
   });
   // Backlog 347: de sessies van een ander account; één afmelden zonder het
@@ -80,7 +81,7 @@ export function AccountsCard() {
       setPassword("");
       setCode("");
       void sessions.refetch();
-      toast("Sessie afgemeld; het account blijft werken.");
+      toast(tr("c.settings.accountscard.sessie_afgemeld_het_account_blijft"));
     },
   });
   // Backlog 346: een notitie per account (wie, waarvoor, waar het wachtwoord ligt).
@@ -94,7 +95,7 @@ export function AccountsCard() {
       ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: accountsKey });
-      toast("Notitie bewaard.");
+      toast(tr("c.settings.accountscard.notitie_bewaard"));
     },
   });
   // Backlog 326: de rol van een ander account wijzigen.
@@ -114,7 +115,7 @@ export function AccountsCard() {
       setPassword("");
       setCode("");
       void qc.invalidateQueries({ queryKey: accountsKey });
-      toast(v.role === "admin" ? "Rol gewijzigd naar beheerder." : "Rol gewijzigd naar kijker (alleen-lezen).");
+      toast(v.role === "admin" ? tr("c.settings.accountscard.rol_gewijzigd_naar_beheerder") : tr("c.settings.accountscard.rol_gewijzigd_naar_kijker_alleen"));
     },
   });
   // Backlog 327: break-glass, de lokale noodweg als Authentik plat ligt.
@@ -134,7 +135,7 @@ export function AccountsCard() {
       setPassword("");
       setCode("");
       void qc.invalidateQueries({ queryKey: accountsKey });
-      toast(v.on ? "Dit account is nu het break-glass-account." : "Break-glass weggehaald.");
+      toast(v.on ? tr("c.settings.accountscard.dit_account_is_nu_het") : tr("c.settings.accountscard.break_glass_weggehaald"));
     },
   });
   // Backlog 329: een ander account herstellen (zoals de CLI-reset).
@@ -217,41 +218,34 @@ export function AccountsCard() {
   // Backlog 348: een kijker ziet uitleg in plaats van "laden mislukte".
   if (me && !isAdmin) {
     return (
-      <Card title="Accounts">
+      <Card title={tr("c.settings.accountscard.accounts")}>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Alleen een beheerder maakt accounts aan en wijzigt rollen, break-glass en herstel. Je bent aangemeld als kijker (alleen-lezen). Je
-          eigen wachtwoord, 2FA, Authentik-koppeling en sessies staan op deze pagina bij je eigen account. Meer rechten nodig? Vraag het aan
-          een beheerder.
-        </p>
+          {tr("c.settings.accountscard.alleen_een_beheerder_maakt_accounts")}</p>
       </Card>
     );
   }
   return (
-    <Card title="Accounts">
+    <Card title={tr("c.settings.accountscard.accounts")}>
       <div className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Elk account meldt altijd lokaal aan met gebruikersnaam, wachtwoord en code. Een koppeling met Authentik is een extra weg, die de
-          gebruiker zelf legt bij Authentik koppelen.
-          {rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
+          {tr("c.settings.accountscard.elk_account_meldt_altijd_lokaal")}{rows.length > 0 && ` ${linked} van ${rows.length} gekoppeld; ${zonder2fa} actief zonder 2FA.`}
           {oud > 0 && ` ${oud} actief zonder login in 90 dagen: kijk of ze nog nodig zijn.`}
         </p>
         {teKoppelen.length > 0 && (
           <Alert kind="info">
-            Overstap naar Authentik: nog te koppelen ({teKoppelen.length}): {teKoppelen.join(", ")}. Elke gebruiker doet dat zelf bij
-            Instellingen → Authentik koppelen, lokaal aangemeld.
-          </Alert>
+            {tr("c.settings.accountscard.overstap_naar_authentik_nog_te", { count: teKoppelen.length, teKoppelen: teKoppelen.join(", ") })}</Alert>
         )}
-        {q.isError && <Alert>De accounts laden mislukte.</Alert>}
+        {q.isError && <Alert>{tr("c.settings.accountscard.de_accounts_laden_mislukte")}</Alert>}
         {rows.length > 0 && (
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead className="text-xs text-slate-500">
                 <tr>
-                  <th className="py-1 pr-3 font-medium">Gebruiker</th>
-                  <th className="py-1 pr-3 font-medium">Rol</th>
+                  <th className="py-1 pr-3 font-medium">{tr("common.gebruiker")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("common.rol")}</th>
                   <th className="py-1 pr-3 font-medium">2FA</th>
-                  <th className="py-1 pr-3 font-medium">Authentik</th>
-                  <th className="py-1 pr-3 font-medium">Laatst aangemeld</th>
+                  <th className="py-1 pr-3 font-medium">{tr("common.authentik")}</th>
+                  <th className="py-1 pr-3 font-medium">{tr("c.settings.accountscard.laatst_aangemeld")}</th>
                   <th className="py-1" />
                 </tr>
               </thead>
@@ -262,17 +256,16 @@ export function AccountsCard() {
                       {a.username}
                       {a.break_glass && (
                         <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-800 dark:bg-red-900/40 dark:text-red-200">
-                          break-glass
-                        </span>
+                          {tr("c.settings.accountscard.break_glass")}</span>
                       )}
-                      {a.disabled && <span className="ml-1 text-xs text-slate-500">(uitgeschakeld)</span>}
+                      {a.disabled && <span className="ml-1 text-xs text-slate-500">{tr("c.settings.accountscard.uitgeschakeld")}</span>}
                       {a.note && <span className="block max-w-xs whitespace-pre-line text-xs text-slate-500">{a.note}</span>}
                     </td>
-                    <td className="py-1.5 pr-3">{a.role === "admin" ? "beheerder" : "kijker"}</td>
+                    <td className="py-1.5 pr-3">{a.role === "admin" ? tr("c.settings.accountscard.beheerder") : tr("c.settings.accountscard.kijker")}</td>
                     <td className="py-1.5 pr-3">
-                      {a.totp_enabled ? "ja" : <span className="text-amber-700 dark:text-amber-300">nee</span>}
+                      {a.totp_enabled ? tr("common.ja") : <span className="text-amber-700 dark:text-amber-300">{tr("common.nee")}</span>}
                     </td>
-                    <td className="py-1.5 pr-3">{a.authentik_linked ? "gekoppeld" : "—"}</td>
+                    <td className="py-1.5 pr-3">{a.authentik_linked ? tr("c.settings.accountscard.gekoppeld") : "—"}</td>
                     <td className="py-1.5 pr-3">
                       {a.temp_password_expires_at && (
                         <span
@@ -284,7 +277,7 @@ export function AccountsCard() {
                         >
                           {new Date(a.temp_password_expires_at).getTime() < now
                             ? "tijdelijk wachtwoord verlopen: Herstellen…"
-                            : `wacht op eerste login (tot ${new Date(a.temp_password_expires_at).toLocaleString("nl-BE")})`}
+                            : tr("c.settings.accountscard.wacht_op_eerste_login_tot", { v: new Date(a.temp_password_expires_at).toLocaleString("nl-BE") })}
                         </span>
                       )}
                       {a.last_login_at ? (
@@ -293,7 +286,7 @@ export function AccountsCard() {
                           {a.last_login_method === "oidc" ? " (Authentik)" : ""}
                         </span>
                       ) : (
-                        <span className="text-slate-500">nooit</span>
+                        <span className="text-slate-500">{tr("common.nooit")}</span>
                       )}
                     </td>
                     <td className="space-x-2 whitespace-nowrap py-1.5 text-right">
@@ -310,8 +303,7 @@ export function AccountsCard() {
                             if (v !== null && v.trim() !== a.note) setNote.mutate({ id: a.id, note: v });
                           }}
                         >
-                          Notitie…
-                        </Button>
+                          {tr("c.settings.accountscard.notitie")}</Button>
                       )}
                       {me?.user.role === "admin" && a.id !== me.user.id && (
                         <Button
@@ -319,7 +311,7 @@ export function AccountsCard() {
                           variant="secondary"
                           onClick={() => setSessFor(sessFor?.id === a.id ? null : { id: a.id, username: a.username })}
                         >
-                          {sessFor?.id === a.id ? "Sessies verbergen" : "Sessies"}
+                          {sessFor?.id === a.id ? tr("c.settings.accountscard.sessies_verbergen") : tr("common.sessies")}
                         </Button>
                       )}
                       {me && a.id !== me.user.id && !a.disabled && (
@@ -327,38 +319,37 @@ export function AccountsCard() {
                           type="button"
                           variant="secondary"
                           disabled={!confirmed || doReset.isPending}
-                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             if (
                               await askConfirm(`${a.username} herstellen?`, {
-                                confirmLabel: "Herstellen",
-                                what: `De 2FA en het wachtwoord van ${a.username} vervallen; je krijgt één keer een tijdelijk wachtwoord dat 1 uur werkt. Alle sessies van dat account worden afgemeld. Bij de volgende login kiest ${a.username} een nieuw wachtwoord en stelt 2FA opnieuw in.`,
-                                undo: "Niet ongedaan te maken: het oude wachtwoord en de oude 2FA werken daarna niet meer.",
+                                confirmLabel: tr("c.settings.accountscard.herstellen"),
+                                what: tr("c.settings.accountscard.de_2fa_en_het_wachtwoord", { username: a.username }),
+                                undo: tr("c.settings.accountscard.niet_ongedaan_te_maken_het"),
                               })
                             )
                               doReset.mutate(a.id);
                           }}
                         >
-                          Herstellen…
-                        </Button>
+                          {tr("c.settings.accountscard.herstellen_2")}</Button>
                       )}
                       {me && a.id !== me.user.id && (a.break_glass || (a.role === "admin" && !a.authentik_linked)) && (
                         <Button
                           type="button"
                           variant="secondary"
                           disabled={!confirmed || setBreakGlass.isPending}
-                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             const ok = a.break_glass
-                              ? await askConfirm(`${a.username} geen break-glass meer?`, {
-                                  confirmLabel: "Weghalen",
-                                  what: `${a.username} blijft beheerder en kan daarna aan Authentik gekoppeld worden. Logins geven geen kritieke melding meer.`,
-                                  undo: "Opnieuw instellen kan hier.",
+                              ? await askConfirm(tr("c.settings.accountscard.geen_break_glass_meer", { username: a.username }), {
+                                  confirmLabel: tr("common.weghalen"),
+                                  what: tr("c.settings.accountscard.blijft_beheerder_en_kan_daarna", { username: a.username }),
+                                  undo: tr("c.settings.accountscard.opnieuw_instellen_kan_hier"),
                                 })
-                              : await askConfirm(`${a.username} het break-glass-account maken?`, {
-                                  confirmLabel: "Break-glass maken",
-                                  what: `${a.username} blijft altijd beheerder, kan nooit aan Authentik gekoppeld worden, en elke login ermee geeft een kritieke melding. Bewaar wachtwoord en 2FA offline.`,
-                                  undo: "Weghalen kan hier.",
+                              : await askConfirm(tr("c.settings.accountscard.het_break_glass_account_maken", { username: a.username }), {
+                                  confirmLabel: tr("c.settings.accountscard.break_glass_maken"),
+                                  what: tr("c.settings.accountscard.blijft_altijd_beheerder_kan_nooit", { username: a.username }),
+                                  undo: tr("c.settings.accountscard.weghalen_kan_hier"),
                                 });
                             if (ok)
                               setBreakGlass.mutate({
@@ -367,7 +358,7 @@ export function AccountsCard() {
                               });
                           }}
                         >
-                          {a.break_glass ? "Geen break-glass…" : "Break-glass…"}
+                          {a.break_glass ? tr("c.settings.accountscard.geen_break_glass") : tr("c.settings.accountscard.break_glass_2")}
                         </Button>
                       )}
                       {me && a.id !== me.user.id && !a.disabled && !a.break_glass && (
@@ -375,25 +366,25 @@ export function AccountsCard() {
                           type="button"
                           variant="secondary"
                           disabled={!confirmed || setRole.isPending}
-                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             const naar = a.role === "admin" ? "viewer" : "admin";
                             if (
                               await askConfirm(`${a.username} ${naar === "admin" ? "beheerder maken" : "alleen-lezen maken"}?`, {
-                                confirmLabel: "Rol wijzigen",
+                                confirmLabel: tr("c.settings.accountscard.rol_wijzigen"),
                                 what:
                                   naar === "admin"
-                                    ? `${a.username} kan daarna alles wijzigen, ook andere accounts.`
-                                    : `${a.username} kan daarna alleen nog kijken; lopende sessies krijgen meteen de nieuwe rol.`,
+                                    ? tr("c.settings.accountscard.kan_daarna_alles_wijzigen_ook", { username: a.username })
+                                    : tr("c.settings.accountscard.kan_daarna_alleen_nog_kijken", { username: a.username }),
                                 undo: a.authentik_linked
-                                  ? "Terugzetten kan hier. Met Authentik-groepen ingesteld kan de volgende login via Authentik de rol opnieuw zetten."
-                                  : "Terugzetten kan hier.",
+                                  ? tr("c.settings.accountscard.terugzetten_kan_hier_met_authentik")
+                                  : tr("c.settings.accountscard.terugzetten_kan_hier"),
                               })
                             )
                               setRole.mutate({ id: a.id, role: naar });
                           }}
                         >
-                          {a.role === "admin" ? "Alleen-lezen…" : "Beheerder…"}
+                          {a.role === "admin" ? tr("c.settings.accountscard.alleen_lezen") : tr("c.settings.accountscard.beheerder_2")}
                         </Button>
                       )}
                       {me && a.id !== me.user.id && (
@@ -401,18 +392,18 @@ export function AccountsCard() {
                           type="button"
                           variant="secondary"
                           disabled={!confirmed || toggle.isPending}
-                          title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                          title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                           onClick={async () => {
                             const ok = a.disabled
                               ? await askConfirm(`${a.username} weer inschakelen?`, {
-                                  confirmLabel: "Inschakelen",
-                                  what: `${a.username} kan daarna weer aanmelden met het eigen wachtwoord en de eigen code.`,
-                                  undo: "Opnieuw uitschakelen kan hier.",
+                                  confirmLabel: tr("c.settings.accountscard.inschakelen"),
+                                  what: tr("c.settings.accountscard.kan_daarna_weer_aanmelden_met", { username: a.username }),
+                                  undo: tr("c.settings.accountscard.opnieuw_uitschakelen_kan_hier"),
                                 })
                               : await askConfirm(`${a.username} uitschakelen?`, {
-                                  confirmLabel: "Uitschakelen",
-                                  what: `${a.username} kan niet meer aanmelden, lokaal noch via Authentik; alle sessies worden afgemeld. Er wordt niets verwijderd.`,
-                                  undo: "Weer inschakelen kan hier; wachtwoord, 2FA en koppeling blijven bewaard.",
+                                  confirmLabel: tr("c.settings.accountscard.uitschakelen"),
+                                  what: tr("c.settings.accountscard.kan_niet_meer_aanmelden_lokaal", { username: a.username }),
+                                  undo: tr("c.settings.accountscard.weer_inschakelen_kan_hier_wachtwoord"),
                                 });
                             if (ok)
                               toggle.mutate({
@@ -421,7 +412,7 @@ export function AccountsCard() {
                               });
                           }}
                         >
-                          {a.disabled ? "Inschakelen…" : "Uitschakelen…"}
+                          {a.disabled ? tr("c.settings.accountscard.inschakelen_2") : tr("c.settings.accountscard.uitschakelen_2")}
                         </Button>
                       )}
                       {a.authentik_linked && (
@@ -429,20 +420,19 @@ export function AccountsCard() {
                           type="button"
                           variant="secondary"
                           disabled={!password || unlink.isPending}
-                          title={password ? undefined : "Vul eerst je eigen wachtwoord in"}
+                          title={password ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord_2")}
                           onClick={async () => {
                             if (
-                              await askConfirm(`${a.username} ontkoppelen van Authentik?`, {
-                                confirmLabel: "Ontkoppelen",
-                                what: `Aanmelden via Authentik op ${a.username} kan daarna niet meer; alle sessies van dat account worden afgemeld. Het lokale wachtwoord en de 2FA blijven.`,
-                                undo: `${a.username} koppelt opnieuw bij Instellingen → Authentik koppelen, lokaal aangemeld.`,
+                              await askConfirm(tr("c.settings.accountscard.ontkoppelen_van_authentik", { username: a.username }), {
+                                confirmLabel: tr("common.ontkoppelen"),
+                                what: tr("c.settings.accountscard.aanmelden_via_authentik_op_kan", { username: a.username }),
+                                undo: tr("c.settings.accountscard.koppelt_opnieuw_bij_instellingen_authent", { username: a.username }),
                               })
                             )
                               unlink.mutate(a.id);
                           }}
                         >
-                          Ontkoppelen…
-                        </Button>
+                          {tr("c.settings.accountscard.ontkoppelen")}</Button>
                       )}
                     </td>
                   </tr>
@@ -453,18 +443,18 @@ export function AccountsCard() {
         )}
         {sessFor && (
           <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
-            <p className="font-medium">Sessies van {sessFor.username}</p>
-            {sessions.isError && <Alert>De sessies laden mislukte.</Alert>}
-            {sessions.data?.length === 0 && <p className="text-slate-500">Geen actieve sessies.</p>}
+            <p className="font-medium">{tr("c.settings.accountscard.sessies_van", { username: sessFor.username })}</p>
+            {sessions.isError && <Alert>{tr("c.settings.accountscard.de_sessies_laden_mislukte")}</Alert>}
+            {sessions.data?.length === 0 && <p className="text-slate-500">{tr("c.settings.accountscard.geen_actieve_sessies")}</p>}
             {(sessions.data ?? []).map((x) => (
               <div
                 key={x.id}
                 className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800"
               >
                 <span>
-                  {x.ip} · {x.user_agent.slice(0, 60) || "onbekende browser"}
+                  {x.ip} · {x.user_agent.slice(0, 60) || tr("c.settings.accountscard.onbekende_browser")}
                   <span className="block text-xs text-slate-500">
-                    aangemeld {new Date(x.created_at).toLocaleString("nl-BE")}, laatst actief{" "}
+                    {tr("c.settings.accountscard.aangemeld")}{" "}{new Date(x.created_at).toLocaleString("nl-BE")}{tr("c.settings.accountscard.laatst_actief")}{" "}
                     {new Date(x.last_seen_at).toLocaleString("nl-BE")}
                   </span>
                 </span>
@@ -472,34 +462,33 @@ export function AccountsCard() {
                   type="button"
                   variant="secondary"
                   disabled={!confirmed || endSession.isPending}
-                  title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+                  title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
                   onClick={async () => {
                     if (
-                      await askConfirm(`Deze sessie van ${sessFor.username} afmelden?`, {
-                        confirmLabel: "Afmelden",
-                        what: `De browser op ${x.ip} moet opnieuw aanmelden. Het account zelf blijft werken; andere sessies blijven.`,
-                        undo: `${sessFor.username} kan gewoon opnieuw aanmelden.`,
+                      await askConfirm(tr("c.settings.accountscard.deze_sessie_van_afmelden", { username: sessFor.username }), {
+                        confirmLabel: tr("c.settings.accountscard.afmelden"),
+                        what: tr("c.settings.accountscard.de_browser_op_moet_opnieuw", { ip: x.ip }),
+                        undo: tr("c.settings.accountscard.kan_gewoon_opnieuw_aanmelden", { username: sessFor.username }),
                       })
                     )
                       endSession.mutate({ userId: sessFor.id, id: x.id });
                   }}
                 >
-                  Afmelden…
-                </Button>
+                  {tr("c.settings.accountscard.afmelden_2")}</Button>
               </div>
             ))}
           </div>
         )}
         <div className="space-y-2 rounded border border-slate-200 p-3 dark:border-slate-700">
-          <p className="font-medium">Lokale gebruiker toevoegen</p>
+          <p className="font-medium">{tr("c.settings.accountscard.lokale_gebruiker_toevoegen")}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Gebruikersnaam" htmlFor="accounts-new-name">
+            <Field label={tr("c.settings.accountscard.gebruikersnaam")} htmlFor="accounts-new-name">
               <Input id="accounts-new-name" autoComplete="off" value={newName} onChange={(e) => setNewName(e.target.value)} />
             </Field>
-            <Field label="Rol" htmlFor="accounts-new-role">
+            <Field label={tr("common.rol")} htmlFor="accounts-new-role">
               <Select id="accounts-new-role" value={newRole} onChange={(e) => setNewRole(e.target.value as "admin" | "viewer")}>
-                <option value="viewer">alleen-lezen (kijker)</option>
-                <option value="admin">beheerder</option>
+                <option value="viewer">{tr("c.settings.accountscard.alleen_lezen_kijker")}</option>
+                <option value="admin">{tr("c.settings.accountscard.beheerder")}</option>
               </Select>
             </Field>
           </div>
@@ -507,46 +496,43 @@ export function AccountsCard() {
             type="button"
             variant="secondary"
             disabled={!newName.trim() || !confirmed || create.isPending}
-            title={confirmed ? undefined : "Vul eerst je eigen wachtwoord of code in"}
+            title={confirmed ? undefined : tr("c.settings.accountscard.vul_eerst_je_eigen_wachtwoord")}
             onClick={async () => {
               if (
-                await askConfirm(`${newName.trim()} aanmaken als ${newRole === "admin" ? "beheerder" : "kijker"}?`, {
-                  confirmLabel: "Aanmaken",
-                  what: "Je krijgt één keer een tijdelijk wachtwoord dat 24 uur werkt. Bij de eerste login kiest de gebruiker een eigen wachtwoord en stelt 2FA in.",
-                  undo: "Uitschakelen kan hier; niets wordt verwijderd.",
+                await askConfirm(tr("c.settings.accountscard.aanmaken_als", { newName: newName.trim(), v: newRole === "admin" ? "beheerder" : "kijker" }), {
+                  confirmLabel: tr("common.aanmaken"),
+                  what: tr("c.settings.accountscard.je_krijgt_een_keer_een"),
+                  undo: tr("c.settings.accountscard.uitschakelen_kan_hier_niets_wordt"),
                 })
               )
                 create.mutate();
             }}
           >
-            Aanmaken…
-          </Button>
+            {tr("c.settings.accountscard.aanmaken")}</Button>
           {reset && (
             <Alert kind="success">
-              {reset.username} is hersteld. Tijdelijk wachtwoord (staat alleen hier, geef het veilig door):{" "}
-              <code className="select-all font-mono">{reset.temp_password}</code>. Het werkt één keer, tot{" "}
+              {tr("c.settings.accountscard.is_hersteld_tijdelijk_wachtwoord_staat", { username: reset.username })}{" "}
+              <code className="select-all font-mono">{reset.temp_password}</code>{tr("c.settings.accountscard.het_werkt_een_keer_tot")}{" "}
               {new Date(reset.expires_at).toLocaleString("nl-BE")}.{" "}
               <button type="button" className="underline" onClick={() => setReset(null)}>
-                Verbergen
-              </button>
+                {tr("common.verbergen")}</button>
             </Alert>
           )}
           {created && (
             <Alert kind="success">
-              {created.username} is aangemaakt. Tijdelijk wachtwoord (staat alleen hier, geef het veilig door):{" "}
-              <code className="select-all font-mono">{created.temp_password}</code>. Het werkt één keer, tot{" "}
+              {tr("c.settings.accountscard.is_aangemaakt_tijdelijk_wachtwoord_staat", { username: created.username })}{" "}
+              <code className="select-all font-mono">{created.temp_password}</code>{tr("c.settings.accountscard.het_werkt_een_keer_tot")}{" "}
               {new Date(created.expires_at).toLocaleString("nl-BE")}.{" "}
               <button type="button" className="underline" onClick={() => setCreated(null)}>
-                Verbergen
-              </button>
+                {tr("common.verbergen")}</button>
             </Alert>
           )}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Je eigen wachtwoord"
+            label={tr("c.settings.accountscard.je_eigen_wachtwoord")}
             htmlFor="accounts-unlink-pw"
-            hint="Nodig om een account aan te maken, te ontkoppelen of uit te schakelen"
+            hint={tr("c.settings.accountscard.nodig_om_een_account_aan")}
           >
             <Input
               id="accounts-unlink-pw"
@@ -556,7 +542,7 @@ export function AccountsCard() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
-          <Field label="Of je 2FA-code" htmlFor="accounts-code" hint="Met 2FA aan volstaat de code">
+          <Field label={tr("c.settings.accountscard.of_je_2fa_code")} htmlFor="accounts-code" hint={tr("c.settings.accountscard.met_2fa_aan_volstaat_de")}>
             <Input
               id="accounts-code"
               inputMode="numeric"

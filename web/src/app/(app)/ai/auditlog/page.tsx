@@ -7,6 +7,7 @@ import { Alert, Badge, PageHeader } from "@/components/ui";
 import { auditKindLabel, sourceLabel, useAiAudit, type AiAuditEntry } from "@/lib/ai";
 import { auditTimeFmt } from "@/lib/audit";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // Het auditlog van de AI: elke lezing, elke vraag aan het model, elk
 // voorstel en elke uitvoering of weigering, van de assistent, de scan, de
@@ -17,27 +18,27 @@ export default function AiAuditPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Auditlog van de AI"
-        description="Wat de AI las, wat ze het model vroeg, wat ze voorstelde en wat iemand uitvoerde of weigerde: van de assistent, de scan en de AI-API. Uitgevoerde acties staan ook in het gewone logboek."
+        title={tr("p.ai.auditlog.auditlog_van_de_ai")}
+        description={tr("p.ai.auditlog.wat_de_ai_las_wat")}
       />
       <AiStatusLine />
       {!admin ? (
-        <Alert kind="info">Het auditlog is voor beheerders.</Alert>
+        <Alert kind="info">{tr("p.ai.auditlog.het_auditlog_is_voor_beheerders")}</Alert>
       ) : (
         <QueryState q={q}>
           {q.data && q.data.length === 0 ? (
-            <Empty>Nog niets gebeurd.</Empty>
+            <Empty>{tr("p.ai.auditlog.nog_niets_gebeurd")}</Empty>
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <table className="w-full text-sm">
                 <thead className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-800">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Wanneer</th>
-                    <th className="px-3 py-2 font-medium">Wie</th>
-                    <th className="px-3 py-2 font-medium">Wat</th>
-                    <th className="px-3 py-2 font-medium">Tool</th>
-                    <th className="px-3 py-2 font-medium">Resultaat</th>
-                    <th className="px-3 py-2 text-right font-medium">Duur</th>
+                    <th className="px-3 py-2 font-medium">{tr("common.wanneer")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("p.ai.auditlog.wie")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("common.wat")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("p.ai.auditlog.tool")}</th>
+                    <th className="px-3 py-2 font-medium">{tr("common.resultaat")}</th>
+                    <th className="px-3 py-2 text-right font-medium">{tr("common.duur")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -76,19 +77,18 @@ function Row({ e }: { e: AiAuditEntry }) {
         <span className="font-mono text-xs">{e.tool}</span>
         {args && (
           <details className="mt-1">
-            <summary className="cursor-pointer text-xs text-slate-500">invoer</summary>
+            <summary className="cursor-pointer text-xs text-slate-500">{tr("p.ai.auditlog.invoer")}</summary>
             <pre className="mt-1 max-w-md overflow-x-auto rounded bg-slate-50 p-2 font-mono text-[11px] dark:bg-slate-800">{args}</pre>
           </details>
         )}
       </td>
       <td className="px-3 py-2">
-        {e.ok ? <Badge tone="green">ok</Badge> : <Badge tone="red">mislukt</Badge>}
+        {e.ok ? <Badge tone="green">{tr("p.ai.auditlog.ok")}</Badge> : <Badge tone="red">{tr("common.mislukt")}</Badge>}
         {e.status > 0 && <span className="ml-1 text-xs text-slate-500">HTTP {e.status}</span>}
         {e.error && <span className="mt-0.5 block text-xs text-red-700 dark:text-red-300">{e.error}</span>}
         {e.kind === "execute" && e.job_id && (
           <Link href={`/taken/detail?id=${e.job_id}`} className="mt-0.5 block text-xs underline">
-            taak bekijken
-          </Link>
+            {tr("p.ai.auditlog.taak_bekijken")}</Link>
         )}
       </td>
       <td className="px-3 py-2 text-right whitespace-nowrap text-slate-500">{e.duration_ms >= 1000 ? `${(e.duration_ms / 1000).toFixed(1)} s` : `${e.duration_ms} ms`}</td>

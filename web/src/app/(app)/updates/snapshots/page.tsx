@@ -9,6 +9,7 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useMe } from "@/lib/auth";
 import { formatWhen } from "@/lib/docs";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Update-snapshots (backlog 3): wat het update-venster vóór een update in
 // Proxmox vastlegde. ClusterForge verwijdert ze nooit vanzelf; hier ruim je
@@ -51,16 +52,14 @@ export default function UpdateSnapshotsPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["update-snapshots"] }),
   });
   const rollback = async (s: Snap) => {
-    const ok = await askConfirm(`${s.hostname} terugzetten naar snapshot ${s.name}?`, {
+    const ok = await askConfirm(tr("p.updates.snapshots.terugzetten_naar_snapshot", { hostname: s.hostname, name: s.name }), {
       danger: true,
-      confirmLabel: "Terugzetten",
+      confirmLabel: tr("common.terugzetten"),
       what: (
         <>
-          {s.type === "lxc" ? "CT" : "VM"} {s.vmid} op {s.host} gaat terug naar de stand van {formatWhen(s.taken_at)} en start daarna weer. Alles wat
-          er sindsdien op die node veranderde, is weg; data op een andere node of in een gedeelde database niet.
-        </>
+          {s.type === "lxc" ? "CT" : "VM"} {" "}{tr("p.updates.snapshots.op_gaat_terug_naar_de", { vmid: s.vmid, host: s.host, formatWhen: formatWhen(s.taken_at) })}</>
       ),
-      undo: "Wil je terug naar nu, neem dan eerst zelf een snapshot in Proxmox. De snapshot zelf blijft staan.",
+      undo: tr("p.updates.snapshots.wil_je_terug_naar_nu"),
     });
     if (ok) back.mutate(s.id);
   };
@@ -76,7 +75,7 @@ export default function UpdateSnapshotsPage() {
     const picked = list.filter((s) => ids.includes(s.id));
     const ok = await askConfirm(`${picked.length === 1 ? "Deze snapshot" : `Deze ${picked.length} snapshots`} verwijderen in Proxmox?`, {
       danger: true,
-      confirmLabel: "Verwijderen",
+      confirmLabel: tr("common.verwijderen"),
       what: (
         <ul className="list-disc pl-5">
           {picked.map((s) => (
@@ -86,7 +85,7 @@ export default function UpdateSnapshotsPage() {
           ))}
         </ul>
       ),
-      undo: "Een verwijderde snapshot kun je niet terughalen; daarna kun je die update niet meer terugdraaien.",
+      undo: tr("p.updates.snapshots.een_verwijderde_snapshot_kun_je"),
     });
     if (ok) del.mutate(ids.slice(0, 50));
   };
@@ -94,32 +93,30 @@ export default function UpdateSnapshotsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Update-snapshots"
-        description="De snapshots die ClusterForge in Proxmox nam vóór een update of vóór Toepassen van een recept. Terugzetten zet de gast terug en start hem. ClusterForge verwijdert ze nooit vanzelf; een oude snapshot neemt steeds meer ruimte in, dus ruim ze op als de update goed is."
+        title={tr("p.updates.snapshots.update_snapshots")}
+        description={tr("p.updates.snapshots.de_snapshots_die_clusterforge_in")}
       />
       {del.data && (
         <Alert kind={del.data.failed.length > 0 ? "error" : "success"}>
-          {del.data.job_ids.length > 0 && <>Verwijderen gestart ({del.data.job_ids.length} {del.data.job_ids.length === 1 ? "taak" : "taken"}). </>}
-          {del.data.failed.length > 0 && <>Niet gelukt: {del.data.failed.join("; ")}</>}
+          {del.data.job_ids.length > 0 && <>{tr("p.updates.snapshots.verwijderen_gestart", { count: del.data.job_ids.length })}{" "}{del.data.job_ids.length === 1 ? tr("common.taak") : tr("p.updates.snapshots.taken")}). </>}
+          {del.data.failed.length > 0 && <>{tr("p.updates.snapshots.niet_gelukt", { failed: del.data.failed.join("; ") })}</>}
         </Alert>
       )}
       {back.data && (
         <Alert kind="success">
-          Terugzetten gestart.{" "}
+          {tr("p.updates.snapshots.terugzetten_gestart")}{" "}
           <Link href={`/taken/detail?id=${back.data.id}`} className={linkClass}>
-            Volg de taak
-          </Link>
+            {tr("common.volg_de_taak")}</Link>
           .
         </Alert>
       )}
-      {back.error && <Alert>{back.error instanceof Error ? back.error.message : "Terugzetten mislukte"}</Alert>}
-      {del.error && <Alert>{del.error instanceof Error ? del.error.message : "Verwijderen mislukte"}</Alert>}
+      {back.error && <Alert>{back.error instanceof Error ? back.error.message : tr("p.updates.snapshots.terugzetten_mislukte")}</Alert>}
+      {del.error && <Alert>{del.error instanceof Error ? del.error.message : tr("p.updates.snapshots.verwijderen_mislukte")}</Alert>}
       <QueryState q={q}>
         {all.length > 0 && clusters.length > 1 && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <label htmlFor="snap-cluster" className="text-slate-600 dark:text-slate-400">
-              Cluster
-            </label>
+              {tr("common.cluster")}</label>
             <select
               id="snap-cluster"
               className="rounded border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
@@ -129,10 +126,10 @@ export default function UpdateSnapshotsPage() {
                 setSel([]);
               }}
             >
-              <option value="">Alle ({all.length})</option>
+              <option value="">{tr("p.updates.snapshots.alle", { count: all.length })}</option>
               {clusters.map((c) => (
                 <option key={c || "-"} value={c || "-"}>
-                  {c || "Zonder cluster"} ({all.filter((s) => s.cluster === c).length})
+                  {c || tr("common.zonder_cluster_2")} ({all.filter((s) => s.cluster === c).length})
                 </option>
               ))}
             </select>
@@ -140,9 +137,7 @@ export default function UpdateSnapshotsPage() {
         )}
         {list.length === 0 ? (
           <Empty>
-            Er staan geen update-snapshots. Zet ze aan bij <Link href="/updates" className={linkClass}>Updates → Automatisch</Link> of vink
-            &quot;Eerst een snapshot&quot; aan bij Bijwerken.
-          </Empty>
+            {tr("p.updates.snapshots.er_staan_geen_update_snapshots")}{" "}<Link href="/updates" className={linkClass}>{tr("p.updates.snapshots.updates_automatisch")}</Link> {" "}{tr("p.updates.snapshots.of_vink_eerst_een_snapshot")}</Empty>
         ) : (
           <Card
             title={`${list.length} ${list.length === 1 ? "snapshot" : "snapshots"}${old.length > 0 ? `, ${old.length} ouder dan ${OLD_DAYS} dagen` : ""}`}
@@ -150,12 +145,10 @@ export default function UpdateSnapshotsPage() {
             {admin && (
               <div className="mb-3 flex flex-wrap gap-2">
                 <Button variant="danger" disabled={sel.length === 0 || del.isPending} onClick={() => void remove(sel)}>
-                  Gekozen verwijderen…
-                </Button>
+                  {tr("p.updates.snapshots.gekozen_verwijderen")}</Button>
                 {old.length > 0 && (
                   <Button variant="secondary" disabled={del.isPending} onClick={() => setSel(old.map((s) => s.id))}>
-                    Kies alles ouder dan {OLD_DAYS} dagen
-                  </Button>
+                    {tr("p.updates.snapshots.kies_alles_ouder_dan_dagen", { OLD_DAYS })}</Button>
                 )}
               </div>
             )}
@@ -163,13 +156,13 @@ export default function UpdateSnapshotsPage() {
               <table className={tableClass}>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    {admin && <th className={thClass} aria-label="Kiezen" />}
-                    <th className={thClass}>Node</th>
-                    <th className={thClass}>Gast</th>
-                    <th className={thClass}>Snapshot</th>
-                    <th className={thClass}>Genomen</th>
-                    <th className={thClass}>Stand</th>
-                    {admin && <th className={thClass} aria-label="Acties" />}
+                    {admin && <th className={thClass} aria-label={tr("p.updates.snapshots.kiezen")} />}
+                    <th className={thClass}>{tr("common.node")}</th>
+                    <th className={thClass}>{tr("p.updates.snapshots.gast")}</th>
+                    <th className={thClass}>{tr("p.updates.snapshots.snapshot")}</th>
+                    <th className={thClass}>{tr("p.updates.snapshots.genomen")}</th>
+                    <th className={thClass}>{tr("common.stand")}</th>
+                    {admin && <th className={thClass} aria-label={tr("common.acties")} />}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -188,7 +181,7 @@ export default function UpdateSnapshotsPage() {
                       </td>
                       <td className={tdClass}>
                         {s.type === "lxc" ? "CT" : "VM"} {s.vmid}
-                        <span className="block text-xs text-slate-500">op {s.host}</span>
+                        <span className="block text-xs text-slate-500">{tr("p.updates.snapshots.op", { host: s.host })}</span>
                       </td>
                       <td className={`${tdClass} font-mono text-xs`}>{s.name}</td>
                       <td className={tdClass}>
@@ -202,23 +195,21 @@ export default function UpdateSnapshotsPage() {
                       </td>
                       <td className={tdClass}>
                         {s.rolled_back_at ? (
-                          <Badge tone="amber">teruggedraaid {formatWhen(s.rolled_back_at)}</Badge>
+                          <Badge tone="amber">{tr("p.updates.snapshots.teruggedraaid", { formatWhen: formatWhen(s.rolled_back_at) })}</Badge>
                         ) : old.includes(s) ? (
-                          <Badge tone="amber">oud</Badge>
+                          <Badge tone="amber">{tr("p.updates.snapshots.oud")}</Badge>
                         ) : (
-                          <Badge tone="slate">bewaard</Badge>
+                          <Badge tone="slate">{tr("p.updates.snapshots.bewaard")}</Badge>
                         )}
                       </td>
                       {admin && (
                         <td className={tdClass}>
                           <div className="flex flex-wrap gap-2">
                             <Button variant="secondary" disabled={back.isPending} onClick={() => void rollback(s)}>
-                              Terugzetten…
-                            </Button>
+                              {tr("p.updates.snapshots.terugzetten")}</Button>
                             {ofJob(s).length > 1 && (
                               <Button variant="secondary" disabled={del.isPending} onClick={() => void remove(ofJob(s).map((x) => x.id))}>
-                                Alles van deze taak verwijderen… ({ofJob(s).length})
-                              </Button>
+                                {tr("p.updates.snapshots.alles_van_deze_taak_verwijderen", { count: ofJob(s).length })}</Button>
                             )}
                           </div>
                         </td>

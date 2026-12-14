@@ -31,8 +31,9 @@ import {
 } from "@/lib/apitokens";
 import { useClusters } from "@/lib/inventory";
 import { usePluginOn } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
-const title = "Dashboard-API (homepage)";
+const title = tr("c.settings.apitokenscard.dashboard_api_homepage");
 const defaultBase = "/api/dashboard/v1";
 
 // ApiTokensCard beheert de API-tokens waarmee een eigen dashboard (homepage)
@@ -51,41 +52,33 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span>{title}</span>
           {isAdmin && !creating && (
-            <Button onClick={() => setCreating(true)}>Token maken</Button>
+            <Button onClick={() => setCreating(true)}>{tr("c.settings.apitokenscard.token_maken")}</Button>
           )}
         </span>
       }
     >
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Een eigen dashboard leest per cluster de status, health score, nodes
-          online, wie het VIP heeft, de database, open incidenten, updates,
-          CrowdSec en de firewall. Met een API-token, alleen lezen, als{" "}
+          {tr("c.settings.apitokenscard.een_eigen_dashboard_leest_per")}{" "}
           <code className="font-mono text-xs">Authorization: Bearer cfa_…</code>
-          . De velden zijn plat, zodat de customapi-tegel van homepage ze
-          rechtstreeks toont.
-        </p>
+          {tr("c.settings.apitokenscard.de_velden_zijn_plat_zodat")}</p>
         <p className="text-slate-600 dark:text-slate-400">
-          Importsleutels (<code className="font-mono text-xs">cfi_…</code>) voor
-          het pentestsysteem beheer je bij{" "}
+          {tr("c.settings.apitokenscard.importsleutels")}<code className="font-mono text-xs">cfi_…</code>{tr("c.settings.apitokenscard.voor_het_pentestsysteem_beheer_je")}{" "}
           <Link
             href="/kwetsbaarheden/scans"
             className="text-brand-600 hover:underline dark:text-brand-500"
           >
-            Kwetsbaarheden → Scans
-          </Link>
-          , onder Automatisch importeren: met een vervaldatum, vernieuwen en
-          intrekken. Voorbeelden in curl, Python, PowerShell en Go staan in de{" "}
+            {tr("c.settings.apitokenscard.kwetsbaarheden_scans")}</Link>
+          {tr("c.settings.apitokenscard.onder_automatisch_importeren_met_een")}{" "}
           <Link
             href="/instellingen/api"
             className="text-brand-600 hover:underline dark:text-brand-500"
           >
-            API-handleiding
-          </Link>
+            {tr("common.api_handleiding")}</Link>
           .
         </p>
         <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-[14rem_1fr]">
-          <dt className="text-slate-500">Eén cluster</dt>
+          <dt className="text-slate-500">{tr("c.settings.apitokenscard.een_cluster")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
@@ -93,17 +86,16 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
             </code>
             <span className="text-slate-500">
               {" "}
-              (met ?strict=1: HTTP 503 als het cluster niet in orde is)
-            </span>
+              {tr("c.settings.apitokenscard.met_strict_1_http_503")}</span>
           </dd>
-          <dt className="text-slate-500">Alle clusters (lijst)</dt>
+          <dt className="text-slate-500">{tr("c.settings.apitokenscard.alle_clusters_lijst")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
               {base}/clusters
             </code>
           </dd>
-          <dt className="text-slate-500">Beveiliging (SOC)</dt>
+          <dt className="text-slate-500">{tr("c.settings.apitokenscard.beveiliging_soc")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
@@ -111,11 +103,9 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
             </code>
             <span className="text-slate-500">
               {" "}
-              (alleen met een token voor alle clusters; ?strict=1: HTTP 503
-              vanaf niveau verhoogd)
-            </span>
+              {tr("c.settings.apitokenscard.alleen_met_een_token_voor")}</span>
           </dd>
-          <dt className="text-slate-500">Zabbix</dt>
+          <dt className="text-slate-500">{tr("common.zabbix")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
@@ -123,12 +113,9 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
             </code>
             <span className="text-slate-500">
               {" "}
-              (problemen per ernst, bereikbare hosts, proxy en HA;
-              ?cluster=&lt;slug&gt; voor één cluster; ?strict=1: HTTP 503 vanaf
-              probleem)
-            </span>
+              {tr("c.settings.apitokenscard.problemen_per_ernst_bereikbare_hosts")}</span>
           </dd>
-          <dt className="text-slate-500">OPNsense</dt>
+          <dt className="text-slate-500">{tr("c.settings.apitokenscard.opnsense")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
@@ -136,11 +123,9 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
             </code>
             <span className="text-slate-500">
               {" "}
-              (MASTER, VIP&apos;s, firewalls online, problemen en
-              onderhoudsmodus; ?strict=1: HTTP 503 als het niet gezond is)
-            </span>
+              {tr("c.settings.apitokenscard.master_vip_s_firewalls_online")}</span>
           </dd>
-          <dt className="text-slate-500">Samenvatting + clusters</dt>
+          <dt className="text-slate-500">{tr("c.settings.apitokenscard.samenvatting_clusters")}</dt>
           <dd>
             <code className="text-xs break-all">
               {origin}
@@ -158,8 +143,7 @@ export function ApiTokensCard({ isAdmin }: { isAdmin: boolean }) {
         {isAdmin && tokens.data && <TokenList items={tokens.data.items} />}
         {!isAdmin && (
           <p className="text-slate-500">
-            Alleen een beheerder maakt of trekt tokens in.
-          </p>
+            {tr("c.settings.apitokenscard.alleen_een_beheerder_maakt_of")}</p>
         )}
         <Preview />
       </div>
@@ -177,18 +161,18 @@ function TokenList({ items }: { items: ApiToken[] }) {
   const [now] = useState(() => Date.now());
   const [editing, setEditing] = useState<ApiToken | null>(null);
   if (items.length === 0)
-    return <p className="text-slate-500">Nog geen tokens.</p>;
+    return <p className="text-slate-500">{tr("c.settings.apitokenscard.nog_geen_tokens")}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="text-xs text-slate-500">
           <tr>
-            <th className="py-1 pr-3 font-medium">Naam</th>
-            <th className="py-1 pr-3 font-medium">Token</th>
-            <th className="py-1 pr-3 font-medium">Clusters</th>
-            <th className="py-1 pr-3 font-medium">Waarvoor</th>
-            <th className="py-1 pr-3 font-medium">Verloopt</th>
-            <th className="py-1 pr-3 font-medium">Laatst gebruikt</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.naam")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.token")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("common.clusters")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("c.settings.apitokenscard.waarvoor")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("c.settings.apitokenscard.verloopt")}</th>
+            <th className="py-1 pr-3 font-medium">{tr("c.settings.apitokenscard.laatst_gebruikt")}</th>
             <th />
           </tr>
         </thead>
@@ -203,23 +187,23 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   <code className="text-xs">{t.prefix}…</code>
                 </td>
                 <td className="py-2 pr-3">
-                  {t.cluster_names.length ? t.cluster_names.join(", ") : "alle"}
+                  {t.cluster_names.length ? t.cluster_names.join(", ") : tr("c.settings.apitokenscard.alle")}
                 </td>
                 <td className="py-2 pr-3">
                   {t.scopes.length ? t.scopes.join(", ") : "dashboard"}
                   {t.rate === "high" && (
                     <span className="ml-2">
-                      <Badge tone="slate">ruime rem</Badge>
+                      <Badge tone="slate">{tr("c.settings.apitokenscard.ruime_rem")}</Badge>
                     </span>
                   )}
                 </td>
                 <td className="py-2 pr-3">
                   {expired ? (
-                    <Badge tone="red">verlopen</Badge>
+                    <Badge tone="red">{tr("common.verlopen")}</Badge>
                   ) : t.expires_at ? (
                     new Date(t.expires_at).toLocaleDateString("nl-BE")
                   ) : (
-                    "nooit"
+                    tr("common.nooit")
                   )}
                 </td>
                 <td className="py-2 pr-3">
@@ -230,9 +214,9 @@ function TokenList({ items }: { items: ApiToken[] }) {
                   {(t.known_ips?.length ?? 0) > 1 && (
                     <span className="block text-xs text-slate-500">
                       <span
-                        title={`Gekende adressen (oudste eerst): ${(t.known_ips ?? []).join(", ")}`}
+                        title={tr("c.settings.apitokenscard.gekende_adressen_oudste_eerst", { known_ips: (t.known_ips ?? []).join(", ") })}
                       >
-                        {t.known_ips!.length} adressen:{" "}
+                        {tr("c.settings.apitokenscard.adressen", { count: t.known_ips!.length })}{" "}
                         {t.known_ips!.slice(-5).reverse().join(", ")}
                         {t.known_ips!.length > 5 && " …"}
                       </span>{" "}
@@ -243,22 +227,21 @@ function TokenList({ items }: { items: ApiToken[] }) {
                         onClick={async () => {
                           if (
                             await askConfirm(
-                              `De ${t.known_ips!.length} gekende adressen van "${t.name}" wissen? Het token blijft werken; het volgende gebruik staat weer als eerste gebruik in het logboek.`,
-                              { confirmLabel: "Wissen" },
+                              tr("c.settings.apitokenscard.de_gekende_adressen_van_wissen", { count: t.known_ips!.length, name: t.name }),
+                              { confirmLabel: tr("common.wissen") },
                             )
                           )
                             clearIps.mutate(t.id);
                         }}
                       >
-                        wissen
-                      </button>
+                        {tr("common.wissen_2")}</button>
                     </span>
                   )}
                   <UsageBars days={t.usage_14d} />
                   {!!t.limited_24h && (
                     <span
                       className="ml-2"
-                      title="Zoveel aanvragen kregen de voorbije 24 uur 429 (te veel aanvragen). Vraagt het dashboard te vaak?"
+                      title={tr("c.settings.apitokenscard.zoveel_aanvragen_kregen_de_voorbije")}
                     >
                       <Badge tone="amber">{`${t.limited_24h}× geremd`}</Badge>
                     </span>
@@ -270,8 +253,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                     className="px-2 py-1 text-xs"
                     onClick={() => setEditing(t)}
                   >
-                    Wijzigen
-                  </Button>
+                    {tr("common.wijzigen")}</Button>
                   <Button
                     variant="secondary"
                     className="px-2 py-1 text-xs"
@@ -281,7 +263,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                       if (
                         await askConfirm(
                           `Token "${t.name}" vernieuwen? Je krijgt een nieuw geheim met dezelfde scope en clusters${days ? `, ${days} dagen geldig` : ""}. Het oude werkt meteen niet meer: zet het nieuwe in het dashboard of de scraper.`,
-                          { confirmLabel: "Vernieuwen" },
+                          { confirmLabel: tr("common.vernieuwen") },
                         )
                       )
                         rotate.mutate(
@@ -293,8 +275,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                         );
                     }}
                   >
-                    Vernieuwen
-                  </Button>
+                    {tr("common.vernieuwen")}</Button>
                   <Button
                     variant="secondary-danger"
                     className="px-2 py-1 text-xs"
@@ -302,14 +283,13 @@ function TokenList({ items }: { items: ApiToken[] }) {
                     onClick={async () => {
                       if (
                         await askConfirm(
-                          `Token "${t.name}" intrekken? Het dashboard dat het gebruikt, krijgt meteen 401.`,
+                          tr("c.settings.apitokenscard.token_intrekken_het_dashboard_dat", { name: t.name }),
                         )
                       )
                         remove.mutate(t.id);
                     }}
                   >
-                    Intrekken
-                  </Button>
+                    {tr("common.intrekken")}</Button>
                 </td>
               </tr>
             );
@@ -320,7 +300,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
         <Alert>
           {rotate.error instanceof Error
             ? rotate.error.message
-            : "Vernieuwen mislukte"}
+            : tr("c.settings.apitokenscard.vernieuwen_mislukte")}
         </Alert>
       )}
       {editing && (
@@ -329,13 +309,10 @@ function TokenList({ items }: { items: ApiToken[] }) {
       {fresh && (
         <div className="mt-3 space-y-2">
           <p>
-            Nieuw geheim voor <strong>{fresh.name}</strong>. Je ziet het maar
-            één keer; het oude werkt niet meer.
-          </p>
+            {tr("c.settings.apitokenscard.nieuw_geheim_voor")}{" "}<strong>{fresh.name}</strong>{tr("c.settings.apitokenscard.je_ziet_het_maar_een")}</p>
           <CopyBlock text={fresh.token} />
           <Button variant="secondary" onClick={() => setFresh(null)}>
-            Klaar
-          </Button>
+            {tr("common.klaar")}</Button>
         </div>
       )}
     </div>
@@ -379,15 +356,15 @@ function allClusters(s: Scope): boolean {
 function ScopeOptions({ ai }: { ai: boolean }) {
   return (
     <>
-      <option value="">Dashboard-API (zoals voorheen)</option>
-      <option value="dashboard">Alleen de dashboard-API</option>
-      <option value="pentest">Alleen de pentest-inventaris</option>
-      <option value="metrics">Metrics en data (Prometheus, Power BI)</option>
+      <option value="">{tr("c.settings.apitokenscard.dashboard_api_zoals_voorheen")}</option>
+      <option value="dashboard">{tr("c.settings.apitokenscard.alleen_de_dashboard_api")}</option>
+      <option value="pentest">{tr("c.settings.apitokenscard.alleen_de_pentest_inventaris")}</option>
+      <option value="metrics">{tr("c.settings.apitokenscard.metrics_en_data_prometheus_power")}</option>
       {ai && (
         <>
-          <option value="ai-read">AI-API: lezen (ai.read)</option>
-          <option value="ai-logs">AI-API: lezen en logs (ai.read, ai.logs)</option>
-          <option value="ai-propose">AI-API: lezen, logs en acties voorstellen (+ ai.propose)</option>
+          <option value="ai-read">{tr("c.settings.apitokenscard.ai_api_lezen_ai_read")}</option>
+          <option value="ai-logs">{tr("c.settings.apitokenscard.ai_api_lezen_en_logs")}</option>
+          <option value="ai-propose">{tr("c.settings.apitokenscard.ai_api_lezen_logs_en")}</option>
         </>
       )}
     </>
@@ -395,18 +372,18 @@ function ScopeOptions({ ai }: { ai: boolean }) {
 }
 
 const aiHint =
-  "De AI-API (/api/ai/v1) voor een AI-programma: het tool-schema, lezen met de rechten van een viewer zonder geheimen, en acties die alleen voorstellen worden tot een beheerder ze bevestigt. Alles komt in het auditlog van de AI. Geldt altijd voor alle clusters.";
+  tr("c.settings.apitokenscard.de_ai_api_api_ai");
 
 // aiSnippet laat zien hoe een programma de AI-API gebruikt.
 function aiSnippet(origin: string, token: string): string {
   const h = `-H "Authorization: Bearer ${token}"`;
   return [
-    "# Wat het token mag, en de tools in het formaat van je model (openai, ollama, anthropic):",
+    tr("c.settings.apitokenscard.wat_het_token_mag_en"),
     `curl -s ${h} ${origin}/api/ai/v1/`,
     `curl -s ${h} "${origin}/api/ai/v1/tools?format=openai"`,
-    "# Een tool aanroepen (lezen):",
+    tr("c.settings.apitokenscard.een_tool_aanroepen_lezen"),
     `curl -s -X POST ${h} -H "Content-Type: application/json" -d '{}' ${origin}/api/ai/v1/tools/aandacht`,
-    "# De hele toestand als tekst voor de context van het model:",
+    tr("c.settings.apitokenscard.de_hele_toestand_als_tekst"),
     `curl -s ${h} "${origin}/api/ai/v1/state?format=text"`,
   ].join("\n");
 }
@@ -444,19 +421,17 @@ function EditToken({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Er ging iets mis.");
+      setError(err instanceof ApiError ? err.message : tr("common.er_ging_iets_mis"));
     }
   }
 
   return (
-    <Modal title={`Token "${token.name}" wijzigen`} onClose={onClose}>
+    <Modal title={tr("c.settings.apitokenscard.token_wijzigen", { name: token.name })} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Het geheim blijft hetzelfde: wat het token gebruikt, werkt gewoon
-          verder met de nieuwe instellingen.
-        </p>
+          {tr("c.settings.apitokenscard.het_geheim_blijft_hetzelfde_wat")}</p>
         {error && <Alert>{error}</Alert>}
-        <Field label="Naam" htmlFor="api-token-edit-name">
+        <Field label={tr("common.naam")} htmlFor="api-token-edit-name">
           <Input
             id="api-token-edit-name"
             value={name}
@@ -465,7 +440,7 @@ function EditToken({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Waarvoor" htmlFor="api-token-edit-scope" hint={isAiScope(scope) ? aiHint : undefined}>
+        <Field label={tr("c.settings.apitokenscard.waarvoor")} htmlFor="api-token-edit-scope" hint={isAiScope(scope) ? aiHint : undefined}>
           <Select
             id="api-token-edit-scope"
             value={scope}
@@ -476,10 +451,9 @@ function EditToken({
         </Field>
         {!allClusters(scope) && (
           <div>
-            <span className="mb-1 block text-sm font-medium">Clusters</span>
+            <span className="mb-1 block text-sm font-medium">{tr("common.clusters")}</span>
             <p className="mb-2 text-xs text-slate-500">
-              Niets aangevinkt = alle clusters.
-            </p>
+              {tr("c.settings.apitokenscard.niets_aangevinkt_alle_clusters")}</p>
             <div className="grid gap-1 sm:grid-cols-2">
               {(clusters.data ?? []).map((c) => (
                 <label key={c.id} className="flex items-center gap-2">
@@ -500,23 +474,22 @@ function EditToken({
             </div>
           </div>
         )}
-        <Field label="Rem" htmlFor="api-token-edit-rate">
+        <Field label={tr("c.settings.apitokenscard.rem")} htmlFor="api-token-edit-rate">
           <Select
             id="api-token-edit-rate"
             value={rate}
             onChange={(e) => setRate(e.target.value as "normal" | "high")}
           >
-            <option value="normal">Normaal (60 meteen, 2 per seconde)</option>
-            <option value="high">Ruim (300 meteen, 10 per seconde)</option>
+            <option value="normal">{tr("c.settings.apitokenscard.normaal_60_meteen_2_per")}</option>
+            <option value="high">{tr("c.settings.apitokenscard.ruim_300_meteen_10_per")}</option>
           </Select>
         </Field>
         <div className="flex gap-2">
           <Button type="submit" disabled={update.isPending}>
-            {update.isPending ? "Opslaan…" : "Opslaan"}
+            {update.isPending ? tr("common.opslaan_2") : tr("common.opslaan")}
           </Button>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
         </div>
       </form>
     </Modal>
@@ -591,7 +564,7 @@ function CreateToken({
       setToken(res.token);
       writePending({ token: res.token, picked, metrics: scope === "metrics", ai: isAiScope(scope) });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Er ging iets mis.");
+      setError(err instanceof ApiError ? err.message : tr("common.er_ging_iets_mis"));
     }
   }
 
@@ -602,33 +575,24 @@ function CreateToken({
     return (
       <div className="space-y-3 rounded-md border border-slate-200 p-4 dark:border-slate-800">
         <Alert kind="success">
-          Token gemaakt. Kopieer het nu: het blijft hier staan (ook als je even
-          naar een andere pagina gaat) tot je op &quot;Ik heb het
-          gekopieerd&quot; klikt. Daarna toont ClusterForge het niet opnieuw.
-        </Alert>
+          {tr("c.settings.apitokenscard.token_gemaakt_kopieer_het_nu")}</Alert>
         <CopyBlock text={token} />
         {scope === "metrics" ? (
           <>
             <p className="text-slate-600 dark:text-slate-400">
-              Voor VictoriaMetrics of Prometheus (scrape_configs):
-            </p>
+              {tr("c.settings.apitokenscard.voor_victoriametrics_of_prometheus_scrap")}</p>
             <CopyBlock text={scrapeYaml(origin, token)} />
           </>
         ) : isAiScope(scope) ? (
           <>
             <p className="text-slate-600 dark:text-slate-400">
-              Voor een AI-programma (meer in de API-handleiding):
-            </p>
+              {tr("c.settings.apitokenscard.voor_een_ai_programma_meer")}</p>
             <CopyBlock text={aiSnippet(origin, token)} />
           </>
         ) : (
           <>
             <p className="text-slate-600 dark:text-slate-400">
-              Voor homepage: plak dit in Dashboard bewerken → importeren
-              (services.yaml). Elke cluster wordt een tegel; het token komt
-              versleuteld bij de geheimen. Kies zelf welke velden je wilt
-              (hoogstens 8 per tegel).
-            </p>
+              {tr("c.settings.apitokenscard.voor_homepage_plak_dit_in")}</p>
             <CopyBlock
               text={homepageYaml(
                 origin,
@@ -646,8 +610,7 @@ function CreateToken({
             onClose();
           }}
         >
-          Ik heb het gekopieerd
-        </Button>
+          {tr("c.settings.apitokenscard.ik_heb_het_gekopieerd")}</Button>
       </div>
     );
   }
@@ -659,9 +622,9 @@ function CreateToken({
     >
       {error && <Alert>{error}</Alert>}
       <Field
-        label="Naam"
+        label={tr("common.naam")}
         htmlFor="api-token-name"
-        hint="Waarvoor het token dient, bv. homepage."
+        hint={tr("c.settings.apitokenscard.waarvoor_het_token_dient_bv")}
       >
         <Input
           id="api-token-name"
@@ -672,14 +635,14 @@ function CreateToken({
         />
       </Field>
       <Field
-        label="Waarvoor"
+        label={tr("c.settings.apitokenscard.waarvoor")}
         htmlFor="api-token-scope"
         hint={
           scope === "metrics"
             ? `Alleen ${origin}/api/v1/metrics in het Prometheus-formaat, voor een scraper. Geldt altijd voor alle clusters.`
             : isAiScope(scope)
               ? aiHint
-              : "Least-privilege: een token voor één doel kan niets anders lezen."
+              : tr("c.settings.apitokenscard.least_privilege_een_token_voor")
         }
       >
         <Select
@@ -692,11 +655,9 @@ function CreateToken({
       </Field>
       {!allClusters(scope) && (
         <div>
-          <span className="mb-1 block text-sm font-medium">Clusters</span>
+          <span className="mb-1 block text-sm font-medium">{tr("common.clusters")}</span>
           <p className="mb-2 text-xs text-slate-500">
-            Niets aangevinkt = alle clusters, ook clusters die er later
-            bijkomen.
-          </p>
+            {tr("c.settings.apitokenscard.niets_aangevinkt_alle_clusters_ook")}</p>
           <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
             {(clusters.data ?? []).map((c) => (
               <label key={c.id} className="flex items-center gap-2">
@@ -717,38 +678,36 @@ function CreateToken({
           </div>
         </div>
       )}
-      <Field label="Geldig" htmlFor="api-token-ttl">
+      <Field label={tr("common.geldig")} htmlFor="api-token-ttl">
         <Select
           id="api-token-ttl"
           value={ttl}
           onChange={(e) => setTtl(e.target.value)}
         >
-          <option value="0">Altijd (tot je het intrekt)</option>
-          <option value="7">7 dagen</option>
-          <option value="30">30 dagen</option>
-          <option value="90">90 dagen</option>
-          <option value="365">1 jaar</option>
+          <option value="0">{tr("c.settings.apitokenscard.altijd_tot_je_het_intrekt")}</option>
+          <option value="7">{tr("common.n7_dagen")}</option>
+          <option value="30">{tr("common.n30_dagen")}</option>
+          <option value="90">{tr("common.n90_dagen")}</option>
+          <option value="365">{tr("common.n1_jaar")}</option>
         </Select>
       </Field>
-      <Field label="Rem" htmlFor="api-token-rate">
+      <Field label={tr("c.settings.apitokenscard.rem")} htmlFor="api-token-rate">
         <Select
           id="api-token-rate"
           value={rate}
           onChange={(e) => setRate(e.target.value as "normal" | "high")}
         >
-          <option value="normal">Normaal (60 meteen, 2 per seconde)</option>
+          <option value="normal">{tr("c.settings.apitokenscard.normaal_60_meteen_2_per")}</option>
           <option value="high">
-            Ruim (300 meteen, 10 per seconde), voor een scraper met veel doelen
-          </option>
+            {tr("c.settings.apitokenscard.ruim_300_meteen_10_per_2")}</option>
         </Select>
       </Field>
       <div className="flex gap-2">
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Maken…" : "Token maken"}
+          {create.isPending ? tr("c.settings.apitokenscard.maken") : tr("c.settings.apitokenscard.token_maken")}
         </Button>
         <Button type="button" variant="secondary" onClick={onClose}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </div>
     </form>
   );
@@ -765,8 +724,7 @@ function Preview() {
   if (!open) {
     return (
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Voorbeeld van het antwoord
-      </Button>
+        {tr("c.settings.apitokenscard.voorbeeld_van_het_antwoord")}</Button>
     );
   }
   return (
@@ -784,8 +742,7 @@ function Preview() {
           ))}
         </Select>
         <Button variant="ghost" onClick={() => setOpen(false)}>
-          Verbergen
-        </Button>
+          {tr("common.verbergen")}</Button>
       </div>
       {cur ? (
         <pre className="max-h-96 overflow-auto rounded-md bg-slate-900 p-3 text-xs text-slate-100 dark:bg-black">
@@ -793,7 +750,7 @@ function Preview() {
         </pre>
       ) : (
         <p className="text-slate-500">
-          {q.isLoading ? "Laden…" : "Nog geen clusters."}
+          {q.isLoading ? tr("common.laden") : tr("common.nog_geen_clusters")}
         </p>
       )}
     </div>
@@ -828,8 +785,8 @@ export function UsageBars({ days }: { days?: number[] }) {
   return (
     <span
       className="mt-1 flex h-4 items-end gap-px"
-      title={`${total.toLocaleString("nl-BE")} aanvragen in 14 dagen; vandaag ${days[days.length - 1].toLocaleString("nl-BE")}`}
-      aria-label={`${total} aanvragen in 14 dagen`}
+      title={tr("c.settings.apitokenscard.aanvragen_in_14_dagen_vandaag", { total: total.toLocaleString("nl-BE"), v: days[days.length - 1].toLocaleString("nl-BE") })}
+      aria-label={tr("c.settings.apitokenscard.aanvragen_in_14_dagen", { total })}
     >
       {days.map((n, i) => (
         <span

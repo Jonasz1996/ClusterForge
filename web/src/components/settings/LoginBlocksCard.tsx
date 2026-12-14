@@ -5,6 +5,7 @@ import { askConfirm } from "@/components/Confirm";
 import { toast } from "@/components/Toast";
 import { Alert, Button, Card } from "@/components/ui";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Backlog 29: lopende blokkades van inloggen met wachtwoord, met de hand op
 // te heffen. Ze staan in de database (backlog 25), dus een herstart heft
@@ -21,39 +22,36 @@ export function LoginBlocksCard() {
     onSuccess: (d) => {
       qc.setQueryData(key, d);
       void qc.invalidateQueries({ queryKey: ["attention"] });
-      toast("Blokkade opgeheven.");
+      toast(tr("c.settings.loginblockscard.blokkade_opgeheven"));
     },
   });
   const ask = async (b: Block) => {
-    const what = b.by_ip ? `het adres ${b.key}` : `de gebruiker ${b.key}`;
+    const what = b.by_ip ? tr("c.settings.loginblockscard.het_adres", { key: b.key }) : tr("c.settings.loginblockscard.de_gebruiker", { key: b.key });
     const ok = await askConfirm(
-      `De blokkade voor ${what} opheffen? De mislukte pogingen worden vergeten; dit komt in het logboek. Doe het alleen als je weet dat het een vergissing was.`,
-      { confirmLabel: "Opheffen" },
+      tr("c.settings.loginblockscard.de_blokkade_voor_opheffen_de", { what }),
+      { confirmLabel: tr("common.opheffen") },
     );
     if (ok) lift.mutate(b);
   };
   const blocks = q.data?.blocks ?? [];
   return (
-    <Card title="Login-blokkades">
+    <Card title={tr("c.settings.loginblockscard.login_blokkades")}>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Na 10 mislukte pogingen voor een naam (15 minuten) of 30 vanaf een adres (een uur) is inloggen met wachtwoord geblokkeerd. Inloggen via
-        Authentik blijft werken.
-      </p>
-      {q.isError && <Alert>Kon de blokkades niet laden.</Alert>}
-      {lift.isError && <Alert>{lift.error instanceof Error ? lift.error.message : "Opheffen mislukte."}</Alert>}
-      {q.data && blocks.length === 0 && <p className="text-sm text-slate-500">Nu geen blokkades.</p>}
+        {tr("c.settings.loginblockscard.na_10_mislukte_pogingen_voor")}</p>
+      {q.isError && <Alert>{tr("c.settings.loginblockscard.kon_de_blokkades_niet_laden")}</Alert>}
+      {lift.isError && <Alert>{lift.error instanceof Error ? lift.error.message : tr("c.settings.loginblockscard.opheffen_mislukte")}</Alert>}
+      {q.data && blocks.length === 0 && <p className="text-sm text-slate-500">{tr("c.settings.loginblockscard.nu_geen_blokkades")}</p>}
       {blocks.length > 0 && (
         <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
           {blocks.map((b) => (
             <li key={`${b.by_ip}:${b.key}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                {b.by_ip ? "Adres " : "Gebruiker "}
+                {b.by_ip ? tr("c.settings.loginblockscard.adres") : tr("c.settings.loginblockscard.gebruiker")}
                 <span className="font-mono">{b.key}</span>
-                <span className="ml-2 text-xs text-slate-500">tot {new Date(b.until).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="ml-2 text-xs text-slate-500">{tr("common.tot_2")}{" "}{new Date(b.until).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}</span>
               </span>
               <Button variant="secondary" disabled={lift.isPending} onClick={() => void ask(b)}>
-                Opheffen…
-              </Button>
+                {tr("c.settings.loginblockscard.opheffen")}</Button>
             </li>
           ))}
         </ul>

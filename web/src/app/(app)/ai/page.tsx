@@ -21,6 +21,7 @@ import {
   type AiMessage,
 } from "@/lib/ai";
 import { auditTimeFmt } from "@/lib/audit";
+import { tr } from "@/lib/tr";
 
 export default function AiPage() {
   return (
@@ -31,10 +32,10 @@ export default function AiPage() {
 }
 
 const examples = [
-  "Wat moet ik vandaag eerst oplossen, en waarom?",
-  "Waarom staat dit cluster op gedegradeerd?",
-  "Welke nodes hebben beveiligingsupdates open?",
-  "Wat gebeurt er als de VIP-node van het mediacluster uitvalt?",
+  tr("p.ai.wat_moet_ik_vandaag_eerst"),
+  tr("p.ai.waarom_staat_dit_cluster_op"),
+  tr("p.ai.welke_nodes_hebben_beveiligingsupdates_o"),
+  tr("p.ai.wat_gebeurt_er_als_de"),
 ];
 
 // De AI-assistent (plugin ai, Jonas 7/12): vragen over ClusterForge aan het
@@ -51,13 +52,12 @@ function AiInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="AI-assistent"
-        description="Stel een vraag over ClusterForge aan het lokale model op de AI-machine. De AI leest dezelfde toestand als jij en stelt acties alleen voor: niets gebeurt zonder jouw bevestiging, en alles staat in het auditlog."
+        title={tr("p.ai.ai_assistent")}
+        description={tr("p.ai.stel_een_vraag_over_clusterforge")}
         actions={
           selected !== "" && (
             <Button variant="secondary" onClick={() => router.push("/ai")}>
-              Nieuw gesprek
-            </Button>
+              {tr("p.ai.nieuw_gesprek")}</Button>
           )
         }
       />
@@ -67,13 +67,11 @@ function AiInner() {
             <AiStatusBar s={status.data} />
             {!status.data.can_ask ? (
               <Alert kind="info">
-                Vragen stellen mag alleen een beheerder. Een beheerder kan in de instellingen van de AI viewers toelaten (alleen lezen,
-                zonder acties).
-              </Alert>
+                {tr("p.ai.vragen_stellen_mag_alleen_een")}</Alert>
             ) : (
               <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,1fr)]">
                 <aside className="space-y-2">
-                  <h2 className="text-sm font-semibold">Gesprekken</h2>
+                  <h2 className="text-sm font-semibold">{tr("p.ai.gesprekken")}</h2>
                   <ConversationList items={list.data ?? []} selected={selected} />
                 </aside>
                 <section className="min-w-0">
@@ -89,7 +87,7 @@ function AiInner() {
 }
 
 function ConversationList({ items, selected }: { items: AiConversation[]; selected: string }) {
-  if (items.length === 0) return <p className="text-sm text-slate-500">Nog geen gesprekken.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{tr("p.ai.nog_geen_gesprekken")}</p>;
   return (
     <ul className="space-y-1">
       {items.map((c) => (
@@ -101,7 +99,7 @@ function ConversationList({ items, selected }: { items: AiConversation[]; select
               c.id === selected ? "bg-brand-50 text-brand-700 dark:bg-slate-800 dark:text-white" : "hover:bg-slate-100 dark:hover:bg-slate-800",
             )}
           >
-            <span className="line-clamp-2 font-medium">{c.title || "Nieuw gesprek"}</span>
+            <span className="line-clamp-2 font-medium">{c.title || tr("p.ai.nieuw_gesprek")}</span>
             <span className="mt-0.5 block text-xs text-slate-500">{ago(c.updated_at)}</span>
           </Link>
         </li>
@@ -124,7 +122,7 @@ function NewQuestion({ prefill }: { prefill: string }) {
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-400">
-        <p className="font-medium text-slate-800 dark:text-slate-200">Wat wil je weten?</p>
+        <p className="font-medium text-slate-800 dark:text-slate-200">{tr("p.ai.wat_wil_je_weten")}</p>
         <ul className="mt-2 space-y-1">
           {examples.map((e) => (
             <li key={e}>
@@ -135,9 +133,7 @@ function NewQuestion({ prefill }: { prefill: string }) {
           ))}
         </ul>
         <p className="mt-3 text-xs">
-          De vraag wacht in de wachtrij tot het GPU-venster van ClusterForge open is; de AI-machine draait ook AI-verslag, upscaling en de
-          pentest. Je mag de pagina sluiten: het antwoord komt in het gesprek.
-        </p>
+          {tr("p.ai.de_vraag_wacht_in_de")}</p>
       </div>
       <QuestionForm value={question} onChange={setQuestion} onSend={send} busy={ask.isPending} autoFocus={prefill !== ""} />
       {ask.isError && <Alert>{ask.error.message}</Alert>}
@@ -178,14 +174,14 @@ function QuestionForm({
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKey}
         maxLength={4000}
-        placeholder="Stel een vraag over je clusters, nodes, alarmen, updates…"
-        aria-label="Vraag"
+        placeholder={tr("p.ai.stel_een_vraag_over_je")}
+        aria-label={tr("p.ai.vraag")}
         autoFocus={autoFocus}
       />
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">{disabled || "Enter verstuurt, Shift+Enter is een nieuwe regel."}</p>
+        <p className="text-xs text-slate-500">{disabled || tr("p.ai.enter_verstuurt_shift_enter_is")}</p>
         <Button type="submit" disabled={busy || !!disabled || value.trim() === ""}>
-          {busy ? "Bezig…" : "Vraag"}
+          {busy ? tr("common.bezig_3") : tr("p.ai.vraag")}
         </Button>
       </div>
     </form>
@@ -225,16 +221,15 @@ function Chat({ id }: { id: string }) {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold">{cv.title || "Nieuw gesprek"}</h2>
-              <p className="text-xs text-slate-500">begonnen {auditTimeFmt.format(new Date(cv.created_at))}</p>
+              <h2 className="truncate text-base font-semibold">{cv.title || tr("p.ai.nieuw_gesprek")}</h2>
+              <p className="text-xs text-slate-500">{tr("p.ai.begonnen")}{" "}{auditTimeFmt.format(new Date(cv.created_at))}</p>
             </div>
             <Button
               variant="secondary-danger"
               disabled={del.isPending || live}
               onClick={() => del.mutate(id, { onSuccess: () => router.push("/ai") })}
             >
-              Wissen
-            </Button>
+              {tr("common.wissen")}</Button>
           </div>
           {cv.messages.map((m) => (
             <MessageView key={m.id} m={m} actions={(m.meta.actions ?? []).map((a) => byId.get(a)).filter((a): a is AiAction => !!a)} />
@@ -252,7 +247,7 @@ function Chat({ id }: { id: string }) {
             onChange={setQuestion}
             onSend={send}
             busy={ask.isPending}
-            disabled={live ? "Wacht tot het antwoord er is (of annuleer de vraag)." : undefined}
+            disabled={live ? tr("p.ai.wacht_tot_het_antwoord_er") : undefined}
           />
           {ask.isError && <Alert>{ask.error.message}</Alert>}
           {del.isError && <Alert>{del.error.message}</Alert>}
@@ -284,8 +279,7 @@ function MessageView({ m, actions }: { m: AiMessage; actions: AiAction[] }) {
       {actions.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-medium text-slate-500">
-            {actions.length === 1 ? "Voorstel" : "Voorstellen"}: er gebeurt niets tot een beheerder het bevestigt.
-          </p>
+            {actions.length === 1 ? tr("p.ai.voorstel") : tr("common.voorstellen")}{tr("p.ai.er_gebeurt_niets_tot_een")}</p>
           {actions.map((a) => (
             <ActionCard key={a.id} a={a} compact />
           ))}

@@ -14,6 +14,7 @@ import {
   type AIVInstance,
   type AIVItem,
 } from "@/lib/aiverslag";
+import { tr } from "@/lib/tr";
 
 // Fase 38 M2: alle bevindingen van AI-verslag per categorie, met dezelfde
 // knoppen als in AI-verslag zelf: onderzoeken, goedkeuren (is normaal),
@@ -74,8 +75,8 @@ function BanButton({ ip, why }: { ip: string; why: string }) {
   const decide = useCrowdSecDecide();
   const ban = async () => {
     if (
-      !(await askConfirm(`${ip} een week bannen op alle nodes met CrowdSec?`, {
-        confirmLabel: "Bannen",
+      !(await askConfirm(tr("c.aiverslag.findings.een_week_bannen_op_alle", { ip }), {
+        confirmLabel: tr("c.aiverslag.findings.bannen"),
         danger: true,
       }))
     )
@@ -85,7 +86,7 @@ function BanButton({ ip, why }: { ip: string; why: string }) {
         scope: "ip",
         value: ip,
         duration: "168h",
-        reason: `AI-verslag: ${why}`.slice(0, 120),
+        reason: tr("c.aiverslag.findings.ai_verslag", { why }).slice(0, 120),
       },
       {
         onSuccess: (r) =>
@@ -94,7 +95,7 @@ function BanButton({ ip, why }: { ip: string; why: string }) {
             r.errors.length ? "error" : "success",
           ),
         onError: (e) =>
-          toast(e instanceof Error ? e.message : "Bannen mislukt", "error"),
+          toast(e instanceof Error ? e.message : tr("c.aiverslag.findings.bannen_mislukt"), "error"),
       },
     );
   };
@@ -104,8 +105,7 @@ function BanButton({ ip, why }: { ip: string; why: string }) {
       disabled={decide.isPending}
       onClick={() => void ban()}
     >
-      Ban {ip} op alle nodes
-    </Button>
+      {tr("c.aiverslag.findings.ban_op_alle_nodes", { ip })}</Button>
   );
 }
 
@@ -165,13 +165,13 @@ export function FindingsView({ v }: { v: AIVInstance }) {
         {runner.banner}
         <div className="flex flex-wrap items-end gap-3 text-sm">
           <label className="space-y-1">
-            <span className="block text-xs text-slate-500">Categorie</span>
+            <span className="block text-xs text-slate-500">{tr("c.aiverslag.findings.categorie")}</span>
             <Select
               value={cat}
               onChange={(e) => setCat(e.target.value)}
               className="w-auto"
             >
-              <option value="">Alle</option>
+              <option value="">{tr("common.alle_2")}</option>
               {(q.data?.cats ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label} ({c.items.length})
@@ -180,32 +180,31 @@ export function FindingsView({ v }: { v: AIVInstance }) {
             </Select>
           </label>
           <label className="space-y-1">
-            <span className="block text-xs text-slate-500">Ernst</span>
+            <span className="block text-xs text-slate-500">{tr("common.ernst")}</span>
             <Select
               value={sev}
               onChange={(e) => setSev(e.target.value)}
               className="w-auto"
             >
-              <option value="hoog">Alleen hoog</option>
-              <option value="midden">Hoog en midden</option>
-              <option value="laag">Alles</option>
+              <option value="hoog">{tr("c.aiverslag.findings.alleen_hoog")}</option>
+              <option value="midden">{tr("c.aiverslag.findings.hoog_en_midden")}</option>
+              <option value="laag">{tr("common.alles")}</option>
             </Select>
           </label>
           <label className="min-w-48 flex-1 space-y-1">
-            <span className="block text-xs text-slate-500">Zoeken</span>
+            <span className="block text-xs text-slate-500">{tr("common.zoeken")}</span>
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="IP, toestel, domein …"
+              placeholder={tr("c.aiverslag.findings.ip_toestel_domein")}
             />
           </label>
           <span className="text-xs text-slate-500">
-            {items.length} bevinding(en)
-            {q.data?.running ? " · analyse loopt" : ""}
+            {tr("c.aiverslag.findings.bevinding_en", { count: items.length })}{q.data?.running ? " · analyse loopt" : ""}
           </span>
         </div>
         {items.length === 0 ? (
-          <Empty>Geen bevindingen met deze filter.</Empty>
+          <Empty>{tr("c.aiverslag.findings.geen_bevindingen_met_deze_filter")}</Empty>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
             {items.map((it) => {
@@ -222,10 +221,8 @@ export function FindingsView({ v }: { v: AIVInstance }) {
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">{it.titel}</span>
                       <span className="block text-xs text-slate-500">
-                        {label[it.cat] ?? it.cat} · {it.status} · {it.count}× ·
-                        laatst {when(it.last)}
-                        {it.actie_nodig ? " · actie nodig" : ""}
-                        {busy.has(key) ? " · wordt onderzocht" : ""}
+                        {tr("c.aiverslag.findings.laatst", { v: label[it.cat] ?? it.cat, status: it.status, count: it.count, when: when(it.last) })}{it.actie_nodig ? " · actie nodig" : ""}
+                        {busy.has(key) ? tr("c.aiverslag.findings.wordt_onderzocht") : ""}
                       </span>
                     </span>
                   </button>
@@ -271,24 +268,22 @@ function ItemDetail({
       {it.uitleg && <p className="whitespace-pre-line">{it.uitleg}</p>}
       {it.actie && (
         <p>
-          <span className="font-medium">Advies: </span>
+          <span className="font-medium">{tr("c.aiverslag.findings.advies")}{" "}</span>
           {it.actie}
         </p>
       )}
       {it.ond && (
         <div>
           <div className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-            Onderzoek door de AI
-          </div>
+            {tr("c.aiverslag.findings.onderzoek_door_de_ai")}</div>
           <p className="mt-1 max-h-72 overflow-y-auto rounded bg-slate-50 p-3 whitespace-pre-line dark:bg-slate-800/60">
             {it.ond}
           </p>
         </div>
       )}
       <p className="text-xs text-slate-500">
-        Eerst gezien {when(it.first)} · laatst {when(it.last)} · {it.ev}{" "}
-        gebeurtenis(sen) in de laatste ronde
-        {it.vervalt ? ` · verdwijnt vanzelf ${when(it.vervalt)}` : ""}
+        {tr("c.aiverslag.findings.eerst_gezien_laatst", { when: when(it.first), when2: when(it.last), ev: it.ev })}{" "}
+        {tr("c.aiverslag.findings.gebeurtenis_sen_in_de_laatste")}{it.vervalt ? ` · verdwijnt vanzelf ${when(it.vervalt)}` : ""}
       </p>
       {admin && (
         <div className="flex flex-wrap gap-2">
@@ -297,29 +292,26 @@ function ItemDetail({
             disabled={runner.pending || busy}
             onClick={() => runner.run({ path: `/api/investigate/${base}` })}
           >
-            {busy ? "Wordt onderzocht" : "Laten onderzoeken"}
+            {busy ? tr("c.aiverslag.findings.wordt_onderzocht_2") : tr("c.aiverslag.findings.laten_onderzoeken")}
           </Button>
           <Button
             variant="secondary"
             disabled={runner.pending}
             onClick={() => runner.run({ path: `/api/approve/${base}` })}
           >
-            Is normaal
-          </Button>
+            {tr("c.aiverslag.findings.is_normaal")}</Button>
           <Button
             variant="secondary-danger"
             disabled={runner.pending}
             onClick={() => runner.run({ path: `/api/delete/${base}` })}
           >
-            Verwijderen
-          </Button>
+            {tr("common.verwijderen")}</Button>
           {publicIPs(`${it.titel} ${it.uitleg}`).map((ip) => (
             <BanButton key={ip} ip={ip} why={it.titel} />
           ))}
           {it.fix && (
             <Button variant="secondary" onClick={() => setFixOpen((x) => !x)}>
-              Fix …
-            </Button>
+              {tr("c.aiverslag.findings.fix")}</Button>
           )}
           {webURL(v) && (
             <a
@@ -328,8 +320,7 @@ function ItemDetail({
               rel="noreferrer"
               className="self-center text-xs underline"
             >
-              Openen in AI-verslag
-            </a>
+              {tr("c.aiverslag.findings.openen_in_ai_verslag")}</a>
           )}
         </div>
       )}
@@ -372,20 +363,15 @@ function FixPanel({
             )}
             {!q.data.can_run ? (
               <Alert kind="info">
-                AI-verslag kan deze fix niet zelf uitvoeren (geen schrijfsleutel
-                voor OPNsense of een handmatige stap).
-              </Alert>
+                {tr("c.aiverslag.findings.ai_verslag_kan_deze_fix")}</Alert>
             ) : !totp ? (
               <Alert kind="info">
-                Een fix verandert de firewall; zet eerst tweestapsverificatie
-                aan bij Instellingen.
-              </Alert>
+                {tr("c.aiverslag.findings.een_fix_verandert_de_firewall")}</Alert>
             ) : (
               <div className="flex flex-wrap items-end gap-2">
                 <label className="space-y-1">
                   <span className="block text-xs text-slate-500">
-                    Tik fix over om op de firewall uit te voeren
-                  </span>
+                    {tr("c.aiverslag.findings.tik_fix_over_om_op")}</span>
                   <Input
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
@@ -402,8 +388,7 @@ function FixPanel({
                     })
                   }
                 >
-                  Fix uitvoeren
-                </Button>
+                  {tr("c.aiverslag.findings.fix_uitvoeren")}</Button>
               </div>
             )}
           </div>

@@ -11,13 +11,14 @@ import {
   type PublishOverview,
   type PublishSettings,
 } from "@/lib/publish";
+import { tr } from "@/lib/tr";
 
 // PublishSettingsCard: het hoofddomein (example.com), de standaarden voor
 // nieuwe proxy hosts en de koppeling met NPM en Authentik (fase 35). De
 // geheimen gaan versleuteld naar de server en komen nooit terug.
 export function PublishSettingsCard({ isAdmin }: { isAdmin: boolean }) {
   const q = usePublishOverview();
-  if (!q.data) return <Card title="Domeinen en publicatie">{q.isError ? <Alert>{(q.error as Error).message}</Alert> : null}</Card>;
+  if (!q.data) return <Card title={tr("c.settings.publishsettingscard.domeinen_en_publicatie")}>{q.isError ? <Alert>{(q.error as Error).message}</Alert> : null}</Card>;
   return <Form ov={q.data} isAdmin={isAdmin} />;
 }
 
@@ -106,8 +107,8 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
 
   const whereOptions = (
     <>
-      <option value="">Niet gekoppeld</option>
-      <optgroup label="Cluster (de node met het VIP)">
+      <option value="">{tr("c.settings.publishsettingscard.niet_gekoppeld")}</option>
+      <optgroup label={tr("c.settings.publishsettingscard.cluster_de_node_met_het")}>
         {ov.clusters.map((c) => (
           <option key={c.id} value={`c:${c.id}`}>
             {c.name}
@@ -115,7 +116,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
           </option>
         ))}
       </optgroup>
-      <optgroup label="Eén node">
+      <optgroup label={tr("c.settings.publishsettingscard.een_node")}>
         {ov.nodes.map((n) => (
           <option key={n.id} value={`n:${n.id}`}>
             {n.hostname}
@@ -134,45 +135,42 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
   );
 
   return (
-    <Card title="Domeinen en publicatie">
+    <Card title={tr("c.settings.publishsettingscard.domeinen_en_publicatie")}>
       <div className="space-y-5 text-sm">
         <p className="text-slate-600 dark:text-slate-300">
-          Nieuwe diensten krijgen een naam onder het hoofddomein, zoals homepage.{domain || "example.com"}. ClusterForge praat met NPM en Authentik
-          via de agent op hun node, nooit rechtstreeks.
-        </p>
+          {tr("c.settings.publishsettingscard.nieuwe_diensten_krijgen_een_naam")}{domain || "example.com"}{tr("c.settings.publishsettingscard.clusterforge_praat_met_npm_en")}</p>
         <Field
-          label="Hoofddomein"
+          label={tr("c.settings.publishsettingscard.hoofddomein")}
           htmlFor="pub-domain"
-          hint="Veranderen hernoemt nog niets; daarna kun je de beheerde hosts met een voorbeeld omzetten."
+          hint={tr("c.settings.publishsettingscard.veranderen_hernoemt_nog_niets_daarna")}
         >
           <Input id="pub-domain" value={domain} disabled={!isAdmin} onChange={(e) => setDomain(e.target.value)} />
         </Field>
 
         <fieldset className="space-y-2">
-          <legend className="font-medium">Standaard voor een nieuwe proxy host</legend>
+          <legend className="font-medium">{tr("c.settings.publishsettingscard.standaard_voor_een_nieuwe_proxy")}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {box("ssl_forced", "SSL afdwingen")}
-            <label className="flex items-center gap-2" title="Standaard voor alle publicaties; ClusterForge zet HTTP/2 nooit uit">
+            {box("ssl_forced", tr("c.settings.publishsettingscard.ssl_afdwingen"))}
+            <label className="flex items-center gap-2" title={tr("c.settings.publishsettingscard.standaard_voor_alle_publicaties_clusterf")}>
               <input type="checkbox" disabled checked />
-              HTTP/2 (altijd aan)
-            </label>
+              {tr("c.settings.publishsettingscard.http_2_altijd_aan")}</label>
             {box("hsts", "HSTS")}
-            {box("websockets", "Websockets")}
-            {box("block_exploits", "Exploits blokkeren")}
-            {box("letsencrypt", "Let's Encrypt als er geen passend certificaat is")}
-            {box("authentik", "Achter Authentik")}
-            {box("authentik_auto_repair", "Half ingestelde Authentik vanzelf aanvullen")}
-            {box("manual_only", "Alleen via Scannen (niets vanzelf veranderen; zet automatisch publiceren en aanvullen stil)")}
+            {box("websockets", tr("c.settings.publishsettingscard.websockets"))}
+            {box("block_exploits", tr("c.settings.publishsettingscard.exploits_blokkeren"))}
+            {box("letsencrypt", tr("c.settings.publishsettingscard.let_s_encrypt_als_er"))}
+            {box("authentik", tr("common.achter_authentik"))}
+            {box("authentik_auto_repair", tr("c.settings.publishsettingscard.half_ingestelde_authentik_vanzelf_aanvul"))}
+            {box("manual_only", tr("c.settings.publishsettingscard.alleen_via_scannen_niets_vanzelf"))}
           </div>
           <Field
-            label="Niet achter Authentik (eigen login)"
+            label={tr("c.settings.publishsettingscard.niet_achter_authentik_eigen_login")}
             htmlFor="pub-skip"
-            hint="Woorden in de naam, het image of de container, gescheiden door komma's."
+            hint={tr("c.settings.publishsettingscard.woorden_in_de_naam_het")}
           >
             <Input id="pub-skip" value={skip} disabled={!isAdmin} onChange={(e) => setSkip(e.target.value)} />
           </Field>
           {d.letsencrypt && (
-            <Field label="E-mailadres voor Let's Encrypt" htmlFor="pub-le" hint="Alleen nodig voor oudere NPM-versies.">
+            <Field label={tr("c.settings.publishsettingscard.e_mailadres_voor_let_s")} htmlFor="pub-le" hint={tr("c.settings.publishsettingscard.alleen_nodig_voor_oudere_npm")}>
               <Input
                 id="pub-le"
                 value={d.letsencrypt_email ?? ""}
@@ -184,24 +182,24 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="font-medium">Nginx Proxy Manager</legend>
+          <legend className="font-medium">{tr("c.settings.publishsettingscard.nginx_proxy_manager")}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Waar draait NPM" htmlFor="pub-npm-where">
+            <Field label={tr("c.settings.publishsettingscard.waar_draait_npm")} htmlFor="pub-npm-where">
               <Select id="pub-npm-where" value={npmWhere} disabled={!isAdmin} onChange={(e) => setNpmWhere(e.target.value)}>
                 {whereOptions}
               </Select>
             </Field>
-            <Field label="Poort van de beheer-API" htmlFor="pub-npm-port">
+            <Field label={tr("c.settings.publishsettingscard.poort_van_de_beheer_api")} htmlFor="pub-npm-port">
               <Input id="pub-npm-port" inputMode="numeric" value={npmPort} disabled={!isAdmin} onChange={(e) => setNpmPort(e.target.value)} />
             </Field>
             <Field
-              label="NPM-gebruiker (e-mail)"
+              label={tr("c.settings.publishsettingscard.npm_gebruiker_e_mail")}
               htmlFor="pub-npm-user"
-              hint="Liefst een eigen beheerder voor ClusterForge, zonder tweestapsverificatie."
+              hint={tr("c.settings.publishsettingscard.liefst_een_eigen_beheerder_voor")}
             >
               <Input id="pub-npm-user" value={npmUser} disabled={!isAdmin} autoComplete="off" onChange={(e) => setNpmUser(e.target.value)} />
             </Field>
-            <Field label="Wachtwoord" htmlFor="pub-npm-secret" hint={st.npm_has_secret ? "Bewaard; leeg laten om het te houden." : undefined}>
+            <Field label={tr("common.wachtwoord")} htmlFor="pub-npm-secret" hint={st.npm_has_secret ? tr("c.settings.publishsettingscard.bewaard_leeg_laten_om_het") : undefined}>
               <Input
                 id="pub-npm-secret"
                 type="password"
@@ -215,32 +213,30 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" disabled={test.isPending || !ov.npm.linked} onClick={() => runTest("npm")}>
-                NPM testen
-              </Button>
+                {tr("c.settings.publishsettingscard.npm_testen")}</Button>
               {st.npm_has_secret && (
                 <Button variant="secondary-danger" disabled={save.isPending} onClick={() => void submit({ clear_npm: true })}>
-                  NPM loskoppelen
-                </Button>
+                  {tr("c.settings.publishsettingscard.npm_loskoppelen")}</Button>
               )}
             </div>
           )}
         </fieldset>
 
         <fieldset className="space-y-2">
-          <legend className="font-medium">Authentik</legend>
+          <legend className="font-medium">{tr("common.authentik")}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Waar draait Authentik" htmlFor="pub-ak-where">
+            <Field label={tr("c.settings.publishsettingscard.waar_draait_authentik")} htmlFor="pub-ak-where">
               <Select id="pub-ak-where" value={akWhere} disabled={!isAdmin} onChange={(e) => setAkWhere(e.target.value)}>
                 {whereOptions}
               </Select>
             </Field>
-            <Field label="Poort (http)" htmlFor="pub-ak-port">
+            <Field label={tr("c.settings.publishsettingscard.poort_http")} htmlFor="pub-ak-port">
               <Input id="pub-ak-port" inputMode="numeric" value={akPort} disabled={!isAdmin} onChange={(e) => setAkPort(e.target.value)} />
             </Field>
             <Field
-              label="API-token"
+              label={tr("c.settings.publishsettingscard.api_token")}
               htmlFor="pub-ak-token"
-              hint={st.authentik_has_token ? "Bewaard; leeg laten om het te houden." : "Admin-interface → Directory → Tokens, met intentie API."}
+              hint={st.authentik_has_token ? tr("c.settings.publishsettingscard.bewaard_leeg_laten_om_het") : tr("c.settings.publishsettingscard.admin_interface_directory_tokens_met")}
             >
               <Input
                 id="pub-ak-token"
@@ -251,7 +247,7 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
                 onChange={(e) => setAkToken(e.target.value)}
               />
             </Field>
-            <Field label="Adres van de outpost voor NPM" htmlFor="pub-ak-outpost" hint="Leeg: het VIP of IP van Authentik met de poort hierboven.">
+            <Field label={tr("c.settings.publishsettingscard.adres_van_de_outpost_voor")} htmlFor="pub-ak-outpost" hint={tr("c.settings.publishsettingscard.leeg_het_vip_of_ip")}>
               <Input
                 id="pub-ak-outpost"
                 value={outpost}
@@ -264,12 +260,10 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
           {isAdmin && (
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" disabled={test.isPending || !ov.authentik.linked} onClick={() => runTest("authentik")}>
-                Authentik testen
-              </Button>
+                {tr("c.settings.publishsettingscard.authentik_testen")}</Button>
               {st.authentik_has_token && (
                 <Button variant="secondary-danger" disabled={save.isPending} onClick={() => void submit({ clear_authentik: true })}>
-                  Authentik loskoppelen
-                </Button>
+                  {tr("c.settings.publishsettingscard.authentik_loskoppelen")}</Button>
               )}
             </div>
           )}
@@ -277,38 +271,35 @@ function Form({ ov, isAdmin }: { ov: PublishOverview; isAdmin: boolean }) {
 
         {tested && (
           <Alert kind={tested.ok ? "success" : "error"}>
-            {tested.what === "npm" ? "NPM" : "Authentik"}: {tested.text}
+            {tested.what === "npm" ? "NPM" : tr("common.authentik")}: {tested.text}
           </Alert>
         )}
         {save.isError && <Alert>{(save.error as Error).message}</Alert>}
-        {save.isSuccess && !renameFrom && <Alert kind="success">Bewaard.</Alert>}
+        {save.isSuccess && !renameFrom && <Alert kind="success">{tr("common.bewaard")}</Alert>}
         {renameFrom && (
           <Alert kind="info">
             <div className="space-y-2">
               <p>
-                Het hoofddomein is nu {st.domain}. Er zijn {managedUnder(renameFrom)} beheerde proxy hosts onder {renameFrom}. Wil je die omzetten?
-              </p>
+                {tr("c.settings.publishsettingscard.het_hoofddomein_is_nu_er", { domain: st.domain, managedUnder: managedUnder(renameFrom), renameFrom })}</p>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={keepOld} onChange={(e) => setKeepOld(e.target.checked)} />
-                De oude naam blijft als extra naam werken
-              </label>
+                {tr("c.settings.publishsettingscard.de_oude_naam_blijft_als")}</label>
               <Button variant="secondary" onClick={() => setRenaming(true)}>
-                Voorbeeld en omzetten
-              </Button>
+                {tr("c.settings.publishsettingscard.voorbeeld_en_omzetten")}</Button>
             </div>
           </Alert>
         )}
         {isAdmin && (
           <div className="flex justify-end">
             <Button disabled={save.isPending} onClick={() => void submit()}>
-              {save.isPending ? "Bewaren…" : "Bewaren"}
+              {save.isPending ? tr("common.bewaren") : tr("common.bewaren_2")}
             </Button>
           </div>
         )}
       </div>
       {renaming && renameFrom && (
         <ActionModal
-          title={`Hosts omzetten naar ${st.domain}`}
+          title={tr("c.settings.publishsettingscard.hosts_omzetten_naar", { domain: st.domain })}
           action={{
             action: "rename",
             old_domain: renameFrom,
