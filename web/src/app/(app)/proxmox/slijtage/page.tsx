@@ -39,7 +39,7 @@ function left(days?: number) {
   if (days > 3650) return tr("p.proxmox.slijtage.meer_dan_10_jaar");
   if (days > 730) return `ongeveer ${Math.round(days / 365)} jaar`;
   if (days > 60) return `ongeveer ${Math.round(days / 30)} maanden`;
-  return `${days} dagen`;
+  return tr("p.proxmox.slijtage.dagen", { days });
 }
 
 // Spark tekent de dagmetingen als een klein lijntje (0–100%).

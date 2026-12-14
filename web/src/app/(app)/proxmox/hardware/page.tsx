@@ -112,7 +112,7 @@ function HostHardware({ dc, node, nodeId, hw }: { dc: Datacenter; node: string; 
             <Item label="IOMMU" value={hw.iommu ? tr("p.proxmox.hardware.aan_groepen", { iommu_groups: hw.iommu_groups }) : tr("common.uit")} tone={hw.iommu ? "green" : "amber"} />
             <Item label={tr("p.proxmox.hardware.opstartlader")} value={hw.boot === "systemd-boot" ? "systemd-boot (/etc/kernel/cmdline)" : tr("p.proxmox.hardware.grub_etc_default_grub")} />
             <Item label="vfio-modules" value={hw.modules.filter((m) => m.startsWith("vfio")).join(", ") || tr("p.proxmox.hardware.niet_geladen")} />
-            <Item label="vfio-pci voor" value={(hw.configured.vfio_ids ?? []).join(", ") || tr("common.niets")} />
+            <Item label={tr("p.proxmox.hardware.vfio_pci_voor_2")} value={(hw.configured.vfio_ids ?? []).join(", ") || tr("common.niets")} />
             <Item label={tr("p.proxmox.hardware.uitgeschakelde_drivers")} value={(hw.configured.blacklist ?? []).join(", ") || tr("common.geen_2")} />
           </dl>
           <p className="mt-3 font-mono text-xs break-all text-slate-500">{hw.cmdline}</p>
@@ -191,7 +191,7 @@ function HostHardware({ dc, node, nodeId, hw }: { dc: Datacenter; node: string; 
                     <tr key={d.address} className={cx(i === 0 && "border-t border-slate-200 dark:border-slate-700")}>
                       <td className={tdClass}>
                         {isAdmin && !d.host_use && (
-                          <input type="checkbox" aria-label={`vfio-pci voor ${id}`} checked={selected.has(id)} onChange={() => toggle(id)} />
+                          <input type="checkbox" aria-label={tr("p.proxmox.hardware.vfio_pci_voor", { id })} checked={selected.has(id)} onChange={() => toggle(id)} />
                         )}
                       </td>
                       <td className={tdClass + " tabular-nums"}>{i === 0 ? (g >= 0 ? g : "–") : ""}</td>

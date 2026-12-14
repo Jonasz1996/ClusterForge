@@ -27,7 +27,7 @@ export const incidentPeriods: { value: string; label: string; days: number }[] =
 export const subjectTypes: Record<IncidentSubject["type"], string> = {
   cluster: tr("common.cluster"),
   node: tr("common.node"),
-  service: "Dienst",
+  service: tr("common.dienst"),
   test_run: tr("common.test"),
   app: tr("common.app"),
   cron: tr("l.incidents.cronjob"),

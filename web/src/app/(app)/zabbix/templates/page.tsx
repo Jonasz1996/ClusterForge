@@ -183,7 +183,7 @@ function PackCard({ p, isAdmin, onEdit }: { p: ZabbixTemplateEntry; isAdmin: boo
                 variant="secondary"
                 disabled={del.isPending}
                 onClick={() => {
-                  if (window.confirm(`Pakket ${p.name} verwijderen? Het gaat eerst van de nodes en de template wordt ontkoppeld.`)) del.mutate(p.key);
+                  if (window.confirm(tr("p.zabbix.templates.pakket_verwijderen_het_gaat_eerst", { name: p.name }))) del.mutate(p.key);
                 }}
               >
                 {tr("common.verwijderen")}</Button>
@@ -263,7 +263,7 @@ function EditDialog({
     </fieldset>
   );
   return (
-    <Modal title={builtin ? `${f.name} instellen` : isNew ? tr("p.zabbix.templates.nieuw_pakket") : `${f.name} bewerken`} onClose={onClose} wide>
+    <Modal title={builtin ? `${f.name} instellen` : isNew ? tr("p.zabbix.templates.nieuw_pakket") : tr("p.zabbix.templates.bewerken", { name: f.name })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         {builtin ? (
           <p className="text-slate-600 dark:text-slate-400">

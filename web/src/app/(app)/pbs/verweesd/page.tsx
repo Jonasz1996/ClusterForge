@@ -76,7 +76,7 @@ export default function PbsOrphansPage() {
       {
         title: tr("p.pbs.verweesd.verweesde_back_ups_verwijderen"),
         confirmLabel: tr("common.verwijderen"),
-        what: `${chosen.map((o) => `${typeLabel[o.backup_type] ?? o.backup_type} ${o.backup_id} (${o.store})`).join(", ")}. De ruimte komt pas vrij na de volgende garbage collection.${prot ? ` ${prot} beschermde snapshot${prot === 1 ? "" : "s"} blijven staan.` : ""}`,
+        what: tr("p.pbs.verweesd.de_ruimte_komt_pas_vrij", { v: chosen.map((o) => `${typeLabel[o.backup_type] ?? o.backup_type} ${o.backup_id} (${o.store})`).join(", "), v2: prot ? ` ${prot} beschermde snapshot${prot === 1 ? "" : "s"} blijven staan.` : "" }),
         undo: tr("p.pbs.verweesd.nee_weg_is_weg_twijfel"),
       },
     );

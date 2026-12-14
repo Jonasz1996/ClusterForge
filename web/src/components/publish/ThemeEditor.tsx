@@ -70,7 +70,7 @@ function Form({ t, ov, onClose }: { t: PublishTheme; ov: PublishOverview; onClos
           >
             {tr("common.bewaren_2")}</Button>
           <Button disabled={dirty} onClick={() => setApply(true)}>
-            {tr("c.publish.themeeditor.op_hosts_toepassen")}{themed ? ` (${themed} met css)` : ""}
+            {tr("c.publish.themeeditor.op_hosts_toepassen")}{themed ? tr("c.publish.themeeditor.met_css", { themed }) : ""}
           </Button>
         </div>
         {dirty && <p className="text-right text-xs text-slate-500">{tr("c.publish.themeeditor.bewaar_eerst_daarna_zie_je")}</p>}

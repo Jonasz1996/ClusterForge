@@ -110,7 +110,7 @@ function ClusterRow({ c }: { c: KubeClusterSummary }) {
         )}
       </td>
       <td className={`${tdClass} whitespace-nowrap text-slate-500`}>
-        {c.synced ? (c.api_ok ? ago(c.synced_at) : `laatst gelukt ${ago(c.ok_at)}`) : tr("common.nog_niet")}
+        {c.synced ? (c.api_ok ? ago(c.synced_at) : tr("p.kubernetes.laatst_gelukt", { v: ago(c.ok_at) })) : tr("common.nog_niet")}
       </td>
     </tr>
   );

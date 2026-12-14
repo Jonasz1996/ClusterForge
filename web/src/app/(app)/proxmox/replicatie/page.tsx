@@ -120,7 +120,7 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
                             <Badge tone="slate">{tr("common.uit")}</Badge>
                           ) : failed ? (
                             <>
-                              <Badge tone="red">{s?.fail_count ? `${s.fail_count}× mislukt` : tr("common.fout_2")}</Badge>
+                              <Badge tone="red">{s?.fail_count ? tr("p.proxmox.replicatie.mislukt", { fail_count: s.fail_count }) : tr("common.fout_2")}</Badge>
                               {s?.error && <span className="block max-w-xs text-xs text-red-700 dark:text-red-300">{s.error}</span>}
                             </>
                           ) : s?.last_sync ? (

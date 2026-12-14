@@ -295,7 +295,7 @@ function took(sec: number) {
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   if (h < 48) return m % 60 ? `${h} u ${m % 60} min` : `${h} u`;
-  return `${Math.round(h / 24)} dagen`;
+  return tr("p.zabbix.problemen.dagen", { v: Math.round(h / 24) });
 }
 
 function ResolvedList({

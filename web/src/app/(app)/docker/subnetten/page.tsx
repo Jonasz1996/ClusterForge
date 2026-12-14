@@ -65,7 +65,7 @@ function NodeRow({
     mutationFn: () =>
       call<void>("POST", `/docker-subnets/check?node=${n.node_id}`),
     onSuccess: () => {
-      onMsg(`${n.hostname}: wordt nagekeken.`);
+      onMsg(tr("p.docker.subnetten.wordt_nagekeken", { hostname: n.hostname }));
       later();
     },
     onError: (e) => onMsg(String(e)),
@@ -174,7 +174,7 @@ function NodeRow({
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Docker op ${n.hostname} nu herstarten? ${n.live_restore ? "Met live-restore blijven de containers draaien." : `De ${n.running} containers stoppen even; ClusterForge start ze daarna weer.`}`,
+                      tr("p.docker.subnetten.docker_op_nu_herstarten", { hostname: n.hostname, v: n.live_restore ? tr("p.docker.subnetten.met_live_restore_blijven_de") : tr("p.docker.subnetten.de_containers_stoppen_even_clusterforge", { running: n.running }) }),
                     )
                   )
                     restart.mutate();

@@ -17,10 +17,10 @@ import { tr } from "@/lib/tr";
 // back-up krijgen (fase 26 M3).
 
 const keepKeys = [
-  { key: "keep-last", label: "Laatste" },
-  { key: "keep-daily", label: "Dagen" },
-  { key: "keep-weekly", label: "Weken" },
-  { key: "keep-monthly", label: "Maanden" },
+  { key: "keep-last", label: tr("common.laatste") },
+  { key: "keep-daily", label: tr("c.pve.backupjobs.dagen") },
+  { key: "keep-weekly", label: tr("c.pve.backupjobs.weken") },
+  { key: "keep-monthly", label: tr("c.pve.backupjobs.maanden") },
 ] as const;
 
 function retention(v: PveBackupJob["prune-backups"]): Record<string, string> {
@@ -255,7 +255,7 @@ function JobDialog({ res, job, run, pending, onClose }: { res: PveResource[]; jo
               <option key={`${s.node}/${s.storage}`} value={s.storage}>
                 {s.storage}
                 {s.type ? ` (${s.type})` : ""}
-                {s.shared ? "" : ` – alleen op ${s.node}`}
+                {s.shared ? "" : tr("c.pve.backupjobs.alleen_op_2", { node: s.node })}
               </option>
             ))}
           </Select>

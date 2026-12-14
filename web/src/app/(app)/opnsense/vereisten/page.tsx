@@ -101,7 +101,7 @@ function Requirements({ c }: { c: OpnCluster }) {
           const list = items.filter((i) => (i.cluster || tr("common.opruimen")) === cl && (showOk || i.op !== "ok"));
           const open = v.per_cluster[cl] ?? 0;
           return (
-            <Card key={cl} title={`${cl} · ${open ? `${open} open` : "in orde"}`}>
+            <Card key={cl} title={`${cl} · ${open ? `${open} open` : tr("p.opnsense.vereisten.in_orde")}`}>
               {list.length === 0 ? (
                 <p className="text-sm text-slate-500">{tr("p.opnsense.vereisten.alles_staat_er")}</p>
               ) : (
@@ -160,7 +160,7 @@ function Requirements({ c }: { c: OpnCluster }) {
                   const lines = netLines(r.network);
                   return (
                     <div key={r.name} className="ml-3 text-xs text-slate-600 dark:text-slate-300">
-                      <b>{r.name}</b> ({r.hosts.map((h) => h.ip).join(", ") || tr("p.opnsense.vereisten.geen_nodes")}){r.source ? ` · uit ${r.source}` : ""}:{" "}
+                      <b>{r.name}</b> ({r.hosts.map((h) => h.ip).join(", ") || tr("p.opnsense.vereisten.geen_nodes")}){r.source ? tr("p.opnsense.vereisten.uit", { source: r.source }) : ""}:{" "}
                       {lines.length ? lines.join(" · ") : tr("p.opnsense.vereisten.alleen_de_basis")}
                     </div>
                   );
@@ -285,7 +285,7 @@ function SettingsCard({ s, admin }: { s: NetSettings; admin: boolean }) {
                   base: { ...s.base, egress_fqdn: lines(fqdn), egress_nets: lines(nets) },
                 },
                 {
-                  onSuccess: () => toast("Bewaard."),
+                  onSuccess: () => toast(tr("p.opnsense.vereisten.bewaard")),
                   onError: (e) => toast(e instanceof ApiError ? e.message : tr("common.bewaren_mislukte_2"), "error"),
                 },
               )

@@ -56,7 +56,7 @@ function OverviewView({ srv }: { srv: PbsServer }) {
               <JobsCard o={o.data} />
             </Win>
             <Win>
-              <Card title={`Mislukt (24 u)${o.data.failed.length ? ` · ${o.data.failed.length}` : ""}`}>
+              <Card title={tr("p.pbs.mislukt_24_u", { v: o.data.failed.length ? ` · ${o.data.failed.length}` : "" })}>
                 {o.data.failed.length === 0 ? (
                   <p className="text-sm text-slate-500">{tr("p.pbs.geen_mislukte_taken_in_het")}</p>
                 ) : (
@@ -108,7 +108,7 @@ function Strip({ o }: { o: PbsOverview }) {
       <Stat label={tr("common.server")} value={o.server.hostname} sub={`PBS ${o.version ?? o.server.version ?? "?"}`} />
       <Stat label={tr("p.pbs.datastores")} value={String(o.datastores.length)} sub={total ? tr("common.van_3", { formatBytes: formatBytes(used), formatBytes2: formatBytes(total) }) : undefined} />
       <Stat label={tr("common.gebruik")} value={`${Math.round(pct(used, total))}%`} tone={pct(used, total) >= 95 ? "red" : pct(used, total) >= 85 ? "amber" : undefined} sub={tr("p.pbs.alle_datastores_samen")} />
-      <Stat label={tr("p.pbs.jobs")} value={String(o.jobs.length)} sub={badJobs ? `${badJobs} mislukt` : tr("p.pbs.alles_ok")} tone={badJobs ? "red" : undefined} />
+      <Stat label={tr("p.pbs.jobs")} value={String(o.jobs.length)} sub={badJobs ? tr("p.pbs.mislukt", { badJobs }) : tr("p.pbs.alles_ok")} tone={badJobs ? "red" : undefined} />
       <Stat label={tr("common.taken")} value={String(o.running)} sub={tr("p.pbs.lopen_nu_mislukt_24_u", { count: o.failed.length })} tone={o.failed.length ? "red" : undefined} />
       <Stat
         label={tr("p.pbs.aandacht")}
@@ -140,7 +140,7 @@ function fullIn(d: PbsDatastoreUsage) {
   const days = Math.round((t * 1000 - Date.now()) / 86_400_000);
   if (days <= 0) return tr("common.nu_2");
   if (days > 730) return "> 2 jaar";
-  return `${days} dagen`;
+  return tr("p.pbs.dagen", { days });
 }
 
 function DatastoresCard({ o }: { o: PbsOverview }) {

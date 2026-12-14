@@ -498,7 +498,7 @@ function AddDiskDialog({ ctx, onClose }: { ctx: GuestCtx; onClose: () => void })
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [key]: value } }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={tr("c.pve.guest.config.schijf_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={`${key} toevoegen`} disabled={ctx.pending || !target} error={error}>
+    <FormModal title={tr("c.pve.guest.config.schijf_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("c.pve.guest.config.toevoegen", { key })} disabled={ctx.pending || !target} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("common.storage")} htmlFor="ad-st">
           <Select id="ad-st" value={target} onChange={(e) => setStorage(e.target.value)}>

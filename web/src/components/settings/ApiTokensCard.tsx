@@ -262,7 +262,7 @@ function TokenList({ items }: { items: ApiToken[] }) {
                       const days = ttlOf(t);
                       if (
                         await askConfirm(
-                          `Token "${t.name}" vernieuwen? Je krijgt een nieuw geheim met dezelfde scope en clusters${days ? `, ${days} dagen geldig` : ""}. Het oude werkt meteen niet meer: zet het nieuwe in het dashboard of de scraper.`,
+                          tr("c.settings.apitokenscard.token_vernieuwen_je_krijgt_een", { name: t.name, v: days ? tr("c.settings.apitokenscard.dagen_geldig", { days }) : "" }),
                           { confirmLabel: tr("common.vernieuwen") },
                         )
                       )
@@ -639,7 +639,7 @@ function CreateToken({
         htmlFor="api-token-scope"
         hint={
           scope === "metrics"
-            ? `Alleen ${origin}/api/v1/metrics in het Prometheus-formaat, voor een scraper. Geldt altijd voor alle clusters.`
+            ? tr("c.settings.apitokenscard.alleen_api_v1_metrics_in", { origin })
             : isAiScope(scope)
               ? aiHint
               : tr("c.settings.apitokenscard.least_privilege_een_token_voor")

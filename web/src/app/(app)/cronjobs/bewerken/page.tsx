@@ -150,7 +150,7 @@ function JobForm({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={id ? `${job?.name} bewerken` : tr("p.cronjobs.bewerken.cronjob_toevoegen")}
+        title={id ? tr("p.cronjobs.bewerken.bewerken", { name: job?.name }) : tr("p.cronjobs.bewerken.cronjob_toevoegen")}
         description={tr("p.cronjobs.bewerken.een_beheerde_cronjob_staat_als")}
       />
       {origin && (

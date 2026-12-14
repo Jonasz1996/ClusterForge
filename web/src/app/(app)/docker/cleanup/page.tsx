@@ -45,7 +45,7 @@ function partsOf(host: DockerHost, df: SystemDF, containers: ContainerSummary[])
       key: "images",
       title: tr("p.docker.cleanup.images_zonder_container"),
       hint: tr("p.docker.cleanup.ook_images_met_een_tag"),
-      items: images.map((im) => ({ label: im.RepoTags?.find((t) => t !== "<none>:<none>") ?? `<geen tag> ${shortId(im.Id)}`, size: im.Size })),
+      items: images.map((im) => ({ label: im.RepoTags?.find((t) => t !== "<none>:<none>") ?? tr("p.docker.cleanup.geen_tag", { v: shortId(im.Id) }), size: im.Size })),
       size: sum(images.map((im) => im.Size)),
       calls: [{ method: "POST", path: "/images/prune", query: { filters: JSON.stringify({ dangling: ["false"] }) } }],
       what: tr("p.docker.cleanup.alle_images_die_geen_container", { hostname: host.hostname }),

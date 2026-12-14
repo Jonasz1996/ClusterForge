@@ -62,7 +62,7 @@ function ReportsInner() {
                 {recentMonths(saved).map((m) => (
                   <option key={m} value={m}>
                     {monthLabel(m)}
-                    {saved.includes(m) ? " (bewaard)" : ""}
+                    {saved.includes(m) ? tr("p.rapporten.bewaard") : ""}
                   </option>
                 ))}
               </Select>

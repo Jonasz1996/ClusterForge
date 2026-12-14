@@ -171,7 +171,7 @@ function ActionDialog({
       text = !hasAgent
         ? tr("c.inventory.nodelifecyclecard.heeft_geen_agent_clusterforge_zet", { host })
         : keepalived
-          ? `ClusterForge zet keepalived op ${host} uit${held.length ? `, wacht tot ${vips} op een andere node staat` : ""} en zet de node daarna in onderhoud. Keepalived blijft uit, ook na een herstart, tot je het onderhoud beëindigt.`
+          ? tr("c.inventory.nodelifecyclecard.clusterforge_zet_keepalived_op_uit", { host, v: held.length ? tr("c.inventory.nodelifecyclecard.wacht_tot_op_een_andere", { vips }) : "" })
           : tr("c.inventory.nodelifecyclecard.er_draait_geen_keepalived_op", { host });
       break;
     case "activate":

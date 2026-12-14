@@ -90,7 +90,7 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
       <div className="space-y-3">
         <p className="text-sm">
           {tr("c.inventory.installagent.draai_dit_als_root_op")}{" "}{nodeId ? "node" : tr("c.inventory.installagent.nieuwe_node")}{tr("c.inventory.installagent.het_token_is")}{" "}
-          {result.max_uses === 1 ? tr("c.inventory.installagent.een_keer") : `${result.max_uses} keer`} {" "}{tr("c.inventory.installagent.bruikbaar_tot_en_wordt_hierna", { expires })}</p>
+          {result.max_uses === 1 ? tr("c.inventory.installagent.een_keer") : tr("c.inventory.installagent.keer", { max_uses: result.max_uses })} {" "}{tr("c.inventory.installagent.bruikbaar_tot_en_wordt_hierna", { expires })}</p>
         <CopyBlock text={installCommand(result.token)} />
         <p className="text-sm">{tr("c.inventory.installagent.op_een_opnsense_firewall_in")}</p>
         <CopyBlock text={opnsenseCommand(result.token)} />

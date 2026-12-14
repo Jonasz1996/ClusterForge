@@ -157,7 +157,7 @@ function fieldsFor(kind: Kind, srv: PbsServer, remotes: string[]): FormField[] {
   const base: FormField[] = [
     { key: "id", label: tr("common.naam"), required: true, createOnly: true, placeholder: `${kind}-1` },
     { key: "store", label: kind === "sync" ? tr("p.pbs.jobs.lokale_datastore") : tr("common.datastore"), type: "select", options: stores, createOnly: true },
-    { key: "ns", label: tr("common.namespace"), placeholder: "leeg = hoofd" },
+    { key: "ns", label: tr("common.namespace"), placeholder: tr("p.pbs.jobs.leeg_hoofd") },
     { key: "schedule", label: tr("common.schema"), placeholder: kind === "verify" ? "sat 05:00" : tr("p.pbs.jobs.daily"), hint: scheduleHint },
   ];
   if (kind === "prune") return [...base, { key: "max-depth", label: tr("p.pbs.jobs.diepte_namespaces"), type: "number", hint: tr("p.pbs.jobs.leeg_alle_onderliggende") }, ...keepFields, { key: "comment", label: tr("common.omschrijving") }];

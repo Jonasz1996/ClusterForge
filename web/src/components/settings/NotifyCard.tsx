@@ -59,7 +59,7 @@ function LastLine({ last }: { last?: Last }) {
       {what} {when}:{" "}
       {last.ok
         ? tr("c.settings.notifycard.aangekomen")
-        : `mislukt (${last.error ?? "onbekende fout"})${(last.fails ?? 0) > 1 ? `, ${last.fails} keer na elkaar` : ""}`}
+        : tr("c.settings.notifycard.mislukt", { v: last.error ?? "onbekende fout", v2: (last.fails ?? 0) > 1 ? tr("c.settings.notifycard.keer_na_elkaar", { fails: last.fails }) : "" })}
     </p>
   );
 }
@@ -91,7 +91,7 @@ const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
     token: tr("c.settings.notifycard.toegangstoken_optioneel"),
   },
   { k: "telegram", label: tr("c.settings.notifycard.telegram"), url: "Chat-id", token: tr("c.settings.notifycard.bot_token") },
-  { k: "discord", label: tr("c.settings.notifycard.discord"), url: "Webhook-URL van het kanaal" },
+  { k: "discord", label: tr("c.settings.notifycard.discord"), url: tr("c.settings.notifycard.webhook_url_van_het_kanaal") },
   { k: "slack", label: tr("c.settings.notifycard.slack"), url: "Incoming-webhook-URL" },
   {
     k: "webhook",
@@ -226,7 +226,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
           const k = kinds.find((y) => y.k === x.kind)!;
           return (
             <div
-              key={x.id ?? `nieuw-${i}`}
+              key={x.id ?? tr("c.settings.notifycard.nieuw", { i })}
               className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700"
             >
               <Field label={tr("common.soort")} htmlFor={`nt-kind-${i}`}>
@@ -274,7 +274,7 @@ function Form({ n, isAdmin }: { n: NotifySettings; isAdmin: boolean }) {
                     className="w-full sm:w-48"
                     type="password"
                     autoComplete="off"
-                    placeholder={x.id ? "leeg = houden" : ""}
+                    placeholder={x.id ? tr("c.settings.notifycard.leeg_houden") : ""}
                     value={x.token}
                     disabled={!isAdmin}
                     onChange={(e) => upd(i, { token: e.target.value })}

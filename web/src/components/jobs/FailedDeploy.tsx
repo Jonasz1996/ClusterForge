@@ -65,7 +65,7 @@ export function FailedDeploy({ job }: { job: Job }) {
                 {n.hostname}
                 {n.address && <> ({n.address})</>}
                 {n.existing
-                  ? ": bestond al, gaat alleen uit het cluster"
+                  ? tr("c.jobs.faileddeploy.bestond_al_gaat_alleen_uit")
                   : n.vmid
                     ? `: ${n.vmid} op ${n.host ?? "?"}`
                     : tr("c.jobs.faileddeploy.nog_geen_ct_of_vm")}

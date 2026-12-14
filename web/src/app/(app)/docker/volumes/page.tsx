@@ -20,9 +20,9 @@ export default function Page() {
 type Row = { host: DockerHost; v: VolumeSummary; size?: number; used: string[] };
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "used", label: "In gebruik" },
-  { key: "unused", label: "Ongebruikt" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "used", label: tr("p.docker.volumes.in_gebruik") },
+  { key: "unused", label: tr("p.docker.volumes.ongebruikt_2") },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 

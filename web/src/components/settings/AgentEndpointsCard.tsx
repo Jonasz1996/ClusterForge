@@ -18,8 +18,8 @@ import { tr } from "@/lib/tr";
 
 const sourceLabel = {
   setting: "ingesteld hier",
-  advertise: "intern adres uit CF_NATS_ADVERTISE",
-  request: "het adres van deze pagina",
+  advertise: tr("c.settings.agentendpointscard.intern_adres_uit_cf_nats"),
+  request: tr("c.settings.agentendpointscard.het_adres_van_deze_pagina"),
 } as const;
 
 // AgentEndpointsCard stelt het adres in waarop agents ClusterForge bereiken
@@ -262,7 +262,7 @@ export function AgentEndpointsCard({ isAdmin }: { isAdmin: boolean }) {
         )}
         {apply.data && (
           <Alert kind="success">
-            {apply.data.jobs.length === 1 ? tr("c.settings.agentendpointscard.taak_gestart") : `${apply.data.jobs.length} taken gestart: `}
+            {apply.data.jobs.length === 1 ? tr("c.settings.agentendpointscard.taak_gestart") : tr("c.settings.agentendpointscard.taken_gestart", { length: apply.data.jobs.length })}
             {apply.data.jobs.map((j, i) => (
               <span key={j.id}>
                 {i > 0 && ", "}

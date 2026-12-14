@@ -356,7 +356,7 @@ export function RehearsalReportView({ run, d }: { run: TestRun; d: DRReport }) {
                         ? active
                           ? tr("c.disaster.rehearsal.nog_geen_houder")
                           : tr("c.disaster.rehearsal.geen_houder")
-                        : `${list(v.holders)}, split-brain in de sandbox`}
+                        : tr("c.disaster.rehearsal.split_brain_in_de_sandbox", { v: list(v.holders) })}
                   {v.probe_ok !== null && (
                     <span className={v.probe_ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-300"}>
                       {" "}

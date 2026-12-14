@@ -46,8 +46,8 @@ function gameWarnings(guests: GameGuest[], picked: Set<number>): string[] {
     const after = Math.max(c.running - stop, 0);
     if (after >= c.members) continue;
     let w = tr("p.proxmox.spelmodus.cluster_zakt_van_naar", { name: c.name, running: c.running, members: c.members, after });
-    if (after === 0) w += " en ligt dan plat";
-    else if (after * 2 <= c.members) w += " en verliest zijn meerderheid (quorum)";
+    if (after === 0) w += tr("p.proxmox.spelmodus.en_ligt_dan_plat");
+    else if (after * 2 <= c.members) w += tr("p.proxmox.spelmodus.en_verliest_zijn_meerderheid_quorum");
     if (c.environment === "prod") w += " (productie)";
     out.push(w);
   }

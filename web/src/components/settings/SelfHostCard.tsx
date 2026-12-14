@@ -186,9 +186,9 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
   const chosenHost = host || info.host_node_id || "";
   const running = info.jobs.some((j) => (j.status === "running" || j.status === "queued") && j.kind === "clusterforge.move");
   const blockers: string[] = [];
-  if (!info.master_key) blockers.push("deze server heeft geen hoofdsleutel (CF_MASTER_KEY)");
-  if (!info.export) blockers.push("de server heeft nog geen exportmap: werk eerst bij naar deze versie (hierboven), dat zet het nieuwe compose-bestand");
-  if (!info.image) blockers.push("het image van deze server is onbekend; werk eerst bij naar een image van CI");
+  if (!info.master_key) blockers.push(tr("c.settings.selfhostcard.deze_server_heeft_geen_hoofdsleutel"));
+  if (!info.export) blockers.push(tr("c.settings.selfhostcard.de_server_heeft_nog_geen"));
+  if (!info.image) blockers.push(tr("c.settings.selfhostcard.het_image_van_deze_server"));
   const viaOidc = useOidcSession();
   const can = isAdmin && !!t && chosenHost !== "" && (viaOidc || code !== "") && blockers.length === 0 && !running && (info.stragglers.length === 0 || force);
 
@@ -234,7 +234,7 @@ function MoveSection({ info, isAdmin }: { info: NonNullable<ReturnType<typeof us
           </div>
           {t && (
             <p className="text-slate-600 dark:text-slate-400">
-              {tr("c.settings.selfhostcard.nodes_2")}{" "}{t.nodes.map((n) => `${n.hostname}${n.online ? "" : " (niet verbonden)"}`).join(", ") || tr("common.nog_geen")}.
+              {tr("c.settings.selfhostcard.nodes_2")}{" "}{t.nodes.map((n) => `${n.hostname}${n.online ? "" : tr("c.settings.selfhostcard.niet_verbonden")}`).join(", ") || tr("common.nog_geen")}.
             </p>
           )}
         </>
@@ -307,7 +307,7 @@ function MetricsImport() {
             <span>{n.hostname || n.address}</span>
             <span className="text-xs text-slate-500">
               {n.state === "bezig"
-                ? `${mins(n.started_at)} bezig${n.bytes ? `, ${Math.round(n.bytes / 1048576)} MB` : ""}`
+                ? tr("c.settings.selfhostcard.bezig", { v: mins(n.started_at), v2: n.bytes ? `, ${Math.round(n.bytes / 1048576)} MB` : "" })
                 : mins(n.started_at, n.ended_at)}
             </span>
             {n.reason && <span className="w-full text-xs text-red-700 dark:text-red-300">{n.reason}</span>}

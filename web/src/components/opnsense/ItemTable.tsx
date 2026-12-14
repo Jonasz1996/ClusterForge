@@ -122,7 +122,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
                               type="button"
                               className="text-red-700 underline dark:text-red-400"
                               onClick={() =>
-                                onChange({ calls: [{ path: `${s.base}/del${s.x}/${r.uuid}` }], before: say(`${name(r)} verwijderen.`) })
+                                onChange({ calls: [{ path: `${s.base}/del${s.x}/${r.uuid}` }], before: say(tr("c.opnsense.itemtable.verwijderen", { v: name(r) })) })
                               }
                             >
                               {tr("common.verwijderen_2")}</button>
@@ -139,7 +139,7 @@ export function ItemTable({ n, s, admin, onChange }: { n: OpnFirewall; s: ItemSp
       )}
       {edit && s.fields && (
         <EditForm
-          title={edit === "new" ? `${s.what} toevoegen` : `${name(edit)} wijzigen`}
+          title={edit === "new" ? tr("c.opnsense.itemtable.toevoegen", { what: s.what }) : `${name(edit)} wijzigen`}
           specs={s.fields(n, edit === "new" ? undefined : edit)}
           initial={values(edit === "new" ? undefined : edit)}
           isNew={edit === "new"}

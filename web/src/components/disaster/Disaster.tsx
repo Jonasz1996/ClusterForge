@@ -517,9 +517,7 @@ function DisasterForm({
           <Field
             label={tr("c.disaster.disaster.rto_doel_van_het_cluster")}
             htmlFor="dr-rto"
-            hint={`Hoe lang herstel uit de back-ups mag duren. Leeg is de standaard (${
-              t.default_rto_minutes ? `${t.default_rto_minutes} min` : "geen doel"
-            }); 0 is geen doel.`}
+            hint={tr("c.disaster.disaster.hoe_lang_herstel_uit_de", { v: t.default_rto_minutes ? `${t.default_rto_minutes} min` : tr("c.disaster.disaster.geen_doel") })}
           >
             <Input
               id="dr-rto"
@@ -534,9 +532,7 @@ function DisasterForm({
           <Field
             label={tr("c.disaster.disaster.rpo_doel_van_het_cluster")}
             htmlFor="dr-rpo"
-            hint={`Hoe oud de gegevens na herstel mogen zijn. Leeg is de standaard (${
-              t.default_rpo_hours ? `${t.default_rpo_hours} u` : "geen doel"
-            }); 0 is geen doel.`}
+            hint={tr("c.disaster.disaster.hoe_oud_de_gegevens_na", { v: t.default_rpo_hours ? `${t.default_rpo_hours} u` : tr("c.disaster.disaster.geen_doel") })}
           >
             <Input
               id="dr-rpo"
@@ -681,7 +677,7 @@ const kindHint: Record<DisasterKind, string> = {
   host_down:
     tr("c.disaster.disaster.alle_gekoppelde_vm_s_op"),
   service_down: tr("c.disaster.disaster.een_dienst_stopt_op_alle"),
-  vip_loss: "keepalived stopt op alle nodes, zodat geen node het VIP heeft.",
+  vip_loss: tr("c.disaster.disaster.keepalived_stopt_op_alle_nodes"),
   sequence:
     tr("c.disaster.disaster.tot_vijf_storingen_na_elkaar"),
   dr_rehearsal:
@@ -822,7 +818,7 @@ function StepsEditor({
                   >
                     {options.actions.map((a) => (
                       <option key={a.key} value={a.key} disabled={!a.available && a.key !== st.action}>
-                        {a.available ? a.label : `${a.label} (kan niet: ${a.reason})`}
+                        {a.available ? a.label : tr("c.disaster.disaster.kan_niet", { label: a.label, reason: a.reason })}
                       </option>
                     ))}
                   </Select>

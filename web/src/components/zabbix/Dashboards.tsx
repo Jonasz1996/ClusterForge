@@ -275,7 +275,7 @@ export function InfraDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWindo
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={tr("common.open_problemen")} value={nf.format(open)} tone={o.counts.disaster + o.counts.high > 0 ? "red" : open > 0 ? "amber" : "green"} sub={tr("c.zabbix.dashboards.niet_bevestigd", { unacked: o.counts.unacked })} />
         <Stat label={tr("c.zabbix.dashboards.hosts_bereikbaar")} value={`${o.counts.hosts_ok}/${o.counts.hosts}`} tone={o.counts.hosts_down > 0 ? "red" : "green"} sub={`${o.counts.hosts_down} onbereikbaar`} />
-        <Stat label={tr("c.zabbix.dashboards.nieuwe_problemen")} value={e ? nf.format(e.total) : "…"} sub={`in ${win === "24h" ? "24 uur" : win === "7d" ? "7 dagen" : "30 dagen"}`} />
+        <Stat label={tr("c.zabbix.dashboards.nieuwe_problemen")} value={e ? nf.format(e.total) : "…"} sub={`in ${win === "24h" ? tr("c.zabbix.dashboards.n24_uur") : win === "7d" ? tr("c.zabbix.dashboards.n7_dagen") : tr("common.n30_dagen")}`} />
         <Stat label={tr("c.zabbix.dashboards.gemiddelde_hersteltijd")} value={e?.mttr != null ? duration(e.mttr) : "—"} sub={e ? `${e.resolved} opgelost` : undefined} />
       </div>
       <HostMap o={o} />
@@ -366,10 +366,10 @@ export function ZabbixDashboard({ o, win }: { o: ZabbixOverview; win: ZabbixWind
   const charts = o.health.flatMap((h) =>
     (
       [
-        ["nvps", "Nieuwe waarden per seconde"],
+        ["nvps", tr("c.zabbix.dashboards.nieuwe_waarden_per_seconde")],
         ["values", "Verwerkte waarden per seconde"],
-        ["queue", "Wachtrij"],
-        ["queue_10m", "Wachtrij langer dan 10 min"],
+        ["queue", tr("c.zabbix.dashboards.wachtrij")],
+        ["queue_10m", tr("c.zabbix.dashboards.wachtrij_langer_dan_10_min")],
         ["cache_history", "History-cache gebruikt"],
         ["cache_value", "Value-cache gebruikt"],
       ] as const

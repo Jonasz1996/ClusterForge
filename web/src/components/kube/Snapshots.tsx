@@ -96,7 +96,7 @@ export function SnapshotsTab({ id }: { id: string }) {
           )}
           {v?.error && (
             <Alert>
-              {tr("c.kube.snapshots.de_lijst_is_nu_niet", { error: v.error })}{v.read_at ? ` Dit is de lijst van ${ago(v.read_at)}.` : ""}
+              {tr("c.kube.snapshots.de_lijst_is_nu_niet", { error: v.error })}{v.read_at ? tr("c.kube.snapshots.dit_is_de_lijst_van", { v: ago(v.read_at) }) : ""}
             </Alert>
           )}
           {v?.freshness === "stale" && (
@@ -220,7 +220,7 @@ function SnapshotTable({ v, admin, onRestore }: { v: KubeSnapshots; admin: boole
 function Runbook({ v, prod }: { v: KubeSnapshots; prod: boolean }) {
   const init = v.servers.find((s) => s.init);
   const others = v.servers.filter((s) => !s.init);
-  const first = init?.hostname ?? "de eerste server (met cluster-init)";
+  const first = init?.hostname ?? tr("c.kube.snapshots.de_eerste_server_met_cluster");
   const file = v.items.find((s) => s.ready && !s.s3 && (!init || s.node === init.node))?.file ?? "<bestand>";
   const steps: { title: string; where: string; cmds: string[] }[] = [
     { title: tr("c.kube.snapshots.maak_eerst_een_snapshot_van"), where: first, cmds: ["sudo k3s etcd-snapshot save --name voor-terugzetten"] },
@@ -314,7 +314,7 @@ function RestoreDialog({
               <li>{tr("c.kube.snapshots.k3s_starten_op_en_wachten", { init: p.init })}</li>
               {p.others.length > 0 && <li>{tr("common.op_2")}{" "}{p.others.join(tr("common.en"))} {" "}{tr("c.kube.snapshots.de_database_opzij_zetten_en")}</li>}
               <li>
-                {tr("c.kube.snapshots.wachten_tot_elke_node_ready")}{p.workers > 0 ? `; ${p.workers === 1 ? "de worker meldt" : `de ${p.workers} workers melden`} zich vanzelf` : ""}.
+                {tr("c.kube.snapshots.wachten_tot_elke_node_ready")}{p.workers > 0 ? `; ${p.workers === 1 ? tr("c.kube.snapshots.de_worker_meldt") : tr("c.kube.snapshots.de_workers_melden", { workers: p.workers })} zich vanzelf` : ""}.
               </li>
             </ol>
             <Alert>

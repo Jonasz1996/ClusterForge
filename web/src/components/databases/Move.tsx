@@ -450,7 +450,7 @@ function Copied({ p, r }: { p: MigrationPlan; r: MigrationRun }) {
           {tr("c.databases.move.clusterforge_kijkt_of_niemand_nog", { database: r.database, source_name: r.source_name })}{pg
             ? tr("c.databases.move.kan_wie_met_de_oude")
             : users.length > 0
-              ? ` ${users.length === 1 ? "mag" : "mogen"} ${users.join(" en ")} de oude database alleen nog lezen, zodat een vergeten cronjob daar niet stilletjes verder schrijft.`
+              ? tr("c.databases.move.de_oude_database_alleen_nog", { v: users.length === 1 ? "mag" : "mogen", v2: users.join(" en ") })
               : tr("c.databases.move.is_de_verhuizing_klaar")}
         </p>
         {r.accounts.length > 0 &&

@@ -107,7 +107,7 @@ const timeoutMiddleware: Middleware = {
       const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
       return new ApiError(504, "timeout", tr("l.api.client.geen_antwoord_van_de_server_2", { v: GET_TIMEOUT_MS / 1000, path }));
     }
-    if (error instanceof TypeError) return new ApiError(0, "network", "Geen verbinding met de server.");
+    if (error instanceof TypeError) return new ApiError(0, "network", tr("l.api.client.geen_verbinding_met_de_server"));
     return undefined;
   },
 };

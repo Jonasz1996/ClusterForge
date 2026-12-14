@@ -174,5 +174,5 @@ export function policyText(p: UpkeepPolicy) {
   if (disk) parts.push("logs en caches");
   if (p.docker_images || p.docker_build_cache || p.docker_logs_mb > 0) parts.push("Docker");
   if (p.db_analyze || p.db_optimize) parts.push(p.db_optimize ? tr("l.upkeep.databases_ook_optimize_reindex") : "databases (ANALYZE/VACUUM)");
-  return `${parts.join(", ") || "niets"} · ${p.window}${p.urgent ? " · meteen bij volle schijf" : ""}`;
+  return `${parts.join(", ") || "niets"} · ${p.window}${p.urgent ? tr("l.upkeep.meteen_bij_volle_schijf") : ""}`;
 }

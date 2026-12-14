@@ -591,7 +591,7 @@ function DrainDialog({ clusterId, target, onClose, onDone }: DialogProps) {
           { node, force, confirm: prod.confirm },
           {
             onSuccess: (job) =>
-              onDone({ message: `${node} wordt leeggemaakt: eerst cordon, dan gaan de pods een voor een weg.`, jobId: job.id }),
+              onDone({ message: tr("c.kube.actions.wordt_leeggemaakt_eerst_cordon_dan", { node }), jobId: job.id }),
           },
         )
       }

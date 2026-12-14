@@ -314,7 +314,7 @@ function itemText(it: BaselineItem) {
     case "service":
       return [it.enabled ? "ingeschakeld" : "uitgeschakeld", it.active ? "draait" : "gestopt"].join(", ");
     case "file":
-      return `${it.mode} ${it.owner}:${it.group}, ${formatBytes(it.size)}${it.content ? ", met inhoud" : ", zonder inhoud"}`;
+      return `${it.mode} ${it.owner}:${it.group}, ${formatBytes(it.size)}${it.content ? tr("c.drift.baseline.met_inhoud") : ", zonder inhoud"}`;
     case "directory":
       return `${it.mode} ${it.owner}:${it.group}`;
   }
@@ -433,7 +433,7 @@ function IgnoreRow({ r, isAdmin, pending, onRemove }: { r: DriftIgnore; isAdmin:
         <div className="text-xs text-slate-500">
           {r.created_by ? `door ${r.created_by.name}, ` : ""}
           {dayFmt.format(new Date(r.created_at))}
-          {r.expires_at && ` · ${r.expired ? "verlopen op" : "tot en met"} ${dayFmt.format(new Date(r.expires_at))}`}
+          {r.expires_at && ` · ${r.expired ? tr("c.drift.baseline.verlopen_op") : tr("c.drift.baseline.tot_en_met_2")} ${dayFmt.format(new Date(r.expires_at))}`}
         </div>
       </div>
       {isAdmin && (

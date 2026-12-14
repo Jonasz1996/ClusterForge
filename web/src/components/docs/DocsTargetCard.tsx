@@ -291,7 +291,7 @@ function TargetForm({ initial, onDone, onCancel }: { initial?: DocsTarget; onDon
         <Alert kind="success">
           {tr("c.docs.docstargetcard.de_verbinding_werkt_en_het")}{" "}
           {test.data.branch_exists
-            ? `Branch ${branch || "main"} bestaat; ${test.data.files === 0 ? "er staan nog geen documenten" : `er staan al ${test.data.files} documenten`} in ${path.trim() ? `${path.trim()}/` : "de hoofdmap"}.`
+            ? `Branch ${branch || "main"} bestaat; ${test.data.files === 0 ? tr("c.docs.docstargetcard.er_staan_nog_geen_documenten") : `er staan al ${test.data.files} documenten`} in ${path.trim() ? `${path.trim()}/` : tr("c.docs.docstargetcard.de_hoofdmap")}.`
             : tr("c.docs.docstargetcard.branch_bestaat_nog_niet_clusterforge", { branch })}
         </Alert>
       )}

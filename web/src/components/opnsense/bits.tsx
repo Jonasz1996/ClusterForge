@@ -193,7 +193,7 @@ export function ChangeDialog({
                     ? tr("c.opnsense.bits.bevestigen_en_daarna_hetzelfde_op", { backups: plan.backups.join(", ") })
                     : plan.backups.length > 0
                       ? tr("c.opnsense.bits.bevestigen_en_synchroniseren_naar_die", { backups: plan.backups.join(", ") })
-                      : "Bevestigen."}
+                      : tr("c.opnsense.bits.bevestigen")}
                 </li>
               </ol>
             )}

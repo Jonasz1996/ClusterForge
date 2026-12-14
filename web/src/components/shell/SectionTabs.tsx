@@ -24,7 +24,7 @@ export function SectionTabs({ pathname, isAdmin }: { pathname: string; isAdmin: 
       {pf && (
         <Tabs
           className="mb-3 print:hidden"
-          tabs={[{ key: "/platformen", label: "← Platformen" }, ...platforms.map((p) => ({ key: p.id, label: p.label }))]}
+          tabs={[{ key: "/platformen", label: tr("c.shell.sectiontabs.platformen_2") }, ...platforms.map((p) => ({ key: p.id, label: p.label }))]}
           value={pf.platform.id}
           onChange={(k) => router.push(k === "/platformen" ? k : navPlatforms.find((p) => p.id === k)!.items[0].href)}
           label={tr("c.shell.sectiontabs.platformen")}

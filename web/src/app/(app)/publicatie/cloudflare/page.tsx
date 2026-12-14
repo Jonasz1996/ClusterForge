@@ -209,7 +209,7 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
       {
         onSuccess: () => {
           setToken("");
-          toast("Bewaard.");
+          toast(tr("p.publicatie.cloudflare.bewaard"));
         },
         onError: (e) => toast(errText(e, tr("common.bewaren_mislukte_2")), "error"),
       },
@@ -242,7 +242,7 @@ function Settings({ v, admin }: { v: CfView; admin: boolean }) {
         <label className="space-y-1">
           <span className="text-slate-500">
             {tr("p.publicatie.cloudflare.api_token")}{s.has_token
-              ? "ingevuld; leeg laten = ongewijzigd"
+              ? tr("p.publicatie.cloudflare.ingevuld_leeg_laten_ongewijzigd")
               : tr("p.publicatie.cloudflare.nog_niet_ingevuld")}
             {tr("p.publicatie.cloudflare.rechten_zone_dns_edit_en")}</span>
           <Input

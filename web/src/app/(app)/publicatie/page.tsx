@@ -187,7 +187,7 @@ function PublishServices() {
                     {n.cluster_name && <span className="ml-2 text-xs text-slate-500">{n.cluster_name}</span>}
                     {n.npm_standby && (
                       <span className="ml-2 text-xs text-slate-500" title={tr("p.publicatie.npm_draait_alleen_op_de")}>
-                        {tr("p.publicatie.npm_stand_by")}{n.npm_copied_at ? ` (kopie van ${new Date(n.npm_copied_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}
+                        {tr("p.publicatie.npm_stand_by")}{n.npm_copied_at ? tr("p.publicatie.kopie_van", { v: new Date(n.npm_copied_at).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" }) }) : ""}
                       </span>
                     )}
                   </span>

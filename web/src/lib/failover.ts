@@ -21,7 +21,7 @@ type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const runResults: Record<TestRunResult, { label: string; tone: Tone }> = {
   pass: { label: "PASS", tone: "green" },
-  warning: { label: "WAARSCHUWING", tone: "amber" },
+  warning: { label: tr("l.failover.waarschuwing"), tone: "amber" },
   fail: { label: "FAIL", tone: "red" },
   error: { label: "ERROR", tone: "red" },
   skipped: { label: tr("common.overgeslagen"), tone: "slate" },
@@ -185,13 +185,13 @@ function restartConfirmText(t: FailoverTest, db: string) {
       ? tr("l.failover.galera_komt_na_een_herstart")
       : tr("l.failover.patroni_kiest_daarna_zelf_weer");
   return (
-    `Alle nodes van ${db} herstarten tegelijk, zoals na een stroomonderbreking. Alles wat erop draait, ook de app, is weg tot ze terug zijn, ` +
-    `en ${t.vip_address} is zo lang onbereikbaar. ` +
+    tr("l.failover.alle_nodes_van_herstarten_tegelijk", { db }) +
+    tr("l.failover.en_is_zo_lang_onbereikbaar", { vip_address: t.vip_address }) +
     back +
-    `Verwacht: ${db} is binnen ${seconds(t.max_takeover_seconds * 1000)} weer gezond. ` +
-    `Lukt dat niet, dan stopt de meting na ${seconds(windowSeconds(t.max_takeover_seconds, t.scenario) * 1000)}; ` +
+    tr("l.failover.verwacht_is_binnen_weer_gezond", { db, v: seconds(t.max_takeover_seconds * 1000) }) +
+    tr("l.failover.lukt_dat_niet_dan_stopt", { v: seconds(windowSeconds(t.max_takeover_seconds, t.scenario) * 1000) }) +
     tr("l.failover.daarna_wacht_clusterforge_tot_alles") +
-    `Een datanode schrijft tot hij herstart elke halve seconde een rij in ${db} via ${t.vip_address}; ` +
+    tr("l.failover.een_datanode_schrijft_tot_hij", { db, vip_address: t.vip_address }) +
     tr("l.failover.daarna_kijkt_clusterforge_na_of")
   );
 }
@@ -207,17 +207,17 @@ export function confirmText(t: FailoverTest, options: FailoverOptions) {
   const vips = list(owned.length ? owned : [t.vip_address]);
   const fault =
     t.scenario === "vm_hard_stop"
-      ? `De VM van ${owner ?? `de eigenaar van ${t.vip_address}`} wordt via Proxmox hard uitgezet, zoals bij een stroomonderbreking` +
+      ? tr("l.failover.de_vm_van_wordt_via", { v: owner ?? tr("l.failover.de_eigenaar_van", { vip_address: t.vip_address }) }) +
         (owner ? `; hij heeft nu ${vips}. ` : ". ")
-      : `${unitOf(t)} wordt gestopt ${owner ? `op ${owner}, nu eigenaar van ${vips}` : `op de eigenaar van ${t.vip_address}`}. `;
+      : tr("l.failover.wordt_gestopt", { v: unitOf(t), v2: owner ? tr("l.failover.op_nu_eigenaar_van", { owner, vips }) : tr("l.failover.op_de_eigenaar_van", { vip_address: t.vip_address }) });
   const back = t.scenario === "vm_hard_stop" ? tr("l.failover.start_clusterforge_de_vm_weer") : tr("l.failover.zet_clusterforge_weer_aan", { unitOf: unitOf(t) });
   const db = options.vips.find((v) => v.id === t.vip_id)?.database;
   return (
     fault +
     tr("l.failover.verwacht_een_andere_node_neemt", { max_takeover_seconds: t.max_takeover_seconds }) +
-    (t.expect_failback ? ` en daarna gaat het VIP terug naar ${owner ?? "de oorspronkelijke node"}. ` : ". ") +
+    (t.expect_failback ? tr("l.failover.en_daarna_gaat_het_vip", { v: owner ?? tr("l.failover.de_oorspronkelijke_node") }) : ". ") +
     tr("l.failover.lukt_dat_niet_dan_is", { vip_address: t.vip_address, windowSeconds: windowSeconds(t.max_takeover_seconds), back }) +
-    (db ? ` Een andere datanode schrijft ondertussen elke halve seconde een rij in ${db} via ${t.vip_address}.` : "")
+    (db ? tr("l.failover.een_andere_datanode_schrijft_ondertussen", { db, vip_address: t.vip_address }) : "")
   );
 }
 
@@ -235,7 +235,7 @@ export function serverGoneText(t: FailoverTest) {
   const owner = t.vip_owner ?? tr("l.failover.de_eigenaar");
   const what = t.scenario === "vm_hard_stop" ? tr("l.failover.de_vm_van", { owner }) : tr("l.failover.op", { unitOf: unitOf(t), owner });
   return (
-    `Valt ClusterForge tijdens de test weg, dan blijft ${t.vip_address} bereikbaar op de andere node. ` +
+    tr("l.failover.valt_clusterforge_tijdens_de_test_2", { vip_address: t.vip_address }) +
     tr("l.failover.alleen_staat_dan_uit_dus", { what })
   );
 }

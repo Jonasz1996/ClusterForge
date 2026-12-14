@@ -80,10 +80,10 @@ export const stepKinds: Record<string, string> = {
   package: tr("common.pakketten"),
   file: tr("common.bestand_2"),
   ini_set: tr("l.recipes.instelling"),
-  service: "Dienst",
+  service: tr("common.dienst"),
   user: tr("common.gebruiker"),
   directory: tr("common.map"),
-  command: "Commando",
+  command: tr("common.commando"),
   repo_deb: tr("common.repository"),
   repo: tr("common.repository"),
   db_database: tr("common.database"),
@@ -100,7 +100,7 @@ export function needLabel(n: RecipeParsed["needs"][number]) {
 export const healthLabel = (h: RecipeParsed["roles"][number]["health"][number]) => {
   switch (h.kind) {
     case "service":
-      return `dienst ${h.target} draait`;
+      return tr("l.recipes.dienst_draait", { target: h.target });
     case "http":
       return `${h.target} geeft ${h.expect}`;
     case "port":

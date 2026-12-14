@@ -12,17 +12,17 @@ import { tr } from "@/lib/tr";
 // De filters van de takenlijst (fase 47). Standaard wat jij startte: de
 // honderden automatische taken (zoals Firewall toepassen) staan onder Alles.
 const filters = {
-  mij: { label: "Door mij", query: { who: "me" }, empty: "Je startte nog geen taken." },
-  mislukt: { label: "Mislukt", query: { status: "failed" }, empty: "Geen mislukte taken." },
+  mij: { label: tr("p.taken.door_mij"), query: { who: "me" }, empty: tr("p.taken.je_startte_nog_geen_taken") },
+  mislukt: { label: tr("common.mislukt_2"), query: { status: "failed" }, empty: tr("p.taken.geen_mislukte_taken") },
   // Backlog 318: elke Toepassen van een cluster, en alleen de mislukte.
-  toepassen: { label: "Toepassen", query: { kind: "cluster.apply" }, empty: "Nog geen Toepassen." },
+  toepassen: { label: tr("p.taken.toepassen"), query: { kind: "cluster.apply" }, empty: tr("p.taken.nog_geen_toepassen") },
   toepassenMislukt: {
-    label: "Toepassen mislukt",
+    label: tr("p.taken.toepassen_mislukt"),
     query: { kind: "cluster.apply", status: "failed" },
-    empty: "Geen mislukte Toepassen.",
+    empty: tr("p.taken.geen_mislukte_toepassen"),
   },
-  mensen: { label: "Door gebruikers", query: { who: "people" }, empty: "Nog geen taken van gebruikers." },
-  alles: { label: "Alles, ook automatisch", query: {}, empty: "Nog geen taken. Start er een vanuit Proxmox of een node." },
+  mensen: { label: tr("p.taken.door_gebruikers"), query: { who: "people" }, empty: tr("p.taken.nog_geen_taken_van_gebruikers") },
+  alles: { label: tr("p.taken.alles_ook_automatisch"), query: {}, empty: tr("p.taken.nog_geen_taken_start_er") },
 } satisfies Record<string, { label: string; query: JobFilter; empty: string }>;
 
 type Key = keyof typeof filters;

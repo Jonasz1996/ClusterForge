@@ -234,7 +234,7 @@ function what(r: FwRule) {
 }
 
 function describe(r: FwRule) {
-  return `${r.type} ${r.action} ${what(r)}${r.source ? ` van ${r.source}` : ""}`;
+  return `${r.type} ${r.action} ${what(r)}${r.source ? tr("p.proxmox.firewall.van", { source: r.source }) : ""}`;
 }
 
 type Runner = ReturnType<typeof useCallRunner>["run"];

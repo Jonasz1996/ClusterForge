@@ -296,7 +296,7 @@ function SandboxRow({ s, isAdmin }: { s: BackupSandbox; isAdmin: boolean }) {
           )}
           {isAdmin && !s.running && (
             <Button variant="secondary" className="px-2 py-1 text-xs" disabled={cleanup.isPending} onClick={() => cleanup.mutate(s.id)}>
-              {cleanup.isPending ? tr("c.backups.verify.opruimen") : "Opruimen"}
+              {cleanup.isPending ? tr("c.backups.verify.opruimen") : tr("common.opruimen")}
             </Button>
           )}
         </span>
@@ -373,10 +373,10 @@ export function BigResult({ run }: { run: TestRun }) {
 }
 
 const phases = [
-  { key: "restore_seconds", label: "Terugzetten", color: "bg-brand-600" },
-  { key: "boot_seconds", label: "Opstarten", color: "bg-violet-600" },
-  { key: "check_seconds", label: "Controleren", color: "bg-emerald-500" },
-  { key: "cleanup_seconds", label: "Opruimen", color: "bg-slate-400" },
+  { key: "restore_seconds", label: tr("common.terugzetten"), color: "bg-brand-600" },
+  { key: "boot_seconds", label: tr("c.backups.verify.opstarten"), color: "bg-violet-600" },
+  { key: "check_seconds", label: tr("c.backups.verify.controleren"), color: "bg-emerald-500" },
+  { key: "cleanup_seconds", label: tr("common.opruimen"), color: "bg-slate-400" },
 ] as const;
 
 // BackupReport is het rapport van een back-upcontrole op de gedeelde

@@ -115,7 +115,7 @@ function LogboekInner() {
       ...(clusters.data ?? []).map((c) => ({ id: c.id, name: c.name })),
       ...(info.data?.deleted_clusters ?? []).map((c) => ({
         id: c.id,
-        name: `${c.name || "naamloos"} (verwijderd)`,
+        name: tr("p.logboek.verwijderd", { v: c.name || "naamloos" }),
       })),
     ],
     [clusters.data, info.data],
@@ -127,7 +127,7 @@ function LogboekInner() {
         .map((n) => ({ id: n.id, name: n.hostname })),
       ...(filter.cluster ? [] : (info.data?.deleted_nodes ?? [])).map((n) => ({
         id: n.id,
-        name: `${n.name || "naamloos"} (verwijderd)`,
+        name: tr("p.logboek.verwijderd", { v: n.name || "naamloos" }),
       })),
     ],
     [nodes.data, info.data, filter.cluster],

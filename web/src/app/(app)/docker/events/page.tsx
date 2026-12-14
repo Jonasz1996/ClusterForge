@@ -38,17 +38,17 @@ const wanted = {
 };
 
 const periods = [
-  { key: "3600", label: "Laatste uur" },
-  { key: "21600", label: "Laatste 6 uur" },
-  { key: "86400", label: "Laatste 24 uur" },
+  { key: "3600", label: tr("p.docker.events.laatste_uur") },
+  { key: "21600", label: tr("p.docker.events.laatste_6_uur") },
+  { key: "86400", label: tr("p.docker.events.laatste_24_uur") },
 ] as const;
 
 const filters = [
-  { key: "", label: "Alles" },
-  { key: "bad", label: "Fouten" },
+  { key: "", label: tr("common.alles") },
+  { key: "bad", label: tr("p.docker.events.fouten") },
   { key: "container", label: "Containers" },
   { key: "image", label: "Images" },
-  { key: "other", label: "Volumes en netwerken" },
+  { key: "other", label: tr("p.docker.events.volumes_en_netwerken") },
 ] as const;
 type FilterKey = (typeof filters)[number]["key"];
 

@@ -88,7 +88,7 @@ function Strip({ o }: { o: Overview }) {
       <Tile
         label={tr("p.proxmox.datacenter.quorum")}
         value={o.datacenter.standalone ? tr("p.proxmox.datacenter.losse_host") : o.quorate ? "OK" : tr("common.weg_2")}
-        sub={o.datacenter.standalone ? undefined : `${o.name}${o.qdevice ? " · met QDevice" : ""}`}
+        sub={o.datacenter.standalone ? undefined : `${o.name}${o.qdevice ? tr("p.proxmox.datacenter.met_qdevice") : ""}`}
         tone={o.datacenter.standalone ? undefined : o.quorate ? "green" : "red"}
       />
       <Tile label={tr("common.hosts")} value={`${online} / ${o.nodes.length}`} sub="online" tone={online < o.nodes.length ? "red" : undefined} />

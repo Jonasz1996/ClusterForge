@@ -173,7 +173,7 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
 
 /** Het voorbeeld van een wijziging. */
 export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
-  const more = (shown: number, total: number) => (total > shown ? ` … en nog ${(total - shown).toLocaleString("nl-BE")}` : "");
+  const more = (shown: number, total: number) => (total > shown ? tr("c.crowdsec.blocklists.en_nog", { v: (total - shown).toLocaleString("nl-BE") }) : "");
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
       <p>
@@ -215,7 +215,7 @@ const durations = [
   { v: 168, label: tr("common.n7_dagen") },
   { v: 720, label: tr("common.n30_dagen") },
   { v: 2160, label: tr("common.n90_dagen") },
-  { v: 8760, label: "1 jaar" },
+  { v: 8760, label: tr("common.n1_jaar") },
 ];
 
 function AddEntriesDialog({ list, onClose }: { list: CrowdSecList; onClose: () => void }) {

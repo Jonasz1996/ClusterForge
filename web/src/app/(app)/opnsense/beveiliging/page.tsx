@@ -27,7 +27,7 @@ const specs: ItemSpec[] = [
     base: "system/user",
     x: "",
     root: "user",
-    what: "gebruiker",
+    what: tr("p.opnsense.beveiliging.gebruiker"),
     name: "name",
     toggle: false,
     cols: [
@@ -54,7 +54,7 @@ const specs: ItemSpec[] = [
     base: "system/group",
     x: "",
     root: "group",
-    what: "groep",
+    what: tr("p.opnsense.beveiliging.groep"),
     name: "name",
     toggle: false,
     cols: [
@@ -75,7 +75,7 @@ const specs: ItemSpec[] = [
     base: "trust/cert",
     x: "",
     root: "cert",
-    what: "certificaat",
+    what: tr("p.opnsense.beveiliging.certificaat"),
     name: "descr",
     toggle: false,
     cols: [
@@ -103,7 +103,7 @@ const specs: ItemSpec[] = [
     base: "trust/ca",
     x: "",
     root: "ca",
-    what: "certificaatautoriteit",
+    what: tr("p.opnsense.beveiliging.certificaatautoriteit"),
     name: "descr",
     toggle: false,
     cols: [
@@ -141,7 +141,7 @@ const specs: ItemSpec[] = [
       { key: "version", label: tr("p.opnsense.beveiliging.ike_versie"), kind: "select", options: [["2", tr("p.opnsense.beveiliging.ikev2")], ["1", tr("p.opnsense.beveiliging.ikev1")], ["0", tr("p.opnsense.beveiliging.beide")]] },
       { key: "local_addrs", label: tr("p.opnsense.beveiliging.eigen_adres") },
       { key: "remote_addrs", label: tr("p.opnsense.beveiliging.adres_van_de_andere_kant") },
-      { key: "proposals", label: tr("common.voorstellen"), hint: "default of zoals aes256-sha256-modp2048" },
+      { key: "proposals", label: tr("common.voorstellen"), hint: tr("p.opnsense.beveiliging.default_of_zoals_aes256_sha256") },
     ],
     defaults: { enabled: "1", version: "2", proposals: "default" },
     hint: tr("p.opnsense.beveiliging.eigen_en_andere_authenticatie_en"),

@@ -725,7 +725,7 @@ export const knownLabel: Record<string, { label: string; tone: Tone }> = {
   luistert: { label: tr("l.security.verwacht"), tone: "green" },
   firewall: { label: tr("l.security.open_volgens_firewall"), tone: "green" },
   dicht: { label: tr("l.security.hoort_dicht"), tone: "red" },
-  onbekend: { label: "onbekend", tone: "amber" },
+  onbekend: { label: tr("l.security.onbekend"), tone: "amber" },
   "": { label: tr("common.geen_node"), tone: "slate" },
 };
 

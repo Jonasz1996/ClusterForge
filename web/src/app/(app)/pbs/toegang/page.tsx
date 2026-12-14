@@ -188,7 +188,7 @@ function UsersCard({ srv }: { srv: PbsServer }) {
       )}
       {dialog?.kind === "delete" && (
         <TypedConfirm
-          title={`${dialog.u.userid} verwijderen`}
+          title={tr("p.pbs.toegang.verwijderen_2", { userid: dialog.u.userid })}
           expect={dialog.u.userid}
           confirmLabel={tr("common.verwijderen")}
           pending={pending}

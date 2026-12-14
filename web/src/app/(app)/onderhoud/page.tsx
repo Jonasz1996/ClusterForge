@@ -107,7 +107,7 @@ function GroupSummary({ groups }: { groups: UpkeepScope[] }) {
   const running = groups.filter((g) => g.running_job).length;
   return (
     <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-      {tr("p.onderhoud.van_met_automatisch_onderhoud", { on, count: groups.length })}{running > 0 ? `, ${running} bezig` : ""}.
+      {tr("p.onderhoud.van_met_automatisch_onderhoud", { on, count: groups.length })}{running > 0 ? tr("p.onderhoud.bezig_2", { running }) : ""}.
     </p>
   );
 }
@@ -283,7 +283,7 @@ function ResultView({ row }: { row: UpkeepRow }) {
           <ul className="mt-1 font-mono">
             {r.tables.map((t) => (
               <li key={t.engine + t.name}>
-                {t.name} — {t.free > 0 ? `${human(t.free)} vrij van ` : ""}
+                {t.name} — {t.free > 0 ? tr("p.onderhoud.vrij_van", { v: human(t.free) }) : ""}
                 {human(t.size)}
               </li>
             ))}
@@ -304,7 +304,7 @@ function History() {
   return (
     <Card title={tr("p.onderhoud.logboek")}>
       <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">
-        {h.data ? `${h.data.results.length} beurten bewaard; samen ${human(freed)} vrijgemaakt.` : tr("common.laden")}
+        {h.data ? tr("p.onderhoud.beurten_bewaard_samen_vrijgemaakt", { length: h.data.results.length, v: human(freed) }) : tr("common.laden")}
       </p>
       <div className="mb-3 flex items-center gap-2 text-sm">
         <Select value={mode} onChange={(e) => setMode(e.target.value)} className="max-w-xs">
@@ -483,7 +483,7 @@ function PolicyDialog({ s, defaults, onClose }: { s: UpkeepScope; defaults: Upke
                 { scope: s.scope, mode: cluster ? mode : "own", policy: p },
                 {
                   onSuccess: () => {
-                    toast("Bewaard.");
+                    toast(tr("p.onderhoud.bewaard"));
                     onClose();
                   },
                 },

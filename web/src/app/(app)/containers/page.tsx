@@ -313,7 +313,7 @@ function ClusterView({ o, isAdmin }: { o: StackOverview; isAdmin: boolean }) {
                               <div className="mt-1 text-xs text-amber-700 dark:text-amber-300">
                                 {sn.revision === 0
                                   ? tr("p.containers.nog_niet_toegepast")
-                                  : `rev ${sn.revision}, nieuw: ${s.revision}`}
+                                  : tr("p.containers.rev_nieuw", { revision: sn.revision, revision2: s.revision })}
                               </div>
                             )}
                             {sn.error && (
@@ -964,7 +964,7 @@ function EditStack({
   const d = useStack(id);
   return (
     <Modal
-      title={d.data ? `${d.data.stack.name} bewerken` : tr("common.stack")}
+      title={d.data ? tr("p.containers.bewerken", { name: d.data.stack.name }) : tr("common.stack")}
       onClose={onClose}
       wide
     >

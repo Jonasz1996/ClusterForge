@@ -254,7 +254,7 @@ function Settings({ s, domain, prod, admin, id }: { s: OpnAutoSettings; domain: 
               ...(needCode ? authBody(code) : {}),
             });
             setCode("");
-            setMsg({ kind: "ok", text: "Bewaard." });
+            setMsg({ kind: "ok", text: tr("p.opnsense.automatisch.bewaard") });
           } catch (err) {
             setMsg({
               kind: "error",

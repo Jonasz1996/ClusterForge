@@ -26,13 +26,13 @@ export default function ZabbixHostsPage() {
 }
 
 const filters = [
-  { key: "", label: "Alle" },
-  { key: "down", label: "Onbereikbaar" },
-  { key: "problems", label: "Met problemen" },
+  { key: "", label: tr("common.alle_2") },
+  { key: "down", label: tr("p.zabbix.hosts.onbereikbaar") },
+  { key: "problems", label: tr("p.zabbix.hosts.met_problemen") },
   { key: "nodes", label: "ClusterForge-nodes" },
-  { key: "other", label: "Andere hosts" },
-  { key: "maintenance", label: "In onderhoud" },
-  { key: "disabled", label: "Uitgeschakeld" },
+  { key: "other", label: tr("p.zabbix.hosts.andere_hosts") },
+  { key: "maintenance", label: tr("p.zabbix.hosts.in_onderhoud_2") },
+  { key: "disabled", label: tr("p.zabbix.hosts.uitgeschakeld_2") },
 ] as const;
 
 function keep(h: ZabbixHost, f: string) {
@@ -240,7 +240,7 @@ function LinkDialog({ host, o, onClose }: { host: ZabbixHost; o: ZabbixOverview;
             <option key={n.id} value={n.id}>
               {n.hostname}
               {n.cluster_name ? ` (${n.cluster_name})` : ""}
-              {takenBy.has(n.id) ? ` · nu bij ${takenBy.get(n.id)}` : ""}
+              {takenBy.has(n.id) ? tr("p.zabbix.hosts.nu_bij", { v: takenBy.get(n.id) }) : ""}
             </option>
           ))}
         </Select>

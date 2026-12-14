@@ -77,7 +77,7 @@ function AppToken({ clusterId, app = "", read = false, admin = false }: { cluste
         <Button variant="ghost" type="button" onClick={() => setAsking(false)}>
           {tr("common.annuleren")}</Button>
       </form>
-      {reveal.error && <Alert>{reveal.error instanceof ApiError ? reveal.error.message : "Mislukt."}</Alert>}
+      {reveal.error && <Alert>{reveal.error instanceof ApiError ? reveal.error.message : tr("c.mailrelay.ntfycard.mislukt")}</Alert>}
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
   const env = useMutation({
     mutationFn: async () => unwrap(await api.POST("/ntfy/{clusterId}/env", { params: { path: { clusterId } } })).results,
     onSuccess: (r) => setEnvResults(r),
-    onError: (e) => toast(e instanceof ApiError ? e.message : "Mislukt.", "error"),
+    onError: (e) => toast(e instanceof ApiError ? e.message : tr("c.mailrelay.ntfycard.mislukt"), "error"),
   });
   const q = useQuery({
     queryKey: ["ntfy", clusterId],
@@ -107,7 +107,7 @@ export function NtfyCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: b
       setResults(r);
       toast(Object.values(r).every((v) => !v) ? tr("c.mailrelay.ntfycard.meldingen_gaan_nu_naar_ntfy") : tr("c.mailrelay.ntfycard.gezet_maar_de_testmelding_lukte"));
     },
-    onError: (e) => toast(e instanceof ApiError ? e.message : "Mislukt.", "error"),
+    onError: (e) => toast(e instanceof ApiError ? e.message : tr("c.mailrelay.ntfycard.mislukt"), "error"),
   });
   if (off) return null;
   const d = q.data;

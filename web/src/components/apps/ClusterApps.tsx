@@ -84,7 +84,7 @@ function NodeColumn({ n }: { n: NodeAppStatus }) {
         {n.checks.map((c) => (
           <li key={c.id} className="flex items-start gap-2">
             <span
-              aria-label={c.ok ? "in orde" : tr("c.apps.clusterapps.probleem")}
+              aria-label={c.ok ? tr("c.apps.clusterapps.in_orde") : tr("c.apps.clusterapps.probleem")}
               className={
                 c.ok
                   ? "mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500"

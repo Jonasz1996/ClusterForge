@@ -91,7 +91,7 @@ function BanButton({ ip, why }: { ip: string; why: string }) {
       {
         onSuccess: (r) =>
           toast(
-            `${ip} geband op ${r.nodes.join(", ") || "geen node"}${r.errors.length ? `; niet op: ${r.errors.join("; ")}` : ""}.`,
+            tr("c.aiverslag.findings.geband_op", { ip, v: r.nodes.join(", ") || tr("c.aiverslag.findings.geen_node"), v2: r.errors.length ? tr("c.aiverslag.findings.niet_op", { v: r.errors.join("; ") }) : "" }),
             r.errors.length ? "error" : "success",
           ),
         onError: (e) =>
@@ -200,7 +200,7 @@ export function FindingsView({ v }: { v: AIVInstance }) {
             />
           </label>
           <span className="text-xs text-slate-500">
-            {tr("c.aiverslag.findings.bevinding_en", { count: items.length })}{q.data?.running ? " · analyse loopt" : ""}
+            {tr("c.aiverslag.findings.bevinding_en", { count: items.length })}{q.data?.running ? tr("c.aiverslag.findings.analyse_loopt") : ""}
           </span>
         </div>
         {items.length === 0 ? (

@@ -46,7 +46,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
-const relayText = { closed: "geen open relay", open: "OPEN RELAY", error: "test mislukt", "": "nog niet getest" } as const;
+const relayText = { closed: tr("c.mailrelay.mailrelaycard.geen_open_relay"), open: "OPEN RELAY", error: tr("c.mailrelay.mailrelaycard.test_mislukt"), "": tr("c.mailrelay.mailrelaycard.nog_niet_getest") } as const;
 
 export function MailRelayCard({ clusterId, isAdmin }: { clusterId: string; isAdmin: boolean }) {
   const [fresh, setFresh] = useState(0);

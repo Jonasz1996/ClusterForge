@@ -131,7 +131,7 @@ const dataSetGuide: [string, string][] = [
   ["nodes", tr("p.instellingen.api.elke_node_met_cluster_adres")],
   [
     "uptime_daily",
-    "per cluster en per dag: hoe lang plat en verminderd, en het uptimepercentage.",
+    tr("p.instellingen.api.per_cluster_en_per_dag"),
   ],
   [
     "incidents",
@@ -145,11 +145,11 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "jobs",
-    "elke taak met uitkomst, cluster, node en duur: zo vind je de traagste.",
+    tr("p.instellingen.api.elke_taak_met_uitkomst_cluster"),
   ],
   [
     "logins_daily",
-    "logins per dag en gebruiker: gelukt of mislukt, met de manier of de reden.",
+    tr("p.instellingen.api.logins_per_dag_en_gebruiker"),
   ],
   [
     "account_events",
@@ -161,7 +161,7 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "notify_channels",
-    "afleveringen per dag en kanaal: gelukt, mislukt en tests.",
+    tr("p.instellingen.api.afleveringen_per_dag_en_kanaal"),
   ],
   [
     "certificates",
@@ -223,7 +223,7 @@ const dataSetGuide: [string, string][] = [
   ],
   [
     "tests",
-    "back-upcontroles, failovertests, rampoefeningen en herstelrepetities met hun uitkomst.",
+    tr("p.instellingen.api.back_upcontroles_failovertests_rampoefen"),
   ],
   [
     "zabbix_problems",

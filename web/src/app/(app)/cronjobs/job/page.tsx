@@ -106,7 +106,7 @@ function CronJobInner() {
                   <dd>
                     {[
                       j.sync.delete ? tr("p.cronjobs.job.weghalen_op_het_doel_wat") : tr("p.cronjobs.job.niets_weghalen_op_het_doel"),
-                      j.sync.exclude.length > 0 ? `niet mee: ${j.sync.exclude.join(", ")}` : "",
+                      j.sync.exclude.length > 0 ? tr("p.cronjobs.job.niet_mee", { v: j.sync.exclude.join(", ") }) : "",
                       j.sync.bwlimit_mb > 0 ? `hoogstens ${j.sync.bwlimit_mb} MB/s` : "",
                     ]
                       .filter((x) => x !== "")

@@ -73,7 +73,7 @@ export default function MonitoringPage() {
           )}
           {inMaintenance > 0 && (
             <p className="mt-3 text-xs text-slate-500">
-              {inMaintenance} {inMaintenance === 1 ? "node staat" : tr("p.monitoring.nodes_staan")} {" "}{tr("p.monitoring.in_onderhoud_en")}{" "}
+              {inMaintenance} {inMaintenance === 1 ? tr("p.monitoring.node_staat") : tr("p.monitoring.nodes_staan")} {" "}{tr("p.monitoring.in_onderhoud_en")}{" "}
               {inMaintenance === 1 ? tr("p.monitoring.telt") : tr("p.monitoring.tellen")} {" "}{tr("p.monitoring.niet_mee")}</p>
           )}
           {withoutAgent > 0 && (

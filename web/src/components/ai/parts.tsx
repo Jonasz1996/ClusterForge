@@ -26,7 +26,7 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
         </span>
         {s.queued + s.running > 0 && (
           <span className="text-xs text-slate-500">
-            {s.running > 0 ? `${s.running} bezig` : ""}
+            {s.running > 0 ? tr("c.ai.parts.bezig", { running: s.running }) : ""}
             {s.running > 0 && s.queued > 0 ? ", " : ""}
             {s.queued > 0 ? tr("c.ai.parts.in_de_wachtrij", { queued: s.queued }) : ""}
           </span>
@@ -46,9 +46,9 @@ export function AiStatusBar({ s }: { s: AiStatus }) {
             ? tr("c.ai.parts.opent_om", { clock: clock(g.next_open_at) })
             : ""}
         {g.loaded.length > 0
-          ? ` · in de GPU: ${g.loaded
+          ? tr("c.ai.parts.in_de_gpu", { v: g.loaded
               .map((l) => `${l.name} (${bytes(l.size_vram)}, context ${l.context_length}${l.expires_at ? `, tot ${clock(l.expires_at)}` : ""})`)
-              .join(", ")}`
+              .join(", ") })
           : g.reachable
             ? tr("c.ai.parts.de_gpu_is_leeg")
             : ""}

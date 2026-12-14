@@ -133,7 +133,7 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: FirewallOverview; isAdmin: bo
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tile label={tr("p.firewall.beheerd")} value={s.managed} hint={tr("p.firewall.nodes_waarop_clusterforge_de_regels")} />
         <Tile label={tr("common.voorbeeld_2")} value={s.preview} hint={tr("p.firewall.nodes_waarvan_je_het_plan")} />
-        <Tile label="ufw aan" value={`${s.active}/${enabled}`} tone={s.managed > 0 && s.active < s.managed ? "red" : undefined} />
+        <Tile label={tr("p.firewall.ufw_aan")} value={`${s.active}/${enabled}`} tone={s.managed > 0 && s.active < s.managed ? "red" : undefined} />
         <Tile label={tr("p.firewall.open_poorten")} value={s.open_ports} hint={tr("p.firewall.over_alle_nodes_samen")} />
         <Tile label={tr("p.firewall.pogingen_24_u")} value={s.blocked_24h.toLocaleString("nl-BE")} tone={s.blocked_24h > 0 ? "amber" : undefined} hint={tr("p.firewall.nieuwe_verbindingen_naar_dichte_poorten")} />
         <Tile label={tr("p.firewall.bronnen_24_u")} value={s.sources_24h} hint={tr("p.firewall.verschillende_afzenders")} />

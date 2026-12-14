@@ -54,7 +54,7 @@ const parts: {
   {
     key: "files",
     label: tr("p.kwetsbaarheden.baseline.bestandsrechten"),
-    help: "/etc/shadow, gshadow, passwd, sshd_config, sudoers: alleen strenger, nooit ruimer",
+    help: tr("p.kwetsbaarheden.baseline.etc_shadow_gshadow_passwd_sshd"),
   },
   {
     key: "ssh",

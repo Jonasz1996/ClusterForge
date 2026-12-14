@@ -181,7 +181,7 @@ function ContainerDetail() {
               [tr("common.herstarts"), d.RestartCount],
               [tr("common.commando"), <span key="c" className="font-mono text-xs break-all">{[...(d.Config.Entrypoint ?? []), ...(d.Config.Cmd ?? [])].join(" ")}</span>],
               [tr("common.gebruiker"), d.Config.User || tr("p.docker.container.zoals_het_image_meestal_root")],
-              [tr("p.docker.container.limieten"), `${d.HostConfig.NanoCpus ? `${d.HostConfig.NanoCpus / 1e9} CPU` : "geen CPU-limiet"}, ${d.HostConfig.Memory ? formatBytes(d.HostConfig.Memory) : "geen RAM-limiet"}`],
+              [tr("p.docker.container.limieten"), `${d.HostConfig.NanoCpus ? `${d.HostConfig.NanoCpus / 1e9} CPU` : tr("p.docker.container.geen_cpu_limiet")}, ${d.HostConfig.Memory ? formatBytes(d.HostConfig.Memory) : tr("p.docker.container.geen_ram_limiet")}`],
               ...(d.HostConfig.Privileged ? ([[tr("p.docker.container.privileged"), <Badge key="p" tone="red">{tr("p.docker.container.ja_volledige_toegang_tot_de")}</Badge>]] as [string, ReactNode][]) : []),
               ...(d.State.OOMKilled ? ([[tr("common.geheugen"), <Badge key="o" tone="red">{tr("p.docker.container.gestopt_door_te_weinig_geheugen")}</Badge>]] as [string, ReactNode][]) : []),
               ...(d.State.Error ? ([[tr("p.docker.container.fout"), d.State.Error]] as [string, ReactNode][]) : []),
@@ -227,7 +227,7 @@ function ContainerDetail() {
                 <li key={m.Destination} className="break-all">
                   <Badge tone={m.Type === "volume" ? "blue" : "slate"}>{m.Type}</Badge> <span className="font-mono">{m.Type === "volume" ? m.Name : m.Source}</span> →{" "}
                   <span className="font-mono">{m.Destination}</span>
-                  {m.RW === false && " (alleen lezen)"}
+                  {m.RW === false && tr("p.docker.container.alleen_lezen")}
                   {m.Source === "/var/run/docker.sock" && (
                     <>
                       {" "}

@@ -271,7 +271,7 @@ function Restart({ r }: { r: NonNullable<FailoverMeasurements["restart"]> }) {
             .map(
               (n) =>
                 `${n.hostname}${n.arbiter ? " (scheidsrechter)" : ""} ${
-                  n.error ? n.error : n.back_ms !== null ? `na ${seconds(n.back_ms)}` : "niet terug"
+                  n.error ? n.error : n.back_ms !== null ? `na ${seconds(n.back_ms)}` : tr("p.tests.detail.niet_terug")
                 }`,
             )
             .join(" · ")}

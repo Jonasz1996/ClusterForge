@@ -84,7 +84,7 @@ function ProblemRow({
         {p.title}
         <span className="block text-xs text-slate-500">
           <code>{p.id}</code> {" "}{tr("p.instellingen.meldingen.kanaal")}{" "}{topicText(p.topic, channelTopic)}
-          {p.count > 1 && ` · ${p.count} keer`}
+          {p.count > 1 && tr("p.instellingen.meldingen.keer", { count: p.count })}
           {p.mailed_at && tr("p.instellingen.meldingen.ook_gemaild")}
         </span>
       </td>
@@ -131,7 +131,7 @@ export default function CentralNotifyPage() {
     onSuccess: (r) => {
       qc.setQueryData(key, r);
       setForm(r.settings);
-      setMsg("Bewaard.");
+      setMsg(tr("p.instellingen.meldingen.bewaard"));
     },
     onError: (e) => setMsg(String(e)),
   });
@@ -219,7 +219,7 @@ export default function CentralNotifyPage() {
                     {tr("p.instellingen.meldingen.van", { sender: v.mail.sender || "?" })}{v.mail.last_at && (
                       <span className="block text-xs text-slate-500">
                         {tr("p.instellingen.meldingen.laatste_mail")}{" "}{timeFmt.format(new Date(v.mail.last_at))}
-                        {v.mail.error ? `: ${v.mail.error}` : ": gelukt"}
+                        {v.mail.error ? `: ${v.mail.error}` : tr("p.instellingen.meldingen.gelukt")}
                       </span>
                     )}
                   </li>

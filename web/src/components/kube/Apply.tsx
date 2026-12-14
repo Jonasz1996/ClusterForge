@@ -927,8 +927,8 @@ function examples(vip: string): Example[] {
     },
     {
       id: "nginx",
-      label: "nginx: twee pods en een Service",
-      help: "nginx alleen binnen het cluster: andere pods bereiken hem als http://nginx.",
+      label: tr("c.kube.apply.nginx_twee_pods_en_een"),
+      help: tr("c.kube.apply.nginx_alleen_binnen_het_cluster"),
       yaml: [
         "apiVersion: apps/v1",
         "kind: Deployment",
@@ -1243,8 +1243,8 @@ function objectName(x: KubeApplyObject) {
 
 // managerHelp zegt welk programma achter de naam van een field manager zit.
 function managerHelp(m: string) {
-  if (m === "kubectl-client-side-apply") return "kubectl-client-side-apply is een gewone kubectl apply.";
-  if (m === "kubectl-edit") return "kubectl-edit is kubectl edit.";
+  if (m === "kubectl-client-side-apply") return tr("c.kube.apply.kubectl_client_side_apply_is");
+  if (m === "kubectl-edit") return tr("c.kube.apply.kubectl_edit_is_kubectl_edit");
   if (m === "kubectl" || m.startsWith("kubectl-")) return tr("c.kube.apply.is_kubectl", { m });
   if (m.startsWith("helm")) return tr("c.kube.apply.is_helm", { m });
   return "";

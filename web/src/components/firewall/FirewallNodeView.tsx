@@ -132,7 +132,7 @@ export function PlanView({ n }: { n: FirewallNode }) {
           )}
           {n.status && !n.status.active && (
             <p className="mt-1 text-xs text-slate-500">
-              {tr("c.firewall.firewallnodeview.bij_toepassen_gaat_ufw_aan")}{!n.status.installed && " ufw wordt eerst geïnstalleerd."}
+              {tr("c.firewall.firewallnodeview.bij_toepassen_gaat_ufw_aan")}{!n.status.installed && tr("c.firewall.firewallnodeview.ufw_wordt_eerst_geinstalleerd")}
             </p>
           )}
           {d.foreign.length > 0 && (
@@ -205,7 +205,7 @@ export function NodeActions({ n, onMsg, compact }: { n: FirewallNode; onMsg: (m:
           {tr("c.firewall.firewallnodeview.laatste_taak")}</Link>
       )}
       {confirmDisable && (
-        <Modal title={`ufw uitschakelen op ${n.hostname}?`} onClose={() => setConfirmDisable(false)}>
+        <Modal title={tr("c.firewall.firewallnodeview.ufw_uitschakelen_op", { hostname: n.hostname })} onClose={() => setConfirmDisable(false)}>
           <p className="text-sm">
             {tr("c.firewall.firewallnodeview.alle_poorten_staan_dan_open")}</p>
           <div className="mt-4 flex justify-end gap-2">
@@ -217,7 +217,7 @@ export function NodeActions({ n, onMsg, compact }: { n: FirewallNode; onMsg: (m:
                 disable.mutate(n.node_id, {
                   onSuccess: () => {
                     setConfirmDisable(false);
-                    onMsg("ufw is uitgeschakeld.");
+                    onMsg(tr("c.firewall.firewallnodeview.ufw_is_uitgeschakeld"));
                   },
                   onError: (e) => {
                     setConfirmDisable(false);
@@ -272,7 +272,7 @@ export function FirewallNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
                   : <span className="font-mono text-xs">{open.map((e) => (e.port ? `${e.port}/${e.proto}` : e.proto)).join(", ")}</span>
                 </>
               )}
-              {tr("c.firewall.firewallnodeview.stand", { v: modeLabel[n.mode] })}{n.applied_at && `, laatst toegepast ${ago(n.applied_at)}`}.
+              {tr("c.firewall.firewallnodeview.stand", { v: modeLabel[n.mode] })}{n.applied_at && tr("c.firewall.firewallnodeview.laatst_toegepast", { v: ago(n.applied_at) })}.
             </p>
             {n.apply_error && <Alert>{n.apply_error}</Alert>}
             {n.diff && n.diff.add.length + n.diff.adopt.length + n.diff.remove.length > 0 && (

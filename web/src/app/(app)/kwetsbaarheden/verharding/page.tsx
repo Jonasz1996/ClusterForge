@@ -31,9 +31,9 @@ import { tr } from "@/lib/tr";
 // bevestigt dat je nog kan inloggen.
 
 const tabs = [
-  { key: "nodes", label: "Per node" },
-  { key: "regels", label: "Per regel" },
-  { key: "oplossingen", label: "Oplossingen" },
+  { key: "nodes", label: tr("common.per_node") },
+  { key: "regels", label: tr("p.kwetsbaarheden.verharding.per_regel") },
+  { key: "oplossingen", label: tr("p.kwetsbaarheden.verharding.oplossingen") },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
