@@ -139,10 +139,21 @@ func TestRenderCssthema(t *testing.T) {
 		"public_base_url": "https://css.example.be", "trusted_proxies": "192.0.2.10", "http_toegang": "192.0.2.0/24,198.51.100.7"})
 	filesN, _ := npmFiles(t, tplN, cN)
 	for _, w := range []string{"SECRET_KEY=sleutel-van-de-template", "DASHBOARD_HOST=cssthema.example.be",
-		"PUBLIC_BASE_URL=https://css.example.be", "TRUSTED_PROXIES=192.0.2.10", "HTTP_ALLOW_FROM=192.0.2.0/24,198.51.100.7"} {
+		"PUBLIC_BASE_URL=https://css.example.be", "TRUSTED_PROXIES=192.0.2.10", "HTTP_ALLOW_FROM=192.0.2.0/24,198.51.100.7",
+		// Bug 14/12: behouden betekent niets in een nieuw cluster.
+		"AUTH_MODE=lokaal"} {
 		if !strings.Contains(filesN[ctBase], w) {
 			t.Errorf("nieuw cluster: base.env mist %q:\n%s", w, filesN[ctBase])
 		}
+	}
+
+	if _, c := ctContext(t, nil); strings.Contains(func() map[string]string { f, _ := npmFiles(t, tpl, c); return f }()[ctBase], "AUTH_MODE") {
+		t.Error("overname met behouden: AUTH_MODE in base.env")
+	}
+	// Bug 14/12: een nieuw cluster zonder trusted_proxies weigert elk verzoek.
+	if _, err := tpl.Validate(map[string]any{"vip": "192.0.2.160", "db_vip": "192.0.2.161", "nieuw": true}); err == nil ||
+		!strings.Contains(err.Error(), "verplicht als Nieuw cluster") {
+		t.Errorf("nieuw zonder trusted_proxies: %v", err)
 	}
 
 	for _, bad := range []map[string]any{{"nodes": 2}, {"version": "main; rm -rf /"}, {"public_base_url": "javascript:alert(1)"},

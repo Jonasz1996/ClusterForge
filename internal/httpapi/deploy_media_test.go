@@ -79,8 +79,18 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 	}, &res); s != http.StatusAccepted {
 		t.Fatalf("uitrollen: %d", s)
 	}
-	if j := waitJobLong(t, c, res.Job.ID); j.Status != "succeeded" {
+	j := waitJobLong(t, c, res.Job.ID)
+	if j.Status != "succeeded" {
 		t.Fatalf("uitrol: %s %s", j.Status, j.Error)
+	}
+	// Bug 14/12: de database van de template (en haar gebruiker) komt vóór
+	// de controle, want keepalived zet het VIP pas als ze antwoordt.
+	var steps []string
+	for _, st := range j.Steps {
+		steps = append(steps, st.Name)
+	}
+	if got := strings.Join(steps, " | "); !strings.Contains(got, "Database van de template klaarzetten | Controleren of het cluster werkt") {
+		t.Fatalf("stappen: %s", got)
 	}
 	conf, err := os.ReadFile(filepath.Join(g.hosts["mp1"].Root, "etc/keepalived/keepalived.conf"))
 	if err != nil || !strings.Contains(string(conf), "include /etc/keepalived/conf.d/*.conf\n") {
@@ -89,14 +99,10 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 
 	base := "/api/v1/clusters/" + res.ClusterID + "/components"
 	var comps list[componentView]
-	eventually(t, "database erbij", func() bool {
-		c.do("GET", base, nil, &comps)
-		return len(comps.Items) == 1 && comps.Items[0].JobID != nil
-	})
-	if j := waitJobLong(t, c, *comps.Items[0].JobID); j.Status != "succeeded" {
-		t.Fatalf("database: %s %s", j.Status, j.Error)
-	}
 	c.do("GET", base, nil, &comps)
+	if len(comps.Items) != 1 || comps.Items[0].JobID == nil {
+		t.Fatalf("database niet vóór het einde van de uitrol: %+v", comps.Items)
+	}
 	cv := comps.Items[0]
 	var hosts []string
 	for _, nd := range cv.Nodes {
@@ -120,8 +126,9 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 		!strings.Contains(string(b), "- host all all 172.16.0.0/12 scram-sha-256\n") || !strings.Contains(string(b), "- host all all 10.0.20.69/32 scram-sha-256\n") {
 		t.Fatalf("pg_hba: %v\n%s", err, b)
 	}
-	// De gebruiker platform met zijn databases, op de primary.
-	eventually(t, "gebruiker en databases", func() bool {
+	// De gebruiker platform met zijn databases, op de primary: al vóór het
+	// einde van de uitrol.
+	func() {
 		var ok bool
 		g.hosts["mp1"].Locked(func() {
 			p := g.hosts["mp1"].Postgres
@@ -138,6 +145,13 @@ func TestDeployMediaPlatformExisting(t *testing.T) {
 			}
 			ok = dbs["platform"] && dbs["seaweedfs"] && user
 		})
-		return ok
-	})
+		if !ok {
+			t.Fatal("gebruiker en databases niet vóór het einde van de uitrol")
+		}
+	}()
+	var n int
+	_ = e.pool.QueryRow(ctx, "SELECT count(*) FROM deploy_databases").Scan(&n)
+	if n != 0 {
+		t.Fatalf("%d wensen over", n)
+	}
 }

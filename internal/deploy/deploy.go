@@ -89,7 +89,22 @@ type Service struct {
 	// Kube vraagt voor de controle kube_ready de nodes op in Kubernetes.
 	// Zonder Kube faalt die controle.
 	Kube KubeNodes
+
+	// databaseBeforeCheck zet de database die de template meebrengt
+	// (Template.Database) vóór de controle; zie OnDatabaseBeforeCheck.
+	databaseBeforeCheck DatabaseStep
 }
+
+// DatabaseStep zet tijdens een uitrol (job j) de database van de template
+// klaar: toevoegen, wachten tot ze draait en de gebruikers maken. logf en
+// flush schrijven in de stap van de uitrol.
+type DatabaseStep func(ctx context.Context, j store.Job, logf func(string, ...any), flush func()) error
+
+// OnDatabaseBeforeCheck laat fn de database van de template klaarzetten
+// vóór de stap "Controleren of het cluster werkt" (bug 14/12): keepalived
+// zet het VIP van zo'n app pas als de database antwoordt, dus de controle
+// kon nooit slagen als de database pas na de uitrol kwam.
+func (s *Service) OnDatabaseBeforeCheck(fn DatabaseStep) { s.databaseBeforeCheck = fn }
 
 // KubeNodes geeft de namen uit want die geen Ready node zijn in de
 // Kubernetes-API van een cluster.

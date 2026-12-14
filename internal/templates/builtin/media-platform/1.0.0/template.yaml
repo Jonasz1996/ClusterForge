@@ -5,12 +5,13 @@ description: >-
   Het alles-in-één platform (github.com/Jonasz1996/alles-in-1-file-office-media-platform)
   op drie of meer nodes. Elke node draait SeaweedFS (master, volume server
   en filer, met de metadata van de filer in PostgreSQL) en mount de
-  bestanden op /srv/platform-data. Na de uitrol zet ClusterForge PostgreSQL
+  bestanden op /srv/platform-data. Vóór de controle van de uitrol zet ClusterForge PostgreSQL
   met Patroni en etcd op dezelfde nodes, met een eigen VIP dat de primary
   volgt, en maakt de databases platform en seaweedfs. Keepalived geeft het VIP aan
   één node, en alleen daar draait het platform (app, office en media); valt
   die weg, dan start het op de node die het VIP krijgt. Het platform start
-  pas nadat de overstap van één node klaar is (platform-ctl.sh overstap echt).
+  pas nadat de overstap van één node klaar is (platform-ctl.sh overstap echt;
+  een nieuw cluster zonder single: platform-ctl.sh overstap nieuw).
 cluster_type: generic
 
 # PostgreSQL (Patroni) op de nodes zelf, na de uitrol, met een eigen VIP op
@@ -1088,7 +1089,7 @@ syncs:
     timeout_seconds: 3600
 
 # Het VIP van het platform komt pas als de bestanden gemount zijn, en dat
-# wacht op de filer, dus op PostgreSQL, dat ClusterForge na de uitrol zet.
+# wacht op de filer, dus op PostgreSQL, dat ClusterForge vóór de controle van de uitrol zet.
 # De uitrol controleert daarom alleen de masters van SeaweedFS, en dat op
 # elke node zelf (laatste stap): de server mag poort 9333 van de nodes niet
 # kunnen bereiken (firewall tussen de VLAN's).
@@ -1122,6 +1123,7 @@ runbook:
   commands:
     - { title: "Stand van deze node (mount, SeaweedFS, platform, http)", run: "/usr/local/lib/clusterforge/platform-ctl.sh status", on: all }
     - { title: "Mount en platform netjes herstarten", run: "/usr/local/lib/clusterforge/platform-ctl.sh verfris", on: vip }
+    - { title: "Nieuw platform starten (nieuw cluster zonder single, eenmalig)", run: "/usr/local/lib/clusterforge/platform-ctl.sh overstap nieuw", on: vip }
     - { title: "Wie is de leider van de SeaweedFS-masters?", run: "curl -s http://127.0.0.1:9333/cluster/status" }
     - { title: "Geheugen van weed mount", run: "/usr/local/lib/clusterforge/platform-ctl.sh geheugen", on: all }
     - { title: "Nu een dump van de database maken", run: "/usr/local/lib/clusterforge/platform-ctl.sh db-backup", on: vip }

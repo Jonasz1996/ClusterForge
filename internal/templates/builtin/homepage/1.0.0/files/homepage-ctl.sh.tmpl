@@ -42,8 +42,10 @@
 #
 # Markering: COMMENT ON DATABASE homepage = "cf-homepage key=<vingerafdruk>
 # ready=<tijd> ...". De homepage start alleen met een markering en dezelfde
-# sleutel (secret.key). Geheimen komen nooit in de uitvoer: alleen de
-# vingerafdruk.
+# sleutel (secret.key); zonder markering alleen node 1 van een NIEUW cluster
+# (parameter nieuw, bug 14/12) met een lege database: die maakt de sleutel,
+# het setup-token en de instellingen, en de sync brengt ze naar de andere
+# nodes. Geheimen komen nooit in de uitvoer: alleen de vingerafdruk.
 set -u
 umask 022
 # CF_HP_* zijn er alleen voor de tests van ClusterForge.
@@ -65,6 +67,8 @@ REPO=https://github.com/Jonasz1996/homepage.git
 VIP='{{ .params.vip }}'
 DB_VIP='{{ .params.db_vip }}'
 VERSION='{{ .params.version }}'
+NIEUW='{{ .params.nieuw }}'
+NPM_IP='{{ with .params.npm_ip }}{{ . }}{{ end }}'
 INDEX='{{ .node.index }}'
 ME='{{ .node.hostname }}'
 # De andere nodes van het cluster (voor ufw).
@@ -105,6 +109,7 @@ metafield() { echo "$1" | tr ' ' '\n' | sed -n "s/^$2=//p" | head -n 1; }
 ready() { [ -n "$(metafield "$(db_meta 2>/dev/null)" ready)" ]; }
 
 keyhash() { sha256sum < "$CF/secret.key" | cut -c1-16; }
+primary_hier() { [ "$(supg -d postgres -c 'SELECT pg_is_in_recovery()' 2>/dev/null)" = f ]; }
 urlenc() { python3 -I -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read(), safe=""))'; }
 
 # Wat de homepage niet van de oude node overneemt: de database, de paden
@@ -434,10 +439,63 @@ waiting() {
   fi
   meta=$(db_meta 2>/dev/null) || return 1
   if [ -z "$(metafield "$meta" ready)" ]; then
+    if [ "$NIEUW" = true ]; then
+      # De primary zet TimescaleDB aan in de lege database (alleen een
+      # superuser mag dat); node 1 neemt haar daarna in gebruik.
+      ts_extensie_aan > /dev/null 2>&1
+      [ "$INDEX" = 1 ] && return 1
+      echo "nieuw cluster: node 1 neemt de lege database eerst in gebruik"
+      return 0
+    fi
     echo "de homepage is nog niet overgenomen (homepage-ctl.sh overnemen)"
     return 0
   fi
   return 1
+}
+
+# ------------------------------------------------------------ nieuw cluster
+# ts_extensie_aan: TimescaleDB in de database van het cluster. Alleen de
+# primary kan haar aanzetten (als postgres); 1 als ze er niet is en deze
+# node de primary niet is.
+ts_extensie() { [ "$(pg -c "SELECT count(*) FROM pg_extension WHERE extname = 'timescaledb'" 2>/dev/null)" = 1 ]; }
+ts_extensie_aan() {
+  [ -n "${CF_HP_TEST:-}" ] && [ -z "${CF_HP_TEST_TS:-}" ] && return 0
+  ts_extensie && return 0
+  primary_hier || return 1
+  supg -d "$(b POSTGRES_DB)" -c "CREATE EXTENSION IF NOT EXISTS timescaledb" > /dev/null
+}
+# nieuw_instellingen: de sleutel, het setup-token en de instellingen van een
+# nieuw cluster in $CF (0600), zoals install.sh van de homepage ze maakt.
+# Wat er al staat, blijft (een tweede poging maakt geen nieuwe sleutel).
+nieuw_instellingen() {
+  mkdir -p "$CF" && chmod 0700 "$CF" || return 1
+  if [ ! -s "$CF/secret.key" ]; then
+    (umask 077 && head -c 32 /dev/urandom | base64 | tr '+/' '-_' > "$CF/secret.key") || return 1
+  fi
+  if [ ! -s "$CF/setup-token" ]; then
+    (umask 077 && openssl rand -hex 12 > "$CF/setup-token") || return 1
+  fi
+  if [ ! -s "$CF/homepage.env" ]; then
+    tmp=$CF/.homepage.env.$$
+    (
+      umask 077
+      echo "# Nieuw cluster ($ME, $(date -u +%FT%TZ)); daarna gaat dit bestand met de sync naar de andere nodes."
+      [ -s "$CODE/deploy/homepage.env.example" ] && grep -E '^[A-Z][A-Z0-9_]*=' "$CODE/deploy/homepage.env.example" | grep -Ev "$NOT_TAKEN"
+      [ -n "$NPM_IP" ] && echo "HOMEPAGE_NPM_IP=$NPM_IP"
+    ) > "$tmp" && mv -f "$tmp" "$CF/homepage.env" || { rm -f "$tmp"; return 1; }
+  fi
+  return 0
+}
+# nieuw_in_gebruik: node 1 van een nieuw cluster neemt de lege database in
+# gebruik (voorstart, geen markering).
+nieuw_in_gebruik() {
+  [ "$INDEX" = 1 ] || fail "nieuw cluster: alleen node 1 neemt de lege database in gebruik; $API wacht"
+  tables=$(db_tables) || fail "tabellen tellen in de database"
+  [ "$tables" = 0 ] || fail "nieuw cluster: de database heeft al $tables tabellen maar geen markering; kijk na wat erin staat (homepage-ctl.sh status), ClusterForge overschrijft niets"
+  ts_extensie_aan || fail "nieuw cluster: TimescaleDB staat nog niet aan in de database; de primary van PostgreSQL zet haar aan, $API probeert het over 15 s opnieuw"
+  nieuw_instellingen || fail "nieuw cluster: sleutel en instellingen maken in $CF"
+  say "Nieuw cluster: de lege database in gebruik nemen"
+  db_mark "cf-homepage key=$(keyhash) ready=$(date +%s) new=$ME" || fail "markering zetten"
 }
 wacht() {
   if why=$(waiting); then
@@ -489,8 +547,12 @@ voorstart() {
     fail "de oude homepage draait nog op deze node; cf-homepage-api start pas na homepage-ctl.sh overnemen"
   fi
   meta=$(db_meta) || fail "de database op $DB_VIP antwoordt niet (nog niet toegevoegd, of Patroni zonder primary); cf-homepage-api probeert het over 15 s opnieuw"
-  [ -n "$(metafield "$meta" ready)" ] ||
-    fail "de homepage is nog niet overgenomen (geen markering). Commando op de node met de oude homepage: homepage-ctl.sh overnemen; cf-homepage-api wacht"
+  if [ -z "$(metafield "$meta" ready)" ]; then
+    [ "$NIEUW" = true ] ||
+      fail "de homepage is nog niet overgenomen (geen markering). Commando op de node met de oude homepage: homepage-ctl.sh overnemen; cf-homepage-api wacht"
+    nieuw_in_gebruik
+    meta=$(db_meta) || fail "de database antwoordt niet meer"
+  fi
   [ -s "$CF/secret.key" ] || fail "geen secret.key op deze node; na een overname komt hij met de sync homepage-instellingen van de VIP-node"
   want=$(metafield "$meta" key)
   if [ "$want" != "$(keyhash)" ]; then
@@ -660,11 +722,10 @@ ts_jobs_set() {
     [ -n "$id" ] && { "$@" -c "SELECT alter_job($id, scheduled => $how)" > /dev/null || return 1; }
   done < "$file"
 }
-primary_hier() { [ "$(supg -d postgres -c 'SELECT pg_is_in_recovery()' 2>/dev/null)" = f ]; }
-
 overnemen() {
   force=
   [ "${1:-}" = --andere-versie ] && force=1
+  [ "$NIEUW" != true ] || fail "dit cluster is als nieuw cluster uitgerold; een overname kan alleen in een cluster zonder die keuze"
   has_oud || fail "hier draait geen oude homepage ($OUD_UNIT); doe de overname op de node waar de oude homepage draait"
   voorbereid || fail "de oude homepage is nog niet klaargezet (homepage-ctl.sh voorbereiden, normaal een stap van de uitrol)"
   has_ip "$VIP" || fail "het VIP $VIP staat niet op deze node; de oude homepage hoort het VIP te bedienen tot de overname (keepalived?)"
@@ -1196,7 +1257,7 @@ status() {
   else
     echo "database:    antwoordt niet"
   fi
-  if [ -s "$CF/secret.key" ]; then echo "sleutel:     overgenomen ($(keyhash))"; else echo "sleutel:     nog geen (wacht op de overname)"; fi
+  if [ -s "$CF/secret.key" ]; then echo "sleutel:     $(keyhash)"; elif [ "$NIEUW" = true ]; then echo "sleutel:     nog geen (nieuw cluster: node 1 maakt hem, de sync brengt hem hier)"; else echo "sleutel:     nog geen (wacht op de overname)"; fi
   echo "TimescaleDB: $(ts_want || true)"
   echo "versie:      $VERSION (gebouwd: $(cut -d' ' -f2 "$STATE/gebouwd" 2>/dev/null || echo nog niet), op GitHub nu: $(laatste_commit || true))"
   # Backlog 316: draait de gebouwde commit? Het versiebestand dat de api

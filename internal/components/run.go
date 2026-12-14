@@ -32,6 +32,9 @@ type jobParams struct {
 	Order       []uuid.UUID `json:"order,omitempty"`
 	Restart     bool        `json:"restart,omitempty"`
 	Join        []uuid.UUID `json:"join,omitempty"`
+	// FromDeploy: de uitrol van het cluster voegde de database toe en maakt
+	// de gebruikers (Template.Database.Steps) zelf, vóór haar controle.
+	FromDeploy bool `json:"from_deploy,omitempty"`
 }
 
 // Marker is het merkteken dat een node meedoet in het Galera-cluster met

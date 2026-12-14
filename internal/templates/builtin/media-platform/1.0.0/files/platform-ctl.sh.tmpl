@@ -510,10 +510,21 @@ sync_data() {
 overstap() {
   mode=${1:-}
   bron=${2:-/opt/platform/data/platform}
-  case "$mode" in proef|echt) ;; *) fail "gebruik: $0 overstap proef|echt [datamap]" ;; esac
+  case "$mode" in proef|echt|nieuw) ;; *) fail "gebruik: $0 overstap proef|echt [datamap] | overstap nieuw" ;; esac
   say "Controles"
   [ -f "$ACTIVE" ] && fail "het cluster draait al (overstap gedaan op $(cat "$ACTIVE"))"
   gemount || fail "$DATA is niet gemount (journalctl -u cf-platform-mount)"
+  if [ "$mode" = nieuw ]; then
+    # Een nieuw platform zonder single (bug 14/12): niets te kopiëren; de
+    # app maakt bij de eerste start zelf haar schema in PostgreSQL.
+    [ -f "$bron/platform.db" ] && fail "op deze machine staat een single ($bron/platform.db); neem die over met overstap proef en overstap echt"
+    docker image inspect cf-platform:local >/dev/null 2>&1 || fail "image cf-platform:local ontbreekt; rol het cluster eerst uit"
+    date -Iseconds > "$ACTIVE" || fail "markering $ACTIVE zetten"
+    overgestapt
+    say "Nieuw platform. Het start op de node met het VIP ($VIP)."
+    if has_vip; then systemctl start cf-platform && systemctl --no-pager status cf-platform | head -n 3; fi
+    return 0
+  fi
   [ -f "$bron/platform.db" ] || fail "geen $bron/platform.db: draait de single-node op deze machine?"
   docker image inspect cf-platform:local >/dev/null 2>&1 || fail "image cf-platform:local ontbreekt; rol het cluster eerst uit"
   command -v rsync >/dev/null || fail "rsync ontbreekt"
@@ -2520,7 +2531,7 @@ case "${1:-}" in
     overstap "$@"
     ;;
   *)
-    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
+    echo "gebruik: $0 up|down|check|master|backup|unchanged|restart-if-changed|db-backup|status|modellen|virusscan|geo|replicatie|mapregels|sleutels-klaar|compose|overstap (proef|echt|nieuw)|mount|geheugen|mount-debug|verfris|backup-pauze|backup-hervat|mappen|camera-koppel|ai-koppel|webfilter|printserver" >&2
     exit 2
     ;;
 esac

@@ -215,6 +215,7 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 	// 'Database erbij' bij Cluster uitrollen.
 	if dep != nil {
 		dep.OnFinished(s.deployFinished)
+		dep.OnDatabaseBeforeCheck(s.databaseBeforeCheck)
 	}
 	// De database-instructies van een samengesteld cluster (fase 9): als de
 	// database er is, en na het toepassen van een nieuwe versie.

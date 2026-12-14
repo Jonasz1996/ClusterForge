@@ -340,7 +340,7 @@ voorstart() {
     if [ "$INDEX" != 1 ] || [ "$tables" != 0 ]; then
       fail "nieuw cluster: alleen node 1 neemt een lege database in gebruik ($tables tabellen); cf-cssthema-api wacht"
     fi
-    for v in SECRET_KEY DASHBOARD_HOST PUBLIC_BASE_URL; do
+    for v in SECRET_KEY DASHBOARD_HOST PUBLIC_BASE_URL TRUSTED_PROXIES; do
       [ -n "$(settings | sed -n "s/^$v=//p")" ] || fail "nieuw cluster: $v ontbreekt (Wijzigen → parameters)"
     done
     say "Nieuw cluster: de lege database in gebruik nemen"

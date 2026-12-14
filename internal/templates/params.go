@@ -39,6 +39,10 @@ type Param struct {
 	// DefaultMaxLength, hoogstens MaxMaxLength). Bugs 7/12 punt 5:
 	// mynetworks van postfix-relay met 15 VLAN's paste niet in 200 tekens.
 	MaxLength int `yaml:"max_length"`
+	// RequiredIf is een bool-parameter: staat die bij een nieuwe uitrol aan,
+	// dan mag deze niet leeg zijn (bug 14/12: trusted_proxies van een nieuw
+	// cssthema-cluster).
+	RequiredIf string `yaml:"required_if"`
 
 	re *regexp.Regexp
 }
@@ -312,6 +316,20 @@ func (t *Template) validate(input map[string]any, generate bool, masked ...strin
 	for k := range input {
 		if !known[k] {
 			return nil, FieldError{k, "onbekende parameter " + k}
+		}
+	}
+	if generate {
+		for _, p := range t.Params {
+			if p.RequiredIf == "" || out[p.RequiredIf] != true {
+				continue
+			}
+			if v := out[p.Name]; v == nil || fmt.Sprint(v) == "" {
+				label := p.RequiredIf
+				if c, ok := t.Param(p.RequiredIf); ok {
+					label = c.Label
+				}
+				return nil, FieldError{p.Name, fmt.Sprintf("%s is verplicht als %s aan staat", p.Label, label)}
+			}
 		}
 	}
 	return out, nil
