@@ -276,6 +276,10 @@ jobs:
             VERSION=${{ steps.tags.outputs.version }}
             COMMIT=${{ github.event.pull_request.head.sha || github.sha }}
             BUILD_DATE=${{ steps.tags.outputs.date }}
+          # Agents ondertekenen (14/12); leeg bij een fork: dan niet ondertekend.
+          secrets: |
+            cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
+            cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
           tags: ${{ steps.tags.outputs.list }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
@@ -305,3 +309,9 @@ jobs:
             test -s agents/$bin
             (cd agents && sha256sum -c $bin.sha256)
           done
+          test -s agents/cf-agent.manifest
+          if [ -f agents/cf-agent.manifest.minisig ]; then
+            echo "agents ondertekend:"; cat agents/minisign.pub
+          else
+            echo "::warning::agents niet ondertekend: zet het geheim CF_AGENT_SIGNING_KEY (zie docs/agent-ondertekening.md)"
+          fi

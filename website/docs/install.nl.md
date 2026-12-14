@@ -50,3 +50,7 @@ docker compose up -d --build
 ```
 
 Bouwen vraagt ongeveer 3 GB geheugen. De volledige Nederlandse handleiding staat in `docs/handleiding.md` in de repository.
+
+## Agents op je nodes
+
+Zie [Agents](agents.md): installeren met een ondertekende, vastgezette `agent.sh`.

@@ -63,3 +63,7 @@ docker compose up -d --build
 ```
 
 Building needs about 3 GB of memory.
+
+## Agents on your nodes
+
+See [Agents](agents.md): install with a signed, pinned `agent.sh`.

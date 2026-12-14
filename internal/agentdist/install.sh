@@ -19,6 +19,21 @@
 # vertrouwd netwerk: wie het verkeer kan onderscheppen, kan anders root-
 # commando's naar deze machine sturen.
 #
+# Ondertekend (14/12): de server biedt naast de binaries cf-agent.manifest
+# aan, met versie, protocol en sha256 per binary, en een minisign-
+# handtekening daarover. Het script controleert die handtekening met de
+# publieke sleutel (minisign als dat er is, anders openssl 3), en of de
+# binary klopt met het manifest én met zijn .sha256. Opties:
+#   --version V      installeer exact versie V, anders stoppen (standaard de
+#                    versie die deze server aanbiedt)
+#   --pubkey RW...   eis een handtekening met deze sleutel (standaard de
+#                    sleutel van deze server; zet hem zelf vast vanuit de
+#                    release-notes als je de server niet vertrouwt)
+#   --skip-signature alleen de sha256 controleren (niet aangeraden)
+# Biedt de server geen ondertekende agents aan (eigen build zonder sleutel),
+# dan meldt het script dat en controleert het alleen de sha256, tenzij
+# --pubkey gegeven is: dan stopt het.
+#
 # Beide plaatsen cf-agent-fault-clear.service: die draait bij het opstarten
 # de storingen van een rampoefening terug die nog in de state staan, ook als
 # de agent zelf niet start.
@@ -29,6 +44,12 @@ TOKEN=""
 NO_ENROLL=0
 UPGRADE=0
 ALLOW_HTTP=0
+PIN=""
+PUBKEY=""
+SKIP_SIG=0
+# Deze twee regels vult de server in bij het serveren (agentdist.InstallScript).
+CF_PUBKEY_DEFAULT=""
+CF_PIN_DEFAULT=""
 # CF_INSTALL_ROOT zet alles onder een andere map; alleen voor de tests.
 ROOT="${CF_INSTALL_ROOT:-}"
 BIN="$ROOT/usr/local/bin/cf-agent"
@@ -40,6 +61,9 @@ while [ $# -gt 0 ]; do
 	--no-enroll) NO_ENROLL=1; shift ;;
 	--upgrade) UPGRADE=1; shift ;;
 	--allow-http) ALLOW_HTTP=1; shift ;;
+	--version) PIN="${2:-}"; shift 2 ;;
+	--pubkey) PUBKEY="${2:-}"; shift 2 ;;
+	--skip-signature) SKIP_SIG=1; shift ;;
 	*) echo "onbekende optie: $1" >&2; exit 2 ;;
 	esac
 done
@@ -62,6 +86,134 @@ http://*)
 	;;
 *) echo "--server moet beginnen met https://" >&2; exit 2 ;;
 esac
+PUBKEY_GIVEN=0
+[ -n "$PUBKEY" ] && PUBKEY_GIVEN=1
+PUBKEY="${PUBKEY:-$CF_PUBKEY_DEFAULT}"
+PIN="${PIN:-$CF_PIN_DEFAULT}"
+case "$PIN" in
+*[!0-9A-Za-z._+-]*) echo "--version bevat ongeldige tekens" >&2; exit 2 ;;
+esac
+
+fetch() {
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL "$1" -o "$2"
+	else
+		wget -qO "$2" "$1"
+	fi
+}
+
+sha_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | cut -d' ' -f1
+	else
+		sha256 -q "$1"
+	fi
+}
+
+# sig_verify BESTAND HANDTEKENING SLEUTEL controleert een minisign-
+# handtekening: met minisign als dat er is, anders met openssl (3.0 of
+# nieuwer: Ed25519 en BLAKE2b-512). 0 = geldig, 1 = ongeldig, 3 = geen
+# gereedschap om te controleren.
+sig_verify() {
+	# CF_INSTALL_NO_MINISIGN doet alsof minisign ontbreekt; alleen voor de tests.
+	if [ -z "${CF_INSTALL_NO_MINISIGN:-}" ] && command -v minisign >/dev/null 2>&1; then
+		minisign -Vq -m "$1" -x "$2" -P "$3" >/dev/null 2>&1 && return 0
+		return 1
+	fi
+	command -v openssl >/dev/null 2>&1 || return 3
+	d="$TMP/sig"
+	mkdir -p "$d"
+	printf '%s\n' "$3" | base64 -d >"$d/pk" 2>/dev/null || return 1
+	[ "$(wc -c <"$d/pk" | tr -d ' ')" = 42 ] && [ "$(head -c 2 "$d/pk")" = Ed ] || return 1
+	sed -n 2p "$2" | base64 -d >"$d/sig" 2>/dev/null || return 1
+	[ "$(wc -c <"$d/sig" | tr -d ' ')" = 74 ] || return 1
+	# Dezelfde sleutel-ID in sleutel en handtekening.
+	tail -c +3 "$d/pk" | head -c 8 >"$d/id.pk"
+	tail -c +3 "$d/sig" | head -c 8 >"$d/id.sig"
+	cmp -s "$d/id.pk" "$d/id.sig" || return 1
+	tail -c 64 "$d/sig" >"$d/sig.raw"
+	# Ed25519-sleutel als DER (SubjectPublicKeyInfo) voor openssl.
+	{ printf '\060\052\060\005\006\003\053\145\160\003\041\000'; tail -c 32 "$d/pk"; } >"$d/pk.der"
+	openssl pkey -pubin -inform DER -in "$d/pk.der" -out "$d/pk.pem" >/dev/null 2>&1 || return 3
+	case "$(head -c 2 "$d/sig")" in
+	ED) openssl dgst -blake2b512 -binary "$1" >"$d/msg" 2>/dev/null || return 3 ;;
+	Ed) cp "$1" "$d/msg" ;;
+	*) return 1 ;;
+	esac
+	if openssl pkeyutl -verify -pubin -inkey "$d/pk.pem" -rawin -in "$d/msg" -sigfile "$d/sig.raw" >"$d/out" 2>&1; then
+		return 0
+	fi
+	# openssl ouder dan 3.0 kent -rawin niet: dat is geen ongeldige handtekening.
+	grep -Eqi 'rawin|unknown option|not supported' "$d/out" && return 3
+	return 1
+}
+
+# download_agent NAAM haalt de binary NAAM naar $TMP/cf-agent en
+# controleert de sha256 en, als de server ondertekent, de handtekening en
+# de versie. Zet VERSION_GOT.
+download_agent() {
+	name="$1"
+	echo "cf-agent downloaden (${name#cf-agent-})"
+	fetch "$SERVER/downloads/$name" "$TMP/cf-agent"
+	fetch "$SERVER/downloads/$name.sha256" "$TMP/cf-agent.sha256"
+	EXPECTED="$(cut -d' ' -f1 "$TMP/cf-agent.sha256")"
+	ACTUAL="$(sha_of "$TMP/cf-agent")"
+	if [ "$EXPECTED" != "$ACTUAL" ]; then
+		echo "checksum klopt niet; download afgebroken" >&2
+		exit 1
+	fi
+	VERSION_GOT=""
+	if [ "$SKIP_SIG" = 1 ]; then
+		echo "let op: handtekening NIET gecontroleerd (--skip-signature); alleen de sha256" >&2
+		return 0
+	fi
+	if ! fetch "$SERVER/downloads/cf-agent.manifest" "$TMP/manifest" 2>/dev/null ||
+		! fetch "$SERVER/downloads/cf-agent.manifest.minisig" "$TMP/manifest.minisig" 2>/dev/null; then
+		if [ "$PUBKEY_GIVEN" = 1 ]; then
+			echo "deze server biedt geen ondertekende agent aan, en --pubkey eist er een; afgebroken" >&2
+			exit 1
+		fi
+		echo "let op: deze server biedt geen ondertekende agent aan (eigen build zonder sleutel); alleen de sha256 is gecontroleerd" >&2
+		if [ -n "$PIN" ]; then
+			chmod 0755 "$TMP/cf-agent"
+			VERSION_GOT="$("$TMP/cf-agent" version 2>/dev/null || true)"
+			if [ "$PIN" != "$VERSION_GOT" ]; then
+				echo "de server biedt versie ${VERSION_GOT:-onbekend} aan, niet de vastgezette $PIN; afgebroken" >&2
+				exit 1
+			fi
+		fi
+		return 0
+	fi
+	if [ -z "$PUBKEY" ]; then
+		echo "de server ondertekent zijn agents, maar dit script kent geen publieke sleutel; geef --pubkey" >&2
+		exit 1
+	fi
+	rc=0
+	sig_verify "$TMP/manifest" "$TMP/manifest.minisig" "$PUBKEY" || rc=$?
+	case "$rc" in
+	0) ;;
+	3)
+		echo "kan de handtekening niet controleren: installeer minisign of openssl 3 (apt install minisign), of draai met --skip-signature" >&2
+		exit 1
+		;;
+	*)
+		echo "handtekening van de agent klopt NIET met sleutel $PUBKEY; afgebroken" >&2
+		exit 1
+		;;
+	esac
+	SIGNED="$(awk -v n="$name" '$1 == "sha256" && $3 == n { print $2 }' "$TMP/manifest")"
+	VERSION_GOT="$(awk '$1 == "version" { print $2 }' "$TMP/manifest")"
+	if [ -z "$SIGNED" ] || [ "$SIGNED" != "$ACTUAL" ]; then
+		echo "binary $name staat niet (zo) in het ondertekende manifest; afgebroken" >&2
+		exit 1
+	fi
+	if [ -n "$PIN" ] && [ "$PIN" != "$VERSION_GOT" ]; then
+		echo "de server biedt versie $VERSION_GOT aan, niet de vastgezette $PIN; afgebroken" >&2
+		exit 1
+	fi
+	echo "handtekening klopt: cf-agent $VERSION_GOT"
+}
+
 # install_freebsd installeert cf-agent op FreeBSD, in de praktijk OPNsense
 # (fase 34): een rc.d-script onder daemon(8), aangezet in /etc/rc.conf.d.
 # OPNsense start bij het opstarten (en na "reload all") elk rc.d-script dat
@@ -85,19 +237,7 @@ install_freebsd() {
 	SERVER="${SERVER%/}"
 	TMP="$(mktemp -d)"
 	trap 'rm -rf "$TMP"' EXIT
-	echo "cf-agent downloaden (freebsd-amd64)"
-	curl -fsSL "$SERVER/downloads/cf-agent-freebsd-amd64" -o "$TMP/cf-agent"
-	curl -fsSL "$SERVER/downloads/cf-agent-freebsd-amd64.sha256" -o "$TMP/cf-agent.sha256"
-	EXPECTED="$(cut -d' ' -f1 "$TMP/cf-agent.sha256")"
-	if command -v sha256 >/dev/null 2>&1; then
-		ACTUAL="$(sha256 -q "$TMP/cf-agent")"
-	else
-		ACTUAL="$(sha256sum "$TMP/cf-agent" | cut -d' ' -f1)"
-	fi
-	if [ "$EXPECTED" != "$ACTUAL" ]; then
-		echo "checksum klopt niet; download afgebroken" >&2
-		exit 1
-	fi
+	download_agent cf-agent-freebsd-amd64
 	mkdir -p "$ROOT/usr/local/bin" "$ROOT/usr/local/etc/rc.d" "$ROOT/etc/rc.conf.d"
 	OLD="$("$BIN" version 2>/dev/null || echo geen)"
 	install -m 0755 "$TMP/cf-agent" "$BIN.new"
@@ -177,23 +317,7 @@ SERVER="${SERVER%/}"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-fetch() {
-	if command -v curl >/dev/null 2>&1; then
-		curl -fsSL "$1" -o "$2"
-	else
-		wget -qO "$2" "$1"
-	fi
-}
-
-echo "cf-agent downloaden ($ARCH)"
-fetch "$SERVER/downloads/cf-agent-linux-$ARCH" "$TMP/cf-agent"
-fetch "$SERVER/downloads/cf-agent-linux-$ARCH.sha256" "$TMP/cf-agent.sha256"
-EXPECTED="$(cut -d' ' -f1 "$TMP/cf-agent.sha256")"
-ACTUAL="$(sha256sum "$TMP/cf-agent" | cut -d' ' -f1)"
-if [ "$EXPECTED" != "$ACTUAL" ]; then
-	echo "checksum klopt niet; download afgebroken" >&2
-	exit 1
-fi
+download_agent "cf-agent-linux-$ARCH"
 
 # fault_clear_unit plaatst de oneshot-unit die bij elke start achtergebleven
 # storingen terugdraait, voor het netwerk en de agent.

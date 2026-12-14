@@ -34,6 +34,16 @@ RUN for target in linux-amd64 linux-arm64 freebsd-amd64; do \
         -o /out/agents/cf-agent-$target ./cmd/cf-agent && \
       (cd /out/agents && sha256sum cf-agent-$target > cf-agent-$target.sha256) || exit 1; \
     done
+# Ondertekenen (14/12): cf-agent.manifest (versie, protocol, sha256) met een
+# minisign-handtekening. De geheime sleutel komt alleen als BuildKit-geheim
+# binnen (cf_agent_signing_key, uit het GitHub-geheim CF_AGENT_SIGNING_KEY) en
+# belandt in geen enkele laag. Zonder geheim: alleen het manifest, niet
+# ondertekend; met SIGN_REQUIRE=1 (release) is dat een fout.
+ARG SIGN_REQUIRE=
+RUN CGO_ENABLED=0 GOOS= GOARCH= go build -trimpath -o /tmp/cf-release-sign ./cmd/cf-release-sign
+RUN --mount=type=secret,id=cf_agent_signing_key,env=CF_AGENT_SIGNING_KEY \
+    --mount=type=secret,id=cf_agent_signing_password,env=CF_AGENT_SIGNING_PASSWORD \
+    /tmp/cf-release-sign agents -dir /out/agents -version "${VERSION}" ${SIGN_REQUIRE:+-require}
 # De map die de server met de scannercontainer deelt (aanmeldbestand).
 RUN mkdir -p /out/scanner
 
@@ -49,6 +59,11 @@ RUN apt-get update \
 COPY --from=server /out/agents/cf-agent-linux-${TARGETARCH} /usr/local/bin/cf-agent
 ENTRYPOINT ["/usr/local/bin/cf-agent"]
 CMD ["run"]
+
+# Alleen de agents (met manifest en handtekening), voor de bijlagen van een
+# GitHub Release: --target agents --output type=local,dest=...
+FROM scratch AS agents
+COPY --from=server /out/agents/ /
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=server /out/clusterforge-server /usr/local/bin/clusterforge-server

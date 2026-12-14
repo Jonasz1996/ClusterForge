@@ -647,7 +647,7 @@ func (s *Server) Handler() http.Handler {
 	// De nieuwe VIP-node haalt hier bij een verhuizing (fase 45) de dump en
 	// de hoofdsleutel, met de eenmalige sleutel van de taak.
 	r.Get("/selfexport/{token}/{what}", s.selfExport)
-	r.Get("/install/agent.sh", agentdist.InstallScript)
+	r.Get("/install/agent.sh", agentdist.InstallScript(s.cfg.AgentDir, s.cfg.AgentPubKey))
 	r.Get("/install/golden-image.sh", agentdist.GoldenImageScript)
 	r.Get("/install/ct-template.sh", agentdist.CTTemplateScript)
 	r.Get("/downloads/*", agentdist.Downloads(s.cfg.AgentDir))

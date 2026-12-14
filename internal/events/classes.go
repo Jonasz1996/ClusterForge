@@ -106,7 +106,7 @@ var classes = map[string]Class{
 	"job.cancel_requested": ClassInfo, "job.retried": ClassChange, "job.gates_skipped": ClassChange,
 
 	"agent.enrolled": ClassChange, "agent.enroll_failed": ClassInfo, "agent.command": ClassChange,
-	"node.agent_upgraded": ClassChange, "node.agent_upgrade_failed": ClassInfo,
+	"node.agent_upgraded": ClassChange, "node.agent_upgrade_failed": ClassInfo, "node.agent_too_old": ClassInfo,
 	"settings.agent_upgrade_auto": ClassChange, "cluster.agent_upgrade_auto": ClassChange,
 	"settings.agent_upgrade_prod_auto": ClassChange, "settings.agent_upgrade_night_only": ClassChange, "agents.prod_upgrade_queued": ClassChange, "agents.prod_upgrade_stopped": ClassChange,
 	"docker.action_requested": ClassChange, "docker.console_opened": ClassInfo,

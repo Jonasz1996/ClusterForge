@@ -91,6 +91,9 @@ func (b *Bus) onHeartbeat(m *nats.Msg) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	// Een te oude agent blijft zichtbaar (en bij te werken), maar de rest
+	// van zijn berichten weigert de bus.
+	b.noteProtocol(nodeID, hb.ProtocolVersion)
 	if err := b.handleHeartbeat(ctx, nodeID, hb, clockOffset(sent, received)); err != nil {
 		b.log.Error("heartbeat verwerken mislukt", "node", nodeID, "err", err)
 		return
@@ -161,6 +164,9 @@ func (b *Bus) onFacts(m *nats.Msg) {
 		data, _ := json.Marshal(ack)
 		_ = m.Respond(data)
 	}
+	if b.refuse(m) {
+		return
+	}
 	var f protocol.Facts
 	nodeID, _, err := decode(m, protocol.TypeFacts, &f)
 	if err != nil {
@@ -181,6 +187,9 @@ func (b *Bus) onFacts(m *nats.Msg) {
 
 func (b *Bus) onMetrics(m *nats.Msg) {
 	if b.hooks.Metrics == nil {
+		return
+	}
+	if b.refuse(m) {
 		return
 	}
 	var batch protocol.Metrics

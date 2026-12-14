@@ -75,6 +75,10 @@ jobs:
             VERSION=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
             BUILD_DATE=${{ steps.meta.outputs.date }}
+            SIGN_REQUIRE=1
+          secrets: |
+            cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
+            cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
           tags: ${{ steps.meta.outputs.list }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -92,6 +96,32 @@ jobs:
             BUILD_DATE=${{ steps.meta.outputs.date }}
           tags: ${{ steps.meta.outputs.scanner }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      # De ondertekende agents als bijlage, en agent.sh met de publieke
+      # sleutel en deze versie vast ingevuld: de publieke installatie-
+      # instructie gebruikt die agent.sh van GitHub, niet die van de server.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: agents
+          platforms: linux/amd64
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            SIGN_REQUIRE=1
+          secrets: |
+            cf_agent_signing_key=${{ secrets.CF_AGENT_SIGNING_KEY }}
+            cf_agent_signing_password=${{ secrets.CF_AGENT_SIGNING_PASSWORD }}
+          outputs: type=local,dest=release-agents
+      - name: agent.sh met sleutel en versie
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          pub=$(sed -n 2p release-agents/minisign.pub)
+          echo "$pub" | grep -Eq '^[A-Za-z0-9+/=]{56}$' || { echo "::error::geen geldige minisign.pub"; exit 1; }
+          sed -e "s|^CF_PUBKEY_DEFAULT=\"\"$|CF_PUBKEY_DEFAULT=\"$pub\"|" -e "s|^CF_PIN_DEFAULT=\"\"$|CF_PIN_DEFAULT=\"$REF\"|" internal/agentdist/install.sh > agent.sh
+          grep -q "^CF_PUBKEY_DEFAULT=\"$pub\"$" agent.sh
+          grep -q "^CF_PIN_DEFAULT=\"$REF\"$" agent.sh
+          ls -l release-agents
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -100,4 +130,13 @@ jobs:
         run: |
           flags=""
           [ "$PRE" = true ] && flags="--prerelease"
-          gh release create "$REF" --title "ClusterForge $REF" --notes-file notes.md --verify-tag $flags install.sh
+          {
+            echo
+            echo "### Agent-ondertekening"
+            echo
+            echo "Publieke sleutel (minisign): \`$(sed -n 2p release-agents/minisign.pub)\`"
+            echo
+            echo "Controleren: \`minisign -Vm cf-agent.manifest -p minisign.pub\`, daarna \`sha256sum\` van de binary vergelijken met het manifest."
+          } >> notes.md
+          gh release create "$REF" --title "ClusterForge $REF" --notes-file notes.md --verify-tag $flags install.sh agent.sh \
+            release-agents/cf-agent-* release-agents/minisign.pub

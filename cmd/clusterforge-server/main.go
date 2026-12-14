@@ -34,6 +34,7 @@ import (
 	"github.com/Jonasz1996/clusterforge/internal/about"
 	"github.com/Jonasz1996/clusterforge/internal/agentbus"
 	"github.com/Jonasz1996/clusterforge/internal/agentconf"
+	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/agents"
 	"github.com/Jonasz1996/clusterforge/internal/agentupgrade"
 	"github.com/Jonasz1996/clusterforge/internal/aiops"
@@ -311,6 +312,7 @@ func serve() error {
 	}
 	defer bus.Close()
 	bus.SetFingerprintKey(box.Derive(secrets.PurposeFile))
+	bus.SetMinProtocol(cfg.AgentMinProtocol)
 	bus.SetJournalLogins(cfg.JournalLogins)
 	hub := live.NewHub(pool, log)
 	runner := jobs.NewRunner(pool, ev, log)
@@ -348,6 +350,17 @@ func serve() error {
 	hl.Changed = func() { eval.Kick(); dbs.Kick() }
 	// Agents bijwerken: met de knop, en vanzelf na een serverupdate.
 	upg := agentupgrade.NewService(pool, ev, log, runner, bus, cfg.AgentDir, version)
+	// Ondertekende agents (14/12): één keer bij de start nakijken.
+	switch m, err := agentdist.VerifyDir(cfg.AgentDir, cfg.AgentPubKey); {
+	case err == nil:
+		upg.Signed = &m
+		log.Info("agents ondertekend, handtekening klopt", "version", m.Version, "protocol", m.Protocol, "binaries", len(m.SHA256))
+	case errors.Is(err, agentdist.ErrUnsigned):
+		log.Warn("agents niet ondertekend: install.sh controleert alleen de sha256 (zie docs: Ondertekende agents)")
+	default:
+		upg.SignErr = err
+		log.Error("handtekening van de agents klopt NIET; agents bijwerken staat uit", "err", err)
+	}
 	upg.Changed = eval.Kick
 	// Tussenfase: het adres voor agents en agents omzetten (protocol 47).
 	acf := agentconf.NewService(pool, ev, log, runner, bus)

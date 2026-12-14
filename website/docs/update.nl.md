@@ -30,3 +30,5 @@ Draait ClusterForge als eigen HA-cluster (template `clusterforge`), dan is het *
 ## Agents
 
 Na een serverupdate werken de agents zichzelf bij (Nodes → Agents bijwerken; productienodes alleen met het vinkje "Ook productie").
+
+Oudere agents worden geweigerd met "update agent"; zie [Agents](agents.md#compatibiliteit-agent-en-server).

@@ -30,3 +30,5 @@ When ClusterForge runs as its own HA cluster (template `clusterforge`), it is **
 ## Agents
 
 After a server update, agents update themselves (Nodes → Update agents; production nodes only with the "Also production" checkbox).
+
+Older agents are refused with "update agent"; see [Agents](agents.md#compatibility-between-agent-and-server).

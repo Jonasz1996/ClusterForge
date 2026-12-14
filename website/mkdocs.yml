@@ -33,6 +33,7 @@ plugins:
             Configuration: Configuratie
             Backup and restore: Back-up en terugzetten
             Updating: Bijwerken
+            Agents: Agents
             FAQ: Veelgestelde vragen
             Privacy: Privacy
 nav:
@@ -41,6 +42,7 @@ nav:
   - Configuration: configuration.md
   - Backup and restore: backup.md
   - Updating: update.md
+  - Agents: agents.md
   - FAQ: faq.md
   - Privacy: privacy.md
 markdown_extensions:
