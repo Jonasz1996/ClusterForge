@@ -345,6 +345,13 @@ voorstart() {
     done
     say "Nieuw cluster: de lege database in gebruik nemen"
     db_mark "cf-cssthema key=$(keyhash) ready=$(date +%s) new=$(hostname)" || fail "markering zetten"
+    # Testronde 14/12: het dashboard meldt "geen back-up" tot de eerste
+    # nachtelijke back-up. Een eerste back-up na 15 min (als de migraties
+    # gelopen hebben) zet het tijdstip meteen.
+    if command -v systemd-run > /dev/null 2>&1 && [ -z "${CF_CT_TEST:-}" ]; then
+      systemd-run --quiet --collect --unit=cf-cssthema-eerste-backup --on-active=900 \
+        /usr/local/lib/clusterforge/cssthema-ctl.sh backup > /dev/null 2>&1 || true
+    fi
   fi
   mkdir -p "$ETC" "$RUN" && chmod 0700 "$RUN" || fail "mappen"
   tmp=$ETC/.cssthema.env.$$
