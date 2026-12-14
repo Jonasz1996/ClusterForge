@@ -34,6 +34,9 @@ func (b *Bus) onEvents(m *nats.Msg) {
 		data, _ := json.Marshal(ack)
 		_ = m.Respond(data)
 	}
+	if b.refuse(m) {
+		return
+	}
 	nodeID, env, err := envelopeOf(m)
 	if err != nil {
 		b.log.Warn("ongeldig bericht op events", "subject", m.Subject, "err", err)

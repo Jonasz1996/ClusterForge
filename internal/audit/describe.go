@@ -190,6 +190,7 @@ var enrollReasons = map[string]string{
 	"unknown": "onbekend token",
 	"expired": "token verlopen",
 	"used_up": "token opgebruikt",
+	"too_old": "update agent: protocol te oud",
 }
 
 var specSources = map[string]string{"ui": "via de webinterface", "git": "uit Git"}
@@ -1177,6 +1178,8 @@ func summary(r store.ListAuditRow, p map[string]any, n names, e Entry, spec even
 		return "Agent op " + str(p, "hostname") + " omzetten mislukt, het oude adres blijft" + colon(str(p, "error"))
 	case "node.agent_upgrade_failed":
 		return "Agent op " + str(p, "hostname") + " bijwerken mislukt" + colon(str(p, "error"))
+	case "node.agent_too_old":
+		return "Update agent op " + str(p, "hostname") + ": protocol " + num(p["protocol"]) + " is te oud, minimaal " + num(p["min_protocol"])
 	case "enrollment_token.created":
 		return "Aanmeldtoken gemaakt" + colon(str(p, "description"))
 	case "proxmox.created":

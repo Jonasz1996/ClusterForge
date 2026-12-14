@@ -115,6 +115,9 @@ func (s *Server) EnrollAgent(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
+	if s.refuseOldAgent(w, r, req.ProtocolVersion, req.Hostname) {
+		return
+	}
 	a, err := s.agents.Enroll(r.Context(), protocol.EnrollRequest{
 		Token: req.Token, NkeyPublic: req.NkeyPublic, Hostname: req.Hostname, MachineID: req.MachineId,
 		AgentVersion: req.AgentVersion, ProtocolVersion: req.ProtocolVersion,
@@ -158,6 +161,9 @@ func (s *Server) ClaimAgent(w http.ResponseWriter, r *http.Request) {
 	}
 	var req gen.ClaimRequest
 	if !decode(w, r, &req) {
+		return
+	}
+	if s.refuseOldAgent(w, r, req.ProtocolVersion, req.Hostname) {
 		return
 	}
 	a, err := s.agents.Claim(r.Context(), protocol.EnrollRequest{
@@ -275,5 +281,23 @@ func (s *Server) agentsError(w http.ResponseWriter, r *http.Request, err error) 
 	default:
 		s.internalError(w, r, err)
 	}
+	return true
+}
+
+// refuseOldAgent weigert een aanmelding van een agent onder het minimale
+// protocol (CF_AGENT_MIN_PROTOCOL) met 426 en de melding "update agent".
+func (s *Server) refuseOldAgent(w http.ResponseWriter, r *http.Request, have int, hostname string) bool {
+	want := max(s.cfg.AgentMinProtocol, protocol.MinSupported)
+	if have >= want {
+		return false
+	}
+	if len(hostname) > 64 {
+		hostname = strings.ToValidUTF8(hostname[:64], "")
+	}
+	s.throttle.Write(r.Context(), clientIP(r), events.Event{
+		Actor: events.System(), SubjectType: "agent", SubjectID: "onbekend", Action: "agent.enroll_failed",
+		Payload: map[string]any{"ip": clientIP(r), "hostname": hostname, "reason": "too_old", "protocol": have, "min_protocol": want},
+	})
+	writeError(w, http.StatusUpgradeRequired, protocol.TooOldCode, protocol.TooOldMessage(have, want))
 	return true
 }

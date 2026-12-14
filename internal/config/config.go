@@ -12,6 +12,7 @@ import (
 
 	"github.com/Jonasz1996/clusterforge/internal/planner"
 	"github.com/Jonasz1996/clusterforge/internal/secrets"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 type Config struct {
@@ -45,6 +46,14 @@ type Config struct {
 	// AgentDir bevat de cf-agent-binaries die de server aanbiedt om te
 	// downloaden (CF_AGENT_DIR, standaard /usr/share/clusterforge/agents).
 	AgentDir string
+	// AgentPubKey is de publieke minisign-sleutel waarmee de agents in
+	// AgentDir ondertekend moeten zijn (CF_AGENT_PUBKEY). Leeg: minisign.pub
+	// in AgentDir.
+	AgentPubKey string
+	// AgentMinProtocol is het laagste agentprotocol dat de server nog
+	// aanvaardt (CF_AGENT_MIN_PROTOCOL, nooit lager dan
+	// protocol.MinSupported).
+	AgentMinProtocol int
 	// ScannerDir is de map die de server met de scannercontainer deelt; daar
 	// zet "Scannercontainer koppelen" het aanmeldbestand (fase 27).
 	ScannerDir string
@@ -113,6 +122,8 @@ func FromEnv() (Config, error) {
 		NATSListen:         envOr("CF_NATS_LISTEN", ":4222"),
 		NATSAdvertise:      os.Getenv("CF_NATS_ADVERTISE"),
 		AgentDir:           envOr("CF_AGENT_DIR", "/usr/share/clusterforge/agents"),
+		AgentPubKey:        strings.TrimSpace(os.Getenv("CF_AGENT_PUBKEY")),
+		AgentMinProtocol:   protocol.MinProtocol(os.Getenv("CF_AGENT_MIN_PROTOCOL")),
 		ScannerDir:         envOr("CF_SCANNER_DIR", "/var/lib/clusterforge/scanner"),
 		ScannerServerURL:   envOr("CF_SCANNER_SERVER_URL", "http://127.0.0.1:8080"),
 		HTTPBind:           os.Getenv("CF_HTTP_BIND"),

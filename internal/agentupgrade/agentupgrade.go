@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Jonasz1996/clusterforge/internal/agentdist"
 	"github.com/Jonasz1996/clusterforge/internal/events"
 	"github.com/Jonasz1996/clusterforge/internal/jobs"
 	"github.com/Jonasz1996/clusterforge/internal/status"
@@ -192,6 +193,13 @@ type Service struct {
 	// na een herstart van de server één keer wel.
 	failedMu sync.Mutex
 	failedTo map[uuid.UUID]failure
+
+	// Signed is het ondertekende manifest van de agents in Dir, als de
+	// handtekening bij de start klopte; nil als ze niet ondertekend zijn.
+	Signed *agentdist.Manifest
+	// SignErr: de agents in Dir zijn ondertekend, maar de handtekening of
+	// een binary klopt niet. Dan biedt de server niets aan.
+	SignErr error
 }
 
 type failure struct{ To, Msg string }
@@ -212,8 +220,24 @@ func NewService(pool *pgxpool.Pool, ev *events.Writer, log *slog.Logger, runner 
 	return s
 }
 
-// Offer is de agent die de server nu aanbiedt.
-func (s *Service) Offer() Offer { return LoadOffer(s.Dir, s.Version) }
+// Offer is de agent die de server nu aanbiedt. Is Signed gezet, dan biedt
+// hij alleen binaries aan die met het ondertekende manifest kloppen; is
+// SignErr gezet (handtekening ongeldig), dan geen enkele.
+func (s *Service) Offer() Offer {
+	o := LoadOffer(s.Dir, s.Version)
+	if s.SignErr != nil {
+		o.SHA256 = map[string]string{}
+		return o
+	}
+	if s.Signed != nil {
+		for arch, sum := range o.SHA256 {
+			if s.Signed.SHA256[protocol.AgentBinary(arch)] != sum {
+				delete(o.SHA256, arch)
+			}
+		}
+	}
+	return o
+}
 
 // Overview is de toestand van alle agents.
 type Overview struct {

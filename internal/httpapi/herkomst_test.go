@@ -4,12 +4,14 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Jonasz1996/clusterforge/internal/store"
+	"github.com/Jonasz1996/clusterforge/pkg/protocol"
 )
 
 func TestAuditOrigin(t *testing.T) {
@@ -130,7 +132,7 @@ func TestThrottledLoginEvents(t *testing.T) {
 func TestEnrollFailures(t *testing.T) {
 	e, c := adminClient(t)
 	resp, err := http.Post(e.srv.URL+"/api/v1/agents/enroll", "application/json",
-		strings.NewReader(`{"token":"cf_bestaat-niet","machine_id":"`+strings.Repeat("9", 32)+`","hostname":"`+strings.Repeat("h", 100)+`"}`))
+		strings.NewReader(`{"protocol_version":`+strconv.Itoa(protocol.Version)+`,"token":"cf_bestaat-niet","machine_id":"`+strings.Repeat("9", 32)+`","hostname":"`+strings.Repeat("h", 100)+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}

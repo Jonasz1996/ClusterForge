@@ -285,6 +285,7 @@ var Known = map[string]Spec{
 	"agent.revoked":                      {CategoryAgents, "Agent ingetrokken"},
 	"node.agent_upgraded":                {CategoryAgents, "Agent bijgewerkt"},
 	"node.agent_upgrade_failed":          {CategoryAgents, "Agent bijwerken mislukt"},
+	"node.agent_too_old":                 {CategoryAgents, "Agent te oud: update agent"},
 	"settings.agent_upgrade_auto":        {CategoryAgents, "Agents vanzelf bijwerken aan- of uitgezet"},
 	"cluster.agent_upgrade_auto":         {CategoryAgents, "Agents vanzelf bijwerken op een cluster aan- of uitgezet"},
 	"settings.agent_upgrade_prod_auto":   {CategoryAgents, "Agents op prod vanzelf bijwerken aan- of uitgezet"},

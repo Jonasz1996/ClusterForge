@@ -68,6 +68,8 @@ type Bus struct {
 	noLogins bool
 	// cronRuns verwerkt de runs van beheerde cronjobs; zie SetCronRuns.
 	cronRuns atomic.Pointer[CronRunsFunc]
+	// compat weigert te oude agents (zie compat.go).
+	compat compat
 }
 
 // CronRunsFunc bewaart de runs van beheerde cronjobs van een node.

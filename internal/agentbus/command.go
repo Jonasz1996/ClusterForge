@@ -28,6 +28,12 @@ var (
 // het logboek; lukt dat niet, dan gaat het niet weg. Elke poging geeft een
 // regel, ook een herhaling met hetzelfde id.
 func (b *Bus) Command(ctx context.Context, nodeID uuid.UUID, cmd protocol.Command) (protocol.Result, error) {
+	// Een te oude agent krijgt geen commando's meer, behalve bijwerken.
+	if cmd.Action != protocol.CmdAgentUpgrade {
+		if err := b.tooOld(nodeID); err != nil {
+			return protocol.Result{}, err
+		}
+	}
 	if changes(cmd.Action) {
 		if err := b.logCommand(ctx, nodeID, cmd); err != nil {
 			return protocol.Result{}, fmt.Errorf("commando niet gestuurd, want het logboek schrijven mislukte: %w", err)

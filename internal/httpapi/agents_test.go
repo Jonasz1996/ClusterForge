@@ -439,3 +439,28 @@ func TestEnrollCannotTakeOverNode(t *testing.T) {
 		t.Fatalf("ander cluster: %d", status)
 	}
 }
+
+// TestEnrollRefusesOldAgent: een agent onder het minimale protocol krijgt
+// 426 met "update agent" (bundel client-apps 14/12).
+func TestEnrollRefusesOldAgent(t *testing.T) {
+	e, c := adminClient(t)
+	var tok newToken
+	c.do("POST", "/api/v1/enrollment-tokens", map[string]any{"max_uses": 10}, &tok)
+	for _, path := range []string{"/api/v1/agents/enroll", "/api/v1/agents/claim"} {
+		req := map[string]any{"nkey_public": "UOUD", "hostname": "oud1", "machine_id": strings.Repeat("4", 32), "protocol_version": protocol.MinSupported - 1}
+		if strings.HasSuffix(path, "enroll") {
+			req["token"] = tok.Token
+		}
+		body, _ := json.Marshal(req)
+		resp, err := http.Post(e.srv.URL+path, "application/json", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ae struct{ Code, Message string }
+		_ = json.NewDecoder(resp.Body).Decode(&ae)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusUpgradeRequired || ae.Code != protocol.TooOldCode || !strings.HasPrefix(ae.Message, "update agent:") {
+			t.Fatalf("%s: %d %+v", path, resp.StatusCode, ae)
+		}
+	}
+}

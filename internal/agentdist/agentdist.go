@@ -3,6 +3,7 @@
 package agentdist
 
 import (
+	"bytes"
 	_ "embed"
 	"net/http"
 	"os"
@@ -28,13 +29,53 @@ var downloadable = map[string]bool{
 	// OPNsense (fase 34).
 	"cf-agent-freebsd-amd64":        true,
 	"cf-agent-freebsd-amd64.sha256": true,
+	// Ondertekening (14/12).
+	ManifestName:  true,
+	SignatureName: true,
+	PublicKeyName: true,
 }
 
-// InstallScript serveert /install/agent.sh.
-func InstallScript(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(installScript)
+// InstallScript serveert /install/agent.sh. Biedt de server ondertekende
+// agents aan (cf-agent.manifest met handtekening in dir), dan vult hij de
+// publieke sleutel en de versie van dat manifest in als standaard voor
+// --pubkey en --version: het script installeert dan alleen precies die,
+// ondertekende agent. pinned is CF_AGENT_PUBKEY.
+func InstallScript(dir, pinned string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(Script(dir, pinned))
+	}
+}
+
+// Script is install.sh met de standaardsleutel en -versie van de agents in
+// dir ingevuld (leeg als ze niet ondertekend zijn).
+func Script(dir, pinned string) []byte {
+	key, version := signedDefaults(dir, pinned)
+	s := bytes.Replace(installScript, []byte("\nCF_PUBKEY_DEFAULT=\"\"\n"), []byte("\nCF_PUBKEY_DEFAULT=\""+key+"\"\n"), 1)
+	return bytes.Replace(s, []byte("\nCF_PIN_DEFAULT=\"\"\n"), []byte("\nCF_PIN_DEFAULT=\""+version+"\"\n"), 1)
+}
+
+// signedDefaults geeft de sleutel en de versie als dir een ondertekend
+// manifest heeft; de handtekening zelf controleert het script.
+func signedDefaults(dir, pinned string) (key, version string) {
+	k, err := PublicKey(dir, pinned)
+	if err != nil {
+		return "", ""
+	}
+	if _, err := os.Stat(filepath.Join(dir, SignatureName)); err != nil {
+		return "", ""
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ManifestName))
+	if err != nil {
+		return "", ""
+	}
+	m, err := ParseManifest(raw)
+	if err != nil {
+		return "", ""
+	}
+	// String() is base64 en Version past op versionRE: veilig in het script.
+	return k.String(), m.Version
 }
 
 // GoldenImageScript serveert /install/golden-image.sh, dat op een

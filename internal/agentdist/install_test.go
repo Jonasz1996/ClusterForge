@@ -21,6 +21,7 @@ type installEnv struct {
 	downloads  string
 	path       string
 	systemctls string
+	env        []string
 }
 
 func newInstallEnv(t *testing.T) *installEnv {
@@ -64,7 +65,7 @@ func (e *installEnv) serve(bin, sum string) {
 func (e *installEnv) run(args ...string) (string, int) {
 	// De testserver is http.
 	cmd := exec.Command("sh", append([]string{e.script, "--allow-http"}, args...)...)
-	cmd.Env = append(os.Environ(), "PATH="+e.path, "CF_INSTALL_ROOT="+e.root)
+	cmd.Env = append(append(os.Environ(), "PATH="+e.path, "CF_INSTALL_ROOT="+e.root), e.env...)
 	out, err := cmd.CombinedOutput()
 	code := 0
 	if ee, ok := err.(*exec.ExitError); ok {
