@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
+import { tr } from "@/lib/tr";
 
 // Homepage-apps (fase 36): apps die ClusterForge zelf herkent en als tegel
 // aan de homepage geeft. Deze endpoints staan buiten de OpenAPI.
@@ -102,7 +103,7 @@ async function call<T>(
     throw new ApiError(
       res.status,
       data?.code ?? "unknown",
-      data?.message ?? `Onverwachte fout (${res.status})`,
+      data?.message ?? tr("common.onverwachte_fout", { status: res.status }),
     );
   return data as T;
 }

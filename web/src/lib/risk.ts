@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type RiskOverview = components["schemas"]["RiskOverview"];
 export type ClusterRisk = components["schemas"]["ClusterRisk"];
@@ -25,23 +26,23 @@ export type SelfGuest = components["schemas"]["SelfGuest"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const cardLabels: Record<RiskCardId, string> = {
-  availability: "Beschikbaarheid",
-  backups: "Back-ups",
-  recovery: "Herstelbaarheid",
-  redundancy: "Redundantie",
-  configuration: "Configuratie",
-  maintenance: "Onderhoud en beveiliging",
-  capacity: "Capaciteit",
-  kubernetes: "Kubernetes",
-  database: "Database",
-  platform: "Platform",
+  availability: tr("l.risk.beschikbaarheid"),
+  backups: tr("common.back_ups"),
+  recovery: tr("l.risk.herstelbaarheid"),
+  redundancy: tr("l.risk.redundantie"),
+  configuration: tr("common.configuratie"),
+  maintenance: tr("l.risk.onderhoud_en_beveiliging"),
+  capacity: tr("common.capaciteit"),
+  kubernetes: tr("common.kubernetes"),
+  database: tr("common.database"),
+  platform: tr("l.risk.platform"),
 };
 
 export const severityInfo: Record<RiskSeverity, { label: string; tone: Tone }> = {
-  low: { label: "Laag", tone: "slate" },
-  medium: { label: "Middel", tone: "amber" },
-  high: { label: "Hoog", tone: "red" },
-  critical: { label: "Kritiek", tone: "red" },
+  low: { label: tr("common.laag"), tone: "slate" },
+  medium: { label: tr("l.risk.middel"), tone: "amber" },
+  high: { label: tr("common.hoog"), tone: "red" },
+  critical: { label: tr("common.kritiek"), tone: "red" },
 };
 
 // gradeTone kleurt een cijfer: A en B groen, C en D oranje, E en F rood.
@@ -59,12 +60,12 @@ export function formatGain(n: number) {
 
 // kindInfo is de naam van een soort onderdeel, enkelvoud en meervoud.
 export const kindInfo: Record<RiskComponentKind, { label: string; plural: string }> = {
-  host: { label: "Proxmox-host", plural: "Proxmox-hosts" },
-  storage: { label: "Storage", plural: "Storage" },
-  bridge: { label: "Bridge", plural: "Bridges" },
-  cluster: { label: "Cluster", plural: "Clusters" },
-  node: { label: "Node", plural: "Nodes" },
-  service: { label: "Dienst", plural: "Diensten" },
+  host: { label: tr("common.proxmox_host"), plural: tr("common.proxmox_hosts") },
+  storage: { label: tr("common.storage"), plural: tr("common.storage") },
+  bridge: { label: tr("common.bridge"), plural: tr("l.risk.bridges") },
+  cluster: { label: tr("common.cluster"), plural: tr("common.clusters") },
+  node: { label: tr("common.node"), plural: tr("common.nodes") },
+  service: { label: tr("common.dienst"), plural: tr("common.diensten") },
 };
 
 export const kindOrder: RiskComponentKind[] = ["host", "storage", "bridge", "cluster", "node", "service"];

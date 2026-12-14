@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // Docker-stacks (fase 21): de Compose-projecten van een cluster als gewenste
 // staat. De types volgen internal/stacks.
@@ -138,19 +139,19 @@ export async function fetchStackLogs(
 }
 
 export const placementLabel: Record<Placement, string> = {
-  alle: "Alle nodes",
-  vip: "Alleen VIP-node",
-  node: "Gekozen nodes",
+  alle: tr("common.alle_nodes"),
+  vip: tr("l.stacks.alleen_vip_node"),
+  node: tr("l.stacks.gekozen_nodes"),
 };
 
 export const actionLabel: Record<StackAction, string> = {
-  apply: "Toepassen",
-  start: "Starten",
-  stop: "Stoppen",
-  restart: "Herstarten",
-  update: "Bijwerken (images)",
-  down: "Verwijderen (down)",
-  lists: "Lijsten",
+  apply: tr("common.toepassen"),
+  start: tr("common.starten"),
+  stop: tr("common.stoppen"),
+  restart: tr("common.herstarten"),
+  update: tr("l.stacks.bijwerken_images"),
+  down: tr("l.stacks.verwijderen_down"),
+  lists: tr("l.stacks.lijsten"),
 };
 
 // containerTone kleurt de staat van een container.
@@ -164,7 +165,7 @@ export function containerTone(
   )
     return "red";
   if (c.state === "exited")
-    return c.status?.startsWith("Exited (0)") ? "slate" : "red";
+    return c.status?.startsWith(tr("l.stacks.exited_0")) ? "slate" : "red";
   if (c.state === "paused" || c.health === "starting" || c.state === "created")
     return "amber";
   if (c.state === "running") return "green";
@@ -177,21 +178,21 @@ export function stackHealth(
   desired: Stack["desired"],
 ): { tone: "green" | "amber" | "red" | "slate"; text: string } {
   const cs = n.containers ?? [];
-  if (n.error) return { tone: "red", text: "fout" };
+  if (n.error) return { tone: "red", text: tr("common.fout_2") };
   if (!n.should || desired === "stopped") {
     const running = cs.filter((c) => c.state === "running").length;
     return running > 0
-      ? { tone: "amber", text: `${running} draait (hoort niet)` }
-      : { tone: "slate", text: "gestopt" };
+      ? { tone: "amber", text: tr("l.stacks.draait_hoort_niet", { running }) }
+      : { tone: "slate", text: tr("common.gestopt_2") };
   }
-  if (cs.length === 0) return { tone: "red", text: "geen containers" };
+  if (cs.length === 0) return { tone: "red", text: tr("l.stacks.geen_containers") };
   const tones = cs.map(containerTone);
   if (tones.includes("red"))
     return {
       tone: "red",
       text: `${tones.filter((t) => t === "red").length}/${cs.length} kapot`,
     };
-  if (tones.includes("amber")) return { tone: "amber", text: "start op" };
+  if (tones.includes("amber")) return { tone: "amber", text: tr("l.stacks.start_op") };
   return {
     tone: "green",
     text: `${cs.filter((c) => c.state === "running").length}/${cs.length} gezond`,

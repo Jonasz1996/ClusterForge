@@ -7,6 +7,7 @@ import { ProdConfirm, prodConfirmed, useProdTotp } from "@/components/ProdConfir
 import { Alert, Button } from "@/components/ui";
 import { useClusters, useNodes } from "@/lib/inventory";
 import { useRunOnce } from "@/lib/updates";
+import { tr } from "@/lib/tr";
 
 // RunCommandAction draait een oplossing die de server voorstelt (zoals VRRP
 // toelaten in ufw) als eenmalig commando, na het script te tonen. Live
@@ -41,28 +42,26 @@ export function RunCommandAction({
     <Modal title={title} onClose={onClose}>
       {run.data ? (
         <div className="space-y-3 text-sm">
-          <Alert kind="success">Gestart.</Alert>
+          <Alert kind="success">{tr("common.gestart_2")}</Alert>
           <p>
             <Link href={`/taken/detail?id=${run.data.id}`} className="font-medium text-brand-700 underline dark:text-sky-300">
               {run.data.title}
             </Link>{" "}
-            (uitvoer live in de taak)
-          </p>
+            {tr("common.uitvoer_live_in_de_taak")}</p>
           <div className="flex justify-end">
-            <Button onClick={onClose}>Sluiten</Button>
+            <Button onClick={onClose}>{tr("common.sluiten")}</Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4 text-sm">
-          <p>ClusterForge voert dit uit op {picked.length > 0 ? picked.map((n) => n.hostname).join(", ") : `${nodeIds.length} nodes`}:</p>
+          <p>{tr("c.runcommandaction.clusterforge_voert_dit_uit_op")}{" "}{picked.length > 0 ? picked.map((n) => n.hostname).join(", ") : `${nodeIds.length} nodes`}:</p>
           <pre className="overflow-x-auto rounded-md bg-slate-100 p-2 font-mono text-xs dark:bg-slate-800">{script}</pre>
-          {prod.length > 1 && <Alert>Deze nodes horen bij meer dan één prodcluster. Doe het per cluster.</Alert>}
+          {prod.length > 1 && <Alert>{tr("c.runcommandaction.deze_nodes_horen_bij_meer")}</Alert>}
           {prod.length === 1 && <ProdConfirm slug={prod[0]} value={confirm} onChange={setConfirm} />}
-          {run.error && <Alert>{run.error instanceof Error ? run.error.message : "Uitvoeren mislukte"}</Alert>}
+          {run.error && <Alert>{run.error instanceof Error ? run.error.message : tr("c.runcommandaction.uitvoeren_mislukte")}</Alert>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button
               disabled={blocked || run.isPending}
               onClick={() =>
@@ -77,8 +76,7 @@ export function RunCommandAction({
                 })
               }
             >
-              Uitvoeren
-            </Button>
+              {tr("common.uitvoeren_2")}</Button>
           </div>
         </div>
       )}

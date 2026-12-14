@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type AgentEndpointsOverview = components["schemas"]["AgentEndpointsOverview"];
 export type AgentEndpointAgent = components["schemas"]["AgentEndpointAgent"];
@@ -60,11 +61,11 @@ export function useApplyAgentEndpoints() {
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const endpointStates: Record<AgentEndpointAgent["state"], { label: string; tone: Tone }> = {
-  current: { label: "Juist adres", tone: "green" },
-  differs: { label: "Ander adres", tone: "amber" },
-  failed: { label: "Teruggezet", tone: "red" },
-  manual: { label: "Eerst bijwerken", tone: "slate" },
-  unknown: { label: "Onbekend", tone: "slate" },
+  current: { label: tr("l.agentendpoints.juist_adres"), tone: "green" },
+  differs: { label: tr("l.agentendpoints.ander_adres"), tone: "amber" },
+  failed: { label: tr("l.agentendpoints.teruggezet"), tone: "red" },
+  manual: { label: tr("l.agentendpoints.eerst_bijwerken"), tone: "slate" },
+  unknown: { label: tr("common.onbekend"), tone: "slate" },
 };
 
 export const applicable = (a: AgentEndpointAgent) => a.online && (a.state === "differs" || a.state === "failed");

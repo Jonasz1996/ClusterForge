@@ -21,7 +21,7 @@ import { useReadOnly, useReloadOnStaleChunks, useServerUpdated } from "@/lib/ver
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
 import { PluginOffNotice } from "@/components/settings/PluginsCard";
 import { offPluginFor, usePlugins } from "@/lib/plugins";
-import { useLocaleSync, useT } from "@/lib/i18n";
+import { useLocaleSync, useT, tr } from "@/lib/i18n";
 
 const themeNext: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
 const themeIcon: Record<Theme, ReactNode> = { system: <SystemIcon />, light: <SunIcon />, dark: <MoonIcon /> };
@@ -122,8 +122,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <aside className="hidden w-60 shrink-0 border-r border-slate-200 bg-white md:block print:hidden dark:border-slate-800 dark:bg-slate-900">
         <div className="sticky top-0 flex max-h-screen flex-col">
           <Link href="/" className="px-5 py-4 text-lg font-semibold tracking-tight">
-            ClusterForge
-          </Link>
+            {tr("common.clusterforge")}</Link>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <Sidebar pathname={pathname} isAdmin={isAdmin} badges={badges} />
           </div>
@@ -136,7 +135,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl dark:bg-slate-900">
             <div className="flex items-center justify-between px-5 py-4">
-              <span className="text-lg font-semibold tracking-tight">ClusterForge</span>
+              <span className="text-lg font-semibold tracking-tight">{tr("common.clusterforge")}</span>
               <button type="button" onClick={() => setMenuOpen(false)} aria-label={t("shell.closeMenu")} className="rounded p-1 text-xl leading-none text-slate-500">
                 ×
               </button>
@@ -166,12 +165,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           >
             <MenuIcon />
             {badges && Object.values(badges).some((b) => b.count > 0) && (
-              <span className="absolute top-1 right-1 size-2 rounded-full bg-red-500" aria-label="meldingen" />
+              <span className="absolute top-1 right-1 size-2 rounded-full bg-red-500" aria-label={tr("p.layout.meldingen")} />
             )}
           </button>
           <Link href="/" className="font-semibold tracking-tight md:hidden">
-            ClusterForge
-          </Link>
+            {tr("common.clusterforge")}</Link>
           <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
             {searchButton}
             <button
@@ -186,12 +184,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               }}
               title={
                 helpOn && helpClosedHere
-                  ? "Uitleg bij deze pagina tonen"
+                  ? tr("p.layout.uitleg_bij_deze_pagina_tonen")
                   : helpOn
-                    ? "Uitleg op elke pagina: aan (klik om te verbergen)"
-                    : "Uitleg op elke pagina: uit (klik om te tonen)"
+                    ? tr("p.layout.uitleg_op_elke_pagina_aan")
+                    : tr("p.layout.uitleg_op_elke_pagina_uit")
               }
-              aria-label={helpOn ? "Uitleg verbergen" : "Uitleg tonen"}
+              aria-label={helpOn ? tr("p.layout.uitleg_verbergen") : tr("p.layout.uitleg_tonen")}
               aria-pressed={helpOn}
               className={`flex size-8 items-center justify-center rounded-full border text-sm font-bold ${
                 helpOn
@@ -222,17 +220,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </header>
         {readOnly.readOnly && (
           <div role="alert" className="bg-amber-500 px-4 py-2 text-center text-sm font-medium text-slate-950 print:hidden">
-            Alleen lezen: te weinig nodes van het ClusterForge-cluster zijn bereikbaar
-            {readOnly.since ? ` (sinds ${new Date(readOnly.since).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}. Je kunt
-            alles bekijken; wijzigen kan weer vanzelf zodra de meerderheid terug is.
-          </div>
+            {tr("p.layout.alleen_lezen_te_weinig_nodes")}{readOnly.since ? ` (sinds ${new Date(readOnly.since).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })})` : ""}{tr("p.layout.je_kunt_alles_bekijken_wijzigen")}</div>
         )}
         {updated && (
           <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-brand-600 px-4 py-2 text-sm text-white print:hidden">
-            ClusterForge is bijgewerkt. Vernieuw de pagina om de nieuwe versie te gebruiken.
-            <button type="button" onClick={() => window.location.reload()} className="rounded bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">
-              Vernieuwen
-            </button>
+            {tr("p.layout.clusterforge_is_bijgewerkt_vernieuw_de")}<button type="button" onClick={() => window.location.reload()} className="rounded bg-white/15 px-2.5 py-1 font-medium hover:bg-white/25">
+              {tr("common.vernieuwen")}</button>
           </div>
         )}
         {/* De graaf van Afhankelijkheden krijgt de volle breedte; een pagina

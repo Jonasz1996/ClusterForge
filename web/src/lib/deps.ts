@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, unwrap } from "./api/client";
 import type { components, operations } from "./api/schema";
 import { liveInterval } from "./inventory";
+import { tr } from "@/lib/tr";
 
 export type DepGraph = components["schemas"]["DependencyGraph"];
 export type DepGroup = components["schemas"]["DepGroup"];
@@ -25,34 +26,34 @@ export type GraphFilter = NonNullable<operations["getDependencyGraph"]["paramete
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const kinds: { value: ServiceKind; label: string }[] = [
-  { value: "web", label: "Web" },
-  { value: "lb", label: "Loadbalancer" },
+  { value: "web", label: tr("l.deps.web") },
+  { value: "lb", label: tr("l.deps.loadbalancer") },
   { value: "vip", label: "VIP" },
-  { value: "database", label: "Database" },
-  { value: "cache", label: "Cache" },
-  { value: "queue", label: "Wachtrij" },
-  { value: "storage", label: "Opslag" },
+  { value: "database", label: tr("common.database") },
+  { value: "cache", label: tr("l.deps.cache") },
+  { value: "queue", label: tr("l.deps.wachtrij") },
+  { value: "storage", label: tr("common.opslag") },
   { value: "dns", label: "DNS" },
-  { value: "cron", label: "Cron" },
-  { value: "container", label: "Containers" },
-  { value: "app", label: "Applicatie" },
-  { value: "external", label: "Extern" },
-  { value: "other", label: "Overig" },
+  { value: "cron", label: tr("l.deps.cron") },
+  { value: "container", label: tr("common.containers") },
+  { value: "app", label: tr("common.applicatie") },
+  { value: "external", label: tr("l.deps.extern") },
+  { value: "other", label: tr("l.deps.overig") },
 ];
 
 export const kindLabel = (k: string) => kinds.find((x) => x.value === k)?.label ?? k;
 
 export const serviceStatuses: Record<ServiceStatus, { label: string; tone: Tone; dot: string }> = {
-  healthy: { label: "Gezond", tone: "green", dot: "bg-emerald-500" },
-  degraded: { label: "Verminderd", tone: "amber", dot: "bg-amber-500" },
-  down: { label: "Down", tone: "red", dot: "bg-red-600" },
-  unknown: { label: "Onbekend", tone: "slate", dot: "bg-slate-400" },
+  healthy: { label: tr("common.gezond"), tone: "green", dot: "bg-emerald-500" },
+  degraded: { label: tr("common.verminderd"), tone: "amber", dot: "bg-amber-500" },
+  down: { label: tr("common.down"), tone: "red", dot: "bg-red-600" },
+  unknown: { label: tr("common.onbekend"), tone: "slate", dot: "bg-slate-400" },
 };
 
 export const impacts: Record<ServiceImpact, { label: string; tone: Tone }> = {
-  none: { label: "Geen", tone: "slate" },
-  degraded: { label: "Verminderd door afhankelijkheid", tone: "amber" },
-  down: { label: "Down door afhankelijkheid", tone: "red" },
+  none: { label: tr("common.geen"), tone: "slate" },
+  degraded: { label: tr("l.deps.verminderd_door_afhankelijkheid"), tone: "amber" },
+  down: { label: tr("l.deps.down_door_afhankelijkheid"), tone: "red" },
 };
 
 export const sources: Record<ServiceSource, string> = {
@@ -194,8 +195,8 @@ export function timesSeen(n: number) {
 export function instancesText(s: DepService) {
   const names = s.instances.map((i) => i.hostname);
   if (names.length === 0) return "";
-  if (names.length === 1) return `op ${names[0]}`;
-  return `op ${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
+  if (names.length === 1) return tr("common.op", { v: names[0] });
+  return tr("l.deps.op_en", { names: names.slice(0, -1).join(", "), v: names[names.length - 1] });
 }
 
 // worst is de ergste kleur van een dienst: eigen status of doorgegeven uitval.

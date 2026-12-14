@@ -24,7 +24,7 @@ import {
   type HourCount,
 } from "@/lib/firewall";
 import { useIsAdmin } from "@/lib/inventory";
-import { tr } from "@/lib/i18n";
+import { tr } from "@/lib/tr";
 
 const tabs = [
   { key: "overzicht", label: tr("common.overzicht") },

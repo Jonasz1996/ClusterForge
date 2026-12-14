@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api, ApiError, setCsrfToken, unwrap, type Me } from "./api/client";
+import { tr } from "@/lib/tr";
 
 export const meQueryKey = ["auth", "me"] as const;
 
@@ -78,7 +79,7 @@ export function useLogout() {
 // returnPath is de pagina om na het inloggen naar terug te keren: alleen een
 // pad binnen ClusterForge, nooit een ander adres.
 export function returnPath(search: string): string {
-  const t = new URLSearchParams(search).get("terug") ?? "";
+  const t = new URLSearchParams(search).get(tr("l.auth.terug")) ?? "";
   return t.startsWith("/") && !t.startsWith("//") && !t.startsWith("/\\") && !t.startsWith("/login") ? t : "/";
 }
 

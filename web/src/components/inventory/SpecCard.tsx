@@ -12,6 +12,7 @@ import { specSources, useSpecHistory, type SpecRevision } from "@/lib/deploy";
 import { CommitLink } from "@/components/gitops/bits";
 import { SpecEditDialog } from "@/components/inventory/SpecEdit";
 import type { ClusterDetail } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
 const none = <span className="text-slate-400">–</span>;
@@ -29,20 +30,18 @@ export function SpecCard({ cluster, isAdmin }: { cluster: ClusterDetail; isAdmin
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex flex-wrap items-center gap-2">
-            Specificatie
-            {h && h.revision > 0 && <span className="text-sm font-normal text-slate-500">revisie {h.revision}</span>}
+            {tr("c.inventory.speccard.specificatie")}{h && h.revision > 0 && <span className="text-sm font-normal text-slate-500">{tr("common.revisie", { revision: h.revision })}</span>}
           </span>
           {isAdmin && h?.template && !cluster.git_managed && (
             <Button variant="secondary" onClick={() => setEditing(true)}>
-              Wijzigen…
-            </Button>
+              {tr("common.wijzigen_3")}</Button>
           )}
         </span>
       }
     >
       {editing && <SpecEditDialog cluster={cluster} onClose={() => setEditing(false)} />}
       <QueryState q={q}>
-        {h && !h.template && <p className="text-sm text-slate-500">Dit cluster komt niet uit een template en heeft geen gewenste staat.</p>}
+        {h && !h.template && <p className="text-sm text-slate-500">{tr("c.inventory.speccard.dit_cluster_komt_niet_uit")}</p>}
         {h && h.template && (
           <div className="space-y-5">
             <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -50,9 +49,9 @@ export function SpecCard({ cluster, isAdmin }: { cluster: ClusterDetail; isAdmin
                 {h.template.name}
               </Link>
               <span>{h.template.version}</span>
-              {!h.template.available && <Badge tone="red">Niet in deze server</Badge>}
+              {!h.template.available && <Badge tone="red">{tr("c.inventory.speccard.niet_in_deze_server")}</Badge>}
               {h.template.available && h.template.latest && h.template.latest !== h.template.version && (
-                <Badge tone="amber">Nieuwer: {h.template.latest}</Badge>
+                <Badge tone="amber">{tr("c.inventory.speccard.nieuwer", { latest: h.template.latest })}</Badge>
               )}
             </p>
 
@@ -74,7 +73,7 @@ export function SpecCard({ cluster, isAdmin }: { cluster: ClusterDetail; isAdmin
                         isAdmin ? (
                           <RevealParam clusterId={clusterId} name={p.name} />
                         ) : (
-                          <span className="text-slate-500">versleuteld opgeslagen</span>
+                          <span className="text-slate-500">{tr("c.inventory.speccard.versleuteld_opgeslagen")}</span>
                         )
                       ) : p.value === null ? none : <code className="text-xs">{p.value}</code>}
                     </dd>
@@ -84,19 +83,19 @@ export function SpecCard({ cluster, isAdmin }: { cluster: ClusterDetail; isAdmin
             )}
 
             <div>
-              <h3 className="mb-2 text-sm font-medium">Historie</h3>
+              <h3 className="mb-2 text-sm font-medium">{tr("c.inventory.speccard.historie")}</h3>
               {h.items.length === 0 ? (
-                <p className="text-sm text-slate-500">Nog geen revisies.</p>
+                <p className="text-sm text-slate-500">{tr("c.inventory.speccard.nog_geen_revisies")}</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className={`${tableClass} min-w-[40rem]`}>
                     <thead className="border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th className={thClass}>Revisie</th>
-                        <th className={thClass}>Wanneer</th>
-                        <th className={thClass}>Door</th>
-                        <th className={thClass}>Bron</th>
-                        <th className={thClass}>Wat veranderde</th>
+                        <th className={thClass}>{tr("c.inventory.speccard.revisie")}</th>
+                        <th className={thClass}>{tr("common.wanneer")}</th>
+                        <th className={thClass}>{tr("common.door")}</th>
+                        <th className={thClass}>{tr("common.bron")}</th>
+                        <th className={thClass}>{tr("c.inventory.speccard.wat_veranderde")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -137,12 +136,11 @@ function Changes({ r, first }: { r: SpecRevision; first: boolean }) {
   if (first) {
     return (
       <span>
-        Uitgerold uit {r.template} {r.template_version}
-        {r.nodes.length > 0 && <> met {r.nodes.join(", ")}</>}
+        {tr("c.inventory.speccard.uitgerold_uit", { template: r.template, template_version: r.template_version })}{r.nodes.length > 0 && <> {" "}{tr("c.inventory.speccard.met", { nodes: r.nodes.join(", ") })}</>}
       </span>
     );
   }
-  if (r.changes.length === 0) return <span className="text-slate-500">Niets veranderd</span>;
+  if (r.changes.length === 0) return <span className="text-slate-500">{tr("c.inventory.speccard.niets_veranderd")}</span>;
   return (
     <ul className="space-y-0.5">
       {r.changes.map((c) => (
@@ -150,15 +148,15 @@ function Changes({ r, first }: { r: SpecRevision; first: boolean }) {
           {c.label}{" "}
           {c.from === "" ? (
             <>
-              gezet op <code className="text-xs">{c.to}</code>
+              {tr("c.inventory.speccard.gezet_op")}{" "}<code className="text-xs">{c.to}</code>
             </>
           ) : c.to === "" ? (
             <>
-              weggehaald (was <code className="text-xs">{c.from}</code>)
+              {tr("c.inventory.speccard.weggehaald_was")}{" "}<code className="text-xs">{c.from}</code>)
             </>
           ) : (
             <>
-              van <code className="text-xs">{c.from}</code> naar <code className="text-xs">{c.to}</code>
+              {tr("common.van")}{" "}<code className="text-xs">{c.from}</code> {" "}{tr("c.inventory.speccard.naar")}{" "}<code className="text-xs">{c.to}</code>
             </>
           )}
         </li>
@@ -193,21 +191,18 @@ function RevealParam({ clusterId, name }: { clusterId: string; name: string }) {
       <span className="flex flex-wrap items-center gap-2">
         <code className="break-all text-xs">{value}</code>
         <Button variant="ghost" onClick={() => void copyText(value)}>
-          Kopiëren
-        </Button>
+          {tr("common.kopieren")}</Button>
         <Button variant="ghost" onClick={() => setValue(null)}>
-          Verbergen
-        </Button>
+          {tr("common.verbergen")}</Button>
       </span>
     );
   }
   if (!asking) {
     return (
       <span className="flex flex-wrap items-center gap-2">
-        <span className="text-slate-500">versleuteld opgeslagen</span>
+        <span className="text-slate-500">{tr("c.inventory.speccard.versleuteld_opgeslagen")}</span>
         <Button variant="secondary" onClick={() => setAsking(true)}>
-          Tonen…
-        </Button>
+          {tr("c.inventory.speccard.tonen")}</Button>
       </span>
     );
   }
@@ -225,20 +220,18 @@ function RevealParam({ clusterId, name }: { clusterId: string; name: string }) {
             type="password"
             autoComplete="off"
             className="w-48"
-            placeholder="Code of wachtwoord"
+            placeholder={tr("common.code_of_wachtwoord")}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoFocus
           />
         )}
         <Button type="submit" disabled={reveal.isPending || (!viaOidc && code === "")}>
-          Tonen
-        </Button>
+          {tr("common.tonen")}</Button>
         <Button variant="ghost" type="button" onClick={() => setAsking(false)}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </form>
-      <p className="text-xs text-slate-500">Tonen vraagt je code van tweestapsverificatie (of je wachtwoord) en komt in het logboek.</p>
+      <p className="text-xs text-slate-500">{tr("c.inventory.speccard.tonen_vraagt_je_code_van")}</p>
       {reveal.error && <Alert>{reveal.error.message}</Alert>}
     </div>
   );

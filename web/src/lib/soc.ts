@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // SOC (fase 25): het beveiligingsoverzicht over CrowdSec, de firewall en de
 // logins van ClusterForge heen.
@@ -26,10 +27,10 @@ export function useSoc(window: SocWindow, enabled = true) {
 }
 
 export const levelLabel: Record<SocLevel, string> = {
-  kritiek: "Kritiek",
-  verhoogd: "Verhoogd",
-  waakzaam: "Waakzaam",
-  normaal: "Normaal",
+  kritiek: tr("common.kritiek"),
+  verhoogd: tr("l.soc.verhoogd"),
+  waakzaam: tr("l.soc.waakzaam"),
+  normaal: tr("l.soc.normaal"),
 };
 
-export const windowLabel: Record<SocWindow, string> = { "24h": "24 uur", "7d": "7 dagen" };
+export const windowLabel: Record<SocWindow, string> = { "24h": tr("common.n24_uur"), "7d": tr("common.n7_dagen") };

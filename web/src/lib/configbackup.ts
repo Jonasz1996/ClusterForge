@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiFetch, getCsrfToken, unwrap } from "./api/client";
 import { authBody } from "./opnsense";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 export type CbSettings = {
   every_hours: number;
@@ -257,9 +258,9 @@ export async function downloadCbVersion(id: string, code: string, exportPassword
   });
   if (!res.ok) {
     const e = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(e?.message ?? `Downloaden mislukt (${res.status})`);
+    throw new Error(e?.message ?? tr("l.configbackup.downloaden_mislukt", { status: res.status }));
   }
-  const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "config";
+  const name = /filename="([^"]+)"/.exec(res.headers.get(tr("l.configbackup.content_disposition")) ?? "")?.[1] ?? "config";
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
@@ -269,10 +270,10 @@ export async function downloadCbVersion(id: string, code: string, exportPassword
 }
 
 export const kindLabel: Record<CbNode["kind"], string> = {
-  proxmox: "Proxmox-host",
-  pbs: "Backup Server",
-  linux: "Linux",
-  opnsense: "OPNsense (agent)",
+  proxmox: tr("common.proxmox_host"),
+  pbs: tr("common.backup_server"),
+  linux: tr("common.linux"),
+  opnsense: tr("l.configbackup.opnsense_agent"),
   truenas: "TrueNAS",
 };
 

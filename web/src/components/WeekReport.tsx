@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { Alert, Badge, Card } from "@/components/ui";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // "Deze week" (fase 50): voor de maandagronde op één plek de updates,
 // back-ups, drift en alarmen van de laatste zeven dagen, met wat nog
@@ -29,10 +30,10 @@ type WeekSection = {
 type WeekReportData = { since: string; generated_at: string; sections: WeekSection[] };
 
 const empty: Record<WeekSection["key"], string> = {
-  updates: "Geen updates klaar en niets mislukt.",
-  backups: "Alle back-ups vers en geen mislukte controles.",
-  drift: "Alle nodes volgen de gewenste staat.",
-  alarms: "Geen open alarmen of incidenten.",
+  updates: tr("c.weekreport.geen_updates_klaar_en_niets"),
+  backups: tr("c.weekreport.alle_back_ups_vers_en"),
+  drift: tr("c.weekreport.alle_nodes_volgen_de_gewenste"),
+  alarms: tr("c.weekreport.geen_open_alarmen_of_incidenten"),
 };
 
 const dot: Record<WeekLine["tone"], string> = {
@@ -102,8 +103,8 @@ export function WeekReport() {
   });
   const { seen, toggle } = useSeen();
 
-  if (q.isLoading) return <p className="text-sm text-slate-500">Laden…</p>;
-  if (q.isError || !q.data) return <Alert>De weekronde kon niet geladen worden.</Alert>;
+  if (q.isLoading) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
+  if (q.isError || !q.data) return <Alert>{tr("c.weekreport.de_weekronde_kon_niet_geladen")}</Alert>;
 
   const sections = q.data.sections;
   const done = sections.filter((s) => seen[s.key]).length;
@@ -111,10 +112,9 @@ export function WeekReport() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-500">
-        Sinds {fmt(q.data.since)}. Rood moet je doen, oranje bekijken, groen is gelukt. {done}/{sections.length} blokken afgevinkt.{" "}
+        {tr("common.sinds")}{" "}{fmt(q.data.since)}{tr("c.weekreport.rood_moet_je_doen_oranje", { done, count: sections.length })}{" "}
         <Link href="/rapporten/week" className="text-brand-600 hover:underline dark:text-sky-300">
-          Weekrapport in cijfers
-        </Link>
+          {tr("c.weekreport.weekrapport_in_cijfers")}</Link>
       </p>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {sections.map((s) => (
@@ -125,8 +125,8 @@ export function WeekReport() {
           >
             <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{s.title}</div>
             <div className="mt-1 flex items-center gap-2 text-lg font-semibold">
-              {s.open === 0 ? "In orde" : `${s.open} open`}
-              {seen[s.key] && <Badge tone="green">bekeken</Badge>}
+              {s.open === 0 ? tr("common.in_orde") : `${s.open} open`}
+              {seen[s.key] && <Badge tone="green">{tr("c.weekreport.bekeken")}</Badge>}
             </div>
           </a>
         ))}
@@ -138,12 +138,11 @@ export function WeekReport() {
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <span>
                   {s.title}
-                  {s.open > 0 && <span className="ml-2 text-sm font-normal text-slate-500">{s.open} open</span>}
+                  {s.open > 0 && <span className="ml-2 text-sm font-normal text-slate-500">{tr("c.weekreport.open", { open: s.open })}</span>}
                 </span>
                 <label className="flex items-center gap-1.5 text-sm font-normal text-slate-600 dark:text-slate-300">
                   <input type="checkbox" checked={!!seen[s.key]} onChange={() => toggle(s.key)} />
-                  Bekeken
-                </label>
+                  {tr("c.weekreport.bekeken_2")}</label>
               </span>
             }
           >

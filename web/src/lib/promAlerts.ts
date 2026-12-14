@@ -1,3 +1,4 @@
+import { tr } from "@/lib/tr";
 // Backlog 194: de voorbeeldalarmen voor Prometheus als regelbestand. De
 // API-gids toont ze en laat ze kopiëren of downloaden als
 // clusterforge-alerts.yml; zet dat bestand bij rule_files in
@@ -18,59 +19,59 @@ export const promAlerts: PromAlert[] = [
     expr: 'up{job="clusterforge"} == 0',
     for: "5m",
     severity: "critical",
-    summary: "Prometheus kan ClusterForge niet lezen.",
+    summary: tr("l.promalerts.prometheus_kan_clusterforge_niet_lezen"),
   },
   {
     alert: "ClusterForgeClusterDown",
     expr: "clusterforge_cluster_down == 1",
     for: "5m",
     severity: "critical",
-    summary: "Cluster {{ $labels.cluster }} is plat.",
+    summary: tr("l.promalerts.cluster_labels_cluster_is_plat"),
   },
   {
     alert: "ClusterForgeMeldingenFalen",
     expr: "clusterforge_notify_channel_failures >= 3",
     severity: "warning",
-    summary: "Meldingskanaal {{ $labels.channel }} levert niets meer af.",
+    summary: tr("l.promalerts.meldingskanaal_labels_channel_levert_nie"),
   },
   {
     alert: "ClusterForgeSnapshotVoorToepassenMislukt",
     expr: "clusterforge_apply_snapshot_failed_24h > 0",
     severity: "warning",
     summary:
-      "Cluster {{ $labels.cluster }}: {{ $value }} snapshot(s) vóór Toepassen mislukt in 24 uur; Toepassen ging door zonder.",
+      tr("l.promalerts.cluster_labels_cluster_value_snapshot"),
   },
   {
     alert: "ClusterForgeMeldingskanaalHapert",
     expr: 'clusterforge_notify_deliveries_24h{result="failed"} >= 3',
     severity: "warning",
     summary:
-      "Meldingskanaal {{ $labels.channel }} faalde {{ $value }} keer in 24 uur.",
+      tr("l.promalerts.meldingskanaal_labels_channel_faalde_val"),
   },
   {
     alert: "ClusterForgeRouteFouten",
     expr: 'sum by (route) (rate(clusterforge_http_request_duration_seconds_count{code="5xx"}[15m])) > 0.1',
     for: "15m",
     severity: "warning",
-    summary: "Route {{ $labels.route }} geeft vaak een serverfout.",
+    summary: tr("l.promalerts.route_labels_route_geeft_vaak"),
   },
   {
     alert: "ClusterForgeKritiekIncident",
     expr: 'clusterforge_incidents_open{severity="critical"} > 0',
     severity: "critical",
-    summary: "Er staat een kritiek incident open.",
+    summary: tr("l.promalerts.er_staat_een_kritiek_incident"),
   },
   {
     alert: "ClusterForgeTakenMislukt",
     expr: 'clusterforge_jobs_finished_24h{status="failed"} > 0',
     severity: "warning",
-    summary: "Er zijn taken mislukt het voorbije etmaal.",
+    summary: tr("l.promalerts.er_zijn_taken_mislukt_het"),
   },
   {
     alert: "ClusterForgeSleutelVerloopt",
     expr: "clusterforge_api_token_expiry_seconds < 7 * 86400",
     severity: "warning",
-    summary: "API-sleutel {{ $labels.token }} verloopt binnen een week.",
+    summary: tr("l.promalerts.api_sleutel_labels_token_verloopt"),
   },
   {
     alert: "ClusterForgeSchijfBijnaVol",
@@ -84,27 +85,27 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_disk_smart_ok == 0 or clusterforge_disk_wear_used_ratio > 0.9",
     severity: "critical",
     summary:
-      "Schijf {{ $labels.device }} op {{ $labels.node }} faalt of is versleten.",
+      tr("l.promalerts.schijf_labels_device_op_labels"),
   },
   {
     alert: "ClusterForgeBackupTeOud",
     expr: 'clusterforge_backup_guests{freshness=~"stale|missing"} > 0',
     for: "1h",
     severity: "warning",
-    summary: "Er zijn VM's zonder verse back-up.",
+    summary: tr("l.promalerts.er_zijn_vm_s_zonder"),
   },
   {
     alert: "ClusterForgeBackupcontroleOud",
     expr: "time() - clusterforge_backup_verify_last_timestamp_seconds > 35 * 86400",
     severity: "warning",
-    summary: "Al vijf weken geen back-upcontrole voor {{ $labels.cluster }}.",
+    summary: tr("l.promalerts.al_vijf_weken_geen_back"),
   },
   {
     alert: "ClusterForgeToepassenMislukt",
     expr: 'clusterforge_rollouts_7d{status="failed"} > 2',
     severity: "warning",
     summary:
-      "Toepassen mislukte deze week meer dan twee keer op {{ $labels.cluster }}.",
+      tr("l.promalerts.toepassen_mislukte_deze_week_meer"),
   },
   // Backlog 355: Toepassen dat ineens veel langer duurt.
   {
@@ -112,7 +113,7 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_rollout_last_duration_seconds > 1800",
     severity: "warning",
     summary:
-      "De laatste Toepassen op {{ $labels.cluster }} duurde langer dan een halfuur.",
+      tr("l.promalerts.de_laatste_toepassen_op_labels"),
   },
   // Backlog 356: vastgelopen MariaDB (het zelfherstel van #631).
   {
@@ -120,26 +121,26 @@ export const promAlerts: PromAlert[] = [
     expr: "clusterforge_db_stuck == 1",
     for: "15m",
     severity: "warning",
-    summary: "MariaDB op {{ $labels.node }} zit al een kwartier vast.",
+    summary: tr("l.promalerts.mariadb_op_labels_node_zit"),
   },
   {
     alert: "ClusterForgeMariaDBGeeftOp",
     expr: 'clusterforge_db_stuck_actions_24h{action="alarm"} > 0',
     severity: "critical",
     summary:
-      "Het zelfherstel van MariaDB op {{ $labels.cluster }} grijpt niet meer in; kijk zelf.",
+      tr("l.promalerts.het_zelfherstel_van_mariadb_op"),
   },
   {
     alert: "ClusterForgeMislukteLogins",
     expr: 'clusterforge_logins_24h{outcome="failed"} > 20',
     severity: "warning",
-    summary: "Veel mislukte logins het voorbije etmaal.",
+    summary: tr("l.promalerts.veel_mislukte_logins_het_voorbije"),
   },
   {
     alert: "ClusterForgeBeheerderZonder2FA",
     expr: 'clusterforge_accounts{kind="admin_without_2fa"} > 0',
     severity: "warning",
-    summary: "Een actief beheerdersaccount heeft geen tweestapsverificatie.",
+    summary: tr("l.promalerts.een_actief_beheerdersaccount_heeft_geen"),
   },
   // Backlog 334: de lokale noodweg als Authentik plat ligt.
   {
@@ -148,7 +149,7 @@ export const promAlerts: PromAlert[] = [
     for: "5m",
     severity: "warning",
     summary:
-      "Inloggen via Authentik staat aan, maar Authentik antwoordt niet; lokaal aanmelden werkt.",
+      tr("l.promalerts.inloggen_via_authentik_staat_aan"),
   },
   {
     alert: "ClusterForgeGeenBreakGlass",
@@ -156,7 +157,7 @@ export const promAlerts: PromAlert[] = [
     for: "1h",
     severity: "warning",
     summary:
-      "Inloggen via Authentik staat aan, maar er is geen break-glass-account.",
+      tr("l.promalerts.inloggen_via_authentik_staat_aan_2"),
   },
   {
     alert: "ClusterForgeBreakGlassNietGetest",
@@ -164,81 +165,81 @@ export const promAlerts: PromAlert[] = [
     for: "1h",
     severity: "warning",
     summary:
-      "Een break-glass-account is al 90 dagen niet gebruikt; test de noodweg.",
+      tr("l.promalerts.een_break_glass_account_is"),
   },
   {
     alert: "ClusterForgeLoginGolf",
     expr: "clusterforge_login_blocked_24h > 5",
     severity: "warning",
-    summary: "Logins worden vaak geblokkeerd.",
+    summary: tr("l.promalerts.logins_worden_vaak_geblokkeerd"),
   },
   {
     alert: "ClusterForgeAgentVast",
     expr: 'clusterforge_agents{state=~"failed|manual"} > 0',
     severity: "warning",
-    summary: "Een agent-update is mislukt of vraagt handwerk.",
+    summary: tr("l.promalerts.een_agent_update_is_mislukt"),
   },
   {
     alert: "ClusterForgeAgentStil",
     expr: "time() - clusterforge_agent_last_seen_timestamp_seconds > 900",
     severity: "warning",
-    summary: "De agent op {{ $labels.node }} laat al een kwartier niets horen.",
+    summary: tr("l.promalerts.de_agent_op_labels_node"),
   },
   {
     alert: "ClusterForgeKritiekeBevinding",
     expr: 'clusterforge_security_findings_open{severity="kritiek"} > 0',
     severity: "critical",
-    summary: "Er staat een kritieke beveiligingsbevinding open.",
+    summary: tr("l.promalerts.er_staat_een_kritieke_beveiligingsbevind"),
   },
   {
     alert: "ClusterForgeBeveiligingsupdates",
     expr: 'clusterforge_updates_pending{kind="security"} > 0',
     for: "3d",
     severity: "warning",
-    summary: "Beveiligingsupdates wachten al drie dagen.",
+    summary: tr("l.promalerts.beveiligingsupdates_wachten_al_drie_dage"),
   },
   {
     alert: "ClusterForgeHAProxyBackendPlat",
     expr: "clusterforge_haproxy_backend_down == 1",
     severity: "critical",
-    summary: "HAProxy-backend {{ $labels.backend }} is plat.",
+    summary: tr("l.promalerts.haproxy_backend_labels_backend_is"),
   },
   {
     alert: "ClusterForgeDatabasePlat",
     expr: 'clusterforge_database_health{health="down"} == 1',
     severity: "critical",
-    summary: "Database {{ $labels.database }} is plat.",
+    summary: tr("l.promalerts.database_labels_database_is_plat"),
   },
   {
     alert: "ClusterForgeVIPWisselt",
     expr: "clusterforge_vip_owner_changes_24h > 2",
     severity: "warning",
-    summary: "VIP {{ $labels.address }} wisselt vaak van eigenaar.",
+    summary: tr("l.promalerts.vip_labels_address_wisselt_vaak"),
   },
   {
     alert: "ClusterForgeSyslog",
     expr: "clusterforge_syslog_forward_ok == 0",
     for: "15m",
     severity: "warning",
-    summary: "Het logboek raakt niet bij de syslog-server.",
+    summary: tr("l.promalerts.het_logboek_raakt_niet_bij"),
   },
   {
     alert: "ClusterForgeLogboekketen",
     expr: "clusterforge_audit_chain_ok == 0",
     severity: "critical",
-    summary: "De hashketen over het logboek klopt niet.",
+    summary: tr("l.promalerts.de_hashketen_over_het_logboek"),
   },
   {
     alert: "ClusterForgeZabbixRamp",
     expr: 'clusterforge_zabbix_problems{severity="disaster"} > 0',
     severity: "critical",
-    summary: "Zabbix meldt een ramp.",
+    summary: tr("l.promalerts.zabbix_meldt_een_ramp"),
   },
   {
     alert: "ClusterForgeZabbixNietGelezen",
     expr: "time() - clusterforge_zabbix_updated_timestamp_seconds > 600",
     severity: "warning",
-    summary: "ClusterForge kan Zabbix al tien minuten niet lezen.",
+    summary: tr("l.promalerts.clusterforge_kan_zabbix_al_tien"),
   },
   {
     alert: "ClusterForgeDrift",
@@ -251,27 +252,27 @@ export const promAlerts: PromAlert[] = [
     alert: "ClusterForgeFailovertestMislukt",
     expr: "clusterforge_failover_test_ok == 0",
     severity: "warning",
-    summary: "De laatste failovertest van {{ $labels.cluster }} slaagde niet.",
+    summary: tr("l.promalerts.de_laatste_failovertest_van_labels"),
   },
   {
     alert: "ClusterForgeNietTeruggezet",
     expr: "clusterforge_failover_test_unrestored > 0",
     severity: "critical",
-    summary: "Een failovertest zette niet alles terug.",
+    summary: tr("l.promalerts.een_failovertest_zette_niet_alles"),
   },
   {
     alert: "ClusterForgePublicatieProbleem",
     expr: "clusterforge_publish_host_problem > 0",
     for: "30m",
     severity: "warning",
-    summary: "Proxy host {{ $labels.domain }} heeft een probleem.",
+    summary: tr("l.promalerts.proxy_host_labels_domain_heeft"),
   },
   {
     alert: "ClusterForgeBouncerPlat",
     expr: 'clusterforge_crowdsec_bouncers{state="down"} > 0',
     for: "15m",
     severity: "warning",
-    summary: "Een CrowdSec-bouncer houdt geen bans meer tegen.",
+    summary: tr("l.promalerts.een_crowdsec_bouncer_houdt_geen"),
   },
   {
     alert: "ClusterForgeMeldingenBovenGrens",
@@ -279,7 +280,7 @@ export const promAlerts: PromAlert[] = [
     for: "5m",
     severity: "warning",
     summary:
-      "Er gingen meldingen niet weg omdat er meer dan 30 per uur waren; kijk bij Instellingen → Meldingen wat zo luid is.",
+      tr("l.promalerts.er_gingen_meldingen_niet_weg"),
   },
   {
     alert: "ClusterForgeMeldingLangGedempt",
@@ -287,7 +288,7 @@ export const promAlerts: PromAlert[] = [
     for: "7d",
     severity: "warning",
     summary:
-      "De melding {{ $labels.event }} is al een week voor altijd gedempt; is dat nog nodig?",
+      tr("l.promalerts.de_melding_labels_event_is"),
   },
   {
     alert: "ClusterForgeClusterLangGedempt",
@@ -295,7 +296,7 @@ export const promAlerts: PromAlert[] = [
     for: "7d",
     severity: "warning",
     summary:
-      "Er is al een week een cluster gedempt; meldingen daarover (behalve kritiek) komen niet. Nog nodig?",
+      tr("l.promalerts.er_is_al_een_week"),
   },
   {
     alert: "ClusterForgeDataNietGelezen",
@@ -303,7 +304,7 @@ export const promAlerts: PromAlert[] = [
     for: "1h",
     severity: "warning",
     summary:
-      "De tabel {{ $labels.table }} werd al twee dagen niet meer gelezen; ververst Power BI nog?",
+      tr("l.promalerts.de_tabel_labels_table_werd"),
   },
   {
     alert: "ClusterForgeDataAfgekapt",
@@ -311,7 +312,7 @@ export const promAlerts: PromAlert[] = [
     for: "0m",
     severity: "warning",
     summary:
-      "Een rapport vroeg meer dan 50.000 rijen uit {{ $labels.table }} en kreeg er maar een deel; vraag een kortere periode of minder kolommen.",
+      tr("l.promalerts.een_rapport_vroeg_meer_dan"),
   },
   {
     alert: "ClusterForgeDataTraag",
@@ -319,21 +320,21 @@ export const promAlerts: PromAlert[] = [
     for: "0m",
     severity: "warning",
     summary:
-      "De tabel {{ $labels.table }} had {{ $value }} s nodig; vraag een kortere periode of minder kolommen voor de vernieuwing van het rapport hapert.",
+      tr("l.promalerts.de_tabel_labels_table_had"),
   },
   {
     alert: "ClusterForgeKubeApiWeg",
     expr: "clusterforge_kube_api_ok == 0",
     for: "5m",
     severity: "critical",
-    summary: "De Kubernetes-API van {{ $labels.cluster }} antwoordt niet.",
+    summary: tr("l.promalerts.de_kubernetes_api_van_labels"),
   },
   {
     alert: "ClusterForgeKubeNietBijgewerkt",
     expr: "time() - clusterforge_kube_synced_timestamp_seconds > 1800",
     for: "10m",
     severity: "warning",
-    summary: "ClusterForge las {{ $labels.cluster }} al een halfuur niet meer.",
+    summary: tr("l.promalerts.clusterforge_las_labels_cluster_al"),
   },
   {
     alert: "ClusterForgeKubeWorkloadsNietKlaar",
@@ -349,7 +350,7 @@ export const promAlerts: PromAlert[] = [
     for: "5m",
     severity: "critical",
     summary:
-      "Firewall {{ $labels.node }} van {{ $labels.firewall }} is niet bereikbaar.",
+      tr("l.promalerts.firewall_labels_node_van_labels"),
   },
   {
     alert: "ClusterForgeKubeNodeNietKlaar",
@@ -371,7 +372,7 @@ export const promAlerts: PromAlert[] = [
     for: "2m",
     severity: "critical",
     summary:
-      "Firewall {{ $labels.firewall }} heeft geen eenduidige CARP-master.",
+      tr("l.promalerts.firewall_labels_firewall_heeft_geen"),
   },
   {
     alert: "ClusterForgeCARPOnderhoud",
@@ -419,24 +420,24 @@ export function downloadPromAlerts(rules: PromAlert[] = promAlerts) {
 // Backlog 231: de lijst is lang; de gids toont ze per groep. De groep volgt
 // uit de metrieken in de uitdrukking, de eerste die past.
 const alertGroups: [test: RegExp, group: string][] = [
-  [/_notify_/, "Meldingen"],
-  [/_data_/, "Data en rapporten"],
-  [/_kube_/, "Kubernetes"],
-  [/_opnsense_/, "OPNsense"],
-  [/_zabbix_/, "Zabbix"],
-  [/_(backup|capacity|disk)_/, "Back-ups en schijven"],
-  [/_(login|security|updates|audit|crowdsec|api_token|syslog)/, "Beveiliging"],
+  [/_notify_/, tr("common.meldingen")],
+  [/_data_/, tr("l.promalerts.data_en_rapporten")],
+  [/_kube_/, tr("common.kubernetes")],
+  [/_opnsense_/, tr("l.promalerts.opnsense")],
+  [/_zabbix_/, tr("common.zabbix")],
+  [/_(backup|capacity|disk)_/, tr("l.promalerts.back_ups_en_schijven")],
+  [/_(login|security|updates|audit|crowdsec|api_token|syslog)/, tr("common.beveiliging")],
 ];
 
 export function promAlertGroup(a: PromAlert): string {
   for (const [re, g] of alertGroups) if (re.test(a.expr)) return g;
-  return "Algemeen";
+  return tr("l.promalerts.algemeen");
 }
 
 // promAlertGroups geeft de groepen in een vaste volgorde, Algemeen eerst.
 export function promAlertGroups(rules: PromAlert[] = promAlerts): string[] {
   const seen = new Set(rules.map(promAlertGroup));
-  return ["Algemeen", ...alertGroups.map(([, g]) => g)].filter(
+  return [tr("l.promalerts.algemeen"), ...alertGroups.map(([, g]) => g)].filter(
     (g, i, all) => seen.has(g) && all.indexOf(g) === i,
   );
 }

@@ -6,6 +6,7 @@ import { cx } from "@/components/ui";
 import { useClusters, useNodes } from "@/lib/inventory";
 import { allNavItems } from "@/lib/nav";
 import { usePluginOff } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 type Hit = { key: string; label: string; sub: string; href: string; kind: "Pagina" | "Cluster" | "Node" | "Actie" };
 
@@ -33,14 +34,14 @@ function score(q: string, hay: string) {
 
 function actions(isAdmin: boolean): Hit[] {
   const out: Hit[] = [
-    { key: "a-totp", label: "Tweestapsverificatie, wachtwoord en thema", sub: "Instellingen", href: "/instellingen", kind: "Actie" },
+    { key: "a-totp", label: tr("c.shell.commandpalette.tweestapsverificatie_wachtwoord_en_thema"), sub: tr("common.instellingen"), href: "/instellingen", kind: "Actie" },
   ];
   if (isAdmin) {
     out.unshift(
-      { key: "a-cluster", label: "Nieuw cluster", sub: "Clusters", href: "/clusters?nieuw=1", kind: "Actie" },
-      { key: "a-uitrollen", label: "Cluster uitrollen vanuit een template", sub: "Templates", href: "/templates", kind: "Actie" },
-      { key: "a-agent", label: "Agent installeren op een nieuwe node", sub: "Nodes", href: "/nodes?agent=1", kind: "Actie" },
-      { key: "a-logs", label: "Logs doorzoeken", sub: "Logs", href: "/logs", kind: "Actie" },
+      { key: "a-cluster", label: tr("c.shell.commandpalette.nieuw_cluster"), sub: tr("common.clusters"), href: "/clusters?nieuw=1", kind: "Actie" },
+      { key: "a-uitrollen", label: tr("c.shell.commandpalette.cluster_uitrollen_vanuit_een_template"), sub: tr("common.templates"), href: "/templates", kind: "Actie" },
+      { key: "a-agent", label: tr("c.shell.commandpalette.agent_installeren_op_een_nieuwe"), sub: tr("common.nodes"), href: "/nodes?agent=1", kind: "Actie" },
+      { key: "a-logs", label: tr("c.shell.commandpalette.logs_doorzoeken"), sub: tr("common.logs"), href: "/logs", kind: "Actie" },
     );
   }
   return out;
@@ -70,7 +71,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
       ...allNavItems(isAdmin).filter((i) => !pluginOff(i.href)).map((i) => ({
         key: "p" + i.href,
         label: i.label,
-        sub: i.group || "Start",
+        sub: i.group || tr("c.shell.commandpalette.start"),
         href: i.href,
         kind: "Pagina" as const,
         hay: `${i.label} ${i.group} ${i.keywords ?? ""}`,
@@ -87,7 +88,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
       ...(nodes.data ?? []).map((n) => ({
         key: "n" + n.id,
         label: n.hostname,
-        sub: [n.primary_ip, n.cluster_name, n.agent?.connection === "online" ? "online" : n.agent ? "offline" : "geen agent"]
+        sub: [n.primary_ip, n.cluster_name, n.agent?.connection === "online" ? "online" : n.agent ? "offline" : tr("common.geen_agent_2")]
           .filter(Boolean)
           .join(" · "),
         href: `/nodes/detail?id=${n.id}`,
@@ -106,8 +107,8 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
     // CrowdSec, de firewall en de login van dit adres zagen).
     const ip = q.trim();
     if (/^(\d{1,3}\.){3}\d{1,3}$/.test(ip) || (/^[0-9a-f:]+$/i.test(ip) && ip.includes(":") && ip.length > 2)) {
-      hits.push({ key: `soc-${ip}`, label: `Adres ${ip} in het SOC`, sub: "Aanvallen, bans en firewallverkeer", href: `/soc?ip=${encodeURIComponent(ip)}`, kind: "Actie", hay: ip });
-      hits.push({ key: `aiv-${ip}`, label: `Adres ${ip} in AI-verslag`, sub: "Toestel, risico, land en dreigingslijsten", href: `/aiverslag?ip=${encodeURIComponent(ip)}`, kind: "Actie", hay: ip });
+      hits.push({ key: `soc-${ip}`, label: tr("c.shell.commandpalette.adres_in_het_soc", { ip }), sub: tr("c.shell.commandpalette.aanvallen_bans_en_firewallverkeer"), href: `/soc?ip=${encodeURIComponent(ip)}`, kind: "Actie", hay: ip });
+      hits.push({ key: `aiv-${ip}`, label: tr("c.shell.commandpalette.adres_in_ai_verslag", { ip }), sub: tr("c.shell.commandpalette.toestel_risico_land_en_dreigingslijsten"), href: `/aiverslag?ip=${encodeURIComponent(ip)}`, kind: "Actie", hay: ip });
     }
     return hits;
   }, [q, isAdmin, clusters.data, nodes.data, pluginOff]);
@@ -132,7 +133,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Zoeken"
+        aria-label={tr("common.zoeken")}
         className="w-full max-w-xl overflow-hidden rounded-lg bg-white shadow-2xl dark:bg-slate-900"
       >
         <input
@@ -156,8 +157,8 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
               onClose();
             }
           }}
-          placeholder="Zoek een pagina, cluster, node of IP-adres…"
-          aria-label="Zoeken"
+          placeholder={tr("c.shell.commandpalette.zoek_een_pagina_cluster_node")}
+          aria-label={tr("common.zoeken")}
           role="combobox"
           aria-expanded="true"
           aria-controls="cf-palette-list"
@@ -165,7 +166,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
           className="w-full border-b border-slate-200 bg-transparent px-4 py-3 text-base outline-none dark:border-slate-800"
         />
         <ul id="cf-palette-list" ref={listRef} role="listbox" className="max-h-[60vh] overflow-y-auto py-1">
-          {hits.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Niets gevonden.</li>}
+          {hits.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">{tr("common.niets_gevonden")}</li>}
           {hits.map((h, i) => (
             <li
               key={h.key}
@@ -191,8 +192,7 @@ export function CommandPalette({ onClose, isAdmin }: { onClose: () => void; isAd
           ))}
         </ul>
         <div className="hidden border-t border-slate-200 px-4 py-2 text-xs text-slate-500 sm:block dark:border-slate-800">
-          ↑ ↓ kiezen · Enter openen · Esc sluiten
-        </div>
+          {tr("c.shell.commandpalette.kiezen_enter_openen_esc_sluiten")}</div>
       </div>
     </div>
   );

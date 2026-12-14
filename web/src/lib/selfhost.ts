@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Fase 45: ClusterForge zelf bijwerken vanuit de webinterface en verhuizen
 // naar een eigen cluster (template clusterforge). Buiten de OpenAPI.
@@ -58,7 +59,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data?.code ?? "unknown", data?.message ?? `Onverwachte fout (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, data?.code ?? "unknown", data?.message ?? tr("common.onverwachte_fout", { status: res.status }));
   return data as T;
 }
 

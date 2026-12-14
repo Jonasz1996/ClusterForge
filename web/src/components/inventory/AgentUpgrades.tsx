@@ -19,6 +19,7 @@ import {
 } from "@/lib/agentUpgrades";
 import { useAgentEndpoints } from "@/lib/agentEndpoints";
 import { useClusters } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 function StateBadge({ a }: { a: AgentUpgradeAgent }) {
   const s = upgradeStates[a.state];
@@ -39,7 +40,7 @@ function Started({
       {result.jobs.length > 0 && (
         <>
           {result.jobs.length === 1
-            ? "Taak gestart: "
+            ? tr("c.inventory.agentupgrades.taak_gestart")
             : `${result.jobs.length} taken gestart: `}
           {result.jobs.map((j, i) => (
             <span key={j.id}>
@@ -49,17 +50,14 @@ function Started({
               </Link>
             </span>
           ))}
-          . Per cluster één node tegelijk.
-        </>
+          {tr("c.inventory.agentupgrades.per_cluster_een_node_tegelijk")}</>
       )}
       {result.queued_prod.length > 0 && (
         <span className="block">
-          Productie, één cluster na het andere: {result.queued_prod.join(", ")}.
-          Bij een fout stopt de rij.
-        </span>
+          {tr("c.inventory.agentupgrades.productie_een_cluster_na_het", { queued_prod: result.queued_prod.join(", ") })}</span>
       )}
       {result.skipped.length > 0 && (
-        <span className="block">Overgeslagen: {result.skipped.join("; ")}</span>
+        <span className="block">{tr("common.overgeslagen_2", { skipped: result.skipped.join("; ") })}</span>
       )}
     </Alert>
   );
@@ -86,12 +84,8 @@ function AutoSwitches({ ov, isAdmin }: { ov: AgentUpgradeOverview; isAdmin: bool
           onChange={(e) => setAuto.mutate(e.target.checked)}
         />
         <span>
-          Agents vanzelf bijwerken
-          <span className="block text-slate-500">
-            Na een update van ClusterForge werkt de server verouderde agents
-            vanzelf bij, één node tegelijk per cluster. Een update die mislukte,
-            probeert hij niet nog eens vanzelf.
-          </span>
+          {tr("c.inventory.agentupgrades.agents_vanzelf_bijwerken")}<span className="block text-slate-500">
+            {tr("c.inventory.agentupgrades.na_een_update_van_clusterforge")}</span>
         </span>
       </label>
       <label className="flex items-start gap-2">
@@ -103,12 +97,8 @@ function AutoSwitches({ ov, isAdmin }: { ov: AgentUpgradeOverview; isAdmin: bool
           onChange={(e) => setProdAuto.mutate({ enabled: e.target.checked })}
         />
         <span>
-          Ook productie vanzelf bijwerken
-          <span className="block text-slate-500">
-            Ook de agents op prodclusters, één prodcluster tegelijk en per
-            cluster één node tegelijk. Mislukt er één, dan staat het op prod
-            stil tot je die node met de knop bijwerkt.
-          </span>
+          {tr("c.inventory.agentupgrades.ook_productie_vanzelf_bijwerken")}<span className="block text-slate-500">
+            {tr("c.inventory.agentupgrades.ook_de_agents_op_prodclusters")}</span>
         </span>
       </label>
       <label className="flex items-start gap-2">
@@ -120,13 +110,8 @@ function AutoSwitches({ ov, isAdmin }: { ov: AgentUpgradeOverview; isAdmin: bool
           onChange={(e) => setNight.mutate({ enabled: e.target.checked })}
         />
         <span>
-          Alleen &apos;s nachts (02:00-05:00)
-          <span className="block text-slate-500">
-            Elke agentupdate verbreekt even de verbinding. &apos;s Nachts gaat
-            elke agent in één keer naar de nieuwste versie, ook na meerdere
-            updates van ClusterForge op een dag. De knop Bijwerken werkt altijd
-            meteen.
-            {ov.night_only && ov.next_window && new Date(ov.next_window) > new Date()
+          {tr("c.inventory.agentupgrades.alleen_s_nachts_02_00")}<span className="block text-slate-500">
+            {tr("c.inventory.agentupgrades.elke_agentupdate_verbreekt_even_de")}{ov.night_only && ov.next_window && new Date(ov.next_window) > new Date()
               ? ` Volgende keer: ${new Date(ov.next_window).toLocaleString("nl-BE", { dateStyle: "short", timeStyle: "short" })}.`
               : ""}
           </span>
@@ -154,7 +139,7 @@ function ProdQueue({
       {ov.prod_queue.length > 0 && (
         <Alert kind="info">
           <span className="block">
-            Productie, één cluster na het andere:{" "}
+            {tr("c.inventory.agentupgrades.productie_een_cluster_na_het_2")}{" "}
             {ov.prod_queue.map((c, i) => (
               <span key={c.cluster_id}>
                 {i > 0 && " → "}
@@ -163,15 +148,13 @@ function ProdQueue({
                     href={`/taken/detail?id=${c.job_id}`}
                     className="font-medium underline"
                   >
-                    {c.cluster_name} (bezig)
-                  </Link>
+                    {tr("c.inventory.agentupgrades.bezig", { cluster_name: c.cluster_name })}</Link>
                 ) : (
                   c.cluster_name
                 )}
               </span>
             ))}
-            . Bij een fout stopt de rij.
-          </span>
+            {tr("c.inventory.agentupgrades.bij_een_fout_stopt_de")}</span>
           {isAdmin && (
             <Button
               variant="secondary"
@@ -179,17 +162,16 @@ function ProdQueue({
               disabled={clear.isPending}
               onClick={() => clear.mutate()}
             >
-              Rest van de rij stoppen
-            </Button>
+              {tr("c.inventory.agentupgrades.rest_van_de_rij_stoppen")}</Button>
           )}
         </Alert>
       )}
       {ov.prod_halted && (ov.prod_auto || ov.prod_queue.length === 0) && (
         <Alert>
-          Op prod mislukte het bijwerken van de agent op {ov.halted_by}.{" "}
+          {tr("c.inventory.agentupgrades.op_prod_mislukte_het_bijwerken", { halted_by: ov.halted_by })}{" "}
           {ov.prod_auto
-            ? "Vanzelf bijwerken op prod staat stil tot die node met de knop bijgewerkt is."
-            : "Kijk eerst waarom voor je verder gaat."}
+            ? tr("c.inventory.agentupgrades.vanzelf_bijwerken_op_prod_staat")
+            : tr("c.inventory.agentupgrades.kijk_eerst_waarom_voor_je")}
         </Alert>
       )}
     </>
@@ -241,20 +223,16 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
   const total = outside.length + (withProd ? prodNodes : 0);
 
   return (
-    <Card title="Agents bijwerken">
+    <Card title={tr("c.inventory.agentupgrades.agents_bijwerken")}>
       <div className="space-y-4 text-sm">
         <p className="text-slate-600 dark:text-slate-400">
-          Deze server biedt agent {ov.version} aan (protocol {ov.protocol}). Een
-          agent vanaf protocol 23 werkt zichzelf bij: hij haalt de nieuwe van
-          deze server, controleert de sha256 en zet de oude terug als de nieuwe
-          niet binnen 3 minuten met de server praat. Per cluster één node
-          tegelijk.{" "}
-          {open.length === 0 && "Alle agents zijn bij."}
+          {tr("c.inventory.agentupgrades.deze_server_biedt_agent_aan", { version: ov.version, protocol: ov.protocol })}{" "}
+          {open.length === 0 && tr("c.inventory.agentupgrades.alle_agents_zijn_bij")}
         </p>
         <AutoSwitches ov={ov} isAdmin={isAdmin} />
         {ov.running.length > 0 && (
           <Alert kind="info">
-            Bezig:{" "}
+            {tr("c.inventory.agentupgrades.bezig_2")}{" "}
             {ov.running.map((r, i) => (
               <span key={r.job_id}>
                 {i > 0 && ", "}
@@ -262,8 +240,7 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                   href={`/taken/detail?id=${r.job_id}`}
                   className="underline"
                 >
-                  bekijk de taak
-                </Link>
+                  {tr("c.inventory.agentupgrades.bekijk_de_taak")}</Link>
               </span>
             ))}
             .
@@ -284,15 +261,14 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                   {a.hostname}
                 </Link>
                 <span className="text-slate-500">
-                  {a.cluster_name || "zonder cluster"}
+                  {a.cluster_name || tr("common.zonder_cluster")}
                 </span>
                 <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
-                  {a.version || "?"} · protocol {a.protocol}
-                </span>
+                  {tr("c.inventory.agentupgrades.protocol", { version: a.version || "?", protocol: a.protocol })}</span>
                 <StateBadge a={a} />
-                {!a.online && <Badge>Niet verbonden</Badge>}
+                {!a.online && <Badge>{tr("c.inventory.agentupgrades.niet_verbonden")}</Badge>}
                 {a.auto && (
-                  <span className="text-xs text-slate-500">gaat vanzelf</span>
+                  <span className="text-xs text-slate-500">{tr("c.inventory.agentupgrades.gaat_vanzelf")}</span>
                 )}
                 {isAdmin && upgradable(a) && (
                   <Button
@@ -308,8 +284,8 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                   >
                     {start.isPending &&
                     start.variables?.node_ids?.[0] === a.node_id
-                      ? "Bezig…"
-                      : "Deze bijwerken"}
+                      ? tr("common.bezig_3")
+                      : tr("c.inventory.agentupgrades.deze_bijwerken")}
                   </Button>
                 )}
                 {a.why && (
@@ -324,10 +300,7 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
         {manual && (
           <div className="space-y-2">
             <p>
-              Agents onder protocol 23 werk je één keer met de hand bij. Daarna
-              doen ze het zelf. Op elke node met &quot;Met de hand
-              bijwerken&quot;:
-            </p>
+              {tr("c.inventory.agentupgrades.agents_onder_protocol_23_werk")}</p>
             <CopyBlock text={scriptCommand("--upgrade")} />
           </div>
         )}
@@ -344,13 +317,11 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                   onChange={(e) => setWithProd(e.target.checked)}
                 />
                 <span>
-                  Ook productie ({prodNodes}{" "}
-                  {prodNodes === 1 ? "node" : "nodes"} in {prodClusters.size}{" "}
-                  {prodClusters.size === 1 ? "cluster" : "clusters"})
+                  {tr("c.inventory.agentupgrades.ook_productie", { prodNodes })}{" "}
+                  {prodNodes === 1 ? "node" : tr("common.nodes_2")} {" "}{tr("c.inventory.agentupgrades.in", { size: prodClusters.size })}{" "}
+                  {prodClusters.size === 1 ? tr("common.cluster_2") : tr("common.clusters_2")})
                   <span className="block text-slate-500">
-                    De prodclusters gaan één na het andere, per cluster één
-                    node tegelijk; bij een fout stopt de rest.
-                  </span>
+                    {tr("c.inventory.agentupgrades.de_prodclusters_gaan_een_na")}</span>
                 </span>
               </label>
             )}
@@ -369,8 +340,7 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                     )
                   }
                 >
-                  Agents bijwerken ({total})
-                </Button>
+                  {tr("c.inventory.agentupgrades.agents_bijwerken_2", { total })}</Button>
               )}
               {[...prodClusters.values()].map((c) => (
                 <Button
@@ -379,8 +349,7 @@ export function AgentUpgradeCard({ isAdmin }: { isAdmin: boolean }) {
                   disabled={start.isPending}
                   onClick={() => start.mutate({ cluster_id: c.id })}
                 >
-                  Alleen {c.name} (prod, {c.n})
-                </Button>
+                  {tr("c.inventory.agentupgrades.alleen_prod", { name: c.name, n: c.n })}</Button>
               ))}
             </div>
           </div>
@@ -411,13 +380,11 @@ export function AgentUpgradeRow({
         <StateBadge a={a} />
         {a.auto && (
           <span className="text-xs text-slate-500">
-            wordt vanzelf bijgewerkt
-          </span>
+            {tr("c.inventory.agentupgrades.wordt_vanzelf_bijgewerkt")}</span>
         )}
         {busy && (
           <span className="text-xs text-slate-500">
-            er loopt een taak die agents bijwerkt
-          </span>
+            {tr("c.inventory.agentupgrades.er_loopt_een_taak_die")}</span>
         )}
       </div>
       {a.why && <p className="text-slate-600 dark:text-slate-400">{a.why}</p>}
@@ -428,8 +395,7 @@ export function AgentUpgradeRow({
           disabled={start.isPending || busy}
           onClick={() => start.mutate({ node_ids: [a.node_id] })}
         >
-          Agent bijwerken
-        </Button>
+          {tr("common.agent_bijwerken")}</Button>
       )}
       {start.data && <Started result={start.data} />}
       {start.isError && <StartError error={start.error} />}
@@ -446,23 +412,19 @@ export function AgentUpgradeSettingsCard({ isAdmin }: { isAdmin: boolean }) {
   const ov = q.data;
   if (!ov) return null;
   return (
-    <Card title="Agents bijwerken">
+    <Card title={tr("c.inventory.agentupgrades.agents_bijwerken")}>
       <div className="space-y-4 text-sm">
         <AutoSwitches ov={ov} isAdmin={isAdmin} />
         {ov.prod_halted && ov.prod_auto && (
           <Alert>
-            Staat stil: bijwerken op {ov.halted_by} mislukte. Werk die node bij
-            met de knop bij Nodes.
-          </Alert>
+            {tr("c.inventory.agentupgrades.staat_stil_bijwerken_op_mislukte", { halted_by: ov.halted_by })}</Alert>
         )}
         {(clusters.data?.length ?? 0) > 0 && (
           <div className="space-y-1">
-            <p className="font-medium">Per cluster</p>
+            <p className="font-medium">{tr("c.inventory.agentupgrades.per_cluster")}</p>
             {!ov.auto && (
               <p className="text-slate-500">
-                Geldt zodra vanzelf bijwerken aan staat; zet clusters die
-                erbuiten moeten eerst uit.
-              </p>
+                {tr("c.inventory.agentupgrades.geldt_zodra_vanzelf_bijwerken_aan")}</p>
             )}
             {clusters.data!.map((c) => {
               const prod = c.environment === "prod";
@@ -492,7 +454,7 @@ export function AgentUpgradeSettingsCard({ isAdmin }: { isAdmin: boolean }) {
                       <span className="text-slate-500">
                         {ov.prod_auto
                           ? " · prod"
-                          : ' · prod, alleen vanzelf met "Ook productie vanzelf bijwerken"'}
+                          : tr("c.inventory.agentupgrades.prod_alleen_vanzelf_met_ook")}
                       </span>
                     )}
                   </span>

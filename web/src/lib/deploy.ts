@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type Template = components["schemas"]["Template"];
 export type TemplateParam = components["schemas"]["TemplateParam"];
@@ -12,8 +13,8 @@ export type DeployPlan = components["schemas"]["DeployPlan"];
 export const paramTypes: Record<TemplateParam["type"], string> = {
   string: "tekst",
   int: "getal",
-  bool: "ja/nee",
-  ipv4: "IPv4-adres",
+  bool: tr("l.deploy.ja_nee"),
+  ipv4: tr("l.deploy.ipv4_adres"),
   cidr: "netwerk (CIDR)",
   size: "grootte",
   secret: "geheim",
@@ -62,7 +63,7 @@ export type SpecRevision = components["schemas"]["SpecRevision"];
 export const specSources: Record<SpecRevision["source"], string> = {
   ui: "webinterface",
   api: "API",
-  git: "Git",
+  git: tr("common.git"),
 };
 
 export function useSpecHistory(clusterId: string, enabled = true) {

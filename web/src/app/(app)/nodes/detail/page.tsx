@@ -61,6 +61,7 @@ import {
 } from "@/lib/inventory";
 import { useNodeAction } from "@/lib/lifecycle";
 import { useJobs } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function NodeDetailPage() {
   return (
@@ -71,7 +72,7 @@ export default function NodeDetailPage() {
 }
 
 const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
-const none = <span className="text-slate-400">Geen</span>;
+const none = <span className="text-slate-400">{tr("common.geen")}</span>;
 
 function NodeDetailInner() {
   const id = useSearchParams().get("id") ?? "";
@@ -94,7 +95,7 @@ function NodeDetailInner() {
     router.replace(`/nodes/detail?${q.toString()}`, { scroll: false });
   };
 
-  if (id === "") return <Alert>Geen node opgegeven.</Alert>;
+  if (id === "") return <Alert>{tr("p.nodes.detail.geen_node_opgegeven")}</Alert>;
 
   return (
     <QueryState q={node}>
@@ -102,8 +103,7 @@ function NodeDetailInner() {
         <div className="space-y-6">
           <div className="text-sm">
             <Link href="/nodes" className="text-slate-500 hover:underline">
-              ← Nodes
-            </Link>
+              {tr("p.nodes.detail.nodes")}</Link>
           </div>
           <PageHeader
             title={node.data.hostname}
@@ -116,7 +116,7 @@ function NodeDetailInner() {
                     {node.data.cluster_name}
                   </Link>
                 ) : (
-                  <span>Zonder cluster</span>
+                  <span>{tr("common.zonder_cluster_2")}</span>
                 )}
               </span>
             }
@@ -130,14 +130,11 @@ function NodeDetailInner() {
                         href={`/logs?node=${id}&kind=file&name=${encodeURIComponent("/var/log/syslog")}`}
                         className="inline-flex items-center rounded-md border border-slate-300 px-3.5 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
                       >
-                        Logs
-                      </Link>
+                        {tr("common.logs")}</Link>
                       <Button variant="secondary" onClick={() => setEditing(true)}>
-                        Bewerken
-                      </Button>
+                        {tr("common.bewerken")}</Button>
                       <Button variant="danger" disabled={remove.isPending} onClick={() => setDeleting(true)}>
-                        Verwijderen
-                      </Button>
+                        {tr("common.verwijderen")}</Button>
                     </>
                   )}
                 </>
@@ -152,7 +149,7 @@ function NodeDetailInner() {
               className="min-w-0 flex-1"
               value={tab}
               onChange={setTab}
-              label="Onderdelen van de node"
+              label={tr("p.nodes.detail.onderdelen_van_de_node")}
               tabs={nodeTabs.map((t) => ({ key: t.key, label: t.label }))}
             />
             <SectionNav views />
@@ -160,14 +157,14 @@ function NodeDetailInner() {
 
           {deleting && (
             <ConfirmDelete
-              title={`Node ${node.data.hostname} verwijderen`}
+              title={tr("p.nodes.detail.node_verwijderen", { hostname: node.data.hostname })}
               text={
                 node.data.cluster_id
-                  ? "Een agent op deze node wordt ook ingetrokken. De diensten van het cluster blijven bestaan."
-                  : "Een agent op deze node wordt ook ingetrokken, en de diensten op deze node verdwijnen."
+                  ? tr("p.nodes.detail.een_agent_op_deze_node")
+                  : tr("p.nodes.detail.een_agent_op_deze_node_2")
               }
               nodeId={node.data.cluster_id ? undefined : id}
-              what="de node"
+              what={tr("p.nodes.detail.de_node")}
               pending={remove.isPending}
               error={remove.error}
               onClose={() => setDeleting(false)}
@@ -178,10 +175,10 @@ function NodeDetailInner() {
           <StatusNote status={node.data.status} reason={node.data.status_reason} since={node.data.status_since} />
 
           {editing && (
-            <Card title="Node bewerken">
+            <Card title={tr("p.nodes.detail.node_bewerken")}>
               <NodeForm
                 initial={node.data}
-                submitLabel="Opslaan"
+                submitLabel={tr("common.opslaan")}
                 onCancel={() => setEditing(false)}
                 onSubmit={async (v) => {
                   await update.mutateAsync({ id, body: v });
@@ -195,17 +192,17 @@ function NodeDetailInner() {
             <TileGrid>
             {!editing && (
               <Tile>
-                <Card title="Inventory">
+                <Card title={tr("p.nodes.detail.inventory")}>
                   <dl className={dlClass}>
-                    <dt className={dtClass}>Primair IP-adres</dt>
+                    <dt className={dtClass}>{tr("p.nodes.detail.primair_ip_adres")}</dt>
                     <dd className="font-mono text-xs">{node.data.primary_ip ?? none}</dd>
-                    <dt className={dtClass}>Rol</dt>
+                    <dt className={dtClass}>{tr("common.rol")}</dt>
                     <dd>{node.data.role || none}</dd>
-                    <dt className={dtClass}>Beschrijving</dt>
+                    <dt className={dtClass}>{tr("common.beschrijving")}</dt>
                     <dd>{node.data.description || none}</dd>
-                    <dt className={dtClass}>Tags</dt>
+                    <dt className={dtClass}>{tr("common.tags")}</dt>
                     <dd>{node.data.tags.length ? <Tags tags={node.data.tags} /> : none}</dd>
-                    <dt className={dtClass}>Laatst gewijzigd</dt>
+                    <dt className={dtClass}>{tr("p.nodes.detail.laatst_gewijzigd")}</dt>
                     <dd>{fmt.format(new Date(node.data.updated_at))}</dd>
                   </dl>
                 </Card>
@@ -279,8 +276,8 @@ function NodeDetailInner() {
             )}
             {!runtime.data?.facts && (
               <Tile>
-                <Card title="Software">
-                  <p className="text-sm text-slate-500">Nog geen facts van de agent: het besturingssysteem, de updates en de services verschijnen hier zodra de agent ze stuurt.</p>
+                <Card title={tr("p.nodes.detail.software")}>
+                  <p className="text-sm text-slate-500">{tr("p.nodes.detail.nog_geen_facts_van_de")}</p>
                 </Card>
               </Tile>
             )}
@@ -302,8 +299,8 @@ function NodeDetailInner() {
             )}
             {!runtime.data?.facts && !(isAdmin && node.data.agent) && (
               <Tile>
-                <Card title="Netwerk">
-                  <p className="text-sm text-slate-500">Nog geen netwerkgegevens van de agent.</p>
+                <Card title={tr("common.netwerk")}>
+                  <p className="text-sm text-slate-500">{tr("p.nodes.detail.nog_geen_netwerkgegevens_van_de")}</p>
                 </Card>
               </Tile>
             )}
@@ -314,7 +311,7 @@ function NodeDetailInner() {
             <TileGrid>
             {(jobs.data?.length ?? 0) > 0 && (
               <Tile wide>
-                <Card title="Taken">
+                <Card title={tr("common.taken")}>
                   <JobList jobs={jobs.data!} />
                 </Card>
               </Tile>
@@ -347,16 +344,14 @@ function AgentCard({ node, runtime, isAdmin }: { node: Node; runtime?: NodeRunti
 
   if (!a) {
     return (
-      <Card title="Agent">
+      <Card title={tr("common.agent")}>
         {installing ? (
           <InstallAgent nodeId={node.id} onClose={() => setInstalling(false)} />
         ) : (
           <div className="space-y-3 text-sm">
             <p className="text-slate-600 dark:text-slate-400">
-              Op deze node draait nog geen agent. Met de agent zie je hier het besturingssysteem, de services, updates en wie de
-              VIP heeft.
-            </p>
-            {isAdmin && <Button onClick={() => setInstalling(true)}>Agent installeren</Button>}
+              {tr("p.nodes.detail.op_deze_node_draait_nog")}</p>
+            {isAdmin && <Button onClick={() => setInstalling(true)}>{tr("common.agent_installeren")}</Button>}
           </div>
         )}
       </Card>
@@ -365,21 +360,21 @@ function AgentCard({ node, runtime, isAdmin }: { node: Node; runtime?: NodeRunti
 
   const hb = runtime?.heartbeat;
   return (
-    <Card title="Agent">
+    <Card title={tr("common.agent")}>
       <dl className={dlClass}>
-        <dt className={dtClass}>Verbinding</dt>
+        <dt className={dtClass}>{tr("common.verbinding")}</dt>
         <dd>
-          <AgentBadge agent={a} /> <span className="text-slate-500">laatste heartbeat {ago(a.last_seen_at)}</span>
+          <AgentBadge agent={a} /> <span className="text-slate-500">{tr("p.nodes.detail.laatste_heartbeat", { ago: ago(a.last_seen_at) })}</span>
         </dd>
-        <dt className={dtClass}>Versie</dt>
-        <dd>{a.version || "onbekend"}</dd>
-        <dt className={dtClass}>Aangemeld</dt>
+        <dt className={dtClass}>{tr("common.versie")}</dt>
+        <dd>{a.version || tr("common.onbekend_2")}</dd>
+        <dt className={dtClass}>{tr("p.nodes.detail.aangemeld")}</dt>
         <dd>{fmt.format(new Date(a.enrolled_at))}</dd>
         {hb && (
           <>
-            <dt className={dtClass}>Uptime</dt>
+            <dt className={dtClass}>{tr("common.uptime")}</dt>
             <dd>{formatDuration(hb.uptime_seconds)}</dd>
-            <dt className={dtClass}>Load</dt>
+            <dt className={dtClass}>{tr("common.load")}</dt>
             <dd className="tabular-nums">{hb.load.map((l) => l.toFixed(2)).join(" · ")}</dd>
           </>
         )}
@@ -395,14 +390,13 @@ function AgentCard({ node, runtime, isAdmin }: { node: Node; runtime?: NodeRunti
                 refresh.mutate(
                   { nodeId: node.id, body: { action: "refresh_facts" } },
                   {
-                    onSuccess: () => setRefreshed("Gevraagd; de facts komen zo binnen."),
+                    onSuccess: () => setRefreshed(tr("p.nodes.detail.gevraagd_de_facts_komen_zo")),
                     onError: (e) => setRefreshed(e.message),
                   },
                 )
               }
             >
-              Facts vernieuwen
-            </Button>
+              {tr("p.nodes.detail.facts_vernieuwen")}</Button>
           )}
           <Button
             variant="secondary"
@@ -410,14 +404,13 @@ function AgentCard({ node, runtime, isAdmin }: { node: Node; runtime?: NodeRunti
             onClick={async () => {
               if (
                 await askConfirm(
-                  "Agent intrekken? De verbinding wordt meteen verbroken en deze agent kan niet meer inloggen. Daarna kun je opnieuw installeren.",
+                  tr("p.nodes.detail.agent_intrekken_de_verbinding_wordt"),
                 )
               )
                 void revoke.mutateAsync(a.id);
             }}
           >
-            Agent intrekken
-          </Button>
+            {tr("p.nodes.detail.agent_intrekken")}</Button>
           {refreshed && <span className="text-xs text-slate-500">{refreshed}</span>}
         </div>
       )}
@@ -436,61 +429,60 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
       <>
 
         <Tile>
-        <Card title="Systeem">
+        <Card title={tr("common.systeem_2")}>
           <p className="-mt-2 mb-3 text-xs text-slate-500">
-            Facts verzameld {ago(runtime.collected_at)}
-            {runtime.changed_at && ` · laatst gewijzigd ${fmt.format(new Date(runtime.changed_at))}`}
+            {tr("p.nodes.detail.facts_verzameld", { ago: ago(runtime.collected_at) })}{runtime.changed_at && ` · laatst gewijzigd ${fmt.format(new Date(runtime.changed_at))}`}
           </p>
           <dl className={dlClass}>
-            <dt className={dtClass}>Besturingssysteem</dt>
+            <dt className={dtClass}>{tr("common.besturingssysteem")}</dt>
             <dd>{f.os.pretty_name || `${f.os.id} ${f.os.version_id}`}</dd>
-            <dt className={dtClass}>Kernel</dt>
+            <dt className={dtClass}>{tr("p.nodes.detail.kernel")}</dt>
             <dd>
               <span className="font-mono text-xs">{f.kernel}</span>
               {f.reboot_required && (
                 <span className="ml-2">
-                  <Badge tone="amber">herstart nodig</Badge>
+                  <Badge tone="amber">{tr("p.nodes.detail.herstart_nodig")}</Badge>
                   {f.kernel_installed && f.kernel_installed !== f.kernel && (
                     <span className="ml-1 text-xs text-slate-500">
-                      geïnstalleerd: <span className="font-mono">{f.kernel_installed}</span>
+                      {tr("p.nodes.detail.geinstalleerd")}{" "}<span className="font-mono">{f.kernel_installed}</span>
                     </span>
                   )}
                 </span>
               )}
             </dd>
-            <dt className={dtClass}>Architectuur</dt>
+            <dt className={dtClass}>{tr("p.nodes.detail.architectuur")}</dt>
             <dd>{f.arch}</dd>
-            <dt className={dtClass}>Virtualisatie</dt>
-            <dd>{f.virtualization && f.virtualization !== "none" ? f.virtualization : "fysiek"}</dd>
-            <dt className={dtClass}>CPU&apos;s</dt>
+            <dt className={dtClass}>{tr("p.nodes.detail.virtualisatie")}</dt>
+            <dd>{f.virtualization && f.virtualization !== "none" ? f.virtualization : tr("p.nodes.detail.fysiek")}</dd>
+            <dt className={dtClass}>{tr("p.nodes.detail.cpu_s")}</dt>
             <dd>{f.cpus}</dd>
-            <dt className={dtClass}>Geheugen</dt>
+            <dt className={dtClass}>{tr("common.geheugen")}</dt>
             <dd>
               {formatBytes(f.memory_bytes)}
-              {f.swap_bytes > 0 && <span className="text-slate-500"> + {formatBytes(f.swap_bytes)} swap</span>}
+              {f.swap_bytes > 0 && <span className="text-slate-500"> {" "}{tr("p.nodes.detail.swap", { formatBytes: formatBytes(f.swap_bytes) })}</span>}
             </dd>
-            <dt className={dtClass}>Opgestart</dt>
+            <dt className={dtClass}>{tr("p.nodes.detail.opgestart")}</dt>
             <dd>{fmt.format(new Date(f.boot_time))}</dd>
-            <dt className={dtClass}>Machine-id</dt>
+            <dt className={dtClass}>{tr("p.nodes.detail.machine_id")}</dt>
             <dd className="font-mono text-xs break-all">{f.machine_id || none}</dd>
           </dl>
         </Card>
         </Tile>
 
         <Tile>
-        <Card title="Updates">
+        <Card title={tr("common.updates")}>
           {f.upgrades ? (
             <div className="space-y-3 text-sm">
               <p>
                 {f.upgrades.total === 0 ? (
-                  "Alles is bijgewerkt."
+                  tr("p.nodes.detail.alles_is_bijgewerkt")
                 ) : (
                   <>
                     <span className="font-semibold">{f.upgrades.total}</span>{" "}
-                    {f.upgrades.total === 1 ? "pakket kan" : "pakketten kunnen"} bijgewerkt worden.{" "}
+                    {f.upgrades.total === 1 ? tr("p.nodes.detail.pakket_kan") : tr("p.nodes.detail.pakketten_kunnen")} {" "}{tr("p.nodes.detail.bijgewerkt_worden")}{" "}
                     {f.upgrades.security > 0 && (
                       <Badge tone="red">
-                        {f.upgrades.security} {f.upgrades.security === 1 ? "beveiligingsupdate" : "beveiligingsupdates"}
+                        {f.upgrades.security} {f.upgrades.security === 1 ? tr("p.nodes.detail.beveiligingsupdate") : tr("p.nodes.detail.beveiligingsupdates")}
                       </Badge>
                     )}
                   </>
@@ -500,23 +492,21 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                 <p className="text-xs leading-relaxed text-slate-500">{f.upgrades.packages!.join(", ")}</p>
               )}
               <p className="text-xs text-slate-500">
-                Volgens de laatste apt update op de node
-                {f.apt_updated_at ? `, ${fmt.format(new Date(f.apt_updated_at))}` : ""}.
+                {tr("p.nodes.detail.volgens_de_laatste_apt_update")}{f.apt_updated_at ? `, ${fmt.format(new Date(f.apt_updated_at))}` : ""}.
               </p>
             </div>
           ) : (
-            <p className="text-sm text-slate-500">Geen apt op deze node.</p>
+            <p className="text-sm text-slate-500">{tr("p.nodes.detail.geen_apt_op_deze_node")}</p>
           )}
           {f.docker && (
             <div className="mt-4 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
-              Docker {f.docker.version}, {f.docker.containers} {f.docker.containers === 1 ? "container" : "containers"} actief
-            </div>
+              {tr("p.nodes.detail.docker", { version: f.docker.version, containers: f.docker.containers })}{" "}{f.docker.containers === 1 ? tr("common.container_2") : tr("p.nodes.detail.containers")} {" "}{tr("common.actief_2")}</div>
           )}
           {f.keepalived && (
             <div className="mt-4 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
-              Keepalived {f.keepalived.active || "onbekend"}
+              {tr("common.keepalived")}{" "}{f.keepalived.active || tr("common.onbekend_2")}
               {(f.keepalived.vips?.length ?? 0) > 0 && (
-                <span className="text-slate-500"> · VIP&apos;s in de config: {f.keepalived.vips!.join(", ")}</span>
+                <span className="text-slate-500"> {" "}{tr("p.nodes.detail.vip_s_in_de_config", { vips: f.keepalived.vips!.join(", ") })}</span>
               )}
             </div>
           )}
@@ -524,9 +514,9 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
         </Tile>
 
       <Tile wide>
-      <Card title="Services">
+      <Card title={tr("common.services")}>
         {(f.services?.length ?? 0) === 0 ? (
-          <p className="text-sm text-slate-500">Geen van de gevolgde services is geïnstalleerd.</p>
+          <p className="text-sm text-slate-500">{tr("p.nodes.detail.geen_van_de_gevolgde_services")}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {f.services!.map((s) => {
@@ -557,8 +547,8 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
       {part === "netwerk" && (
       <>
         <Tile>
-        <Card title="Netwerk">
-          <Table head={["Interface", "Adressen", ""]}>
+        <Card title={tr("common.netwerk")}>
+          <Table head={[tr("common.interface"), tr("common.adressen"), ""]}>
             {(f.interfaces ?? []).map((i) => (
               <tr key={i.name}>
                 <td className={tdClass}>
@@ -576,7 +566,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                   </div>
                 </td>
                 <td className={`${tdClass} font-mono text-xs`}>{i.addresses?.length ? i.addresses.join(", ") : "–"}</td>
-                <td className={`${tdClass} text-right`}>{!i.up && <Badge>down</Badge>}</td>
+                <td className={`${tdClass} text-right`}>{!i.up && <Badge>{tr("common.down_2")}</Badge>}</td>
               </tr>
             ))}
           </Table>
@@ -584,7 +574,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
             <p className="mt-3 text-xs text-slate-500">
               {f.default_gateway && (
                 <>
-                  Gateway <span className="font-mono">{f.default_gateway}</span>
+                  {tr("common.gateway")}{" "}<span className="font-mono">{f.default_gateway}</span>
                 </>
               )}
               {f.default_gateway && (f.dns?.length ?? 0) > 0 && " · "}
@@ -602,19 +592,19 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
         <>
           {(f.routes?.length ?? 0) > 0 && (
             <Tile>
-            <Card title="Routes">
-              <Table head={["Bestemming", "Via", "Interface"]}>
+            <Card title={tr("p.nodes.detail.routes")}>
+              <Table head={[tr("p.nodes.detail.bestemming"), tr("common.via"), tr("common.interface")]}>
                 {f.routes!.map((r, i) => (
                   <tr key={i}>
                     <td className={tdClass}>
-                      {r.dest === "0.0.0.0/0" ? "standaard" : <span className="font-mono text-xs">{r.dest}</span>}
+                      {r.dest === "0.0.0.0/0" ? tr("common.standaard") : <span className="font-mono text-xs">{r.dest}</span>}
                     </td>
                     <td className={tdClass}>
-                      {r.gateway ? <span className="font-mono text-xs">{r.gateway}</span> : "rechtstreeks"}
+                      {r.gateway ? <span className="font-mono text-xs">{r.gateway}</span> : tr("p.nodes.detail.rechtstreeks")}
                     </td>
                     <td className={tdClass}>
                       {r.interface}
-                      {r.metric ? <span className="text-xs text-slate-500"> · metric {r.metric}</span> : null}
+                      {r.metric ? <span className="text-xs text-slate-500"> {" "}{tr("p.nodes.detail.metric", { metric: r.metric })}</span> : null}
                     </td>
                   </tr>
                 ))}
@@ -624,8 +614,8 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
           )}
           {(f.listeners?.length ?? 0) > 0 && (
             <Tile>
-            <Card title="Luisterende poorten">
-              <Table head={["Poort", "Adres", "Unit"]}>
+            <Card title={tr("p.nodes.detail.luisterende_poorten")}>
+              <Table head={[tr("common.poort"), tr("common.adres"), tr("common.unit")]}>
                 {f.listeners!.map((l, i) => (
                   <tr key={i}>
                     <td className={`${tdClass} tabular-nums`}>
@@ -634,7 +624,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                     </td>
                     <td className={tdClass}>
                       {l.addr === "0.0.0.0" || l.addr === "::" ? (
-                        "alle adressen"
+                        tr("p.nodes.detail.alle_adressen")
                       ) : (
                         <span className="font-mono text-xs">{l.addr}</span>
                       )}
@@ -653,8 +643,8 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
       {part === "opslag" && (
       <>
         <Tile>
-        <Card title="Opslag">
-          <Table head={["Mount", "Type", "Gebruik"]}>
+        <Card title={tr("common.opslag")}>
+          <Table head={[tr("p.nodes.detail.mount"), tr("common.type"), tr("common.gebruik")]}>
             {(f.filesystems ?? []).map((fs) => {
               const pct = fs.size_bytes > 0 ? Math.round((fs.used_bytes / fs.size_bytes) * 100) : 0;
               return (
@@ -672,8 +662,7 @@ function FactsView({ facts: f, runtime, part }: { facts: Facts; runtime: NodeRun
                       />
                     </div>
                     <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                      {formatBytes(fs.used_bytes)} van {formatBytes(fs.size_bytes)} ({pct}%)
-                    </div>
+                      {tr("p.nodes.detail.van", { formatBytes: formatBytes(fs.used_bytes), formatBytes2: formatBytes(fs.size_bytes), pct })}</div>
                   </td>
                 </tr>
               );

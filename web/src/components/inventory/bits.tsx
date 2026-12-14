@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert, Badge } from "@/components/ui";
 import { connections, envInfo, lifecycleInfo, statuses, type AgentSummary, type Status } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export function EnvBadge({ env }: { env: string }) {
   const e = envInfo(env);
@@ -36,7 +37,7 @@ export function StatusNote({ status, reason, since }: { status: Status; reason: 
       <span className="font-medium">
         {st.impact}. {st.label}
       </span>
-      {since && <span> sinds {sinceFmt.format(new Date(since))}</span>}: {reason}
+      {since && <span> {" "}{tr("common.sinds_2")}{" "}{sinceFmt.format(new Date(since))}</span>}: {reason}
     </Alert>
   );
 }
@@ -45,13 +46,12 @@ export function GrafanaButton({ href }: { href: string | null }) {
   if (!href) return null;
   return (
     <a href={href} target="_blank" rel="noreferrer" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-500">
-      Openen in Grafana ↗
-    </a>
+      {tr("c.inventory.bits.openen_in_grafana")}</a>
   );
 }
 
 export function AgentBadge({ agent }: { agent: AgentSummary | null }) {
-  if (!agent) return <Badge>Geen agent</Badge>;
+  if (!agent) return <Badge>{tr("common.geen_agent")}</Badge>;
   const c = connections[agent.connection];
   return (
     <Badge tone={c.tone}>
@@ -82,7 +82,7 @@ export function formatDuration(seconds: number) {
 
 // ago zegt hoe lang geleden iets was, in gewone woorden.
 export function ago(iso: string | null | undefined, now = Date.now()) {
-  if (!iso) return "nooit";
+  if (!iso) return tr("common.nooit");
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s} s geleden`;
   if (s < 3600) return `${Math.floor(s / 60)} min geleden`;
@@ -103,8 +103,8 @@ export function Tags({ tags }: { tags: string[] }) {
 
 // QueryState toont laden of een fout zolang er geen data is.
 export function QueryState({ q, children }: { q: { isLoading: boolean; isError: boolean; error: unknown }; children: ReactNode }) {
-  if (q.isLoading) return <p className="text-sm text-slate-500">Laden…</p>;
-  if (q.isError) return <Alert>{q.error instanceof Error ? q.error.message : "Laden mislukt"}</Alert>;
+  if (q.isLoading) return <p className="text-sm text-slate-500">{tr("common.laden")}</p>;
+  if (q.isError) return <Alert>{q.error instanceof Error ? q.error.message : tr("common.laden_mislukt")}</Alert>;
   return <>{children}</>;
 }
 

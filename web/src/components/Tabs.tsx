@@ -2,6 +2,7 @@
 
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cx } from "@/components/ui";
+import { tr } from "@/lib/tr";
 
 export type TabItem<K extends string> = { key: K; label: ReactNode; title?: string };
 
@@ -13,7 +14,7 @@ export function Tabs<K extends string>({
   tabs,
   value,
   onChange,
-  label = "Tabbladen",
+  label = tr("c.tabs.tabbladen"),
   className,
 }: {
   tabs: readonly TabItem<K>[];

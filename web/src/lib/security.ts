@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { call } from "./replace";
+import { tr } from "@/lib/tr";
 
 // Beveiliging (fase 27): bekende kwetsbaarheden per node (Debian Security
 // Tracker, CISA KEV) en de eigen scopes. De types volgen internal/security.
@@ -250,9 +251,9 @@ export const urgencyLabel: Record<string, string> = {
   high: "hoog",
   medium: "middel",
   low: "laag",
-  "not yet assigned": "nog niet ingeschat",
-  "end-of-life": "geen ondersteuning meer",
-  unimportant: "onbelangrijk",
+  "not yet assigned": tr("l.security.nog_niet_ingeschat"),
+  "end-of-life": tr("l.security.geen_ondersteuning_meer"),
+  unimportant: tr("l.security.onbelangrijk"),
 };
 
 export function isCVEDetail(d: SecurityFinding["detail"]): d is CVEDetail {
@@ -390,10 +391,10 @@ export type BaselineOverview = {
 };
 
 export const baselineKindLabel: Record<BaselineKind, string> = {
-  lxc: "LXC-container",
-  vm: "VM of fysieke server",
-  pvehost: "Proxmox-host",
-  appliance: "OPNsense / TrueNAS",
+  lxc: tr("l.security.lxc_container"),
+  vm: tr("l.security.vm_of_fysieke_server"),
+  pvehost: tr("common.proxmox_host"),
+  appliance: tr("l.security.opnsense_truenas"),
 };
 
 export function useBaseline() {
@@ -715,17 +716,17 @@ export function useLinkScanner() {
 export const weekdays = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 
 export const profileLabel: Record<string, string> = {
-  snel: "Snel: 100 meest gebruikte poorten",
-  standaard: "Standaard: 1000 poorten, versies en TLS/SSH",
-  volledig: "Volledig: alle 65 535 poorten, versies en TLS/SSH",
+  snel: tr("l.security.snel_100_meest_gebruikte_poorten"),
+  standaard: tr("l.security.standaard_1000_poorten_versies_en"),
+  volledig: tr("l.security.volledig_alle_65_535_poorten"),
 };
 
 export const knownLabel: Record<string, { label: string; tone: Tone }> = {
-  luistert: { label: "verwacht", tone: "green" },
-  firewall: { label: "open volgens firewall", tone: "green" },
-  dicht: { label: "hoort dicht", tone: "red" },
+  luistert: { label: tr("l.security.verwacht"), tone: "green" },
+  firewall: { label: tr("l.security.open_volgens_firewall"), tone: "green" },
+  dicht: { label: tr("l.security.hoort_dicht"), tone: "red" },
   onbekend: { label: "onbekend", tone: "amber" },
-  "": { label: "geen node", tone: "slate" },
+  "": { label: tr("common.geen_node"), tone: "slate" },
 };
 
 // Rapport per scope (M5).

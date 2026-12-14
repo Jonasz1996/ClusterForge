@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Alert, Button, Field, Input, Select } from "@/components/ui";
 import { useClusters, useCreateEnrollmentToken, type EnrollmentToken } from "@/lib/inventory";
 import { agentServerURL, useAgentEndpoints } from "@/lib/agentEndpoints";
+import { tr } from "@/lib/tr";
 
 // scriptCommand is de regel die het installatiescript van deze server haalt
 // en uitvoert, op het adres voor agents (Instellingen, standaard het interne
@@ -45,7 +46,7 @@ export function CopyBlock({ text }: { text: string }) {
           setTimeout(() => setCopied(false), 2000);
         }}
       >
-        {copied ? "Gekopieerd" : "Kopiëren"}
+        {copied ? tr("common.gekopieerd") : tr("common.kopieren")}
       </Button>
     </div>
   );
@@ -77,7 +78,7 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
       });
       setResult(t);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Token maken mislukt");
+      setError(err instanceof Error ? err.message : tr("c.inventory.installagent.token_maken_mislukt"));
     }
   }
 
@@ -88,22 +89,16 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
     return (
       <div className="space-y-3">
         <p className="text-sm">
-          Draai dit als root op de {nodeId ? "node" : "nieuwe node"}. Het token is{" "}
-          {result.max_uses === 1 ? "één keer" : `${result.max_uses} keer`} bruikbaar tot {expires} en wordt hierna niet
-          meer getoond.
-        </p>
+          {tr("c.inventory.installagent.draai_dit_als_root_op")}{" "}{nodeId ? "node" : tr("c.inventory.installagent.nieuwe_node")}{tr("c.inventory.installagent.het_token_is")}{" "}
+          {result.max_uses === 1 ? tr("c.inventory.installagent.een_keer") : `${result.max_uses} keer`} {" "}{tr("c.inventory.installagent.bruikbaar_tot_en_wordt_hierna", { expires })}</p>
         <CopyBlock text={installCommand(result.token)} />
-        <p className="text-sm">Op een OPNsense-firewall: in de shell (menu-optie 8), zonder sudo.</p>
+        <p className="text-sm">{tr("c.inventory.installagent.op_een_opnsense_firewall_in")}</p>
         <CopyBlock text={opnsenseCommand(result.token)} />
         <p className="text-xs text-slate-500">
-          Het script haalt cf-agent van {agentServerURL()}, controleert de checksum, installeert de service (systemd, of
-          rc.d op OPNsense) en meldt de node aan. Op OPNsense maakt de agent daarna zelf een API-gebruiker
-          clusterforge aan; daar hoef je niets voor te doen. De node moet {endpoints.data?.nats_url.replace("tls://", "") || "poort 4222 van deze server"}{" "}
-          kunnen bereiken. Het adres stel je in bij Instellingen, onder Adres voor agents.
-        </p>
+          {tr("c.inventory.installagent.het_script_haalt_cf_agent", { agentServerURL: agentServerURL() })}{" "}{endpoints.data?.nats_url.replace("tls://", "") || tr("c.inventory.installagent.poort_4222_van_deze_server")}{" "}
+          {tr("c.inventory.installagent.kunnen_bereiken_het_adres_stel")}</p>
         <Button variant="secondary" onClick={onClose}>
-          Sluiten
-        </Button>
+          {tr("common.sluiten")}</Button>
       </div>
     );
   }
@@ -112,13 +107,13 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
     <form onSubmit={submit} className="space-y-4">
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Omschrijving" htmlFor="t-desc" hint="Optioneel, bijvoorbeeld voor welke servers">
+        <Field label={tr("common.omschrijving")} htmlFor="t-desc" hint={tr("c.inventory.installagent.optioneel_bijvoorbeeld_voor_welke_server")}>
           <Input id="t-desc" maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
         {!nodeId && (
-          <Field label="Nieuwe nodes in cluster" htmlFor="t-cluster" hint="Bestaande nodes met dezelfde hostname blijven waar ze zijn">
+          <Field label={tr("c.inventory.installagent.nieuwe_nodes_in_cluster")} htmlFor="t-cluster" hint={tr("c.inventory.installagent.bestaande_nodes_met_dezelfde_hostname")}>
             <Select id="t-cluster" value={clusterId} onChange={(e) => setClusterId(e.target.value)}>
-              <option value="">Geen cluster</option>
+              <option value="">{tr("c.inventory.installagent.geen_cluster")}</option>
               {clusters.data?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -128,26 +123,25 @@ export function InstallAgent({ nodeId, onClose }: { nodeId?: string; onClose: ()
           </Field>
         )}
         {!nodeId && (
-          <Field label="Aantal keer bruikbaar" htmlFor="t-uses" hint="Eén token voor meerdere servers tegelijk">
+          <Field label={tr("c.inventory.installagent.aantal_keer_bruikbaar")} htmlFor="t-uses" hint={tr("c.inventory.installagent.een_token_voor_meerdere_servers")}>
             <Input id="t-uses" type="number" min={1} max={100} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} />
           </Field>
         )}
-        <Field label="Geldig" htmlFor="t-ttl">
+        <Field label={tr("common.geldig")} htmlFor="t-ttl">
           <Select id="t-ttl" value={ttl} onChange={(e) => setTtl(e.target.value)}>
-            <option value="1">1 uur</option>
-            <option value="24">24 uur</option>
-            <option value="168">7 dagen</option>
-            <option value="720">30 dagen</option>
+            <option value="1">{tr("common.n1_uur")}</option>
+            <option value="24">{tr("common.n24_uur")}</option>
+            <option value="168">{tr("common.n7_dagen")}</option>
+            <option value="720">{tr("common.n30_dagen")}</option>
           </Select>
         </Field>
       </div>
       <div className="flex gap-2">
         <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Bezig…" : "Installatiecommando maken"}
+          {create.isPending ? tr("common.bezig_3") : tr("c.inventory.installagent.installatiecommando_maken")}
         </Button>
         <Button type="button" variant="secondary" onClick={onClose}>
-          Annuleren
-        </Button>
+          {tr("common.annuleren")}</Button>
       </div>
     </form>
   );

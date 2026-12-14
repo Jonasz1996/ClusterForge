@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { list } from "./failover";
+import { tr } from "@/lib/tr";
 
 export type DisasterScenario = components["schemas"]["DisasterScenario"];
 export type DisasterScenarioInput = components["schemas"]["DisasterScenarioInput"];
@@ -28,33 +29,33 @@ export type RecoveryTargets = components["schemas"]["RecoveryTargets"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const statusLabels: Record<DisasterPrediction["status"], { label: string; tone: Tone }> = {
-  healthy: { label: "gezond", tone: "green" },
-  degraded: { label: "verminderd", tone: "amber" },
-  down: { label: "down", tone: "red" },
+  healthy: { label: tr("common.gezond_2"), tone: "green" },
+  degraded: { label: tr("common.verminderd_2"), tone: "amber" },
+  down: { label: tr("common.down_2"), tone: "red" },
   split_brain: { label: "split-brain", tone: "red" },
-  unknown: { label: "onbekend", tone: "slate" },
+  unknown: { label: tr("common.onbekend_2"), tone: "slate" },
 };
 
 export const matchLabels: Record<DisasterClusterResult["match"], { label: string; tone: Tone }> = {
-  as_predicted: { label: "Zoals voorspeld", tone: "green" },
-  milder: { label: "Milder", tone: "amber" },
-  stayed_healthy: { label: "Bleef gezond", tone: "amber" },
-  unexpected: { label: "Erger dan voorspeld", tone: "red" },
-  not_recovered: { label: "Niet hersteld", tone: "red" },
-  unknown: { label: "Nog niet gemeten", tone: "slate" },
+  as_predicted: { label: tr("l.disaster.zoals_voorspeld"), tone: "green" },
+  milder: { label: tr("l.disaster.milder"), tone: "amber" },
+  stayed_healthy: { label: tr("l.disaster.bleef_gezond"), tone: "amber" },
+  unexpected: { label: tr("l.disaster.erger_dan_voorspeld"), tone: "red" },
+  not_recovered: { label: tr("l.disaster.niet_hersteld"), tone: "red" },
+  unknown: { label: tr("l.disaster.nog_niet_gemeten"), tone: "slate" },
 };
 
 export const roleLabels: Record<DisasterClusterPlan["role"], string> = {
-  target: "valt uit",
-  dependent: "hangt ervan af",
+  target: tr("l.disaster.valt_uit"),
+  dependent: tr("l.disaster.hangt_ervan_af"),
 };
 
 // onLabels zeggen op welke nodes een stap van een reeks werkt.
 export const onLabels: Record<DisasterStepOn, string> = {
-  owner: "de VIP-houder",
-  others: "de andere nodes",
-  all: "alle nodes",
-  node: "één node",
+  owner: tr("l.disaster.de_vip_houder"),
+  others: tr("l.disaster.de_andere_nodes"),
+  all: tr("l.disaster.alle_nodes"),
+  node: tr("l.disaster.een_node"),
 };
 
 // faultMaxSeconds is de harde bovengrens van een storing in de agent;
@@ -148,9 +149,9 @@ export function useSetRecoveryTargets(clusterId: string) {
 }
 
 export const scheduleLabels: Record<DRSchedule, string> = {
-  "": "Alleen met de hand",
-  weekly: "Elke week",
-  monthly: "Elke maand",
+  "": tr("l.disaster.alleen_met_de_hand"),
+  weekly: tr("l.disaster.elke_week"),
+  monthly: tr("l.disaster.elke_maand"),
 };
 
 // minutesText toont een doel in minuten als "60 min" of "2 u".
@@ -160,10 +161,10 @@ export function minutesText(m: number) {
 
 // targetsText beschrijft de doelen van een cluster.
 export function targetsText(t: RecoveryTargets) {
-  if (t.rto_minutes === 0 && t.rpo_hours === 0) return "geen RTO- of RPO-doel";
+  if (t.rto_minutes === 0 && t.rpo_hours === 0) return tr("l.disaster.geen_rto_of_rpo_doel");
   const parts = [
-    t.rto_minutes ? `RTO-doel ${minutesText(t.rto_minutes)}` : "geen RTO-doel",
-    t.rpo_hours ? `RPO-doel ${t.rpo_hours} u` : "geen RPO-doel",
+    t.rto_minutes ? tr("l.disaster.rto_doel", { minutesText: minutesText(t.rto_minutes) }) : tr("l.disaster.geen_rto_doel"),
+    t.rpo_hours ? tr("l.disaster.rpo_doel_u", { rpo_hours: t.rpo_hours }) : tr("l.disaster.geen_rpo_doel"),
   ];
   return parts.join(", ");
 }
@@ -177,20 +178,20 @@ export function targetNames(targets: DisasterTarget[]) {
 // hetzelfde als de server.
 export function stillDown(d: Pick<DisasterReport, "kind" | "unit" | "targets" | "steps"> | null | undefined) {
   const names = list((d?.targets ?? []).map((t) => t.hostname));
-  if (d?.kind === "host_down") return `de VM's van ${names} staan mogelijk nog uit`;
+  if (d?.kind === "host_down") return tr("l.disaster.de_vm_s_van_staan", { names });
   if (d?.kind === "sequence") {
     const units = d.steps
       .filter((s) => s.action === "service_stop")
-      .flatMap((s) => s.nodes.map((n) => `${s.unit} op ${n.hostname}`));
-    const msg = `storingen van de reeks staan mogelijk nog aan op ${names} (de agent heft ze uiterlijk na ${faultMaxSeconds} s zelf op)`;
-    return units.length ? `${msg} en ${list([...new Set(units)])} staat mogelijk nog stil` : msg;
+      .flatMap((s) => s.nodes.map((n) => tr("l.disaster.op", { unit: s.unit, hostname: n.hostname })));
+    const msg = tr("l.disaster.storingen_van_de_reeks_staan", { names, faultMaxSeconds });
+    return units.length ? tr("l.disaster.en_staat_mogelijk_nog_stil", { msg, list: list([...new Set(units)]) }) : msg;
   }
-  return `${d?.unit || "de dienst"} staat mogelijk nog uit op ${names}`;
+  return tr("l.disaster.staat_mogelijk_nog_uit_op", { unit: d?.unit || "de dienst", names });
 }
 
 // expectText beschrijft wat een rampoefening verwacht.
 export function expectText(s: { fault_seconds: number; recovery_seconds: number }) {
-  return `Storing ${duration(s.fault_seconds)}, daarna binnen ${duration(s.recovery_seconds)} weer gezond`;
+  return tr("l.disaster.storing_daarna_binnen_weer_gezond", { duration: duration(s.fault_seconds), duration2: duration(s.recovery_seconds) });
 }
 
 // duration toont seconden als "90 s" of "10 min".

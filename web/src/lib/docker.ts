@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Docker zoals Portainer (fase 28). De types volgen internal/dockerhost en
 // pkg/protocol/docker.go; wat de Docker-API zelf geeft, volgt de Docker
@@ -14,11 +15,11 @@ export type DockerProblem = { id: string; name: string; state: string; status: s
 export type DockerFinding = { id: string; name: string; kind: "privileged" | "docker-socket" | "host-network" | "public-port" | "latest"; detail?: string };
 
 export const findingLabel: Record<DockerFinding["kind"], { label: string; hint: string; serious: boolean }> = {
-  privileged: { label: "privileged", hint: "De container is root op de host.", serious: true },
-  "docker-socket": { label: "Docker-socket", hint: "Wie de socket heeft, is root op de host.", serious: true },
-  "host-network": { label: "hostnetwerk", hint: "Deelt het netwerk van de host; poorten gaan buiten Docker om open.", serious: false },
-  "public-port": { label: "open poort", hint: "Luistert op alle adressen van de host; Docker zet die poort buiten ufw om open.", serious: false },
-  latest: { label: "latest", hint: "Zonder vaste tag kan een volgende pull onverwacht een andere versie geven.", serious: false },
+  privileged: { label: "privileged", hint: tr("l.docker.de_container_is_root_op"), serious: true },
+  "docker-socket": { label: tr("l.docker.docker_socket"), hint: tr("l.docker.wie_de_socket_heeft_is"), serious: true },
+  "host-network": { label: tr("l.docker.hostnetwerk"), hint: tr("l.docker.deelt_het_netwerk_van_de"), serious: false },
+  "public-port": { label: tr("l.docker.open_poort"), hint: tr("l.docker.luistert_op_alle_adressen_van"), serious: false },
+  latest: { label: "latest", hint: tr("l.docker.zonder_vaste_tag_kan_een"), serious: false },
 };
 
 export type DockerDisk = { images: number; containers: number; volumes: number; build_cache: number; reclaimable: number; at: string };
@@ -207,7 +208,7 @@ export function groupHosts(hosts: DockerHost[]): DockerGroup[] {
     }
     g.hosts.push(h);
   }
-  if (loose.length > 0) groups.push({ key: "", label: "Losse hosts", hosts: loose });
+  if (loose.length > 0) groups.push({ key: "", label: tr("l.docker.losse_hosts"), hosts: loose });
   return groups;
 }
 
@@ -218,7 +219,7 @@ export function hostReady(h: DockerHost, need: number) {
   return "";
 }
 
-export const envLabel: Record<string, string> = { prod: "Productie", test: "Test", lab: "Lab" };
+export const envLabel: Record<string, string> = { prod: tr("l.docker.productie"), test: tr("common.test"), lab: tr("common.lab") };
 
 // Een rij uit /containers/json (Docker Engine API).
 export type DockerPort = { IP?: string; PrivatePort: number; PublicPort?: number; Type: string };

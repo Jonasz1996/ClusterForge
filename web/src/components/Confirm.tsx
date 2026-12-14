@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui";
+import { tr } from "@/lib/tr";
 
 // askConfirm vervangt window.confirm: een eigen venster in de stijl van de
 // rest, dat ook op mobiel goed leest en geen browsermelding geeft. Het geeft
@@ -74,25 +75,25 @@ export function ConfirmHost() {
   if (!p) return null;
   const danger = p.opts.danger ?? guessDanger(p.message);
   return (
-    <Modal title={p.opts.title ?? "Bevestigen"} onClose={() => settle(false)}>
+    <Modal title={p.opts.title ?? tr("common.bevestigen")} onClose={() => settle(false)}>
       <div className="text-sm text-slate-700 dark:text-slate-300">{p.message}</div>
       {p.opts.what && (
         <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">
-          <strong>Wat gebeurt er?</strong> {p.opts.what}
+          <strong>{tr("c.confirm.wat_gebeurt_er")}</strong> {p.opts.what}
         </p>
       )}
       {(p.opts.undo || danger) && (
         <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <strong>Kun je het terugdraaien?</strong>{" "}
-          {p.opts.undo ?? "Misschien niet. Twijfel je, annuleer dan en lees eerst de uitleg bovenaan de pagina, of vraag het aan de Assistent."}
+          <strong>{tr("common.kun_je_het_terugdraaien")}</strong>{" "}
+          {p.opts.undo ?? tr("c.confirm.misschien_niet_twijfel_je_annuleer")}
         </p>
       )}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={() => settle(false)}>
-          {p.opts.cancelLabel ?? (typeof p.message === "string" && /annul/i.test(p.message) ? "Nee, terug" : "Annuleren")}
+          {p.opts.cancelLabel ?? (typeof p.message === "string" && /annul/i.test(p.message) ? tr("c.confirm.nee_terug") : tr("common.annuleren"))}
         </Button>
         <Button ref={okRef} variant={danger ? "danger" : "primary"} onClick={() => settle(true)}>
-          {p.opts.confirmLabel ?? (danger ? "Ja, doorgaan" : "Bevestigen")}
+          {p.opts.confirmLabel ?? (danger ? tr("c.confirm.ja_doorgaan") : tr("common.bevestigen"))}
         </Button>
       </div>
     </Modal>

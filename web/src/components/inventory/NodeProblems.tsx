@@ -5,6 +5,7 @@ import { useState } from "react";
 import { RestartService } from "@/components/RestartService";
 import { Card } from "@/components/ui";
 import type { Node } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 // De vier tabbladen van de nodepagina (fase 47). Vroeger stonden er ±30
 // kaarten onder elkaar.
@@ -54,16 +55,16 @@ export function NodeProblems({ node, isAdmin }: { node: Node; isAdmin: boolean }
                 {p.unit && isAdmin && (
                   <>
                     <Link href={logs(p.unit)} className={btn}>
-                      Logs van {p.unit}
+                      {tr("c.inventory.nodeproblems.logs_van", { unit: p.unit })}
                     </Link>
                     {node.agent && (
                       <button type="button" className={btn} onClick={() => setRestart(p.unit!)}>
-                        Herstarten
+                        {tr("common.herstarten")}
                       </button>
                     )}
                     {p.unit === "ufw" && (
                       <Link href="/firewall?tab=nodes" className={btn}>
-                        Firewall
+                        {tr("common.firewall")}
                       </Link>
                     )}
                   </>
@@ -74,23 +75,27 @@ export function NodeProblems({ node, isAdmin }: { node: Node; isAdmin: boolean }
         ) : (
           <p className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
             <span className={`size-2 rounded-full ${node.status === "healthy" ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden />
-            {node.status === "healthy" ? "Geen problemen." : node.agent ? "Status nog onbekend." : "Geen agent: ClusterForge ziet de status niet."}
+            {node.status === "healthy"
+              ? tr("c.inventory.nodeproblems.geen_problemen")
+              : node.agent
+                ? tr("c.inventory.nodeproblems.status_nog_onbekend")
+                : tr("c.inventory.nodeproblems.geen_agent_clusterforge_ziet_de")}
           </p>
         )}
         {isAdmin && (
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
             <Link href={`/logs?node=${node.id}&kind=file&name=${encodeURIComponent("/var/log/syslog")}`} className={btn}>
-              Logs
+              {tr("common.logs")}
             </Link>
             <Link href="/updates" className={btn}>
-              Bijwerken
+              {tr("common.bijwerken")}
             </Link>
             <Link href="/commandos" className={btn}>
-              Commando uitvoeren
+              {tr("c.inventory.nodeproblems.commando_uitvoeren")}
             </Link>
             {node.proxmox && (
               <Link href="/proxmox/gasten" className={btn}>
-                In Proxmox
+                {tr("c.inventory.nodeproblems.in_proxmox")}
               </Link>
             )}
           </div>

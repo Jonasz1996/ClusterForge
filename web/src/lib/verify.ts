@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components, operations } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type BackupSandbox = components["schemas"]["BackupSandbox"];
 export type BackupVerification = components["schemas"]["BackupVerification"];
@@ -12,11 +13,11 @@ export type TestRunFilter = NonNullable<operations["listTestRuns"]["parameters"]
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const sandboxStates: Record<BackupSandbox["state"], { label: string; tone: Tone }> = {
-  reserved: { label: "Gereserveerd", tone: "blue" },
-  present: { label: "Bestaat", tone: "blue" },
-  destroyed: { label: "Verwijderd", tone: "green" },
-  destroy_failed: { label: "Verwijderen mislukt", tone: "red" },
-  none: { label: "Niet in Proxmox", tone: "slate" },
+  reserved: { label: tr("l.verify.gereserveerd"), tone: "blue" },
+  present: { label: tr("l.verify.bestaat"), tone: "blue" },
+  destroyed: { label: tr("l.verify.verwijderd"), tone: "green" },
+  destroy_failed: { label: tr("common.verwijderen_mislukt"), tone: "red" },
+  none: { label: tr("l.verify.niet_in_proxmox"), tone: "slate" },
 };
 
 // useTestRuns leest runs van failovertests en back-upcontroles. Zolang er

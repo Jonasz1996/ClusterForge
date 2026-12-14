@@ -5,6 +5,7 @@ import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { liveInterval } from "./inventory";
 import { kindLabels as journalKinds } from "./journal";
+import { tr } from "@/lib/tr";
 
 export type TimelineEntry = components["schemas"]["TimelineEntry"];
 export type IncidentAnalysis = components["schemas"]["IncidentAnalysis"];
@@ -15,55 +16,55 @@ export type TimelineClass = TimelineEntry["class"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const classes: Record<TimelineClass, { label: string; plural: string; tone: Tone; dot: string }> = {
-  change: { label: "verandering", plural: "Veranderingen", tone: "blue", dot: "bg-brand-500" },
-  symptom: { label: "symptoom", plural: "Symptomen", tone: "red", dot: "bg-red-500" },
-  info: { label: "info", plural: "Info", tone: "slate", dot: "bg-slate-300 dark:bg-slate-600" },
+  change: { label: tr("l.timeline.verandering"), plural: tr("l.timeline.veranderingen"), tone: "blue", dot: "bg-brand-500" },
+  symptom: { label: tr("l.timeline.symptoom"), plural: tr("l.timeline.symptomen"), tone: "red", dot: "bg-red-500" },
+  info: { label: tr("l.timeline.info"), plural: tr("common.info"), tone: "slate", dot: "bg-slate-300 dark:bg-slate-600" },
 };
 
 export const classOrder: TimelineClass[] = ["change", "symptom", "info"];
 
 export const levels: Record<IncidentCause["level"], { label: string; tone: Tone }> = {
-  likely: { label: "Waarschijnlijk", tone: "red" },
-  possible: { label: "Mogelijk", tone: "amber" },
-  weak: { label: "Zwak verband", tone: "slate" },
+  likely: { label: tr("l.timeline.waarschijnlijk"), tone: "red" },
+  possible: { label: tr("l.timeline.mogelijk"), tone: "amber" },
+  weak: { label: tr("l.timeline.zwak_verband"), tone: "slate" },
 };
 
 // Soorten uit het logboek; die uit het journaal staan in journal.ts.
 export const kindLabels: Record<string, string> = {
   ...journalKinds,
-  job: "taak",
-  heal: "zelfherstel",
-  gitops: "Git",
-  drift: "drift",
-  proxmox: "Proxmox",
-  test: "test",
+  job: tr("common.taak"),
+  heal: tr("l.timeline.zelfherstel"),
+  gitops: tr("common.git"),
+  drift: tr("l.timeline.drift"),
+  proxmox: tr("common.proxmox"),
+  test: tr("l.timeline.test"),
   backup: "back-up",
   status: "status",
-  incident: "incident",
-  lifecycle: "nodebeheer",
-  config: "configuratie",
-  deps: "afhankelijkheid",
-  other: "overig",
-  metrics: "metrics",
-  kube: "Kubernetes",
+  incident: tr("l.timeline.incident"),
+  lifecycle: tr("l.timeline.nodebeheer"),
+  config: tr("l.timeline.configuratie"),
+  deps: tr("l.timeline.afhankelijkheid"),
+  other: tr("l.timeline.overig"),
+  metrics: tr("l.timeline.metrics"),
+  kube: tr("common.kubernetes"),
 };
 
 export const sourceLabels: Record<TimelineEntry["source"], string> = {
-  log: "logboek",
-  agent: "agent",
-  server: "afgeleid",
-  proxmox: "Proxmox",
+  log: tr("l.timeline.logboek"),
+  agent: tr("common.agent_2"),
+  server: tr("l.timeline.afgeleid"),
+  proxmox: tr("common.proxmox"),
   clusterforge: "ClusterForge",
-  metrics: "metrics",
-  kube: "Kubernetes",
+  metrics: tr("l.timeline.metrics"),
+  kube: tr("common.kubernetes"),
 };
 
 export const timelinePeriods: { value: string; label: string; hours: number }[] = [
-  { value: "1h", label: "1 uur", hours: 1 },
-  { value: "6h", label: "6 uur", hours: 6 },
-  { value: "24h", label: "24 uur", hours: 24 },
-  { value: "7d", label: "7 dagen", hours: 24 * 7 },
-  { value: "31d", label: "31 dagen", hours: 24 * 31 },
+  { value: "1h", label: tr("common.n1_uur"), hours: 1 },
+  { value: "6h", label: tr("l.timeline.n6_uur"), hours: 6 },
+  { value: "24h", label: tr("common.n24_uur"), hours: 24 },
+  { value: "7d", label: tr("common.n7_dagen"), hours: 24 * 7 },
+  { value: "31d", label: tr("l.timeline.n31_dagen"), hours: 24 * 31 },
 ];
 
 function since(hours: number) {

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import type { Environment } from "./inventory";
+import { tr } from "@/lib/tr";
 
 export type MapLayer = components["schemas"]["MapLayer"];
 export type MapLayerName = MapLayer["layer"];
@@ -17,23 +18,23 @@ export type NodeLink = components["schemas"]["NodeLink"];
 export type MapFilter = { environment?: Environment; cluster_id?: string };
 
 export const kindLabels: Record<MapItemKind, string> = {
-  host: "Proxmox-host",
-  storage: "Storage",
-  guest: "VM of container",
-  subnet: "Subnet",
-  gateway: "Gateway",
-  node: "Node",
+  host: tr("common.proxmox_host"),
+  storage: tr("common.storage"),
+  guest: tr("l.map.vm_of_container"),
+  subnet: tr("common.subnet"),
+  gateway: tr("common.gateway"),
+  node: tr("common.node"),
   vip: "VIP",
-  bridge: "Bridge",
+  bridge: tr("common.bridge"),
 };
 
 export const edgeLabels: Record<MapEdge["kind"], string> = {
-  disk: "schijf op",
-  member: "in subnet",
-  uplink: "uplink",
-  gateway: "gateway",
-  owner: "eigenaar",
-  vrrp: "VRRP-peer",
+  disk: tr("l.map.schijf_op"),
+  member: tr("l.map.in_subnet"),
+  uplink: tr("l.map.uplink"),
+  gateway: tr("l.map.gateway"),
+  owner: tr("l.map.eigenaar"),
+  vrrp: tr("l.map.vrrp_peer"),
 };
 
 // De kaart volgt de stroom; de timer vangt wat geen event geeft, zoals een
@@ -107,11 +108,11 @@ export function ifaceType(t: string) {
 export type Mark = "failed" | "down" | "degraded" | "partial" | "restarted";
 
 export const markInfo: Record<Mark, { label: string; ring: string; tone: "red" | "amber" | "blue" }> = {
-  failed: { label: "valt uit", ring: "ring-[3px] ring-red-600", tone: "red" },
+  failed: { label: tr("l.map.valt_uit"), ring: "ring-[3px] ring-red-600", tone: "red" },
   down: { label: "down", ring: "ring-2 ring-red-500", tone: "red" },
-  degraded: { label: "verminderd", ring: "ring-2 ring-amber-500", tone: "amber" },
-  partial: { label: "netwerkkaart weg", ring: "ring-2 ring-amber-500", tone: "amber" },
-  restarted: { label: "herstart door HA", ring: "ring-2 ring-sky-500", tone: "blue" },
+  degraded: { label: tr("common.verminderd_2"), ring: "ring-2 ring-amber-500", tone: "amber" },
+  partial: { label: tr("l.map.netwerkkaart_weg"), ring: "ring-2 ring-amber-500", tone: "amber" },
+  restarted: { label: tr("l.map.herstart_door_ha"), ring: "ring-2 ring-sky-500", tone: "blue" },
 };
 
 const markOrder: Mark[] = ["restarted", "partial", "degraded", "down", "failed"];

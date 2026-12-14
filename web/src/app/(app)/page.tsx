@@ -18,6 +18,7 @@ import { api } from "@/lib/api/client";
 import { useAuditRecent } from "@/lib/audit";
 import { useMe } from "@/lib/auth";
 import { useClusters, useNodes } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 export default function OverviewPage() {
   const me = useMe();
@@ -51,8 +52,8 @@ export default function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Overzicht"
-        description="Wat je nu moet doen, per oorzaak, met de knop die het oplost. Eronder de status van alles."
+        title={tr("common.overzicht")}
+        description={tr("p.home.wat_je_nu_moet_doen")}
       />
 
       <ServiceDownBanner />
@@ -64,14 +65,14 @@ export default function OverviewPage() {
           className="mb-4"
           value={tab}
           onChange={setTab}
-          label="Meer op het overzicht"
+          label={tr("p.home.meer_op_het_overzicht")}
           tabs={[
-            { key: "status", label: "Status" },
-            { key: "week", label: "Deze week" },
-            { key: "incidenten", label: "Incidenten" },
-            { key: "gezondheid", label: "Gezondheid en verbeterpunten" },
+            { key: "status", label: tr("common.status") },
+            { key: "week", label: tr("p.home.deze_week") },
+            { key: "incidenten", label: tr("common.incidenten") },
+            { key: "gezondheid", label: tr("p.home.gezondheid_en_verbeterpunten") },
             ...(isAdmin
-              ? [{ key: "activiteit" as const, label: "Activiteit" }]
+              ? [{ key: "activiteit" as const, label: tr("p.home.activiteit") }]
               : []),
           ]}
         />
@@ -82,7 +83,7 @@ export default function OverviewPage() {
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               <Link href="/clusters">
                 <Stat
-                  label="Clusters"
+                  label={tr("common.clusters")}
                   value={
                     clusters.data
                       ? `${clusters.data.length}` +
@@ -95,7 +96,7 @@ export default function OverviewPage() {
               </Link>
               <Link href="/nodes">
                 <Stat
-                  label="Nodes"
+                  label={tr("common.nodes")}
                   value={
                     nodes.data
                       ? `${nodes.data.length}` +
@@ -107,42 +108,40 @@ export default function OverviewPage() {
                 />
               </Link>
               <Stat
-                label="Server"
+                label={tr("common.server")}
                 value={
                   health.data?.status === "ok"
-                    ? "Gezond"
+                    ? tr("common.gezond")
                     : health.isLoading
                       ? "…"
-                      : "Probleem"
+                      : tr("common.probleem")
                 }
               />
               <Stat
-                label="Database"
+                label={tr("common.database")}
                 value={
                   health.data?.database === "ok"
-                    ? "Bereikbaar"
+                    ? tr("common.bereikbaar")
                     : health.isLoading
                       ? "…"
-                      : "Onbereikbaar"
+                      : tr("p.home.onbereikbaar")
                 }
               />
             </div>
             {clusters.data && clusters.data.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-lg font-semibold">Clusterstatus</h2>
+                <h2 className="text-lg font-semibold">{tr("p.home.clusterstatus")}</h2>
                 <ClusterHealth clusters={clusters.data} />
               </section>
             )}
             <p className="text-sm text-slate-500">
-              Nieuw hier, of weet je niet waar te beginnen?{" "}
+              {tr("p.home.nieuw_hier_of_weet_je")}{" "}
               <Link
                 href="/aan-de-slag"
                 className="text-brand-700 hover:underline dark:text-sky-300"
               >
-                Aan de slag
-              </Link>{" "}
-              zet de gewone taken stap voor stap op een rij.
-            </p>
+                {tr("common.aan_de_slag")}</Link>{" "}
+              {tr("p.home.zet_de_gewone_taken_stap")}</p>
           </div>
         )}
 
@@ -156,21 +155,20 @@ export default function OverviewPage() {
           <Card
             title={
               <span className="flex flex-wrap items-center justify-between gap-2">
-                <span>Recente activiteit</span>
+                <span>{tr("p.home.recente_activiteit")}</span>
                 <Link
                   href="/logboek"
                   className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500"
                 >
-                  Naar het logboek
-                </Link>
+                  {tr("p.home.naar_het_logboek")}</Link>
               </span>
             }
           >
             {events.isLoading && (
-              <p className="text-sm text-slate-500">Laden…</p>
+              <p className="text-sm text-slate-500">{tr("common.laden")}</p>
             )}
             {events.isError && (
-              <Alert>Activiteit kon niet geladen worden.</Alert>
+              <Alert>{tr("p.home.activiteit_kon_niet_geladen_worden")}</Alert>
             )}
             {events.data && <AuditList items={events.data} />}
           </Card>

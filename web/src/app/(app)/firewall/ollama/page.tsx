@@ -7,7 +7,7 @@ import { ago, Empty, QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Field, PageHeader, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { useOllamaAccess, useSaveOllamaAccess, useSyncOllamaAccess, type OllamaAccess, type OllamaAccessTarget } from "@/lib/ai";
-import { tr } from "@/lib/i18n";
+import { tr } from "@/lib/tr";
 
 const kindLabel: Record<string, string> = { media: tr("p.firewall.ollama.mediacluster"), clusterforge: "ClusterForge", extra: tr("p.firewall.ollama.extra") };
 

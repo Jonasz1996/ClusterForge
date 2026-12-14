@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { tr } from "@/lib/tr";
 
 export type Me = components["schemas"]["Me"];
 export type User = components["schemas"]["User"];
@@ -23,7 +24,7 @@ export function getCsrfToken() {
 const csrfMiddleware: Middleware = {
   onRequest({ request }) {
     if (csrfToken && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
-      request.headers.set("X-CSRF-Token", csrfToken);
+      request.headers.set(tr("l.api.client.x_csrf_token"), csrfToken);
     }
     return request;
   },
@@ -74,7 +75,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
     res = await fetch(input, timed ? { ...init, signal: AbortSignal.timeout(GET_TIMEOUT_MS) } : init);
   } catch (e) {
     if (e instanceof DOMException && e.name === "TimeoutError") {
-      throw new ApiError(504, "timeout", `Geen antwoord van de server binnen ${GET_TIMEOUT_MS / 1000} s. Probeer later opnieuw.`);
+      throw new ApiError(504, "timeout", tr("l.api.client.geen_antwoord_van_de_server", { v: GET_TIMEOUT_MS / 1000 }));
     }
     throw e;
   }
@@ -104,7 +105,7 @@ const timeoutMiddleware: Middleware = {
   onError({ error, request }) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
       const path = new URL(request.url).pathname.replace(/^\/api\/v1/, "");
-      return new ApiError(504, "timeout", `Geen antwoord van de server binnen ${GET_TIMEOUT_MS / 1000} s (${path}). Probeer later opnieuw.`);
+      return new ApiError(504, "timeout", tr("l.api.client.geen_antwoord_van_de_server_2", { v: GET_TIMEOUT_MS / 1000, path }));
     }
     if (error instanceof TypeError) return new ApiError(0, "network", "Geen verbinding met de server.");
     return undefined;
@@ -137,7 +138,7 @@ export function unwrap<T>(res: { data?: T; error?: unknown; response: Response }
     throw new ApiError(
       res.response.status,
       body?.code ?? "unknown",
-      body?.message ?? `Onverwachte fout (${res.response.status})`,
+      body?.message ?? tr("common.onverwachte_fout", { status: res.response.status }),
       body?.field,
       body?.checks,
       body?.diff,

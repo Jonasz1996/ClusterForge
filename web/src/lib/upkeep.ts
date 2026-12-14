@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
+import { tr } from "@/lib/tr";
 
 // Fase 46: automatisch onderhoud door de agents (schijf en databases).
 // Buiten de OpenAPI, zoals ClusterForge zelf.
@@ -106,7 +107,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data?.code ?? "unknown", data?.message ?? `Onverwachte fout (${res.status})`);
+  if (!res.ok) throw new ApiError(res.status, data?.code ?? "unknown", data?.message ?? tr("common.onverwachte_fout", { status: res.status }));
   return data as T;
 }
 
@@ -167,11 +168,11 @@ export function human(b: number) {
 export const engineNames: Record<string, string> = { mariadb: "MariaDB", postgresql: "PostgreSQL" };
 
 export function policyText(p: UpkeepPolicy) {
-  if (!p.enabled) return "uit";
+  if (!p.enabled) return tr("common.uit");
   const disk = [p.journal, p.apt, p.logrotate, p.old_logs, p.coredumps, p.tmp].filter(Boolean).length;
   const parts: string[] = [];
   if (disk) parts.push("logs en caches");
   if (p.docker_images || p.docker_build_cache || p.docker_logs_mb > 0) parts.push("Docker");
-  if (p.db_analyze || p.db_optimize) parts.push(p.db_optimize ? "databases (ook OPTIMIZE/REINDEX)" : "databases (ANALYZE/VACUUM)");
+  if (p.db_analyze || p.db_optimize) parts.push(p.db_optimize ? tr("l.upkeep.databases_ook_optimize_reindex") : "databases (ANALYZE/VACUUM)");
   return `${parts.join(", ") || "niets"} · ${p.window}${p.urgent ? " · meteen bij volle schijf" : ""}`;
 }

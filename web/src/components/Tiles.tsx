@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { tr } from "@/lib/tr";
 function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
 }
@@ -111,11 +112,11 @@ export function ViewToggle() {
   return (
     <div
       role="group"
-      aria-label="Weergave"
+      aria-label={tr("common.weergave")}
       className="inline-flex shrink-0 rounded-md border border-slate-200 p-0.5 text-xs print:hidden dark:border-slate-700"
     >
-      {btn("vensters", "Vensters")}
-      {btn("lijst", "Lijst")}
+      {btn("vensters", tr("c.tiles.vensters"))}
+      {btn("lijst", tr("common.lijst"))}
     </div>
   );
 }
@@ -324,10 +325,9 @@ export function Tile({ children, wide = false, tall = false }: { children: React
               onClick={collapse}
               className="rounded-md px-2 py-1 text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              ← Terug naar het overzicht
-            </button>
+              {tr("c.tiles.terug_naar_het_overzicht")}</button>
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-            <span className="hidden text-xs text-slate-400 sm:inline">Esc sluit</span>
+            <span className="hidden text-xs text-slate-400 sm:inline">{tr("c.tiles.esc_sluit")}</span>
           </div>
         )}
         <div
@@ -346,8 +346,7 @@ export function Tile({ children, wide = false, tall = false }: { children: React
               onClick={expand}
               className="pointer-events-auto rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 shadow-xs hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:text-white"
             >
-              Alles tonen
-            </button>
+              {tr("c.tiles.alles_tonen")}</button>
           </div>
         )}
       </div>
@@ -372,8 +371,8 @@ export function TileButton() {
     <button
       type="button"
       onClick={t.expand}
-      title="Openen op het hele scherm"
-      aria-label="Openen op het hele scherm"
+      title={tr("c.tiles.openen_op_het_hele_scherm")}
+      aria-label={tr("c.tiles.openen_op_het_hele_scherm")}
       className="-mr-1 shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 print:hidden dark:hover:bg-slate-800 dark:hover:text-slate-200"
     >
       <ExpandIcon />

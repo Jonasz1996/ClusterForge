@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 // Zabbix-monitoring (fase 33): de stand uit de Zabbix-API, elke minuut
 // verzameld door de server.
@@ -56,17 +57,17 @@ export function useZabbixHostLink() {
   });
 }
 
-export const windowLabel: Record<ZabbixWindow, string> = { "24h": "24 uur", "7d": "7 dagen", "30d": "30 dagen" };
+export const windowLabel: Record<ZabbixWindow, string> = { "24h": tr("common.n24_uur"), "7d": tr("common.n7_dagen"), "30d": tr("common.n30_dagen") };
 
 // Ernst zoals Zabbix hem noemt, met de kleuren van ClusterForge.
 export const severities = [5, 4, 3, 2, 1, 0] as const;
 export const severityLabel: Record<number, string> = {
-  5: "Ramp",
-  4: "Hoog",
-  3: "Gemiddeld",
-  2: "Waarschuwing",
-  1: "Info",
-  0: "Niet ingedeeld",
+  5: tr("l.zabbixmonitoring.ramp"),
+  4: tr("common.hoog"),
+  3: tr("common.gemiddeld"),
+  2: tr("common.waarschuwing"),
+  1: tr("common.info"),
+  0: tr("l.zabbixmonitoring.niet_ingedeeld"),
 };
 export const severityStyle: Record<number, { dot: string; badge: string; bar: string; text: string }> = {
   5: { dot: "bg-red-700", badge: "bg-red-700 text-white", bar: "#b91c1c", text: "text-red-700 dark:text-red-400" },
@@ -78,26 +79,26 @@ export const severityStyle: Record<number, { dot: string; badge: string; bar: st
 };
 
 export const levelLabel: Record<ZabbixLevel, string> = {
-  kritiek: "Kritiek",
-  probleem: "Probleem",
-  waarschuwing: "Waarschuwing",
-  normaal: "Normaal",
-  onbekend: "Onbekend",
+  kritiek: tr("common.kritiek"),
+  probleem: tr("common.probleem"),
+  waarschuwing: tr("common.waarschuwing"),
+  normaal: tr("l.zabbixmonitoring.normaal"),
+  onbekend: tr("common.onbekend"),
 };
 
 export const availLabel: Record<string, string> = {
-  ok: "bereikbaar",
-  down: "onbereikbaar",
+  ok: tr("l.zabbixmonitoring.bereikbaar"),
+  down: tr("common.onbereikbaar"),
   unknown: "onbekend",
-  none: "geen interface",
-  disabled: "uitgeschakeld",
+  none: tr("l.zabbixmonitoring.geen_interface"),
+  disabled: tr("l.zabbixmonitoring.uitgeschakeld"),
 };
 
 export const sourceLabel: Record<string, string> = {
-  manual: "met de hand gekoppeld",
-  agent: "via Zabbix-agents van ClusterForge",
-  name: "op naam",
-  ip: "op IP-adres",
+  manual: tr("l.zabbixmonitoring.met_de_hand_gekoppeld"),
+  agent: tr("l.zabbixmonitoring.via_zabbix_agents_van_clusterforge"),
+  name: tr("l.zabbixmonitoring.op_naam"),
+  ip: tr("l.zabbixmonitoring.op_ip_adres"),
 };
 
 // countsOf telt de problemen per ernst (zonder onderdrukte).
@@ -206,9 +207,9 @@ export function formatZabbix(v: number, units: string): string {
     case "B":
       return scaled(v, 1024, ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]);
     case "Bps":
-      return scaled(v, 1024, ["B/s", "KiB/s", "MiB/s", "GiB/s", "TiB/s"]);
+      return scaled(v, 1024, ["B/s", tr("l.zabbixmonitoring.kib_s"), tr("l.zabbixmonitoring.mib_s"), tr("l.zabbixmonitoring.gib_s"), tr("l.zabbixmonitoring.tib_s")]);
     case "bps":
-      return scaled(v, 1000, ["bps", "Kbps", "Mbps", "Gbps", "Tbps"]);
+      return scaled(v, 1000, ["bps", tr("l.zabbixmonitoring.kbps"), tr("l.zabbixmonitoring.mbps"), tr("l.zabbixmonitoring.gbps"), tr("l.zabbixmonitoring.tbps")]);
     case "s":
     case "uptime":
       return duration(v);
@@ -233,11 +234,11 @@ export function formatItem(it: ZabbixItem) {
 // Belangrijkste grafieken van een Linux-host (template Linux by Zabbix agent).
 const keyItems: { label: string; match: (k: string) => boolean }[] = [
   { label: "CPU", match: (k) => k === "system.cpu.util" || k === "system.cpu.util[,,avg1]" },
-  { label: "Geheugen", match: (k) => k === "vm.memory.utilization" },
-  { label: "Load", match: (k) => k === "system.cpu.load[all,avg1]" },
-  { label: "Schijf /", match: (k) => k === "vfs.fs.dependent.size[/,pused]" || k === "vfs.fs.size[/,pused]" },
-  { label: "Netwerk in", match: (k) => /^net\.if\.in\[("?)(eth0|ens\d+|enp\S+|vmbr0)\1(,|\])/.test(k) },
-  { label: "Netwerk uit", match: (k) => /^net\.if\.out\[("?)(eth0|ens\d+|enp\S+|vmbr0)\1(,|\])/.test(k) },
+  { label: tr("common.geheugen"), match: (k) => k === "vm.memory.utilization" },
+  { label: tr("common.load"), match: (k) => k === "system.cpu.load[all,avg1]" },
+  { label: tr("common.schijf"), match: (k) => k === "vfs.fs.dependent.size[/,pused]" || k === "vfs.fs.size[/,pused]" },
+  { label: tr("l.zabbixmonitoring.netwerk_in"), match: (k) => /^net\.if\.in\[("?)(eth0|ens\d+|enp\S+|vmbr0)\1(,|\])/.test(k) },
+  { label: tr("l.zabbixmonitoring.netwerk_uit"), match: (k) => /^net\.if\.out\[("?)(eth0|ens\d+|enp\S+|vmbr0)\1(,|\])/.test(k) },
 ];
 
 export function pickKeyItems(items: ZabbixItem[]) {
@@ -283,12 +284,12 @@ export type ZabbixLatestItem = components["schemas"]["ZabbixLatestItem"];
 export type PanelType = "graph" | "stat" | "gauge" | "problems" | "text" | "table";
 
 export const panelTypeLabel: Record<PanelType, string> = {
-  graph: "Grafiek",
-  stat: "Getal",
-  gauge: "Meter",
-  problems: "Problemen",
-  text: "Tekst",
-  table: "Tabel over alle hosts",
+  graph: tr("l.zabbixmonitoring.grafiek"),
+  stat: tr("l.zabbixmonitoring.getal"),
+  gauge: tr("l.zabbixmonitoring.meter"),
+  problems: tr("common.problemen"),
+  text: tr("l.zabbixmonitoring.tekst"),
+  table: tr("l.zabbixmonitoring.tabel_over_alle_hosts"),
 };
 
 // useZabbixByKey (Jonas 1/12, punt 2) geeft één item-key over alle hosts,

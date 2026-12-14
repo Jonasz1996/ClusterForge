@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, getCsrfToken, apiFetch } from "./api/client";
 import type { Job } from "./proxmox";
+import { tr } from "@/lib/tr";
 
 // Fase 38: AI-verslag (Jonas' AI-analyse van zijn OPNsense-netwerk) via de
 // agent op de machine van AI-verslag. De agent koppelt zichzelf daar als app
@@ -243,7 +244,7 @@ async function call<T>(
     throw new ApiError(
       res.status,
       data?.code ?? "unknown",
-      data?.message ?? `Onverwachte fout (${res.status})`,
+      data?.message ?? tr("common.onverwachte_fout", { status: res.status }),
     );
   return data as T;
 }

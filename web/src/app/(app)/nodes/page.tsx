@@ -22,6 +22,7 @@ import {
   useNodes,
   type Node,
 } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 type Group = { key: string; title: string; href?: string; nodes: Node[] };
 
@@ -65,7 +66,7 @@ function NodesInner() {
         (n.cluster_name ?? "").toLowerCase().includes(s) ||
         n.status_reason.toLowerCase().includes(s));
     const byCluster = new Map<string, Group>();
-    const loose: Group = { key: "", title: "Zonder cluster", nodes: [] };
+    const loose: Group = { key: "", title: tr("common.zonder_cluster_2"), nodes: [] };
     for (const n of nodes.data ?? []) {
       if (!match(n)) continue;
       if (n.cluster_id === null) {
@@ -87,32 +88,31 @@ function NodesInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Nodes"
-        description="Alle servers, per cluster."
+        title={tr("common.nodes")}
+        description={tr("p.nodes.alle_servers_per_cluster")}
         actions={
           isAdmin &&
           !adding &&
           !installing && (
             <>
               <Button variant="secondary" onClick={() => setAdding(true)}>
-                Nieuwe node
-              </Button>
-              <Button onClick={() => setInstalling(true)}>Agent installeren</Button>
+                {tr("common.nieuwe_node")}</Button>
+              <Button onClick={() => setInstalling(true)}>{tr("common.agent_installeren")}</Button>
             </>
           )
         }
       />
 
       {installing && (
-        <Card title="Agent installeren">
+        <Card title={tr("common.agent_installeren")}>
           <InstallAgent onClose={() => setInstalling(false)} />
         </Card>
       )}
 
       {adding && (
-        <Card title="Nieuwe node">
+        <Card title={tr("common.nieuwe_node")}>
           <NodeForm
-            submitLabel="Aanmaken"
+            submitLabel={tr("common.aanmaken")}
             onCancel={() => setAdding(false)}
             onSubmit={async (v) => {
               const n = await create.mutateAsync(v);
@@ -125,23 +125,23 @@ function NodesInner() {
       <QueryState q={nodes}>
         {nodes.data?.length === 0 ? (
           <Empty>
-            Nog geen nodes.{" "}
+            {tr("p.nodes.nog_geen_nodes")}{" "}
             {isAdmin
-              ? "Installeer de agent op een server; die meldt zich dan zelf aan. Of voeg een node met de hand toe."
-              : "Een beheerder kan ze toevoegen."}
+              ? tr("p.nodes.installeer_de_agent_op_een")
+              : tr("p.nodes.een_beheerder_kan_ze_toevoegen")}
           </Empty>
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
               <Input
                 className="max-w-xs"
-                placeholder="Zoeken op hostname, IP, rol of tag"
-                aria-label="Zoeken"
+                placeholder={tr("p.nodes.zoeken_op_hostname_ip_rol")}
+                aria-label={tr("common.zoeken")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <Select className="w-auto" aria-label="Lifecycle" value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}>
-                <option value="">Elke lifecycle</option>
+              <Select className="w-auto" aria-label={tr("common.lifecycle")} value={lifecycle} onChange={(e) => setLifecycle(e.target.value)}>
+                <option value="">{tr("p.nodes.elke_lifecycle")}</option>
                 {lifecycles.map((l) => (
                   <option key={l.value} value={l.value}>
                     {l.label}
@@ -149,7 +149,7 @@ function NodesInner() {
                 ))}
               </Select>
             </div>
-            {groups.length === 0 && <p className="text-sm text-slate-500">Geen nodes gevonden met dit filter.</p>}
+            {groups.length === 0 && <p className="text-sm text-slate-500">{tr("p.nodes.geen_nodes_gevonden_met_dit")}</p>}
             <div className="space-y-4">
               {groups.map((g) => (
                 <section key={g.key} className="rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
@@ -162,7 +162,7 @@ function NodesInner() {
                       <span className="text-slate-500">{g.title}</span>
                     )}
                     <span className="text-xs font-normal text-slate-500">
-                      {g.nodes.length} {g.nodes.length === 1 ? "node" : "nodes"}
+                      {g.nodes.length} {g.nodes.length === 1 ? "node" : tr("common.nodes_2")}
                     </span>
                   </h2>
                   <ul className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -182,8 +182,8 @@ function NodesInner() {
                         {n.agent ? <StatusBadge status={n.status} reason={n.status_reason} /> : <AgentBadge agent={null} />}
                         {n.lifecycle !== "active" && <LifecycleBadge lifecycle={n.lifecycle} />}
                         {n.drift_status === "drift" && (
-                          <span title="Wijkt af van de gewenste staat">
-                            <Badge tone="amber">Drift</Badge>
+                          <span title={tr("p.nodes.wijkt_af_van_de_gewenste")}>
+                            <Badge tone="amber">{tr("common.drift")}</Badge>
                           </span>
                         )}
                         <BackupBadge freshness={backupOf.get(n.id)} />
@@ -211,15 +211,15 @@ function ActiveTokens() {
   if (!tokens.data?.length) return null;
   const fmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
   return (
-    <Card title="Bruikbare enrollmenttokens">
+    <Card title={tr("p.nodes.bruikbare_enrollmenttokens")}>
       <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
         {tokens.data.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>
-              {t.description || (t.node_hostname ? `Voor ${t.node_hostname}` : "Zonder omschrijving")}
+              {t.description || (t.node_hostname ? tr("p.nodes.voor", { node_hostname: t.node_hostname }) : tr("p.nodes.zonder_omschrijving"))}
               <span className="text-slate-500">
                 {" "}
-                · {t.uses} van {t.max_uses} gebruikt · geldig tot {fmt.format(new Date(t.expires_at))}
+                {tr("p.nodes.van_gebruikt_geldig_tot", { uses: t.uses, max_uses: t.max_uses })}{" "}{fmt.format(new Date(t.expires_at))}
                 {t.cluster_name && ` · naar ${t.cluster_name}`}
               </span>
             </span>
@@ -227,12 +227,11 @@ function ActiveTokens() {
               variant="ghost"
               className="px-2 py-1 text-xs text-red-600!"
               onClick={async () => {
-                if (await askConfirm("Dit token intrekken? Servers die het nog niet gebruikten kunnen zich er dan niet meer mee aanmelden."))
+                if (await askConfirm(tr("p.nodes.dit_token_intrekken_servers_die")))
                   void remove.mutateAsync(t.id);
               }}
             >
-              Intrekken
-            </Button>
+              {tr("common.intrekken")}</Button>
           </li>
         ))}
       </ul>

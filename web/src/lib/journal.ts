@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { liveInterval } from "./inventory";
+import { tr } from "@/lib/tr";
 
 export type NodeChange = components["schemas"]["NodeChange"];
 export type NodeChanges = components["schemas"]["NodeChanges"];
@@ -11,44 +12,44 @@ export type NodeChanges = components["schemas"]["NodeChanges"];
 // De filters op soort, in de volgorde van het menu. Een filter kan meer
 // soorten samen nemen.
 export const changeKinds: { value: string; label: string; kinds: string }[] = [
-  { value: "", label: "Alles", kinds: "" },
-  { value: "package", label: "Pakketten", kinds: "package" },
-  { value: "service", label: "Diensten", kinds: "service" },
-  { value: "file", label: "Bestanden", kinds: "file" },
-  { value: "boot", label: "Herstarts", kinds: "boot" },
-  { value: "login", label: "Logins", kinds: "login" },
-  { value: "network", label: "Netwerk", kinds: "network" },
-  { value: "vm", label: "Proxmox", kinds: "vm" },
-  { value: "other", label: "Overig", kinds: "oom,facts,agent,user,command" },
+  { value: "", label: tr("common.alles"), kinds: "" },
+  { value: "package", label: tr("common.pakketten"), kinds: "package" },
+  { value: "service", label: tr("common.diensten"), kinds: "service" },
+  { value: "file", label: tr("common.bestanden"), kinds: "file" },
+  { value: "boot", label: tr("common.herstarts"), kinds: "boot" },
+  { value: "login", label: tr("common.logins"), kinds: "login" },
+  { value: "network", label: tr("common.netwerk"), kinds: "network" },
+  { value: "vm", label: tr("common.proxmox"), kinds: "vm" },
+  { value: "other", label: tr("l.journal.overig"), kinds: "oom,facts,agent,user,command" },
 ];
 
 export const changePeriods: { value: string; label: string; hours: number }[] = [
-  { value: "24h", label: "24 uur", hours: 24 },
-  { value: "7d", label: "7 dagen", hours: 24 * 7 },
-  { value: "30d", label: "30 dagen", hours: 24 * 30 },
-  { value: "180d", label: "180 dagen", hours: 24 * 180 },
+  { value: "24h", label: tr("common.n24_uur"), hours: 24 },
+  { value: "7d", label: tr("common.n7_dagen"), hours: 24 * 7 },
+  { value: "30d", label: tr("common.n30_dagen"), hours: 24 * 30 },
+  { value: "180d", label: tr("l.journal.n180_dagen"), hours: 24 * 180 },
 ];
 
 export const kindLabels: Record<string, string> = {
-  package: "pakket",
+  package: tr("l.journal.pakket"),
   service: "dienst",
-  file: "bestand",
-  boot: "herstart",
-  login: "login",
-  oom: "geheugen",
-  network: "netwerk",
-  facts: "systeem",
-  vm: "Proxmox",
-  agent: "agent",
-  user: "gebruiker",
+  file: tr("common.bestand"),
+  boot: tr("l.journal.herstart"),
+  login: tr("l.journal.login"),
+  oom: tr("l.journal.geheugen"),
+  network: tr("l.journal.netwerk"),
+  facts: tr("common.systeem"),
+  vm: tr("common.proxmox"),
+  agent: tr("common.agent_2"),
+  user: tr("l.journal.gebruiker"),
   command: "commando",
 };
 
 export const sourceLabels: Record<NodeChange["source"], string> = {
-  agent: "gezien door de agent",
-  server: "afgeleid door ClusterForge",
-  proxmox: "uit Proxmox",
-  clusterforge: "gedaan door ClusterForge",
+  agent: tr("l.journal.gezien_door_de_agent"),
+  server: tr("l.journal.afgeleid_door_clusterforge"),
+  proxmox: tr("l.journal.uit_proxmox"),
+  clusterforge: tr("l.journal.gedaan_door_clusterforge"),
 };
 
 function since(hours: number) {

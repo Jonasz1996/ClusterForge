@@ -5,8 +5,9 @@ import { useCallback, useEffect } from "react";
 import { api, unwrap } from "@/lib/api/client";
 import { meQueryKey, useMe } from "@/lib/auth";
 import { localizeNav } from "@/lib/nav";
-import en from "@/locales/en.json";
-import nl from "@/locales/nl.json";
+import { dictionaries, initialLocale, setCurrentLocale, storageKey, translate, type Vars } from "@/lib/tr";
+
+export { dictionaries, tr, translate, type Vars } from "@/lib/tr";
 
 // Meertaligheid (Jonas 13/12). Elke tekst staat in een vertaalbestand
 // (src/locales/<taal>.json, platte sleutels); de code gebruikt alleen
@@ -19,11 +20,7 @@ import nl from "@/locales/nl.json";
 //
 // Buiten een component (lijsten, hulpfuncties) gebruik je tr(sleutel).
 
-export const dictionaries: Record<string, Record<string, string>> = { en, nl };
 export const languageNames: Record<string, string> = { en: "English", nl: "Nederlands" };
-export type Vars = Record<string, string | number>;
-
-const storageKey = "cf-locale";
 const localeKey = ["locale"] as const;
 
 export function usePublicLocale(enabled = true) {
@@ -44,25 +41,6 @@ function stored(): string | undefined {
   }
 }
 
-// tr vertaalt buiten een hook (ook in lijsten bovenaan een bestand en in
-// hulpfuncties). Het gebruikt de taal van deze sessie: bij het laden de
-// laatst gebruikte taal van deze browser, daarna wat useLocaleSync vindt.
-// Wijzigt de taal, dan laadt de pagina één keer opnieuw, zodat ook teksten
-// die al bij het laden berekend zijn in de nieuwe taal staan.
-const initialLocale = (() => {
-  const s = stored();
-  return s && dictionaries[s] ? s : "en";
-})();
-let currentLocale = initialLocale;
-
-function setCurrentLocale(l: string) {
-  currentLocale = l;
-}
-
-export function tr(key: string, vars?: Vars): string {
-  return translate(currentLocale, key, vars);
-}
-
 // useLocale geeft de taal van deze gebruiker.
 export function useLocale(): string {
   const me = useMe().data;
@@ -72,11 +50,6 @@ export function useLocale(): string {
   return dictionaries[chosen] ? chosen : "en";
 }
 
-export function translate(locale: string, key: string, vars?: Vars): string {
-  const s = dictionaries[locale]?.[key] ?? dictionaries.en[key] ?? key;
-  if (!vars) return s;
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
-}
 
 // useT geeft t(sleutel, variabelen) in de taal van deze gebruiker.
 export function useT(): (key: string, vars?: Vars) => string {

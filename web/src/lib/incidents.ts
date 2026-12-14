@@ -5,40 +5,41 @@ import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
 import { liveInterval, statuses, type Status } from "./inventory";
 import { objectHref, refOf } from "./kube";
+import { tr } from "@/lib/tr";
 
 export type Incident = components["schemas"]["Incident"];
 export type IncidentSubject = components["schemas"]["IncidentSubject"];
 export type IncidentDetail = components["schemas"]["IncidentDetail"];
 
 export const severities: Record<Incident["severity"], { label: string; tone: "slate" | "amber" | "red" }> = {
-  low: { label: "Laag", tone: "slate" },
-  high: { label: "Hoog", tone: "amber" },
-  critical: { label: "Kritiek", tone: "red" },
+  low: { label: tr("common.laag"), tone: "slate" },
+  high: { label: tr("common.hoog"), tone: "amber" },
+  critical: { label: tr("common.kritiek"), tone: "red" },
 };
 
 export const incidentPeriods: { value: string; label: string; days: number }[] = [
-  { value: "7d", label: "7 dagen", days: 7 },
-  { value: "30d", label: "30 dagen", days: 30 },
-  { value: "90d", label: "90 dagen", days: 90 },
-  { value: "365d", label: "een jaar", days: 365 },
+  { value: "7d", label: tr("common.n7_dagen"), days: 7 },
+  { value: "30d", label: tr("common.n30_dagen"), days: 30 },
+  { value: "90d", label: tr("common.n90_dagen"), days: 90 },
+  { value: "365d", label: tr("l.incidents.een_jaar"), days: 365 },
 ];
 
 export const subjectTypes: Record<IncidentSubject["type"], string> = {
-  cluster: "Cluster",
-  node: "Node",
+  cluster: tr("common.cluster"),
+  node: tr("common.node"),
   service: "Dienst",
-  test_run: "Test",
-  app: "App",
-  cron: "Cronjob",
-  cron_job: "Beheerde cronjob",
+  test_run: tr("common.test"),
+  app: tr("common.app"),
+  cron: tr("l.incidents.cronjob"),
+  cron_job: tr("l.incidents.beheerde_cronjob"),
   unit: "Dienst in herstartlus",
-  db_stuck: "Vastgelopen MariaDB",
+  db_stuck: tr("l.incidents.vastgelopen_mariadb"),
 };
 
 // statusLabel is een status van een onderwerp in het Nederlands; een test
 // heeft fail of error.
 export function statusLabel(s: string) {
-  if (s === "fail") return "mislukt";
+  if (s === "fail") return tr("common.mislukt");
   if (s === "error") return "fout";
   return (statuses[s as Status]?.label ?? s).toLowerCase();
 }

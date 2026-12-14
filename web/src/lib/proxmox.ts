@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "./api/client";
 import type { components } from "./api/schema";
+import { tr } from "@/lib/tr";
 
 export type ProxmoxConnection = components["schemas"]["ProxmoxConnection"];
 export type ProxmoxInput = components["schemas"]["ProxmoxInput"];
@@ -23,19 +24,19 @@ export type JobStatus = components["schemas"]["JobStatus"];
 type Tone = "slate" | "green" | "amber" | "red" | "blue";
 
 export const vmStatuses: Record<string, { label: string; tone: Tone }> = {
-  running: { label: "Draait", tone: "green" },
-  stopped: { label: "Uit", tone: "slate" },
-  paused: { label: "Gepauzeerd", tone: "amber" },
-  suspended: { label: "Gepauzeerd", tone: "amber" },
+  running: { label: tr("common.draait"), tone: "green" },
+  stopped: { label: tr("common.uit_2"), tone: "slate" },
+  paused: { label: tr("common.gepauzeerd"), tone: "amber" },
+  suspended: { label: tr("common.gepauzeerd"), tone: "amber" },
 };
-export const vmStatusInfo = (s: string) => vmStatuses[s] ?? { label: s || "onbekend", tone: "slate" as const };
+export const vmStatusInfo = (s: string) => vmStatuses[s] ?? { label: s || tr("common.onbekend_2"), tone: "slate" as const };
 
 export const jobStatuses: Record<JobStatus, { label: string; tone: Tone }> = {
-  queued: { label: "Wacht", tone: "slate" },
-  running: { label: "Bezig", tone: "blue" },
-  succeeded: { label: "Gelukt", tone: "green" },
-  failed: { label: "Mislukt", tone: "red" },
-  canceled: { label: "Geannuleerd", tone: "amber" },
+  queued: { label: tr("common.wacht"), tone: "slate" },
+  running: { label: tr("common.bezig_2"), tone: "blue" },
+  succeeded: { label: tr("common.gelukt"), tone: "green" },
+  failed: { label: tr("common.mislukt_2"), tone: "red" },
+  canceled: { label: tr("l.proxmox.geannuleerd"), tone: "amber" },
 };
 
 export const jobActive = (s: JobStatus) => s === "queued" || s === "running";
