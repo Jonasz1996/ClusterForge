@@ -10,6 +10,8 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"sync/atomic"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,7 +33,10 @@ var ErrUnknown = errors.New("onbekende taal")
 func Valid(l string) bool { return slices.Contains(Available, l) }
 
 // Service leest en bewaart.
-type Service struct{ pool *pgxpool.Pool }
+type Service struct {
+	pool     *pgxpool.Pool
+	watching atomic.Bool
+}
 
 // NewService maakt de dienst.
 func NewService(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
@@ -42,12 +47,44 @@ func (s *Service) Default(ctx context.Context) string {
 	var l string
 	err := s.pool.QueryRow(ctx, "SELECT default_locale FROM locale_settings WHERE id").Scan(&l)
 	if err == nil && Valid(l) {
+		s.publish(l)
 		return l
 	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) && s.watching.Load() {
+		// De database even niet bereikbaar: de laatst gekende taal.
+		if l, ok := serverLang.Load().(string); ok && l != "" {
+			return l
+		}
+	}
 	if env := os.Getenv("CF_DEFAULT_LANGUAGE"); Valid(env) {
+		s.publish(env)
 		return env
 	}
+	s.publish(Fallback)
 	return Fallback
+}
+
+// publish zet de taal van de server (Server), maar alleen voor de service
+// die Watch draait: zo verandert een test of een losse lezing de taal van
+// meldingen niet.
+func (s *Service) publish(l string) {
+	if s.watching.Load() {
+		setServer(l)
+	}
+}
+
+// Watch leest de standaardtaal meteen en daarna elke minuut, voor de
+// meldingen en e-mails van de server (Server). Loopt tot ctx stopt.
+func (s *Service) Watch(ctx context.Context) {
+	s.watching.Store(true)
+	for {
+		s.Default(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Minute):
+		}
+	}
 }
 
 // SetDefault bewaart de standaardtaal.
@@ -57,6 +94,9 @@ func (s *Service) SetDefault(ctx context.Context, l string) error {
 	}
 	_, err := s.pool.Exec(ctx, `INSERT INTO locale_settings (id, default_locale) VALUES (true, $1)
 		ON CONFLICT (id) DO UPDATE SET default_locale = $1, updated_at = now()`, l)
+	if err == nil {
+		s.publish(l)
+	}
 	return err
 }
 

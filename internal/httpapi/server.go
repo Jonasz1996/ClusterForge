@@ -576,6 +576,7 @@ func (s *Server) Handler() http.Handler {
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.NoCache)
+		api.Use(localize)
 		if s.plugins != nil {
 			api.Use(s.plugins.Middleware("/api/v1"))
 		}

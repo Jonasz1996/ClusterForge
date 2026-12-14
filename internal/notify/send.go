@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Jonasz1996/clusterforge/internal/locale"
 	"io"
 	"net/http"
 	"net/url"
@@ -118,6 +119,7 @@ func Target(kind, raw string) string {
 // Send stuurt één melding naar één kanaal. Een token komt nooit in de
 // foutmelding.
 func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m Message) error {
+	m = Localize(m)
 	body := m.Body
 	if len(body) > 1800 {
 		body = body[:1800] + "…"
@@ -215,6 +217,15 @@ func Send(ctx context.Context, client *http.Client, kind string, sec Secret, m M
 		return fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// Localize zet titel en tekst van een melding in de standaardtaal van de
+// installatie (meertaligheid 14/12); de bron is Nederlands.
+func Localize(m Message) Message {
+	if l := locale.Server(); l != "nl" {
+		m.Title, m.Body = locale.Translate(l, m.Title), locale.Translate(l, m.Body)
+	}
+	return m
 }
 
 // mark zet een rode cirkel voor een kritieke melding in Discord, Slack en

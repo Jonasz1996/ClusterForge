@@ -1,6 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
-import { tr } from "@/lib/tr";
+import { currentLang, tr } from "@/lib/tr";
 
 export type Me = components["schemas"]["Me"];
 export type User = components["schemas"]["User"];
@@ -21,8 +21,13 @@ export function getCsrfToken() {
   return csrfToken;
 }
 
+// De taal gaat mee op elke request: de server vertaalt zijn eigen teksten
+// (foutmeldingen, logboek, controles) naar die taal.
+export const localeHeader = "X-CF-Locale";
+
 const csrfMiddleware: Middleware = {
   onRequest({ request }) {
+    request.headers.set(localeHeader, currentLang());
     if (csrfToken && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
       request.headers.set("X-CSRF-Token", csrfToken);
     }
@@ -68,6 +73,9 @@ const reauthMiddleware: Middleware = {
 // CSRF-header): met dezelfde herkansing na opnieuw bevestigen via Authentik.
 // De body moet opnieuw te versturen zijn (een string).
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  headers.set(localeHeader, currentLang());
+  init = { ...init, headers };
   const method = (init?.method ?? "GET").toUpperCase();
   let res: Response;
   try {

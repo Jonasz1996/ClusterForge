@@ -19,7 +19,13 @@ func TestPromMetricsInGuide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := string(guide)
+	// De teksten van de gids staan sinds de vertaling (14/12) in de
+	// vertaalbestanden: de Nederlandse telt mee.
+	nl, err := os.ReadFile("../../web/src/locales/nl.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := string(guide) + "\n" + string(nl)
 	names := promNamesInSource(t)
 	var missing []string
 	for n := range names {
