@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Modal } from "@/components/Modal";
 import { Alert, Button } from "@/components/ui";
+import { tr } from "@/lib/tr";
 
 // FormModal is het vaste venster voor een wijziging aan een gast.
 export function FormModal({
@@ -37,8 +38,7 @@ export function FormModal({
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={disabled || !!error}>
             {submitLabel}
           </Button>

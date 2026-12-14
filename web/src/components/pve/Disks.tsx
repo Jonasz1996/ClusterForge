@@ -21,6 +21,7 @@ import {
   type ZfsPool,
   type ZfsVdev,
 } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Schijven van de hosts (fase 26 M5): SMART-gezondheid en slijtage, ZFS-pools
 // met hun toestand, en nieuwe opslag maken op een lege schijf.
@@ -34,16 +35,18 @@ export function DiskHealthSummary({ dc, link = true }: { dc: Datacenter; link?: 
     ...disks.flatMap((n) =>
       (n.data ?? []).filter((d) => typeof d.wearout === "number" && d.wearout <= 10).map((d) => `${n.node}: ${d.devpath} nog ${d.wearout}% levensduur`),
     ),
-    ...pools.flatMap((n) => (n.data ?? []).filter((p) => p.health !== "ONLINE").map((p) => `${n.node}: ZFS-pool ${p.name} is ${p.health}`)),
+    ...pools.flatMap((n) =>
+      (n.data ?? []).filter((p) => p.health !== "ONLINE").map((p) => tr("c.pve.disks.zfs_pool_is", { node: n.node, name: p.name, health: p.health })),
+    ),
   ];
   if (bad.length === 0) return null;
   return (
     <Alert kind="error">
       <p className="font-medium">
-        Schijven vragen aandacht{" "}
+        {tr("c.pve.disks.schijven_vragen_aandacht")}{" "}
         {link && (
           <Link href={`/proxmox/opslag?dc=${encodeURIComponent(dc.id)}&tab=disks`} className="font-normal underline">
-            Bekijken
+            {tr("common.bekijken_2")}
           </Link>
         )}
       </p>
@@ -63,7 +66,7 @@ export function DiskView({ dc }: { dc: Datacenter }) {
     <div className="space-y-4">
       <DiskHealthSummary dc={dc} link={false} />
       {nodes.length > 1 && (
-        <Field label="Host" htmlFor="dk-node">
+        <Field label={tr("common.host")} htmlFor="dk-node">
           <Select id="dk-node" value={node} onChange={(e) => setNode(e.target.value)} className="max-w-xs">
             {nodes.map((n) => (
               <option key={n}>{n}</option>
@@ -110,9 +113,9 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
     if (!agent) return;
     try {
       const j = await pveHostAction(agent.node_id, { op: { action: "zpool_scrub", scrub: { pool, stop } } });
-      setScrubMsg({ ok: true, text: `Scrub van ${pool} ${stop ? "gestopt" : "gestart"}.`, id: j.id });
+      setScrubMsg({ ok: true, text: tr("c.pve.disks.scrub_van", { pool, v: stop ? "gestopt" : "gestart" }), id: j.id });
     } catch (e) {
-      setScrubMsg({ ok: false, text: e instanceof Error ? e.message : "Mislukt" });
+      setScrubMsg({ ok: false, text: e instanceof Error ? e.message : tr("common.mislukt_2") });
     }
   };
   const [dialog, setDialog] = useState<
@@ -129,7 +132,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
           {scrubMsg.text}{" "}
           {scrubMsg.id && (
             <Link href={`/taken/detail?id=${scrubMsg.id}`} className="underline">
-              Volgen
+              {tr("common.volgen")}
             </Link>
           )}
         </Alert>
@@ -137,10 +140,10 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Schijven op {node}</span>
+            <span>{tr("c.pve.disks.schijven_op", { node })}</span>
             {isAdmin && (
               <Button variant="secondary" disabled={pending || free.length === 0} onClick={() => setDialog({ kind: "create" })}>
-                Opslag maken op lege schijf
+                {tr("c.pve.disks.opslag_maken_op_lege_schijf")}
               </Button>
             )}
           </span>
@@ -148,20 +151,20 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
       >
         <QueryState q={disks}>
           {(disks.data ?? []).length === 0 ? (
-            <Empty>Geen schijven gevonden.</Empty>
+            <Empty>{tr("c.pve.disks.geen_schijven_gevonden")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Schijf</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Grootte</th>
-                    <th className={thClass}>In gebruik</th>
+                    <th className={thClass}>{tr("common.schijf_2")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("common.grootte")}</th>
+                    <th className={thClass}>{tr("c.pve.disks.in_gebruik")}</th>
                     <th className={thClass}>SMART</th>
-                    <th className={thClass}>Slijtage</th>
+                    <th className={thClass}>{tr("c.pve.disks.slijtage")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -178,14 +181,20 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                           </span>
                         </td>
                         <td className={tdClass}>
-                          {d.type === "nvme" ? "NVMe" : d.type === "ssd" ? "SSD" : d.type === "hdd" ? `HDD${d.rpm ? ` ${d.rpm} rpm` : ""}` : (d.type ?? "–")}
+                          {d.type === "nvme"
+                            ? tr("c.pve.disks.nvme")
+                            : d.type === "ssd"
+                              ? "SSD"
+                              : d.type === "hdd"
+                                ? `HDD${d.rpm ? ` ${d.rpm} rpm` : ""}`
+                                : (d.type ?? "–")}
                         </td>
                         <td className={tdClass + " tabular-nums"}>{formatBytes(d.size)}</td>
-                        <td className={tdClass}>{unused ? <Badge tone="blue">leeg</Badge> : usedWord(d.used)}</td>
+                        <td className={tdClass}>{unused ? <Badge tone="blue">{tr("common.leeg")}</Badge> : usedWord(d.used)}</td>
                         <td className={tdClass}>
                           <button type="button" className="hover:underline" onClick={() => setDialog({ kind: "smart", d })}>
                             <Badge tone={!d.health || d.health === "UNKNOWN" ? "slate" : diskHealthy(d.health) ? "green" : "red"}>
-                              {!d.health || d.health === "UNKNOWN" ? "onbekend" : diskHealthy(d.health) ? "in orde" : d.health}
+                              {!d.health || d.health === "UNKNOWN" ? tr("common.onbekend_2") : diskHealthy(d.health) ? tr("common.in_orde_2") : d.health}
                             </Badge>
                           </button>
                         </td>
@@ -201,13 +210,13 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                             disabled={pending}
                             items={[
                               {
-                                label: "SMART-gegevens",
+                                label: tr("c.pve.disks.smart_gegevens"),
                                 onClick: () => setDialog({ kind: "smart", d }),
                               },
                               ...(isAdmin && unused && !d.gpt
                                 ? [
                                     {
-                                      label: "GPT geven…",
+                                      label: tr("c.pve.disks.gpt_geven"),
                                       onClick: () => setDialog({ kind: "gpt", d }),
                                     },
                                   ]
@@ -215,7 +224,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                               ...(isAdmin
                                 ? [
                                     {
-                                      label: "Wissen…",
+                                      label: tr("c.pve.disks.wissen"),
                                       onClick: () => setDialog({ kind: "wipe", d }),
                                       danger: true,
                                     },
@@ -232,15 +241,13 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
             </div>
           )}
         </QueryState>
-        <p className="mt-3 text-xs text-slate-500">
-          Slijtage is het verbruikte deel van de levensduur van een SSD volgens SMART. Een HDD heeft geen slijtagewaarde.
-        </p>
+        <p className="mt-3 text-xs text-slate-500">{tr("c.pve.disks.slijtage_is_het_verbruikte_deel")}</p>
       </Card>
 
-      <Card title="ZFS-pools">
+      <Card title={tr("c.pve.disks.zfs_pools")}>
         <QueryState q={zfs}>
           {(zfs.data ?? []).length === 0 ? (
-            <Empty>Geen ZFS op deze host.</Empty>
+            <Empty>{tr("c.pve.disks.geen_zfs_op_deze_host")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {zfs.data!.map((p) => (
@@ -253,17 +260,17 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                     <Meter value={(p.alloc / p.size) * 100} warn={80} crit={90} label={`${p.name} vol`} />
                   </div>
                   <span className="text-xs text-slate-500 tabular-nums">
-                    {formatBytes(p.alloc)} van {formatBytes(p.size)}
+                    {tr("common.van_3", { formatBytes: formatBytes(p.alloc), formatBytes2: formatBytes(p.size) })}
                     {p.frag !== undefined ? ` · fragmentatie ${p.frag}%` : ""}
                   </span>
                   <ActionMenu
                     disabled={pending}
                     items={[
-                      { label: "Details", onClick: () => setDialog({ kind: "pool", name: p.name }) },
+                      { label: tr("common.details"), onClick: () => setDialog({ kind: "pool", name: p.name }) },
                       ...(isAdmin && agent
                         ? [
-                            { label: "Scrub starten", onClick: () => void scrub(p.name, false) },
-                            { label: "Scrub stoppen", onClick: () => void scrub(p.name, true) },
+                            { label: tr("c.pve.disks.scrub_starten"), onClick: () => void scrub(p.name, false) },
+                            { label: tr("c.pve.disks.scrub_stoppen"), onClick: () => void scrub(p.name, true) },
                           ]
                         : []),
                     ]}
@@ -276,7 +283,7 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
       </Card>
 
       {(thin.data ?? []).length > 0 && (
-        <Card title="LVM-thinpools">
+        <Card title={tr("c.pve.disks.lvm_thinpools")}>
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {thin.data!.map((t) => (
               <li key={`${t.vg}/${t.lv}`} className="flex flex-wrap items-center justify-between gap-3 py-2">
@@ -287,12 +294,14 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
                   <Meter value={(t.used / t.lv_size) * 100} label={`${t.lv} data`} />
                 </div>
                 {t.metadata_size ? (
-                  <span className="text-xs text-slate-500">metadata {Math.round(((t.metadata_used ?? 0) / t.metadata_size) * 100)}%</span>
+                  <span className="text-xs text-slate-500">
+                    {tr("c.pve.disks.metadata", { Math: Math.round(((t.metadata_used ?? 0) / t.metadata_size) * 100) })}
+                  </span>
                 ) : null}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">Loopt de metadata vol, dan gaan alle volumes op deze pool alleen-lezen. Hou ze onder 80%.</p>
+          <p className="mt-2 text-xs text-slate-500">{tr("c.pve.disks.loopt_de_metadata_vol_dan")}</p>
         </Card>
       )}
 
@@ -301,9 +310,9 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
       {dialog?.kind === "create" && <CreateDialog node={node} free={free} run={run} pending={pending} onClose={close} />}
       {(dialog?.kind === "wipe" || dialog?.kind === "gpt") && (
         <TypedConfirm
-          title={dialog.kind === "wipe" ? `${dialog.d.devpath} wissen` : `${dialog.d.devpath} een GPT geven`}
+          title={dialog.kind === "wipe" ? `${dialog.d.devpath} wissen` : tr("c.pve.disks.een_gpt_geven", { devpath: dialog.d.devpath })}
           expect={dialog.d.devpath}
-          confirmLabel={dialog.kind === "wipe" ? "Wissen" : "GPT geven"}
+          confirmLabel={dialog.kind === "wipe" ? tr("common.wissen") : tr("c.pve.disks.gpt_geven_2")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) =>
@@ -326,8 +335,12 @@ function NodeDisks({ dc, node }: { dc: Datacenter; node: string }) {
         >
           <p className="text-sm">
             {dialog.kind === "wipe"
-              ? `Alles op ${dialog.d.devpath} (${formatBytes(dialog.d.size)}, ${usedWord(dialog.d.used)}) wordt gewist: partities, bestandssystemen en ZFS/LVM-labels. Proxmox weigert als de schijf nog in gebruik is.`
-              : `${dialog.d.devpath} krijgt een lege GPT-partitietabel.`}
+              ? tr("c.pve.disks.alles_op_wordt_gewist_partities", {
+                  devpath: dialog.d.devpath,
+                  formatBytes: formatBytes(dialog.d.size),
+                  usedWord: usedWord(dialog.d.used),
+                })
+              : tr("c.pve.disks.krijgt_een_lege_gpt_partitietabel", { devpath: dialog.d.devpath })}
           </p>
         </TypedConfirm>
       )}
@@ -342,22 +355,22 @@ function SmartDialog({ dc, node, d, onClose }: { dc: Datacenter; node: string; d
   });
   const important = /reallocated|pending|uncorrect|crc|wear|percent|spare|media|error|temperature|power_on/i;
   return (
-    <Modal title={`SMART van ${d.devpath}`} onClose={onClose} wide>
+    <Modal title={tr("c.pve.disks.smart_van", { devpath: d.devpath })} onClose={onClose} wide>
       <QueryState q={q}>
         <div className="space-y-3">
           <p className="text-sm">
-            Uitslag: <Badge tone={diskHealthy(q.data?.health) ? "green" : "red"}>{q.data?.health ?? "onbekend"}</Badge>
+            {tr("c.pve.disks.uitslag")} <Badge tone={diskHealthy(q.data?.health) ? "green" : "red"}>{q.data?.health ?? tr("common.onbekend_2")}</Badge>
           </p>
           {q.data?.attributes?.length ? (
             <div className="relative -mx-4 max-h-96 overflow-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Kenmerk</th>
-                    <th className={thClass}>Waarde</th>
-                    <th className={thClass}>Slechtste</th>
-                    <th className={thClass}>Drempel</th>
-                    <th className={thClass}>Ruw</th>
+                    <th className={thClass}>{tr("c.pve.disks.kenmerk")}</th>
+                    <th className={thClass}>{tr("common.waarde")}</th>
+                    <th className={thClass}>{tr("c.pve.disks.slechtste")}</th>
+                    <th className={thClass}>{tr("c.pve.disks.drempel")}</th>
+                    <th className={thClass}>{tr("c.pve.disks.ruw")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -379,7 +392,7 @@ function SmartDialog({ dc, node, d, onClose }: { dc: Datacenter; node: string; d
           ) : q.data?.text ? (
             <pre className="max-h-96 overflow-auto rounded bg-slate-100 p-3 text-xs dark:bg-slate-900">{q.data.text}</pre>
           ) : (
-            <p className="text-sm text-slate-500">Deze schijf geeft geen SMART-gegevens (bijvoorbeeld een virtuele schijf of een RAID-controller).</p>
+            <p className="text-sm text-slate-500">{tr("c.pve.disks.deze_schijf_geeft_geen_smart")}</p>
           )}
         </div>
       </QueryState>
@@ -392,23 +405,24 @@ function PoolDialog({ dc, node, name, onClose }: { dc: Datacenter; node: string;
     refetch: 30_000,
   });
   return (
-    <Modal title={`ZFS-pool ${name}`} onClose={onClose} wide>
+    <Modal title={tr("c.pve.disks.zfs_pool", { name })} onClose={onClose} wide>
       <QueryState q={q}>
         <div className="space-y-3 text-sm">
           <p>
-            Toestand: <Badge tone={q.data?.state === "ONLINE" ? "green" : q.data?.state === "DEGRADED" ? "amber" : "red"}>{q.data?.state}</Badge>
+            {tr("c.pve.disks.toestand")}{" "}
+            <Badge tone={q.data?.state === "ONLINE" ? "green" : q.data?.state === "DEGRADED" ? "amber" : "red"}>{q.data?.state}</Badge>
           </p>
           {q.data?.status && <p>{q.data.status}</p>}
           {q.data?.action && <p className="text-amber-800 dark:text-amber-300">{q.data.action}</p>}
           {q.data?.scan && (
             <p>
-              <span className="text-slate-500">Laatste scrub/resilver: </span>
+              <span className="text-slate-500">{tr("c.pve.disks.laatste_scrub_resilver")} </span>
               {q.data.scan}
             </p>
           )}
           {q.data?.errors && (
             <p>
-              <span className="text-slate-500">Fouten: </span>
+              <span className="text-slate-500">{tr("c.pve.disks.fouten")} </span>
               {q.data.errors}
             </p>
           )}
@@ -416,11 +430,11 @@ function PoolDialog({ dc, node, name, onClose }: { dc: Datacenter; node: string;
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Onderdeel</th>
-                  <th className={thClass}>Toestand</th>
-                  <th className={thClass}>Lezen</th>
-                  <th className={thClass}>Schrijven</th>
-                  <th className={thClass}>Checksum</th>
+                  <th className={thClass}>{tr("c.pve.disks.onderdeel")}</th>
+                  <th className={thClass}>{tr("common.toestand")}</th>
+                  <th className={thClass}>{tr("c.pve.disks.lezen")}</th>
+                  <th className={thClass}>{tr("c.pve.disks.schrijven")}</th>
+                  <th className={thClass}>{tr("c.pve.disks.checksum")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{(q.data?.children ?? []).flatMap((c) => vdevRows(c, 0))}</tbody>
@@ -473,13 +487,13 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
   const many = kind === "zfs";
   const devices = many ? picked : picked.slice(0, 1);
   const error = !/^[A-Za-z][A-Za-z0-9_.-]{1,60}$/.test(name)
-    ? "Geef een naam (letters, cijfers, - _ .)."
+    ? tr("c.pve.disks.geef_een_naam_letters_cijfers")
     : devices.length === 0
-      ? "Kies een lege schijf."
+      ? tr("c.pve.disks.kies_een_lege_schijf")
       : many && devices.length < minDisks[raid]
-        ? `${raid} heeft minstens ${minDisks[raid]} schijven nodig.`
+        ? tr("c.pve.disks.heeft_minstens_schijven_nodig", { raid, v: minDisks[raid] })
         : many && raid === "raid10" && devices.length % 2
-          ? "raid10 heeft een even aantal schijven nodig."
+          ? tr("c.pve.disks.raid10_heeft_een_even_aantal")
           : null;
   const params = (): Record<string, string> => {
     const p: Record<string, string> = {
@@ -500,9 +514,9 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
   if (confirm)
     return (
       <TypedConfirm
-        title={`Opslag ${name} maken`}
+        title={tr("c.pve.disks.opslag_maken", { name })}
         expect={name}
-        confirmLabel="Maken"
+        confirmLabel={tr("common.maken")}
         pending={pending}
         onClose={onClose}
         onConfirm={(typed) =>
@@ -514,43 +528,51 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
           }).then((ok) => ok && onClose())
         }
       >
-        <p className="text-sm">Alles op {devices.join(", ")} wordt gewist om er de nieuwe opslag op te maken.</p>
+        <p className="text-sm">{tr("c.pve.disks.alles_op_wordt_gewist_om", { devices: devices.join(", ") })}</p>
       </TypedConfirm>
     );
   return (
-    <FormModal title={`Opslag maken op ${node}`} onClose={onClose} onSubmit={() => setConfirm(true)} submitLabel="Verder" disabled={pending} error={error} wide>
+    <FormModal
+      title={tr("c.pve.disks.opslag_maken_op", { node })}
+      onClose={onClose}
+      onSubmit={() => setConfirm(true)}
+      submitLabel={tr("common.verder")}
+      disabled={pending}
+      error={error}
+      wide
+    >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Soort" htmlFor="dk-kind">
+        <Field label={tr("common.soort")} htmlFor="dk-kind">
           <Select id="dk-kind" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-            <option value="zfs">ZFS (aanbevolen; replicatie en snapshots)</option>
-            <option value="lvmthin">LVM-thin</option>
+            <option value="zfs">{tr("c.pve.disks.zfs_aanbevolen_replicatie_en_snapshots")}</option>
+            <option value="lvmthin">{tr("c.pve.disks.lvm_thin")}</option>
             <option value="lvm">LVM</option>
-            <option value="directory">Map (ext4/xfs)</option>
+            <option value="directory">{tr("c.pve.disks.map_ext4_xfs")}</option>
           </Select>
         </Field>
-        <Field label="Naam" htmlFor="dk-name" hint="Wordt ook de naam van de opslag in Proxmox">
+        <Field label={tr("common.naam")} htmlFor="dk-name" hint={tr("c.pve.disks.wordt_ook_de_naam_van")}>
           <Input id="dk-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         {kind === "zfs" && (
           <>
-            <Field label="Opbouw" htmlFor="dk-raid">
+            <Field label={tr("c.pve.disks.opbouw")} htmlFor="dk-raid">
               <Select id="dk-raid" value={raid} onChange={(e) => setRaid(e.target.value)}>
-                <option value="single">Eén schijf (geen bescherming)</option>
-                <option value="mirror">Spiegel (mirror)</option>
-                <option value="raid10">RAID10 (gespiegelde paren)</option>
+                <option value="single">{tr("c.pve.disks.een_schijf_geen_bescherming")}</option>
+                <option value="mirror">{tr("c.pve.disks.spiegel_mirror")}</option>
+                <option value="raid10">{tr("c.pve.disks.raid10_gespiegelde_paren")}</option>
                 <option value="raidz">RAIDZ1</option>
                 <option value="raidz2">RAIDZ2</option>
                 <option value="raidz3">RAIDZ3</option>
               </Select>
             </Field>
-            <Field label="Compressie" htmlFor="dk-comp">
+            <Field label={tr("c.pve.disks.compressie")} htmlFor="dk-comp">
               <Select id="dk-comp" value={compression} onChange={(e) => setCompression(e.target.value)}>
-                <option value="lz4">lz4</option>
-                <option value="zstd">zstd</option>
-                <option value="off">uit</option>
+                <option value="lz4">{tr("c.pve.disks.lz4")}</option>
+                <option value="zstd">{tr("c.pve.disks.zstd")}</option>
+                <option value="off">{tr("common.uit")}</option>
               </Select>
             </Field>
-            <Field label="ashift" htmlFor="dk-ashift" hint="12 past bij bijna elke moderne schijf (4K-sectoren)">
+            <Field label={tr("c.pve.disks.ashift")} htmlFor="dk-ashift" hint={tr("c.pve.disks.n12_past_bij_bijna_elke")}>
               <Select id="dk-ashift" value={ashift} onChange={(e) => setAshift(e.target.value)}>
                 <option>9</option>
                 <option>12</option>
@@ -560,16 +582,16 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
           </>
         )}
         {kind === "directory" && (
-          <Field label="Bestandssysteem" htmlFor="dk-fs">
+          <Field label={tr("common.bestandssysteem")} htmlFor="dk-fs">
             <Select id="dk-fs" value={fs} onChange={(e) => setFs(e.target.value)}>
-              <option>ext4</option>
-              <option>xfs</option>
+              <option>{tr("c.pve.disks.ext4")}</option>
+              <option>{tr("c.pve.disks.xfs")}</option>
             </Select>
           </Field>
         )}
       </div>
       <fieldset className="space-y-1">
-        <legend className="text-sm font-medium">{many ? "Schijven" : "Schijf"}</legend>
+        <legend className="text-sm font-medium">{many ? tr("common.schijven") : tr("common.schijf_2")}</legend>
         {free.map((d) => (
           <Check
             key={d.devpath}
@@ -582,7 +604,7 @@ function CreateDialog({ node, free, run, pending, onClose }: { node: string; fre
         ))}
       </fieldset>
       <Check id="dk-add" checked={addStorage} onChange={setAddStorage}>
-        Meteen als opslag aan Proxmox toevoegen
+        {tr("c.pve.disks.meteen_als_opslag_aan_proxmox")}
       </Check>
     </FormModal>
   );

@@ -7,6 +7,7 @@ import { QueryState } from "@/components/inventory/bits";
 import { Alert, Button, cx, Field, Input, Select } from "@/components/ui";
 import { API_PROTOCOL, useDatacenterId, useDatacenters, usePveCall, type Datacenter, type PveCall } from "@/lib/pve";
 import type { Job } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 // DatacenterGate kiest het Proxmox-cluster en toont de kinderen alleen als
 // ClusterForge het via een agent kan lezen.
@@ -19,19 +20,16 @@ export function DatacenterGate({ children }: { children: (dc: Datacenter) => Rea
     <QueryState q={dcs}>
       {list.length === 0 ? (
         <Alert kind="info">
-          Nog geen Proxmox-host met een agent. Installeer de agent één keer op elke host via{" "}
+          {tr("c.pve.bits.nog_geen_proxmox_host_met")}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agent installeren
-          </Link>
-          ; ClusterForge herkent een Proxmox-host vanzelf.
-        </Alert>
+            {tr("common.nodes_agent_installeren")}</Link>
+          {tr("c.pve.bits.clusterforge_herkent_een_proxmox_host")}</Alert>
       ) : (
         <div className="space-y-4">
           {list.length > 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <label htmlFor="pve-dc" className="text-slate-500">
-                Proxmox-cluster
-              </label>
+                {tr("c.pve.bits.proxmox_cluster")}</label>
               <Select id="pve-dc" value={id} onChange={(e) => setId(e.target.value)} className="w-auto">
                 {list.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -43,7 +41,7 @@ export function DatacenterGate({ children }: { children: (dc: Datacenter) => Rea
             </div>
           )}
           {dc && <OldAgents dc={dc} />}
-          {dc?.via ? children(dc) : dc ? <Alert kind="error">{dc.why || "Geen host met een agent die dit kan."}</Alert> : null}
+          {dc?.via ? children(dc) : dc ? <Alert kind="error">{dc.why || tr("c.pve.bits.geen_host_met_een_agent")}</Alert> : null}
         </div>
       )}
     </QueryState>
@@ -58,15 +56,14 @@ function OldAgents({ dc }: { dc: Datacenter }) {
     <Alert kind="info">
       {old.length > 0 && (
         <>
-          De agent op {old.map((h) => h.pve_node).join(", ")} is te oud voor volledig Proxmox-beheer (protocol {API_PROTOCOL} nodig). Werk{" "}
-          {old.length === 1 ? "hem" : "ze"} bij via{" "}
+          {tr("c.pve.bits.de_agent_op_is_te", { old: old.map((h) => h.pve_node).join(", "), API_PROTOCOL })}{" "}
+          {old.length === 1 ? tr("c.pve.bits.hem") : "ze"} {" "}{tr("c.pve.bits.bij_via")}{" "}
           <Link href="/nodes" className="underline">
-            Nodes → Agents bijwerken
-          </Link>
-          ; tot dan loopt alles via een andere host.{" "}
+            {tr("common.nodes_agents_bijwerken")}</Link>
+          {tr("c.pve.bits.tot_dan_loopt_alles_via")}{" "}
         </>
       )}
-      {off.length > 0 && <>Offline: {off.map((h) => h.pve_node).join(", ")}.</>}
+      {off.length > 0 && <>{tr("c.pve.bits.offline", { off: off.map((h) => h.pve_node).join(", ") })}</>}
     </Alert>
   );
 }
@@ -114,13 +111,12 @@ export function TypedConfirm({
         }}
       >
         <div className="space-y-2 text-sm">{children}</div>
-        <Field label={`Tik ${expect} over om te bevestigen`} htmlFor="typed-confirm">
+        <Field label={tr("c.pve.bits.tik_over_om_te_bevestigen", { expect })} htmlFor="typed-confirm">
           <Input id="typed-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus autoComplete="off" spellCheck={false} />
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" variant="danger" disabled={typed.trim() !== expect || pending}>
             {confirmLabel}
           </Button>
@@ -141,17 +137,16 @@ export function useCallRunner(dc: string) {
       setResult({ kind: "success", job });
       return true;
     } catch (e) {
-      setResult({ kind: "error", message: e instanceof Error ? e.message : "Mislukt" });
+      setResult({ kind: "error", message: e instanceof Error ? e.message : tr("common.mislukt_2") });
       return false;
     }
   };
   const banner =
     result?.kind === "success" ? (
       <Alert kind="success">
-        Taak gestart: {result.job.title}.{" "}
+        {tr("common.taak_gestart_2", { title: result.job.title })}{" "}
         <Link href={`/taken/detail?id=${result.job.id}`} className="underline">
-          Volgen
-        </Link>
+          {tr("common.volgen")}</Link>
       </Alert>
     ) : result?.kind === "error" ? (
       <Alert kind="error">{result.message}</Alert>
@@ -177,8 +172,7 @@ export function ActionMenu({ items, disabled }: { items: { label: string; onClic
   return (
     <details className="relative inline-block text-left [&[open]>summary]:bg-slate-100 dark:[&[open]>summary]:bg-slate-800">
       <summary className="cursor-pointer list-none rounded-md whitespace-nowrap px-2 py-1 text-sm font-medium text-slate-600 select-none hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
-        Acties ▾
-      </summary>
+        {tr("common.acties_2")}</summary>
       <div className="absolute right-0 z-20 mt-1 w-48 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
         {items.map((it) => (
           <button

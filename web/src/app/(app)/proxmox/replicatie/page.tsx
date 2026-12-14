@@ -8,6 +8,7 @@ import { FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { guestHref, guestLabel, usePerNode, usePveGet, type Datacenter, type PveResource, type ReplicationJob, type ReplicationState } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Replicatie van Proxmox (fase 26 M4): ZFS-schijven van een gast op een
 // schema naar een andere host kopiëren, zodat HA of een verhuizing daar met
@@ -17,12 +18,12 @@ export default function ReplicationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Replicatie"
-        description="Kopieer de schijven van een gast op een vast schema naar een andere host. Werkt alleen met lokale ZFS-opslag die op beide hosts dezelfde naam heeft."
+        title={tr("p.proxmox.replicatie.replicatie")}
+        description={tr("p.proxmox.replicatie.kopieer_de_schijven_van_een")}
       />
       <Suspense>
         <DatacenterGate>
-          {(dc) => (dc.standalone ? <Alert kind="info">Replicatie kan alleen tussen hosts van één Proxmox-cluster.</Alert> : <ReplicationView key={dc.id} dc={dc} />)}
+          {(dc) => (dc.standalone ? <Alert kind="info">{tr("p.proxmox.replicatie.replicatie_kan_alleen_tussen_hosts")}</Alert> : <ReplicationView key={dc.id} dc={dc} />)}
         </DatacenterGate>
       </Suspense>
     </div>
@@ -55,35 +56,34 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
   return (
     <div className="space-y-6">
       {banner}
-      {nodeErrors.length > 0 && <Alert kind="info">Status niet te lezen van {nodeErrors.map((n) => `${n.node} (${n.error})`).join(", ")}.</Alert>}
+      {nodeErrors.length > 0 && <Alert kind="info">{tr("p.proxmox.replicatie.status_niet_te_lezen_van", { nodeErrors: nodeErrors.map((n) => `${n.node} (${n.error})`).join(", ") })}</Alert>}
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>Replicatiejobs</span>
+            <span>{tr("p.proxmox.replicatie.replicatiejobs")}</span>
             {isAdmin && (
               <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "add" })}>
-                Job toevoegen
-              </Button>
+                {tr("p.proxmox.replicatie.job_toevoegen")}</Button>
             )}
           </span>
         }
       >
         <QueryState q={jobs}>
           {list.length === 0 ? (
-            <Empty>Nog geen replicatie. Voeg een job toe voor een gast op ZFS.</Empty>
+            <Empty>{tr("p.proxmox.replicatie.nog_geen_replicatie_voeg_een")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Gast</th>
-                    <th className={thClass}>Naar</th>
-                    <th className={thClass}>Schema</th>
-                    <th className={thClass}>Laatste</th>
-                    <th className={thClass}>Volgende</th>
-                    <th className={thClass}>Status</th>
+                    <th className={thClass}>{tr("common.gast")}</th>
+                    <th className={thClass}>{tr("common.naar")}</th>
+                    <th className={thClass}>{tr("common.schema")}</th>
+                    <th className={thClass}>{tr("common.laatste")}</th>
+                    <th className={thClass}>{tr("common.volgende")}</th>
+                    <th className={thClass}>{tr("common.status")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -108,7 +108,7 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
                         <td className={tdClass}>{j.target}</td>
                         <td className={tdClass + " font-mono text-xs"}>
                           {j.schedule ?? "*/15"}
-                          {j.rate ? <span className="block font-sans text-slate-500">max {j.rate} MB/s</span> : null}
+                          {j.rate ? <span className="block font-sans text-slate-500">{tr("p.proxmox.replicatie.max_mb_s", { rate: j.rate })}</span> : null}
                         </td>
                         <td className={tdClass + " whitespace-nowrap"}>
                           {when(s?.last_sync)}
@@ -117,16 +117,16 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
                         <td className={tdClass + " whitespace-nowrap"}>{j.disable ? "–" : when(s?.next_sync)}</td>
                         <td className={tdClass}>
                           {j.disable ? (
-                            <Badge tone="slate">uit</Badge>
+                            <Badge tone="slate">{tr("common.uit")}</Badge>
                           ) : failed ? (
                             <>
-                              <Badge tone="red">{s?.fail_count ? `${s.fail_count}× mislukt` : "fout"}</Badge>
+                              <Badge tone="red">{s?.fail_count ? `${s.fail_count}× mislukt` : tr("common.fout_2")}</Badge>
                               {s?.error && <span className="block max-w-xs text-xs text-red-700 dark:text-red-300">{s.error}</span>}
                             </>
                           ) : s?.last_sync ? (
-                            <Badge tone="green">in orde</Badge>
+                            <Badge tone="green">{tr("common.in_orde_2")}</Badge>
                           ) : (
-                            <Badge tone="amber">nog niet gelopen</Badge>
+                            <Badge tone="amber">{tr("p.proxmox.replicatie.nog_niet_gelopen")}</Badge>
                           )}
                         </td>
                         <td className={tdClass + " text-right"}>
@@ -134,10 +134,10 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
                             <ActionMenu
                               disabled={pending}
                               items={[
-                                ...(j.disable ? [] : [{ label: "Nu synchroniseren", onClick: () => now(j) }]),
-                                { label: "Wijzigen", onClick: () => setDialog({ kind: "edit", j }) },
-                                { label: j.disable ? "Aanzetten" : "Uitzetten", onClick: () => toggle(j) },
-                                { label: "Verwijderen…", onClick: () => setDialog({ kind: "delete", j }), danger: true },
+                                ...(j.disable ? [] : [{ label: tr("p.proxmox.replicatie.nu_synchroniseren"), onClick: () => now(j) }]),
+                                { label: tr("common.wijzigen"), onClick: () => setDialog({ kind: "edit", j }) },
+                                { label: j.disable ? tr("common.aanzetten") : tr("common.uitzetten"), onClick: () => toggle(j) },
+                                { label: tr("common.verwijderen_3"), onClick: () => setDialog({ kind: "delete", j }), danger: true },
                               ]}
                             />
                           )}
@@ -156,16 +156,15 @@ function ReplicationView({ dc }: { dc: Datacenter }) {
       {dialog?.kind === "edit" && <JobDialog edit={dialog.j} guests={[]} jobs={[]} nodes={nodes} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "delete" && (
         <TypedConfirm
-          title={`Replicatie ${dialog.j.id} verwijderen`}
+          title={tr("p.proxmox.replicatie.replicatie_verwijderen", { id: dialog.j.id })}
           expect={dialog.j.id}
-          confirmLabel="Verwijderen"
+          confirmLabel={tr("common.verwijderen")}
           pending={pending}
           onClose={close}
           onConfirm={() => void run({ method: "delete", path: `/cluster/replication/${dialog.j.id}` }).then((ok) => ok && close())}
         >
           <p className="text-sm">
-            Proxmox stopt met kopiëren naar {dialog.j.target} en wist daar de gerepliceerde schijven. De gast zelf blijft onaangeroerd.
-          </p>
+            {tr("p.proxmox.replicatie.proxmox_stopt_met_kopieren_naar", { target: dialog.j.target })}</p>
         </TypedConfirm>
       )}
     </div>
@@ -205,7 +204,7 @@ function JobDialog({
   const [rate, setRate] = useState(edit?.rate ? String(edit.rate) : "");
   const [comment, setComment] = useState(edit?.comment ?? "");
   const tgt = target && targets.includes(target) ? target : (targets[0] ?? "");
-  const error = !edit && !guest ? "Kies een gast." : !edit && !tgt ? "Deze gast repliceert al naar alle andere hosts." : rate && !/^\d+(\.\d+)?$/.test(rate) ? "Snelheid is een getal in MB/s." : !schedule.trim() ? "Geef een schema." : null;
+  const error = !edit && !guest ? tr("p.proxmox.replicatie.kies_een_gast") : !edit && !tgt ? tr("p.proxmox.replicatie.deze_gast_repliceert_al_naar") : rate && !/^\d+(\.\d+)?$/.test(rate) ? tr("p.proxmox.replicatie.snelheid_is_een_getal_in") : !schedule.trim() ? tr("p.proxmox.replicatie.geef_een_schema") : null;
   const submit = () => {
     const p: Record<string, string> = { schedule: schedule.trim() };
     if (rate) p.rate = rate;
@@ -216,19 +215,18 @@ function JobDialog({
     void run(call).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={edit ? `Replicatie ${edit.id}` : "Replicatie toevoegen"} onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={pending} error={error}>
+    <FormModal title={edit ? tr("p.proxmox.replicatie.replicatie_2", { id: edit.id }) : tr("p.proxmox.replicatie.replicatie_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error}>
       {!edit && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Gast" htmlFor="rep-g">
+          <Field label={tr("common.gast")} htmlFor="rep-g">
             <Select id="rep-g" value={vmid} onChange={(e) => setVmid(e.target.value)}>
               {guests.map((g) => (
                 <option key={g.id} value={g.vmid}>
-                  {guestLabel(g.type)} {g.vmid} {g.name} (op {g.node})
-                </option>
+                  {guestLabel(g.type)} {g.vmid} {g.name} {" "}{tr("p.proxmox.replicatie.op", { node: g.node })}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Naar host" htmlFor="rep-t">
+          <Field label={tr("common.naar_host")} htmlFor="rep-t">
             <Select id="rep-t" value={tgt} onChange={(e) => setTarget(e.target.value)}>
               {targets.map((n) => (
                 <option key={n}>{n}</option>
@@ -238,17 +236,17 @@ function JobDialog({
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Schema" htmlFor="rep-s" hint="Proxmox-kalender: */15 is elk kwartier, 22:30 elke avond, mon..fri 8-18/1 elk uur op werkdagen">
+        <Field label={tr("common.schema")} htmlFor="rep-s" hint={tr("p.proxmox.replicatie.proxmox_kalender_15_is_elk")}>
           <Input id="rep-s" value={schedule} onChange={(e) => setSchedule(e.target.value)} className="font-mono" />
         </Field>
-        <Field label="Maximale snelheid (MB/s)" htmlFor="rep-r" hint="Leeg is onbeperkt">
+        <Field label={tr("p.proxmox.replicatie.maximale_snelheid_mb_s")} htmlFor="rep-r" hint={tr("p.proxmox.replicatie.leeg_is_onbeperkt")}>
           <Input id="rep-r" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} />
         </Field>
       </div>
-      <Field label="Opmerking" htmlFor="rep-c">
+      <Field label={tr("common.opmerking")} htmlFor="rep-c">
         <Input id="rep-c" value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>
-      {!edit && <p className="text-xs text-slate-500">Alle schijven van de gast moeten op lokale ZFS staan; anders meldt de eerste run een fout. Wil je een schijf overslaan, zet dan replicate=0 op die schijf.</p>}
+      {!edit && <p className="text-xs text-slate-500">{tr("p.proxmox.replicatie.alle_schijven_van_de_gast")}</p>}
     </FormModal>
   );
 }

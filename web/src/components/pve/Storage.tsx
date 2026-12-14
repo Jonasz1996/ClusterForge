@@ -7,6 +7,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { usePveGet, type Datacenter, type PveResource, type StorageCfg } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Opslag van het datacenter (fase 26 M5): wat Proxmox in /etc/pve/storage.cfg
 // heeft, met het gebruik per host, en toevoegen/wijzigen/weghalen.
@@ -15,24 +16,24 @@ const typeWord: Record<string, string> = {
   dir: "Map",
   nfs: "NFS",
   cifs: "SMB/CIFS",
-  pbs: "Proxmox Backup Server",
+  pbs: tr("c.pve.storage.proxmox_backup_server"),
   zfspool: "ZFS",
-  lvmthin: "LVM-thin",
+  lvmthin: tr("c.pve.storage.lvm_thin"),
   lvm: "LVM",
-  rbd: "Ceph RBD",
+  rbd: tr("c.pve.storage.ceph_rbd"),
   cephfs: "CephFS",
   iscsi: "iSCSI",
-  esxi: "ESXi-import",
+  esxi: tr("c.pve.storage.esxi_import"),
 };
 
 const contentWord: Record<string, string> = {
-  images: "VM-schijven",
-  rootdir: "CT-volumes",
-  iso: "ISO's",
-  vztmpl: "CT-templates",
-  backup: "Back-ups",
-  snippets: "Snippets",
-  import: "Import",
+  images: tr("c.pve.storage.vm_schijven"),
+  rootdir: tr("c.pve.storage.ct_volumes"),
+  iso: tr("c.pve.storage.iso_s"),
+  vztmpl: tr("c.pve.storage.ct_templates"),
+  backup: tr("common.back_ups"),
+  snippets: tr("c.pve.storage.snippets"),
+  import: tr("c.pve.storage.import"),
 };
 
 const contentFor: Record<string, string[]> = {
@@ -58,10 +59,10 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
     <Card
       title={
         <span className="flex items-center justify-between gap-2">
-          <span>Opslag</span>
+          <span>{tr("common.opslag")}</span>
           {isAdmin && (
             <Button variant="secondary" disabled={pending} onClick={() => setDialog({ kind: "add" })}>
-              Opslag toevoegen
+              {tr("c.pve.storage.opslag_toevoegen")}
             </Button>
           )}
         </span>
@@ -71,18 +72,18 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
         {banner}
         <QueryState q={cfg}>
           {(cfg.data ?? []).length === 0 ? (
-            <Empty>Geen opslag gevonden.</Empty>
+            <Empty>{tr("c.pve.storage.geen_opslag_gevonden")}</Empty>
           ) : (
             <div className="relative -mx-4 overflow-x-auto sm:mx-0">
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Naam</th>
-                    <th className={thClass}>Type</th>
-                    <th className={thClass}>Inhoud</th>
-                    <th className={thClass}>Gebruik per host</th>
+                    <th className={thClass}>{tr("common.naam")}</th>
+                    <th className={thClass}>{tr("common.type")}</th>
+                    <th className={thClass}>{tr("common.inhoud")}</th>
+                    <th className={thClass}>{tr("c.pve.storage.gebruik_per_host")}</th>
                     <th className={thClass}>
-                      <span className="sr-only">Acties</span>
+                      <span className="sr-only">{tr("common.acties")}</span>
                     </th>
                   </tr>
                 </thead>
@@ -98,14 +99,16 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                             <span className="font-medium">{s.storage}</span>
                             {s.disable ? (
                               <span className="ml-2">
-                                <Badge tone="slate">uit</Badge>
+                                <Badge tone="slate">{tr("common.uit")}</Badge>
                               </span>
                             ) : null}
                             <span className="block text-xs text-slate-500">{where(s)}</span>
                           </td>
                           <td className={tdClass}>
                             {typeWord[s.type] ?? s.type}
-                            {s.shared || ["nfs", "cifs", "pbs"].includes(s.type) ? <span className="block text-xs text-slate-500">gedeeld</span> : null}
+                            {s.shared || ["nfs", "cifs", "pbs"].includes(s.type) ? (
+                              <span className="block text-xs text-slate-500">{tr("common.gedeeld")}</span>
+                            ) : null}
                           </td>
                           <td className={tdClass + " text-xs"}>
                             {(s.content ?? "")
@@ -113,7 +116,7 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                               .filter(Boolean)
                               .map((c) => contentWord[c] ?? c)
                               .join(", ")}
-                            <span className="block text-slate-500">{s.nodes ? `alleen ${s.nodes.split(",").join(", ")}` : "alle hosts"}</span>
+                            <span className="block text-slate-500">{s.nodes ? `alleen ${s.nodes.split(",").join(", ")}` : tr("c.pve.storage.alle_hosts")}</span>
                           </td>
                           <td className={tdClass + " min-w-56"}>
                             {shown.length === 0 ? (
@@ -125,14 +128,14 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                                     {shown.length > 1 || !s.shared ? <span className="text-slate-500">{r.node} </span> : null}
                                     {r.status === "available" && r.maxdisk ? (
                                       <>
-                                        <Meter value={((r.disk ?? 0) / r.maxdisk) * 100} label={`${s.storage} op ${r.node}`} />
+                                        <Meter value={((r.disk ?? 0) / r.maxdisk) * 100} label={tr("c.pve.storage.op", { storage: s.storage, node: r.node })} />
                                         <span className="text-slate-500">
-                                          {formatBytes(r.disk ?? 0)} van {formatBytes(r.maxdisk)}
+                                          {tr("common.van_3", { formatBytes: formatBytes(r.disk ?? 0), formatBytes2: formatBytes(r.maxdisk) })}
                                         </span>
                                       </>
                                     ) : (
                                       <Badge tone={r.status === "available" ? "green" : "red"}>
-                                        {r.status === "available" ? "beschikbaar" : "niet bereikbaar"}
+                                        {r.status === "available" ? tr("c.pve.storage.beschikbaar") : tr("c.pve.storage.niet_bereikbaar")}
                                       </Badge>
                                     )}
                                   </li>
@@ -146,11 +149,11 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                                 disabled={pending}
                                 items={[
                                   {
-                                    label: "Wijzigen",
+                                    label: tr("common.wijzigen"),
                                     onClick: () => setDialog({ kind: "edit", s }),
                                   },
                                   {
-                                    label: s.disable ? "Aanzetten" : "Uitzetten",
+                                    label: s.disable ? tr("common.aanzetten") : tr("common.uitzetten"),
                                     onClick: () =>
                                       void run({
                                         method: "set",
@@ -159,7 +162,7 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
                                       }),
                                   },
                                   {
-                                    label: "Weghalen…",
+                                    label: tr("c.pve.storage.weghalen"),
                                     onClick: () => setDialog({ kind: "remove", s }),
                                     danger: true,
                                   },
@@ -180,9 +183,9 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
       {dialog?.kind === "edit" && <StorageDialog edit={dialog.s} nodes={nodes} taken={[]} run={run} pending={pending} onClose={close} />}
       {dialog?.kind === "remove" && (
         <TypedConfirm
-          title={`Opslag ${dialog.s.storage} weghalen`}
+          title={tr("c.pve.storage.opslag_weghalen", { storage: dialog.s.storage })}
           expect={dialog.s.storage}
-          confirmLabel="Weghalen"
+          confirmLabel={tr("common.weghalen")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) =>
@@ -193,10 +196,7 @@ export function StorageList({ dc, res }: { dc: Datacenter; res: PveResource[] })
             }).then((ok) => ok && close())
           }
         >
-          <p className="text-sm">
-            Proxmox vergeet deze opslag. De gegevens zelf (schijven, back-ups) blijven staan, maar gasten die er een schijf op hebben starten niet meer tot je
-            de opslag opnieuw toevoegt.
-          </p>
+          <p className="text-sm">{tr("c.pve.storage.proxmox_vergeet_deze_opslag_de")}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -276,15 +276,15 @@ function StorageDialog({
   };
   const chosen = content.filter((c) => allowed.includes(c));
   const error = !supported
-    ? `ClusterForge kan ${typeWord[type] ?? type} nog niet wijzigen; doe dat in Proxmox zelf.`
+    ? tr("c.pve.storage.clusterforge_kan_nog_niet_wijzigen", { v: typeWord[type] ?? type })
     : !edit && !/^[A-Za-z][A-Za-z0-9_.-]{0,99}$/.test(name)
-      ? "De naam begint met een letter en bevat alleen letters, cijfers, - _ en ."
+      ? tr("c.pve.storage.de_naam_begint_met_een")
       : !edit && taken.includes(name)
-        ? "Die naam bestaat al."
+        ? tr("common.die_naam_bestaat_al")
         : (need[type] ?? []).some((k) => !f[k].trim())
-          ? "Vul alle verplichte velden in."
+          ? tr("c.pve.storage.vul_alle_verplichte_velden_in")
           : chosen.length === 0
-            ? "Kies minstens één soort inhoud."
+            ? tr("c.pve.storage.kies_minstens_een_soort_inhoud")
             : null;
 
   const submit = () => {
@@ -324,19 +324,19 @@ function StorageDialog({
 
   return (
     <FormModal
-      title={edit ? `Opslag ${edit.storage} wijzigen` : "Opslag toevoegen"}
+      title={edit ? tr("c.pve.storage.opslag_wijzigen", { storage: edit.storage }) : tr("c.pve.storage.opslag_toevoegen")}
       onClose={onClose}
       onSubmit={submit}
-      submitLabel="Opslaan"
+      submitLabel={tr("common.opslaan")}
       disabled={pending}
       error={error}
       wide
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="st-name">
+        <Field label={tr("common.naam")} htmlFor="st-name">
           <Input id="st-name" value={name} onChange={(e) => setName(e.target.value)} disabled={!!edit} />
         </Field>
-        <Field label="Soort" htmlFor="st-type">
+        <Field label={tr("common.soort")} htmlFor="st-type">
           <Select
             id="st-type"
             value={type}
@@ -350,24 +350,29 @@ function StorageDialog({
             ))}
           </Select>
         </Field>
-        {type === "dir" && text("path", "Map op de host", "Bestaat al, bijvoorbeeld /mnt/data")}
-        {(type === "nfs" || type === "cifs" || type === "pbs") && text("server", "Server", "IP-adres of naam")}
-        {type === "nfs" && text("export", "Export", "Bijvoorbeeld /volume1/proxmox")}
-        {type === "cifs" && text("share", "Share")}
-        {type === "pbs" && text("datastore", "Datastore")}
-        {type === "pbs" && text("namespace", "Namespace", "Leeg is de hoofdnamespace")}
+        {type === "dir" && text("path", tr("c.pve.storage.map_op_de_host"), tr("c.pve.storage.bestaat_al_bijvoorbeeld_mnt_data"))}
+        {(type === "nfs" || type === "cifs" || type === "pbs") && text("server", tr("common.server"), tr("c.pve.storage.ip_adres_of_naam"))}
+        {type === "nfs" && text("export", tr("c.pve.storage.export"), tr("c.pve.storage.bijvoorbeeld_volume1_proxmox"))}
+        {type === "cifs" && text("share", tr("c.pve.storage.share"))}
+        {type === "pbs" && text("datastore", tr("common.datastore"))}
+        {type === "pbs" && text("namespace", tr("common.namespace"), tr("c.pve.storage.leeg_is_de_hoofdnamespace"))}
         {(type === "cifs" || type === "pbs") &&
-          text("username", "Gebruiker", type === "pbs" ? "Bijvoorbeeld backup@pbs of een token user@pbs!naam" : undefined)}
+          text("username", tr("common.gebruiker"), type === "pbs" ? tr("c.pve.storage.bijvoorbeeld_backup_pbs_of_een") : undefined)}
         {(type === "cifs" || type === "pbs") &&
-          text("password", type === "pbs" ? "Wachtwoord of token" : "Wachtwoord", edit ? "Leeg laat het huidige staan" : undefined, { type: "password" })}
-        {type === "cifs" && !edit && text("domain", "Domein", "Optioneel")}
-        {type === "pbs" && text("fingerprint", "Vingerafdruk", "Nodig bij een zelfondertekend certificaat; staat op het PBS-dashboard")}
-        {type === "zfspool" && text("pool", "ZFS-pool of dataset", "Bijvoorbeeld rpool/data")}
-        {(type === "lvmthin" || type === "lvm") && text("vgname", "Volumegroep")}
-        {type === "lvmthin" && text("thinpool", "Thinpool")}
+          text(
+            "password",
+            type === "pbs" ? tr("c.pve.storage.wachtwoord_of_token") : tr("common.wachtwoord"),
+            edit ? tr("c.pve.storage.leeg_laat_het_huidige_staan") : undefined,
+            { type: "password" },
+          )}
+        {type === "cifs" && !edit && text("domain", tr("common.domein"), tr("c.pve.storage.optioneel"))}
+        {type === "pbs" && text("fingerprint", tr("c.pve.storage.vingerafdruk"), tr("c.pve.storage.nodig_bij_een_zelfondertekend_certificaa"))}
+        {type === "zfspool" && text("pool", tr("c.pve.storage.zfs_pool_of_dataset"), tr("c.pve.storage.bijvoorbeeld_rpool_data"))}
+        {(type === "lvmthin" || type === "lvm") && text("vgname", tr("c.pve.storage.volumegroep"))}
+        {type === "lvmthin" && text("thinpool", tr("c.pve.storage.thinpool"))}
       </div>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Inhoud</legend>
+        <legend className="text-sm font-medium">{tr("common.inhoud")}</legend>
         <div className="grid gap-1 sm:grid-cols-3">
           {allowed.map((c) => (
             <Check key={c} id={`st-c-${c}`} checked={content.includes(c)} onChange={(v) => setContent(v ? [...content, c] : content.filter((x) => x !== c))}>
@@ -377,8 +382,8 @@ function StorageDialog({
         </div>
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Hosts</legend>
-        <p className="text-xs text-slate-500">Niets aangevinkt is alle hosts.</p>
+        <legend className="text-sm font-medium">{tr("common.hosts")}</legend>
+        <p className="text-xs text-slate-500">{tr("c.pve.storage.niets_aangevinkt_is_alle_hosts")}</p>
         <div className="grid gap-1 sm:grid-cols-3">
           {nodes.map((n) => (
             <Check key={n} id={`st-n-${n}`} checked={only.includes(n)} onChange={(v) => setOnly(v ? [...only, n] : only.filter((x) => x !== n))}>
@@ -389,7 +394,7 @@ function StorageDialog({
       </fieldset>
       {(type === "dir" || type === "lvm") && (
         <Check id="st-shared" checked={shared} onChange={setShared}>
-          Gedeeld: elke host ziet dezelfde inhoud (bijvoorbeeld een gemounte netwerkschijf). Laat uit voor een lokale schijf.
+          {tr("c.pve.storage.gedeeld_elke_host_ziet_dezelfde")}
         </Check>
       )}
     </FormModal>

@@ -6,6 +6,7 @@ import { formatBytes } from "@/components/inventory/bits";
 import { useCallRunner } from "@/components/pve/bits";
 import { Alert, Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { usePveGet, type Datacenter, type PveResource } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Een nieuwe VM of CT, los van een ClusterForge-cluster (fase 26 M2).
 
@@ -18,14 +19,14 @@ const tagRe = /^[a-z0-9_][a-z0-9_.+-]{0,63}$/;
 // eerste drie adressen van het subnet (gateway en firewalls).
 export function checkAddress(cidr: string, gw: string): string | null {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/.exec(cidr.trim());
-  if (!m || m.slice(1, 5).some((x) => Number(x) > 255)) return "Geef een adres met prefix, zoals 192.168.20.11/24.";
+  if (!m || m.slice(1, 5).some((x) => Number(x) > 255)) return tr("c.pve.createguest.geef_een_adres_met_prefix");
   const bits = Number(m[5]);
-  if (bits < 8 || bits > 30) return "De prefix moet tussen /8 en /30 liggen.";
+  if (bits < 8 || bits > 30) return tr("c.pve.createguest.de_prefix_moet_tussen_8");
   const ip = m.slice(1, 5).reduce((a, x) => a * 256 + Number(x), 0);
   const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
   const host = ip - ((ip & mask) >>> 0);
-  if (host <= 3) return "De eerste drie adressen van het subnet zijn voor de gateway en de twee firewalls; kies een hoger adres.";
-  if (gw && !/^\d{1,3}(\.\d{1,3}){3}$/.test(gw.trim())) return "De gateway is geen IPv4-adres.";
+  if (host <= 3) return tr("c.pve.createguest.de_eerste_drie_adressen_van");
+  if (gw && !/^\d{1,3}(\.\d{1,3}){3}$/.test(gw.trim())) return tr("c.pve.createguest.de_gateway_is_geen_ipv4");
   return null;
 }
 
@@ -65,14 +66,14 @@ export function VolumePicker({ dc, node, storages, content, value, onChange, id,
   const vols = usePveGet<Volume[]>(dc, `/nodes/${node}/storage/${store}/content`, { params: { content }, enabled: !!node && !!store, refetch: false });
   return (
     <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
-      <Select aria-label="Storage" value={store} onChange={(e) => setSt(e.target.value)}>
-        {options.length === 0 && <option value="">geen storage</option>}
+      <Select aria-label={tr("common.storage")} value={store} onChange={(e) => setSt(e.target.value)}>
+        {options.length === 0 && <option value="">{tr("c.pve.createguest.geen_storage")}</option>}
         {options.map((s) => (
           <option key={s.storage}>{s.storage}</option>
         ))}
       </Select>
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{(vols.data ?? []).length === 0 ? empty : "Kies…"}</option>
+        <option value="">{(vols.data ?? []).length === 0 ? empty : tr("common.kies_2")}</option>
         {(vols.data ?? []).map((v) => (
           <option key={v.volid} value={v.volid}>
             {v.volid.replace(/^[^:]+:(iso|vztmpl|import)\//, "")}
@@ -107,20 +108,20 @@ function NetFields({ bridges, bridge, setBridge, vlan, setVlan, ip, setIP, gw, s
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Bridge" htmlFor="cg-br">
+      <Field label={tr("common.bridge")} htmlFor="cg-br">
         <Select id="cg-br" value={bridge} onChange={(e) => setBridge(e.target.value)}>
           {bridges.map((b) => (
             <option key={b.iface}>{b.iface}</option>
           ))}
         </Select>
       </Field>
-      <Field label="VLAN" htmlFor="cg-vlan" hint="Leeg: geen tag">
+      <Field label="VLAN" htmlFor="cg-vlan" hint={tr("c.pve.createguest.leeg_geen_tag")}>
         <Input id="cg-vlan" inputMode="numeric" value={vlan} onChange={(e) => setVlan(e.target.value.replace(/\D/g, ""))} />
       </Field>
-      <Field label="Adres" htmlFor="cg-ip" hint={dhcpLabel}>
+      <Field label={tr("common.adres")} htmlFor="cg-ip" hint={dhcpLabel}>
         <Input id="cg-ip" value={ip} onChange={(e) => setIP(e.target.value)} placeholder="192.168.20.11/24" />
       </Field>
-      <Field label="Gateway" htmlFor="cg-gw" hint="Leeg: het eerste adres van het subnet">
+      <Field label={tr("common.gateway")} htmlFor="cg-gw" hint={tr("c.pve.createguest.leeg_het_eerste_adres_van")}>
         <Input id="cg-gw" value={gw} onChange={(e) => setGW(e.target.value)} placeholder={ip ? firstHost(ip) : ""} />
       </Field>
     </div>
@@ -223,7 +224,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
   };
 
   return (
-    <Modal title="VM maken" onClose={onClose} wide>
+    <Modal title={tr("c.pve.createguest.vm_maken")} onClose={onClose} wide>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -233,7 +234,7 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
       >
         {banner}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Host" htmlFor="vm-node">
+          <Field label={tr("common.host")} htmlFor="vm-node">
             <Select id="vm-node" value={c.node} onChange={(e) => c.setNode(e.target.value)}>
               {nodes.map((n) => (
                 <option key={n}>{n}</option>
@@ -243,11 +244,11 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
           <Field label="VMID" htmlFor="vm-id">
             <Input id="vm-id" inputMode="numeric" value={c.vmid} onChange={(e) => c.setVmid(e.target.value)} />
           </Field>
-          <Field label="Naam" htmlFor="vm-name">
+          <Field label={tr("common.naam")} htmlFor="vm-name">
             <Input id="vm-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="docker-01" />
           </Field>
         </div>
-        <Section title="Besturingssysteem">
+        <Section title={tr("c.pve.createguest.besturingssysteem")}>
           <div className="flex flex-wrap gap-4 text-sm">
             {(
               [
@@ -264,50 +265,49 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
           </div>
           {mode === "iso" && (
             <Field label="ISO" htmlFor="vm-iso">
-              <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="iso" value={iso} onChange={setIso} id="vm-iso" empty="Geen ISO's; download er een bij Storage" />
+              <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="iso" value={iso} onChange={setIso} id="vm-iso" empty={tr("c.pve.createguest.geen_iso_s_download_er")} />
             </Field>
           )}
           {mode === "cloud" && (
-            <Field label="Cloud-image" htmlFor="vm-img" hint="Een .qcow2 of .img op een storage met inhoud 'import', zoals debian-13-genericcloud-amd64.qcow2">
-              <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="import" value={image} onChange={setImage} id="vm-img" empty="Geen images; download er een bij Storage" />
+            <Field label={tr("c.pve.createguest.cloud_image")} htmlFor="vm-img" hint={tr("c.pve.createguest.een_qcow2_of_img_op")}>
+              <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="import" value={image} onChange={setImage} id="vm-img" empty={tr("c.pve.createguest.geen_images_download_er_een")} />
             </Field>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Soort" htmlFor="vm-os">
+            <Field label={tr("common.soort")} htmlFor="vm-os">
               <Select id="vm-os" value={ostype} onChange={(e) => setOstype(e.target.value)}>
-                <option value="l26">Linux</option>
-                <option value="win11">Windows 11 / 2022 / 2025</option>
-                <option value="win10">Windows 10 / 2016 / 2019</option>
-                <option value="other">Iets anders</option>
+                <option value="l26">{tr("common.linux")}</option>
+                <option value="win11">{tr("c.pve.createguest.windows_11_2022_2025")}</option>
+                <option value="win10">{tr("c.pve.createguest.windows_10_2016_2019")}</option>
+                <option value="other">{tr("c.pve.createguest.iets_anders")}</option>
               </Select>
             </Field>
             <label className="flex items-end gap-2 pb-2 text-sm">
               <input type="checkbox" checked={uefi} onChange={(e) => setUefi(e.target.checked)} />
-              UEFI (OVMF, q35) — nodig voor Windows 11 en GPU-passthrough
-            </label>
+              {tr("c.pve.createguest.uefi_ovmf_q35_nodig_voor")}</label>
           </div>
         </Section>
-        <Section title="Hardware">
+        <Section title={tr("common.hardware")}>
           <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Cores" htmlFor="vm-cores">
+            <Field label={tr("c.pve.createguest.cores")} htmlFor="vm-cores">
               <Input id="vm-cores" inputMode="numeric" value={cores} onChange={(e) => setCores(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="CPU-type" htmlFor="vm-cpu" hint="host: snelst; x86-64-v2-AES: verhuist tussen verschillende CPU's">
+            <Field label={tr("c.pve.createguest.cpu_type")} htmlFor="vm-cpu" hint="host: snelst; x86-64-v2-AES: verhuist tussen verschillende CPU's">
               <Select id="vm-cpu" value={cpu} onChange={(e) => setCpu(e.target.value)}>
-                <option>host</option>
-                <option>x86-64-v2-AES</option>
+                <option>{tr("common.host_2")}</option>
+                <option>{tr("c.pve.createguest.x86_64_v2_aes")}</option>
                 <option>x86-64-v3</option>
               </Select>
             </Field>
-            <Field label="Geheugen (MB)" htmlFor="vm-mem">
+            <Field label={tr("c.pve.createguest.geheugen_mb")} htmlFor="vm-mem">
               <Input id="vm-mem" inputMode="numeric" value={mem} onChange={(e) => setMem(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="Minimum (ballooning)" htmlFor="vm-bal" hint="Leeg: zelfde als geheugen">
+            <Field label={tr("c.pve.createguest.minimum_ballooning")} htmlFor="vm-bal" hint={tr("c.pve.createguest.leeg_zelfde_als_geheugen")}>
               <Input id="vm-bal" inputMode="numeric" value={balloon} onChange={(e) => setBalloon(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Schijf op" htmlFor="vm-st">
+            <Field label={tr("c.pve.createguest.schijf_op")} htmlFor="vm-st">
               <Select id="vm-st" value={store} onChange={(e) => setDisk(e.target.value)}>
                 {diskStores.map((s) => (
                   <option key={s.storage} value={s.storage}>
@@ -317,15 +317,15 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
               </Select>
             </Field>
             {mode !== "cloud" ? (
-              <Field label="Grootte (GB)" htmlFor="vm-size">
+              <Field label={tr("c.pve.createguest.grootte_gb")} htmlFor="vm-size">
                 <Input id="vm-size" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value.replace(/\D/g, ""))} />
               </Field>
             ) : (
-              <p className="self-end pb-2 text-xs text-slate-500">De schijf krijgt de grootte van het image; maak ze daarna groter bij Hardware.</p>
+              <p className="self-end pb-2 text-xs text-slate-500">{tr("c.pve.createguest.de_schijf_krijgt_de_grootte")}</p>
             )}
           </div>
         </Section>
-        <Section title="Netwerk">
+        <Section title={tr("common.netwerk")}>
           <NetFields
             bridges={c.bits.bridges}
             bridge={c.bridge}
@@ -336,40 +336,38 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
             setIP={setIP}
             gw={gw}
             setGW={setGW}
-            dhcpLabel={mode === "cloud" ? "Leeg: DHCP (via cloud-init)" : "Alleen voor cloud-init; anders stel je het adres in de VM in"}
+            dhcpLabel={mode === "cloud" ? tr("c.pve.createguest.leeg_dhcp_via_cloud_init") : tr("c.pve.createguest.alleen_voor_cloud_init_anders")}
           />
         </Section>
         {mode === "cloud" && (
-          <Section title="Cloud-init">
+          <Section title={tr("common.cloud_init")}>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Gebruiker" htmlFor="vm-ciu">
+              <Field label={tr("common.gebruiker")} htmlFor="vm-ciu">
                 <Input id="vm-ciu" value={ciuser} onChange={(e) => setCiuser(e.target.value)} />
               </Field>
-              <Field label="Wachtwoord" htmlFor="vm-cip" hint="Gaat versleuteld naar de host">
+              <Field label={tr("common.wachtwoord")} htmlFor="vm-cip" hint={tr("c.pve.createguest.gaat_versleuteld_naar_de_host")}>
                 <Input id="vm-cip" type="password" autoComplete="new-password" value={cipass} onChange={(e) => setCipass(e.target.value)} />
               </Field>
-              <Field label="DNS" htmlFor="vm-dns" hint="Leeg: die van de host">
+              <Field label="DNS" htmlFor="vm-dns" hint={tr("c.pve.createguest.leeg_die_van_de_host")}>
                 <Input id="vm-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.168.10.1" />
               </Field>
             </div>
-            <Field label="SSH-sleutels" htmlFor="vm-keys" hint="Eén publieke sleutel per regel">
+            <Field label={tr("common.ssh_sleutels")} htmlFor="vm-keys" hint={tr("c.pve.createguest.een_publieke_sleutel_per_regel")}>
               <Textarea id="vm-keys" rows={3} value={keys} onChange={(e) => setKeys(e.target.value)} className="font-mono text-xs" />
             </Field>
           </Section>
         )}
-        <Section title="Opties">
-          <Field label="Tags" htmlFor="vm-tags">
-            <Input id="vm-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="prod docker" />
+        <Section title={tr("common.opties")}>
+          <Field label={tr("common.tags")} htmlFor="vm-tags">
+            <Input id="vm-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={tr("c.pve.createguest.prod_docker")} />
           </Field>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={onboot} onChange={(e) => setOnboot(e.target.checked)} />
-              Starten bij het opstarten van de host
-            </label>
+              {tr("c.pve.createguest.starten_bij_het_opstarten_van")}</label>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
-              Meteen starten
-            </label>
+              {tr("c.pve.createguest.meteen_starten")}</label>
           </div>
         </Section>
         {errs.length > 0 && (
@@ -383,11 +381,9 @@ export function CreateVMDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={pending || errs.length > 0}>
-            VM maken
-          </Button>
+            {tr("c.pve.createguest.vm_maken")}</Button>
         </div>
       </form>
     </Modal>
@@ -460,7 +456,7 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
   };
 
   return (
-    <Modal title="CT maken" onClose={onClose} wide>
+    <Modal title={tr("common.ct_maken")} onClose={onClose} wide>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -470,10 +466,9 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
       >
         {banner}
         <p className="text-sm text-slate-500">
-          Een losse CT. Voor een CT met de ClusterForge-agent erin, die meteen in een cluster komt, gebruik je Cluster uitrollen of Hosts en gasten → CT maken.
-        </p>
+          {tr("c.pve.createguest.een_losse_ct_voor_een")}</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Host" htmlFor="ct-node">
+          <Field label={tr("common.host")} htmlFor="ct-node">
             <Select id="ct-node" value={c.node} onChange={(e) => c.setNode(e.target.value)}>
               {nodes.map((n) => (
                 <option key={n}>{n}</option>
@@ -483,37 +478,37 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
           <Field label="CTID" htmlFor="ct-id">
             <Input id="ct-id" inputMode="numeric" value={c.vmid} onChange={(e) => c.setVmid(e.target.value)} />
           </Field>
-          <Field label="Hostname" htmlFor="ct-name">
+          <Field label={tr("common.hostname")} htmlFor="ct-name">
             <Input id="ct-name" value={hostname} onChange={(e) => setHostname(e.target.value)} placeholder="web-01" />
           </Field>
         </div>
-        <Field label="Containertemplate" htmlFor="ct-tmpl">
-          <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="vztmpl" value={tmpl} onChange={setTmpl} id="ct-tmpl" empty="Geen templates op deze storage" />
+        <Field label={tr("c.pve.createguest.containertemplate")} htmlFor="ct-tmpl">
+          <VolumePicker dc={dc.id} node={c.node} storages={c.bits.storages} content="vztmpl" value={tmpl} onChange={setTmpl} id="ct-tmpl" empty={tr("c.pve.createguest.geen_templates_op_deze_storage")} />
         </Field>
-        <Section title="Toegang">
+        <Section title={tr("c.pve.createguest.toegang")}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Wachtwoord van root" htmlFor="ct-pw" hint="Gaat versleuteld naar de host">
+            <Field label={tr("c.pve.createguest.wachtwoord_van_root")} htmlFor="ct-pw" hint={tr("c.pve.createguest.gaat_versleuteld_naar_de_host")}>
               <Input id="ct-pw" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
-            <Field label="SSH-sleutels" htmlFor="ct-keys" hint="Eén per regel">
+            <Field label={tr("common.ssh_sleutels")} htmlFor="ct-keys" hint={tr("c.pve.createguest.een_per_regel")}>
               <Textarea id="ct-keys" rows={2} value={keys} onChange={(e) => setKeys(e.target.value)} className="font-mono text-xs" />
             </Field>
           </div>
         </Section>
-        <Section title="Hardware">
+        <Section title={tr("common.hardware")}>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Cores" htmlFor="ct-cores">
+            <Field label={tr("c.pve.createguest.cores")} htmlFor="ct-cores">
               <Input id="ct-cores" inputMode="numeric" value={cores} onChange={(e) => setCores(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="Geheugen (MB)" htmlFor="ct-mem">
+            <Field label={tr("c.pve.createguest.geheugen_mb")} htmlFor="ct-mem">
               <Input id="ct-mem" inputMode="numeric" value={mem} onChange={(e) => setMem(e.target.value.replace(/\D/g, ""))} />
             </Field>
-            <Field label="Swap (MB)" htmlFor="ct-swap">
+            <Field label={tr("c.pve.createguest.swap_mb")} htmlFor="ct-swap">
               <Input id="ct-swap" inputMode="numeric" value={swap} onChange={(e) => setSwap(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Schijf op" htmlFor="ct-st">
+            <Field label={tr("c.pve.createguest.schijf_op")} htmlFor="ct-st">
               <Select id="ct-st" value={store} onChange={(e) => setDisk(e.target.value)}>
                 {rootStores.map((s) => (
                   <option key={s.storage} value={s.storage}>
@@ -522,12 +517,12 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
                 ))}
               </Select>
             </Field>
-            <Field label="Grootte (GB)" htmlFor="ct-size">
+            <Field label={tr("c.pve.createguest.grootte_gb")} htmlFor="ct-size">
               <Input id="ct-size" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value.replace(/\D/g, ""))} />
             </Field>
           </div>
         </Section>
-        <Section title="Netwerk">
+        <Section title={tr("common.netwerk")}>
           <NetFields
             bridges={c.bits.bridges}
             bridge={c.bridge}
@@ -538,33 +533,29 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
             setIP={setIP}
             gw={gw}
             setGW={setGW}
-            dhcpLabel="Leeg: DHCP"
+            dhcpLabel={tr("c.pve.createguest.leeg_dhcp")}
           />
-          <Field label="DNS" htmlFor="ct-dns" hint="Leeg: die van de host">
+          <Field label="DNS" htmlFor="ct-dns" hint={tr("c.pve.createguest.leeg_die_van_de_host")}>
             <Input id="ct-dns" value={dns} onChange={(e) => setDns(e.target.value)} placeholder="192.168.10.1" />
           </Field>
         </Section>
-        <Section title="Opties">
-          <Field label="Tags" htmlFor="ct-tags">
+        <Section title={tr("common.opties")}>
+          <Field label={tr("common.tags")} htmlFor="ct-tags">
             <Input id="ct-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={nesting} onChange={(e) => setNesting(e.target.checked)} />
-              Nesting (systemd in nieuwe Debian)
-            </label>
+              {tr("c.pve.createguest.nesting_systemd_in_nieuwe_debian")}</label>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={docker} onChange={(e) => setDocker(e.target.checked)} />
-              Docker erin (keyctl)
-            </label>
+              {tr("c.pve.createguest.docker_erin_keyctl")}</label>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={onboot} onChange={(e) => setOnboot(e.target.checked)} />
-              Starten bij het opstarten van de host
-            </label>
+              {tr("c.pve.createguest.starten_bij_het_opstarten_van")}</label>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={start} onChange={(e) => setStart(e.target.checked)} />
-              Meteen starten
-            </label>
+              {tr("c.pve.createguest.meteen_starten")}</label>
           </div>
         </Section>
         {errs.length > 0 && (
@@ -578,11 +569,9 @@ export function CreateCTDialog({ dc, nodes, onClose, used }: { dc: Datacenter; n
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={pending || errs.length > 0}>
-            CT maken
-          </Button>
+            {tr("common.ct_maken")}</Button>
         </div>
       </form>
     </Modal>

@@ -7,6 +7,7 @@ import { Alert, Button, Field, Input } from "@/components/ui";
 import { api, unwrap } from "@/lib/api/client";
 import type { Datacenter, PveResource } from "@/lib/pve";
 import { defaultServerURL } from "@/lib/pvehosts";
+import { tr } from "@/lib/tr";
 
 type Result = { name: string; job?: string; error?: string };
 
@@ -28,7 +29,7 @@ export function AgentInstallDialog({ dc, guests, onClose }: { dc: Datacenter; gu
       const name = g.name || `CT ${g.vmid}`;
       const host = dc.hosts.find((h) => h.pve_node === g.node);
       if (!host) {
-        out.push({ name, error: `geen agent op host ${g.node}` });
+        out.push({ name, error: tr("c.pve.agentinstall.geen_agent_op_host", { node: g.node }) });
         continue;
       }
       try {
@@ -48,7 +49,7 @@ export function AgentInstallDialog({ dc, guests, onClose }: { dc: Datacenter; gu
   }
 
   return (
-    <Modal title={`Agent installeren in ${cts.length} CT('s)`} onClose={onClose}>
+    <Modal title={tr("c.pve.agentinstall.agent_installeren_in_ct_s", { count: cts.length })} onClose={onClose}>
       {results ? (
         <div className="space-y-3 text-sm">
           <ul className="space-y-1">
@@ -57,17 +58,16 @@ export function AgentInstallDialog({ dc, guests, onClose }: { dc: Datacenter; gu
                 {r.name}:{" "}
                 {r.job ? (
                   <Link href={`/taken/detail?id=${r.job}`} className="underline">
-                    taak gestart
-                  </Link>
+                    {tr("c.pve.agentinstall.taak_gestart")}</Link>
                 ) : (
                   <span className="text-red-600 dark:text-red-400">{r.error}</span>
                 )}
               </li>
             ))}
           </ul>
-          <p className="text-slate-500">Zodra de agent zich aanmeldt, staat de CT bij Nodes.</p>
+          <p className="text-slate-500">{tr("c.pve.agentinstall.zodra_de_agent_zich_aanmeldt")}</p>
           <div className="flex justify-end">
-            <Button onClick={onClose}>Sluiten</Button>
+            <Button onClick={onClose}>{tr("common.sluiten")}</Button>
           </div>
         </div>
       ) : (
@@ -79,21 +79,16 @@ export function AgentInstallDialog({ dc, guests, onClose }: { dc: Datacenter; gu
           }}
         >
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            De Proxmox-host zet cf-agent in elke CT met pct push en meldt hem aan met een eenmalig token. Eerst test hij vanuit de CT of
-            ClusterForge en NATS (poort 4222) bereikbaar zijn; lukt dat niet, dan komt er niets in de CT en zegt de taak welke poort dicht
-            staat. De CT&apos;s moeten draaien.
-          </p>
-          {skipped > 0 && <Alert kind="info">{skipped} gekozen VM(s) of templates slaat ClusterForge over: een VM krijgt de agent via de golden image.</Alert>}
-          <Field label="Adres van ClusterForge" htmlFor="ai-server" hint="Zoals de CT het bereikt, bijvoorbeeld http://192.168.113.153:8080.">
+            {tr("c.pve.agentinstall.de_proxmox_host_zet_cf")}</p>
+          {skipped > 0 && <Alert kind="info">{tr("c.pve.agentinstall.gekozen_vm_s_of_templates", { skipped })}</Alert>}
+          <Field label={tr("common.adres_van_clusterforge")} htmlFor="ai-server" hint={tr("c.pve.agentinstall.zoals_de_ct_het_bereikt")}>
             <Input id="ai-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.113.153:8080" />
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={onClose}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button type="submit" disabled={busy || cts.length === 0 || !server.trim()}>
-              Agent installeren
-            </Button>
+              {tr("c.pve.agentinstall.agent_installeren")}</Button>
           </div>
         </form>
       )}

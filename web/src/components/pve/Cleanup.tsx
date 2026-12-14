@@ -8,6 +8,7 @@ import { fileName } from "@/components/pve/Media";
 import { Alert, Button, Card } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { guestHref, guestLabel, storesWith, useGuestConfigs, usePerStorage, type Datacenter, type PveResource, type StorageItem } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Opruimen (fase 26 M5): wat ruimte inneemt maar door niemand gebruikt wordt.
 //  - wezen: schijven van een gast-ID die niet meer bestaat;
@@ -65,15 +66,16 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
     <div className="space-y-4">
       {banner}
       {errors.length > 0 && (
-        <Alert kind="info">Niet te lezen: {errors.map((e) => `${e.storage} op ${e.node}`).join(", ")}. Wat daar staat, ontbreekt hieronder.</Alert>
+        <Alert kind="info">
+          {tr("c.pve.cleanup.niet_te_lezen")} {errors.map((e) => tr("c.pve.cleanup.op", { storage: e.storage, node: e.node })).join(", ")}
+          {tr("c.pve.cleanup.wat_daar_staat_ontbreekt_hieronder")}
+        </Alert>
       )}
 
       <Card title={`Schijven zonder gast${orphans.length ? ` (${orphans.length}, ${total(orphans)})` : ""}`}>
-        <p className="mb-3 text-sm text-slate-500">
-          Schijven van een gast-ID dat niet meer bestaat, bijvoorbeeld na een mislukte verhuizing of een half verwijderde gast.
-        </p>
+        <p className="mb-3 text-sm text-slate-500">{tr("c.pve.cleanup.schijven_van_een_gast_id")}</p>
         {orphans.length === 0 ? (
-          <Empty>{busy ? "Zoeken…" : "Niets gevonden."}</Empty>
+          <Empty>{busy ? tr("common.zoeken_2") : tr("common.niets_gevonden")}</Empty>
         ) : (
           <VolTable
             rows={orphans.map((v) => ({
@@ -83,12 +85,12 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
                   {v.volid}
                 </span>,
                 `ID ${v.vmid}`,
-                v.shared ? v.storage : `${v.storage} op ${v.node}`,
+                v.shared ? v.storage : tr("c.pve.cleanup.op", { storage: v.storage, node: v.node }),
                 formatBytes(v.size),
               ],
               v,
             }))}
-            head={["Schijf", "Van", "Opslag", "Grootte"]}
+            head={[tr("common.schijf_2"), tr("common.van_2"), tr("common.opslag"), tr("common.grootte")]}
             isAdmin={isAdmin}
             pending={pending}
             onDelete={setDel}
@@ -97,19 +99,17 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
       </Card>
 
       <Card title={`Ongebruikte schijven${unused.length ? ` (${unused.length})` : ""}`}>
-        <p className="mb-3 text-sm text-slate-500">
-          Losgekoppelde schijven die nog bij een gast horen. Weghalen gaat bij de gast zelf, op het tabblad Hardware.
-        </p>
+        <p className="mb-3 text-sm text-slate-500">{tr("c.pve.cleanup.losgekoppelde_schijven_die_nog_bij")}</p>
         {unused.length === 0 ? (
-          <Empty>{busy ? "Zoeken…" : "Niets gevonden."}</Empty>
+          <Empty>{busy ? tr("common.zoeken_2") : tr("common.niets_gevonden")}</Empty>
         ) : (
           <div className="relative -mx-4 overflow-x-auto sm:mx-0">
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Gast</th>
-                  <th className={thClass}>Schijf</th>
-                  <th className={thClass}>Grootte</th>
+                  <th className={thClass}>{tr("common.gast")}</th>
+                  <th className={thClass}>{tr("common.schijf_2")}</th>
+                  <th className={thClass}>{tr("common.grootte")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -143,13 +143,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
 
       <Card title={`ISO's die nergens in zitten${isos.length ? ` (${isos.length}, ${total(isos)})` : ""}`}>
         {isos.length === 0 ? (
-          <Empty>
-            {busy
-              ? "Zoeken…"
-              : !allConfigs
-                ? "Niet van elke gast de configuratie te lezen; daarom toont ClusterForge hier niets."
-                : "Elke ISO zit in een cd-station, of er zijn geen ISO's."}
-          </Empty>
+          <Empty>{busy ? tr("common.zoeken_2") : !allConfigs ? tr("c.pve.cleanup.niet_van_elke_gast_de") : tr("c.pve.cleanup.elke_iso_zit_in_een")}</Empty>
         ) : (
           <VolTable
             rows={isos.map((v) => ({
@@ -158,12 +152,12 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
                 <span key="v" className="break-all">
                   {fileName(v.volid)}
                 </span>,
-                v.shared ? v.storage : `${v.storage} op ${v.node}`,
+                v.shared ? v.storage : tr("c.pve.cleanup.op", { storage: v.storage, node: v.node }),
                 formatBytes(v.size),
               ],
               v,
             }))}
-            head={["ISO", "Opslag", "Grootte"]}
+            head={["ISO", tr("common.opslag"), tr("common.grootte")]}
             isAdmin={isAdmin}
             pending={pending}
             onDelete={setDel}
@@ -172,10 +166,8 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
       </Card>
 
       {leftovers.length > 0 && (
-        <Card title="Achtergebleven terugzettests">
-          <p className="mb-3 text-sm text-slate-500">
-            Een terugzettest ruimt zichzelf op; deze gasten bleven staan omdat de test halverwege stopte. Verwijder ze bij de gast zelf.
-          </p>
+        <Card title={tr("c.pve.cleanup.achtergebleven_terugzettests")}>
+          <p className="mb-3 text-sm text-slate-500">{tr("c.pve.cleanup.een_terugzettest_ruimt_zichzelf_op")}</p>
           <ul className="space-y-1 text-sm">
             {leftovers.map(({ guest }) => (
               <li key={guest.vmid}>
@@ -187,7 +179,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
                   })}
                   className="hover:underline"
                 >
-                  {guestLabel(guest.type as "qemu" | "lxc")} {guest.vmid} {guest.name} op {guest.node}
+                  {guestLabel(guest.type as "qemu" | "lxc")} {guest.vmid} {guest.name} {tr("c.pve.cleanup.op_2", { node: guest.node })}
                 </Link>
               </li>
             ))}
@@ -199,7 +191,7 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
         <TypedConfirm
           title={`${fileName(del.volid)} weghalen`}
           expect={del.volid}
-          confirmLabel="Weghalen"
+          confirmLabel={tr("common.weghalen")}
           pending={pending}
           onClose={() => setDel(null)}
           onConfirm={(typed) =>
@@ -210,12 +202,8 @@ export function CleanupView({ dc, res }: { dc: Datacenter; res: PveResource[] })
             }).then((ok) => ok && setDel(null))
           }
         >
-          <p className="text-sm">
-            {formatBytes(del.size)} op {del.storage} wordt gewist. Dat kan niet ongedaan gemaakt worden.
-          </p>
-          {del.shared && del.vmid ? (
-            <p className="text-sm">Deze opslag is gedeeld. Gebruikt een ander Proxmox-cluster hem ook, kijk dan eerst of ID {del.vmid} daar niet bestaat.</p>
-          ) : null}
+          <p className="text-sm">{tr("c.pve.cleanup.op_wordt_gewist_dat_kan", { formatBytes: formatBytes(del.size), storage: del.storage })}</p>
+          {del.shared && del.vmid ? <p className="text-sm">{tr("c.pve.cleanup.deze_opslag_is_gedeeld_gebruikt", { vmid: del.vmid })}</p> : null}
         </TypedConfirm>
       )}
     </div>
@@ -246,7 +234,7 @@ function VolTable({
               </th>
             ))}
             <th className={thClass}>
-              <span className="sr-only">Acties</span>
+              <span className="sr-only">{tr("common.acties")}</span>
             </th>
           </tr>
         </thead>
@@ -261,7 +249,7 @@ function VolTable({
               <td className={tdClass + " text-right"}>
                 {isAdmin && (
                   <Button variant="secondary" disabled={pending} onClick={() => onDelete(r.v)}>
-                    Weghalen
+                    {tr("common.weghalen")}
                   </Button>
                 )}
               </td>

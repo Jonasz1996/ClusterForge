@@ -23,6 +23,7 @@ import {
   type PveInventory,
   type PveRun,
 } from "@/lib/pvehosts";
+import { tr } from "@/lib/tr";
 
 type Result = { kind: "success"; job: Job } | { kind: "error"; message: string } | null;
 type Submit = (v: { op: PveRun; confirm?: string; server_url?: string }) => Promise<boolean>;
@@ -37,12 +38,11 @@ export default function PveHostsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Proxmox-hosts"
-        description="Hosts met een ClusterForge-agent: containers en VM's starten, stoppen, aanpassen, snapshotten en verhuizen met pct en qm, en nieuwe CT's maken met de agent er meteen in."
+        title={tr("p.proxmox.hosts.proxmox_hosts")}
+        description={tr("p.proxmox.hosts.hosts_met_een_clusterforge_agent")}
         actions={
           <Link href="/proxmox" className="text-sm text-brand-700 hover:underline dark:text-brand-300">
-            ← Proxmox-koppelingen
-          </Link>
+            {tr("p.proxmox.hosts.proxmox_koppelingen")}</Link>
         }
       />
       <QueryState q={hosts}>
@@ -50,19 +50,14 @@ export default function PveHostsPage() {
           <>
             {hosts.data.missing.length > 0 && (
               <Alert kind="info">
-                Nog zonder agent: {hosts.data.missing.map((m) => `${m.pve_node} (${m.connection_name})`).join(", ")}. Installeer de agent
-                één keer op die host via{" "}
+                {tr("p.proxmox.hosts.nog_zonder_agent_installeer_de", { v: hosts.data.missing.map((m) => `${m.pve_node} (${m.connection_name})`).join(", ") })}{" "}
                 <Link href="/nodes" className="underline">
-                  Nodes → Agent installeren
-                </Link>{" "}
-                (als root op de host); daarna staat hij hier.
-              </Alert>
+                  {tr("common.nodes_agent_installeren")}</Link>{" "}
+                {tr("p.proxmox.hosts.als_root_op_de_host")}</Alert>
             )}
             {list.length === 0 ? (
               <Empty>
-                Nog geen Proxmox-host met een agent. Installeer de agent op een host via Nodes → Agent installeren; ClusterForge
-                herkent een Proxmox-host vanzelf.
-              </Empty>
+                {tr("p.proxmox.hosts.nog_geen_proxmox_host_met")}</Empty>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {list.map((h) => (
@@ -79,7 +74,7 @@ export default function PveHostsPage() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{h.pve_node}</span>
-                      {!h.online ? <Badge tone="red">Offline</Badge> : !h.supported ? <Badge tone="amber">Agent te oud</Badge> : <Badge tone="green">Klaar</Badge>}
+                      {!h.online ? <Badge tone="red">{tr("common.offline_2")}</Badge> : !h.supported ? <Badge tone="amber">{tr("p.proxmox.hosts.agent_te_oud")}</Badge> : <Badge tone="green">{tr("common.klaar")}</Badge>}
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
                       {[h.cluster && `cluster ${h.cluster}`, h.version && `PVE ${h.version}`, h.agent_version && `agent ${h.agent_version}`]
@@ -112,19 +107,18 @@ function HostDetail({ host, hosts, isAdmin, protocol }: { host: PveHost; hosts: 
       setResult({ kind: "success", job });
       return true;
     } catch (e) {
-      setResult({ kind: "error", message: e instanceof Error ? e.message : "Actie mislukt" });
+      setResult({ kind: "error", message: e instanceof Error ? e.message : tr("p.proxmox.hosts.actie_mislukt") });
       return false;
     }
   };
 
-  if (!host.online) return <Alert kind="error">De agent op {host.pve_node} is offline sinds {ago(host.heartbeat_at)}.</Alert>;
+  if (!host.online) return <Alert kind="error">{tr("p.proxmox.hosts.de_agent_op_is_offline", { pve_node: host.pve_node, ago: ago(host.heartbeat_at) })}</Alert>;
   if (!host.supported)
     return (
       <Alert kind="info">
-        De agent op {host.pve_node} spreekt protocol {host.protocol}; Proxmox-beheer vraagt {protocol}. Werk hem bij via{" "}
+        {tr("p.proxmox.hosts.de_agent_op_spreekt_protocol", { pve_node: host.pve_node, protocol: host.protocol, protocol2: protocol })}{" "}
         <Link href="/nodes" className="underline">
-          Nodes → Agents bijwerken
-        </Link>
+          {tr("common.nodes_agents_bijwerken")}</Link>
         .
       </Alert>
     );
@@ -136,12 +130,11 @@ function HostDetail({ host, hosts, isAdmin, protocol }: { host: PveHost; hosts: 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold">{host.pve_node}</h2>
-        {isAdmin && inv.data && <Button onClick={() => setCreating(true)}>CT maken</Button>}
+        {isAdmin && inv.data && <Button onClick={() => setCreating(true)}>{tr("common.ct_maken")}</Button>}
       </div>
       {result?.kind === "success" && (
         <Alert kind="success">
-          Taak gestart: {result.job.title}. Volg hem hieronder bij Recente taken.
-        </Alert>
+          {tr("p.proxmox.hosts.taak_gestart_volg_hem_hieronder", { title: result.job.title })}</Alert>
       )}
       {result?.kind === "error" && <Alert kind="error">{result.message}</Alert>}
       <QueryState q={inv}>
@@ -156,7 +149,7 @@ function HostDetail({ host, hosts, isAdmin, protocol }: { host: PveHost; hosts: 
           </>
         )}
       </QueryState>
-      <Card title="Recente taken">
+      <Card title={tr("p.proxmox.hosts.recente_taken")}>
         <JobList jobs={jobs.data ?? []} />
       </Card>
     </div>
@@ -197,54 +190,54 @@ function GuestTable({
     const running = g.status === "running";
     const out: { label: string; onClick: () => void; danger?: boolean }[] = [];
     if (g.template) {
-      out.push({ label: "Instellingen…", onClick: () => setOpen({ guest: g, dialog: "settings" }) });
-      out.push({ label: "Verwijderen…", onClick: () => setOpen({ guest: g, dialog: "destroy" }), danger: true });
+      out.push({ label: tr("p.proxmox.hosts.instellingen"), onClick: () => setOpen({ guest: g, dialog: "settings" }) });
+      out.push({ label: tr("common.verwijderen_3"), onClick: () => setOpen({ guest: g, dialog: "destroy" }), danger: true });
       return out;
     }
     if (running) {
-      out.push({ label: "Afsluiten", onClick: () => quick(g, "shutdown", `${name} netjes afsluiten?`) });
-      out.push({ label: "Herstarten", onClick: () => quick(g, "reboot", `${name} herstarten?`) });
-      if (g.type === "qemu") out.push({ label: "Pauzeren", onClick: () => quick(g, "suspend") });
+      out.push({ label: tr("common.afsluiten"), onClick: () => quick(g, "shutdown", `${name} netjes afsluiten?`) });
+      out.push({ label: tr("common.herstarten"), onClick: () => quick(g, "reboot", `${name} herstarten?`) });
+      if (g.type === "qemu") out.push({ label: tr("common.pauzeren"), onClick: () => quick(g, "suspend") });
     } else if (g.status === "paused" || g.status === "suspended") {
-      out.push({ label: "Hervatten", onClick: () => quick(g, "resume") });
+      out.push({ label: tr("common.hervatten"), onClick: () => quick(g, "resume") });
     } else {
-      out.push({ label: "Starten", onClick: () => quick(g, "start") });
+      out.push({ label: tr("common.starten"), onClick: () => quick(g, "start") });
     }
-    out.push({ label: "Instellingen…", onClick: () => setOpen({ guest: g, dialog: "settings" }) });
-    out.push({ label: "Schijf vergroten…", onClick: () => setOpen({ guest: g, dialog: "resize" }) });
-    out.push({ label: "Snapshots…", onClick: () => setOpen({ guest: g, dialog: "snapshots" }) });
-    if (targets.length > 0) out.push({ label: "Verhuizen…", onClick: () => setOpen({ guest: g, dialog: "migrate" }) });
-    if (g.type === "lxc") out.push({ label: "Agent erin zetten…", onClick: () => setOpen({ guest: g, dialog: "bootstrap" }) });
+    out.push({ label: tr("p.proxmox.hosts.instellingen"), onClick: () => setOpen({ guest: g, dialog: "settings" }) });
+    out.push({ label: tr("p.proxmox.hosts.schijf_vergroten"), onClick: () => setOpen({ guest: g, dialog: "resize" }) });
+    out.push({ label: tr("p.proxmox.hosts.snapshots"), onClick: () => setOpen({ guest: g, dialog: "snapshots" }) });
+    if (targets.length > 0) out.push({ label: tr("p.proxmox.hosts.verhuizen"), onClick: () => setOpen({ guest: g, dialog: "migrate" }) });
+    if (g.type === "lxc") out.push({ label: tr("p.proxmox.hosts.agent_erin_zetten"), onClick: () => setOpen({ guest: g, dialog: "bootstrap" }) });
     if (running || g.status === "paused" || g.status === "suspended")
       out.push({
-        label: "Hard uitzetten",
-        onClick: () => quick(g, "stop", `${name} hard uitzetten? Dat is de stekker eruit trekken.`),
+        label: tr("common.hard_uitzetten"),
+        onClick: () => quick(g, "stop", tr("p.proxmox.hosts.hard_uitzetten_dat_is_de", { name })),
         danger: true,
       });
-    else out.push({ label: "Verwijderen…", onClick: () => setOpen({ guest: g, dialog: "destroy" }), danger: true });
+    else out.push({ label: tr("common.verwijderen_3"), onClick: () => setOpen({ guest: g, dialog: "destroy" }), danger: true });
     return out;
   };
 
   return (
-    <Card title={`Containers en VM's (${inv.guests.filter((g) => !g.template).length})`}>
+    <Card title={tr("p.proxmox.hosts.containers_en_vm_s", { count: inv.guests.filter((g) => !g.template).length })}>
       <div className="mb-3 max-w-xs">
-        <Input placeholder="Zoeken op naam, ID of tag" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <Input placeholder={tr("p.proxmox.hosts.zoeken_op_naam_id_of")} value={filter} onChange={(e) => setFilter(e.target.value)} />
       </div>
       {guests.length === 0 ? (
-        <Empty>Niets gevonden.</Empty>
+        <Empty>{tr("common.niets_gevonden")}</Empty>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className={thClass}>ID</th>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Status</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.status")}</th>
                 <th className={thClass}>CPU</th>
                 <th className={thClass}>RAM</th>
-                <th className={thClass}>Schijven</th>
-                <th className={thClass}>Netwerk</th>
-                <th className={thClass}>Tags</th>
+                <th className={thClass}>{tr("common.schijven")}</th>
+                <th className={thClass}>{tr("common.netwerk")}</th>
+                <th className={thClass}>{tr("common.tags")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -312,8 +305,7 @@ function Actions({ onClose, pending, label, danger }: { onClose: () => void; pen
   return (
     <div className="flex justify-end gap-2">
       <Button type="button" variant="secondary" onClick={onClose}>
-        Annuleren
-      </Button>
+        {tr("common.annuleren")}</Button>
       <Button type="submit" variant={danger ? "danger" : "primary"} disabled={pending}>
         {label}
       </Button>
@@ -335,7 +327,7 @@ function SettingsDialog({ guest, pending, submit, onClose }: { guest: PveGuest; 
   const [ns, setNs] = useState(guest.nameserver ?? "");
   const [features, setFeatures] = useState(guest.features ?? "");
   return (
-    <Modal title={`Instellingen van ${title(guest)}`} onClose={onClose}>
+    <Modal title={tr("p.proxmox.hosts.instellingen_van", { title: title(guest) })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -355,40 +347,39 @@ function SettingsDialog({ guest, pending, submit, onClose }: { guest: PveGuest; 
         }}
       >
         <div className="grid grid-cols-3 gap-3">
-          <Field label="CPU-kernen" htmlFor="s-cores">
+          <Field label={tr("p.proxmox.hosts.cpu_kernen")} htmlFor="s-cores">
             <Input id="s-cores" type="number" min={1} max={512} value={cores} onChange={(e) => setCores(e.target.value)} />
           </Field>
           <Field label="RAM (MB)" htmlFor="s-mem">
             <Input id="s-mem" type="number" min={16} step={256} value={mem} onChange={(e) => setMem(e.target.value)} />
           </Field>
           {ct && (
-            <Field label="Swap (MB)" htmlFor="s-swap">
+            <Field label={tr("p.proxmox.hosts.swap_mb")} htmlFor="s-swap">
               <Input id="s-swap" type="number" min={0} step={256} value={swap} onChange={(e) => setSwap(e.target.value)} />
             </Field>
           )}
         </div>
-        <Field label="Tags" htmlFor="s-tags" hint="Gescheiden door spaties.">
+        <Field label={tr("common.tags")} htmlFor="s-tags" hint={tr("p.proxmox.hosts.gescheiden_door_spaties")}>
           <Input id="s-tags" value={tags} onChange={(e) => setTags(e.target.value)} />
         </Field>
         {ct && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="DNS-servers" htmlFor="s-ns" hint="Gescheiden door spaties; leeg is die van de host.">
+            <Field label={tr("common.dns_servers")} htmlFor="s-ns" hint={tr("p.proxmox.hosts.gescheiden_door_spaties_leeg_is")}>
               <Input id="s-ns" value={ns} onChange={(e) => setNs(e.target.value)} />
             </Field>
-            <Field label="Features" htmlFor="s-feat" hint="Zoals nesting=1,keyctl=1 (nodig voor Docker).">
+            <Field label={tr("p.proxmox.hosts.features")} htmlFor="s-feat" hint={tr("p.proxmox.hosts.zoals_nesting_1_keyctl_1")}>
               <Input id="s-feat" value={features} onChange={(e) => setFeatures(e.target.value)} />
             </Field>
           </div>
         )}
-        <Field label="Beschrijving" htmlFor="s-desc">
+        <Field label={tr("common.beschrijving")} htmlFor="s-desc">
           <Textarea id="s-desc" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onboot} onChange={(e) => setOnboot(e.target.checked)} />
-          Starten als de host opstart
-        </label>
-        <p className="text-xs text-slate-500">CPU en RAM gelden bij een CT meteen; bij een VM soms pas na een herstart.</p>
-        <Actions onClose={onClose} pending={pending} label="Opslaan" />
+          {tr("p.proxmox.hosts.starten_als_de_host_opstart")}</label>
+        <p className="text-xs text-slate-500">{tr("p.proxmox.hosts.cpu_en_ram_gelden_bij")}</p>
+        <Actions onClose={onClose} pending={pending} label={tr("common.opslaan")} />
       </form>
     </Modal>
   );
@@ -399,7 +390,7 @@ function ResizeDialog({ guest, pending, submit, onClose }: { guest: PveGuest; pe
   const [disk, setDisk] = useState(disks[0]?.name ?? "");
   const [add, setAdd] = useState("4");
   return (
-    <Modal title={`Schijf vergroten van ${title(guest)}`} onClose={onClose}>
+    <Modal title={tr("p.proxmox.hosts.schijf_vergroten_van", { title: title(guest) })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -407,7 +398,7 @@ function ResizeDialog({ guest, pending, submit, onClose }: { guest: PveGuest; pe
           if (await submit({ op: { action: "resize", ...ref(guest), disk, size: `+${Number(add)}G` } })) onClose();
         }}
       >
-        <Field label="Schijf" htmlFor="r-disk">
+        <Field label={tr("common.schijf_2")} htmlFor="r-disk">
           <Select id="r-disk" value={disk} onChange={(e) => setDisk(e.target.value)}>
             {disks.map((d) => (
               <option key={d.name} value={d.name}>
@@ -416,10 +407,10 @@ function ResizeDialog({ guest, pending, submit, onClose }: { guest: PveGuest; pe
             ))}
           </Select>
         </Field>
-        <Field label="Erbij (GB)" htmlFor="r-add" hint="Verkleinen kan Proxmox niet.">
+        <Field label={tr("p.proxmox.hosts.erbij_gb")} htmlFor="r-add" hint={tr("p.proxmox.hosts.verkleinen_kan_proxmox_niet")}>
           <Input id="r-add" type="number" min={1} value={add} onChange={(e) => setAdd(e.target.value)} />
         </Field>
-        <Actions onClose={onClose} pending={pending || !disk || Number(add) < 1} label="Vergroten" />
+        <Actions onClose={onClose} pending={pending || !disk || Number(add) < 1} label={tr("p.proxmox.hosts.vergroten")} />
       </form>
     </Modal>
   );
@@ -432,17 +423,17 @@ function SnapshotsDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
   const canState = guest.type === "qemu" && guest.status === "running";
   const snaps = (guest.snapshots ?? []).filter((s) => s.name !== "current");
   return (
-    <Modal title={`Snapshots van ${title(guest)}`} onClose={onClose} wide>
+    <Modal title={tr("p.proxmox.hosts.snapshots_van", { title: title(guest) })} onClose={onClose} wide>
       <div className="space-y-5">
         {snaps.length === 0 ? (
-          <Empty>Nog geen snapshots.</Empty>
+          <Empty>{tr("p.proxmox.hosts.nog_geen_snapshots")}</Empty>
         ) : (
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Wanneer</th>
-                <th className={thClass}>Beschrijving</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.wanneer")}</th>
+                <th className={thClass}>{tr("common.beschrijving")}</th>
                 <th className={thClass} />
               </tr>
             </thead>
@@ -457,22 +448,20 @@ function SnapshotsDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
                       variant="secondary"
                       disabled={pending}
                       onClick={async () => {
-                        if (!await askConfirm(`${title(guest)} terugzetten naar ${s.name}? Wat sindsdien veranderde, gaat verloren.`)) return;
+                        if (!await askConfirm(tr("p.proxmox.hosts.terugzetten_naar_wat_sindsdien_veranderd", { title: title(guest), name: s.name }))) return;
                         if (await submit({ op: { action: "rollback", ...ref(guest), snapshot: s.name } })) onClose();
                       }}
                     >
-                      Terugzetten
-                    </Button>{" "}
+                      {tr("common.terugzetten")}</Button>{" "}
                     <Button
                       variant="secondary-danger"
                       disabled={pending}
                       onClick={async () => {
-                        if (!await askConfirm(`Snapshot ${s.name} weggooien?`)) return;
+                        if (!await askConfirm(tr("p.proxmox.hosts.snapshot_weggooien", { name: s.name }))) return;
                         if (await submit({ op: { action: "delsnapshot", ...ref(guest), snapshot: s.name } })) onClose();
                       }}
                     >
-                      Weg
-                    </Button>
+                      {tr("common.weg_2")}</Button>
                   </td>
                 </tr>
               ))}
@@ -488,20 +477,19 @@ function SnapshotsDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
           }}
         >
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Nieuwe snapshot" htmlFor="sn-name" hint="Begint met een letter; letters, cijfers, - en _.">
+            <Field label={tr("p.proxmox.hosts.nieuwe_snapshot")} htmlFor="sn-name" hint={tr("p.proxmox.hosts.begint_met_een_letter_letters")}>
               <Input id="sn-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
             </Field>
-            <Field label="Beschrijving" htmlFor="sn-desc">
+            <Field label={tr("common.beschrijving")} htmlFor="sn-desc">
               <Input id="sn-desc" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={500} />
             </Field>
           </div>
           {canState && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={vmstate} onChange={(e) => setVmstate(e.target.checked)} />
-              Geheugen meenemen
-            </label>
+              {tr("p.proxmox.hosts.geheugen_meenemen")}</label>
           )}
-          <Actions onClose={onClose} pending={pending || !name.trim()} label="Snapshot maken" />
+          <Actions onClose={onClose} pending={pending || !name.trim()} label={tr("common.snapshot_maken")} />
         </form>
       </div>
     </Modal>
@@ -535,16 +523,16 @@ function MigrateDialog({
           if (await submit({ op: { action: "migrate", ...ref(guest), target, target_storage: storage || undefined } })) onClose();
         }}
       >
-        <Field label="Naar host" htmlFor="m-target">
+        <Field label={tr("common.naar_host")} htmlFor="m-target">
           <Select id="m-target" value={target} onChange={(e) => setTarget(e.target.value)}>
             {targets.map((t) => (
               <option key={t}>{t}</option>
             ))}
           </Select>
         </Field>
-        <Field label="Doelstorage" htmlFor="m-storage" hint="Leeg houdt dezelfde naam; die moet dan op de doelhost bestaan.">
+        <Field label={tr("p.proxmox.hosts.doelstorage")} htmlFor="m-storage" hint={tr("p.proxmox.hosts.leeg_houdt_dezelfde_naam_die")}>
           <Select id="m-storage" value={storage} onChange={(e) => setStorage(e.target.value)}>
-            <option value="">Zelfde storage</option>
+            <option value="">{tr("p.proxmox.hosts.zelfde_storage")}</option>
             {inv.storages
               .filter((s) => s.content.includes(guest.type === "lxc" ? "rootdir" : "images"))
               .map((s) => (
@@ -553,9 +541,9 @@ function MigrateDialog({
           </Select>
         </Field>
         {running && guest.type === "lxc" && (
-          <p className="text-xs text-slate-500">Een draaiende CT gaat even uit: Proxmox stopt hem, verhuist hem en start hem op de nieuwe host.</p>
+          <p className="text-xs text-slate-500">{tr("p.proxmox.hosts.een_draaiende_ct_gaat_even")}</p>
         )}
-        <Actions onClose={onClose} pending={pending || !target} label="Verhuizen" />
+        <Actions onClose={onClose} pending={pending || !target} label={tr("common.verhuizen")} />
       </form>
     </Modal>
   );
@@ -564,7 +552,7 @@ function MigrateDialog({
 function BootstrapDialog({ guest, pending, submit, onClose }: { guest: PveGuest; pending: boolean; submit: Submit; onClose: () => void }) {
   const [server, setServer] = useState(defaultServerURL);
   return (
-    <Modal title={`Agent in ${title(guest)} zetten`} onClose={onClose}>
+    <Modal title={tr("p.proxmox.hosts.agent_in_zetten", { title: title(guest) })} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -573,13 +561,11 @@ function BootstrapDialog({ guest, pending, submit, onClose }: { guest: PveGuest;
         }}
       >
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          De host zet cf-agent in de CT met pct push en meldt hem aan met een eenmalig token. De CT moet draaien en ClusterForge kunnen
-          bereiken. Daarna staat hij bij Nodes.
-        </p>
-        <Field label="Adres van ClusterForge" htmlFor="b-server" hint="Zoals de CT het bereikt, bijvoorbeeld http://192.168.113.153:8080.">
+          {tr("p.proxmox.hosts.de_host_zet_cf_agent")}</p>
+        <Field label={tr("common.adres_van_clusterforge")} htmlFor="b-server" hint={tr("p.proxmox.hosts.zoals_de_ct_het_bereikt")}>
           <Input id="b-server" value={server} onChange={(e) => setServer(e.target.value)} placeholder="http://192.168.113.153:8080" />
         </Field>
-        <Actions onClose={onClose} pending={pending || !server.trim()} label="Agent installeren" />
+        <Actions onClose={onClose} pending={pending || !server.trim()} label={tr("p.proxmox.hosts.agent_installeren")} />
       </form>
     </Modal>
   );
@@ -599,13 +585,11 @@ function DestroyDialog({ guest, pending, submit, onClose }: { guest: PveGuest; p
         }}
       >
         <Alert kind="error">
-          Dit gooit de {pveTypeLabel(guest.type)} en al zijn schijven weg. Dat kan niet terug. Een node die nog in een cluster van
-          ClusterForge zit, weigert ClusterForge.
-        </Alert>
-        <Field label={`Tik ${want} over`} htmlFor="d-confirm">
+          {tr("p.proxmox.hosts.dit_gooit_de_en_al", { pveTypeLabel: pveTypeLabel(guest.type) })}</Alert>
+        <Field label={tr("p.proxmox.hosts.tik_over", { want })} htmlFor="d-confirm">
           <Input id="d-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" />
         </Field>
-        <Actions onClose={onClose} pending={pending || !ok} label="Definitief verwijderen" danger />
+        <Actions onClose={onClose} pending={pending || !ok} label={tr("common.definitief_verwijderen")} danger />
       </form>
     </Modal>
   );
@@ -613,13 +597,13 @@ function DestroyDialog({ guest, pending, submit, onClose }: { guest: PveGuest; p
 
 function StorageCard({ inv }: { inv: PveInventory }) {
   return (
-    <Card title="Storage">
+    <Card title={tr("common.storage")}>
       <table className={tableClass}>
         <thead>
           <tr>
-            <th className={thClass}>Naam</th>
-            <th className={thClass}>Inhoud</th>
-            <th className={thClass}>Vrij</th>
+            <th className={thClass}>{tr("common.naam")}</th>
+            <th className={thClass}>{tr("common.inhoud")}</th>
+            <th className={thClass}>{tr("common.vrij")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -630,15 +614,14 @@ function StorageCard({ inv }: { inv: PveInventory }) {
                 <div className="text-xs text-slate-500">
                   {s.type}
                   {s.shared && " · gedeeld"}
-                  {!s.active && " · niet actief"}
+                  {!s.active && tr("p.proxmox.hosts.niet_actief")}
                 </div>
               </td>
               <td className={cx(tdClass, "text-xs")}>{s.content}</td>
               <td className={tdClass}>
                 {s.total > 0 ? (
                   <>
-                    {formatBytes(s.avail)} van {formatBytes(s.total)}
-                    <div className="text-xs text-slate-500">{percent(s.total - s.avail, s.total)}% gebruikt</div>
+                    {tr("common.van_3", { formatBytes: formatBytes(s.avail), formatBytes2: formatBytes(s.total) })}<div className="text-xs text-slate-500">{percent(s.total - s.avail, s.total)}{tr("p.proxmox.hosts.gebruikt")}</div>
                   </>
                 ) : (
                   "—"
@@ -672,9 +655,9 @@ function TemplatesCard({
   const [filter, setFilter] = useState("debian");
   const have = new Set(inv.templates.map((t) => t.volid.split("/").pop()));
   return (
-    <Card title="Containertemplates">
+    <Card title={tr("p.proxmox.hosts.containertemplates")}>
       {inv.templates.length === 0 ? (
-        <Empty>Nog geen templates op deze host.</Empty>
+        <Empty>{tr("p.proxmox.hosts.nog_geen_templates_op_deze")}</Empty>
       ) : (
         <ul className="space-y-1 text-sm">
           {inv.templates.map((t) => (
@@ -694,11 +677,9 @@ function TemplatesCard({
                 disabled={pending || !storage}
                 onClick={() => void submit({ op: { action: "template", template: { storage, match: "debian-13-standard_" } } })}
               >
-                Nieuwste Debian 13 ophalen
-              </Button>
+                {tr("p.proxmox.hosts.nieuwste_debian_13_ophalen")}</Button>
               <Button variant="ghost" onClick={() => setBrowsing(true)}>
-                Andere template kiezen…
-              </Button>
+                {tr("p.proxmox.hosts.andere_template_kiezen")}</Button>
             </div>
           ) : (
             <>
@@ -708,7 +689,7 @@ function TemplatesCard({
                     <option key={s.name}>{s.name}</option>
                   ))}
                 </Select>
-                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Zoeken" className="w-48" />
+                <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("common.zoeken")} className="w-48" />
               </div>
               <QueryState q={avail}>
                 <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
@@ -718,15 +699,14 @@ function TemplatesCard({
                       <li key={a.file} className="flex items-center justify-between gap-2">
                         <span className="font-mono text-xs break-all">{a.file}</span>
                         {have.has(a.file) ? (
-                          <span className="text-xs text-slate-500">Staat er</span>
+                          <span className="text-xs text-slate-500">{tr("p.proxmox.hosts.staat_er")}</span>
                         ) : (
                           <Button
                             variant="secondary"
                             disabled={pending || !storage}
                             onClick={() => void submit({ op: { action: "template", template: { storage, file: a.file } } })}
                           >
-                            Ophalen
-                          </Button>
+                            {tr("common.ophalen")}</Button>
                         )}
                       </li>
                     ))}
@@ -734,7 +714,7 @@ function TemplatesCard({
               </QueryState>
             </>
           )}
-          {stores.length === 0 && <p className="text-xs text-amber-700">Geen storage met inhoud vztmpl op deze host.</p>}
+          {stores.length === 0 && <p className="text-xs text-amber-700">{tr("p.proxmox.hosts.geen_storage_met_inhoud_vztmpl")}</p>}
         </div>
       )}
     </Card>
@@ -791,7 +771,7 @@ function CreateCTDialog({ inv, pending, submit, onClose }: { inv: PveInventory; 
   const idTaken = used.has(Number(vmid));
 
   return (
-    <Modal title={`CT maken op ${inv.node}`} onClose={onClose} wide>
+    <Modal title={tr("p.proxmox.hosts.ct_maken_op", { node: inv.node })} onClose={onClose} wide>
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -812,13 +792,13 @@ function CreateCTDialog({ inv, pending, submit, onClose }: { inv: PveInventory; 
         }}
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="CTID" htmlFor="c-id" hint={idTaken ? "Dit nummer is al in gebruik." : undefined}>
+          <Field label="CTID" htmlFor="c-id" hint={idTaken ? tr("p.proxmox.hosts.dit_nummer_is_al_in") : undefined}>
             <Input id="c-id" type="number" min={100} value={vmid} onChange={(e) => setVmid(e.target.value)} />
           </Field>
-          <Field label="Hostname" htmlFor="c-name">
+          <Field label={tr("common.hostname")} htmlFor="c-name">
             <Input id="c-name" value={c.hostname} onChange={(e) => set("hostname", e.target.value)} placeholder="web-01" required />
           </Field>
-          <Field label="Template" htmlFor="c-tmpl" hint={inv.templates.length === 0 ? "Haal eerst een template op (hieronder)." : undefined}>
+          <Field label={tr("common.template")} htmlFor="c-tmpl" hint={inv.templates.length === 0 ? tr("p.proxmox.hosts.haal_eerst_een_template_op") : undefined}>
             <Select id="c-tmpl" value={c.ostemplate} onChange={(e) => set("ostemplate", e.target.value)}>
               {inv.templates.map((t) => (
                 <option key={t.volid} value={t.volid}>
@@ -827,80 +807,72 @@ function CreateCTDialog({ inv, pending, submit, onClose }: { inv: PveInventory; 
               ))}
             </Select>
           </Field>
-          <Field label="CPU-kernen" htmlFor="c-cores">
+          <Field label={tr("p.proxmox.hosts.cpu_kernen")} htmlFor="c-cores">
             <Input id="c-cores" type="number" min={1} value={c.cores} onChange={(e) => set("cores", Number(e.target.value))} />
           </Field>
           <Field label="RAM (MB)" htmlFor="c-mem">
             <Input id="c-mem" type="number" min={128} step={256} value={c.memory_mib} onChange={(e) => set("memory_mib", Number(e.target.value))} />
           </Field>
-          <Field label="Swap (MB)" htmlFor="c-swap">
+          <Field label={tr("p.proxmox.hosts.swap_mb")} htmlFor="c-swap">
             <Input id="c-swap" type="number" min={0} step={256} value={c.swap_mib} onChange={(e) => set("swap_mib", Number(e.target.value))} />
           </Field>
-          <Field label="Storage" htmlFor="c-storage">
+          <Field label={tr("common.storage")} htmlFor="c-storage">
             <Select id="c-storage" value={c.storage} onChange={(e) => set("storage", e.target.value)}>
               {disks.map((s) => (
                 <option key={s.name} value={s.name}>
-                  {s.name} ({formatBytes(s.avail)} vrij)
-                </option>
+                  {tr("p.proxmox.hosts.vrij", { name: s.name, formatBytes: formatBytes(s.avail) })}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Schijf (GB)" htmlFor="c-disk">
+          <Field label={tr("p.proxmox.hosts.schijf_gb")} htmlFor="c-disk">
             <Input id="c-disk" type="number" min={1} value={c.disk_gib} onChange={(e) => set("disk_gib", Number(e.target.value))} />
           </Field>
-          <Field label="Bridge" htmlFor="c-bridge">
+          <Field label={tr("common.bridge")} htmlFor="c-bridge">
             <Select id="c-bridge" value={c.bridge} onChange={(e) => set("bridge", e.target.value)}>
               {inv.bridges.map((b) => (
                 <option key={b}>{b}</option>
               ))}
             </Select>
           </Field>
-          <Field label="VLAN" htmlFor="c-vlan" hint="Leeg zonder tag.">
+          <Field label="VLAN" htmlFor="c-vlan" hint={tr("p.proxmox.hosts.leeg_zonder_tag")}>
             <Input id="c-vlan" type="number" min={1} max={4094} value={vlan} onChange={(e) => setVlan(e.target.value)} />
           </Field>
-          <Field label="IP-adres" htmlFor="c-ip" hint={reserved ? "De eerste drie adressen zijn voor de gateway en de firewalls." : "Zoals 192.168.10.150/24; leeg is DHCP."}>
+          <Field label={tr("common.ip_adres")} htmlFor="c-ip" hint={reserved ? tr("p.proxmox.hosts.de_eerste_drie_adressen_zijn") : tr("p.proxmox.hosts.zoals_192_168_10_150")}>
             <Input id="c-ip" value={c.address} onChange={(e) => set("address", e.target.value)} placeholder="192.168.10.150/24" />
           </Field>
-          <Field label="Gateway" htmlFor="c-gw" hint={parsed ? `Leeg is ${parsed.gw}.` : undefined}>
+          <Field label={tr("common.gateway")} htmlFor="c-gw" hint={parsed ? tr("p.proxmox.hosts.leeg_is", { gw: parsed.gw }) : undefined}>
             <Input id="c-gw" value={c.gateway} onChange={(e) => set("gateway", e.target.value)} placeholder={parsed?.gw ?? ""} />
           </Field>
-          <Field label="DNS-servers" htmlFor="c-dns" hint="Leeg is die van de host.">
+          <Field label={tr("common.dns_servers")} htmlFor="c-dns" hint={tr("p.proxmox.hosts.leeg_is_die_van_de")}>
             <Input id="c-dns" value={dns} onChange={(e) => setDns(e.target.value)} />
           </Field>
         </div>
-        <Field label="Extra SSH-sleutels" htmlFor="c-keys" hint="Eén per regel. De sleutels van root op de host gaan er standaard al in.">
+        <Field label={tr("p.proxmox.hosts.extra_ssh_sleutels")} htmlFor="c-keys" hint={tr("p.proxmox.hosts.een_per_regel_de_sleutels")}>
           <Textarea id="c-keys" rows={2} value={keys} onChange={(e) => setKeys(e.target.value)} />
         </Field>
         <div className="flex flex-wrap gap-4 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={!!c.host_keys} onChange={(e) => set("host_keys", e.target.checked)} />
-            SSH-sleutels van de host erin
-          </label>
+            {tr("p.proxmox.hosts.ssh_sleutels_van_de_host")}</label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={!!c.nesting} onChange={(e) => set("nesting", e.target.checked)} />
-            Nesting (nodig voor Docker)
-          </label>
+            {tr("p.proxmox.hosts.nesting_nodig_voor_docker")}</label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={!!c.privileged} onChange={(e) => set("privileged", e.target.checked)} />
-            Privileged
-          </label>
+            {tr("p.proxmox.hosts.privileged")}</label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={!!c.onboot} onChange={(e) => set("onboot", e.target.checked)} />
-            Starten met de host
-          </label>
+            {tr("p.proxmox.hosts.starten_met_de_host")}</label>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={!!c.start} onChange={(e) => set("start", e.target.checked)} />
-            Meteen starten
-          </label>
+            {tr("p.proxmox.hosts.meteen_starten")}</label>
         </div>
         <p className="text-xs text-slate-500">
-          Wil je er meteen een cluster op? Gebruik dan{" "}
+          {tr("p.proxmox.hosts.wil_je_er_meteen_een")}{" "}
           <Link href="/clusters/uitrollen" className="underline">
-            Cluster uitrollen
-          </Link>{" "}
-          met Nieuwe CT&apos;s: die maakt de CT&apos;s, zet de agent erin en rolt het cluster uit.
-        </p>
-        <Actions onClose={onClose} pending={pending || reserved || idTaken || !c.hostname.trim() || !c.ostemplate || !c.storage} label="CT maken" />
+            {tr("common.cluster_uitrollen")}</Link>{" "}
+          {tr("p.proxmox.hosts.met_nieuwe_ct_s_die")}</p>
+        <Actions onClose={onClose} pending={pending || reserved || idTaken || !c.hostname.trim() || !c.ostemplate || !c.storage} label={tr("common.ct_maken")} />
       </form>
     </Modal>
   );

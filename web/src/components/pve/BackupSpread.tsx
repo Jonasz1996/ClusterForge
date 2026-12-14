@@ -8,6 +8,7 @@ import { FormModal } from "@/components/pve/guest/common";
 import { Alert, Field, Input, Select } from "@/components/ui";
 import { backupStores, type PveBackupJob, type PveResource } from "@/lib/pve";
 import { call } from "@/lib/replace";
+import { tr } from "@/lib/tr";
 
 // Testronde 30/11, punt 14: back-up-overlap. Twee nodes van hetzelfde
 // cluster op verschillende Proxmox-hosts die tegelijk een back-up krijgen,
@@ -75,15 +76,15 @@ export function BackupOverlapAlert({ res, jobs }: { res: PveResource[]; jobs: Pv
   if (seen.length === 0 && planned.length === 0) return null;
   return (
     <Alert kind="error">
-      <p className="font-medium">Clusterleden krijgen tegelijk een back-up</p>
-      {planned.length > 0 && <p>Volgens de jobs: {planned.join("; ")}.</p>}
+      <p className="font-medium">{tr("c.pve.backupspread.clusterleden_krijgen_tegelijk_een_back")}</p>
+      {planned.length > 0 && <p>{tr("c.pve.backupspread.volgens_de_jobs", { planned: planned.join("; ") })}</p>}
       {seen.length > 0 && (
         <p>
-          Deze week gezien (binnen {plan.data.window_minutes} minuten van elkaar):{" "}
+          {tr("c.pve.backupspread.deze_week_gezien_binnen_minuten", { window_minutes: plan.data.window_minutes })}{" "}
           {seen.map((o) => `${o.cluster_name}: ${o.nodes.join(" en ")} (${o.count}×, laatst ${timeFmt.format(new Date(o.last))})`).join("; ")}.
         </p>
       )}
-      <p className="mt-1 text-sm">Spreid ze met Clusterleden gespreid plannen: elke node een eigen job op een ander uur.</p>
+      <p className="mt-1 text-sm">{tr("c.pve.backupspread.spreid_ze_met_clusterleden_gespreid")}</p>
     </Alert>
   );
 }
@@ -139,27 +140,27 @@ export function SpreadDialog({
     } else untouched.push(`${label} neemt een pool mee; haal de nodes zelf uit de pool`);
   }
   const error = !c
-    ? "Geen cluster met twee of meer nodes in dit datacenter."
+    ? tr("c.pve.backupspread.geen_cluster_met_twee_of")
     : !/^\d{1,2}:\d{2}$/.test(start)
-      ? "Geef een begintijd zoals 01:00."
+      ? tr("c.pve.backupspread.geef_een_begintijd_zoals_01")
       : !storage
-        ? "Kies een storage."
+        ? tr("c.pve.backupspread.kies_een_storage")
         : gap < 15 || gap > 360
-          ? "De tussentijd ligt tussen 15 en 360 minuten."
+          ? tr("c.pve.backupspread.de_tussentijd_ligt_tussen_15")
           : null;
   const submit = async () => {
     if (!c) return;
-    const ok = await askConfirm(`Back-ups van ${c.name} spreiden over ${steps.length} jobs?`, {
-      title: "Clusterleden gespreid plannen",
-      confirmLabel: "Plannen",
+    const ok = await askConfirm(tr("c.pve.backupspread.back_ups_van_spreiden_over", { name: c.name, count: steps.length }), {
+      title: tr("c.pve.backupspread.clusterleden_gespreid_plannen"),
+      confirmLabel: tr("c.pve.backupspread.plannen"),
       what: (
         <>
-          <span className="block">Nieuwe jobs: {steps.map((s) => `${s.m.hostname} om ${s.at}`).join(", ")} (naar {storage}, {mode}).</span>
-          {changes.length > 0 && <span className="block">Aanpassen: {changes.map((x) => x.text).join("; ")}.</span>}
-          {untouched.length > 0 && <span className="block">Niet aangepast: {untouched.join("; ")}.</span>}
+          <span className="block">{tr("c.pve.backupspread.nieuwe_jobs")}{" "}{steps.map((s) => tr("c.pve.backupspread.om", { hostname: s.m.hostname, at: s.at })).join(", ")} {" "}{tr("c.pve.backupspread.naar", { storage, mode })}</span>
+          {changes.length > 0 && <span className="block">{tr("c.pve.backupspread.aanpassen", { changes: changes.map((x) => x.text).join("; ") })}</span>}
+          {untouched.length > 0 && <span className="block">{tr("c.pve.backupspread.niet_aangepast", { untouched: untouched.join("; ") })}</span>}
         </>
       ),
-      undo: "Ja: de nieuwe jobs kun je verwijderen en de oude weer aanpassen; bestaande back-ups blijven staan.",
+      undo: tr("c.pve.backupspread.ja_de_nieuwe_jobs_kun"),
     });
     if (!ok) return;
     for (const s of steps) {
@@ -182,13 +183,11 @@ export function SpreadDialog({
     onClose();
   };
   return (
-    <FormModal title="Clusterleden gespreid plannen" onClose={onClose} onSubmit={() => void submit()} submitLabel="Plannen…" disabled={pending || !plan.data} error={error} wide>
+    <FormModal title={tr("c.pve.backupspread.clusterleden_gespreid_plannen")} onClose={onClose} onSubmit={() => void submit()} submitLabel={tr("c.pve.backupspread.plannen_2")} disabled={pending || !plan.data} error={error} wide>
       <p className="text-sm text-slate-500">
-        Elke node van het cluster krijgt een eigen back-upjob, telkens een tussentijd later, zodat er nooit twee tegelijk lopen. De nodes gaan uit de bestaande jobs
-        (overslaan of uit de lijst), zodat ze geen dubbele back-up krijgen. Je bevestigt het hele plan eerst.
-      </p>
+        {tr("c.pve.backupspread.elke_node_van_het_cluster")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Cluster" htmlFor="sp-c">
+        <Field label={tr("common.cluster")} htmlFor="sp-c">
           <Select id="sp-c" value={c?.id ?? ""} onChange={(e) => setClusterId(e.target.value)}>
             {clusters.map((x) => (
               <option key={x.id} value={x.id}>
@@ -198,7 +197,7 @@ export function SpreadDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Naar" htmlFor="sp-st">
+        <Field label={tr("common.naar")} htmlFor="sp-st">
           <Select id="sp-st" value={storage} onChange={(e) => setStorage(e.target.value)}>
             {stores.map((s) => (
               <option key={`${s.node}/${s.storage}`} value={s.storage}>
@@ -209,17 +208,17 @@ export function SpreadDialog({
             ))}
           </Select>
         </Field>
-        <Field label="Eerste om" htmlFor="sp-s">
+        <Field label={tr("c.pve.backupspread.eerste_om")} htmlFor="sp-s">
           <Input id="sp-s" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
-        <Field label="Tussentijd (minuten)" htmlFor="sp-i">
+        <Field label={tr("c.pve.backupspread.tussentijd_minuten")} htmlFor="sp-i">
           <Input id="sp-i" inputMode="numeric" value={String(gap)} onChange={(e) => setGap(Number(e.target.value) || 0)} />
         </Field>
-        <Field label="Modus" htmlFor="sp-m">
+        <Field label={tr("common.modus")} htmlFor="sp-m">
           <Select id="sp-m" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="snapshot">Snapshot (blijft draaien)</option>
-            <option value="suspend">Pauzeren</option>
-            <option value="stop">Stoppen</option>
+            <option value="snapshot">{tr("c.pve.backupspread.snapshot_blijft_draaien")}</option>
+            <option value="suspend">{tr("common.pauzeren")}</option>
+            <option value="stop">{tr("common.stoppen")}</option>
           </Select>
         </Field>
       </div>
@@ -227,14 +226,13 @@ export function SpreadDialog({
         <ul className="list-disc pl-5 text-sm">
           {steps.map((s) => (
             <li key={s.m.vmid}>
-              {s.at}: {s.m.hostname} ({s.m.vmid} op {s.m.pve_node})
-            </li>
+              {tr("c.pve.backupspread.op", { at: s.at, hostname: s.m.hostname, vmid: s.m.vmid, pve_node: s.m.pve_node })}</li>
           ))}
           {changes.map((x) => (
-            <li key={x.job.id}>Aanpassen: {x.text}</li>
+            <li key={x.job.id}>{tr("c.pve.backupspread.aanpassen_2", { text: x.text })}</li>
           ))}
           {untouched.map((t) => (
-            <li key={t}>Niet aangepast: {t}</li>
+            <li key={t}>{tr("c.pve.backupspread.niet_aangepast_2", { v: t })}</li>
           ))}
         </ul>
       )}

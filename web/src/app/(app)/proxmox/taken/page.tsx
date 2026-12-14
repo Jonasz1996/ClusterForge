@@ -6,14 +6,12 @@ import { DatacenterGate } from "@/components/pve/bits";
 import { PveTaskTable } from "@/components/pve/Tasks";
 import { Card, Field, Input, PageHeader, Select } from "@/components/ui";
 import { taskFailed, taskTypeLabel, usePveGet, type Datacenter, type PveTask } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 export default function PveTasksPage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Proxmox-taken"
-        description="Wat Proxmox deed: back-ups, starten, verhuizen, terugzetten. Klik een taak voor het volledige log; een lopende taak kun je stoppen."
-      />
+      <PageHeader title={tr("p.proxmox.taken.proxmox_taken")} description={tr("p.proxmox.taken.wat_proxmox_deed_back_ups")} />
       <Suspense>
         <DatacenterGate>{(dc) => <TasksView key={dc.id} dc={dc} />}</DatacenterGate>
       </Suspense>
@@ -47,19 +45,19 @@ function TasksView({ dc }: { dc: Datacenter }) {
     <Card>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Host" htmlFor="t-node">
+          <Field label={tr("common.host")} htmlFor="t-node">
             <Select id="t-node" value={node} onChange={(e) => setNode(e.target.value)}>
-              <option value="">Alle hosts (recent)</option>
+              <option value="">{tr("p.proxmox.taken.alle_hosts_recent")}</option>
               {dc.hosts.map((h) => (
                 <option key={h.pve_node} value={h.pve_node}>
-                  {h.pve_node} (geschiedenis)
+                  {tr("p.proxmox.taken.geschiedenis", { pve_node: h.pve_node })}
                 </option>
               ))}
             </Select>
           </Field>
-          <Field label="Soort" htmlFor="t-type">
+          <Field label={tr("common.soort")} htmlFor="t-type">
             <Select id="t-type" value={type} onChange={(e) => setType(e.target.value)}>
-              <option value="">Alle</option>
+              <option value="">{tr("common.alle_2")}</option>
               {[...new Set([...types, type].filter(Boolean))].map((t) => (
                 <option key={t} value={t}>
                   {taskTypeLabel(t)}
@@ -67,12 +65,12 @@ function TasksView({ dc }: { dc: Datacenter }) {
               ))}
             </Select>
           </Field>
-          <Field label="Zoeken" htmlFor="t-search">
-            <Input id="t-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="VMID, gebruiker, soort" />
+          <Field label={tr("common.zoeken")} htmlFor="t-search">
+            <Input id="t-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("p.proxmox.taken.vmid_gebruiker_soort")} />
           </Field>
           <label className="flex items-end gap-2 pb-2 text-sm">
             <input type="checkbox" checked={errors} onChange={(e) => setErrors(e.target.checked)} />
-            Alleen mislukte
+            {tr("p.proxmox.taken.alleen_mislukte")}
           </label>
         </div>
         <QueryState q={q}>

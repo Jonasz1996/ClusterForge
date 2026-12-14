@@ -18,6 +18,7 @@ import { Alert, Badge, Button, Card, PageHeader } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { consoleHref, guestLabel, guestPath, pct, pveHostAction, splitTags, usePveGet, type Datacenter, type GuestConfig, type GuestType, type PveResource, type PveTask } from "@/lib/pve";
 import { vmStatusInfo } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function GuestPage() {
   return (
@@ -80,7 +81,7 @@ function GuestInner({ dc }: { dc: Datacenter }) {
   const [destroyMsg, setDestroyMsg] = useState<string | null>(null);
   const colors = useTagColors(dc.id);
 
-  if (!node || !vmid) return <Alert>Geen gast opgegeven.</Alert>;
+  if (!node || !vmid) return <Alert>{tr("p.proxmox.gast.geen_gast_opgegeven")}</Alert>;
   const cfg = config.data ?? {};
   const st = status.data;
   const running = st?.status === "running";
@@ -96,29 +97,28 @@ function GuestInner({ dc }: { dc: Datacenter }) {
   };
 
   const tabs = [
-    { key: "overview" as const, label: "Overzicht" },
-    { key: "hardware" as const, label: "Hardware" },
-    ...(hasCloudInit ? [{ key: "cloudinit" as const, label: "Cloud-init" }] : []),
-    { key: "options" as const, label: "Opties" },
-    { key: "snapshots" as const, label: "Snapshots" },
-    { key: "backups" as const, label: "Back-ups" },
-    { key: "passthrough" as const, label: "Passthrough" },
-    { key: "tasks" as const, label: "Taken" },
+    { key: "overview" as const, label: tr("common.overzicht") },
+    { key: "hardware" as const, label: tr("common.hardware") },
+    ...(hasCloudInit ? [{ key: "cloudinit" as const, label: tr("common.cloud_init") }] : []),
+    { key: "options" as const, label: tr("common.opties") },
+    { key: "snapshots" as const, label: tr("common.snapshots") },
+    { key: "backups" as const, label: tr("common.back_ups") },
+    { key: "passthrough" as const, label: tr("p.proxmox.gast.passthrough") },
+    { key: "tasks" as const, label: tr("common.taken") },
   ];
 
   return (
     <div className="space-y-6">
       <div className="text-sm">
         <Link href={`/proxmox/gasten?dc=${encodeURIComponent(dc.id)}`} className="text-slate-500 hover:underline">
-          ← Gasten
-        </Link>
+          {tr("p.proxmox.gast.gasten")}</Link>
       </div>
       <PageHeader
         title={
           <span className="flex flex-wrap items-center gap-2">
             {guestLabel(type)} {vmid} {name && <span>{name}</span>}
-            {template ? <Badge tone="blue">Template</Badge> : st && <Badge tone={vmStatusInfo(st.qmpstatus === "paused" ? "paused" : st.status).tone}>{vmStatusInfo(st.qmpstatus === "paused" ? "paused" : st.status).label}</Badge>}
-            {st?.lock && <Badge tone="amber">Slot: {st.lock}</Badge>}
+            {template ? <Badge tone="blue">{tr("common.template")}</Badge> : st && <Badge tone={vmStatusInfo(st.qmpstatus === "paused" ? "paused" : st.status).tone}>{vmStatusInfo(st.qmpstatus === "paused" ? "paused" : st.status).label}</Badge>}
+            {st?.lock && <Badge tone="amber">{tr("p.proxmox.gast.slot", { lock: st.lock })}</Badge>}
           </span>
         }
         description={`Op ${node}${st?.ha?.managed ? ` · onder HA (${st.ha.state})` : ""}`}
@@ -127,62 +127,49 @@ function GuestInner({ dc }: { dc: Datacenter }) {
             <div className="flex flex-wrap gap-2">
               {!running ? (
                 <Button disabled={pending} onClick={() => void power("start")}>
-                  Starten
-                </Button>
+                  {tr("common.starten")}</Button>
               ) : (
                 <>
-                  <Button onClick={() => window.open(consoleHref(dc.id, { node, kind: type === "lxc" ? "ct" : "vnc", vmid }), "_blank")}>Console</Button>
+                  <Button onClick={() => window.open(consoleHref(dc.id, { node, kind: type === "lxc" ? "ct" : "vnc", vmid }), "_blank")}>{tr("p.proxmox.gast.console")}</Button>
                   {type === "qemu" && "serial0" in cfg && (
                     <Button variant="secondary" onClick={() => window.open(consoleHref(dc.id, { node, kind: "serial", vmid }), "_blank")}>
-                      Seriële console
-                    </Button>
+                      {tr("p.proxmox.gast.seriele_console")}</Button>
                   )}
                   <Button variant="secondary" disabled={pending} onClick={() => void power("shutdown", `${name || vmid} netjes afsluiten?`)}>
-                    Afsluiten
-                  </Button>
+                    {tr("common.afsluiten")}</Button>
                   <Button variant="secondary" disabled={pending} onClick={() => void power("reboot", `${name || vmid} herstarten?`)}>
-                    Herstarten
-                  </Button>
+                    {tr("common.herstarten")}</Button>
                   {type === "qemu" &&
                     (st?.qmpstatus === "paused" ? (
                       <Button variant="secondary" disabled={pending} onClick={() => void power("resume")}>
-                        Hervatten
-                      </Button>
+                        {tr("common.hervatten")}</Button>
                     ) : (
                       <Button variant="secondary" disabled={pending} onClick={() => void power("suspend", `${name || vmid} pauzeren?`)}>
-                        Pauzeren
-                      </Button>
+                        {tr("common.pauzeren")}</Button>
                     ))}
                   <Button variant="secondary-danger" disabled={pending} onClick={() => setDialog("stop")}>
-                    Hard uitzetten
-                  </Button>
+                    {tr("common.hard_uitzetten")}</Button>
                 </>
               )}
               <Button variant="secondary" disabled={pending} onClick={() => setDialog("migrate")}>
-                Verhuizen
-              </Button>
+                {tr("common.verhuizen")}</Button>
               <Button variant="secondary" disabled={pending} onClick={() => setDialog("clone")}>
-                Klonen
-              </Button>
+                {tr("p.proxmox.gast.klonen")}</Button>
               {!running && (
                 <Button variant="secondary" disabled={pending} onClick={() => setDialog("template")}>
-                  Naar template
-                </Button>
+                  {tr("p.proxmox.gast.naar_template")}</Button>
               )}
               {!running && (
-                <Button variant="secondary-danger" disabled={pending || !hostAgent} title={hostAgent ? undefined : "Geen agent op deze host"} onClick={() => setDialog("destroy")}>
-                  Verwijderen
-                </Button>
+                <Button variant="secondary-danger" disabled={pending || !hostAgent} title={hostAgent ? undefined : tr("p.proxmox.gast.geen_agent_op_deze_host")} onClick={() => setDialog("destroy")}>
+                  {tr("common.verwijderen")}</Button>
               )}
             </div>
           ) : isAdmin && template ? (
             <div className="flex gap-2">
               <Button disabled={pending} onClick={() => setDialog("clone")}>
-                Klonen
-              </Button>
+                {tr("p.proxmox.gast.klonen")}</Button>
               <Button variant="secondary-danger" disabled={pending || !hostAgent} onClick={() => setDialog("destroy")}>
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             </div>
           ) : undefined
         }
@@ -193,31 +180,28 @@ function GuestInner({ dc }: { dc: Datacenter }) {
         <Alert kind="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>
-              Proxmox heeft een slot ({st.lock}) op deze gast. Dat hoort bij een lopende back-up, verhuizing of snapshot; blijft het staan nadat die afbrak, dan weigert Proxmox starten, back-ups en
-              verhuizen. Kijk eerst bij Taken of er nog iets loopt.
-            </span>
+              {tr("p.proxmox.gast.proxmox_heeft_een_slot_op", { lock: st.lock })}</span>
             <Button
               variant="secondary"
               disabled={pending || !hostAgent}
-              title={hostAgent ? undefined : "Geen agent op deze host"}
+              title={hostAgent ? undefined : tr("p.proxmox.gast.geen_agent_op_deze_host")}
               onClick={async () => {
                 if (!hostAgent) return;
-                if (!(await askConfirm(`Slot ${st.lock} van ${name || vmid} vrijgeven? Doe dit alleen als er geen taak meer loopt; ClusterForge weigert zolang Proxmox er nog een heeft.`))) return;
+                if (!(await askConfirm(tr("p.proxmox.gast.slot_van_vrijgeven_doe_dit", { lock: st.lock, name: name || vmid })))) return;
                 try {
                   const j = await pveHostAction(hostAgent.node_id, { op: { action: "unlock", type, vmid } });
-                  setDestroyMsg(`Taak gestart: ${j.title}.`);
+                  setDestroyMsg(tr("common.taak_gestart_2", { title: j.title }));
                 } catch (e) {
-                  setDestroyMsg(e instanceof Error ? e.message : "Mislukt");
+                  setDestroyMsg(e instanceof Error ? e.message : tr("common.mislukt_2"));
                 }
               }}
             >
-              Slot vrijgeven
-            </Button>
+              {tr("p.proxmox.gast.slot_vrijgeven")}</Button>
           </div>
         </Alert>
       )}
       <QueryState q={config}>
-        <Tabs tabs={tabs} value={tab} onChange={setTab} label="Onderdelen van de gast" />
+        <Tabs tabs={tabs} value={tab} onChange={setTab} label={tr("p.proxmox.gast.onderdelen_van_de_gast")} />
         {tab === "overview" && <Overview ctx={ctx} colors={colors} />}
         {tab === "hardware" && <HardwareTab ctx={ctx} />}
         {tab === "cloudinit" && <CloudInitTab ctx={ctx} />}
@@ -233,48 +217,48 @@ function GuestInner({ dc }: { dc: Datacenter }) {
         <TypedConfirm
           title={`${guestLabel(type)} ${vmid} hard uitzetten`}
           expect={String(vmid)}
-          confirmLabel="Hard uitzetten"
+          confirmLabel={tr("common.hard_uitzetten")}
           pending={pending}
           onClose={() => setDialog(null)}
           onConfirm={async () => {
             if (await run({ method: "create", path: `${path}/status/stop` })) setDialog(null);
           }}
         >
-          <p>Dit is de stekker eruit: niet-opgeslagen gegevens in de gast gaan verloren. Probeer eerst Afsluiten.</p>
+          <p>{tr("p.proxmox.gast.dit_is_de_stekker_eruit")}</p>
         </TypedConfirm>
       )}
       {dialog === "template" && (
         <TypedConfirm
-          title={`${guestLabel(type)} ${vmid} omzetten naar template`}
+          title={tr("p.proxmox.gast.omzetten_naar_template", { guestLabel: guestLabel(type), vmid })}
           expect={String(vmid)}
-          confirmLabel="Naar template"
+          confirmLabel={tr("p.proxmox.gast.naar_template")}
           pending={pending}
           onClose={() => setDialog(null)}
           onConfirm={async (typed) => {
             if (await run({ method: "create", path: `${path}/template`, confirm: typed })) setDialog(null);
           }}
         >
-          <p>Een template kun je niet meer starten, alleen klonen. Dit draai je niet terug.</p>
+          <p>{tr("p.proxmox.gast.een_template_kun_je_niet")}</p>
         </TypedConfirm>
       )}
       {dialog === "destroy" && hostAgent && (
         <TypedConfirm
           title={`${guestLabel(type)} ${vmid} verwijderen`}
           expect={name || String(vmid)}
-          confirmLabel="Definitief verwijderen"
+          confirmLabel={tr("common.definitief_verwijderen")}
           onClose={() => setDialog(null)}
           onConfirm={async (typed) => {
             try {
               const j = await pveHostAction(hostAgent.node_id, { op: { action: "destroy", type, vmid }, confirm: typed });
-              setDestroyMsg(`Taak gestart: ${j.title}.`);
+              setDestroyMsg(tr("common.taak_gestart_2", { title: j.title }));
               setDialog(null);
             } catch (e) {
-              setDestroyMsg(e instanceof Error ? e.message : "Mislukt");
+              setDestroyMsg(e instanceof Error ? e.message : tr("common.mislukt_2"));
               setDialog(null);
             }
           }}
         >
-          <p>De gast en al zijn schijven worden gewist, ook uit back-upjobs, replicatie en HA. Back-ups op PBS blijven bestaan.</p>
+          <p>{tr("p.proxmox.gast.de_gast_en_al_zijn")}</p>
         </TypedConfirm>
       )}
     </div>
@@ -312,11 +296,10 @@ function Overview({ ctx, colors }: { ctx: GuestCtx; colors: Record<string, strin
     <div className="space-y-4">
       {changes.length > 0 && running && (
         <Alert kind="info">
-          Wacht op een herstart van de gast: {changes.map((c) => (c.delete ? `${c.key} weg` : c.key)).join(", ")}.{" "}
+          {tr("p.proxmox.gast.wacht_op_een_herstart_van")}{" "}{changes.map((c) => (c.delete ? `${c.key} weg` : c.key)).join(", ")}.{" "}
           {ctx.isAdmin && (
             <button type="button" className="underline" onClick={() => void ctx.run({ method: "create", path: `${path}/status/reboot` })}>
-              Nu herstarten
-            </button>
+              {tr("p.proxmox.gast.nu_herstarten")}</button>
           )}
         </Alert>
       )}
@@ -326,22 +309,22 @@ function Overview({ ctx, colors }: { ctx: GuestCtx; colors: Record<string, strin
             {running ? <Meter value={(st?.cpu ?? 0) * 100} warn={80} crit={95} /> : null}
             <span className="text-xs text-slate-500">{st?.cpus ?? config.cores} vCPU</span>
           </Stat>
-          <Stat label="Geheugen">
+          <Stat label={tr("common.geheugen")}>
             {running ? <Meter value={pct(st?.mem ?? 0, st?.maxmem ?? 0)} /> : null}
             <span className="text-xs text-slate-500">
               {running ? `${formatBytes(st?.mem ?? 0)} van ` : ""}
               {formatBytes(st?.maxmem ?? 0)}
             </span>
           </Stat>
-          <Stat label="Schijf">
+          <Stat label={tr("common.schijf_2")}>
             {type === "lxc" && running && (st?.maxdisk ?? 0) > 0 ? <Meter value={pct(st?.disk ?? 0, st?.maxdisk ?? 0)} /> : null}
             <span className="text-xs text-slate-500">{formatBytes(st?.maxdisk ?? 0)}</span>
           </Stat>
-          <Stat label="Draait">{running ? uptime(st?.uptime ?? 0) : "–"}</Stat>
-          <Stat label="Netwerk">
+          <Stat label={tr("common.draait")}>{running ? uptime(st?.uptime ?? 0) : "–"}</Stat>
+          <Stat label={tr("common.netwerk")}>
             {running ? `↓ ${formatBytes(st?.netin ?? 0)} · ↑ ${formatBytes(st?.netout ?? 0)}` : "–"}
           </Stat>
-          <Stat label="Adressen">
+          <Stat label={tr("common.adressen")}>
             {ips.length > 0 ? (
               ips.map((ip) => (
                 <div key={ip} className="font-mono text-xs">
@@ -349,18 +332,18 @@ function Overview({ ctx, colors }: { ctx: GuestCtx; colors: Record<string, strin
                 </div>
               ))
             ) : (
-              <span className="text-xs text-slate-500">{type === "qemu" && running ? "Zonder QEMU guest agent onbekend" : "–"}</span>
+              <span className="text-xs text-slate-500">{type === "qemu" && running ? tr("p.proxmox.gast.zonder_qemu_guest_agent_onbekend") : "–"}</span>
             )}
           </Stat>
-          <Stat label="Tags">
+          <Stat label={tr("common.tags")}>
             <TagChips tags={splitTags(String(config.tags ?? ""))} colors={colors} />
-            {!config.tags && <span className="text-xs text-slate-500">geen (aanpassen bij Opties)</span>}
+            {!config.tags && <span className="text-xs text-slate-500">{tr("p.proxmox.gast.geen_aanpassen_bij_opties")}</span>}
           </Stat>
-          <Stat label="HA">{st?.ha?.managed ? `${st.ha.state}${st.ha.group ? ` · ${st.ha.group}` : ""}` : "niet onder HA"}</Stat>
+          <Stat label="HA">{st?.ha?.managed ? `${st.ha.state}${st.ha.group ? ` · ${st.ha.group}` : ""}` : tr("p.proxmox.gast.niet_onder_ha")}</Stat>
         </div>
       </Card>
       {config.description && (
-        <Card title="Beschrijving">
+        <Card title={tr("common.beschrijving")}>
           <p className="text-sm whitespace-pre-wrap">{String(config.description)}</p>
         </Card>
       )}

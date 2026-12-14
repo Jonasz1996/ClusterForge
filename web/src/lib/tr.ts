@@ -6,13 +6,16 @@ import nl from "@/locales/nl.json";
 // not-found.tsx of gedeelde onderdelen). De taal zet useLocaleSync.
 
 export const dictionaries: Record<string, Record<string, string>> = { en, nl };
-export type Vars = Record<string, string | number>;
+// Zoals in JSX: undefined, null en true/false tonen niets.
+export type Vars = Record<string, string | number | boolean | null | undefined>;
 export const storageKey = "cf-locale";
+
+const show = (v: Vars[string]) => (v == null || typeof v === "boolean" ? "" : String(v));
 
 export function translate(locale: string, key: string, vars?: Vars): string {
   const s = dictionaries[locale]?.[key] ?? dictionaries.en[key] ?? key;
   if (!vars) return s;
-  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+  return s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? show(vars[k]) : m));
 }
 
 function storedLocale(): string | undefined {

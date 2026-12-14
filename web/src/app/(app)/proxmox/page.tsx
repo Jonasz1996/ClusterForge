@@ -26,6 +26,7 @@ import {
   type ProxmoxHost,
   type ProxmoxStorage,
 } from "@/lib/proxmox";
+import { tr } from "@/lib/tr";
 
 export default function ProxmoxPage() {
   const conns = useProxmoxConnections();
@@ -37,29 +38,27 @@ export default function ProxmoxPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Proxmox via de API-koppeling"
-        description="Hosts, VM's en containers via een API-token, met start, stop, snapshot en migratie. Voor volledig beheer via de agents op de hosts: Datacenter en Hosts en gasten."
+        title={tr("p.proxmox.proxmox_via_de_api_koppeling")}
+        description={tr("p.proxmox.hosts_vm_s_en_containers")}
         actions={
           <div className="flex items-center gap-3">
             <Link href="/proxmox/hosts" className="text-sm text-brand-700 hover:underline dark:text-brand-300">
-              Hosts met agent (pct/qm) →
-            </Link>
-            {isAdmin && enabled && !adding && <Button onClick={() => setAdding(true)}>Proxmox koppelen</Button>}
+              {tr("p.proxmox.hosts_met_agent_pct_qm")}</Link>
+            {isAdmin && enabled && !adding && <Button onClick={() => setAdding(true)}>{tr("p.proxmox.proxmox_koppelen")}</Button>}
           </div>
         }
       />
       {!enabled && (
         <Alert kind="info">
-          De server heeft nog geen masterkey om het API-token van Proxmox versleuteld te bewaren. Zet{" "}
-          <code className="font-mono">CF_MASTER_KEY</code> in de omgeving van de server (maak er een met{" "}
-          <code className="font-mono">openssl rand -hex 32</code>) en herstart hem.
-        </Alert>
+          {tr("p.proxmox.de_server_heeft_nog_geen")}{" "}
+          <code className="font-mono">CF_MASTER_KEY</code> {" "}{tr("p.proxmox.in_de_omgeving_van_de")}{" "}
+          <code className="font-mono">openssl rand -hex 32</code>{tr("p.proxmox.en_herstart_hem")}</Alert>
       )}
       {adding && (
-        <Card title="Proxmox koppelen">
+        <Card title={tr("p.proxmox.proxmox_koppelen")}>
           <TokenHelp />
           <ConnectionForm
-            submitLabel="Koppelen"
+            submitLabel={tr("common.koppelen")}
             onCancel={() => setAdding(false)}
             onSubmit={async (v) => {
               await create.mutateAsync(v);
@@ -72,8 +71,8 @@ export default function ProxmoxPage() {
       <QueryState q={conns}>
         {conns.data && conns.data.items.length === 0 && !adding && (
           <Empty>
-            Nog geen Proxmox gekoppeld.{" "}
-            {isAdmin && enabled && "Maak in Proxmox een API-token voor ClusterForge en koppel het hier."}
+            {tr("p.proxmox.nog_geen_proxmox_gekoppeld")}{" "}
+            {isAdmin && enabled && tr("p.proxmox.maak_in_proxmox_een_api")}
           </Empty>
         )}
         {conns.data?.items.map((c) => <ConnectionSection key={c.id} conn={c} isAdmin={isAdmin} />)}
@@ -86,16 +85,14 @@ export default function ProxmoxPage() {
 function TokenHelp() {
   return (
     <details className="mb-4 rounded-md bg-slate-50 p-3 text-sm dark:bg-slate-800/50">
-      <summary className="cursor-pointer font-medium">Zo maak je het API-token in Proxmox</summary>
-      <p className="mt-2 text-slate-600 dark:text-slate-400">Voer dit uit op één Proxmox-host, als root:</p>
+      <summary className="cursor-pointer font-medium">{tr("p.proxmox.zo_maak_je_het_api")}</summary>
+      <p className="mt-2 text-slate-600 dark:text-slate-400">{tr("p.proxmox.voer_dit_uit_op_een")}</p>
       <pre className="mt-2 rounded bg-slate-900 p-3 font-mono text-xs whitespace-pre-wrap text-slate-100">{`pveum role add ClusterForge --privs "VM.Audit VM.PowerMgmt VM.Snapshot VM.Migrate Sys.Audit Datastore.Audit Datastore.AllocateSpace"
 pveum user add clusterforge@pve --comment "ClusterForge"
 pveum acl modify / --users clusterforge@pve --roles ClusterForge
 pveum user token add clusterforge@pve cf --privsep 0`}</pre>
       <p className="mt-2 text-slate-600 dark:text-slate-400">
-        Het laatste commando toont het secret één keer. De vingerafdruk van het certificaat staat bij Host → System → Certificates,
-        of haal hem hieronder op.
-      </p>
+        {tr("p.proxmox.het_laatste_commando_toont_het")}</p>
     </details>
   );
 }
@@ -117,43 +114,39 @@ function ConnectionSection({ conn, isAdmin }: { conn: ProxmoxConnection; isAdmin
           <h2 className="text-lg font-semibold">{conn.name}</h2>
           <p className="text-sm text-slate-500">
             {conn.api_url}
-            {conn.pve_version && ` · Proxmox VE ${conn.pve_version}`} · gesynchroniseerd {ago(conn.last_sync_at)}
-          </p>
+            {conn.pve_version && ` · Proxmox VE ${conn.pve_version}`} {" "}{tr("p.proxmox.gesynchroniseerd", { ago: ago(conn.last_sync_at) })}</p>
         </div>
         {isAdmin && !editing && (
           <div className="flex gap-2">
             <Button variant="secondary" disabled={sync.isPending} onClick={() => sync.mutate(conn.id)}>
-              {sync.isPending ? "Syncen…" : "Nu syncen"}
+              {sync.isPending ? tr("p.proxmox.syncen") : tr("p.proxmox.nu_syncen")}
             </Button>
             <Button variant="secondary" onClick={() => setEditing(true)}>
-              Bewerken
-            </Button>
+              {tr("common.bewerken")}</Button>
             <Button
               variant="ghost"
               disabled={remove.isPending}
               onClick={async () => {
-                if (await askConfirm(`Koppeling met ${conn.name} verwijderen? Nodes blijven bestaan, alleen hun koppeling met Proxmox verdwijnt.`))
+                if (await askConfirm(tr("p.proxmox.koppeling_met_verwijderen_nodes_blijven", { name: conn.name })))
                   remove.mutate(conn.id);
               }}
             >
-              Verwijderen
-            </Button>
+              {tr("common.verwijderen")}</Button>
           </div>
         )}
       </div>
 
       {conn.last_error && (
         <Alert>
-          De laatste sync mislukte: {conn.last_error}
-          {/[.!?]$/.test(conn.last_error) ? "" : "."}
-          {conn.last_sync_at && <span> De gegevens hieronder zijn van {ago(conn.last_sync_at)}.</span>}
+          {tr("p.proxmox.de_laatste_sync_mislukte", { last_error: conn.last_error })}{/[.!?]$/.test(conn.last_error) ? "" : "."}
+          {conn.last_sync_at && <span> {" "}{tr("p.proxmox.de_gegevens_hieronder_zijn_van", { ago: ago(conn.last_sync_at) })}</span>}
         </Alert>
       )}
       {editing && (
         <Card title={`${conn.name} bewerken`}>
           <ConnectionForm
             initial={conn}
-            submitLabel="Opslaan"
+            submitLabel={tr("common.opslaan")}
             onCancel={() => setEditing(false)}
             onSubmit={async (v) => {
               await update.mutateAsync({ ...v, token_secret: v.token_secret || undefined });
@@ -166,10 +159,9 @@ function ConnectionSection({ conn, isAdmin }: { conn: ProxmoxConnection; isAdmin
         <Alert kind={result.kind === "success" ? "success" : "error"}>
           {result.kind === "success" ? (
             <>
-              Taak gestart: {result.job.title}.{" "}
+              {tr("common.taak_gestart_2", { title: result.job.title })}{" "}
               <Link href={`/taken/detail?id=${result.job.id}`} className="font-medium underline">
-                Volgen
-              </Link>
+                {tr("common.volgen")}</Link>
             </>
           ) : (
             result.message
@@ -189,12 +181,11 @@ function ConnectionSection({ conn, isAdmin }: { conn: ProxmoxConnection; isAdmin
       </QueryState>
 
       {(jobs.data?.length ?? 0) > 0 && (
-        <Card title="Recente taken">
+        <Card title={tr("p.proxmox.recente_taken")}>
           <JobList jobs={jobs.data!} />
           <div className="mt-3 text-right text-sm">
             <Link href="/taken" className="text-brand-600 hover:underline dark:text-brand-500">
-              Alle taken →
-            </Link>
+              {tr("p.proxmox.alle_taken")}</Link>
           </div>
         </Card>
       )}
@@ -224,30 +215,29 @@ function Hosts({ hosts }: { hosts: ProxmoxHost[] }) {
           <Card key={h.name}>
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">{h.name}</span>
-              <Badge tone={h.status === "online" ? "green" : "red"}>{h.status === "online" ? "Online" : "Offline"}</Badge>
+              <Badge tone={h.status === "online" ? "green" : "red"}>{h.status === "online" ? tr("common.online") : tr("common.offline_2")}</Badge>
             </div>
             {h.status === "online" ? (
               <div className="mt-3 space-y-2 text-xs text-slate-600 dark:text-slate-400">
                 <div>
                   <div className="mb-1 flex justify-between">
-                    <span>CPU · {h.maxcpu} cores</span>
+                    <span>{tr("p.proxmox.cpu_cores", { maxcpu: h.maxcpu })}</span>
                     <span className="tabular-nums">{cpu}%</span>
                   </div>
                   <Bar pct={cpu} />
                 </div>
                 <div>
                   <div className="mb-1 flex justify-between">
-                    <span>Geheugen</span>
+                    <span>{tr("common.geheugen")}</span>
                     <span className="tabular-nums">
-                      {formatBytes(h.mem)} van {formatBytes(h.maxmem)}
-                    </span>
+                      {tr("common.van_3", { formatBytes: formatBytes(h.mem), formatBytes2: formatBytes(h.maxmem) })}</span>
                   </div>
                   <Bar pct={mem} />
                 </div>
-                <div>Uptime {formatDuration(h.uptime)}</div>
+                <div>{tr("p.proxmox.uptime", { formatDuration: formatDuration(h.uptime) })}</div>
               </div>
             ) : (
-              <p className="mt-3 text-xs text-slate-500">Proxmox kan deze host niet bereiken.</p>
+              <p className="mt-3 text-xs text-slate-500">{tr("p.proxmox.proxmox_kan_deze_host_niet")}</p>
             )}
           </Card>
         );
@@ -289,35 +279,35 @@ function Guests({
   }, [guests, search, filter]);
 
   return (
-    <Card title={`VM's en containers (${guests.filter((g) => !g.template).length})`}>
+    <Card title={tr("p.proxmox.vm_s_en_containers", { count: guests.filter((g) => !g.template).length })}>
       <div className="mb-3 flex flex-wrap gap-2">
         <Input
           className="max-w-xs"
-          placeholder="Zoek op naam, VMID, host of tag"
+          placeholder={tr("p.proxmox.zoek_op_naam_vmid_host")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Zoeken"
+          aria-label={tr("common.zoeken")}
         />
-        <Select className="w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter">
-          <option value="">Alles</option>
-          <option value="running">Draait</option>
-          <option value="stopped">Uit</option>
-          <option value="template">Templates</option>
+        <Select className="w-auto" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr("common.filter")}>
+          <option value="">{tr("common.alles")}</option>
+          <option value="running">{tr("common.draait")}</option>
+          <option value="stopped">{tr("common.uit_2")}</option>
+          <option value="template">{tr("common.templates")}</option>
         </Select>
       </div>
       {shown.length === 0 ? (
-        <Empty>Geen VM&apos;s gevonden.</Empty>
+        <Empty>{tr("p.proxmox.geen_vm_s_gevonden")}</Empty>
       ) : (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead className="border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className={thClass}>VMID</th>
-                <th className={thClass}>Naam</th>
-                <th className={thClass}>Host</th>
-                <th className={thClass}>Status</th>
-                <th className={thClass}>Gebruik</th>
-                <th className={thClass}>Node</th>
+                <th className={thClass}>{tr("common.naam")}</th>
+                <th className={thClass}>{tr("common.host")}</th>
+                <th className={thClass}>{tr("common.status")}</th>
+                <th className={thClass}>{tr("common.gebruik")}</th>
+                <th className={thClass}>{tr("common.node")}</th>
                 {isAdmin && <th className={thClass} />}
               </tr>
             </thead>
@@ -329,10 +319,10 @@ function Guests({
                     <td className={`${tdClass} tabular-nums text-slate-500`}>{g.vmid}</td>
                     <td className={tdClass}>
                       <span className="font-medium">{g.name || "–"}</span>{" "}
-                      <span className="text-xs text-slate-400">{g.type === "lxc" ? "container" : "VM"}</span>
+                      <span className="text-xs text-slate-400">{g.type === "lxc" ? tr("common.container_2") : "VM"}</span>
                       {g.sandbox && (
-                        <span className="ml-1" title="Tijdelijke VM van een back-upcontrole; ClusterForge start en verwijdert hem zelf">
-                          <Badge tone="blue">Sandbox</Badge>
+                        <span className="ml-1" title={tr("p.proxmox.tijdelijke_vm_van_een_back")}>
+                          <Badge tone="blue">{tr("common.sandbox")}</Badge>
                         </span>
                       )}
                       {g.tags.length > 0 && (
@@ -344,7 +334,7 @@ function Guests({
                     <td className={tdClass}>{g.host}</td>
                     <td className={tdClass}>
                       {g.template ? (
-                        <Badge>Template</Badge>
+                        <Badge>{tr("common.template")}</Badge>
                       ) : (
                         <Badge tone={st.tone}>
                           {st.label}
@@ -355,8 +345,7 @@ function Guests({
                     <td className={`${tdClass} text-xs whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400`}>
                       {g.status === "running" ? (
                         <>
-                          {Math.round(g.cpu * 100)}% van {g.maxcpu} CPU
-                          <div>
+                          {tr("p.proxmox.van_cpu", { Math: Math.round(g.cpu * 100), maxcpu: g.maxcpu })}<div>
                             {formatBytes(g.mem)} / {formatBytes(g.maxmem)}
                           </div>
                         </>
@@ -413,7 +402,7 @@ function NodeCell({ conn, guest, nodes, isAdmin }: { conn: ProxmoxConnection; gu
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Mislukt");
+      setError(e instanceof Error ? e.message : tr("common.mislukt_2"));
     }
   };
   return (
@@ -425,8 +414,7 @@ function NodeCell({ conn, guest, nodes, isAdmin }: { conn: ProxmoxConnection; gu
           disabled={busy}
           onClick={() => void run(() => update.mutateAsync({ id: match.id, body: { proxmox: link } }))}
         >
-          Koppelen aan {match.hostname}
-        </Button>
+          {tr("p.proxmox.koppelen_aan", { hostname: match.hostname })}</Button>
       ) : (
         <Button
           variant="ghost"
@@ -434,8 +422,7 @@ function NodeCell({ conn, guest, nodes, isAdmin }: { conn: ProxmoxConnection; gu
           disabled={busy || guest.name === ""}
           onClick={() => void run(() => create.mutateAsync({ hostname: guest.name, proxmox: link }))}
         >
-          Opnemen als node
-        </Button>
+          {tr("p.proxmox.opnemen_als_node")}</Button>
       )}
       {error && <div className="mt-1 text-xs text-red-700 dark:text-red-300">{error}</div>}
     </div>
@@ -452,15 +439,15 @@ function Storages({ storages }: { storages: ProxmoxStorage[] }) {
     return true;
   });
   return (
-    <Card title="Storage">
+    <Card title={tr("common.storage")}>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead className="border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className={thClass}>Naam</th>
-              <th className={thClass}>Host</th>
-              <th className={thClass}>Type</th>
-              <th className={thClass}>Gebruik</th>
+              <th className={thClass}>{tr("common.naam")}</th>
+              <th className={thClass}>{tr("common.host")}</th>
+              <th className={thClass}>{tr("common.type")}</th>
+              <th className={thClass}>{tr("common.gebruik")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -469,13 +456,12 @@ function Storages({ storages }: { storages: ProxmoxStorage[] }) {
               return (
                 <tr key={`${s.host}/${s.name}`}>
                   <td className={`${tdClass} font-medium`}>{s.name}</td>
-                  <td className={tdClass}>{s.shared ? <Badge tone="blue">Gedeeld</Badge> : s.host}</td>
+                  <td className={tdClass}>{s.shared ? <Badge tone="blue">{tr("p.proxmox.gedeeld")}</Badge> : s.host}</td>
                   <td className={tdClass}>{s.type}</td>
                   <td className={`${tdClass} w-48`}>
                     <Bar pct={pct} />
                     <div className="mt-1 text-xs text-slate-500 tabular-nums">
-                      {formatBytes(s.disk)} van {formatBytes(s.maxdisk)} ({pct}%)
-                    </div>
+                      {tr("p.proxmox.van", { formatBytes: formatBytes(s.disk), formatBytes2: formatBytes(s.maxdisk), pct })}</div>
                   </td>
                 </tr>
               );

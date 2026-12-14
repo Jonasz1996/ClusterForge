@@ -5,8 +5,9 @@ import { useState } from "react";
 import { ago, tableClass, tdClass, thClass } from "@/components/inventory/bits";
 import { Alert, Badge, Card, cx } from "@/components/ui";
 import { ifaceType, useHostNetwork, type HostInterface } from "@/lib/map";
+import { tr } from "@/lib/tr";
 
-const typeOrder = ["bridge", "OVSBridge", "bond", "OVSBond", "vlan", "eth"];
+const typeOrder = ["bridge", tr("c.proxmox.hostnetworkcard.ovsbridge"), "bond", tr("c.proxmox.hostnetworkcard.ovsbond"), "vlan", "eth"];
 
 function rank(i: HostInterface) {
   const r = typeOrder.indexOf(i.type);
@@ -28,19 +29,16 @@ export function HostNetworkCard({ connectionId }: { connectionId: string }) {
     <Card
       title={
         <span className="flex items-center justify-between gap-2">
-          Netwerk
-          <Link href="/kaart?laag=netwerk" className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500">
-            Op de kaart →
-          </Link>
+          {tr("common.netwerk")}<Link href="/kaart?laag=netwerk" className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500">
+            {tr("c.proxmox.hostnetworkcard.op_de_kaart")}</Link>
         </span>
       }
     >
       {q.isLoading ? (
-        <p className="text-sm text-slate-500">Laden…</p>
+        <p className="text-sm text-slate-500">{tr("common.laden")}</p>
       ) : hosts.length === 0 ? (
         <p className="text-sm text-slate-500">
-          Het netwerk van de hosts is nog niet gelezen. ClusterForge leest het na een geslaagde sync, en daarna elke tien minuten.
-        </p>
+          {tr("c.proxmox.hostnetworkcard.het_netwerk_van_de_hosts")}</p>
       ) : (
         <div className="space-y-3">
           {hosts.length > 1 && (
@@ -67,20 +65,19 @@ export function HostNetworkCard({ connectionId }: { connectionId: string }) {
           )}
           {cur?.error && (
             <Alert>
-              Het netwerk van {cur.host} lezen mislukte: {cur.error}. Wat hieronder staat, is van daarvoor.
-            </Alert>
+              {tr("c.proxmox.hostnetworkcard.het_netwerk_van_lezen_mislukte", { host: cur.host, error: cur.error })}</Alert>
           )}
           {ifaces.length === 0 ? (
-            <p className="text-sm text-slate-500">Geen interfaces.</p>
+            <p className="text-sm text-slate-500">{tr("c.proxmox.hostnetworkcard.geen_interfaces")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className={tableClass}>
                 <thead className="border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className={thClass}>Interface</th>
-                    <th className={thClass}>Soort</th>
-                    <th className={thClass}>Poorten of onderlaag</th>
-                    <th className={thClass}>Adres</th>
+                    <th className={thClass}>{tr("common.interface")}</th>
+                    <th className={thClass}>{tr("common.soort")}</th>
+                    <th className={thClass}>{tr("c.proxmox.hostnetworkcard.poorten_of_onderlaag")}</th>
+                    <th className={thClass}>{tr("common.adres")}</th>
                     <th className={thClass} />
                   </tr>
                 </thead>
@@ -100,11 +97,11 @@ export function HostNetworkCard({ connectionId }: { connectionId: string }) {
                       </td>
                       <td className={cx(tdClass, "font-mono text-xs")}>
                         {[i.cidr, i.cidr6].filter(Boolean).join(", ") || "–"}
-                        {i.gateway && <div className="text-[11px] text-slate-500">gateway {i.gateway}</div>}
+                        {i.gateway && <div className="text-[11px] text-slate-500">{tr("c.proxmox.hostnetworkcard.gateway", { gateway: i.gateway })}</div>}
                       </td>
                       <td className={cx(tdClass, "text-right whitespace-nowrap")}>
-                        {i.vlan_aware && <Badge tone="blue">VLAN-aware</Badge>}{" "}
-                        {i.mtu && i.mtu !== 1500 ? <Badge>mtu {i.mtu}</Badge> : null} {!i.active && <Badge>niet actief</Badge>}
+                        {i.vlan_aware && <Badge tone="blue">{tr("c.proxmox.hostnetworkcard.vlan_aware")}</Badge>}{" "}
+                        {i.mtu && i.mtu !== 1500 ? <Badge>{tr("c.proxmox.hostnetworkcard.mtu", { mtu: i.mtu })}</Badge> : null} {!i.active && <Badge>{tr("common.niet_actief")}</Badge>}
                       </td>
                     </tr>
                   ))}
@@ -112,7 +109,7 @@ export function HostNetworkCard({ connectionId }: { connectionId: string }) {
               </table>
             </div>
           )}
-          {cur && <p className="text-xs text-slate-500">Gelezen {ago(cur.read_at)}.</p>}
+          {cur && <p className="text-xs text-slate-500">{tr("c.proxmox.hostnetworkcard.gelezen", { ago: ago(cur.read_at) })}</p>}
         </div>
       )}
     </Card>

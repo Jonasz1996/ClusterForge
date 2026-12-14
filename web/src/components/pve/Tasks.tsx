@@ -8,14 +8,15 @@ import { useCallRunner } from "@/components/pve/bits";
 import { Badge, Button, cx } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { taskFailed, taskTypeLabel, usePveGet, type PveTask } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "medium" });
 
 export function TaskStatus({ t }: { t: PveTask }) {
-  if (t.endtime === undefined || t.endtime === null) return <Badge tone="blue">Loopt</Badge>;
+  if (t.endtime === undefined || t.endtime === null) return <Badge tone="blue">{tr("common.loopt_2")}</Badge>;
   if (t.status === "OK") return <Badge tone="green">OK</Badge>;
-  if (t.status?.startsWith("WARNINGS")) return <Badge tone="amber">{t.status.replace("WARNINGS:", "Waarschuwingen:")}</Badge>;
-  return <Badge tone="red">{t.status || "Mislukt"}</Badge>;
+  if (t.status?.startsWith("WARNINGS")) return <Badge tone="amber">{t.status.replace("WARNINGS:", tr("c.pve.tasks.waarschuwingen"))}</Badge>;
+  return <Badge tone="red">{t.status || tr("common.mislukt_2")}</Badge>;
 }
 
 // PveTaskTable toont taken van Proxmox; een klik opent het log.
@@ -27,19 +28,19 @@ export function PveTaskTable({ dc, tasks, compact = false }: { dc: string; tasks
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5_000);
     return () => clearInterval(t);
   }, []);
-  if (tasks.length === 0) return <Empty>Geen taken.</Empty>;
+  if (tasks.length === 0) return <Empty>{tr("common.geen_taken")}</Empty>;
   return (
     <>
       <div className="relative -mx-4 overflow-x-auto sm:mx-0">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Begin</th>
-              <th className={thClass}>Taak</th>
-              <th className={cx(thClass, compact && "hidden sm:table-cell")}>Host</th>
-              {!compact && <th className={cx(thClass, "hidden md:table-cell")}>Door</th>}
-              <th className={thClass}>Duur</th>
-              <th className={thClass}>Uitkomst</th>
+              <th className={thClass}>{tr("c.pve.tasks.begin")}</th>
+              <th className={thClass}>{tr("common.taak_2")}</th>
+              <th className={cx(thClass, compact && "hidden sm:table-cell")}>{tr("common.host")}</th>
+              {!compact && <th className={cx(thClass, "hidden md:table-cell")}>{tr("common.door")}</th>}
+              <th className={thClass}>{tr("common.duur")}</th>
+              <th className={thClass}>{tr("common.uitkomst")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -83,7 +84,7 @@ export function TaskLog({ dc, task, onClose }: { dc: string; task: PveTask; onCl
   const { run, pending, banner } = useCallRunner(dc);
   const live = status.data ? status.data.status === "running" : running;
   return (
-    <Modal title={`${taskTypeLabel(task.type)}${task.id ? " " + task.id : ""} op ${task.node}`} onClose={onClose} wide>
+    <Modal title={tr("c.pve.tasks.op", { taskTypeLabel: taskTypeLabel(task.type), v: task.id ? " " + task.id : "", node: task.node })} onClose={onClose} wide>
       <div className="space-y-3">
         {banner}
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
@@ -94,7 +95,7 @@ export function TaskLog({ dc, task, onClose }: { dc: string; task: PveTask; onCl
               {status.data.exitstatus}
             </Badge>
           )}
-          {live && <Badge tone="blue">Loopt</Badge>}
+          {live && <Badge tone="blue">{tr("common.loopt_2")}</Badge>}
         </div>
         <QueryState q={log}>
           <pre className="max-h-[60vh] overflow-auto rounded-md bg-slate-950 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-100">
@@ -108,17 +109,15 @@ export function TaskLog({ dc, task, onClose }: { dc: string; task: PveTask; onCl
                 variant="secondary-danger"
                 disabled={pending}
                 onClick={async () => {
-                  if (await askConfirm("Deze Proxmox-taak stoppen?", { danger: true, confirmLabel: "Taak stoppen" }))
+                  if (await askConfirm(tr("c.pve.tasks.deze_proxmox_taak_stoppen"), { danger: true, confirmLabel: tr("common.taak_stoppen") }))
                     void run({ method: "delete", path: base });
                 }}
               >
-                Taak stoppen
-              </Button>
+                {tr("common.taak_stoppen")}</Button>
             )}
           </div>
           <Button variant="secondary" onClick={onClose}>
-            Sluiten
-          </Button>
+            {tr("common.sluiten")}</Button>
         </div>
       </div>
     </Modal>

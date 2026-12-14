@@ -8,6 +8,7 @@ import { Check, FormModal } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { propKV, usePveGet, type AcmeAccount, type AcmeChallenge, type AcmeDirectory, type AcmePlugin, type CertInfo, type Datacenter, type NodeConfig } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Certificaten van de Proxmox-webinterface (fase 26 M6): wat er nu op elke
 // host staat, ACME (Let's Encrypt) met accounts en DNS-plugins, of een
@@ -16,7 +17,7 @@ import { propKV, usePveGet, type AcmeAccount, type AcmeChallenge, type AcmeDirec
 export default function CertificatesPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Certificaten" description="Het certificaat van de Proxmox-webinterface op elke host, automatisch via ACME (Let's Encrypt) of een eigen certificaat." />
+      <PageHeader title={tr("common.certificaten")} description={tr("p.proxmox.certificaten.het_certificaat_van_de_proxmox")} />
       <Suspense>
         <DatacenterGate>{(dc) => <CertView key={dc.id} dc={dc} />}</DatacenterGate>
       </Suspense>
@@ -64,21 +65,21 @@ function HostCert({ dc, node, isAdmin, run, pending }: { dc: Datacenter; node: s
             <ActionMenu
               disabled={pending}
               items={[
-                { label: "ACME-domeinen instellen", onClick: () => setDialog("acme") },
-                ...(domains.length ? [{ label: "Certificaat nu bestellen", onClick: () => void run({ method: "create", path: `/nodes/${node}/certificates/acme/certificate`, params: { force: "1" } }) }] : []),
-                { label: "Eigen certificaat zetten", onClick: () => setDialog("custom") },
+                { label: tr("p.proxmox.certificaten.acme_domeinen_instellen"), onClick: () => setDialog("acme") },
+                ...(domains.length ? [{ label: tr("p.proxmox.certificaten.certificaat_nu_bestellen"), onClick: () => void run({ method: "create", path: `/nodes/${node}/certificates/acme/certificate`, params: { force: "1" } }) }] : []),
+                { label: tr("p.proxmox.certificaten.eigen_certificaat_zetten"), onClick: () => setDialog("custom") },
                 ...(custom
                   ? [
                       {
-                        label: "Terug naar het eigen Proxmox-certificaat",
+                        label: tr("p.proxmox.certificaten.terug_naar_het_eigen_proxmox"),
                         onClick: async () => {
-                          if (await askConfirm(`Het certificaat van ${node} weghalen? De webinterface gebruikt dan weer het zelfondertekende certificaat van Proxmox.`))
+                          if (await askConfirm(tr("p.proxmox.certificaten.het_certificaat_van_weghalen_de", { node })))
                             void run({ method: "delete", path: `/nodes/${node}/certificates/custom`, params: { restart: "1" } });
                         },
                       },
                     ]
                   : []),
-                ...(domains.length && custom ? [{ label: "ACME-certificaat intrekken…", onClick: () => setDialog("revoke"), danger: true }] : []),
+                ...(domains.length && custom ? [{ label: tr("p.proxmox.certificaten.acme_certificaat_intrekken"), onClick: () => setDialog("revoke"), danger: true }] : []),
               ]}
             />
           )}
@@ -87,50 +88,49 @@ function HostCert({ dc, node, isAdmin, run, pending }: { dc: Datacenter; node: s
     >
       <QueryState q={info}>
         {!active ? (
-          <Empty>Geen certificaat gevonden.</Empty>
+          <Empty>{tr("p.proxmox.certificaten.geen_certificaat_gevonden")}</Empty>
         ) : (
           <div className="grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <p>
-                <span className="text-slate-500">Voor: </span>
+                <span className="text-slate-500">{tr("p.proxmox.certificaten.voor")}{" "}</span>
                 {(active.san ?? []).join(", ") || active.subject}
               </p>
               <p>
-                <span className="text-slate-500">Uitgever: </span>
+                <span className="text-slate-500">{tr("p.proxmox.certificaten.uitgever")}{" "}</span>
                 {active.issuer?.replace(/^.*CN\s*=\s*/, "")}
               </p>
             </div>
             <div>
               <p>
-                <span className="text-slate-500">Geldig tot: </span>
+                <span className="text-slate-500">{tr("p.proxmox.certificaten.geldig_tot")}{" "}</span>
                 {active.notafter ? new Date(active.notafter * 1000).toLocaleDateString("nl-BE") : "–"}{" "}
-                {left !== undefined && <Badge tone={left < 0 ? "red" : left < 14 ? "amber" : "green"}>{left < 0 ? "verlopen" : `nog ${left} dagen`}</Badge>}
+                {left !== undefined && <Badge tone={left < 0 ? "red" : left < 14 ? "amber" : "green"}>{left < 0 ? tr("common.verlopen") : tr("p.proxmox.certificaten.nog_dagen", { left })}</Badge>}
               </p>
               <p>
-                <span className="text-slate-500">Soort: </span>
-                {custom ? (domains.length ? "ACME" : "eigen certificaat") : "zelfondertekend (Proxmox)"}
+                <span className="text-slate-500">{tr("p.proxmox.certificaten.soort")}{" "}</span>
+                {custom ? (domains.length ? "ACME" : tr("p.proxmox.certificaten.eigen_certificaat")) : "zelfondertekend (Proxmox)"}
               </p>
             </div>
           </div>
         )}
         {domains.length > 0 && (
           <p className="mt-2 text-xs text-slate-500">
-            ACME-domeinen: {domains.map((d) => `${d.domain ?? d[""]}${d.plugin ? ` (${d.plugin})` : " (http)"}`).join(", ")}. Proxmox vernieuwt zelf vanaf 30 dagen voor het verloopt; staat hier minder, dan lukt het vernieuwen niet (kijk in Syslog of Proxmox-taken).
-          </p>
+            {tr("p.proxmox.certificaten.acme_domeinen")}{" "}{domains.map((d) => `${d.domain ?? d[""]}${d.plugin ? ` (${d.plugin})` : " (http)"}`).join(", ")}{tr("p.proxmox.certificaten.proxmox_vernieuwt_zelf_vanaf_30")}</p>
         )}
       </QueryState>
       {dialog === "acme" && cfg.data && <AcmeDomainsDialog dc={dc} node={node} cfg={cfg.data} run={run} pending={pending} onClose={close} />}
       {dialog === "custom" && <CustomDialog node={node} run={run} pending={pending} onClose={close} />}
       {dialog === "revoke" && (
         <TypedConfirm
-          title={`ACME-certificaat van ${node} intrekken`}
+          title={tr("p.proxmox.certificaten.acme_certificaat_van_intrekken", { node })}
           expect={node}
-          confirmLabel="Intrekken"
+          confirmLabel={tr("common.intrekken")}
           pending={pending}
           onClose={close}
           onConfirm={(typed) => void run({ method: "delete", path: `/nodes/${node}/certificates/acme/certificate`, confirm: typed }).then((ok) => ok && close())}
         >
-          <p className="text-sm">Let&apos;s Encrypt trekt het certificaat in; browsers vertrouwen het niet meer. Gebruik dit alleen als de sleutel gelekt is.</p>
+          <p className="text-sm">{tr("p.proxmox.certificaten.let_s_encrypt_trekt_het")}</p>
         </TypedConfirm>
       )}
     </Card>
@@ -151,11 +151,11 @@ function AcmeDomainsDialog({ dc, node, cfg, run, pending, onClose }: { dc: Datac
   const dns = (plugins.data ?? []).filter((p) => p.type === "dns");
   const valid = rows.filter((r) => r.domain.trim());
   const error = valid.some((r) => !/^[A-Za-z0-9*][A-Za-z0-9.-]*\.[A-Za-z]{2,}$/.test(r.domain.trim()))
-    ? "Een domein ziet eruit als pve1.voorbeeld.be."
+    ? tr("p.proxmox.certificaten.een_domein_ziet_eruit_als")
     : valid.length > 6
-      ? "Proxmox neemt hoogstens 6 domeinen per host."
+      ? tr("p.proxmox.certificaten.proxmox_neemt_hoogstens_6_domeinen")
       : !(accounts.data ?? []).some((a) => a.name === account) && valid.length
-        ? "Maak eerst een ACME-account (onderaan de pagina)."
+        ? tr("p.proxmox.certificaten.maak_eerst_een_acme_account")
         : null;
   const submit = () => {
     const p: Record<string, string> = {};
@@ -171,37 +171,35 @@ function AcmeDomainsDialog({ dc, node, cfg, run, pending, onClose }: { dc: Datac
     void run({ method: "set", path: `/nodes/${node}/config`, params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title={`ACME op ${node}`} onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={pending} error={error} wide>
-      <Field label="Account" htmlFor="ac-acc">
+    <FormModal title={tr("p.proxmox.certificaten.acme_op", { node })} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error} wide>
+      <Field label={tr("p.proxmox.certificaten.account")} htmlFor="ac-acc">
         <Select id="ac-acc" value={account} onChange={(e) => setAccount(e.target.value)}>
           {(accounts.data ?? []).map((a) => (
             <option key={a.name}>{a.name}</option>
           ))}
-          {!(accounts.data ?? []).length && <option value="default">geen account</option>}
+          {!(accounts.data ?? []).length && <option value="default">{tr("p.proxmox.certificaten.geen_account")}</option>}
         </Select>
       </Field>
       <div className="space-y-2">
         {rows.map((r, i) => (
           <div key={i} className="grid gap-2 sm:grid-cols-[1fr_14rem_auto]">
-            <Input aria-label={`Domein ${i + 1}`} placeholder="pve1.voorbeeld.be" value={r.domain} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, domain: e.target.value } : x)))} />
-            <Select aria-label={`Controle ${i + 1}`} value={r.plugin} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, plugin: e.target.value } : x)))}>
-              <option value="">HTTP (poort 80 open naar deze host)</option>
+            <Input aria-label={tr("p.proxmox.certificaten.domein", { v: i + 1 })} placeholder="pve1.voorbeeld.be" value={r.domain} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, domain: e.target.value } : x)))} />
+            <Select aria-label={tr("p.proxmox.certificaten.controle", { v: i + 1 })} value={r.plugin} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, plugin: e.target.value } : x)))}>
+              <option value="">{tr("p.proxmox.certificaten.http_poort_80_open_naar")}</option>
               {dns.map((p) => (
                 <option key={p.plugin} value={p.plugin}>
-                  DNS via {p.plugin} ({p.api})
+                  {tr("p.proxmox.certificaten.dns_via", { plugin: p.plugin })}{p.api})
                 </option>
               ))}
             </Select>
             <Button variant="secondary" type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} disabled={rows.length === 1}>
-              Weg
-            </Button>
+              {tr("common.weg_2")}</Button>
           </div>
         ))}
         <Button variant="secondary" type="button" onClick={() => setRows([...rows, { domain: "", plugin: dns[0]?.plugin ?? "" }])} disabled={rows.length >= 6}>
-          Domein toevoegen
-        </Button>
+          {tr("p.proxmox.certificaten.domein_toevoegen")}</Button>
       </div>
-      <p className="text-xs text-slate-500">Voor een host binnen je LAN werkt de DNS-controle het best: dan hoeft niets van buitenaf naar binnen.</p>
+      <p className="text-xs text-slate-500">{tr("p.proxmox.certificaten.voor_een_host_binnen_je")}</p>
     </FormModal>
   );
 }
@@ -210,27 +208,27 @@ function CustomDialog({ node, run, pending, onClose }: { node: string; run: Runn
   const [cert, setCert] = useState("");
   const [key, setKey] = useState("");
   const error = !/-----BEGIN CERTIFICATE-----/.test(cert)
-    ? "Plak het certificaat in PEM-vorm (met de tussencertificaten erachter)."
+    ? tr("p.proxmox.certificaten.plak_het_certificaat_in_pem")
     : !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(key)
-      ? "Plak de privésleutel in PEM-vorm."
+      ? tr("p.proxmox.certificaten.plak_de_privesleutel_in_pem")
       : null;
   return (
     <FormModal
-      title={`Eigen certificaat op ${node}`}
+      title={tr("p.proxmox.certificaten.eigen_certificaat_op", { node })}
       onClose={onClose}
       onSubmit={() => void run({ method: "create", path: `/nodes/${node}/certificates/custom`, params: { certificates: cert.trim(), key: key.trim(), restart: "1", force: "1" } }).then((ok) => ok && onClose())}
-      submitLabel="Zetten"
+      submitLabel={tr("p.proxmox.certificaten.zetten")}
       disabled={pending}
       error={error}
       wide
     >
-      <Field label="Certificaat (PEM)" htmlFor="cc-c">
+      <Field label={tr("p.proxmox.certificaten.certificaat_pem")} htmlFor="cc-c">
         <Textarea id="cc-c" rows={6} value={cert} onChange={(e) => setCert(e.target.value)} className="font-mono text-xs" />
       </Field>
-      <Field label="Privésleutel (PEM)" htmlFor="cc-k" hint="Gaat versleuteld naar de host en komt nooit in een logboek">
+      <Field label={tr("p.proxmox.certificaten.privesleutel_pem")} htmlFor="cc-k" hint={tr("p.proxmox.certificaten.gaat_versleuteld_naar_de_host")}>
         <Textarea id="cc-k" rows={5} value={key} onChange={(e) => setKey(e.target.value)} className="font-mono text-xs" />
       </Field>
-      <p className="text-xs text-slate-500">De webinterface van {node} herstart even; open sessies blijven werken.</p>
+      <p className="text-xs text-slate-500">{tr("p.proxmox.certificaten.de_webinterface_van_herstart_even", { node })}</p>
     </FormModal>
   );
 }
@@ -245,16 +243,15 @@ function Acme({ dc, run, pending }: { dc: Datacenter; run: Runner; pending: bool
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>ACME-accounts</span>
+            <span>{tr("p.proxmox.certificaten.acme_accounts")}</span>
             <Button variant="secondary" disabled={pending} onClick={() => setDialog("account")}>
-              Toevoegen
-            </Button>
+              {tr("common.toevoegen")}</Button>
           </span>
         }
       >
         <QueryState q={accounts}>
           {(accounts.data ?? []).length === 0 ? (
-            <Empty>Nog geen account bij Let&apos;s Encrypt.</Empty>
+            <Empty>{tr("p.proxmox.certificaten.nog_geen_account_bij_let")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {accounts.data!.map((a) => (
@@ -264,12 +261,11 @@ function Acme({ dc, run, pending }: { dc: Datacenter; run: Runner; pending: bool
                     variant="secondary"
                     disabled={pending}
                     onClick={async () => {
-                      if (await askConfirm(`Account ${a.name} opzeggen bij de ACME-dienst? Hosts die het gebruiken, vernieuwen dan niet meer.`))
+                      if (await askConfirm(tr("p.proxmox.certificaten.account_opzeggen_bij_de_acme", { name: a.name })))
                         void run({ method: "delete", path: `/cluster/acme/account/${a.name}` });
                     }}
                   >
-                    Opzeggen
-                  </Button>
+                    {tr("p.proxmox.certificaten.opzeggen")}</Button>
                 </li>
               ))}
             </ul>
@@ -279,16 +275,15 @@ function Acme({ dc, run, pending }: { dc: Datacenter; run: Runner; pending: bool
       <Card
         title={
           <span className="flex items-center justify-between gap-2">
-            <span>DNS-plugins</span>
+            <span>{tr("p.proxmox.certificaten.dns_plugins")}</span>
             <Button variant="secondary" disabled={pending} onClick={() => setDialog("plugin")}>
-              Toevoegen
-            </Button>
+              {tr("common.toevoegen")}</Button>
           </span>
         }
       >
         <QueryState q={plugins}>
           {(plugins.data ?? []).filter((p) => p.type === "dns").length === 0 ? (
-            <Empty>Geen DNS-plugins. Met een plugin (bijvoorbeeld Cloudflare) bewijst Proxmox via DNS dat het domein van jou is.</Empty>
+            <Empty>{tr("p.proxmox.certificaten.geen_dns_plugins_met_een")}</Empty>
           ) : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {plugins
@@ -302,11 +297,10 @@ function Acme({ dc, run, pending }: { dc: Datacenter; run: Runner; pending: bool
                       variant="secondary"
                       disabled={pending}
                       onClick={async () => {
-                        if (await askConfirm(`Plugin ${p.plugin} weghalen?`)) void run({ method: "delete", path: `/cluster/acme/plugins/${p.plugin}` });
+                        if (await askConfirm(tr("p.proxmox.certificaten.plugin_weghalen", { plugin: p.plugin }))) void run({ method: "delete", path: `/cluster/acme/plugins/${p.plugin}` });
                       }}
                     >
-                      Weghalen
-                    </Button>
+                      {tr("common.weghalen")}</Button>
                   </li>
                 ))}
             </ul>
@@ -328,13 +322,13 @@ function AccountDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; t
   const tos = usePveGet<string>(dc.id, "/cluster/acme/tos", { params: { directory: dir }, refetch: false, enabled: !!dir });
   const [agree, setAgree] = useState(false);
   const error = !/^[A-Za-z0-9_-]{1,64}$/.test(name)
-    ? "Geef een naam (letters, cijfers, - en _)."
+    ? tr("p.proxmox.certificaten.geef_een_naam_letters_cijfers")
     : taken.includes(name)
-      ? "Die naam bestaat al."
+      ? tr("common.die_naam_bestaat_al")
       : !/^\S+@\S+\.\S+$/.test(contact)
-        ? "Geef een e-mailadres voor meldingen over verlopen."
+        ? tr("p.proxmox.certificaten.geef_een_e_mailadres_voor")
         : tos.data && !agree
-          ? "Ga akkoord met de voorwaarden van de ACME-dienst."
+          ? tr("p.proxmox.certificaten.ga_akkoord_met_de_voorwaarden")
           : null;
   const submit = () => {
     const p: Record<string, string> = { name, contact, directory: dir };
@@ -342,16 +336,16 @@ function AccountDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; t
     void run({ method: "create", path: "/cluster/acme/account", params: p }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="ACME-account toevoegen" onClose={onClose} onSubmit={submit} submitLabel="Registreren" disabled={pending} error={error}>
+    <FormModal title={tr("p.proxmox.certificaten.acme_account_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("p.proxmox.certificaten.registreren")} disabled={pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="aa-n">
+        <Field label={tr("common.naam")} htmlFor="aa-n">
           <Input id="aa-n" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="E-mail" htmlFor="aa-c">
+        <Field label={tr("common.e_mail")} htmlFor="aa-c">
           <Input id="aa-c" type="email" value={contact} onChange={(e) => setContact(e.target.value.trim())} />
         </Field>
       </div>
-      <Field label="Dienst" htmlFor="aa-d">
+      <Field label={tr("common.dienst")} htmlFor="aa-d">
         <Select id="aa-d" value={dir} onChange={(e) => (setDirectory(e.target.value), setAgree(false))}>
           {(dirs.data ?? []).map((d) => (
             <option key={d.url} value={d.url}>
@@ -362,10 +356,9 @@ function AccountDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; t
       </Field>
       {tos.data && (
         <Check id="aa-tos" checked={agree} onChange={setAgree}>
-          Ik ga akkoord met de{" "}
+          {tr("p.proxmox.certificaten.ik_ga_akkoord_met_de")}{" "}
           <a href={tos.data} target="_blank" rel="noreferrer" className="underline">
-            voorwaarden
-          </a>
+            {tr("p.proxmox.certificaten.voorwaarden")}</a>
           .
         </Check>
       )}
@@ -380,13 +373,13 @@ function PluginDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; ta
   const [api, setApi] = useState("cf");
   const [data, setData] = useState("");
   const error = !/^[A-Za-z0-9_-]{1,64}$/.test(id)
-    ? "Geef de plugin een naam."
+    ? tr("p.proxmox.certificaten.geef_de_plugin_een_naam")
     : taken.includes(id)
-      ? "Die naam bestaat al."
+      ? tr("common.die_naam_bestaat_al")
       : !data.trim()
-        ? "Vul de gegevens van de DNS-dienst in, één per regel (bijvoorbeeld CF_Token=…)."
+        ? tr("p.proxmox.certificaten.vul_de_gegevens_van_de")
         : data.split("\n").some((l) => l.trim() && !/^[A-Za-z_][A-Za-z0-9_]*=/.test(l.trim()))
-          ? "Elke regel is SLEUTEL=waarde."
+          ? tr("p.proxmox.certificaten.elke_regel_is_sleutel_waarde")
           : null;
   const submit = () => {
     const text = data
@@ -398,12 +391,12 @@ function PluginDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; ta
     void run({ method: "create", path: "/cluster/acme/plugins", params: { id, type: "dns", api, data: b64 } }).then((ok) => ok && onClose());
   };
   return (
-    <FormModal title="DNS-plugin toevoegen" onClose={onClose} onSubmit={submit} submitLabel="Opslaan" disabled={pending} error={error} wide>
+    <FormModal title={tr("p.proxmox.certificaten.dns_plugin_toevoegen")} onClose={onClose} onSubmit={submit} submitLabel={tr("common.opslaan")} disabled={pending} error={error} wide>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Naam" htmlFor="ap-n">
-          <Input id="ap-n" value={id} onChange={(e) => setId(e.target.value)} placeholder="cloudflare" />
+        <Field label={tr("common.naam")} htmlFor="ap-n">
+          <Input id="ap-n" value={id} onChange={(e) => setId(e.target.value)} placeholder={tr("p.proxmox.certificaten.cloudflare")} />
         </Field>
-        <Field label="DNS-dienst" htmlFor="ap-a">
+        <Field label={tr("p.proxmox.certificaten.dns_dienst")} htmlFor="ap-a">
           <Select id="ap-a" value={api} onChange={(e) => setApi(e.target.value)}>
             {apis.length ? (
               apis.map((a) => (
@@ -412,15 +405,15 @@ function PluginDialog({ dc, taken, run, pending, onClose }: { dc: Datacenter; ta
                 </option>
               ))
             ) : (
-              <option value="cf">Cloudflare</option>
+              <option value="cf">{tr("p.proxmox.certificaten.cloudflare_2")}</option>
             )}
           </Select>
         </Field>
       </div>
-      <Field label="Gegevens" htmlFor="ap-d" hint="Zoals in de documentatie van acme.sh voor deze dienst, bijvoorbeeld CF_Token=… en CF_Account_ID=…">
+      <Field label={tr("p.proxmox.certificaten.gegevens")} htmlFor="ap-d" hint={tr("p.proxmox.certificaten.zoals_in_de_documentatie_van")}>
         <Textarea id="ap-d" rows={4} value={data} onChange={(e) => setData(e.target.value)} className="font-mono text-xs" />
       </Field>
-      <Alert kind="info">De gegevens gaan versleuteld naar Proxmox en komen niet in het takenlogboek.</Alert>
+      <Alert kind="info">{tr("p.proxmox.certificaten.de_gegevens_gaan_versleuteld_naar")}</Alert>
     </FormModal>
   );
 }

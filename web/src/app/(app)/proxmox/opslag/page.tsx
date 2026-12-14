@@ -11,14 +11,12 @@ import { StorageList } from "@/components/pve/Storage";
 import { Tabs } from "@/components/Tabs";
 import { PageHeader } from "@/components/ui";
 import { usePveGet, type Datacenter, type PveResource } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 export default function StoragePage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Opslag"
-        description="Opslag van het datacenter, de schijven in de hosts met hun SMART- en ZFS-toestand, ISO's en templates, en opruimen wat niemand meer gebruikt."
-      />
+      <PageHeader title={tr("common.opslag")} description={tr("p.proxmox.opslag.opslag_van_het_datacenter_de")} />
       <Suspense>
         <DatacenterGate>{(dc) => <StorageView key={dc.id} dc={dc} />}</DatacenterGate>
       </Suspense>
@@ -40,12 +38,12 @@ function StorageView({ dc }: { dc: Datacenter }) {
         <Tabs
           value={tab}
           onChange={setTab}
-          label="Opslag"
+          label={tr("common.opslag")}
           tabs={[
-            { key: "storage", label: "Opslag" },
-            { key: "disks", label: "Schijven" },
-            { key: "media", label: "ISO's en templates" },
-            { key: "cleanup", label: "Opruimen" },
+            { key: "storage", label: tr("common.opslag") },
+            { key: "disks", label: tr("common.schijven") },
+            { key: "media", label: tr("p.proxmox.opslag.iso_s_en_templates") },
+            { key: "cleanup", label: tr("common.opruimen") },
           ]}
         />
         {tab === "storage" && <StorageList dc={dc} res={res.data ?? []} />}

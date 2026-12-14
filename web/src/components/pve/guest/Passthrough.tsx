@@ -8,6 +8,7 @@ import { Empty, QueryState, tableClass, tdClass, thClass } from "@/components/in
 import { Check, FormModal, freeIndex } from "@/components/pve/guest/common";
 import { Alert, Badge, Button, Card, Field, Input, Select } from "@/components/ui";
 import { parseProps, usePveHardware, type PveHardware } from "@/lib/pve";
+import { tr } from "@/lib/tr";
 
 // Passthrough van PCI- en USB-apparaten naar een VM, of /dev-apparaten naar
 // een CT (fase 26 M2). De lijst komt uit de hardwarescan van de agent op de
@@ -18,12 +19,12 @@ type PCI = PveHardware["pci"][number];
 
 // pciFit zegt of een apparaat klaar is om door te geven.
 export function pciFit(d: PCI, hw: PveHardware): { tone: "green" | "amber" | "red"; text: string } {
-  if (!hw.iommu) return { tone: "red", text: "IOMMU staat uit op de host" };
-  if (d.host_use) return { tone: "red", text: `de host gebruikt het (${d.host_use})` };
-  if (d.iommu_group < 0) return { tone: "red", text: "geen IOMMU-groep" };
-  if (d.driver === "vfio-pci") return d.group_size > 1 ? { tone: "amber", text: `klaar, deelt groep met ${d.group_size - 1} ander(e)` } : { tone: "green", text: "klaar (vfio-pci)" };
-  if (d.group_size > 1) return { tone: "amber", text: `deelt IOMMU-groep met ${d.group_size - 1} ander(e); eerst vfio instellen` };
-  return { tone: "amber", text: d.driver ? `driver ${d.driver}; eerst vfio instellen op de host` : "geen driver; kan meestal zo" };
+  if (!hw.iommu) return { tone: "red", text: tr("c.pve.guest.passthrough.iommu_staat_uit_op_de") };
+  if (d.host_use) return { tone: "red", text: tr("c.pve.guest.passthrough.de_host_gebruikt_het", { host_use: d.host_use }) };
+  if (d.iommu_group < 0) return { tone: "red", text: tr("c.pve.guest.passthrough.geen_iommu_groep") };
+  if (d.driver === "vfio-pci") return d.group_size > 1 ? { tone: "amber", text: tr("c.pve.guest.passthrough.klaar_deelt_groep_met_ander", { v: d.group_size - 1 }) } : { tone: "green", text: "klaar (vfio-pci)" };
+  if (d.group_size > 1) return { tone: "amber", text: tr("c.pve.guest.passthrough.deelt_iommu_groep_met_ander", { v: d.group_size - 1 }) };
+  return { tone: "amber", text: d.driver ? tr("c.pve.guest.passthrough.driver_eerst_vfio_instellen_op", { driver: d.driver }) : tr("c.pve.guest.passthrough.geen_driver_kan_meestal_zo") };
 }
 
 // Bruggen, hostbridges en dergelijke zijn nooit nuttig om door te geven.
@@ -50,7 +51,7 @@ export function PassthroughTab({ ctx }: { ctx: GuestCtx }) {
   };
 
   const remove = async (key: string) => {
-    if (!(await askConfirm(`${key} (${String(cfg[key])}) weghalen uit deze gast?`))) return;
+    if (!(await askConfirm(tr("c.pve.guest.passthrough.weghalen_uit_deze_gast", { key, v: String(cfg[key]) })))) return;
     done(await ctx.run({ method: "set", path: `${ctx.path}/config`, params: { delete: key } }));
   };
 
@@ -68,49 +69,43 @@ export function PassthroughTab({ ctx }: { ctx: GuestCtx }) {
       {ctx.running && changed && (
         <Alert kind="info">
           <span className="flex flex-wrap items-center gap-2">
-            De gast draait; doorgegeven apparaten werken pas na een herstart.
-            <Button variant="secondary" disabled={ctx.pending} onClick={() => void ctx.run({ method: "create", path: `${ctx.path}/status/reboot` })}>
-              Nu herstarten
-            </Button>
+            {tr("c.pve.guest.passthrough.de_gast_draait_doorgegeven_apparaten")}<Button variant="secondary" disabled={ctx.pending} onClick={() => void ctx.run({ method: "create", path: `${ctx.path}/status/reboot` })}>
+              {tr("c.pve.guest.passthrough.nu_herstarten")}</Button>
           </span>
         </Alert>
       )}
       {hw.data?.reboot_required && (
         <Alert kind="info">
-          Host {ctx.node} moet herstarten voor de passthrough-instellingen werken ({(hw.data.reboot_reasons ?? []).join("; ")}).{" "}
+          {tr("c.pve.guest.passthrough.host_moet_herstarten_voor_de", { node: ctx.node, reboot_reasons: (hw.data.reboot_reasons ?? []).join("; ") })}{" "}
           <Link href={`/proxmox/hardware?dc=${encodeURIComponent(ctx.dc.id)}&node=${encodeURIComponent(ctx.node)}`} className="underline">
-            Naar Hardware
-          </Link>
+            {tr("c.pve.guest.passthrough.naar_hardware")}</Link>
         </Alert>
       )}
       <Card
         title={
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span>Doorgegeven apparaten</span>
+            <span>{tr("c.pve.guest.passthrough.doorgegeven_apparaten")}</span>
             {ctx.isAdmin && (
               <span className="flex flex-wrap gap-2">
                 {ctx.type === "qemu" ? (
                   <>
                     <Button variant="secondary" disabled={ctx.pending || !hw.data} onClick={() => setDialog("pci")}>
-                      PCI-apparaat
-                    </Button>
+                      {tr("c.pve.guest.passthrough.pci_apparaat")}</Button>
                     <Button variant="secondary" disabled={ctx.pending || !hw.data} onClick={() => setDialog("usb")}>
-                      USB-apparaat
-                    </Button>
+                      {tr("c.pve.guest.passthrough.usb_apparaat")}</Button>
                   </>
                 ) : (
                   <Button variant="secondary" disabled={ctx.pending} onClick={() => setDialog("dev")}>
-                    Apparaat toevoegen
-                  </Button>
+                    {tr("c.pve.guest.passthrough.apparaat_toevoegen")}</Button>
                 )}
               </span>
             )}
           </span>
         }
       >
-        {!host && <Alert>Geen agent op host {ctx.node}; de hardware kan niet gelezen worden.</Alert>}
+        {!host && <Alert>{tr("c.pve.guest.passthrough.geen_agent_op_host_de", { node: ctx.node })}</Alert>}
         {keys.length === 0 ? (
-          <Empty>Nog niets doorgegeven.</Empty>
+          <Empty>{tr("c.pve.guest.passthrough.nog_niets_doorgegeven")}</Empty>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {keys.map((k) => (
@@ -120,15 +115,14 @@ export function PassthroughTab({ ctx }: { ctx: GuestCtx }) {
                 </span>
                 {ctx.isAdmin && (
                   <Button variant="ghost" disabled={ctx.pending} onClick={() => void remove(k)}>
-                    Weghalen
-                  </Button>
+                    {tr("common.weghalen")}</Button>
                 )}
               </li>
             ))}
           </ul>
         )}
         {ctx.type === "qemu" && keys.some((k) => k.startsWith("hostpci")) && (
-          <p className="mt-3 text-xs text-slate-500">Een VM met een doorgegeven PCI-apparaat kan niet live verhuizen en houdt al zijn geheugen vast (ballon werkt niet).</p>
+          <p className="mt-3 text-xs text-slate-500">{tr("c.pve.guest.passthrough.een_vm_met_een_doorgegeven")}</p>
         )}
       </Card>
 
@@ -151,16 +145,16 @@ function HostDevices({ hw, cfg }: { hw: PveHardware; cfg: GuestCtx["config"] }) 
   );
   const list = hw.pci.filter(passable);
   return (
-    <Card title="PCI-apparaten op deze host">
+    <Card title={tr("c.pve.guest.passthrough.pci_apparaten_op_deze_host")}>
       <div className="relative -mx-4 overflow-x-auto sm:mx-0">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Adres</th>
-              <th className={thClass}>Apparaat</th>
+              <th className={thClass}>{tr("common.adres")}</th>
+              <th className={thClass}>{tr("common.apparaat")}</th>
               <th className={thClass}>ID</th>
-              <th className={thClass}>Groep</th>
-              <th className={thClass}>Geschikt</th>
+              <th className={thClass}>{tr("common.groep")}</th>
+              <th className={thClass}>{tr("c.pve.guest.passthrough.geschikt")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -178,7 +172,7 @@ function HostDevices({ hw, cfg }: { hw: PveHardware; cfg: GuestCtx["config"] }) 
                   </td>
                   <td className={tdClass}>{d.iommu_group >= 0 ? d.iommu_group : "–"}</td>
                   <td className={tdClass}>
-                    {used.has(d.address) || used.has(baseAddr(d.address)) ? <Badge tone="blue">in deze VM</Badge> : <Badge tone={fit.tone}>{fit.text}</Badge>}
+                    {used.has(d.address) || used.has(baseAddr(d.address)) ? <Badge tone="blue">{tr("c.pve.guest.passthrough.in_deze_vm")}</Badge> : <Badge tone={fit.tone}>{fit.text}</Badge>}
                   </td>
                 </tr>
               );
@@ -207,7 +201,7 @@ function AddPCI({ ctx, hw, onClose, onDone }: { ctx: GuestCtx; hw: PveHardware; 
   const fit = d ? pciFit(d, hw) : null;
   const key = `hostpci${freeIndex(ctx.config, "hostpci", 15)}`;
   const balloon = ctx.config.balloon === undefined || Number(ctx.config.balloon) !== 0;
-  const error = !d ? "Kies een apparaat." : fit?.tone === "red" ? `Dit apparaat kan niet: ${fit.text}.` : key === "hostpci-1" ? "Alle 16 plaatsen zijn bezet." : null;
+  const error = !d ? tr("c.pve.guest.passthrough.kies_een_apparaat") : fit?.tone === "red" ? tr("c.pve.guest.passthrough.dit_apparaat_kan_niet", { text: fit.text }) : key === "hostpci-1" ? tr("c.pve.guest.passthrough.alle_16_plaatsen_zijn_bezet") : null;
   const submit = () => {
     if (!d) return;
     const parts = [all && functions > 1 ? baseAddr(d.address) : d.address];
@@ -219,8 +213,8 @@ function AddPCI({ ctx, hw, onClose, onDone }: { ctx: GuestCtx; hw: PveHardware; 
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params }).then(onDone);
   };
   return (
-    <FormModal title="PCI-apparaat doorgeven" onClose={onClose} onSubmit={submit} submitLabel={`Als ${key} toevoegen`} disabled={ctx.pending} error={error} wide>
-      <Field label="Apparaat" htmlFor="pp-dev">
+    <FormModal title={tr("c.pve.guest.passthrough.pci_apparaat_doorgeven")} onClose={onClose} onSubmit={submit} submitLabel={tr("c.pve.guest.passthrough.als_toevoegen", { key })} disabled={ctx.pending} error={error} wide>
+      <Field label={tr("common.apparaat")} htmlFor="pp-dev">
         <Select id="pp-dev" value={addr} onChange={(e) => setAddr(e.target.value)}>
           {free.map((x) => (
             <option key={x.address} value={x.address}>
@@ -232,37 +226,32 @@ function AddPCI({ ctx, hw, onClose, onDone }: { ctx: GuestCtx; hw: PveHardware; 
       </Field>
       {d && fit && (
         <p className="text-sm">
-          IOMMU-groep {d.iommu_group}, driver {d.driver ?? "geen"}: <Badge tone={fit.tone}>{fit.text}</Badge>
+          {tr("c.pve.guest.passthrough.iommu_groep_driver", { iommu_group: d.iommu_group })}{" "}{d.driver ?? tr("common.geen_2")}: <Badge tone={fit.tone}>{fit.text}</Badge>
         </p>
       )}
       {d && d.driver !== "vfio-pci" && fit?.tone !== "red" && (
         <Alert kind="info">
-          Tip: zet dit apparaat eerst op vfio-pci via{" "}
+          {tr("c.pve.guest.passthrough.tip_zet_dit_apparaat_eerst")}{" "}
           <Link href={`/proxmox/hardware?dc=${encodeURIComponent(ctx.dc.id)}&node=${encodeURIComponent(ctx.node)}`} className="underline">
-            Hardware → Passthrough instellen
-          </Link>
-          , dan neemt de host het niet meer in gebruik bij het opstarten.
-        </Alert>
+            {tr("c.pve.guest.passthrough.hardware_passthrough_instellen")}</Link>
+          {tr("c.pve.guest.passthrough.dan_neemt_de_host_het")}</Alert>
       )}
       <div className="space-y-2">
         {functions > 1 && (
           <Check id="pp-all" checked={all} onChange={setAll}>
-            Alle {functions} functies van dit apparaat (zoals de geluidschip van een videokaart)
-          </Check>
+            {tr("c.pve.guest.passthrough.alle_functies_van_dit_apparaat", { functions })}</Check>
         )}
         <Check id="pp-pcie" checked={pcie && q35} onChange={setPcie}>
-          Als PCI Express {q35 ? "" : "(alleen met machinetype q35; deze VM is i440fx)"}
+          {tr("c.pve.guest.passthrough.als_pci_express")}{" "}{q35 ? "" : tr("c.pve.guest.passthrough.alleen_met_machinetype_q35_deze")}
         </Check>
         {d && isGPU(d) && (
           <Check id="pp-vga" checked={primary} onChange={setPrimary}>
-            Hoofdvideokaart van de VM (x-vga; het Proxmox-scherm blijft dan zwart)
-          </Check>
+            {tr("c.pve.guest.passthrough.hoofdvideokaart_van_de_vm_x")}</Check>
         )}
         <Check id="pp-rom" checked={rombar} onChange={setRombar}>
-          ROM-BAR (laat aan, tenzij de VM niet opstart)
-        </Check>
+          {tr("c.pve.guest.passthrough.rom_bar_laat_aan_tenzij")}</Check>
       </div>
-      {balloon && <p className="text-xs text-slate-500">De geheugenballon gaat uit (balloon=0): met passthrough ligt al het geheugen vast.</p>}
+      {balloon && <p className="text-xs text-slate-500">{tr("c.pve.guest.passthrough.de_geheugenballon_gaat_uit_balloon")}</p>}
     </FormModal>
   );
 }
@@ -281,19 +270,17 @@ function AddUSB({ ctx, hw, onClose, onDone }: { ctx: GuestCtx; hw: PveHardware; 
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [key]: v } }).then(onDone);
   };
   return (
-    <FormModal title="USB-apparaat doorgeven" onClose={onClose} onSubmit={submit} submitLabel={`Als ${key} toevoegen`} disabled={ctx.pending} error={!u ? "Geen USB-apparaat gevonden op de host." : key === "usb-1" ? "Alle plaatsen zijn bezet." : null}>
-      <Field label="Apparaat" htmlFor="pu-dev">
+    <FormModal title={tr("c.pve.guest.passthrough.usb_apparaat_doorgeven")} onClose={onClose} onSubmit={submit} submitLabel={tr("c.pve.guest.passthrough.als_toevoegen", { key })} disabled={ctx.pending} error={!u ? tr("c.pve.guest.passthrough.geen_usb_apparaat_gevonden_op") : key === "usb-1" ? tr("c.pve.guest.passthrough.alle_plaatsen_zijn_bezet") : null}>
+      <Field label={tr("common.apparaat")} htmlFor="pu-dev">
         <Select id="pu-dev" value={pick} onChange={(e) => setPick(e.target.value)}>
           {list.map((x) => (
             <option key={`${x.bus}-${x.port}`} value={`${x.vendor}:${x.product}`}>
-              {x.manufacturer ?? ""} {x.name ?? "onbekend"} [{x.vendor}:{x.product}] poort {x.bus}-{x.port}
-            </option>
+              {x.manufacturer ?? ""} {x.name ?? tr("common.onbekend_2")} {" "}{tr("c.pve.guest.passthrough.poort", { vendor: x.vendor, product: x.product, bus: x.bus, port: x.port })}</option>
           ))}
         </Select>
       </Field>
       <Check id="pu-port" checked={byPort} onChange={setByPort}>
-        Op poort in plaats van op ID (voor twee dezelfde sticks; het apparaat moet dan in die poort blijven)
-      </Check>
+        {tr("c.pve.guest.passthrough.op_poort_in_plaats_van")}</Check>
     </FormModal>
   );
 }
@@ -304,9 +291,9 @@ function AddDev({ ctx, onClose, onDone }: { ctx: GuestCtx; onClose: () => void; 
   const [readOnly, setReadOnly] = useState(false);
   const key = `dev${freeIndex(ctx.config, "dev", 255)}`;
   const error = !/^\/dev\/[\w./-]+$/.test(path.trim()) || path.includes("..")
-    ? "Geef een pad onder /dev, zoals /dev/dri/renderD128."
+    ? tr("c.pve.guest.passthrough.geef_een_pad_onder_dev")
     : gid && !/^\d+$/.test(gid)
-      ? "De groep is een nummer (gid in de CT), zoals 104 voor render."
+      ? tr("c.pve.guest.passthrough.de_groep_is_een_nummer")
       : null;
   const submit = () => {
     let v = `path=${path.trim()}`;
@@ -315,8 +302,8 @@ function AddDev({ ctx, onClose, onDone }: { ctx: GuestCtx; onClose: () => void; 
     void ctx.run({ method: "set", path: `${ctx.path}/config`, params: { [key]: v } }).then(onDone);
   };
   return (
-    <FormModal title="Apparaat doorgeven aan de CT" onClose={onClose} onSubmit={submit} submitLabel={`Als ${key} toevoegen`} disabled={ctx.pending} error={error}>
-      <Field label="Apparaat op de host" htmlFor="pd-path" hint="Bijvoorbeeld de GPU voor transcoding: /dev/dri/renderD128">
+    <FormModal title={tr("c.pve.guest.passthrough.apparaat_doorgeven_aan_de_ct")} onClose={onClose} onSubmit={submit} submitLabel={tr("c.pve.guest.passthrough.als_toevoegen", { key })} disabled={ctx.pending} error={error}>
+      <Field label={tr("c.pve.guest.passthrough.apparaat_op_de_host")} htmlFor="pd-path" hint={tr("c.pve.guest.passthrough.bijvoorbeeld_de_gpu_voor_transcoding")}>
         <Input id="pd-path" list="pd-sugg" value={path} onChange={(e) => setPath(e.target.value)} className="font-mono" />
         <datalist id="pd-sugg">
           {ctDevSuggestions.map((s) => (
@@ -324,12 +311,11 @@ function AddDev({ ctx, onClose, onDone }: { ctx: GuestCtx; onClose: () => void; 
           ))}
         </datalist>
       </Field>
-      <Field label="Groep in de CT (gid)" htmlFor="pd-gid" hint="Leeg: root. Debian: render = 104 (of 993), video = 44">
+      <Field label={tr("c.pve.guest.passthrough.groep_in_de_ct_gid")} htmlFor="pd-gid" hint={tr("c.pve.guest.passthrough.leeg_root_debian_render_104")}>
         <Input id="pd-gid" inputMode="numeric" value={gid} onChange={(e) => setGid(e.target.value)} />
       </Field>
       <Check id="pd-ro" checked={readOnly} onChange={setReadOnly}>
-        Alleen lezen
-      </Check>
+        {tr("c.pve.guest.passthrough.alleen_lezen")}</Check>
     </FormModal>
   );
 }
