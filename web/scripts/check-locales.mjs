@@ -26,7 +26,7 @@ const walk = (p) => (statSync(p).isDirectory() ? readdirSync(p).flatMap((c) => w
 const src = new URL("../src/", import.meta.url).pathname;
 for (const file of walk(src).filter((p) => /\.(tsx?|mjs)$/.test(p) && !p.endsWith("schema.ts"))) {
   const text = readFileSync(file, "utf8");
-  for (const m of text.matchAll(/\bt\("([a-zA-Z][\w.]*)"/g)) {
+  for (const m of text.matchAll(/\btr?\("([a-zA-Z][\w.]*)"/g)) {
     if (!(m[1] in en)) fail(`${file}: onbekende sleutel ${m[1]}`);
   }
 }

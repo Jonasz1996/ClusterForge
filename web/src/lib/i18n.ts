@@ -17,8 +17,7 @@ import nl from "@/locales/nl.json";
 // Welke taal: je eigen keuze (Instellingen → Taal), anders de standaardtaal
 // van de installatie, anders Engels. Op de loginpagina de standaardtaal.
 //
-// Pagina's die nog niet omgezet zijn, tonen hun Nederlandse tekst; ze gaan
-// scherm per scherm over naar sleutels.
+// Buiten een component (lijsten, hulpfuncties) gebruik je tr(sleutel).
 
 export const dictionaries: Record<string, Record<string, string>> = { en, nl };
 export const languageNames: Record<string, string> = { en: "English", nl: "Nederlands" };
@@ -43,6 +42,25 @@ function stored(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+// tr vertaalt buiten een hook (ook in lijsten bovenaan een bestand en in
+// hulpfuncties). Het gebruikt de taal van deze sessie: bij het laden de
+// laatst gebruikte taal van deze browser, daarna wat useLocaleSync vindt.
+// Wijzigt de taal, dan laadt de pagina één keer opnieuw, zodat ook teksten
+// die al bij het laden berekend zijn in de nieuwe taal staan.
+const initialLocale = (() => {
+  const s = stored();
+  return s && dictionaries[s] ? s : "en";
+})();
+let currentLocale = initialLocale;
+
+function setCurrentLocale(l: string) {
+  currentLocale = l;
+}
+
+export function tr(key: string, vars?: Vars): string {
+  return translate(currentLocale, key, vars);
 }
 
 // useLocale geeft de taal van deze gebruiker.
@@ -79,14 +97,21 @@ export function useTOr(): (key: string, fallback: string) => string {
 // vertaalt het menu (de lijst in nav.ts).
 export function useLocaleSync(): string {
   const locale = useLocale();
+  setCurrentLocale(locale);
   localizeNav((k) => dictionaries[locale]?.[k]);
   useEffect(() => {
     document.documentElement.lang = locale;
+    let saved = false;
     try {
       window.localStorage.setItem(storageKey, locale);
+      saved = window.localStorage.getItem(storageKey) === locale;
     } catch {
       // privévenster: niet onthouden
     }
+    // Teksten die al bij het laden berekend zijn, staan nog in de oude
+    // taal: één keer herladen (alleen als de keuze bewaard is, anders zou
+    // het blijven herladen).
+    if (saved && locale !== initialLocale) window.location.reload();
   }, [locale]);
   return locale;
 }

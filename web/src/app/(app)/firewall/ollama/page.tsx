@@ -7,13 +7,14 @@ import { ago, Empty, QueryState } from "@/components/inventory/bits";
 import { Alert, Badge, Button, Card, Field, PageHeader, Textarea } from "@/components/ui";
 import { useIsAdmin } from "@/lib/inventory";
 import { useOllamaAccess, useSaveOllamaAccess, useSyncOllamaAccess, type OllamaAccess, type OllamaAccessTarget } from "@/lib/ai";
+import { tr } from "@/lib/i18n";
 
-const kindLabel: Record<string, string> = { media: "mediacluster", clusterforge: "ClusterForge", extra: "extra" };
+const kindLabel: Record<string, string> = { media: tr("p.firewall.ollama.mediacluster"), clusterforge: "ClusterForge", extra: tr("p.firewall.ollama.extra") };
 
 const modeLabel: Record<string, { label: string; tone: "green" | "amber" | "slate" }> = {
-  managed: { label: "firewall beheerd", tone: "green" },
-  preview: { label: "firewall op voorbeeld", tone: "amber" },
-  off: { label: "firewall niet beheerd", tone: "slate" },
+  managed: { label: tr("p.firewall.ollama.firewall_beheerd"), tone: "green" },
+  preview: { label: tr("p.firewall.ollama.firewall_op_voorbeeld"), tone: "amber" },
+  off: { label: tr("p.firewall.ollama.firewall_niet_beheerd"), tone: "slate" },
 };
 
 // Toegang tot Ollama (plugin ollama-toegang, Jonas 7/12): de nodes van een
@@ -28,16 +29,16 @@ export default function OllamaAccessPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Toegang tot Ollama"
-        description="Wie Ollama op de AI-machine gebruikt (de mediaclusters met de AI-assistent en ClusterForge met de plugin AI) mag naar de Ollama-poort, en alleen die. ClusterForge zet daarvoor eigen regels in de firewall van de AI-machine; Ollama zelf beheert of verandert het niet."
+        title={tr("p.firewall.ollama.toegang_tot_ollama")}
+        description={tr("p.firewall.ollama.wie_ollama_op_de_ai")}
         actions={
           admin && (
             <Button
               variant="secondary"
               disabled={sync.isPending}
-              onClick={() => sync.mutate(undefined, { onSuccess: () => toast("Regels bijgewerkt.") })}
+              onClick={() => sync.mutate(undefined, { onSuccess: () => toast(tr("p.firewall.ollama.regels_bijgewerkt")) })}
             >
-              {sync.isPending ? "Bezig…" : "Nu bijwerken"}
+              {sync.isPending ? tr("common.bezig_3") : tr("common.nu_bijwerken")}
             </Button>
           )
         }
@@ -46,15 +47,12 @@ export default function OllamaAccessPage() {
       <QueryState q={q}>
         {q.data && (
           <>
-            {q.data.error && <Alert>Laatste keer bijwerken mislukte: {q.data.error}</Alert>}
+            {q.data.error && <Alert>{tr("p.firewall.ollama.laatste_keer_bijwerken_mislukte", { error: q.data.error })}</Alert>}
             <p className="text-xs text-slate-500">
-              {q.data.synced_at ? `Bijgewerkt ${ago(q.data.synced_at)}.` : "Nog niet bijgewerkt."} ClusterForge werkt de regels elke 2 minuten
-              bij, en meteen na een wijziging hier.
-            </p>
+              {q.data.synced_at ? tr("p.firewall.ollama.bijgewerkt", { ago: ago(q.data.synced_at) }) : tr("p.firewall.ollama.nog_niet_bijgewerkt")} {" "}{tr("p.firewall.ollama.clusterforge_werkt_de_regels_elke")}</p>
             {q.data.targets.length === 0 ? (
               <Empty>
-                Niemand gebruikt Ollama: geen mediacluster met de AI-assistent en de plugin AI staat uit. Er staan dus ook geen regels.
-              </Empty>
+                {tr("p.firewall.ollama.niemand_gebruikt_ollama_geen_mediacluste")}</Empty>
             ) : (
               q.data.targets.map((t) => <TargetCard key={t.host + ":" + t.port} t={t} />)
             )}
@@ -73,32 +71,25 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
     <Card
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <span>Ollama op {t.hostname || t.host}</span>
+          <span>{tr("p.firewall.ollama.ollama_op", { hostname: t.hostname || t.host })}</span>
           <span className="font-mono text-xs font-normal text-slate-500">
             {t.host}:{t.port}
           </span>
-          {mode ? <Badge tone={mode.tone}>{mode.label}</Badge> : <Badge>geen node in ClusterForge</Badge>}
-          {t.node_id && t.rules.length > 0 && (missing === 0 ? <Badge tone="green">regels staan</Badge> : <Badge tone="amber">{missing} regel(s) ontbreken</Badge>)}
+          {mode ? <Badge tone={mode.tone}>{mode.label}</Badge> : <Badge>{tr("p.firewall.ollama.geen_node_in_clusterforge")}</Badge>}
+          {t.node_id && t.rules.length > 0 && (missing === 0 ? <Badge tone="green">{tr("p.firewall.ollama.regels_staan")}</Badge> : <Badge tone="amber">{tr("p.firewall.ollama.regel_s_ontbreken", { missing })}</Badge>)}
         </span>
       }
     >
-      <p className="text-sm text-slate-600 dark:text-slate-400">Gebruikt door: {t.users.join(", ")}.</p>
+      <p className="text-sm text-slate-600 dark:text-slate-400">{tr("p.firewall.ollama.gebruikt_door", { users: t.users.join(", ") })}</p>
       {t.node_id && t.firewall !== "managed" && (
         <Alert kind="info">
-          ClusterForge laat de firewall van {t.hostname || t.host} ongemoeid: die staat hier niet op beheerd. Staat ufw daar uit, dan is er
-          niets nodig. Staat ufw aan, laat dan TCP {t.port} toe vanaf de bronnen hieronder (
-          <code>ufw allow from &lt;bron&gt; to any port {t.port} proto tcp</code>). Op beheerd zetten (
-          <Link href="/firewall?tab=nodes" className="underline">
-            Firewall → Nodes
-          </Link>
-          ) kan ook, maar dan beheert ClusterForge alle regels van die machine.
-        </Alert>
+          {tr("p.firewall.ollama.clusterforge_laat_de_firewall_van", { hostname: t.hostname || t.host, port: t.port })}<code>ufw allow from &lt;bron&gt; to any port {t.port} proto tcp</code>{tr("p.firewall.ollama.op_beheerd_zetten")}<Link href="/firewall?tab=nodes" className="underline">
+            {tr("p.firewall.ollama.firewall_nodes")}</Link>
+          {tr("p.firewall.ollama.kan_ook_maar_dan_beheert")}</Alert>
       )}
       {!t.node_id && (
         <Alert kind="info">
-          {t.host} is geen node in ClusterForge (of heeft geen agent), dus ClusterForge zet daar niets. Laat op de firewall van die machine
-          (of op OPNsense) TCP {t.port} toe vanaf de bronnen hieronder.
-        </Alert>
+          {tr("p.firewall.ollama.is_geen_node_in_clusterforge", { host: t.host, port: t.port })}</Alert>
       )}
       {t.notes.length > 0 && (
         <ul className="mt-3 list-disc space-y-0.5 pl-5 text-sm text-amber-800 dark:text-amber-300">
@@ -109,9 +100,9 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
       )}
       <div className="mt-4 grid gap-6 lg:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-sm font-semibold">Mag naar TCP {t.port}</h3>
+          <h3 className="mb-2 text-sm font-semibold">{tr("p.firewall.ollama.mag_naar_tcp", { port: t.port })}</h3>
           {t.sources.length === 0 ? (
-            <p className="text-sm text-slate-500">Nog niemand.</p>
+            <p className="text-sm text-slate-500">{tr("p.firewall.ollama.nog_niemand")}</p>
           ) : (
             <ul className="space-y-1 text-sm">
               {t.sources.map((s) => (
@@ -126,17 +117,16 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
         </div>
         {t.node_id && (
           <div>
-            <h3 className="mb-2 text-sm font-semibold">Regels op {t.hostname || t.host}</h3>
+            <h3 className="mb-2 text-sm font-semibold">{tr("p.firewall.ollama.regels_op", { hostname: t.hostname || t.host })}</h3>
             {t.rules.length === 0 ? (
-              <p className="text-sm text-slate-500">Geen.</p>
+              <p className="text-sm text-slate-500">{tr("common.geen_3")}</p>
             ) : (
               <ul className="space-y-1 text-sm">
                 {t.rules.map((r, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-2">
-                    {r.present ? <Badge tone="green">staat</Badge> : <Badge tone="amber">ontbreekt</Badge>}
+                    {r.present ? <Badge tone="green">{tr("p.firewall.ollama.staat")}</Badge> : <Badge tone="amber">{tr("common.ontbreekt")}</Badge>}
                     <span>
-                      {r.action === "open" ? `open voor ${r.source}` : `dicht voor alle andere`} (tcp {t.port})
-                    </span>
+                      {r.action === "open" ? tr("p.firewall.ollama.open_voor", { source: r.source }) : tr("p.firewall.ollama.dicht_voor_alle_andere")} {" "}{tr("p.firewall.ollama.tcp", { port: t.port })}</span>
                     <span className="text-xs text-slate-500">{r.comment}</span>
                   </li>
                 ))}
@@ -147,15 +137,14 @@ function TargetCard({ t }: { t: OllamaAccessTarget }) {
       </div>
       {t.blocked.length > 0 && (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold">Tegengehouden de laatste 24 uur</h3>
+          <h3 className="mb-2 text-sm font-semibold">{tr("p.firewall.ollama.tegengehouden_de_laatste_24_uur")}</h3>
           <ul className="space-y-1 text-sm">
             {t.blocked.map((b) => (
               <li key={b.source}>
-                <span className="font-mono text-xs">{b.source}</span>: {b.count}× (laatst {ago(b.last_seen)})
-              </li>
+                <span className="font-mono text-xs">{b.source}</span>{tr("p.firewall.ollama.laatst", { count: b.count, ago: ago(b.last_seen) })}</li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-slate-500">Hoort een van die adressen erbij, zet het dan bij de extra bronnen hieronder.</p>
+          <p className="mt-1 text-xs text-slate-500">{tr("p.firewall.ollama.hoort_een_van_die_adressen")}</p>
         </div>
       )}
     </Card>
@@ -175,28 +164,26 @@ function SettingsCard({ data }: { data: OllamaAccess }) {
           .filter(Boolean),
         only_allowed: only,
       },
-      { onSuccess: () => toast("Bewaard; de regels zijn bijgewerkt.") },
+      { onSuccess: () => toast(tr("p.firewall.ollama.bewaard_de_regels_zijn_bijgewerkt")) },
     );
   return (
-    <Card title="Instellingen">
+    <Card title={tr("common.instellingen")}>
       <div className="space-y-4">
         <Field
-          label="Extra bronnen"
+          label={tr("p.firewall.ollama.extra_bronnen")}
           htmlFor="ollama-extra"
-          hint="Adressen of subnetten die ook naar Ollama mogen (één per regel), zoals de pc van de beheerder. AI-verslag draait op de AI-machine zelf en heeft niets nodig."
+          hint={tr("p.firewall.ollama.adressen_of_subnetten_die_ook")}
         >
           <Textarea id="ollama-extra" rows={3} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="192.168.90.10" />
         </Field>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5" checked={only} onChange={(e) => setOnly(e.target.checked)} />
           <span>
-            Alleen de toegelaten bronnen: een eigen regel zet de Ollama-poort dicht voor alle andere adressen. Gebruikt nog iets anders
-            Ollama vanaf een andere machine (zoals de pentest), zet dat adres dan eerst bij de extra bronnen.
-          </span>
+            {tr("p.firewall.ollama.alleen_de_toegelaten_bronnen_een")}</span>
         </label>
         {save.isError && <Alert>{save.error.message}</Alert>}
         <Button onClick={submit} disabled={save.isPending}>
-          {save.isPending ? "Bewaren…" : "Bewaren"}
+          {save.isPending ? tr("common.bewaren") : tr("common.bewaren_2")}
         </Button>
       </div>
     </Card>

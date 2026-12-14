@@ -24,14 +24,15 @@ import {
   type HourCount,
 } from "@/lib/firewall";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/i18n";
 
 const tabs = [
-  { key: "overzicht", label: "Overzicht" },
-  { key: "verkeer", label: "Verkeer naar dichte poorten" },
-  { key: "nodes", label: "Nodes" },
-  { key: "regels", label: "Eigen regels" },
-  { key: "catalogus", label: "Catalogus" },
-  { key: "instellingen", label: "Instellingen" },
+  { key: "overzicht", label: tr("common.overzicht") },
+  { key: "verkeer", label: tr("p.firewall.verkeer_naar_dichte_poorten") },
+  { key: "nodes", label: tr("common.nodes") },
+  { key: "regels", label: tr("p.firewall.eigen_regels") },
+  { key: "catalogus", label: tr("p.firewall.catalogus") },
+  { key: "instellingen", label: tr("common.instellingen") },
 ] as const;
 type Tab = (typeof tabs)[number]["key"];
 
@@ -54,17 +55,16 @@ function Firewall() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Firewall"
-        description="ClusterForge beheert ufw op de nodes die je aanzet: open wat de software gebruikt, voor wie het nodig is, de rest dicht. Clusterpoorten gaan alleen open voor de andere clusterleden, SSH blijft altijd open en een toepassing die de node onbereikbaar maakt, draait zichzelf terug."
+        title={tr("common.firewall")}
+        description={tr("p.firewall.clusterforge_beheert_ufw_op_de")}
       />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {data.isPending && <p className="text-sm text-slate-500">Firewall van de nodes laden…</p>}
+      {data.isPending && <p className="text-sm text-slate-500">{tr("p.firewall.firewall_van_de_nodes_laden")}</p>}
       {data.isError && (
         <Alert>
-          Firewall laden mislukte{data.error instanceof Error && data.error.message ? `: ${data.error.message}` : ""}.{" "}
+          {tr("p.firewall.firewall_laden_mislukte", { v: data.error instanceof Error && data.error.message ? `: ${data.error.message}` : "" })}{" "}
           <button type="button" className="underline" onClick={() => data.refetch()}>
-            Opnieuw
-          </button>
+            {tr("common.opnieuw")}</button>
         </Alert>
       )}
       {data.data && tab === "overzicht" && <OverviewTab o={data.data} isAdmin={isAdmin} goNodes={() => setTab("nodes")} />}
@@ -108,7 +108,7 @@ function Bars({ hourly, label }: { hourly: HourCount[]; label: string }) {
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-500">
         <span>{hourly[0] && hourFmt.format(new Date(hourly[0].hour))}</span>
-        <span>nu</span>
+        <span>{tr("common.nu_2")}</span>
       </div>
     </>
   );
@@ -121,27 +121,25 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: FirewallOverview; isAdmin: bo
     <div className="space-y-6">
       {enabled === 0 && (
         <Alert kind="info">
-          De firewall wordt nog op geen enkele node beheerd.{" "}
+          {tr("p.firewall.de_firewall_wordt_nog_op")}{" "}
           {isAdmin ? (
             <button className="font-medium underline" onClick={goNodes}>
-              Zet nodes op voorbeeld bij Nodes
-            </button>
+              {tr("p.firewall.zet_nodes_op_voorbeeld_bij")}</button>
           ) : (
-            "Een beheerder zet nodes aan bij Nodes"
+            tr("p.firewall.een_beheerder_zet_nodes_aan")
           )}
-          : je ziet dan eerst wat er open en dicht zou gaan, zonder dat er iets verandert.
-        </Alert>
+          {tr("p.firewall.je_ziet_dan_eerst_wat")}</Alert>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Beheerd" value={s.managed} hint="Nodes waarop ClusterForge de regels toepast" />
-        <Tile label="Voorbeeld" value={s.preview} hint="Nodes waarvan je het plan ziet zonder toe te passen" />
+        <Tile label={tr("p.firewall.beheerd")} value={s.managed} hint={tr("p.firewall.nodes_waarop_clusterforge_de_regels")} />
+        <Tile label={tr("common.voorbeeld_2")} value={s.preview} hint={tr("p.firewall.nodes_waarvan_je_het_plan")} />
         <Tile label="ufw aan" value={`${s.active}/${enabled}`} tone={s.managed > 0 && s.active < s.managed ? "red" : undefined} />
-        <Tile label="Open poorten" value={s.open_ports} hint="Over alle nodes samen" />
-        <Tile label="Pogingen 24 u" value={s.blocked_24h.toLocaleString("nl-BE")} tone={s.blocked_24h > 0 ? "amber" : undefined} hint="Nieuwe verbindingen naar dichte poorten" />
-        <Tile label="Bronnen 24 u" value={s.sources_24h} hint="Verschillende afzenders" />
+        <Tile label={tr("p.firewall.open_poorten")} value={s.open_ports} hint={tr("p.firewall.over_alle_nodes_samen")} />
+        <Tile label={tr("p.firewall.pogingen_24_u")} value={s.blocked_24h.toLocaleString("nl-BE")} tone={s.blocked_24h > 0 ? "amber" : undefined} hint={tr("p.firewall.nieuwe_verbindingen_naar_dichte_poorten")} />
+        <Tile label={tr("p.firewall.bronnen_24_u")} value={s.sources_24h} hint={tr("p.firewall.verschillende_afzenders")} />
       </div>
       {o.warnings.length > 0 && (
-        <Card title="Waarschuwingen">
+        <Card title={tr("common.waarschuwingen")}>
           <ul className="space-y-1 text-sm">
             {o.warnings.map((w, i) => (
               <li key={i}>
@@ -154,8 +152,8 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: FirewallOverview; isAdmin: bo
           </ul>
         </Card>
       )}
-      <Card title="Pogingen naar dichte poorten per uur (24 u)">
-        <Bars hourly={o.hourly} label="Pogingen per uur" />
+      <Card title={tr("p.firewall.pogingen_naar_dichte_poorten_per")}>
+        <Bars hourly={o.hourly} label={tr("p.firewall.pogingen_per_uur")} />
       </Card>
       {o.clusters.map((c) => (
         <ClusterMatrix key={c.id ?? "none"} c={c} nodes={o.nodes} />
@@ -173,18 +171,17 @@ function Cell({ c, n }: { c: FirewallCell | undefined; n: FirewallNode | undefin
         <span title={c.from.join(", ")}>
           <Badge tone={c.class === "any" ? "amber" : "green"}>
             {classLabel[c.class] ?? c.class}
-            {!c.applied && (managed ? " · nog niet" : " · plan")}
+            {!c.applied && (managed ? tr("p.firewall.nog_niet") : " · plan")}
           </Badge>
         </span>
       ) : c.state === "docker" ? (
-        <Badge tone="blue">Docker</Badge>
+        <Badge tone="blue">{tr("common.docker")}</Badge>
       ) : (
-        <Badge>dicht</Badge>
+        <Badge>{tr("common.dicht")}</Badge>
       )}
       {c.blocked_24h > 0 && (
         <Link href={`/firewall?tab=verkeer&node_id=${n?.node_id ?? ""}`} className="text-xs font-medium text-red-600 hover:underline dark:text-red-400">
-          {c.blocked_24h.toLocaleString("nl-BE")} geblokkeerd
-        </Link>
+          {c.blocked_24h.toLocaleString("nl-BE")} {" "}{tr("common.geblokkeerd")}</Link>
       )}
     </span>
   );
@@ -204,12 +201,11 @@ function ClusterMatrix({ c, nodes }: { c: FirewallCluster; nodes: FirewallNode[]
             ) : (
               c.name
             )}{" "}
-            <span className="text-xs font-normal text-slate-500">wat er open en dicht staat</span>
+            <span className="text-xs font-normal text-slate-500">{tr("p.firewall.wat_er_open_en_dicht")}</span>
           </span>
           {c.id && (
             <Link href={`/firewall?tab=verkeer&cluster_id=${c.id}`} className="text-sm font-normal text-brand-700 hover:underline dark:text-sky-300">
-              Verkeer van dit cluster
-            </Link>
+              {tr("p.firewall.verkeer_van_dit_cluster")}</Link>
           )}
         </span>
       }
@@ -218,8 +214,8 @@ function ClusterMatrix({ c, nodes }: { c: FirewallCluster; nodes: FirewallNode[]
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Poort</th>
-              <th className={thClass}>Software</th>
+              <th className={thClass}>{tr("common.poort")}</th>
+              <th className={thClass}>{tr("common.software")}</th>
               {c.nodes.map((n) => {
                 const fn = byId.get(n.id);
                 const st = fn ? firewallState(fn) : null;
@@ -243,7 +239,7 @@ function ClusterMatrix({ c, nodes }: { c: FirewallCluster; nodes: FirewallNode[]
               <tr key={`${p.proto}/${p.port}`}>
                 <td className={cx(tdClass, "font-mono text-xs")}>{p.port ? `${p.port}/${p.proto}` : p.proto}</td>
                 <td className={tdClass}>
-                  {p.software || <span className="text-slate-500">onbekend</span>}
+                  {p.software || <span className="text-slate-500">{tr("common.onbekend_2")}</span>}
                   {p.label && <span className="text-slate-500"> · {p.label}</span>}
                 </td>
                 {c.nodes.map((n) => (
@@ -257,9 +253,7 @@ function ClusterMatrix({ c, nodes }: { c: FirewallCluster; nodes: FirewallNode[]
         </table>
       </div>
       <p className="mt-2 text-xs text-slate-500">
-        Alle andere poorten zijn dicht. “plan”: zo zou het worden (stand voorbeeld); “nog niet”: beheerd maar nog niet toegepast. Een poort via Docker zet Docker
-        zelf open, buiten ufw om.
-      </p>
+        {tr("p.firewall.alle_andere_poorten_zijn_dicht")}</p>
     </Card>
   );
 }
@@ -277,20 +271,18 @@ function TrafficTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Nieuwe verbindingen die ufw weggooide omdat geen regel ze toeliet. Een <Badge tone="amber">clusterlid</Badge> dat op een dichte poort klopt, is bijna altijd een
-        vergeten regel.
-      </p>
+        {tr("p.firewall.nieuwe_verbindingen_die_ufw_weggooide")}{" "}<Badge tone="amber">{tr("p.firewall.clusterlid")}</Badge> {" "}{tr("p.firewall.dat_op_een_dichte_poort")}</p>
       <div className="flex flex-wrap gap-2">
-        <Select aria-label="Cluster" value={clusterId} onChange={(e) => setClusterId(e.target.value)} className="w-auto">
-          <option value="">Alle clusters</option>
+        <Select aria-label={tr("common.cluster")} value={clusterId} onChange={(e) => setClusterId(e.target.value)} className="w-auto">
+          <option value="">{tr("common.alle_clusters")}</option>
           {clusters.map((c) => (
             <option key={c.id} value={c.id ?? ""}>
               {c.name}
             </option>
           ))}
         </Select>
-        <Select aria-label="Node" value={nodeId} onChange={(e) => setNodeId(e.target.value)} className="w-auto">
-          <option value="">Alle nodes</option>
+        <Select aria-label={tr("common.node")} value={nodeId} onChange={(e) => setNodeId(e.target.value)} className="w-auto">
+          <option value="">{tr("common.alle_nodes")}</option>
           {o.nodes
             .filter((n) => n.mode !== "off")
             .map((n) => (
@@ -299,27 +291,27 @@ function TrafficTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
               </option>
             ))}
         </Select>
-        <Select aria-label="Periode" value={hours} onChange={(e) => setHours(Number(e.target.value))} className="w-auto">
-          <option value={24}>24 uur</option>
-          <option value={168}>7 dagen</option>
-          <option value={720}>30 dagen</option>
+        <Select aria-label={tr("common.periode")} value={hours} onChange={(e) => setHours(Number(e.target.value))} className="w-auto">
+          <option value={24}>{tr("common.n24_uur")}</option>
+          <option value={168}>{tr("common.n7_dagen")}</option>
+          <option value={720}>{tr("common.n30_dagen")}</option>
         </Select>
       </div>
       {msg && <Alert kind="info">{msg}</Alert>}
       {q.data && (
-        <Card title="Per uur (24 u)">
-          <Bars hourly={q.data.hourly} label="Pogingen per uur" />
+        <Card title={tr("p.firewall.per_uur_24_u")}>
+          <Bars hourly={q.data.hourly} label={tr("p.firewall.pogingen_per_uur")} />
         </Card>
       )}
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Laatst</th>
-              <th className={thClass}>Naar</th>
-              <th className={thClass}>Poort</th>
-              <th className={thClass}>Van</th>
-              <th className={cx(thClass, "text-right")}>Pakketten</th>
+              <th className={thClass}>{tr("common.laatst")}</th>
+              <th className={thClass}>{tr("common.naar")}</th>
+              <th className={thClass}>{tr("common.poort")}</th>
+              <th className={thClass}>{tr("common.van_2")}</th>
+              <th className={cx(thClass, "text-right")}>{tr("common.pakketten")}</th>
               {isAdmin && <th className={thClass} />}
             </tr>
           </thead>
@@ -327,7 +319,7 @@ function TrafficTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
             {items.length === 0 && (
               <tr>
                 <td className={tdClass} colSpan={6}>
-                  <span className="text-slate-500">{q.isLoading ? "Laden…" : "Geen verkeer naar dichte poorten in deze periode."}</span>
+                  <span className="text-slate-500">{q.isLoading ? tr("common.laden") : tr("p.firewall.geen_verkeer_naar_dichte_poorten")}</span>
                 </td>
               </tr>
             )}
@@ -364,12 +356,11 @@ function TrafficTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                         onClick={() =>
                           add.mutate(
                             { action: "open", proto: t.proto as "tcp" | "udp", port: String(t.port), source: "cluster", cluster_id: t.cluster_id ?? undefined, comment: "na geblokkeerd verkeer" },
-                            { onSuccess: () => setMsg(`${t.port}/${t.proto} staat in het plan open voor de leden van ${t.cluster_name}; beheerde nodes passen het zo toe.`), onError: (e) => setMsg(errText(e)) },
+                            { onSuccess: () => setMsg(tr("p.firewall.staat_in_het_plan_open", { port: t.port, proto: t.proto, cluster_name: t.cluster_name })), onError: (e) => setMsg(errText(e)) },
                           )
                         }
                       >
-                        Openzetten voor het cluster
-                      </Button>
+                        {tr("p.firewall.openzetten_voor_het_cluster")}</Button>
                     )}
                   </td>
                 )}
@@ -397,13 +388,12 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
             onClick={() =>
               set.mutate(
                 { all: true, mode: "preview" },
-                { onSuccess: (r) => setMsg((r as { skipped: string[] }).skipped.join("; ") || "Alle nodes staan op voorbeeld; de plannen volgen meteen."), onError: (e) => setMsg(errText(e)) },
+                { onSuccess: (r) => setMsg((r as { skipped: string[] }).skipped.join("; ") || tr("p.firewall.alle_nodes_staan_op_voorbeeld")), onError: (e) => setMsg(errText(e)) },
               )
             }
           >
-            Voorbeeld op alle nodes
-          </Button>
-          <span className="text-sm text-slate-500">Voorbeeld verandert niets op de nodes. Zet een node op beheerd om het plan toe te passen.</span>
+            {tr("p.firewall.voorbeeld_op_alle_nodes")}</Button>
+          <span className="text-sm text-slate-500">{tr("p.firewall.voorbeeld_verandert_niets_op_de")}</span>
         </div>
       )}
       {msg && <Alert kind="info">{msg}</Alert>}
@@ -411,14 +401,14 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Node</th>
-              <th className={thClass}>Cluster</th>
-              <th className={thClass}>Stand</th>
-              <th className={thClass}>Plan</th>
-              <th className={thClass}>Verschil</th>
-              <th className={thClass}>Geblokkeerd 24 u</th>
-              <th className={thClass}>Toegepast</th>
-              {isAdmin && <th className={thClass}>Acties</th>}
+              <th className={thClass}>{tr("common.node")}</th>
+              <th className={thClass}>{tr("common.cluster")}</th>
+              <th className={thClass}>{tr("common.stand")}</th>
+              <th className={thClass}>{tr("p.firewall.plan")}</th>
+              <th className={thClass}>{tr("common.verschil")}</th>
+              <th className={thClass}>{tr("p.firewall.geblokkeerd_24_u")}</th>
+              <th className={thClass}>{tr("common.toegepast")}</th>
+              {isAdmin && <th className={thClass}>{tr("common.acties")}</th>}
             </tr>
           </thead>
           <tbody>
@@ -441,8 +431,7 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                   <td className={tdClass}>
                     {n.plan ? (
                       <button className="text-brand-700 hover:underline dark:text-sky-300" onClick={() => setShow(n)}>
-                        {open} open
-                      </button>
+                        {tr("p.firewall.open", { open })}</button>
                     ) : (
                       <span className="text-slate-500">—</span>
                     )}
@@ -450,7 +439,7 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                   <td className={cx(tdClass, "whitespace-nowrap font-mono text-xs")}>
                     {d ? (
                       d.add.length + d.adopt.length + d.remove.length === 0 ? (
-                        <span className="text-slate-500">gelijk</span>
+                        <span className="text-slate-500">{tr("p.firewall.gelijk")}</span>
                       ) : (
                         <button onClick={() => setShow(n)} className="hover:underline">
                           <span className="text-emerald-700 dark:text-emerald-400">+{d.add.length}</span>{" "}
@@ -476,7 +465,7 @@ function NodesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
         </table>
       </div>
       {shown && (
-        <Modal title={`Firewall van ${shown.hostname}`} onClose={() => setShow(null)} wide>
+        <Modal title={tr("p.firewall.firewall_van", { hostname: shown.hostname })} onClose={() => setShow(null)} wide>
           <div className="space-y-4">
             {isAdmin && <NodeActions n={shown} onMsg={setMsg} />}
             <PlanView n={shown} />
@@ -510,7 +499,7 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
       },
       {
         onSuccess: () => {
-          setMsg("Regel bewaard; de plannen worden meteen opnieuw uitgerekend.");
+          setMsg(tr("p.firewall.regel_bewaard_de_plannen_worden"));
           setForm({ ...form, port: "", comment: "" });
         },
         onError: (e) => setMsg(errText(e)),
@@ -520,18 +509,16 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Wat de herkenning niet weet. <strong>Open</strong> zet een poort open voor een bron; <strong>dicht</strong> houdt een poort dicht, ook als er iets op luistert (behalve
-        SSH).
-      </p>
+        {tr("p.firewall.wat_de_herkenning_niet_weet")}{" "}<strong>{tr("common.open")}</strong> {" "}{tr("p.firewall.zet_een_poort_open_voor")}{" "}<strong>{tr("common.dicht")}</strong> {" "}{tr("p.firewall.houdt_een_poort_dicht_ook")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Geldt voor</th>
-              <th className={thClass}>Actie</th>
-              <th className={thClass}>Poort</th>
-              <th className={thClass}>Bron</th>
-              <th className={thClass}>Commentaar</th>
+              <th className={thClass}>{tr("p.firewall.geldt_voor")}</th>
+              <th className={thClass}>{tr("common.actie")}</th>
+              <th className={thClass}>{tr("common.poort")}</th>
+              <th className={thClass}>{tr("common.bron")}</th>
+              <th className={thClass}>{tr("p.firewall.commentaar")}</th>
               {isAdmin && <th className={thClass} />}
             </tr>
           </thead>
@@ -539,14 +526,14 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
             {o.rules.length === 0 && (
               <tr>
                 <td className={tdClass} colSpan={6}>
-                  <span className="text-slate-500">Nog geen eigen regels.</span>
+                  <span className="text-slate-500">{tr("p.firewall.nog_geen_eigen_regels")}</span>
                 </td>
               </tr>
             )}
             {o.rules.map((r) => (
               <tr key={r.id}>
-                <td className={tdClass}>{r.hostname ? `node ${r.hostname}` : r.cluster_name ? `cluster ${r.cluster_name}` : "alle nodes"}</td>
-                <td className={tdClass}>{r.action === "open" ? <Badge tone="green">open</Badge> : <Badge>dicht</Badge>}</td>
+                <td className={tdClass}>{r.hostname ? `node ${r.hostname}` : r.cluster_name ? `cluster ${r.cluster_name}` : tr("p.firewall.alle_nodes")}</td>
+                <td className={tdClass}>{r.action === "open" ? <Badge tone="green">{tr("p.firewall.open_2")}</Badge> : <Badge>{tr("common.dicht")}</Badge>}</td>
                 <td className={cx(tdClass, "font-mono text-xs")}>
                   {r.port}/{r.proto}
                 </td>
@@ -555,8 +542,7 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                 {isAdmin && (
                   <td className={tdClass}>
                     <Button variant="secondary-danger" disabled={del.isPending} onClick={() => del.mutate(r.id, { onError: (e) => setMsg(errText(e)) })}>
-                      Verwijderen
-                    </Button>
+                      {tr("common.verwijderen")}</Button>
                   </td>
                 )}
               </tr>
@@ -565,11 +551,11 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
         </table>
       </div>
       {isAdmin && (
-        <Card title="Regel toevoegen">
+        <Card title={tr("common.regel_toevoegen")}>
           <div className="grid gap-3 md:grid-cols-3">
-            <Field label="Geldt voor" htmlFor="fw-scope">
+            <Field label={tr("p.firewall.geldt_voor")} htmlFor="fw-scope">
               <Select id="fw-scope" value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}>
-                <option value="">alle nodes</option>
+                <option value="">{tr("p.firewall.alle_nodes")}</option>
                 {scopes.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}
@@ -577,23 +563,23 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                 ))}
               </Select>
             </Field>
-            <Field label="Actie" htmlFor="fw-action">
+            <Field label={tr("common.actie")} htmlFor="fw-action">
               <Select id="fw-action" value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })}>
-                <option value="open">open</option>
-                <option value="close">dicht</option>
+                <option value="open">{tr("p.firewall.open_2")}</option>
+                <option value="close">{tr("common.dicht")}</option>
               </Select>
             </Field>
-            <Field label="Poort" htmlFor="fw-port" hint="Zoals 8443 of 2379:2380">
+            <Field label={tr("common.poort")} htmlFor="fw-port" hint={tr("p.firewall.zoals_8443_of_2379_2380")}>
               <div className="flex gap-2">
                 <Input id="fw-port" value={form.port} onChange={(e) => setForm({ ...form, port: e.target.value })} placeholder="8443" />
-                <Select aria-label="Protocol" value={form.proto} onChange={(e) => setForm({ ...form, proto: e.target.value })} className="w-24">
-                  <option value="tcp">tcp</option>
-                  <option value="udp">udp</option>
+                <Select aria-label={tr("common.protocol")} value={form.proto} onChange={(e) => setForm({ ...form, proto: e.target.value })} className="w-24">
+                  <option value="tcp">{tr("p.firewall.tcp")}</option>
+                  <option value="udp">{tr("p.firewall.udp")}</option>
                 </Select>
               </div>
             </Field>
             {form.action === "open" && (
-              <Field label="Bron" htmlFor="fw-source" hint="lan, cluster, admin, any, containers, of een adres/netwerk">
+              <Field label={tr("common.bron")} htmlFor="fw-source" hint={tr("p.firewall.lan_cluster_admin_any_containers")}>
                 <Input id="fw-source" list="fw-classes" value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })} />
                 <datalist id="fw-classes">
                   {o.classes.map((c) => (
@@ -604,7 +590,7 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
                 </datalist>
               </Field>
             )}
-            <Field label="Commentaar" htmlFor="fw-comment">
+            <Field label={tr("p.firewall.commentaar")} htmlFor="fw-comment">
               <Input id="fw-comment" maxLength={60} value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} />
             </Field>
           </div>
@@ -615,8 +601,7 @@ function RulesTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) {
           )}
           <div className="mt-3">
             <Button disabled={add.isPending || !form.port.trim()} onClick={submit}>
-              Toevoegen
-            </Button>
+              {tr("common.toevoegen")}</Button>
           </div>
         </Card>
       )}
@@ -628,17 +613,15 @@ function CatalogTab({ o }: { o: FirewallOverview }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-600 dark:text-slate-400">
-        Software die ClusterForge herkent aan het proces, de systemd-unit of het Docker-image, met de poorten en voor wie ze opengaan. Poorten van onbekende software volgen
-        de instelling “Onbekende poorten”.
-      </p>
+        {tr("p.firewall.software_die_clusterforge_herkent_aan")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Software</th>
-              <th className={thClass}>Herkend aan</th>
-              <th className={thClass}>Poorten</th>
-              <th className={thClass}>Andere poorten</th>
+              <th className={thClass}>{tr("common.software")}</th>
+              <th className={thClass}>{tr("p.firewall.herkend_aan")}</th>
+              <th className={thClass}>{tr("common.poorten")}</th>
+              <th className={thClass}>{tr("p.firewall.andere_poorten")}</th>
             </tr>
           </thead>
           <tbody>
@@ -647,14 +630,13 @@ function CatalogTab({ o }: { o: FirewallOverview }) {
                 <td className={tdClass}>
                   {s.name}
                   {s.fixed && (
-                    <div className="text-xs text-slate-500" title="De poorten gaan open zodra de unit enabled is, ook als er nog niets luistert">
-                      ook als de dienst stilstaat
-                    </div>
+                    <div className="text-xs text-slate-500" title={tr("p.firewall.de_poorten_gaan_open_zodra")}>
+                      {tr("p.firewall.ook_als_de_dienst_stilstaat")}</div>
                   )}
                 </td>
                 <td className={cx(tdClass, "font-mono text-xs")}>{[...(s.procs ?? []), ...(s.units ?? []).map((u) => u + ".service"), ...(s.images ?? [])].join(", ")}</td>
                 <td className={tdClass}>
-                  {s.vrrp && <div className="text-xs">VRRP · clusterleden</div>}
+                  {s.vrrp && <div className="text-xs">{tr("p.firewall.vrrp_clusterleden")}</div>}
                   {s.ports.map((p) => (
                     <div key={`${p.proto}/${p.port}`} className="text-xs">
                       <span className="font-mono">
@@ -665,7 +647,7 @@ function CatalogTab({ o }: { o: FirewallOverview }) {
                     </div>
                   ))}
                 </td>
-                <td className={cx(tdClass, "text-xs")}>{s.default === "ignore" ? "ufw laat toe" : s.default ? classLabel[s.default] : "instelling"}</td>
+                <td className={cx(tdClass, "text-xs")}>{s.default === "ignore" ? "ufw laat toe" : s.default ? classLabel[s.default] : tr("p.firewall.instelling")}</td>
               </tr>
             ))}
           </tbody>
@@ -698,7 +680,7 @@ function SettingsTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) 
         grace_hours: Number(form.grace_hours),
         monitor: form.monitor,
       },
-      { onSuccess: () => setMsg({ ok: true, text: "Bewaard; de plannen worden opnieuw uitgerekend." }), onError: (e) => setMsg({ ok: false, text: errText(e) }) },
+      { onSuccess: () => setMsg({ ok: true, text: tr("p.firewall.bewaard_de_plannen_worden_opnieuw") }), onError: (e) => setMsg({ ok: false, text: errText(e) }) },
     );
   const check = (k: "auto_apply" | "strict" | "monitor", label: string, hint: string) => (
     <label className="flex items-start gap-2 text-sm">
@@ -710,38 +692,38 @@ function SettingsTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) 
     </label>
   );
   return (
-    <Card title="Instellingen">
+    <Card title={tr("common.instellingen")}>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Eigen netwerken (lan)" htmlFor="fw-lan" hint="Eén netwerk per regel. Bron “eigen netwerk” in het plan.">
+        <Field label={tr("p.firewall.eigen_netwerken_lan")} htmlFor="fw-lan" hint={tr("p.firewall.een_netwerk_per_regel_bron")}>
           <Textarea id="fw-lan" rows={4} disabled={!isAdmin} value={form.lanText} onChange={(e) => setForm({ ...form, lanText: e.target.value })} />
         </Field>
-        <Field label="Beheernetwerken (admin)" htmlFor="fw-admin" hint="Bv. 192.168.90.0/24 voor je pc. Leeg = de eigen netwerken.">
+        <Field label={tr("p.firewall.beheernetwerken_admin")} htmlFor="fw-admin" hint={tr("p.firewall.bv_192_168_90_0")}>
           <Textarea id="fw-admin" rows={4} disabled={!isAdmin} value={form.adminText} onChange={(e) => setForm({ ...form, adminText: e.target.value })} />
         </Field>
-        <Field label="SSH vanaf" htmlFor="fw-ssh" hint="SSH gaat nooit dicht; dit kiest alleen voor wie.">
+        <Field label={tr("p.firewall.ssh_vanaf")} htmlFor="fw-ssh" hint={tr("p.firewall.ssh_gaat_nooit_dicht_dit")}>
           <Select id="fw-ssh" disabled={!isAdmin} value={form.ssh_from} onChange={(e) => setForm({ ...form, ssh_from: e.target.value as "lan" | "admin" | "any" })}>
-            <option value="lan">eigen netwerken</option>
-            <option value="admin">beheernetwerken</option>
-            <option value="any">iedereen</option>
+            <option value="lan">{tr("p.firewall.eigen_netwerken")}</option>
+            <option value="admin">{tr("p.firewall.beheernetwerken")}</option>
+            <option value="any">{tr("common.iedereen")}</option>
           </Select>
         </Field>
-        <Field label="Onbekende poorten" htmlFor="fw-unknown" hint="Software die de catalogus niet kent en op een poort luistert.">
+        <Field label={tr("p.firewall.onbekende_poorten")} htmlFor="fw-unknown" hint={tr("p.firewall.software_die_de_catalogus_niet")}>
           <Select id="fw-unknown" disabled={!isAdmin} value={form.unknown_ports} onChange={(e) => setForm({ ...form, unknown_ports: e.target.value as "lan" | "closed" })}>
-            <option value="lan">open voor de eigen netwerken</option>
-            <option value="closed">dicht</option>
+            <option value="lan">{tr("p.firewall.open_voor_de_eigen_netwerken")}</option>
+            <option value="closed">{tr("common.dicht")}</option>
           </Select>
         </Field>
-        <Field label="Wachttijd bevestigen (seconden)" htmlFor="fw-confirm" hint="Zonder bevestiging zet de node de vorige regels vanzelf terug.">
+        <Field label={tr("p.firewall.wachttijd_bevestigen_seconden")} htmlFor="fw-confirm" hint={tr("p.firewall.zonder_bevestiging_zet_de_node")}>
           <Input id="fw-confirm" type="number" min={30} max={900} disabled={!isAdmin} value={form.confirm_seconds} onChange={(e) => setForm({ ...form, confirm_seconds: Number(e.target.value) })} />
         </Field>
-        <Field label="Poorten onthouden (uren)" htmlFor="fw-grace" hint="Zo lang blijft een poort open nadat er niets meer op luistert.">
+        <Field label={tr("p.firewall.poorten_onthouden_uren")} htmlFor="fw-grace" hint={tr("p.firewall.zo_lang_blijft_een_poort")}>
           <Input id="fw-grace" type="number" min={0} max={720} disabled={!isAdmin} value={form.grace_hours} onChange={(e) => setForm({ ...form, grace_hours: Number(e.target.value) })} />
         </Field>
       </div>
       <div className="mt-4 space-y-3">
-        {check("auto_apply", "Automatisch toepassen", "Op beheerde nodes een gewijzigd plan (nieuwe software, andere instellingen) vanzelf toepassen, met controle en terugdraaitimer.")}
-        {check("strict", "Strikt", "Regels die niet van ClusterForge zijn, weghalen. Het voorbeeld toont ze altijd eerst.")}
-        {check("monitor", "Verkeer naar dichte poorten tellen", "Een NFLOG-regel in ufw; de agent telt per bron en poort.")}
+        {check("auto_apply", tr("p.firewall.automatisch_toepassen"), tr("p.firewall.op_beheerde_nodes_een_gewijzigd"))}
+        {check("strict", tr("p.firewall.strikt"), tr("p.firewall.regels_die_niet_van_clusterforge"))}
+        {check("monitor", tr("p.firewall.verkeer_naar_dichte_poorten_tellen"), tr("p.firewall.een_nflog_regel_in_ufw"))}
       </div>
       {msg && (
         <div className="mt-3">
@@ -751,11 +733,10 @@ function SettingsTab({ o, isAdmin }: { o: FirewallOverview; isAdmin: boolean }) 
       {isAdmin && (
         <div className="mt-4">
           <Button disabled={save.isPending} onClick={submit}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       )}
-      {!isAdmin && <p className="mt-3 text-sm text-slate-500">Alleen een beheerder kan dit wijzigen.</p>}
+      {!isAdmin && <p className="mt-3 text-sm text-slate-500">{tr("p.firewall.alleen_een_beheerder_kan_dit")}</p>}
     </Card>
   );
 }
