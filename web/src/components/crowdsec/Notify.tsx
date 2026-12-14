@@ -4,22 +4,23 @@ import { useState } from "react";
 import { Alert, Button, Card, Field, Input, Select } from "@/components/ui";
 import { ApiError } from "@/lib/api/client";
 import { useCrowdSecConsoleOff, useCrowdSecNotify, useTestCrowdSecNotify, type CrowdSecOverview } from "@/lib/crowdsec";
+import { tr } from "@/lib/tr";
 
 // Eigen meldingen en de Console loskoppelen (fase 47).
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 type Kind = "ntfy" | "discord" | "slack" | "telegram" | "webhook";
 type Row = { id?: string; kind: Kind; name: string; url: string; token: string; target?: string };
 
 const kinds: { k: Kind; label: string; url: string; token?: string }[] = [
-  { k: "ntfy", label: "ntfy", url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)", token: "Toegangstoken (optioneel)" },
-  { k: "discord", label: "Discord", url: "Webhook-URL van het kanaal" },
-  { k: "slack", label: "Slack", url: "Incoming-webhook-URL" },
-  { k: "telegram", label: "Telegram", url: "Chat-id", token: "Bot-token" },
-  { k: "webhook", label: "Eigen webhook (JSON)", url: "http(s)-adres", token: "Bearer-token (optioneel)" },
+  { k: "ntfy", label: "ntfy", url: "https://ntfy.sh/mijn-geheim-topic (of je eigen ntfy-server)", token: tr("c.crowdsec.notify.toegangstoken_optioneel") },
+  { k: "discord", label: tr("c.crowdsec.notify.discord"), url: "Webhook-URL van het kanaal" },
+  { k: "slack", label: tr("c.crowdsec.notify.slack"), url: "Incoming-webhook-URL" },
+  { k: "telegram", label: tr("c.crowdsec.notify.telegram"), url: "Chat-id", token: tr("c.crowdsec.notify.bot_token") },
+  { k: "webhook", label: tr("c.crowdsec.notify.eigen_webhook_json"), url: "http(s)-adres", token: tr("c.crowdsec.notify.bearer_token_optioneel") },
 ];
 
 export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
@@ -47,18 +48,16 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
   );
   return (
     <div className="space-y-6">
-      <Card title="Meldingen">
+      <Card title={tr("c.crowdsec.notify.meldingen")}>
         <div className="max-w-3xl space-y-4 text-sm">
           <p className="text-xs text-slate-500">
-            ClusterForge stuurt zelf meldingen, zonder de CrowdSec Console en zonder limiet. Adressen en tokens staan versleuteld en zijn hier niet meer te lezen;
-            laat ze leeg om ze te houden.
-          </p>
-          {!o.settings.console_available && <Alert>De server heeft geen masterkey (CF_MASTER_KEY), dus hij kan kanalen niet bewaren.</Alert>}
+            {tr("c.crowdsec.notify.clusterforge_stuurt_zelf_meldingen_zonde")}</p>
+          {!o.settings.console_available && <Alert>{tr("c.crowdsec.notify.de_server_heeft_geen_masterkey")}</Alert>}
           {rows.map((r, i) => {
             const k = kinds.find((x) => x.k === r.kind)!;
             return (
               <div key={r.id ?? `nieuw-${i}`} className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3 dark:border-slate-700">
-                <Field label="Soort" htmlFor={`nf-kind-${i}`}>
+                <Field label={tr("common.soort")} htmlFor={`nf-kind-${i}`}>
                   <Select id={`nf-kind-${i}`} value={r.kind} disabled={!isAdmin || Boolean(r.id)} onChange={(e) => upd(i, { kind: e.target.value as Kind })}>
                     {kinds.map((x) => (
                       <option key={x.k} value={x.k}>
@@ -67,10 +66,10 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                     ))}
                   </Select>
                 </Field>
-                <Field label="Naam" htmlFor={`nf-name-${i}`}>
+                <Field label={tr("common.naam")} htmlFor={`nf-name-${i}`}>
                   <Input id={`nf-name-${i}`} className="w-36" value={r.name} disabled={!isAdmin} onChange={(e) => upd(i, { name: e.target.value })} />
                 </Field>
-                <Field label={r.kind === "telegram" ? "Chat-id" : "Adres"} htmlFor={`nf-url-${i}`}>
+                <Field label={r.kind === "telegram" ? tr("c.crowdsec.notify.chat_id") : tr("common.adres")} htmlFor={`nf-url-${i}`}>
                   <Input
                     id={`nf-url-${i}`}
                     className="w-80"
@@ -98,43 +97,39 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                 )}
                 {isAdmin && (
                   <Button variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
-                    Weghalen
-                  </Button>
+                    {tr("common.weghalen")}</Button>
                 )}
               </div>
             );
           })}
           {isAdmin && (
             <Button variant="secondary" onClick={() => setRows([...rows, { kind: "ntfy", name: "", url: "", token: "" }])}>
-              Kanaal toevoegen
-            </Button>
+              {tr("c.crowdsec.notify.kanaal_toevoegen")}</Button>
           )}
           <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-700">
-            {check("auto_block", "Automatische blocks", "Elk IP dat de regels over alle nodes heen blokkeren.")}
-            {check("node_problems", "CrowdSec of bouncer staat stil", "Hoogstens om de 6 uur per node.")}
-            {check("list_problems", "Blocklist ophalen of zetten mislukt", "Hoogstens om de 6 uur per lijst of node.")}
-            {check("new_alerts", "Elke nieuwe alert", "Een samenvatting per scenario, hoogstens om de 5 minuten.")}
-            {check("manual_bans", "Blokkeren en deblokkeren met de hand", "Ook wat je zelf doet, als logboek in je telefoon.")}
+            {check("auto_block", tr("c.crowdsec.notify.automatische_blocks"), tr("c.crowdsec.notify.elk_ip_dat_de_regels"))}
+            {check("node_problems", tr("c.crowdsec.notify.crowdsec_of_bouncer_staat_stil"), tr("c.crowdsec.notify.hoogstens_om_de_6_uur"))}
+            {check("list_problems", tr("c.crowdsec.notify.blocklist_ophalen_of_zetten_mislukt"), tr("c.crowdsec.notify.hoogstens_om_de_6_uur_2"))}
+            {check("new_alerts", tr("c.crowdsec.notify.elke_nieuwe_alert"), tr("c.crowdsec.notify.een_samenvatting_per_scenario_hoogstens"))}
+            {check("manual_bans", tr("c.crowdsec.notify.blokkeren_en_deblokkeren_met_de"), tr("c.crowdsec.notify.ook_wat_je_zelf_doet"))}
             <div className="flex flex-wrap items-center gap-2">
-              Veel alerts: melden vanaf
-              <Input
+              {tr("c.crowdsec.notify.veel_alerts_melden_vanaf")}<Input
                 type="number"
                 className="w-24"
                 value={f.alert_burst}
                 disabled={!isAdmin}
                 onChange={(e) => setF({ ...f, alert_burst: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
               />
-              alerts in 10 minuten (0 is uit; hoogstens één melding per uur).
-            </div>
+              {tr("c.crowdsec.notify.alerts_in_10_minuten_0")}</div>
           </div>
           {save.isError && <Alert>{errText(save.error)}</Alert>}
-          {save.isSuccess && <Alert kind="success">Bewaard.</Alert>}
+          {save.isSuccess && <Alert kind="success">{tr("c.crowdsec.notify.bewaard")}</Alert>}
           {test.isError && <Alert>{errText(test.error)}</Alert>}
           {test.data && (
             <Alert kind={Object.values(test.data).every((v) => !v) ? "success" : "error"}>
               {Object.entries(test.data).map(([name, e]) => (
                 <span key={name} className="block">
-                  {name}: {e || "aangekomen"}
+                  {name}: {e || tr("c.crowdsec.notify.aangekomen")}
                 </span>
               ))}
             </Alert>
@@ -156,11 +151,9 @@ export function NotifyTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolea
                   )
                 }
               >
-                Bewaren
-              </Button>
+                {tr("common.bewaren_2")}</Button>
               <Button variant="secondary" disabled={test.isPending || n.channels.length === 0} onClick={() => test.mutate()}>
-                Testmelding sturen
-              </Button>
+                {tr("c.crowdsec.notify.testmelding_sturen")}</Button>
             </div>
           )}
         </div>
@@ -178,13 +171,9 @@ export function ConsoleOff({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boole
   if (o.settings.console_off) {
     return (
       <Alert kind="success">
-        De CrowdSec Console is losgekoppeld: ClusterForge is de centrale server. Uitgezet op {done} van {managed.length} beheerde nodes
-        {old > 0 && `; ${old} node(s) hebben eerst een nieuwere agent nodig (Nodes → Agents bijwerken)`}. Detectie, bans en de community-blocklist werken
-        gewoon lokaal.
-        {isAdmin && (
+        {tr("c.crowdsec.notify.de_crowdsec_console_is_losgekoppeld", { done, count: managed.length })}{old > 0 && tr("c.crowdsec.notify.node_s_hebben_eerst_een", { old })}{tr("c.crowdsec.notify.detectie_bans_en_de_community")}{isAdmin && (
           <button className="ml-2 font-medium underline" disabled={off.isPending} onClick={() => off.mutate(false)}>
-            Console weer toelaten
-          </button>
+            {tr("c.crowdsec.notify.console_weer_toelaten")}</button>
         )}
       </Alert>
     );
@@ -192,13 +181,10 @@ export function ConsoleOff({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boole
   return (
     <div className="space-y-2">
       <Alert kind="info">
-        De gratis Console toont 500 alerts per maand; daarna verbergt ze nieuwe alerts tot de 1e. ClusterForge haalt de alerts rechtstreeks van de nodes, dus je
-        hebt de Console niet nodig: blocklists, automatisch blokkeren en meldingen zitten in ClusterForge.
-      </Alert>
+        {tr("c.crowdsec.notify.de_gratis_console_toont_500")}</Alert>
       {isAdmin && (
         <Button variant="secondary-danger" disabled={off.isPending} onClick={() => off.mutate(true)}>
-          Console loskoppelen
-        </Button>
+          {tr("c.crowdsec.notify.console_loskoppelen")}</Button>
       )}
       {off.isError && <Alert>{errText(off.error)}</Alert>}
     </div>

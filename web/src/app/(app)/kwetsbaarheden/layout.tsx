@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Tabs } from "@/components/Tabs";
 import { usePluginOff } from "@/lib/plugins";
+import { tr } from "@/lib/tr";
 
 // Kwetsbaarheden is één menu-item met tabbladen: pakketten (CVE's),
 // verharding, netwerkscans, tools op de nodes, de eigen scopes en het rapport. Elk tabblad heeft een eigen adres, zodat
@@ -30,7 +31,13 @@ export default function SecurityLayout({ children }: { children: ReactNode }) {
   const value = ([...sections].reverse().find((s) => pathname === s.key || pathname.startsWith(s.key + "/"))?.key ?? sections[0].key) as Section;
   return (
     <div className="space-y-6">
-      <Tabs className="print:hidden" tabs={shown} value={value} onChange={(k) => router.push(k)} label="Onderdelen van Kwetsbaarheden" />
+      <Tabs
+        className="print:hidden"
+        tabs={shown}
+        value={value}
+        onChange={(k) => router.push(k)}
+        label={tr("p.kwetsbaarheden.layout.onderdelen_van_kwetsbaarheden")}
+      />
       {children}
     </div>
   );

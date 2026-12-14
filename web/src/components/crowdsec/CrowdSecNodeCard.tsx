@@ -20,11 +20,12 @@ import {
   type CrowdSecNode,
   type CrowdSecOverview,
 } from "@/lib/crowdsec";
+import { tr } from "@/lib/tr";
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 /** Kaart CrowdSec op de pagina van een node (fase 14). */
@@ -47,7 +48,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2">
-            CrowdSec <Badge tone={st.tone}>{st.label}</Badge>
+            {tr("common.crowdsec")}{" "}<Badge tone={st.tone}>{st.label}</Badge>
             {n.status?.version && <span className="text-xs font-normal text-slate-500">{n.status.version}</span>}
           </span>
           <span className="flex flex-wrap gap-2">
@@ -55,74 +56,66 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
               <Button
                 disabled={set.isPending}
                 onClick={() =>
-                  set.mutate({ node_ids: [n.node_id], managed: true }, { onSuccess: (r) => setMsg(r.skipped.join("; ") || "Aangezet; de stand en het plan volgen meteen."), onError: onErr })
+                  set.mutate({ node_ids: [n.node_id], managed: true }, { onSuccess: (r) => setMsg(r.skipped.join("; ") || tr("c.crowdsec.crowdsecnodecard.aangezet_de_stand_en_het")), onError: onErr })
                 }
               >
-                CrowdSec aanzetten
-              </Button>
+                {tr("c.crowdsec.crowdsecnodecard.crowdsec_aanzetten")}</Button>
             )}
             {isAdmin && n.enabled && n.managed && (
               <>
                 <Button variant="secondary" disabled={refresh.isPending || !n.online} onClick={() => refresh.mutate(n.node_id, { onError: onErr })}>
-                  Vernieuwen
-                </Button>
+                  {tr("common.vernieuwen")}</Button>
                 <Button variant="secondary" disabled={!overview.data} onClick={() => setEdit(true)}>
-                  Wijzigen
-                </Button>
+                  {tr("common.wijzigen")}</Button>
                 <Button
                   disabled={apply.isPending || n.apply_running || !n.online}
-                  onClick={() => apply.mutate({ id: n.node_id }, { onSuccess: () => setMsg("Toepassen gestart; volg het in de taak."), onError: onErr })}
+                  onClick={() => apply.mutate({ id: n.node_id }, { onSuccess: () => setMsg(tr("c.crowdsec.crowdsecnodecard.toepassen_gestart_volg_het_in")), onError: onErr })}
                 >
-                  Toepassen
-                </Button>
+                  {tr("common.toepassen")}</Button>
                 {consoleKey && (
                   <Button
                     variant="secondary"
                     disabled={enroll.isPending || !n.online}
-                    onClick={() => enroll.mutate(n.node_id, { onSuccess: () => setMsg("Wordt nu aangemeld bij de CrowdSec Console."), onError: onErr })}
+                    onClick={() => enroll.mutate(n.node_id, { onSuccess: () => setMsg(tr("c.crowdsec.crowdsecnodecard.wordt_nu_aangemeld_bij_de")), onError: onErr })}
                   >
-                    Console aanmelden
-                  </Button>
+                    {tr("c.crowdsec.crowdsecnodecard.console_aanmelden")}</Button>
                 )}
               </>
             )}
             <Link href={`/crowdsec?tab=alerts&node_id=${n.node_id}`} className="self-center text-sm text-brand-700 hover:underline dark:text-sky-300">
-              Alle alerts
-            </Link>
+              {tr("c.crowdsec.crowdsecnodecard.alle_alerts")}</Link>
           </span>
         </span>
       }
     >
       {msg && <Alert kind="info">{msg}</Alert>}
-      {!n.supported && <p className="text-sm text-slate-500">De agent is te oud voor CrowdSec. Werk hem bij via Nodes → Agents bijwerken.</p>}
+      {!n.supported && <p className="text-sm text-slate-500">{tr("c.crowdsec.crowdsecnodecard.de_agent_is_te_oud")}</p>}
       {n.supported && !n.enabled && (
         <p className="text-sm text-slate-500">
-          CrowdSec staat hier niet aan. Aanzetten installeert CrowdSec en de bouncer en zet de profielen voor de software die ClusterForge op deze node herkent.
-        </p>
+          {tr("c.crowdsec.crowdsecnodecard.crowdsec_staat_hier_niet_aan")}</p>
       )}
       {n.apply_error && (
         <Alert>
-          Toepassen mislukt{n.apply_failed_at && ` (${ago(n.apply_failed_at)})`}: {n.apply_error}
+          {tr("c.crowdsec.crowdsecnodecard.toepassen_mislukt")}{n.apply_failed_at && ` (${ago(n.apply_failed_at)})`}: {n.apply_error}
           {n.apply_job_id && (
             <>
               {" "}
               <Link href={`/taken/detail?id=${n.apply_job_id}`} className="underline">
-                Taak bekijken
-              </Link>
+                {tr("c.crowdsec.crowdsecnodecard.taak_bekijken")}</Link>
             </>
           )}
         </Alert>
       )}
       {n.console_error && (
         <Alert>
-          Aanmelden bij de CrowdSec Console mislukt{n.console_failed_at && ` (${ago(n.console_failed_at)})`}: {n.console_error}
+          {tr("c.crowdsec.crowdsecnodecard.aanmelden_bij_de_crowdsec_console")}{n.console_failed_at && ` (${ago(n.console_failed_at)})`}: {n.console_error}
         </Alert>
       )}
       {n.enabled && (
         <div className="space-y-4">
           {n.plan && (
             <div>
-              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Profielen</div>
+              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{tr("common.profielen")}</div>
               <ul className="space-y-1 text-sm">
                 {n.plan.profiles.map((p) => (
                   <li key={p.key}>
@@ -141,10 +134,10 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
                 ))}
               </ul>
               <div className="mt-2 text-xs text-slate-500">
-                Bouncer {n.bouncer ? "aan" : "uit"} · toegepast {n.applied_at ? ago(n.applied_at) : "nog niet"}
-                {n.plan_hash && n.plan_hash !== n.applied_hash && " · een nieuwe wijziging is klaar"}
-                {n.status?.capi && " · community-blocklist aan"}
-                {consoleKey && (n.console_enrolled ? ` · Console aangemeld ${n.console_enrolled_at ? ago(n.console_enrolled_at) : ""}` : " · nog niet bij de Console aangemeld")}
+                {tr("c.crowdsec.crowdsecnodecard.bouncer")}{" "}{n.bouncer ? tr("common.aan_2") : tr("common.uit")} {" "}{tr("c.crowdsec.crowdsecnodecard.toegepast")}{" "}{n.applied_at ? ago(n.applied_at) : tr("common.nog_niet")}
+                {n.plan_hash && n.plan_hash !== n.applied_hash && tr("c.crowdsec.crowdsecnodecard.een_nieuwe_wijziging_is_klaar")}
+                {n.status?.capi && tr("c.crowdsec.crowdsecnodecard.community_blocklist_aan")}
+                {consoleKey && (n.console_enrolled ? ` · Console aangemeld ${n.console_enrolled_at ? ago(n.console_enrolled_at) : ""}` : tr("c.crowdsec.crowdsecnodecard.nog_niet_bij_de_console"))}
               </div>
             </div>
           )}
@@ -153,10 +146,10 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
               <table className={tableClass}>
                 <thead>
                   <tr>
-                    <th className={thClass}>Logbron</th>
-                    <th className={thClass}>Gelezen</th>
-                    <th className={thClass}>Herkend</th>
-                    <th className={thClass}>Naar scenario&apos;s</th>
+                    <th className={thClass}>{tr("c.crowdsec.crowdsecnodecard.logbron")}</th>
+                    <th className={thClass}>{tr("common.gelezen")}</th>
+                    <th className={thClass}>{tr("c.crowdsec.crowdsecnodecard.herkend")}</th>
+                    <th className={thClass}>{tr("c.crowdsec.crowdsecnodecard.naar_scenario_s")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -174,7 +167,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
           )}
           {(n.status?.bouncers?.length ?? 0) > 0 && (
             <div className="text-sm">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">Bouncers </span>
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{tr("c.crowdsec.crowdsecnodecard.bouncers")}{" "}</span>
               {n.status!.bouncers!.map((b) => (
                 <span key={b.name} className="mr-2" title={b.last_pull ? `laatst opgehaald ${ago(b.last_pull)}` : undefined}>
                   <Badge tone={b.valid ? "green" : "red"}>
@@ -186,7 +179,7 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
           )}
           {d.data.alerts.length > 0 && (
             <div>
-              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">Laatste alerts</div>
+              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{tr("c.crowdsec.crowdsecnodecard.laatste_alerts")}</div>
               <ul className="space-y-0.5 text-sm">
                 {d.data.alerts.slice(0, 8).map((a) => (
                   <li key={a.id} className="flex flex-wrap gap-x-2">
@@ -196,13 +189,13 @@ export function CrowdSecNodeCard({ nodeId, isAdmin }: { nodeId: string; isAdmin:
                       {flag(a.country)} {a.country}
                     </span>
                     <span className="font-mono text-xs text-slate-600 dark:text-slate-400">{a.scenario}</span>
-                    {a.decisions > 0 && <Badge tone="red">ban</Badge>}
+                    {a.decisions > 0 && <Badge tone="red">{tr("c.crowdsec.crowdsecnodecard.ban")}</Badge>}
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {(n.status?.errors?.length ?? 0) > 0 && <Alert kind="info">cscli: {n.status!.errors!.join("; ")}</Alert>}
+          {(n.status?.errors?.length ?? 0) > 0 && <Alert kind="info">{tr("c.crowdsec.crowdsecnodecard.cscli", { errors: n.status!.errors!.join("; ") })}</Alert>}
         </div>
       )}
       {edit && overview.data && <NodeDialog o={overview.data} n={n} onClose={() => setEdit(false)} />}
@@ -218,18 +211,18 @@ export function NodeDialog({ o, n, onClose }: { o: Pick<CrowdSecOverview, "catal
   const detected = new Set((n.plan?.profiles ?? []).filter((p) => p.origin !== "extra").map((p) => p.key));
   const toggle = (list: string[], set: (v: string[]) => void, key: string) => set(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
   return (
-    <Modal title={`CrowdSec op ${n.hostname}`} onClose={onClose} wide>
+    <Modal title={tr("c.crowdsec.crowdsecnodecard.crowdsec_op", { hostname: n.hostname })} onClose={onClose} wide>
       <div className="space-y-4 text-sm">
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={bouncer} onChange={(e) => setBouncer(e.target.checked)} />
           <span>
-            <span className="font-medium">nftables-bouncer</span>
-            <span className="block text-xs text-slate-500">Houdt geband verkeer tegen in de firewall van de node (met Docker ook naar containers). Zonder bouncer ziet CrowdSec alles, maar blokkeert niets.</span>
+            <span className="font-medium">{tr("c.crowdsec.crowdsecnodecard.nftables_bouncer")}</span>
+            <span className="block text-xs text-slate-500">{tr("c.crowdsec.crowdsecnodecard.houdt_geband_verkeer_tegen_in")}</span>
           </span>
         </label>
         <div>
-          <div className="mb-1 font-medium">Profielen</div>
-          <p className="mb-2 text-xs text-slate-500">Herkend staat vanzelf aan; zet een profiel uit als je het hier niet wilt, of zet er een bij als de herkenning iets mist.</p>
+          <div className="mb-1 font-medium">{tr("common.profielen")}</div>
+          <p className="mb-2 text-xs text-slate-500">{tr("c.crowdsec.crowdsecnodecard.herkend_staat_vanzelf_aan_zet")}</p>
           <div className="grid gap-1 sm:grid-cols-2">
             {o.catalog.map((p) => {
               const auto = detected.has(p.key);
@@ -245,7 +238,7 @@ export function NodeDialog({ o, n, onClose }: { o: Pick<CrowdSecOverview, "catal
                     onChange={() => (auto ? toggle(disabled, setDisabled, p.key) : toggle(extra, setExtra, p.key))}
                   />
                   <span>
-                    {p.name} {auto && <Badge tone="blue">herkend</Badge>}
+                    {p.name} {auto && <Badge tone="blue">{tr("c.crowdsec.crowdsecnodecard.herkend_2")}</Badge>}
                     <span className="block text-xs text-slate-500">{p.collections.join(", ")}</span>
                   </span>
                 </label>
@@ -256,8 +249,7 @@ export function NodeDialog({ o, n, onClose }: { o: Pick<CrowdSecOverview, "catal
         {configure.isError && <Alert>{errText(configure.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button
             disabled={configure.isPending}
             onClick={() =>
@@ -267,8 +259,7 @@ export function NodeDialog({ o, n, onClose }: { o: Pick<CrowdSecOverview, "catal
               )
             }
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         </div>
       </div>
     </Modal>

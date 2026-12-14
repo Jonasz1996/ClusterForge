@@ -27,6 +27,7 @@ import {
   type SocOverview,
   type SocWindow,
 } from "@/lib/soc";
+import { tr } from "@/lib/tr";
 
 const nf = new Intl.NumberFormat("nl-BE");
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
@@ -61,10 +62,10 @@ function Soc() {
     <div className="space-y-6">
       <PageHeader
         title="SOC"
-        description="Hoe veilig je clusters er nu voor staan: wie aanvalt, wat tegengehouden wordt en waar de bescherming nog gaten heeft. Alles uit CrowdSec, de firewall en de logins van ClusterForge."
+        description={tr("p.soc.hoe_veilig_je_clusters_er")}
         actions={
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="Periode" className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
+            <div role="group" aria-label={tr("common.periode")} className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
               {(["24h", "7d"] as const).map((w) => (
                 <button
                   key={w}
@@ -79,14 +80,14 @@ function Soc() {
                 </button>
               ))}
             </div>
-            <Button variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label="Vernieuwen">
+            <Button variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching} aria-label={tr("common.vernieuwen")}>
               {q.isFetching ? "…" : "↻"}
             </Button>
           </div>
         }
       />
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {q.isError && <Alert>Het beveiligingsoverzicht laden mislukte. Het wordt zo opnieuw geprobeerd.</Alert>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {q.isError && <Alert>{tr("p.soc.het_beveiligingsoverzicht_laden_mislukte")}</Alert>}
       {o && (
         <>
           <LevelBand o={o} />
@@ -115,19 +116,19 @@ function LevelBand({ o }: { o: SocOverview }) {
   const l = o.level.level;
   const st = levelStyle[l];
   return (
-    <section aria-label="Dreigingsniveau" className={cx("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3", st.ring, st.bg)}>
+    <section aria-label={tr("p.soc.dreigingsniveau")} className={cx("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3", st.ring, st.bg)}>
       <span className={cx("inline-flex items-center gap-2 text-sm font-bold uppercase tracking-widest", st.text)}>
         <span className="relative flex size-2.5" aria-hidden>
           {l !== "normaal" && <span className={cx("absolute inline-flex size-full animate-ping rounded-full opacity-60", st.dot)} />}
           <span className={cx("relative inline-flex size-2.5 rounded-full", st.dot)} />
         </span>
         {levelLabel[l]}
-        <span className="text-xs font-normal normal-case tracking-normal text-slate-500">dreigingsniveau</span>
+        <span className="text-xs font-normal normal-case tracking-normal text-slate-500">{tr("p.soc.dreigingsniveau_2")}</span>
       </span>
       <span className="order-last w-full min-w-0 text-sm text-slate-700 sm:order-none sm:w-auto sm:flex-1 dark:text-slate-300">
         {o.level.reasons.join(" · ")}
       </span>
-      <span className="ml-auto text-xs text-slate-500 sm:ml-0">bijgewerkt {timeFmt.format(new Date(o.generated_at))}</span>
+      <span className="ml-auto text-xs text-slate-500 sm:ml-0">{tr("p.soc.bijgewerkt")}{" "}{timeFmt.format(new Date(o.generated_at))}</span>
     </section>
   );
 }
@@ -136,8 +137,8 @@ function LevelBand({ o }: { o: SocOverview }) {
 
 function Delta({ now, prev, win, upIsBad = true }: { now: number; prev: number; win: SocWindow; upIsBad?: boolean }) {
   const d = now - prev;
-  const per = win === "24h" ? "gisteren" : "vorige week";
-  if (d === 0) return <>gelijk aan {per}</>;
+  const per = win === "24h" ? tr("p.soc.gisteren") : tr("p.soc.vorige_week");
+  if (d === 0) return <>{tr("p.soc.gelijk_aan", { per })}</>;
   const bad = upIsBad ? d > 0 : d < 0;
   return (
     <>
@@ -209,40 +210,40 @@ function Tiles({ o }: { o: SocOverview }) {
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <Tile
         href="#score"
-        label="Beveiligingsscore"
+        label={tr("p.soc.beveiligingsscore")}
         value={`${sc.score}/100`}
         tone={sc.score < 50 ? "red" : sc.score < 80 ? "amber" : "green"}
-        sub={sc.previous == null ? "nog geen vergelijking" : <Delta now={sc.score} prev={sc.previous} win={w} upIsBad={false} />}
+        sub={sc.previous == null ? tr("p.soc.nog_geen_vergelijking") : <Delta now={sc.score} prev={sc.previous} win={w} upIsBad={false} />}
       >
         <Sparkline points={sc.trend.map((p) => p.score)} />
       </Tile>
       <Tile
         href="/crowdsec?tab=alerts"
-        label="Aanvallen"
+        label={tr("p.soc.aanvallen")}
         value={nf.format(s.attacks)}
         tone={s.attacks > 0 ? "amber" : undefined}
         sub={<Delta now={s.attacks} prev={s.attacks_prev} win={w} />}
       />
-      <Tile href="/crowdsec?tab=bans" label="Actieve bans" value={nf.format(s.active_bans)} sub="eigen bans, zonder de community-lijst" />
+      <Tile href="/crowdsec?tab=bans" label={tr("p.soc.actieve_bans")} value={nf.format(s.active_bans)} sub="eigen bans, zonder de community-lijst" />
       <Tile
         href="/firewall?tab=verkeer"
-        label="Tegengehouden"
+        label={tr("p.soc.tegengehouden")}
         value={nf.format(s.blocked)}
         sub={<Delta now={s.blocked} prev={s.blocked_prev} win={w} />}
       />
       <Tile
         href="/logboek?category=security"
-        label="Mislukte logins"
+        label={tr("p.soc.mislukte_logins")}
         value={nf.format(s.login_failures)}
         tone={s.login_failures > 0 ? "amber" : undefined}
         sub={<Delta now={s.login_failures} prev={s.login_failures_prev} win={w} />}
       />
       <Tile
         href="#dekking"
-        label="Beschermd"
+        label={tr("common.beschermd_2")}
         value={`${s.protected}/${s.nodes}`}
         tone={s.nodes > 0 && s.protected < s.nodes ? "amber" : "green"}
-        sub={s.security_nodes > 0 ? `${s.security_nodes} node${s.security_nodes === 1 ? "" : "s"} met beveiligingsupdates` : "nodes zonder gaten"}
+        sub={s.security_nodes > 0 ? `${s.security_nodes} node${s.security_nodes === 1 ? "" : "s"} met beveiligingsupdates` : tr("p.soc.nodes_zonder_gaten")}
       />
     </div>
   );
@@ -251,19 +252,18 @@ function Tiles({ o }: { o: SocOverview }) {
 // --- nu belangrijk ---------------------------------------------------------------
 
 const toneDot: Record<SocItem["tone"], string> = { red: "bg-red-500", amber: "bg-amber-400", info: "bg-sky-400" };
-const toneLabel: Record<SocItem["tone"], string> = { red: "ernstig", amber: "waarschuwing", info: "tip" };
+const toneLabel: Record<SocItem["tone"], string> = { red: tr("p.soc.ernstig"), amber: tr("p.soc.waarschuwing"), info: tr("p.soc.tip") };
 const shownItems = 6;
 
 function NowCard({ items, className }: { items: SocItem[]; className?: string }) {
   const [all, setAll] = useState(false);
   const list = all ? items : items.slice(0, shownItems);
   return (
-    <Card title="Nu belangrijk" className={className}>
+    <Card title={tr("p.soc.nu_belangrijk")} className={className}>
       {items.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
           <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-          Niets dat nu je aandacht vraagt.
-        </p>
+          {tr("p.soc.niets_dat_nu_je_aandacht")}</p>
       ) : (
         <ul className="-mx-2 space-y-1">
           {list.map((it) => (
@@ -285,7 +285,7 @@ function NowCard({ items, className }: { items: SocItem[]; className?: string })
       )}
       {items.length > shownItems && (
         <button className="mt-2 text-sm font-medium text-brand-700 hover:underline dark:text-sky-300" onClick={() => setAll(!all)}>
-          {all ? "Minder tonen" : `Alle ${items.length} tonen`}
+          {all ? tr("p.soc.minder_tonen") : tr("p.soc.alle_tonen", { count: items.length })}
         </button>
       )}
     </Card>
@@ -299,7 +299,7 @@ function ScoreCard({ o, className }: { o: SocOverview; className?: string }) {
   const lost = parts.flatMap((p) => p.deductions);
   return (
     <section id="score" className={cx("scroll-mt-20", className)}>
-      <Card title={`Beveiligingsscore ${o.score.score}/100`}>
+      <Card title={tr("p.soc.beveiligingsscore_100", { score: o.score.score })}>
         <ul className="space-y-3">
           {parts.map((p) => (
             <li key={p.key}>
@@ -320,7 +320,7 @@ function ScoreCard({ o, className }: { o: SocOverview; className?: string }) {
         </ul>
         {lost.length > 0 ? (
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-brand-700 dark:text-sky-300">Waarom niet 100?</summary>
+            <summary className="cursor-pointer font-medium text-brand-700 dark:text-sky-300">{tr("p.soc.waarom_niet_100")}</summary>
             <ul className="mt-2 space-y-1">
               {lost
                 .toSorted((a, b) => b.points - a.points)
@@ -335,7 +335,7 @@ function ScoreCard({ o, className }: { o: SocOverview; className?: string }) {
             </ul>
           </details>
         ) : (
-          <p className="mt-4 text-sm text-emerald-700 dark:text-emerald-300">Niets af te trekken.</p>
+          <p className="mt-4 text-sm text-emerald-700 dark:text-emerald-300">{tr("p.soc.niets_af_te_trekken")}</p>
         )}
       </Card>
     </section>
@@ -358,7 +358,7 @@ function ActivityCard({ o }: { o: SocOverview }) {
   const fmt = o.window === "24h" ? timeFmt : dayFmt;
   const h = hover == null ? null : b[hover];
   return (
-    <Card title={`Activiteit (${windowLabel[o.window]})`}>
+    <Card title={tr("p.soc.activiteit", { v: windowLabel[o.window] })}>
       <div className="relative" onMouseLeave={() => setHover(null)}>
         <div className="space-y-3">
           {series.map((s) => {
@@ -370,7 +370,7 @@ function ActivityCard({ o }: { o: SocOverview }) {
                 <div className="mb-1 flex justify-between text-xs text-slate-500">
                   <span className="font-medium text-slate-700 dark:text-slate-300">{s.label}</span>
                   <span className="tabular-nums">
-                    {nf.format(total)} · piek {nf.format(Math.max(...vals, 0))}
+                    {nf.format(total)} {" "}{tr("p.soc.piek")}{" "}{nf.format(Math.max(...vals, 0))}
                   </span>
                 </div>
                 <div className="flex h-12 items-end gap-0.5" role="img" aria-label={`${s.label}: ${nf.format(total)} in totaal`}>
@@ -389,7 +389,7 @@ function ActivityCard({ o }: { o: SocOverview }) {
         </div>
         <div className="mt-1 flex justify-between text-xs text-slate-500">
           <span>{b[0] && fmt.format(new Date(b[0].at))}</span>
-          <span>nu</span>
+          <span>{tr("common.nu_2")}</span>
         </div>
         {h && hover != null && (
           <div
@@ -398,8 +398,7 @@ function ActivityCard({ o }: { o: SocOverview }) {
           >
             <div className="font-medium">{fmt.format(new Date(h.at))}</div>
             <div className="text-slate-600 dark:text-slate-400">
-              {nf.format(h.crowdsec)} alerts · {nf.format(h.firewall)} pakketten · {nf.format(h.logins)} logins
-            </div>
+              {nf.format(h.crowdsec)} {" "}{tr("p.soc.alerts")}{" "}{nf.format(h.firewall)} {" "}{tr("p.soc.pakketten")}{" "}{nf.format(h.logins)} {" "}{tr("p.soc.logins")}</div>
           </div>
         )}
       </div>
@@ -415,24 +414,23 @@ const kindFilter = [
   { key: "intern", label: "Intern" },
 ] as const;
 
-const sourceLabel: Record<SocAttacker["sources"][number], string> = { crowdsec: "CrowdSec", firewall: "firewall", login: "login" };
+const sourceLabel: Record<SocAttacker["sources"][number], string> = { crowdsec: "CrowdSec", firewall: tr("p.soc.firewall"), login: tr("p.soc.login") };
 
 function KindBadge({ a }: { a: SocAttacker }) {
-  if (a.kind === "extern") return <Badge tone="red">van buiten</Badge>;
+  if (a.kind === "extern") return <Badge tone="red">{tr("p.soc.van_buiten")}</Badge>;
   if (a.kind === "node") return <Badge tone="blue">{a.node}</Badge>;
-  return <Badge>intern</Badge>;
+  return <Badge>{tr("p.soc.intern")}</Badge>;
 }
 
 function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => void }) {
   const [kind, setKind] = useState<(typeof kindFilter)[number]["key"]>("alle");
   const list = o.attackers.filter((a) => kind === "alle" || (kind === "extern" ? a.kind === "extern" : a.kind !== "extern"));
   return (
-    <Card title="Aanvallers">
+    <Card title={tr("p.soc.aanvallers")}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Bronadressen samengevoegd over CrowdSec, de firewall en de login. Een eigen node die op een dichte poort klopt, is meestal een vergeten regel.
-        </p>
-        <div role="group" aria-label="Soort" className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
+          {tr("p.soc.bronadressen_samengevoegd_over_crowdsec")}</p>
+        <div role="group" aria-label={tr("common.soort")} className="inline-flex rounded-md border border-slate-300 p-0.5 dark:border-slate-700">
           {kindFilter.map((k) => (
             <button
               key={k.key}
@@ -449,25 +447,25 @@ function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => 
         </div>
       </div>
       {list.length === 0 ? (
-        <p className="text-sm text-slate-500">Geen aanvallers in deze periode.</p>
+        <p className="text-sm text-slate-500">{tr("p.soc.geen_aanvallers_in_deze_periode")}</p>
       ) : (
         <div className="-mx-5 overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800">
-                <th className={cx(thClass, "pl-5")}>Adres</th>
-                <th className={thClass}>Herkomst</th>
-                <th className={thClass}>Wat</th>
-                <th className={thClass}>Op</th>
-                <th className={thClass}>Laatst</th>
-                <th className={cx(thClass, "pr-5")}>Ban</th>
+                <th className={cx(thClass, "pl-5")}>{tr("common.adres")}</th>
+                <th className={thClass}>{tr("p.soc.herkomst")}</th>
+                <th className={thClass}>{tr("common.wat")}</th>
+                <th className={thClass}>{tr("common.op_2")}</th>
+                <th className={thClass}>{tr("common.laatst")}</th>
+                <th className={cx(thClass, "pr-5")}>{tr("p.soc.ban")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {list.map((a) => (
                 <tr key={a.ip}>
                   <td className={cx(tdClass, "pl-5")}>
-                    <button onClick={() => onOpen(a.ip)} className="font-mono text-xs text-brand-700 hover:underline dark:text-sky-300" title="Alles over dit adres">
+                    <button onClick={() => onOpen(a.ip)} className="font-mono text-xs text-brand-700 hover:underline dark:text-sky-300" title={tr("p.soc.alles_over_dit_adres")}>
                       {a.ip}
                     </button>
                     <div className="mt-1 flex flex-wrap gap-1">
@@ -509,9 +507,9 @@ function AttackersCard({ o, onOpen }: { o: SocOverview; onOpen: (ip: string) => 
                   <td className={cx(tdClass, "whitespace-nowrap text-xs text-slate-500")}>{ago(a.last_seen)}</td>
                   <td className={cx(tdClass, "pr-5 text-xs")}>
                     {a.banned ? (
-                      <Badge tone="green">tot {a.ban_until ? dayFmt.format(new Date(a.ban_until)) : "?"}</Badge>
+                      <Badge tone="green">{tr("common.tot_2")}{" "}{a.ban_until ? dayFmt.format(new Date(a.ban_until)) : "?"}</Badge>
                     ) : a.kind === "extern" && a.alerts > 0 ? (
-                      <Badge tone="amber">niet geband</Badge>
+                      <Badge tone="amber">{tr("p.soc.niet_geband")}</Badge>
                     ) : (
                       <span className="text-slate-400">—</span>
                     )}
@@ -550,16 +548,16 @@ function TargetsCard({ o }: { o: SocOverview }) {
   const t = o.targets;
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Card title="Meest aangevallen nodes">
-        <TopList items={t.nodes} empty="Geen aanvallen." href={(c) => `/nodes/detail?id=${c.key}`} />
+      <Card title={tr("p.soc.meest_aangevallen_nodes")}>
+        <TopList items={t.nodes} empty={tr("p.soc.geen_aanvallen")} href={(c) => `/nodes/detail?id=${c.key}`} />
       </Card>
-      <Card title="Dichte poorten waarop geklopt wordt">
-        <TopList items={t.ports} empty="Niets tegengehouden." href={() => "/firewall?tab=verkeer"} mono />
+      <Card title={tr("p.soc.dichte_poorten_waarop_geklopt_wordt")}>
+        <TopList items={t.ports} empty={tr("p.soc.niets_tegengehouden")} href={() => "/firewall?tab=verkeer"} mono />
       </Card>
-      <Card title="Scenario's">
+      <Card title={tr("p.soc.scenario_s")}>
         <TopList
           items={t.scenarios.map((c) => ({ ...c, label: c.label.replace(/^crowdsecurity\//, ""), detail: c.detail || c.key }))}
-          empty="Geen alerts."
+          empty={tr("p.soc.geen_alerts")}
           href={(c) => `/crowdsec?tab=alerts&scenario=${encodeURIComponent(c.key)}`}
           mono
         />
@@ -573,15 +571,15 @@ function TargetsCard({ o }: { o: SocOverview }) {
 type StateInfo = { label: string; tone: "green" | "amber" | "red" | "slate" | "blue"; icon: string };
 
 const stateInfo: Record<string, StateInfo> = {
-  on: { label: "aan", tone: "green", icon: "✓" },
-  preview: { label: "voorbeeld", tone: "amber", icon: "◐" },
-  off: { label: "bewust uit", tone: "slate", icon: "–" },
-  missing: { label: "ontbreekt", tone: "amber", icon: "!" },
-  down: { label: "draait niet", tone: "red", icon: "✕" },
-  error: { label: "fout", tone: "red", icon: "✕" },
-  unsupported: { label: "agent te oud", tone: "amber", icon: "!" },
-  unknown: { label: "onbekend", tone: "slate", icon: "?" },
-  unmanaged: { label: "niet beheerd", tone: "blue", icon: "◐" },
+  on: { label: tr("common.aan_2"), tone: "green", icon: "✓" },
+  preview: { label: tr("common.voorbeeld"), tone: "amber", icon: "◐" },
+  off: { label: tr("p.soc.bewust_uit"), tone: "slate", icon: "–" },
+  missing: { label: tr("p.soc.ontbreekt"), tone: "amber", icon: "!" },
+  down: { label: tr("p.soc.draait_niet"), tone: "red", icon: "✕" },
+  error: { label: tr("common.fout_2"), tone: "red", icon: "✕" },
+  unsupported: { label: tr("p.soc.agent_te_oud"), tone: "amber", icon: "!" },
+  unknown: { label: tr("common.onbekend_2"), tone: "slate", icon: "?" },
+  unmanaged: { label: tr("p.soc.niet_beheerd"), tone: "blue", icon: "◐" },
 };
 
 function State({ s }: { s: string }) {
@@ -611,36 +609,32 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
   const withGaps = rows.filter((r) => r.gaps.length > 0).length;
   return (
     <section id="dekking" className="scroll-mt-20">
-      <Card title="Bescherming per node">
+      <Card title={tr("p.soc.bescherming_per_node")}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            {withGaps === 0 ? "Elke actieve node is beschermd." : `${withGaps} van de ${rows.length} actieve nodes heeft een gat.`} Bewust uit telt niet als gat,
-            maar wel in de score.
-          </p>
+            {withGaps === 0 ? tr("p.soc.elke_actieve_node_is_beschermd") : tr("p.soc.van_de_actieve_nodes_heeft", { withGaps, count: rows.length })} {" "}{tr("p.soc.bewust_uit_telt_niet_als")}</p>
           <label className="inline-flex items-center gap-2 text-sm">
             <input type="checkbox" checked={gapsOnly} onChange={(e) => setGapsOnly(e.target.checked)} className="size-4 rounded border-slate-300" />
-            Alleen nodes met een gat
-          </label>
+            {tr("p.soc.alleen_nodes_met_een_gat")}</label>
         </div>
         {list.length === 0 ? (
-          <p className="text-sm text-slate-500">{rows.length === 0 ? "Nog geen nodes met een agent." : "Geen gaten."}</p>
+          <p className="text-sm text-slate-500">{rows.length === 0 ? tr("common.nog_geen_nodes_met_een") : tr("p.soc.geen_gaten")}</p>
         ) : (
           <div className="-mx-5 overflow-x-auto">
             <table className={tableClass}>
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800">
-                  <th className={cx(thClass, "pl-5")}>Node</th>
-                  <th className={thClass}>Agent</th>
-                  <th className={thClass}>Firewall</th>
-                  <th className={thClass}>CrowdSec</th>
-                  <th className={thClass}>Bouncer</th>
-                  <th className={thClass}>Updates</th>
+                  <th className={cx(thClass, "pl-5")}>{tr("common.node")}</th>
+                  <th className={thClass}>{tr("p.soc.agent")}</th>
+                  <th className={thClass}>{tr("p.soc.firewall_2")}</th>
+                  <th className={thClass}>{tr("common.crowdsec")}</th>
+                  <th className={thClass}>{tr("p.soc.bouncer")}</th>
+                  <th className={thClass}>{tr("p.soc.updates")}</th>
                   {zabbix && (
-                    <th className={thClass} title="Bewaakt door Zabbix; telt niet mee in de score">
-                      Zabbix
-                    </th>
+                    <th className={thClass} title={tr("p.soc.bewaakt_door_zabbix_telt_niet")}>
+                      {tr("common.zabbix")}</th>
                   )}
-                  <th className={cx(thClass, "pr-5")}>Gaten</th>
+                  <th className={cx(thClass, "pr-5")}>{tr("p.soc.gaten")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -652,7 +646,7 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
                       </Link>
                       {r.cluster_name && <div className="text-xs text-slate-500">{r.cluster_name}</div>}
                     </td>
-                    <td className={tdClass}>{r.online ? <State s="on" /> : <Badge tone="red">✕ offline</Badge>}</td>
+                    <td className={tdClass}>{r.online ? <State s="on" /> : <Badge tone="red">{tr("p.soc.offline")}</Badge>}</td>
                     <td className={tdClass}>
                       <Link href="/firewall?tab=nodes">
                         <State s={r.firewall} />
@@ -672,7 +666,7 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
                     <td className={cx(tdClass, "tabular-nums")}>
                       {r.security_updates > 0 ? (
                         <Link href="/updates">
-                          <Badge tone="amber">{r.security_updates} beveiliging</Badge>
+                          <Badge tone="amber">{tr("p.soc.beveiliging", { security_updates: r.security_updates })}</Badge>
                         </Link>
                       ) : (
                         <span className="text-slate-400">—</span>
@@ -682,11 +676,11 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
                       <td className={tdClass}>
                         <Link href={r.zabbix === "missing" ? "/zabbix" : "/zabbix/hosts"}>
                           {r.zabbix === "on" ? (
-                            <Badge tone="green">✓ bewaakt</Badge>
+                            <Badge tone="green">{tr("p.soc.bewaakt")}</Badge>
                           ) : r.zabbix === "down" ? (
-                            <Badge tone="red">✕ onbereikbaar</Badge>
+                            <Badge tone="red">{tr("p.soc.onbereikbaar")}</Badge>
                           ) : (
-                            <Badge tone="slate">niet bewaakt</Badge>
+                            <Badge tone="slate">{tr("p.soc.niet_bewaakt")}</Badge>
                           )}
                         </Link>
                       </td>
@@ -706,7 +700,7 @@ function CoverageCard({ rows }: { rows: SocCoverage[] }) {
 // --- aanvaller ---------------------------------------------------------------------------
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -731,7 +725,7 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
   const external = !a || a.kind === "extern";
 
   const ban = async () => {
-    if (!(await askConfirm(`${ip} bannen op alle nodes met CrowdSec?`, { confirmLabel: "Bannen", danger: true }))) return;
+    if (!(await askConfirm(tr("p.soc.bannen_op_alle_nodes_met", { ip }), { confirmLabel: tr("p.soc.bannen"), danger: true }))) return;
     decide.mutate(
       { scope, value: ip, duration, reason: "handmatig via SOC" },
       {
@@ -745,21 +739,21 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
     );
   };
   const unban = async () => {
-    if (!(await askConfirm(`De ban van ${ip} opheffen op alle nodes?`, { confirmLabel: "Opheffen" }))) return;
+    if (!(await askConfirm(tr("p.soc.de_ban_van_opheffen_op", { ip }), { confirmLabel: tr("p.soc.opheffen") }))) return;
     decide.mutate(
       { delete: true, scope, value: ip },
       {
-        onSuccess: (r) => toast(`Ban van ${ip} opgeheven op ${r.nodes.join(", ") || "geen node"}.`),
+        onSuccess: (r) => toast(tr("p.soc.ban_van_opgeheven_op", { ip, nodes: r.nodes.join(", ") || "geen node" })),
         onError: (e) => toast(errText(e), "error"),
       },
     );
   };
 
   return (
-    <Modal title={`Adres ${ip}`} onClose={onClose} wide>
+    <Modal title={tr("p.soc.adres", { ip })} onClose={onClose} wide>
       <div className="space-y-4">
         {!a ? (
-          <Alert kind="info">Dit adres staat niet bij de aanvallers van de laatste {windowLabel[o.window]}.</Alert>
+          <Alert kind="info">{tr("p.soc.dit_adres_staat_niet_bij", { v: windowLabel[o.window] })}</Alert>
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -775,19 +769,19 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
             </div>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Fact label="CrowdSec-alerts">{nf.format(a.alerts)}</Fact>
-              <Fact label="Tegengehouden pakketten">{nf.format(a.blocked)}</Fact>
-              <Fact label="Mislukte logins">{nf.format(a.logins)}</Fact>
-              <Fact label="Ban">
-                {a.banned ? `tot ${a.ban_until ? dayFmt.format(new Date(a.ban_until)) : "?"}` : external && a.alerts > 0 ? <span className="text-amber-700 dark:text-amber-400">niet geband</span> : "—"}
+              <Fact label={tr("p.soc.tegengehouden_pakketten")}>{nf.format(a.blocked)}</Fact>
+              <Fact label={tr("p.soc.mislukte_logins")}>{nf.format(a.logins)}</Fact>
+              <Fact label={tr("p.soc.ban")}>
+                {a.banned ? tr("p.soc.tot", { dayFmt: a.ban_until ? dayFmt.format(new Date(a.ban_until)) : "?" }) : external && a.alerts > 0 ? <span className="text-amber-700 dark:text-amber-400">{tr("p.soc.niet_geband")}</span> : "—"}
               </Fact>
-              <Fact label="Eerst gezien">{dayFmt.format(new Date(a.first_seen))}</Fact>
-              <Fact label="Laatst gezien">{ago(a.last_seen)}</Fact>
-              <Fact label="Op">{a.nodes.join(", ") || "—"}</Fact>
+              <Fact label={tr("p.soc.eerst_gezien")}>{dayFmt.format(new Date(a.first_seen))}</Fact>
+              <Fact label={tr("p.soc.laatst_gezien")}>{ago(a.last_seen)}</Fact>
+              <Fact label={tr("common.op_2")}>{a.nodes.join(", ") || "—"}</Fact>
             </dl>
             {(a.scenarios.length > 0 || a.ports.length > 0) && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {a.scenarios.length > 0 && (
-                  <Fact label="Scenario's">
+                  <Fact label={tr("p.soc.scenario_s")}>
                     <ul className="font-mono text-xs">
                       {a.scenarios.map((s) => (
                         <li key={s}>{s}</li>
@@ -796,7 +790,7 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
                   </Fact>
                 )}
                 {a.ports.length > 0 && (
-                  <Fact label="Dichte poorten">
+                  <Fact label={tr("p.soc.dichte_poorten")}>
                     <span className="font-mono text-xs">{a.ports.join(", ")}</span>
                   </Fact>
                 )}
@@ -804,47 +798,39 @@ function AttackerDialog({ ip, o, onClose }: { ip: string; o: SocOverview; onClos
             )}
             {a.kind === "node" && (
               <Alert kind="info">
-                Dit is het adres van {a.node}. Een eigen node die op een dichte poort klopt, is meestal een vergeten firewallregel, geen aanval. Open de poort voor
-                deze node bij Firewall → Verkeer naar dichte poorten.
-              </Alert>
+                {tr("p.soc.dit_is_het_adres_van", { node: a.node })}</Alert>
             )}
           </>
         )}
         <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
           <Link href={`/crowdsec?tab=alerts&value=${enc}`} className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-            CrowdSec-alerts
-          </Link>
+            {tr("p.soc.crowdsec_alerts")}</Link>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <Link href="/firewall?tab=verkeer" className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-            Firewallverkeer
-          </Link>
+            {tr("p.soc.firewallverkeer")}</Link>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <Link href={`/logboek?q=${enc}`} className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-            Logboek
-          </Link>
+            {tr("common.logboek")}</Link>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <button className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300" onClick={() => void copyText(ip, `${ip} gekopieerd`)}>
-            Kopiëren
-          </button>
+            {tr("common.kopieren")}</button>
         </div>
         {isAdmin && external && (
           <div className="flex flex-wrap items-center justify-end gap-2">
             {a?.banned ? (
               <Button variant="secondary" disabled={decide.isPending} onClick={() => void unban()}>
-                Ban opheffen
-              </Button>
+                {tr("p.soc.ban_opheffen")}</Button>
             ) : (
               <>
-                <Select aria-label="Duur van de ban" value={duration} onChange={(e) => setDuration(e.target.value)} className="w-auto">
-                  <option value="4h">4 uur</option>
-                  <option value="24h">24 uur</option>
-                  <option value="168h">7 dagen</option>
-                  <option value="720h">30 dagen</option>
-                  <option value="8760h">1 jaar</option>
+                <Select aria-label={tr("p.soc.duur_van_de_ban")} value={duration} onChange={(e) => setDuration(e.target.value)} className="w-auto">
+                  <option value="4h">{tr("p.soc.n4_uur")}</option>
+                  <option value="24h">{tr("common.n24_uur")}</option>
+                  <option value="168h">{tr("common.n7_dagen")}</option>
+                  <option value="720h">{tr("common.n30_dagen")}</option>
+                  <option value="8760h">{tr("common.n1_jaar")}</option>
                 </Select>
                 <Button variant="danger" disabled={decide.isPending} onClick={() => void ban()}>
-                  Bannen op alle nodes
-                </Button>
+                  {tr("p.soc.bannen_op_alle_nodes")}</Button>
               </>
             )}
           </div>
@@ -867,16 +853,15 @@ function SecurityLog() {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Beveiligingslogboek</span>
+          <span>{tr("p.soc.beveiligingslogboek")}</span>
           <Link href="/logboek?category=security" className="text-sm font-medium text-brand-700 hover:underline dark:text-sky-300">
-            Alles in het logboek
-          </Link>
+            {tr("p.soc.alles_in_het_logboek")}</Link>
         </span>
       }
     >
-      {events.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {events.isError && <Alert>Het logboek laden mislukte.</Alert>}
-      {events.data && events.data.length === 0 && <p className="text-sm text-slate-500">Nog geen beveiligingsevents.</p>}
+      {events.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {events.isError && <Alert>{tr("p.soc.het_logboek_laden_mislukte")}</Alert>}
+      {events.data && events.data.length === 0 && <p className="text-sm text-slate-500">{tr("p.soc.nog_geen_beveiligingsevents")}</p>}
       {events.data && events.data.length > 0 && <AuditList items={events.data} />}
     </Card>
   );

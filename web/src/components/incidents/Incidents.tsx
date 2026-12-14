@@ -5,6 +5,7 @@ import { formatDuration, tableClass, tdClass, thClass } from "@/components/inven
 import { Alert, Badge, Card } from "@/components/ui";
 import { auditTimeFmt } from "@/lib/audit";
 import { durationSeconds, severities, useIncidents, type Incident } from "@/lib/incidents";
+import { tr } from "@/lib/tr";
 
 export const incidentHref = (id: string) => `/incidenten/detail?id=${id}`;
 
@@ -21,18 +22,18 @@ export function IncidentState({ inc }: { inc: Incident }) {
     return (
       <Badge tone="red">
         <span className="mr-1 inline-block size-1.5 rounded-full bg-current" aria-hidden />
-        Open · {d}
+        {tr("c.incidents.incidents.open", { d })}
       </Badge>
     );
   }
-  return <Badge tone="green">Opgelost na {d}</Badge>;
+  return <Badge tone="green">{tr("c.incidents.incidents.opgelost_na", { d })}</Badge>;
 }
 
 // subjectsLine noemt wat er geraakt was, met het eerste onderwerp voorop.
 function subjectsLine(inc: Incident) {
   const names = inc.subjects.map((s) => s.name);
   if (names.length <= 3) return names.join(", ");
-  return `${names.slice(0, 3).join(", ")} en ${names.length - 3} meer`;
+  return tr("c.incidents.incidents.en_meer", { names: names.slice(0, 3).join(", "), v: names.length - 3 });
 }
 
 export function IncidentTable({ items, empty }: { items: Incident[]; empty: string }) {
@@ -42,10 +43,10 @@ export function IncidentTable({ items, empty }: { items: Incident[]; empty: stri
         <thead className="border-b border-slate-200 dark:border-slate-800">
           <tr>
             <th className={`${thClass} text-right`}>#</th>
-            <th className={thClass}>Incident</th>
-            <th className={thClass}>Ernst</th>
-            <th className={thClass}>Status</th>
-            <th className={thClass}>Begonnen</th>
+            <th className={thClass}>{tr("c.incidents.incidents.incident")}</th>
+            <th className={thClass}>{tr("common.ernst")}</th>
+            <th className={thClass}>{tr("common.status")}</th>
+            <th className={thClass}>{tr("c.incidents.incidents.begonnen")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -58,12 +59,12 @@ export function IncidentTable({ items, empty }: { items: Incident[]; empty: stri
                 </Link>
                 <div className="text-xs text-slate-500">
                   {subjectsLine(inc)}
-                  {inc.caused_by_test && " · door een test"}
+                  {inc.caused_by_test && tr("c.incidents.incidents.door_een_test")}
                 </div>
                 {inc.cause && (
                   <div className="mt-0.5 max-w-xl text-xs break-words text-slate-600 dark:text-slate-400">
                     <span className={inc.cause.level === "likely" ? "font-medium text-red-700 dark:text-red-300" : "font-medium"}>
-                      {inc.cause.level === "likely" ? "Waarschijnlijk:" : "Mogelijk:"}
+                      {inc.cause.level === "likely" ? tr("c.incidents.incidents.waarschijnlijk") : tr("c.incidents.incidents.mogelijk")}
                     </span>{" "}
                     {inc.cause.summary}
                   </div>
@@ -100,16 +101,16 @@ export function OpenIncidentsCard() {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Open incidenten</span>
+          <span>{tr("c.incidents.incidents.open_incidenten")}</span>
           <Link href="/incidenten" className="text-sm font-normal text-brand-600 hover:underline dark:text-brand-500">
-            Alle incidenten
+            {tr("c.incidents.incidents.alle_incidenten")}
           </Link>
         </span>
       }
     >
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {q.isError && <Alert>Incidenten konden niet geladen worden.</Alert>}
-      {q.data && q.data.items.length === 0 && <p className="text-sm text-slate-500">Geen open incidenten. Alles draait.</p>}
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {q.isError && <Alert>{tr("c.incidents.incidents.incidenten_konden_niet_geladen_worden")}</Alert>}
+      {q.data && q.data.items.length === 0 && <p className="text-sm text-slate-500">{tr("c.incidents.incidents.geen_open_incidenten_alles_draait")}</p>}
       {q.data && q.data.items.length > 0 && (
         <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
           {q.data.items.map((inc) => (

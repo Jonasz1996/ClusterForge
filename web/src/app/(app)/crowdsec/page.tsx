@@ -27,6 +27,7 @@ import {
   type CrowdSecOverview,
 } from "@/lib/crowdsec";
 import { useIsAdmin } from "@/lib/inventory";
+import { tr } from "@/lib/tr";
 
 const tabs = [
   { key: "overzicht", label: "Overzicht" },
@@ -44,7 +45,7 @@ const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle
 const hourFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
 export default function CrowdSecPage() {
@@ -67,10 +68,10 @@ function CrowdSec() {
     <div className="space-y-6">
       <PageHeader
         title="CrowdSec"
-        description="ClusterForge installeert CrowdSec en de nftables-bouncer op de nodes die je aanzet, herkent de software die er draait en zet daar de juiste collections en logbronnen voor. Een ban op één node geldt meteen op de andere. Blocklists, automatisch blokkeren en meldingen beheert ClusterForge zelf, zonder de CrowdSec-cloud."
+        description={tr("p.crowdsec.clusterforge_installeert_crowdsec_en_de")}
       />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {data.isError && <Alert>CrowdSec laden mislukte.</Alert>}
+      {data.isError && <Alert>{tr("p.crowdsec.crowdsec_laden_mislukte")}</Alert>}
       {data.data && tab === "overzicht" && <OverviewTab o={data.data} isAdmin={isAdmin} goNodes={() => setTab("nodes")} />}
       {data.data && tab === "alerts" && <AlertsTab o={data.data} isAdmin={isAdmin} />}
       {data.data && tab === "bans" && <BansTab o={data.data} isAdmin={isAdmin} />}
@@ -109,27 +110,26 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: CrowdSecOverview; isAdmin: bo
     <div className="space-y-6">
       {enabled === 0 && (
         <Alert kind="info">
-          CrowdSec staat nog op geen enkele node aan.{" "}
+          {tr("p.crowdsec.crowdsec_staat_nog_op_geen")}{" "}
           {isAdmin ? (
             <button className="font-medium underline" onClick={goNodes}>
-              Zet het aan bij Nodes
-            </button>
+              {tr("p.crowdsec.zet_het_aan_bij_nodes")}</button>
           ) : (
-            "Een beheerder zet het aan bij Nodes."
+            tr("p.crowdsec.een_beheerder_zet_het_aan")
           )}
           .
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Beheerde nodes" value={s.managed} />
-        <Tile label="CrowdSec draait" value={`${s.running}/${s.managed}`} tone={s.running < s.managed ? "amber" : "green"} />
-        <Tile label="Alerts 24 u" value={s.alerts_24h} />
-        <Tile label="Actieve bans" value={s.active_bans} hint="Eigen bans, zonder de community-blocklist" />
-        <Tile label="Community-blocklist" value={s.blocklist > 0 ? s.blocklist.toLocaleString("nl-BE") : "—"} hint="IP's uit de Central API en lijsten" />
-        <Tile label="Bouncers" value={`${s.bouncers - s.bouncers_down}/${s.bouncers}`} tone={s.bouncers_down > 0 ? "red" : undefined} />
+        <Tile label={tr("p.crowdsec.beheerde_nodes")} value={s.managed} />
+        <Tile label={tr("p.crowdsec.crowdsec_draait")} value={`${s.running}/${s.managed}`} tone={s.running < s.managed ? "amber" : "green"} />
+        <Tile label={tr("p.crowdsec.alerts_24_u")} value={s.alerts_24h} />
+        <Tile label={tr("p.crowdsec.actieve_bans")} value={s.active_bans} hint={tr("p.crowdsec.eigen_bans_zonder_de_community")} />
+        <Tile label={tr("p.crowdsec.community_blocklist")} value={s.blocklist > 0 ? s.blocklist.toLocaleString("nl-BE") : "—"} hint={tr("p.crowdsec.ip_s_uit_de_central")} />
+        <Tile label={tr("p.crowdsec.bouncers")} value={`${s.bouncers - s.bouncers_down}/${s.bouncers}`} tone={s.bouncers_down > 0 ? "red" : undefined} />
       </div>
       {o.warnings.length > 0 && (
-        <Card title="Waarschuwingen">
+        <Card title={tr("common.waarschuwingen")}>
           <ul className="space-y-1 text-sm">
             {o.warnings.map((w, i) => (
               <li key={i}>
@@ -142,8 +142,8 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: CrowdSecOverview; isAdmin: bo
           </ul>
         </Card>
       )}
-      <Card title="Alerts per uur (24 u)">
-        <div className="flex h-32 gap-1" role="img" aria-label="Alerts per uur">
+      <Card title={tr("p.crowdsec.alerts_per_uur_24_u")}>
+        <div className="flex h-32 gap-1" role="img" aria-label={tr("p.crowdsec.alerts_per_uur")}>
           {o.hourly.map((h) => (
             <div key={h.hour} className="flex h-full flex-1 flex-col justify-end" title={`${hourFmt.format(new Date(h.hour))}: ${h.count}`}>
               <div className="w-full rounded-t bg-brand-500/80" style={{ height: `${(h.count / max) * 100}%`, minHeight: h.count > 0 ? 2 : 0 }} />
@@ -152,14 +152,14 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: CrowdSecOverview; isAdmin: bo
         </div>
         <div className="mt-1 flex justify-between text-xs text-slate-500">
           <span>{o.hourly[0] && hourFmt.format(new Date(o.hourly[0].hour))}</span>
-          <span>nu</span>
+          <span>{tr("common.nu_2")}</span>
         </div>
       </Card>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Top-scenario's (7 dagen)">
+        <Card title={tr("p.crowdsec.top_scenario_s_7_dagen")}>
           <TopList items={o.top_scenarios} link={(k) => `/crowdsec?tab=alerts&scenario=${encodeURIComponent(k)}`} />
         </Card>
-        <Card title="Top-IP's (7 dagen)">
+        <Card title={tr("p.crowdsec.top_ip_s_7_dagen")}>
           <TopList items={o.top_ips} link={(k) => `/crowdsec?tab=alerts&value=${encodeURIComponent(k)}`} showOrigin />
         </Card>
       </div>
@@ -168,7 +168,7 @@ function OverviewTab({ o, isAdmin, goNodes }: { o: CrowdSecOverview; isAdmin: bo
 }
 
 function TopList({ items, link, showOrigin }: { items: CrowdSecOverview["top_ips"]; link: (k: string) => string; showOrigin?: boolean }) {
-  if (items.length === 0) return <p className="text-sm text-slate-500">Geen alerts.</p>;
+  if (items.length === 0) return <p className="text-sm text-slate-500">{tr("p.crowdsec.geen_alerts")}</p>;
   const max = Math.max(...items.map((i) => i.count));
   return (
     <ul className="space-y-1.5 text-sm">
@@ -211,8 +211,8 @@ function AlertsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
   return (
     <Card>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Select value={nodeId} onChange={(e) => setNodeId(e.target.value)} aria-label="Node">
-          <option value="">Alle nodes</option>
+        <Select value={nodeId} onChange={(e) => setNodeId(e.target.value)} aria-label={tr("common.node")}>
+          <option value="">{tr("common.alle_nodes")}</option>
           {o.nodes
             .filter((n) => n.enabled)
             .map((n) => (
@@ -221,36 +221,36 @@ function AlertsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
               </option>
             ))}
         </Select>
-        <Select value={clusterId} onChange={(e) => setClusterId(e.target.value)} aria-label="Cluster">
-          <option value="">Alle clusters</option>
+        <Select value={clusterId} onChange={(e) => setClusterId(e.target.value)} aria-label={tr("common.cluster")}>
+          <option value="">{tr("common.alle_clusters")}</option>
           {clusters.map(([id, name]) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
         </Select>
-        <Select value={scenario} onChange={(e) => setScenario(e.target.value)} aria-label="Scenario">
-          <option value="">Alle scenario&apos;s</option>
+        <Select value={scenario} onChange={(e) => setScenario(e.target.value)} aria-label={tr("p.crowdsec.scenario")}>
+          <option value="">{tr("p.crowdsec.alle_scenario_s")}</option>
           {[...new Set([scenario, ...scenarios].filter(Boolean))].map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
           ))}
         </Select>
-        <Input placeholder="IP (of begin ervan)" value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="IP" />
+        <Input placeholder={tr("p.crowdsec.ip_of_begin_ervan")} value={value} onChange={(e) => setValue(e.target.value.trim())} aria-label="IP" />
       </div>
-      {alerts.isError && <Alert>Alerts laden mislukte.</Alert>}
-      {alerts.data && alerts.data.length === 0 && <p className="text-sm text-slate-500">Geen alerts.</p>}
+      {alerts.isError && <Alert>{tr("p.crowdsec.alerts_laden_mislukte")}</Alert>}
+      {alerts.data && alerts.data.length === 0 && <p className="text-sm text-slate-500">{tr("p.crowdsec.geen_alerts")}</p>}
       {alerts.data && alerts.data.length > 0 && (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Tijd</th>
-                <th className={thClass}>Node</th>
-                <th className={thClass}>Scenario</th>
-                <th className={thClass}>Bron</th>
-                <th className={thClass}>Events</th>
+                <th className={thClass}>{tr("common.tijd")}</th>
+                <th className={thClass}>{tr("common.node")}</th>
+                <th className={thClass}>{tr("p.crowdsec.scenario")}</th>
+                <th className={thClass}>{tr("common.bron")}</th>
+                <th className={thClass}>{tr("p.crowdsec.events")}</th>
                 <th className={thClass} />
               </tr>
             </thead>
@@ -270,7 +270,7 @@ function AlertsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                     {a.scenario}
                     {a.simulated && (
                       <span className="ml-1">
-                        <Badge>simulatie</Badge>
+                        <Badge>{tr("p.crowdsec.simulatie")}</Badge>
                       </span>
                     )}
                   </td>
@@ -284,15 +284,14 @@ function AlertsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                     {a.events}
                     {a.decisions > 0 && (
                       <span className="ml-2">
-                        <Badge tone="red">ban</Badge>
+                        <Badge tone="red">{tr("p.crowdsec.ban")}</Badge>
                       </span>
                     )}
                   </td>
                   <td className={cx(tdClass, "text-right")}>
                     {isAdmin && a.decisions === 0 && (
                       <Button variant="ghost" onClick={() => setBan(a.value)}>
-                        Blokkeren
-                      </Button>
+                        {tr("p.crowdsec.blokkeren")}</Button>
                     )}
                   </td>
                 </tr>
@@ -323,27 +322,25 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
     <Card
       title={
         <span className="flex flex-wrap items-center justify-between gap-2">
-          <span>Actieve bans</span>
-          {isAdmin && <Button onClick={() => setAdding(true)}>IP blokkeren</Button>}
+          <span>{tr("p.crowdsec.actieve_bans")}</span>
+          {isAdmin && <Button onClick={() => setAdding(true)}>{tr("p.crowdsec.ip_blokkeren")}</Button>}
         </span>
       }
     >
       <p className="mb-3 text-xs text-slate-500">
-        Eigen bans van de nodes, samengevoegd per adres. De community-blocklist ({o.stats.blocklist > 0 ? o.stats.blocklist.toLocaleString("nl-BE") : "?"} adressen) staat
-        er niet bij. Gedeeld: ClusterForge zette de ban ook op de andere nodes ({shareLabel[o.settings.share_bans]}).
-      </p>
+        {tr("p.crowdsec.eigen_bans_van_de_nodes")}{o.stats.blocklist > 0 ? o.stats.blocklist.toLocaleString("nl-BE") : "?"} {" "}{tr("p.crowdsec.adressen_staat_er_niet_bij", { v: shareLabel[o.settings.share_bans] })}</p>
       {msg && <Alert kind="info">{msg}</Alert>}
-      {bans.isError && <Alert>Bans laden mislukte.</Alert>}
-      {bans.data && bans.data.length === 0 && <p className="text-sm text-slate-500">Geen actieve bans.</p>}
+      {bans.isError && <Alert>{tr("p.crowdsec.bans_laden_mislukte")}</Alert>}
+      {bans.data && bans.data.length === 0 && <p className="text-sm text-slate-500">{tr("p.crowdsec.geen_actieve_bans")}</p>}
       {bans.data && bans.data.length > 0 && (
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Adres</th>
-                <th className={thClass}>Reden</th>
-                <th className={thClass}>Nodes</th>
-                <th className={thClass}>Tot</th>
+                <th className={thClass}>{tr("common.adres")}</th>
+                <th className={thClass}>{tr("common.reden")}</th>
+                <th className={thClass}>{tr("common.nodes")}</th>
+                <th className={thClass}>{tr("common.tot")}</th>
                 <th className={thClass} />
               </tr>
             </thead>
@@ -360,7 +357,7 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                     <span className="font-mono">{b.scenario}</span>
                     <div className="mt-0.5 flex gap-1">
                       <Badge>{b.origin}</Badge>
-                      {b.shared && <Badge tone="blue">gedeeld</Badge>}
+                      {b.shared && <Badge tone="blue">{tr("p.crowdsec.gedeeld")}</Badge>}
                       {b.type !== "ban" && <Badge tone="amber">{b.type}</Badge>}
                     </div>
                   </td>
@@ -369,8 +366,7 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                   <td className={cx(tdClass, "text-right")}>
                     {isAdmin && (
                       <Button variant="secondary" disabled={decide.isPending} onClick={() => unban(b.scope, b.value)}>
-                        Deblokkeren
-                      </Button>
+                        {tr("p.crowdsec.deblokkeren")}</Button>
                     )}
                   </td>
                 </tr>
@@ -384,7 +380,7 @@ function BansTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
   );
 }
 
-const shareLabel: Record<string, string> = { off: "delen staat uit", cluster: "binnen het cluster", all: "op alle beheerde nodes" };
+const shareLabel: Record<string, string> = { off: tr("p.crowdsec.delen_staat_uit"), cluster: tr("p.crowdsec.binnen_het_cluster"), all: tr("p.crowdsec.op_alle_beheerde_nodes") };
 
 function BanDialog({ o, initial, onClose }: { o: CrowdSecOverview; initial: string; onClose: () => void }) {
   const decide = useCrowdSecDecide();
@@ -415,38 +411,36 @@ function BanDialog({ o, initial, onClose }: { o: CrowdSecOverview; initial: stri
     );
   };
   return (
-    <Modal title="IP blokkeren" onClose={onClose}>
+    <Modal title={tr("p.crowdsec.ip_blokkeren")} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="IP of range" htmlFor="ban-value" hint="Zoals 203.0.113.7 of 203.0.113.0/24">
+        <Field label={tr("p.crowdsec.ip_of_range")} htmlFor="ban-value" hint={tr("p.crowdsec.zoals_203_0_113_7")}>
           <Input id="ban-value" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
         </Field>
-        <Field label="Duur" htmlFor="ban-duration">
+        <Field label={tr("common.duur")} htmlFor="ban-duration">
           <Select id="ban-duration" value={duration} onChange={(e) => setDuration(e.target.value)}>
-            <option value="1h">1 uur</option>
-            <option value="4h">4 uur</option>
-            <option value="24h">24 uur</option>
-            <option value="168h">7 dagen</option>
-            <option value="720h">30 dagen</option>
-            <option value="8760h">1 jaar</option>
+            <option value="1h">{tr("p.crowdsec.n1_uur")}</option>
+            <option value="4h">{tr("p.crowdsec.n4_uur")}</option>
+            <option value="24h">{tr("common.n24_uur")}</option>
+            <option value="168h">{tr("common.n7_dagen")}</option>
+            <option value="720h">{tr("common.n30_dagen")}</option>
+            <option value="8760h">{tr("common.n1_jaar")}</option>
           </Select>
         </Field>
-        <Field label="Reden" htmlFor="ban-reason" hint="Leeg: handmatig via ClusterForge">
+        <Field label={tr("common.reden")} htmlFor="ban-reason" hint={tr("p.crowdsec.leeg_handmatig_via_clusterforge")}>
           <Input id="ban-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <Field label="Waar" htmlFor="ban-where">
+        <Field label={tr("common.waar")} htmlFor="ban-where">
           <Select id="ban-where" value={where} onChange={(e) => setWhere(e.target.value)}>
-            <option value="all">Alle nodes met CrowdSec</option>
+            <option value="all">{tr("p.crowdsec.alle_nodes_met_crowdsec")}</option>
             {clusters.map(([id, name]) => (
               <option key={id} value={`c:${id}`}>
-                Cluster {name}
-              </option>
+                {tr("p.crowdsec.cluster", { name })}</option>
             ))}
             {o.nodes
               .filter((n) => n.enabled)
               .map((n) => (
                 <option key={n.node_id} value={`n:${n.node_id}`}>
-                  Node {n.hostname}
-                </option>
+                  {tr("p.crowdsec.node", { hostname: n.hostname })}</option>
               ))}
           </Select>
         </Field>
@@ -455,15 +449,13 @@ function BanDialog({ o, initial, onClose }: { o: CrowdSecOverview; initial: stri
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-1" checked={central} onChange={(e) => setCentral(e.target.checked)} />
               <span>
-                Ook in de eigen blocklist
-                <span className="block text-xs text-slate-500">Blijft staan, ook op nodes die later bijkomen of na een herstart van CrowdSec.</span>
+                {tr("p.crowdsec.ook_in_de_eigen_blocklist")}<span className="block text-xs text-slate-500">{tr("p.crowdsec.blijft_staan_ook_op_nodes")}</span>
               </span>
             </label>
             {central && (
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={permanent} onChange={(e) => setPermanent(e.target.checked)} />
-                Voor altijd (de duur hierboven geldt dan alleen voor de eerste ban)
-              </label>
+                {tr("p.crowdsec.voor_altijd_de_duur_hierboven")}</label>
             )}
           </div>
         )}
@@ -471,12 +463,11 @@ function BanDialog({ o, initial, onClose }: { o: CrowdSecOverview; initial: stri
         {result && <Alert kind="success">{result}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            {result ? "Sluiten" : "Annuleren"}
+            {result ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!result && (
             <Button variant="danger" disabled={!value.trim() || decide.isPending} onClick={submit}>
-              Blokkeren
-            </Button>
+              {tr("p.crowdsec.blokkeren")}</Button>
           )}
         </div>
       </div>
@@ -495,23 +486,21 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
     const key = n.cluster_id ?? "";
     let g = groups.find((x) => x.key === key);
     if (!g) {
-      g = { key, name: n.cluster_name || "Zonder cluster", env: n.cluster_environment, clusterId: n.cluster_id ?? undefined, nodes: [] };
+      g = { key, name: n.cluster_name || tr("common.zonder_cluster_2"), env: n.cluster_environment, clusterId: n.cluster_id ?? undefined, nodes: [] };
       groups.push(g);
     }
     g.nodes.push(n);
   }
-  const done = (r: { skipped: string[] }) => setMsg(r.skipped.length ? `Overgeslagen: ${r.skipped.join("; ")}` : "Aangezet; ClusterForge haalt de stand op en past het plan toe.");
+  const done = (r: { skipped: string[] }) => setMsg(r.skipped.length ? tr("common.overgeslagen_2", { skipped: r.skipped.join("; ") }) : tr("p.crowdsec.aangezet_clusterforge_haalt_de_stand"));
   const onErr = (e: unknown) => setMsg(errText(e));
   return (
     <div className="space-y-6">
       {isAdmin && (
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={set.isPending} onClick={() => set.mutate({ all: true, managed: true }, { onSuccess: done, onError: onErr })}>
-            CrowdSec op alle nodes
-          </Button>
+            {tr("p.crowdsec.crowdsec_op_alle_nodes")}</Button>
           <span className="text-xs text-slate-500">
-            Bouncer standaard {o.settings.bouncer_default ? "aan" : "uit"}; automatisch toepassen {o.settings.auto_apply ? "aan" : "uit"} (Instellingen).
-          </span>
+            {tr("p.crowdsec.bouncer_standaard")}{" "}{o.settings.bouncer_default ? tr("common.aan_2") : tr("common.uit")}{tr("p.crowdsec.automatisch_toepassen")}{" "}{o.settings.auto_apply ? tr("common.aan_2") : tr("common.uit")} {" "}{tr("p.crowdsec.instellingen")}</span>
         </div>
       )}
       {msg && <Alert kind="info">{msg}</Alert>}
@@ -527,16 +516,14 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
               {isAdmin && g.clusterId && (
                 <span className="flex gap-2">
                   <Button variant="secondary" disabled={set.isPending} onClick={() => set.mutate({ cluster_id: g.clusterId, managed: true }, { onSuccess: done, onError: onErr })}>
-                    Cluster aanzetten
-                  </Button>
+                    {tr("p.crowdsec.cluster_aanzetten")}</Button>
                   {g.nodes.some((n) => n.enabled && n.managed) && (
                     <Button
                       variant="ghost"
                       disabled={set.isPending}
-                      onClick={() => set.mutate({ cluster_id: g.clusterId, managed: false }, { onSuccess: () => setMsg("Beheer uitgezet; CrowdSec blijft op de nodes staan."), onError: onErr })}
+                      onClick={() => set.mutate({ cluster_id: g.clusterId, managed: false }, { onSuccess: () => setMsg(tr("p.crowdsec.beheer_uitgezet_crowdsec_blijft_op")), onError: onErr })}
                     >
-                      Beheer uit
-                    </Button>
+                      {tr("p.crowdsec.beheer_uit")}</Button>
                   )}
                 </span>
               )}
@@ -547,10 +534,10 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
             <table className={tableClass}>
               <thead>
                 <tr>
-                  <th className={thClass}>Node</th>
-                  <th className={thClass}>Stand</th>
-                  <th className={thClass}>Profielen</th>
-                  <th className={thClass}>Toegepast</th>
+                  <th className={thClass}>{tr("common.node")}</th>
+                  <th className={thClass}>{tr("common.stand")}</th>
+                  <th className={thClass}>{tr("common.profielen")}</th>
+                  <th className={thClass}>{tr("p.crowdsec.toegepast")}</th>
                   <th className={thClass} />
                 </tr>
               </thead>
@@ -563,12 +550,12 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                         <Link href={`/nodes/detail?id=${n.node_id}`} className="font-medium hover:underline">
                           {n.hostname}
                         </Link>
-                        {n.status?.version && <div className="text-xs text-slate-500">CrowdSec {n.status.version}</div>}
+                        {n.status?.version && <div className="text-xs text-slate-500">{tr("p.crowdsec.crowdsec", { version: n.status.version })}</div>}
                       </td>
                       <td className={tdClass}>
                         <Badge tone={st.tone}>{st.label}</Badge>
                         {n.apply_error && <div className="mt-1 max-w-xs text-xs text-red-600 dark:text-red-400">{n.apply_error}</div>}
-                        {n.enabled && n.bouncer && <div className="mt-1 text-xs text-slate-500">met bouncer</div>}
+                        {n.enabled && n.bouncer && <div className="mt-1 text-xs text-slate-500">{tr("p.crowdsec.met_bouncer")}</div>}
                       </td>
                       <td className={cx(tdClass, "text-xs")}>
                         <span className="flex flex-wrap gap-1">
@@ -586,35 +573,30 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
                         {n.apply_job_id && (
                           <div>
                             <Link href={`/taken/detail?id=${n.apply_job_id}`} className="text-brand-700 hover:underline dark:text-sky-300">
-                              laatste taak
-                            </Link>
+                              {tr("p.crowdsec.laatste_taak")}</Link>
                           </div>
                         )}
                       </td>
                       <td className={cx(tdClass, "text-right whitespace-nowrap")}>
                         {isAdmin && n.supported && !n.enabled && (
                           <Button variant="secondary" disabled={set.isPending} onClick={() => set.mutate({ node_ids: [n.node_id], managed: true }, { onSuccess: done, onError: onErr })}>
-                            Aanzetten
-                          </Button>
+                            {tr("common.aanzetten")}</Button>
                         )}
                         {isAdmin && n.enabled && (
                           <span className="inline-flex gap-1">
                             {!n.managed ? (
                               <Button variant="secondary" onClick={() => set.mutate({ node_ids: [n.node_id], managed: true }, { onSuccess: done, onError: onErr })}>
-                                Beheer aan
-                              </Button>
+                                {tr("p.crowdsec.beheer_aan")}</Button>
                             ) : (
                               <>
                                 <Button
                                   variant="secondary"
                                   disabled={apply.isPending || n.apply_running || !n.online}
-                                  onClick={() => apply.mutate({ id: n.node_id }, { onSuccess: () => setMsg(`Toepassen op ${n.hostname} gestart.`), onError: onErr })}
+                                  onClick={() => apply.mutate({ id: n.node_id }, { onSuccess: () => setMsg(tr("p.crowdsec.toepassen_op_gestart", { hostname: n.hostname })), onError: onErr })}
                                 >
-                                  Toepassen
-                                </Button>
+                                  {tr("common.toepassen")}</Button>
                                 <Button variant="ghost" onClick={() => setEdit(n)}>
-                                  Wijzigen
-                                </Button>
+                                  {tr("common.wijzigen")}</Button>
                               </>
                             )}
                             <Button variant="ghost" onClick={() => setRemove(n)}>
@@ -633,35 +615,30 @@ function NodesTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
       ))}
       {edit && <NodeDialog o={o} n={edit} onClose={() => setEdit(null)} />}
       {remove && (
-        <Modal title={`CrowdSec op ${remove.hostname}`} onClose={() => setRemove(null)}>
+        <Modal title={tr("p.crowdsec.crowdsec_op", { hostname: remove.hostname })} onClose={() => setRemove(null)}>
           <div className="space-y-3 text-sm">
             <p>
-              <strong>Beheer uit</strong>: ClusterForge past niets meer toe en haalt geen alerts meer op; CrowdSec en de bouncer blijven werken zoals ze nu staan.
-            </p>
+              <strong>{tr("p.crowdsec.beheer_uit")}</strong>{tr("p.crowdsec.clusterforge_past_niets_meer_toe")}</p>
             <p>
-              <strong>Verwijderen</strong>: <code>apt-get purge</code> van CrowdSec en de bouncer; hun bans op deze node vallen weg. De alerts in ClusterForge blijven.
-            </p>
+              <strong>{tr("common.verwijderen")}</strong>: <code>apt-get purge</code> {" "}{tr("p.crowdsec.van_crowdsec_en_de_bouncer")}</p>
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setRemove(null)}>
-                Annuleren
-              </Button>
+                {tr("common.annuleren")}</Button>
               {remove.managed && (
                 <Button
                   variant="secondary"
-                  onClick={() => set.mutate({ node_ids: [remove.node_id], managed: false }, { onSuccess: () => { setRemove(null); setMsg("Beheer uitgezet."); }, onError: onErr })}
+                  onClick={() => set.mutate({ node_ids: [remove.node_id], managed: false }, { onSuccess: () => { setRemove(null); setMsg(tr("p.crowdsec.beheer_uitgezet")); }, onError: onErr })}
                 >
-                  Beheer uit
-                </Button>
+                  {tr("p.crowdsec.beheer_uit")}</Button>
               )}
               <Button
                 variant="danger"
                 disabled={!remove.online || apply.isPending}
                 onClick={() =>
-                  apply.mutate({ id: remove.node_id, remove: true }, { onSuccess: () => { setRemove(null); setMsg(`Verwijderen van ${remove.hostname} gestart.`); }, onError: onErr })
+                  apply.mutate({ id: remove.node_id, remove: true }, { onSuccess: () => { setRemove(null); setMsg(tr("p.crowdsec.verwijderen_van_gestart", { hostname: remove.hostname })); }, onError: onErr })
                 }
               >
-                Verwijderen
-              </Button>
+                {tr("common.verwijderen")}</Button>
             </div>
           </div>
         </Modal>
@@ -674,23 +651,21 @@ function ProfilesTab({ o }: { o: CrowdSecOverview }) {
   return (
     <Card>
       <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
-        Wat ClusterForge herkent en wat het dan op de node zet. Collections komen uit de CrowdSec Hub; &quot;community&quot; zijn collections van gebruikers, niet van CrowdSec zelf.
-        Zabbix valt onder Apache of nginx (de web-frontend).
-      </p>
+        {tr("p.crowdsec.wat_clusterforge_herkent_en_wat")}</p>
       <div className="overflow-x-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>Profiel</th>
-              <th className={thClass}>Collections</th>
-              <th className={thClass}>Op</th>
+              <th className={thClass}>{tr("p.crowdsec.profiel")}</th>
+              <th className={thClass}>{tr("p.crowdsec.collections")}</th>
+              <th className={thClass}>{tr("common.op_2")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {o.catalog.map((p) => (
               <tr key={p.key}>
                 <td className={tdClass}>
-                  <span className="font-medium">{p.name}</span> {p.community && <Badge>community</Badge>}
+                  <span className="font-medium">{p.name}</span> {p.community && <Badge>{tr("p.crowdsec.community")}</Badge>}
                   <div className="text-xs text-slate-500">{p.description}</div>
                 </td>
                 <td className={cx(tdClass, "font-mono text-xs")}>{p.collections.join(", ")}</td>
@@ -716,31 +691,30 @@ function SettingsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) 
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={auto} disabled={!isAdmin} onChange={(e) => setAuto(e.target.checked)} />
           <span>
-            <span className="font-medium">Automatisch toepassen</span>
+            <span className="font-medium">{tr("p.crowdsec.automatisch_toepassen_2")}</span>
             <span className="block text-xs text-slate-500">
-              Komt er software bij of verandert een instelling, dan past ClusterForge de node vanzelf aan (ook op prod). Het script test de configuratie eerst en zet bij een fout de vorige terug.
-            </span>
+              {tr("p.crowdsec.komt_er_software_bij_of")}</span>
           </span>
         </label>
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={bouncer} disabled={!isAdmin} onChange={(e) => setBouncer(e.target.checked)} />
           <span>
-            <span className="font-medium">Bouncer standaard aan</span>
-            <span className="block text-xs text-slate-500">Voor nodes die je vanaf nu aanzet; per node te wijzigen.</span>
+            <span className="font-medium">{tr("p.crowdsec.bouncer_standaard_aan")}</span>
+            <span className="block text-xs text-slate-500">{tr("p.crowdsec.voor_nodes_die_je_vanaf")}</span>
           </span>
         </label>
-        <Field label="Bans delen" htmlFor="cs-share" hint="Een ban van een scenario op één node komt ook op de andere nodes, met de resterende duur.">
+        <Field label={tr("p.crowdsec.bans_delen")} htmlFor="cs-share" hint={tr("p.crowdsec.een_ban_van_een_scenario")}>
           <Select id="cs-share" value={share} disabled={!isAdmin} onChange={(e) => setShare(e.target.value as typeof share)}>
-            <option value="all">Op alle beheerde nodes</option>
-            <option value="cluster">Binnen het cluster</option>
-            <option value="off">Uit</option>
+            <option value="all">{tr("p.crowdsec.op_alle_beheerde_nodes_2")}</option>
+            <option value="cluster">{tr("p.crowdsec.binnen_het_cluster_2")}</option>
+            <option value="off">{tr("common.uit_2")}</option>
           </Select>
         </Field>
-        <Field label="Whitelist" htmlFor="cs-whitelist" hint="Eén adres of netwerk per regel. CrowdSec bant deze nooit: zo blijven je eigen netwerk, de proxy voor een backend en de clusternodes vrij.">
+        <Field label={tr("p.crowdsec.whitelist")} htmlFor="cs-whitelist" hint={tr("p.crowdsec.een_adres_of_netwerk_per")}>
           <Textarea id="cs-whitelist" rows={7} className="font-mono" value={whitelist} disabled={!isAdmin} onChange={(e) => setWhitelist(e.target.value)} />
         </Field>
         {save.isError && <Alert>{errText(save.error)}</Alert>}
-        {save.isSuccess && <Alert kind="success">Bewaard. Gewijzigde plannen worden {auto ? "vanzelf toegepast" : "niet vanzelf toegepast: gebruik Toepassen bij Nodes"}.</Alert>}
+        {save.isSuccess && <Alert kind="success">{tr("p.crowdsec.bewaard_gewijzigde_plannen_worden")}{" "}{auto ? tr("p.crowdsec.vanzelf_toegepast") : tr("p.crowdsec.niet_vanzelf_toegepast_gebruik_toepassen")}.</Alert>}
         {isAdmin && (
           <Button
             disabled={save.isPending}
@@ -756,8 +730,7 @@ function SettingsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) 
               })
             }
           >
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         )}
       </div>
       <ConsoleSettings o={o} isAdmin={isAdmin} />
@@ -777,23 +750,20 @@ function ConsoleSettings({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean
     <div className="mt-6 max-w-2xl space-y-3 border-t border-slate-200 pt-4 text-sm dark:border-slate-700">
       <ConsoleOff o={o} isAdmin={isAdmin} />
       <div>
-        <h3 className="font-medium">CrowdSec Console</h3>
+        <h3 className="font-medium">{tr("p.crowdsec.crowdsec_console")}</h3>
         <p className="text-xs text-slate-500">
-          Plak de enroll-sleutel van app.crowdsec.net (het laatste woord van <code>cscli console enroll …</code>). ClusterForge meldt dan elke beheerde node aan
-          zodra CrowdSec er draait, met de hostnaam als naam. Accepteer de nodes daarna in de Console, tenzij je daar automatisch accepteren aanzette. De sleutel
-          staat versleuteld in ClusterForge en is hier niet meer te lezen.
-        </p>
+          {tr("p.crowdsec.plak_de_enroll_sleutel_van")}{" "}<code>cscli console enroll …</code>{tr("p.crowdsec.clusterforge_meldt_dan_elke_beheerde")}</p>
       </div>
-      {!o.settings.console_available && <Alert>De server heeft geen masterkey (CF_MASTER_KEY), dus hij kan de sleutel niet bewaren.</Alert>}
+      {!o.settings.console_available && <Alert>{tr("p.crowdsec.de_server_heeft_geen_masterkey")}</Alert>}
       <p>
         {o.settings.console_key_set ? (
           <>
-            Sleutel ingesteld. <span className="text-slate-500">{enrolled} van {managed.length} beheerde nodes aangemeld.</span>
+            {tr("p.crowdsec.sleutel_ingesteld")}{" "}<span className="text-slate-500">{tr("p.crowdsec.van_beheerde_nodes_aangemeld", { enrolled, count: managed.length })}</span>
           </>
         ) : (
-          "Nog geen sleutel."
+          tr("p.crowdsec.nog_geen_sleutel")
         )}
-        {old > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">{old} node(s) hebben een oudere agent: Nodes → Agents bijwerken (protocol 31).</span>}
+        {old > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">{tr("p.crowdsec.node_s_hebben_een_oudere", { old })}</span>}
       </p>
       {failed.length > 0 && (
         <Alert>
@@ -806,27 +776,24 @@ function ConsoleSettings({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean
       )}
       {isAdmin && o.settings.console_available && (
         <div className="flex flex-wrap items-end gap-2">
-          <Field label={o.settings.console_key_set ? "Nieuwe sleutel" : "Enroll-sleutel"} htmlFor="cs-console-key">
+          <Field label={o.settings.console_key_set ? tr("p.crowdsec.nieuwe_sleutel") : tr("p.crowdsec.enroll_sleutel")} htmlFor="cs-console-key">
             <Input id="cs-console-key" type="password" autoComplete="off" className="w-72 font-mono" value={key} onChange={(e) => setKeyValue(e.target.value)} />
           </Field>
           <Button disabled={!key.trim() || setKey.isPending} onClick={() => setKey.mutate(key.trim(), { onSuccess: () => setKeyValue("") })}>
-            Sleutel bewaren
-          </Button>
+            {tr("p.crowdsec.sleutel_bewaren")}</Button>
           {o.settings.console_key_set && (
             <>
               <Button variant="secondary" disabled={enroll.isPending} onClick={() => enroll.mutate(undefined)}>
-                Alle nodes opnieuw aanmelden
-              </Button>
+                {tr("p.crowdsec.alle_nodes_opnieuw_aanmelden")}</Button>
               <Button variant="ghost" disabled={setKey.isPending} onClick={() => setKey.mutate("")}>
-                Sleutel weghalen
-              </Button>
+                {tr("p.crowdsec.sleutel_weghalen")}</Button>
             </>
           )}
         </div>
       )}
       {setKey.isError && <Alert>{errText(setKey.error)}</Alert>}
       {enroll.isError && <Alert>{errText(enroll.error)}</Alert>}
-      {enroll.isSuccess && <Alert kind="success">{enroll.data.nodes} node(s) worden nu aangemeld.</Alert>}
+      {enroll.isSuccess && <Alert kind="success">{tr("p.crowdsec.node_s_worden_nu_aangemeld", { nodes: enroll.data.nodes })}</Alert>}
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   type RiskPlacedFinding,
   type RiskPoint,
 } from "@/lib/risk";
+import { tr } from "@/lib/tr";
 
 const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", year: "numeric" });
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-digit" });
@@ -29,7 +30,7 @@ const timeFmt = new Intl.DateTimeFormat("nl-BE", { hour: "2-digit", minute: "2-d
 export function GradeBadge({ score, grade }: { score: number | null; grade: string }) {
   if (score === null || grade === "") return null;
   return (
-    <span title={`Health score ${score} van 100`}>
+    <span title={tr("c.risk.risk.health_score_van_100", { score })}>
       <Badge tone={gradeTone(grade)}>
         {grade} · {score}
       </Badge>
@@ -78,7 +79,7 @@ export function Sparkline({ points, className }: { points: RiskPoint[]; classNam
         viewBox={`0 0 ${w} ${h}`}
         className={cx("h-9 w-40 text-brand-600 dark:text-sky-400", className)}
         role="img"
-        aria-label={`Trend over ${points.length} dagen: van ${first} naar ${last}`}
+        aria-label={tr("c.risk.risk.trend_over_dagen_van_naar", { count: points.length, first, last })}
       >
         {lo < 90 && hi > 90 && (
           <line x1="0" x2={w} y1={y(90)} y2={y(90)} className="stroke-slate-200 dark:stroke-slate-700" strokeDasharray="2 3" />
@@ -90,15 +91,14 @@ export function Sparkline({ points, className }: { points: RiskPoint[]; classNam
           ))}
       </svg>
       <span aria-hidden>
-        {points.length} dagen: {first} → {last}
-      </span>
+        {tr("c.risk.risk.dagen", { count: points.length, first, last })}</span>
     </span>
   );
 }
 
 function computedLine(at: string | null | undefined) {
-  if (!at) return "Nog niet berekend; dat gebeurt enkele minuten na de start.";
-  return `Berekend om ${timeFmt.format(new Date(at))}, elke minuut opnieuw.`;
+  if (!at) return tr("c.risk.risk.nog_niet_berekend_dat_gebeurt");
+  return tr("c.risk.risk.berekend_om_elke_minuut_opnieuw", { timeFmt: timeFmt.format(new Date(at)) });
 }
 
 // FindingItem is één bevinding met de ernst, de link om ze op te lossen, wat
@@ -128,38 +128,36 @@ export function FindingItem({
     >
       <div className="min-w-0 flex-1">
         <p className="break-words">
-          <span className="mr-1.5">{a ? <Badge>Geaccepteerd</Badge> : <Badge tone={sev.tone}>{sev.label}</Badge>}</span>
+          <span className="mr-1.5">{a ? <Badge>{tr("c.risk.risk.geaccepteerd")}</Badge> : <Badge tone={sev.tone}>{sev.label}</Badge>}</span>
           {cluster && <span className="font-medium">{cluster}: </span>}
           {f.text}
         </p>
         {a && (
           <p className="mt-0.5 text-xs break-words">
             {a.reason}
-            {a.expires_at ? ` · tot ${dateFmt.format(new Date(a.expires_at))}` : " · zonder einddatum"}
+            {a.expires_at ? ` · tot ${dateFmt.format(new Date(a.expires_at))}` : tr("c.risk.risk.zonder_einddatum")}
             {a.by && ` · ${a.by}`}
           </p>
         )}
-        {remove.isError && <p className="mt-1 text-xs text-red-600">Intrekken mislukt: {remove.error.message}</p>}
+        {remove.isError && <p className="mt-1 text-xs text-red-600">{tr("c.risk.risk.intrekken_mislukt", { message: remove.error.message })}</p>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!a && gain >= 0.05 && (
           <span
             className="text-xs text-emerald-700 tabular-nums dark:text-emerald-400"
-            title="Zoveel stijgt de score als je dit oplost"
+            title={tr("c.risk.risk.zoveel_stijgt_de_score_als")}
           >
             {formatGain(gain)}
           </span>
         )}
         {f.link && (
           <Link href={f.link} className="text-xs text-brand-600 hover:underline dark:text-sky-300">
-            Oplossen
-          </Link>
+            {tr("c.risk.risk.oplossen")}</Link>
         )}
         <ExplainButton input={{ check: f.check, subject_type: f.subject.type, subject_id: f.subject.id }} title={f.text} />
         {isAdmin && !a && (
           <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onAccept(f)}>
-            Accepteren
-          </button>
+            {tr("c.risk.risk.accepteren")}</button>
         )}
         {isAdmin && a && (
           <button
@@ -168,8 +166,7 @@ export function FindingItem({
             disabled={remove.isPending}
             onClick={() => remove.mutate(a.id)}
           >
-            Intrekken
-          </button>
+            {tr("c.risk.risk.intrekken")}</button>
         )}
       </div>
     </li>
@@ -196,14 +193,12 @@ export function AcceptDialog({ f, onClose }: { f: RiskFinding; onClose: () => vo
     );
   };
   return (
-    <Modal title="Bevinding accepteren" onClose={onClose}>
+    <Modal title={tr("c.risk.risk.bevinding_accepteren")} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4 text-sm">
         <p>{f.text}</p>
         <p className="text-slate-600 dark:text-slate-400">
-          Een geaccepteerde bevinding kost geen punten meer, maar blijft grijs in de lijst staan. Zo zie je dat het een bewuste
-          keuze is, zoals een labcluster op één host. Accepteren komt in het logboek.
-        </p>
-        <Field label="Reden" htmlFor="accept-reason">
+          {tr("c.risk.risk.een_geaccepteerde_bevinding_kost_geen")}</p>
+        <Field label={tr("common.reden")} htmlFor="accept-reason">
           <Textarea
             id="accept-reason"
             rows={2}
@@ -214,16 +209,15 @@ export function AcceptDialog({ f, onClose }: { f: RiskFinding; onClose: () => vo
             onChange={(e) => setReason(e.target.value)}
           />
         </Field>
-        <Field label="Tot en met" htmlFor="accept-until" hint="Leeg: tot je ze intrekt. Hoogstens twee jaar.">
+        <Field label={tr("common.tot_en_met")} htmlFor="accept-until" hint={tr("c.risk.risk.leeg_tot_je_ze_intrekt")}>
           <Input id="accept-until" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>
-        {accept.isError && <Alert>{accept.error instanceof ApiError ? accept.error.message : "Accepteren mislukt"}</Alert>}
+        {accept.isError && <Alert>{accept.error instanceof ApiError ? accept.error.message : tr("c.risk.risk.accepteren_mislukt")}</Alert>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button type="submit" disabled={accept.isPending}>
-            {accept.isPending ? "Accepteren…" : "Accepteren"}
+            {accept.isPending ? tr("c.risk.risk.accepteren_2") : tr("c.risk.risk.accepteren")}
           </Button>
         </div>
       </form>
@@ -267,9 +261,9 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
     />
   );
   return (
-    <Card title="Gezondheid">
-      {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-      {q.isError && <Alert>De health score kon niet geladen worden.</Alert>}
+    <Card title={tr("common.gezondheid")}>
+      {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+      {q.isError && <Alert>{tr("c.risk.risk.de_health_score_kon_niet")}</Alert>}
       {d && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -278,7 +272,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
                 {d.score ?? "–"}
               </span>
               <span className="text-sm text-slate-500">/ 100</span>
-              {d.grade && <Badge tone={gradeTone(d.grade)}>Cijfer {d.grade}</Badge>}
+              {d.grade && <Badge tone={gradeTone(d.grade)}>{tr("c.risk.risk.cijfer", { grade: d.grade })}</Badge>}
             </div>
             <Sparkline points={hist.data?.points ?? []} />
             <div className="flex flex-wrap gap-1.5">
@@ -296,17 +290,16 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
           </div>
           <p className="text-xs text-slate-500">
             {computedLine(d.computed_at)}
-            {d.platform?.score !== undefined && d.platform?.score !== null && <> Platform: {d.platform.score} van 100.</>}{" "}
+            {d.platform?.score !== undefined && d.platform?.score !== null && <> {" "}{tr("c.risk.risk.platform_van_100", { score: d.platform.score })}</>}{" "}
             <Link href="/risico" className="text-brand-600 hover:underline dark:text-sky-300">
-              Alle bevindingen, SPOF&apos;s en wat-als
-            </Link>
+              {tr("c.risk.risk.alle_bevindingen_spof_s_en")}</Link>
           </p>
           {d.computed_at && open.length === 0 && (
-            <p className="text-sm text-slate-500">Geen open bevindingen. Alles staat zoals het hoort.</p>
+            <p className="text-sm text-slate-500">{tr("c.risk.risk.geen_open_bevindingen_alles_staat")}</p>
           )}
           {top.length > 0 && (
             <div>
-              <h3 className="text-sm font-medium">Levert het meeste op</h3>
+              <h3 className="text-sm font-medium">{tr("c.risk.risk.levert_het_meeste_op")}</h3>
               <ul className="divide-y divide-slate-100 dark:divide-slate-800">{top.map(item)}</ul>
             </div>
           )}
@@ -316,8 +309,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
                 <span aria-hidden className="text-slate-400 transition group-open:rotate-90">
                   ›
                 </span>
-                Alle bevindingen ({d.findings.length})
-              </summary>
+                {tr("c.risk.risk.alle_bevindingen", { count: d.findings.length })}</summary>
               {/* Per oorzaak (fase 47): dezelfde check op veel clusters of
                   nodes is één regel die openklapt. */}
               <ul className="divide-y divide-slate-100 border-t border-slate-100 px-3 dark:divide-slate-800 dark:border-slate-800">
@@ -334,8 +326,7 @@ export function FleetRiskCard({ isAdmin }: { isAdmin: boolean }) {
                           <Badge tone={severityInfo[g.items[0].severity].tone}>{severityInfo[g.items[0].severity].label}</Badge>
                           <span className="font-medium">{g.title}</span>
                           <span className="text-slate-500">
-                            {g.items.length}× · {g.open} open
-                          </span>
+                            {tr("c.risk.risk.open", { count: g.items.length, open: g.open })}</span>
                         </summary>
                         <ul className="mt-1 ml-5 divide-y divide-slate-100 dark:divide-slate-800">{g.items.map(item)}</ul>
                       </details>
@@ -372,8 +363,7 @@ function CardPanel({
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="text-sm font-medium">{cardLabels[c.id]}</h3>
         <span className="text-xs text-slate-500 tabular-nums">
-          {known ? `${c.score} / 100` : "onbekend"} · weegt {share}%
-        </span>
+          {known ? `${c.score} / 100` : tr("common.onbekend_2")} {" "}{tr("c.risk.risk.weegt", { share })}</span>
       </div>
       {known && (
         <div className="mt-1.5 h-1.5 overflow-hidden rounded bg-slate-100 dark:bg-slate-800" aria-hidden>
@@ -400,7 +390,7 @@ function CardPanel({
           ))}
         </ul>
       ) : (
-        known && <p className="mt-1.5 text-xs text-slate-500">Niets gevonden.</p>
+        known && <p className="mt-1.5 text-xs text-slate-500">{tr("c.risk.risk.niets_gevonden")}</p>
       )}
     </div>
   );
@@ -463,23 +453,21 @@ export function ClusterRiskCard({ clusterId, isAdmin }: { clusterId: string; isA
         title={
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2">
-              Gezondheid
-              {d && <GradeBadge score={d.score} grade={d.grade} />}
+              {tr("common.gezondheid")}{d && <GradeBadge score={d.score} grade={d.grade} />}
             </span>
             <Sparkline points={hist.data?.points ?? []} className="h-7 w-32" />
           </span>
         }
         summary={d && <RiskSummary cards={d.cards} />}
       >
-        {q.isLoading && <p className="text-sm text-slate-500">Laden…</p>}
-        {q.isError && <Alert>De health score kon niet geladen worden.</Alert>}
+        {q.isLoading && <p className="text-sm text-slate-500">{tr("common.laden")}</p>}
+        {q.isError && <Alert>{tr("c.risk.risk.de_health_score_kon_niet")}</Alert>}
         {d && (
           <div className="space-y-3">
             <p className="text-xs text-slate-500">{computedLine(d.computed_at)}</p>
             {d.cap && (
               <Alert kind="info">
-                De score is hoogstens {d.cap.max}: {d.cap.reason}.
-              </Alert>
+                {tr("c.risk.risk.de_score_is_hoogstens", { max: d.cap.max, reason: d.cap.reason })}</Alert>
             )}
             {d.cards.length > 0 && (
               <div className="grid gap-3 lg:grid-cols-2">

@@ -24,16 +24,17 @@ import {
   type CrowdSecOverview,
   type CrowdSecPublicSource,
 } from "@/lib/crowdsec";
+import { tr } from "@/lib/tr";
 
 // Centrale blocklists (fase 47): alles lokaal, zonder de CrowdSec-cloud.
 
 const timeFmt = new Intl.DateTimeFormat("nl-BE", { dateStyle: "short", timeStyle: "short" });
 
 function errText(e: unknown) {
-  return e instanceof ApiError ? e.message : "Er ging iets mis.";
+  return e instanceof ApiError ? e.message : tr("common.er_ging_iets_mis");
 }
 
-const kindLabel: Record<CrowdSecList["kind"], string> = { own: "eigen", auto: "automatisch", public: "publiek" };
+const kindLabel: Record<CrowdSecList["kind"], string> = { own: tr("c.crowdsec.blocklists.eigen"), auto: tr("common.automatisch"), public: tr("c.crowdsec.blocklists.publiek") };
 
 export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }) {
   const lists = useCrowdSecLists();
@@ -51,30 +52,25 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
   return (
     <div className="space-y-6">
       <Alert kind="info">
-        ClusterForge is de centrale server: hij bewaart de lijsten en zet ze met <code>cscli</code> op elke beheerde node (de nftables-bouncer voert ze uit). Er is
-        geen CrowdSec-cloud nodig. Privé-, multicast- en eigen netwerken en alles uit de whitelist laat ClusterForge altijd weg, ook als een lijst ze bevat.
-      </Alert>
+        {tr("c.crowdsec.blocklists.clusterforge_is_de_centrale_server")}{" "}<code>cscli</code> {" "}{tr("c.crowdsec.blocklists.op_elke_beheerde_node_de")}</Alert>
       {old > 0 && (
         <Alert>
-          {old} beheerde node(s) hebben een oudere agent en krijgen de lijsten nog niet: Nodes → Agents bijwerken (protocol 57).
-        </Alert>
+          {tr("c.crowdsec.blocklists.beheerde_node_s_hebben_een", { old })}</Alert>
       )}
-      {lists.isError && <Alert>De lijsten laden mislukte.</Alert>}
+      {lists.isError && <Alert>{tr("c.crowdsec.blocklists.de_lijsten_laden_mislukte")}</Alert>}
       {err && <Alert>{errText(err)}</Alert>}
       <Card
         title={
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>Blocklists</span>
+            <span>{tr("c.crowdsec.blocklists.blocklists")}</span>
             {isAdmin && (
               <span className="flex gap-2">
                 {own && (
                   <Button variant="danger" onClick={() => setAdding(own)}>
-                    IP&apos;s blokkeren
-                  </Button>
+                    {tr("c.crowdsec.blocklists.ip_s_blokkeren")}</Button>
                 )}
                 <Button variant="secondary" onClick={() => setAddPublic(true)}>
-                  Publieke lijst toevoegen
-                </Button>
+                  {tr("c.crowdsec.blocklists.publieke_lijst_toevoegen")}</Button>
               </span>
             )}
           </div>
@@ -84,10 +80,10 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
           <table className={tableClass}>
             <thead>
               <tr>
-                <th className={thClass}>Lijst</th>
-                <th className={thClass}>IP&apos;s en ranges</th>
-                <th className={thClass}>Op de nodes</th>
-                <th className={thClass}>Bijgewerkt</th>
+                <th className={thClass}>{tr("common.lijst")}</th>
+                <th className={thClass}>{tr("c.crowdsec.blocklists.ip_s_en_ranges")}</th>
+                <th className={thClass}>{tr("c.crowdsec.blocklists.op_de_nodes")}</th>
+                <th className={thClass}>{tr("c.crowdsec.blocklists.bijgewerkt")}</th>
                 <th className={thClass}></th>
               </tr>
             </thead>
@@ -99,14 +95,14 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
                       {l.name}
                     </button>{" "}
                     <Badge tone={l.kind === "public" ? "blue" : l.kind === "auto" ? "amber" : "slate"}>{kindLabel[l.kind]}</Badge>
-                    {!l.enabled && <Badge tone="slate">uit</Badge>}
-                    {l.pinned && <Badge tone="amber">vastgezet</Badge>}
-                    {l.kind === "public" && <span className="block text-xs text-slate-500">{everyLabel(l.refresh_minutes)} ophalen</span>}
-                    {l.fetch_error && <span className="block text-xs text-red-600 dark:text-red-400">Ophalen: {l.fetch_error}</span>}
+                    {!l.enabled && <Badge tone="slate">{tr("common.uit")}</Badge>}
+                    {l.pinned && <Badge tone="amber">{tr("c.crowdsec.blocklists.vastgezet")}</Badge>}
+                    {l.kind === "public" && <span className="block text-xs text-slate-500">{tr("c.crowdsec.blocklists.ophalen", { everyLabel: everyLabel(l.refresh_minutes) })}</span>}
+                    {l.fetch_error && <span className="block text-xs text-red-600 dark:text-red-400">{tr("c.crowdsec.blocklists.ophalen_2", { fetch_error: l.fetch_error })}</span>}
                   </td>
                   <td className={tdClass}>
                     <span className="tabular-nums">{l.count.toLocaleString("nl-BE")}</span>
-                    {l.dropped > 0 && <span className="block text-xs text-slate-500">{l.dropped} weggelaten (eigen of speciaal netwerk)</span>}
+                    {l.dropped > 0 && <span className="block text-xs text-slate-500">{tr("c.crowdsec.blocklists.weggelaten_eigen_of_speciaal_netwerk", { dropped: l.dropped })}</span>}
                   </td>
                   <td className={tdClass}>
                     {l.enabled ? (
@@ -124,32 +120,28 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
                   </td>
                   <td className={tdClass}>
                     {ago(l.updated_at)}
-                    {l.fetched_at && <span className="block text-xs text-slate-500">opgehaald {ago(l.fetched_at)}</span>}
+                    {l.fetched_at && <span className="block text-xs text-slate-500">{tr("c.crowdsec.blocklists.opgehaald", { ago: ago(l.fetched_at) })}</span>}
                   </td>
                   <td className={tdClass}>
                     <div className="flex flex-wrap justify-end gap-1">
                       <Button variant="ghost" onClick={() => setOpen(l)}>
-                        Bekijken
-                      </Button>
+                        {tr("common.bekijken_2")}</Button>
                       {isAdmin && l.kind !== "public" && (
                         <Button variant="ghost" onClick={() => setAdding(l)}>
-                          Toevoegen
-                        </Button>
+                          {tr("common.toevoegen")}</Button>
                       )}
                       {isAdmin && l.kind === "public" && (
                         <Button variant="ghost" disabled={refresh.isPending} onClick={() => refresh.mutate(l.id)}>
-                          Nu ophalen
-                        </Button>
+                          {tr("common.nu_ophalen")}</Button>
                       )}
                       {isAdmin && (
                         <Button variant="ghost" disabled={update.isPending} onClick={() => update.mutate({ id: l.id, body: { enabled: !l.enabled } })}>
-                          {l.enabled ? "Uitzetten" : "Aanzetten"}
+                          {l.enabled ? tr("common.uitzetten") : tr("common.aanzetten")}
                         </Button>
                       )}
                       {isAdmin && l.kind === "public" && (
                         <Button variant="ghost" onClick={() => setRemoving(l)}>
-                          Weghalen
-                        </Button>
+                          {tr("common.weghalen")}</Button>
                       )}
                     </div>
                   </td>
@@ -166,16 +158,12 @@ export function BlocklistsTab({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: bo
       {removing && (
         <Modal title={`${removing.name} weghalen`} onClose={() => setRemoving(null)}>
           <p className="text-sm">
-            De {removing.count.toLocaleString("nl-BE")} IP&apos;s en ranges van deze lijst gaan bij de volgende ronde van alle nodes. Uitzetten doet hetzelfde maar
-            houdt de lijst en haar versies.
-          </p>
+            {tr("c.crowdsec.blocklists.de")}{" "}{removing.count.toLocaleString("nl-BE")} {" "}{tr("c.crowdsec.blocklists.ip_s_en_ranges_van")}</p>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRemoving(null)}>
-              Annuleren
-            </Button>
+              {tr("common.annuleren")}</Button>
             <Button variant="danger" disabled={del.isPending} onClick={() => del.mutate(removing.id, { onSuccess: () => setRemoving(null) })}>
-              Weghalen
-            </Button>
+              {tr("common.weghalen")}</Button>
           </div>
         </Modal>
       )}
@@ -189,14 +177,11 @@ export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
   return (
     <div className="space-y-2 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-700">
       <p>
-        {d.applied ? "Gedaan" : "Voorbeeld"}: <strong>{d.added_count}</strong> erbij, <strong>{d.removed_count}</strong> weg
-        {d.updated_count > 0 && (
+        {d.applied ? tr("c.crowdsec.blocklists.gedaan") : tr("common.voorbeeld_2")}: <strong>{d.added_count}</strong> {" "}{tr("c.crowdsec.blocklists.erbij")}{" "}<strong>{d.removed_count}</strong> {" "}{tr("c.crowdsec.blocklists.weg")}{d.updated_count > 0 && (
           <>
-            , <strong>{d.updated_count}</strong> gewijzigd
-          </>
+            , <strong>{d.updated_count}</strong> {" "}{tr("common.gewijzigd")}</>
         )}
-        . Daarna {d.count.toLocaleString("nl-BE")} in de lijst, {verb} op {d.nodes} node(s).
-      </p>
+        {tr("c.crowdsec.blocklists.daarna")}{" "}{d.count.toLocaleString("nl-BE")} {" "}{tr("c.crowdsec.blocklists.in_de_lijst_op_node", { verb, nodes: d.nodes })}</p>
       {d.added.length > 0 && (
         <p className="font-mono text-xs text-red-700 dark:text-red-300">
           + {d.added.join(", ")}
@@ -211,7 +196,7 @@ export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
       )}
       {d.refused_count > 0 && (
         <Alert kind="info">
-          {d.refused_count} nooit geblokkeerd:{" "}
+          {tr("c.crowdsec.blocklists.nooit_geblokkeerd", { refused_count: d.refused_count })}{" "}
           {d.refused.slice(0, 8).map((r) => (
             <span key={r.value} className="block font-mono text-xs">
               {r.value}: {r.why}
@@ -225,11 +210,11 @@ export function DiffView({ d, verb }: { d: CrowdSecListDiff; verb: string }) {
 }
 
 const durations = [
-  { v: 0, label: "Voor altijd" },
-  { v: 24, label: "24 uur" },
-  { v: 168, label: "7 dagen" },
-  { v: 720, label: "30 dagen" },
-  { v: 2160, label: "90 dagen" },
+  { v: 0, label: tr("c.crowdsec.blocklists.voor_altijd") },
+  { v: 24, label: tr("common.n24_uur") },
+  { v: 168, label: tr("common.n7_dagen") },
+  { v: 720, label: tr("common.n30_dagen") },
+  { v: 2160, label: tr("common.n90_dagen") },
   { v: 8760, label: "1 jaar" },
 ];
 
@@ -248,9 +233,9 @@ function AddEntriesDialog({ list, onClose }: { list: CrowdSecList; onClose: () =
     body: { add: values.map((value) => ({ value, reason: reason.trim() || undefined, expires_hours: hours || undefined })), dry_run: dry },
   });
   return (
-    <Modal title={`Blokkeren in ${list.name}`} onClose={onClose}>
+    <Modal title={tr("c.crowdsec.blocklists.blokkeren_in", { name: list.name })} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="IP's en ranges" htmlFor="bl-values" hint="Eén per regel (of gescheiden door spaties of komma's), zoals 203.0.113.7 of 198.51.100.0/24.">
+        <Field label={tr("c.crowdsec.blocklists.ip_s_en_ranges")} htmlFor="bl-values" hint={tr("c.crowdsec.blocklists.een_per_regel_of_gescheiden")}>
           <Textarea
             id="bl-values"
             rows={6}
@@ -263,10 +248,10 @@ function AddEntriesDialog({ list, onClose }: { list: CrowdSecList; onClose: () =
             }}
           />
         </Field>
-        <Field label="Reden" htmlFor="bl-reason">
+        <Field label={tr("common.reden")} htmlFor="bl-reason">
           <Input id="bl-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
-        <Field label="Hoe lang" htmlFor="bl-hours">
+        <Field label={tr("c.crowdsec.blocklists.hoe_lang")} htmlFor="bl-hours">
           <Select id="bl-hours" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
             {durations.map((d) => (
               <option key={d.v} value={d.v}>
@@ -279,17 +264,15 @@ function AddEntriesDialog({ list, onClose }: { list: CrowdSecList; onClose: () =
         {change.isError && <Alert>{errText(change.error)}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            {diff?.applied ? "Sluiten" : "Annuleren"}
+            {diff?.applied ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!diff?.applied && (
             <Button variant="secondary" disabled={values.length === 0 || change.isPending} onClick={() => change.mutate(body(true), { onSuccess: setDiff })}>
-              Voorbeeld
-            </Button>
+              {tr("common.voorbeeld_2")}</Button>
           )}
           {!diff?.applied && (
             <Button variant="danger" disabled={!diff || diff.added_count + diff.updated_count === 0 || change.isPending} onClick={() => change.mutate(body(false), { onSuccess: setDiff })}>
-              Blokkeren op alle nodes
-            </Button>
+              {tr("c.crowdsec.blocklists.blokkeren_op_alle_nodes")}</Button>
           )}
         </div>
       </div>
@@ -310,9 +293,9 @@ function PublicDialog({ catalog, existing, onClose }: { catalog: CrowdSecPublicS
   const body = { source, url: source === "custom" ? url.trim() : undefined, refresh_minutes: every };
   const options = [60, 180, 360, 720, 1440, 2880].filter((m) => m >= min);
   return (
-    <Modal title="Publieke lijst toevoegen" onClose={onClose}>
+    <Modal title={tr("c.crowdsec.blocklists.publieke_lijst_toevoegen")} onClose={onClose}>
       <div className="space-y-3">
-        <Field label="Lijst" htmlFor="pl-source">
+        <Field label={tr("common.lijst")} htmlFor="pl-source">
           <Select
             id="pl-source"
             value={source}
@@ -327,16 +310,16 @@ function PublicDialog({ catalog, existing, onClose }: { catalog: CrowdSecPublicS
                 {c.name}
               </option>
             ))}
-            <option value="custom">Eigen URL…</option>
+            <option value="custom">{tr("c.crowdsec.blocklists.eigen_url")}</option>
           </Select>
         </Field>
         {src && <p className="text-xs text-slate-500">{src.info}</p>}
         {source === "custom" && (
-          <Field label="URL" htmlFor="pl-url" hint="https, een tekstbestand met één IP of range per regel; # en ; zijn commentaar. Respecteer de voorwaarden van de bron.">
+          <Field label="URL" htmlFor="pl-url" hint={tr("c.crowdsec.blocklists.https_een_tekstbestand_met_een")}>
             <Input id="pl-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
           </Field>
         )}
-        <Field label="Ophalen" htmlFor="pl-refresh" hint={src ? `De bron laat hoogstens ${everyLabel(min)} toe.` : undefined}>
+        <Field label={tr("c.crowdsec.blocklists.ophalen_3")} htmlFor="pl-refresh" hint={src ? tr("c.crowdsec.blocklists.de_bron_laat_hoogstens_toe", { everyLabel: everyLabel(min) }) : undefined}>
           <Select id="pl-refresh" value={every} onChange={(e) => setRefresh(Number(e.target.value))}>
             {[...new Set([...options, every])]
               .sort((a, b) => a - b)
@@ -349,19 +332,18 @@ function PublicDialog({ catalog, existing, onClose }: { catalog: CrowdSecPublicS
         </Field>
         {preview.data && <DiffView d={preview.data} verb="geblokkeerd" />}
         {(preview.isError || add.isError) && <Alert>{errText(preview.error ?? add.error)}</Alert>}
-        {add.isSuccess && <Alert kind="success">Aangezet. De lijst gaat binnen een minuut naar de nodes.</Alert>}
+        {add.isSuccess && <Alert kind="success">{tr("c.crowdsec.blocklists.aangezet_de_lijst_gaat_binnen")}</Alert>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            {add.isSuccess ? "Sluiten" : "Annuleren"}
+            {add.isSuccess ? tr("common.sluiten") : tr("common.annuleren")}
           </Button>
           {!add.isSuccess && (
             <>
               <Button variant="secondary" disabled={preview.isPending || (source === "custom" && !url.trim())} onClick={() => preview.mutate(body)}>
-                {preview.isPending ? "Ophalen…" : "Voorbeeld"}
+                {preview.isPending ? tr("c.crowdsec.blocklists.ophalen_4") : tr("common.voorbeeld_2")}
               </Button>
               <Button disabled={!preview.data || add.isPending} onClick={() => add.mutate(body)}>
-                Aanzetten
-              </Button>
+                {tr("common.aanzetten")}</Button>
             </>
           )}
         </div>
@@ -379,11 +361,9 @@ function ListDialog({ list, isAdmin, onClose }: { list: CrowdSecList; isAdmin: b
         {list.url && <p className="break-all font-mono text-xs text-slate-500">{list.url}</p>}
         <div className="flex gap-2">
           <Button variant={view === "waarden" ? "primary" : "secondary"} onClick={() => setView("waarden")}>
-            Waarden
-          </Button>
+            {tr("c.crowdsec.blocklists.waarden")}</Button>
           <Button variant={view === "versies" ? "primary" : "secondary"} onClick={() => setView("versies")}>
-            Versies en terugdraaien
-          </Button>
+            {tr("c.crowdsec.blocklists.versies_en_terugdraaien")}</Button>
         </div>
         {view === "waarden" ? <EntriesView list={list} isAdmin={isAdmin} /> : <VersionsView list={list} isAdmin={isAdmin} />}
       </div>
@@ -399,17 +379,17 @@ function EntriesView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean }
   const editable = isAdmin && list.kind !== "public";
   return (
     <div className="space-y-2">
-      <Input placeholder="Zoek op IP of reden" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input placeholder={tr("c.crowdsec.blocklists.zoek_op_ip_of_reden")} value={q} onChange={(e) => setQ(e.target.value)} />
       {diff && <DiffView d={diff} verb="vrijgegeven" />}
       {change.isError && <Alert>{errText(change.error)}</Alert>}
       <div className="max-h-[50vh] overflow-auto">
         <table className={tableClass}>
           <thead>
             <tr>
-              <th className={thClass}>IP of range</th>
-              <th className={thClass}>Reden</th>
-              <th className={thClass}>Tot</th>
-              <th className={thClass}>Sinds</th>
+              <th className={thClass}>{tr("c.crowdsec.blocklists.ip_of_range")}</th>
+              <th className={thClass}>{tr("common.reden")}</th>
+              <th className={thClass}>{tr("common.tot")}</th>
+              <th className={thClass}>{tr("c.crowdsec.blocklists.sinds")}</th>
               {editable && <th className={thClass}></th>}
             </tr>
           </thead>
@@ -418,7 +398,7 @@ function EntriesView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean }
               <tr key={e.value}>
                 <td className={`${tdClass} font-mono`}>{e.value}</td>
                 <td className={tdClass}>{e.reason || "—"}</td>
-                <td className={tdClass}>{e.expires_at ? timeFmt.format(new Date(e.expires_at)) : "altijd"}</td>
+                <td className={tdClass}>{e.expires_at ? timeFmt.format(new Date(e.expires_at)) : tr("c.crowdsec.blocklists.altijd")}</td>
                 <td className={tdClass}>
                   {ago(e.created_at)}
                   {e.added_by && <span className="block text-xs text-slate-500">{e.added_by}</span>}
@@ -430,8 +410,7 @@ function EntriesView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean }
                       disabled={change.isPending}
                       onClick={() => change.mutate({ id: list.id, body: { remove: [e.value] } }, { onSuccess: setDiff })}
                     >
-                      Vrijgeven
-                    </Button>
+                      {tr("c.crowdsec.blocklists.vrijgeven")}</Button>
                   </td>
                 )}
               </tr>
@@ -441,8 +420,8 @@ function EntriesView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean }
       </div>
       {entries.data && (
         <p className="text-xs text-slate-500">
-          {entries.data.items.length} van {entries.data.total.toLocaleString("nl-BE")} getoond.
-          {list.kind === "public" && " Een publieke lijst komt van de bron; zet een uitzondering in de whitelist (Instellingen)."}
+          {tr("c.crowdsec.blocklists.van", { count: entries.data.items.length })}{" "}{entries.data.total.toLocaleString("nl-BE")} getoond.
+          {list.kind === "public" && tr("c.crowdsec.blocklists.een_publieke_lijst_komt_van")}
         </p>
       )}
     </div>
@@ -457,8 +436,7 @@ function VersionsView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean 
   return (
     <div className="space-y-2">
       <p className="text-xs text-slate-500">
-        Elke wijziging bewaart de inhoud. Terugdraaien zet die inhoud terug en brengt ze meteen naar de nodes
-        {list.kind === "public" ? "; een publieke lijst wordt dan vastgezet tot je Nu ophalen kiest." : "."}
+        {tr("c.crowdsec.blocklists.elke_wijziging_bewaart_de_inhoud")}{list.kind === "public" ? tr("c.crowdsec.blocklists.een_publieke_lijst_wordt_dan") : "."}
       </p>
       {diff && <DiffView d={diff} verb="geldig" />}
       {rollback.isError && <Alert>{errText(rollback.error)}</Alert>}
@@ -471,20 +449,18 @@ function VersionsView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean 
               setDiff(null);
             }}
           >
-            Annuleren
-          </Button>
+            {tr("common.annuleren")}</Button>
           <Button disabled={rollback.isPending} onClick={() => rollback.mutate({ id: list.id, version: picked, dryRun: false }, { onSuccess: setDiff })}>
-            Terugdraaien
-          </Button>
+            {tr("c.crowdsec.blocklists.terugdraaien")}</Button>
         </div>
       )}
       <table className={tableClass}>
         <thead>
           <tr>
-            <th className={thClass}>Wanneer</th>
-            <th className={thClass}>Wat</th>
-            <th className={thClass}>Aantal</th>
-            <th className={thClass}>Door</th>
+            <th className={thClass}>{tr("common.wanneer")}</th>
+            <th className={thClass}>{tr("common.wat")}</th>
+            <th className={thClass}>{tr("c.crowdsec.blocklists.aantal")}</th>
+            <th className={thClass}>{tr("common.door")}</th>
             {isAdmin && <th className={thClass}></th>}
           </tr>
         </thead>
@@ -506,8 +482,7 @@ function VersionsView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean 
                         rollback.mutate({ id: list.id, version: v.id, dryRun: true }, { onSuccess: setDiff });
                       }}
                     >
-                      Voorbeeld terugdraaien
-                    </Button>
+                      {tr("c.crowdsec.blocklists.voorbeeld_terugdraaien")}</Button>
                   )}
                 </td>
               )}
@@ -515,7 +490,7 @@ function VersionsView({ list, isAdmin }: { list: CrowdSecList; isAdmin: boolean 
           ))}
         </tbody>
       </table>
-      {versions.data?.length === 0 && <p className="text-sm text-slate-500">Nog geen versies.</p>}
+      {versions.data?.length === 0 && <p className="text-sm text-slate-500">{tr("c.crowdsec.blocklists.nog_geen_versies")}</p>}
     </div>
   );
 }
@@ -531,47 +506,36 @@ function AutoRulesCard({ o, isAdmin }: { o: CrowdSecOverview; isAdmin: boolean }
   const set = (k: keyof CrowdSecAutoRules) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setR({ ...r, [k]: e.target.type === "checkbox" ? e.target.checked : num(e.target.value) });
   return (
-    <Card title="Automatisch blokkeren over alle nodes">
+    <Card title={tr("c.crowdsec.blocklists.automatisch_blokkeren_over_alle_nodes")}>
       <div className="max-w-2xl space-y-3 text-sm">
         <p className="text-xs text-slate-500">
-          Naast de korte bans van CrowdSec zelf zet ClusterForge een aanvaller in de lijst &quot;Automatisch geblokkeerd&quot;, en daarmee op elke node, ook op nodes die
-          later bijkomen. Vrijgeven of Deblokkeren telt als beslissing: oudere alerts van dat IP tellen dan niet meer mee.
-        </p>
+          {tr("c.crowdsec.blocklists.naast_de_korte_bans_van")}</p>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={r.enabled} disabled={!isAdmin} onChange={set("enabled")} />
-          <span className="font-medium">Aan</span>
+          <span className="font-medium">{tr("common.aan")}</span>
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          Een IP met alerts op
-          <Input type="number" className="w-20" value={r.multi_nodes} disabled={!isAdmin} onChange={set("multi_nodes")} />
-          verschillende nodes binnen
-          <Input type="number" className="w-24" value={r.multi_window_minutes} disabled={!isAdmin} onChange={set("multi_window_minutes")} />
-          minuten (0 nodes is uit).
-        </div>
+          {tr("c.crowdsec.blocklists.een_ip_met_alerts_op")}<Input type="number" className="w-20" value={r.multi_nodes} disabled={!isAdmin} onChange={set("multi_nodes")} />
+          {tr("c.crowdsec.blocklists.verschillende_nodes_binnen")}<Input type="number" className="w-24" value={r.multi_window_minutes} disabled={!isAdmin} onChange={set("multi_window_minutes")} />
+          {tr("c.crowdsec.blocklists.minuten_0_nodes_is_uit")}</div>
         <div className="flex flex-wrap items-center gap-2">
-          Een IP met
-          <Input type="number" className="w-20" value={r.repeat_alerts} disabled={!isAdmin} onChange={set("repeat_alerts")} />
-          alerts binnen
-          <Input type="number" className="w-20" value={r.repeat_window_hours} disabled={!isAdmin} onChange={set("repeat_window_hours")} />
-          uur (0 alerts is uit).
-        </div>
+          {tr("c.crowdsec.blocklists.een_ip_met")}<Input type="number" className="w-20" value={r.repeat_alerts} disabled={!isAdmin} onChange={set("repeat_alerts")} />
+          {tr("c.crowdsec.blocklists.alerts_binnen")}<Input type="number" className="w-20" value={r.repeat_window_hours} disabled={!isAdmin} onChange={set("repeat_window_hours")} />
+          {tr("c.crowdsec.blocklists.uur_0_alerts_is_uit")}</div>
         <div className="flex flex-wrap items-center gap-2">
-          Blokkeren voor
-          <Input type="number" className="w-24" value={r.duration_hours} disabled={!isAdmin} onChange={set("duration_hours")} />
+          {tr("c.crowdsec.blocklists.blokkeren_voor")}<Input type="number" className="w-24" value={r.duration_hours} disabled={!isAdmin} onChange={set("duration_hours")} />
           uur.
         </div>
         <label className="flex flex-wrap items-center gap-2">
           <input type="checkbox" checked={r.escalate} disabled={!isAdmin} onChange={set("escalate")} />
-          Bij elke herhaling twee keer zo lang, tot
-          <Input type="number" className="w-24" value={r.max_hours} disabled={!isAdmin || !r.escalate} onChange={set("max_hours")} />
+          {tr("c.crowdsec.blocklists.bij_elke_herhaling_twee_keer")}<Input type="number" className="w-24" value={r.max_hours} disabled={!isAdmin || !r.escalate} onChange={set("max_hours")} />
           uur.
         </label>
         {save.isError && <Alert>{errText(save.error)}</Alert>}
-        {save.isSuccess && <Alert kind="success">Bewaard. De regels gelden vanaf de volgende minuut.</Alert>}
+        {save.isSuccess && <Alert kind="success">{tr("c.crowdsec.blocklists.bewaard_de_regels_gelden_vanaf")}</Alert>}
         {isAdmin && (
           <Button disabled={save.isPending} onClick={() => save.mutate(r)}>
-            Bewaren
-          </Button>
+            {tr("common.bewaren_2")}</Button>
         )}
       </div>
     </Card>

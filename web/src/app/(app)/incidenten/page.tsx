@@ -5,6 +5,7 @@ import { IncidentTable } from "@/components/incidents/Incidents";
 import { QueryState } from "@/components/inventory/bits";
 import { PageHeader, Select } from "@/components/ui";
 import { incidentPeriods, useIncidents } from "@/lib/incidents";
+import { tr } from "@/lib/tr";
 
 export default function IncidentsPage() {
   const [period, setPeriod] = useState("30d");
@@ -21,11 +22,11 @@ export default function IncidentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Incidenten"
-        description="Storingen die ClusterForge zag, elk met een begin, een einde en wat er geraakt was. Overgangen die bij elkaar horen, staan in één incident. Open incidenten staan bovenaan."
+        title={tr("p.incidenten.incidenten")}
+        description={tr("p.incidenten.storingen_die_clusterforge_zag_elk")}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Select aria-label="Periode" className="w-36" value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <Select aria-label={tr("common.periode")} className="w-36" value={period} onChange={(e) => setPeriod(e.target.value)}>
           {incidentPeriods.map((p) => (
             <option key={p.value} value={p.value}>
               {p.label}
@@ -33,14 +34,14 @@ export default function IncidentsPage() {
           ))}
         </Select>
         <Select
-          aria-label="Status"
+          aria-label={tr("common.status")}
           className="w-44"
           value={status}
           onChange={(e) => setStatus(e.target.value as "" | "open" | "resolved")}
         >
-          <option value="">Open en opgelost</option>
-          <option value="open">Alleen open</option>
-          <option value="resolved">Alleen opgelost</option>
+          <option value="">{tr("p.incidenten.open_en_opgelost")}</option>
+          <option value="open">{tr("p.incidenten.alleen_open")}</option>
+          <option value="resolved">{tr("p.incidenten.alleen_opgelost")}</option>
         </Select>
         <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
           <input
@@ -49,17 +50,16 @@ export default function IncidentsPage() {
             checked={tests}
             onChange={(e) => setTests(e.target.checked)}
           />
-          Ook incidenten door een failovertest
-        </label>
+          {tr("p.incidenten.ook_incidenten_door_een_failovertest")}</label>
       </div>
       <QueryState q={q}>
         {q.data && (
           <>
             <IncidentTable
               items={q.data.items}
-              empty={status === "open" ? "Geen open incidenten. Alles draait." : "Geen incidenten in deze periode."}
+              empty={status === "open" ? tr("p.incidenten.geen_open_incidenten_alles_draait") : tr("p.incidenten.geen_incidenten_in_deze_periode")}
             />
-            {q.data.has_more && <p className="text-sm text-slate-500">Er zijn meer incidenten; kies een kortere periode.</p>}
+            {q.data.has_more && <p className="text-sm text-slate-500">{tr("p.incidenten.er_zijn_meer_incidenten_kies")}</p>}
           </>
         )}
       </QueryState>
